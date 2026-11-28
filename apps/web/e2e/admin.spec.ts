@@ -240,6 +240,8 @@ test.describe("users", () => {
       revoke.getByText("ロールを外すと、相手はいったんログアウトされます。"),
     ).toBeVisible();
     await revoke.getByRole("button", { name: "ロールを保存" }).click();
+    // The dialog closes once the save went through; until then the page under it is out of reach.
+    await expect(revoke).toHaveCount(0);
     await expect(identity.getByText("モデレーター", { exact: true })).toHaveCount(0);
     expect((await refreshAccount(request, target)).roles).toEqual([]);
   });
