@@ -12,6 +12,8 @@ Copy the first rule into the brief word for word: a link to it is not enough, ag
   (`docs/events/<domain>.md`), and for backend work `docs/agents/backend-checklist.md` (binding).
 - **Style**: match the code, READMEs and docs as of commit `060b8f66`. READMEs and docs don't grow;
   new detail goes into `docs/` at the same density.
+- **Stop only your own processes**: kill by the PID you started (or your own port), never `pkill -f` by a
+  command pattern — other agents run the same servers and builds from their worktrees.
 - **Your own checkout**: a worktree and a build directory `$TOKULY_DEV_HOME/target/<name>`;
   `CARGO_INCREMENTAL=0`; build and test only the crates you touch plus `tokuly-server`; delete
   `debug/incremental` and the directory when done. Never `cargo clean` anything else.
