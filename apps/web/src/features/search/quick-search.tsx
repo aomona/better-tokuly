@@ -8,12 +8,13 @@ import { Spinner } from "#/components/ui/spinner";
 import { useStaffAccess } from "#/features/admin";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
+import { COMMAND_NAMESPACES, PALETTE_COMMANDS } from "#/seams/commands";
 import { HUB_NAMESPACES, HUB_TILES } from "#/seams/hub";
 import { submitSearch } from "./api";
 import { useHasKeyboard } from "./hooks";
 import { closeQuickSearch, usePalette } from "./palette";
 import { optionId, SuggestionList, useOpenSuggestion, useSuggestionKeys } from "./suggestion-list";
-import { destinationSuggestions } from "./suggestions";
+import { commandSuggestions, destinationSuggestions } from "./suggestions";
 import { useSuggestions } from "./typeahead";
 
 /**
@@ -50,6 +51,7 @@ export function QuickSearch() {
 function Palette({ field }: { field: RefObject<HTMLInputElement | null> }) {
   const { t } = useTranslation("search");
   const { t: tileName } = useTranslation(HUB_NAMESPACES, { useSuspense: false });
+  const { t: commandText } = useTranslation(COMMAND_NAMESPACES, { useSuspense: false });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const keyboard = useHasKeyboard();
@@ -64,6 +66,7 @@ function Palette({ field }: { field: RefObject<HTMLInputElement | null> }) {
       HUB_TILES.filter((tile) => isStaff || !tile.staffOnly),
       (tile) => tileName(tile.label),
     ),
+    ...commandSuggestions(text, PALETTE_COMMANDS, (key) => commandText(key)),
     ...typeahead.suggestions,
   ];
   const loading = typeahead.loading;

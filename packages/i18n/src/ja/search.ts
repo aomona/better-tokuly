@@ -9,6 +9,7 @@ export default {
     label: "検索の候補",
     jumpTo: "これかも？",
     destinations: "Tokulyのなか",
+    commands: "できること",
     searchFor: "「{{query}}」で検索",
     source: { recent: "最近の検索", popular: "人気の検索", trending: "トレンド" },
   },

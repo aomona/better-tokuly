@@ -6,6 +6,7 @@ import { type KeyboardEvent, useEffect, useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
+import { COMMAND_NAMESPACES, type PaletteCommand } from "#/seams/commands";
 import { HUB_NAMESPACES } from "#/seams/hub";
 import { useHistoryActions } from "./api";
 import { hitHref } from "./hit-href";
@@ -69,6 +70,7 @@ export function useOpenSuggestion(
   return (suggestion) => {
     if (suggestion.type === "hit") void router.navigate({ href: hitHref(suggestion.hit) });
     else if (suggestion.type === "destination") void router.navigate({ to: suggestion.tile.to });
+    else if (suggestion.type === "command") void router.navigate({ href: suggestion.command.href });
     else onSearch(suggestion.query);
   };
 }
@@ -110,6 +112,7 @@ export function SuggestionList({
     trending: t("trending.title"),
     hits: t("suggest.jumpTo"),
     destinations: t("suggest.destinations"),
+    commands: t("suggest.commands"),
   };
   return (
     // Clicking the list must not take the focus away from the field (which would close it before the click lands).
@@ -199,6 +202,7 @@ function SuggestionFace({ suggestion, selected }: { suggestion: Suggestion; sele
       </>
     );
   }
+  if (suggestion.type === "command") return <CommandFace command={suggestion.command} />;
   if (suggestion.type === "query") {
     return (
       <>
@@ -226,6 +230,30 @@ function SuggestionFace({ suggestion, selected }: { suggestion: Suggestion; sele
     );
   }
   return <HitFace hit={suggestion.hit} />;
+}
+
+/** A command in one line: its icon, its name and what it does. */
+function CommandFace({ command }: { command: PaletteCommand }) {
+  const { t } = useTranslation(COMMAND_NAMESPACES, { useSuspense: false });
+  const Icon = command.icon;
+  return (
+    <>
+      <span
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-xl border-2 border-ink text-[#17122b]",
+          command.tint,
+        )}
+      >
+        <Icon className="size-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1 truncate font-bold">{t(command.label)}</span>
+      {command.hint && (
+        <span className="shrink-0 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-black text-ink-soft">
+          {t(command.hint)}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** A top hit in one line: its picture (or its kind's icon), its name and what it is. */

@@ -246,10 +246,14 @@ function OpenConversation({
 
   // While the reader is at the bottom of a visible page, messages that arrive are on screen at once:
   // they do not count as unread in the meantime.
+  // (Several may be on screen at once, on the deck: each lets go only of its own.)
   const reading = visible && atEnd && !hasNewer && loaded !== undefined;
   useEffect(() => {
-    useLive.getState().setReading(reading ? conversationId : null);
-    return () => useLive.getState().setReading(null);
+    if (!reading) return;
+    useLive.getState().setReading(conversationId);
+    return () => {
+      if (useLive.getState().readingId === conversationId) useLive.getState().setReading(null);
+    };
   }, [reading, conversationId]);
 
   // ── New messages while scrolled away ──

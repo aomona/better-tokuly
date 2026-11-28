@@ -70,6 +70,8 @@ touching the same file.
 | `profile.tsx`                  | `ProfileSection[]` (`#/seams/profile`)  | what the area shows on a person's profile, by slot                                    |
 | `badges.ts`                    | `BadgeSource` (`#/seams/badges`)        | the area's badge, from its queries; starts once a screen shows it                    |
 | `settings-section.ts`          | `SettingsSection` (`#/seams/settings`)  | a row of `/settings`                                                                  |
+| `deck-column.ts`               | `DeckColumnKind[]` (`#/seams/deck`)     | the area's views as columns of the deck (`/deck`, wide screens), built from its own queries |
+| `commands.ts`                  | `PaletteCommand[]` (`#/seams/commands`) | things to do from the quick search (add a column to the deck)                         |
 | `admin-section.ts`             | `AdminSection` (`#/seams/admin`)        | an entry of the staff console's navigation                                            |
 | `channel-tab.tsx`              | `ChannelTab` (`features/video`)         | a tab on every channel page                                                           |
 | `forget-user.ts`               | `ForgetUser` (`#/seams/forget-user`)    | a friendship ended (either side, a block too): that person's content leaves the area's cached queries |

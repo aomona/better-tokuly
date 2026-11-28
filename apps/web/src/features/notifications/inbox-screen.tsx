@@ -55,14 +55,11 @@ export function InboxScreen({
   onTabChange(tab: InboxTab): void;
 }) {
   const { t } = useTranslation("notifications");
-  const queryClient = useQueryClient();
-  const router = useRouter();
   const filter = filterOf(tab);
   const inbox = useInbox(filter);
   const unread = useUnread();
   const preferences = usePreferences();
   const actions = useInboxActions();
-  const now = useNow();
   const [clearing, setClearing] = useState<"read" | "all" | null>(null);
 
   const categories = preferences.data?.categories ?? [];
@@ -88,14 +85,6 @@ export function InboxScreen({
 
   const entries = entriesOf(inbox.data);
   const unreadHere = filter.category ? (unread.byCategory[filter.category] ?? 0) : unread.total;
-
-  const sections: { bucket: DayBucket; entries: notify.Notification[] }[] = [];
-  for (const entry of entries) {
-    const bucket = dayBucket(toMillis(entry.occurredAt), now);
-    const last = sections.at(-1);
-    if (last?.bucket === bucket) last.entries.push(entry);
-    else sections.push({ bucket, entries: [entry] });
-  }
 
   const clear = () => {
     if (!clearing) return;
@@ -197,53 +186,7 @@ export function InboxScreen({
         </div>
 
         <div className="min-w-0 lg:max-w-3xl">
-          {inbox.isPending ? (
-            <div className="flex flex-col gap-2" aria-busy>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-[4.75rem]" />
-              ))}
-            </div>
-          ) : inbox.isError ? (
-            <EmptyState
-              emoji="😵‍💫"
-              title={errorMessage(inbox.error)}
-              action={
-                <Button variant="secondary" onClick={() => inbox.refetch()}>
-                  {t("actions.retry")}
-                </Button>
-              }
-            />
-          ) : entries.length === 0 ? (
-            <Empty tab={tab} categoryLabel={categoryLabel} />
-          ) : (
-            <>
-              <PushPrompt />
-              {sections.map((section) => (
-                <section
-                  key={section.bucket}
-                  aria-label={t(`sections.${section.bucket}`)}
-                  className="mb-4"
-                >
-                  <h2 className="px-2 pb-1.5 text-sm font-black text-ink-soft">
-                    {t(`sections.${section.bucket}`)}
-                  </h2>
-                  <ul className="flex flex-col gap-2">
-                    {section.entries.map((entry) => (
-                      <NotificationRow
-                        key={entry.id}
-                        entry={entry}
-                        now={now}
-                        onOpen={() => openNotification(queryClient, router, entry)}
-                        onRead={() => !entry.read && actions.read.mutate([entry.id])}
-                        onDelete={() => actions.remove.mutate([entry.id])}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))}
-              <LoadMore query={inbox} showEnd={entries.length > 15} />
-            </>
-          )}
+          <InboxEntries tab={tab} categoryLabel={categoryLabel} />
         </div>
       </div>
 
@@ -263,6 +206,75 @@ export function InboxScreen({
         onConfirm={clear}
       />
     </Page>
+  );
+}
+
+/**
+ * The notifications behind a filter, by day: what the inbox shows beside its
+ * filters, and what a deck column shows.
+ */
+export function InboxEntries({ tab, categoryLabel }: { tab: InboxTab; categoryLabel: string }) {
+  const { t } = useTranslation("notifications");
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const inbox = useInbox(filterOf(tab));
+  const actions = useInboxActions();
+  const now = useNow();
+  const entries = entriesOf(inbox.data);
+
+  const sections: { bucket: DayBucket; entries: notify.Notification[] }[] = [];
+  for (const entry of entries) {
+    const bucket = dayBucket(toMillis(entry.occurredAt), now);
+    const last = sections.at(-1);
+    if (last?.bucket === bucket) last.entries.push(entry);
+    else sections.push({ bucket, entries: [entry] });
+  }
+
+  if (inbox.isPending)
+    return (
+      <div className="flex flex-col gap-2" aria-busy>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Skeleton key={i} className="h-[4.75rem]" />
+        ))}
+      </div>
+    );
+  if (inbox.isError)
+    return (
+      <EmptyState
+        emoji="😵‍💫"
+        title={errorMessage(inbox.error)}
+        action={
+          <Button variant="secondary" onClick={() => inbox.refetch()}>
+            {t("actions.retry")}
+          </Button>
+        }
+      />
+    );
+  if (entries.length === 0) return <Empty tab={tab} categoryLabel={categoryLabel} />;
+  return (
+    <>
+      <PushPrompt />
+      {sections.map((section) => (
+        <section key={section.bucket} aria-label={t(`sections.${section.bucket}`)} className="mb-4">
+          <h2 className="px-2 pb-1.5 text-sm font-black text-ink-soft">
+            {t(`sections.${section.bucket}`)}
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {section.entries.map((entry) => (
+              <NotificationRow
+                key={entry.id}
+                entry={entry}
+                now={now}
+                onOpen={() => openNotification(queryClient, router, entry)}
+                onRead={() => !entry.read && actions.read.mutate([entry.id])}
+                onDelete={() => actions.remove.mutate([entry.id])}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+      <LoadMore query={inbox} showEnd={entries.length > 15} />
+    </>
   );
 }
 

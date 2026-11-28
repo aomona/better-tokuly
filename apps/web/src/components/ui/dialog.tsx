@@ -1,6 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "#/lib/cn";
 
 export interface DialogProps {
@@ -12,6 +12,8 @@ export interface DialogProps {
   /** Buttons row at the bottom. */
   footer?: ReactNode;
   className?: string;
+  /** Where the focus goes once it closes (Base UI's `finalFocus`); default: back where it came from. */
+  finalFocus?: ComponentProps<typeof BaseDialog.Popup>["finalFocus"];
 }
 
 /**
@@ -26,12 +28,14 @@ export function Dialog({
   children,
   footer,
   className,
+  finalFocus,
 }: DialogProps) {
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <BaseDialog.Popup
+          finalFocus={finalFocus}
           className={cn(
             "sticker-lg fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-[2rem] bg-surface outline-none",
             "transition-all duration-300 ease-out-soft data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full",

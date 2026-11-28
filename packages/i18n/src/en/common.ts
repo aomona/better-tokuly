@@ -10,6 +10,7 @@ export default {
     me: "Me",
     notifications: "Notifications",
     search: "Search",
+    deck: "Deck",
     settings: "Settings",
     stamps: "Stamps",
     live: "Live",

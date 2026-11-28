@@ -11,7 +11,15 @@
  * A path claims itself and everything below it. Pages nobody claims belong
  * to the hub ("me"): that is where people open them from.
  */
-export type PrimaryNav = "map" | "chat" | "notes" | "watch" | "search" | "notifications" | "me";
+export type PrimaryNav =
+  | "map"
+  | "chat"
+  | "notes"
+  | "watch"
+  | "search"
+  | "notifications"
+  | "deck"
+  | "me";
 
 export interface NavClaim {
   primary: PrimaryNav;

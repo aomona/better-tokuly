@@ -10,6 +10,7 @@ export default {
     me: "じぶん",
     notifications: "お知らせ",
     search: "さがす",
+    deck: "デッキ",
     settings: "設定",
     stamps: "スタンプ",
     live: "ライブ",

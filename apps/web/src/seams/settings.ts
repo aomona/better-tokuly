@@ -24,7 +24,7 @@ import { namespacesOf } from "#/lib/i18n";
  */
 export interface SettingsSection {
   id: string;
-  /** Position in the list, ascending: profile 10, account 20, security 30, privacy 40, appearance 60, connections 80, data 90. */
+  /** Position in the list, ascending: profile 10, account 20, security 30, privacy 40, appearance 60, deck 65, connections 80, data 90. */
   order: number;
   to: NonNullable<LinkProps["to"]>;
   icon: ComponentType<{ className?: string }>;
@@ -35,6 +35,8 @@ export interface SettingsSection {
   hint: string;
   /** A hook returning a short note when the section wants attention (shown instead of the hint, with a dot). */
   useAttention?(): string | undefined;
+  /** A hook returning whether the row is left out right now (a setting for wide screens, on a phone). */
+  useHidden?(): boolean;
 }
 
 const modules = import.meta.glob<{ default: SettingsSection | SettingsSection[] }>(

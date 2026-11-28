@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
   Clapperboard,
+  Columns3,
   LayoutGrid,
   MapPinned,
   MessageCircle,
@@ -13,6 +14,7 @@ import { Launcher, openLauncher, useLauncherOpen } from "#/components/launcher";
 import { Avatar } from "#/components/ui/avatar";
 import { CountBadge } from "#/components/ui/badge";
 import { LogoMark } from "#/components/ui/logo";
+import { useDeckOffered } from "#/features/deck";
 import { openQuickSearch } from "#/features/search";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
@@ -68,6 +70,7 @@ function Rail({ current }: { current: PrimaryNav }) {
   const me = useMe();
   const launcherOpen = useLauncherOpen();
   const navigate = useNavigate();
+  const deck = useDeckOffered();
   return (
     <nav
       aria-label="main"
@@ -111,6 +114,17 @@ function Rail({ current }: { current: PrimaryNav }) {
         <RailIcon icon={Bell} active={current === "notifications"} badge="notifications" />
         {t("nav.notifications")}
       </Link>
+      {/* Turned on in the settings, for screens wide enough for it (`features/deck`). */}
+      {deck && (
+        <Link
+          to="/deck"
+          aria-current={current === "deck" ? "page" : undefined}
+          className={railItem(current === "deck")}
+        >
+          <RailIcon icon={Columns3} active={current === "deck"} />
+          {t("nav.deck")}
+        </Link>
+      )}
       <button
         type="button"
         onClick={openLauncher}

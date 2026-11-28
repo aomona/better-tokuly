@@ -1,0 +1,152 @@
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import { type Account, expect as baseExpect, befriend, createAccount, rpc, test } from "./support";
+
+// Each step waits for a column's code and its first page: on a busy machine that takes a while.
+test.describe.configure({ timeout: 120_000 });
+const expect = baseExpect.configure({ timeout: 20_000 });
+
+const NOTES = "tokuly.notes.v1.NoteService";
+
+/** The columns of the deck, by their names, left to right. */
+const columnNames = (page: Page) =>
+  page
+    .locator("[data-deck-column]")
+    .evaluateAll((columns) => columns.map((column) => column.getAttribute("aria-label")));
+
+const column = (page: Page, name: string): Locator =>
+  page.locator(`[data-deck-column][aria-label="${name}"]`);
+
+/** A friend of `me` who may post notes. */
+async function friendOf(request: APIRequestContext, me: Account): Promise<Account> {
+  const friend = await createAccount(request, "deckfriend");
+  await befriend(request, me, friend);
+  const rules = await rpc<{ version: number }>(request, `${NOTES}/GetNoteRules`, {}, friend);
+  await rpc(request, `${NOTES}/AgreeToNoteRules`, { version: rules.version }, friend);
+  return friend;
+}
+
+test.describe("on a wide screen", () => {
+  test.beforeEach(({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the deck is for wide screens");
+    void page;
+  });
+
+  test("the deck is turned on, built and rearranged by keyboard, and stays as it was left", async ({
+    page,
+    request,
+    me,
+  }) => {
+    const friend = await friendOf(request, me);
+
+    // Off until turned on: the rail has no way in yet.
+    await page.goto("/settings");
+    const rail = page.getByRole("navigation", { name: "main" }).first();
+    await expect(rail.getByRole("link", { name: "デッキ" })).toHaveCount(0);
+    await page.getByRole("link", { name: /デッキ/ }).click();
+    const toggle = page.getByRole("switch");
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    await expect(toggle).toBeChecked();
+    await rail.getByRole("link", { name: "デッキ" }).click();
+
+    // A first deck: home, notifications and mentions.
+    await expect(page.getByRole("heading", { level: 1, name: "デッキ" })).toBeVisible();
+    await expect.poll(() => columnNames(page)).toEqual(["ホーム", "お知らせ", "メンション"]);
+
+    // The columns are the app's own views: a friend's mention arrives in both, live.
+    await rpc(
+      request,
+      `${NOTES}/CreateNote`,
+      { text: `@${me.handle} デッキに届くかな？`, visibility: "VISIBILITY_FRIENDS" },
+      friend,
+    );
+    await expect(column(page, "メンション").getByText("デッキに届くかな？")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(column(page, "お知らせ").getByText(/デッキに届くかな？/)).toBeVisible();
+
+    // A column added from the command palette lands at the right end, with the focus on it.
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: "クイック検索" });
+    await palette.getByRole("combobox").fill("みんなのノート");
+    await expect(
+      palette.getByRole("option", { name: /みんなのノート.*デッキに追加/ }),
+    ).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => columnNames(page))
+      .toEqual(["ホーム", "お知らせ", "メンション", "みんなのノート"]);
+    await expect(column(page, "みんなのノート")).toBeFocused();
+    await expect(palette).toHaveCount(0);
+
+    // A column that asks which one: a hashtag, from the deck's own "add" key.
+    await page.keyboard.press("a");
+    const dialog = page.getByRole("dialog", { name: "どれを並べる？" });
+    await dialog.getByRole("button", { name: "ハッシュタグ" }).click();
+    await page.getByRole("textbox", { name: "ハッシュタグ" }).fill("decktest");
+    await page.keyboard.press("Enter");
+    await expect(column(page, "#decktest")).toBeFocused();
+
+    // Moving between columns and moving them, with the keys only.
+    await page.keyboard.press("1");
+    await expect(column(page, "ホーム")).toBeFocused();
+    await page.keyboard.press("]");
+    await expect(column(page, "お知らせ")).toBeFocused();
+    await page.keyboard.press("}");
+    await expect
+      .poll(() => columnNames(page))
+      .toEqual(["ホーム", "メンション", "お知らせ", "みんなのノート", "#decktest"]);
+    await expect(column(page, "お知らせ")).toBeFocused();
+    // The grip moves its column with the arrow keys too.
+    await column(page, "#decktest").getByRole("button", { name: "#decktestを移動" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect
+      .poll(() => columnNames(page))
+      .toEqual(["ホーム", "メンション", "お知らせ", "#decktest", "みんなのノート"]);
+
+    // Wider by keyboard, on the edge between columns.
+    const edge = page.getByRole("separator", { name: "メンションの幅" });
+    await edge.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(edge).toHaveAttribute("aria-valuenow", "400");
+
+    // Removed from its menu (opened with "M"), and back with "undo".
+    await page.keyboard.press("5");
+    await page.keyboard.press("m");
+    await page.getByRole("menuitem", { name: "列をはずす" }).click();
+    await expect.poll(() => columnNames(page)).not.toContain("みんなのノート");
+    await page.getByRole("button", { name: "もとに戻す" }).click();
+    await expect.poll(() => columnNames(page)).toContain("みんなのノート");
+    await page.keyboard.press("5");
+    await page.keyboard.press("m");
+    await page.getByRole("menuitem", { name: "列をはずす" }).click();
+    const left = ["ホーム", "メンション", "お知らせ", "#decktest"];
+    await expect.poll(() => columnNames(page)).toEqual(left);
+
+    // The layout is the account's: after a reload it is as it was left.
+    await page.reload();
+    await expect.poll(() => columnNames(page)).toEqual(left);
+    await expect(page.getByRole("separator", { name: "メンションの幅" })).toHaveAttribute(
+      "aria-valuenow",
+      "400",
+    );
+  });
+});
+
+test.describe("on a phone", () => {
+  test.beforeEach(({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "phones keep the normal app");
+    void page;
+  });
+
+  test("the deck is not offered", async ({ page, me: _me }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("link", { name: /プロフィール/ }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /デッキ/ })).toHaveCount(0);
+
+    await page.goto("/deck");
+    await expect(page.getByText("デッキは広い画面向けだよ")).toBeVisible();
+    await expect(page.locator("[data-deck-column]")).toHaveCount(0);
+  });
+});

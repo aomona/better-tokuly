@@ -40,9 +40,7 @@ export function SettingsNav({ activeId }: { activeId?: string }) {
     <nav aria-label={t("title")}>
       <ul className="flex flex-col gap-1">
         {SETTINGS_SECTIONS.map((section) => (
-          <li key={section.id}>
-            <SectionRow section={section} active={section.id === activeId} />
-          </li>
+          <SectionRow key={section.id} section={section} active={section.id === activeId} />
         ))}
       </ul>
     </nav>
@@ -50,40 +48,48 @@ export function SettingsNav({ activeId }: { activeId?: string }) {
 }
 
 const noAttention = () => undefined;
+const shown = () => false;
 
 function SectionRow({ section, active }: { section: SettingsSection; active: boolean }) {
   const Icon = section.icon;
   // Sections that want the person's attention say why, with a dot.
   const note = (section.useAttention ?? noAttention)();
+  const hidden = (section.useHidden ?? shown)();
   const { t: name } = useTranslation(SETTINGS_NAMESPACES, { useSuspense: false });
+  if (hidden) return null;
   return (
-    <Link
-      to={section.to}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors",
-        active ? "bg-brand-soft" : "hover:bg-surface-2",
-      )}
-    >
-      <span
+    <li>
+      <Link
+        to={section.to}
+        aria-current={active ? "page" : undefined}
         className={cn(
-          "grid size-10 shrink-0 place-items-center rounded-xl border-2 border-ink",
-          section.tint,
+          "flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors",
+          active ? "bg-brand-soft" : "hover:bg-surface-2",
         )}
       >
-        <Icon className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-black">{name(section.title)}</span>
         <span
-          className={cn("block truncate text-sm", note ? "font-bold text-danger" : "text-ink-soft")}
+          className={cn(
+            "grid size-10 shrink-0 place-items-center rounded-xl border-2 border-ink",
+            section.tint,
+          )}
         >
-          {note ?? name(section.hint)}
+          <Icon className="size-5" />
         </span>
-      </span>
-      {note && <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-pink" />}
-      <ChevronRight className="size-5 shrink-0 text-ink-faint" />
-    </Link>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-black">{name(section.title)}</span>
+          <span
+            className={cn(
+              "block truncate text-sm",
+              note ? "font-bold text-danger" : "text-ink-soft",
+            )}
+          >
+            {note ?? name(section.hint)}
+          </span>
+        </span>
+        {note && <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-pink" />}
+        <ChevronRight className="size-5 shrink-0 text-ink-faint" />
+      </Link>
+    </li>
   );
 }
 
