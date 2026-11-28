@@ -1,5 +1,5 @@
 import { errorReason, type quest } from "@tokuly/api";
-import type { ClientSource } from "../query";
+import { type ClientSource, journal } from "../query";
 import { questKeys as keys } from "./keys";
 
 type Quests = ClientSource<typeof quest.QuestService>;
@@ -13,18 +13,24 @@ const PROFILE_STALE_MS = 5 * 60_000;
 /** Streaks asked for per page: enough that the first page holds every running streak of nearly everyone. */
 export const STREAK_PAGE_SIZE = 100;
 
-/** Query options of the quest domain. Each app adds its hooks around them. */
+/**
+ * Query options of the quest domain. Each app adds its hooks around them.
+ * What realtime changes reads through the journal (`pushTo` in `./cache`).
+ */
 export const questQueries = {
   /** The caller's level, XP and what they earned today. */
   progress: (client: Quests) => ({
     queryKey: keys.progress,
-    queryFn: async () => (await client().getProgress({})).progress,
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await client().getProgress({}, { signal })).progress,
+    persister: journal,
   }),
 
   /** Today's and this week's missions. */
   missions: (client: Missions) => ({
     queryKey: keys.missions,
-    queryFn: () => client().listMissions({}),
+    queryFn: ({ signal }: { signal: AbortSignal }) => client().listMissions({}, { signal }),
+    persister: journal,
   }),
 
   /** Every badge by family, with what the caller owns. */

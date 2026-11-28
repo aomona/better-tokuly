@@ -1,4 +1,5 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import { holdAnswers, pushes } from "./races";
 import {
   type Account,
   adminAccount,
@@ -140,6 +141,30 @@ test("XP earned elsewhere arrives as a toast and moves the level bar", async ({
   await expect(page.getByRole("region", { name: "ログイン" })).toContainText("きょう 20 / 20 XP");
   await page.getByRole("tab", { name: "きろく" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "きょう" })).toContainText("+20 XP");
+});
+
+test("XP pushed while the level was being read is not lost to that read", async ({
+  page,
+  request,
+  me,
+}) => {
+  const connected = await pushes(page);
+  const read = await holdAnswers(page, `${QUEST}.QuestService/GetProgress`);
+  await page.goto("/quest");
+  // Every read of the level is answered before the login bonus.
+  await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(read.answered, { timeout: 20_000 }).toBe(true);
+  await rpc(request, `${WALLET}/ClaimDailyBonus`, {}, me);
+  // The XP is pushed (and toasted) while those reads still wait.
+  await expect(
+    page.locator("[data-sonner-toast]").getByText("+10 XP", { exact: true }),
+  ).toBeVisible({ timeout: SETTLE });
+
+  await read.release();
+  const level = page.getByRole("region", { name: "いまのレベル" });
+  await expect(level.getByTestId("quest-xp-into")).toHaveText("20 / 100 XP");
+  await page.waitForTimeout(1000);
+  await expect(level.getByTestId("quest-xp-into")).toHaveText("20 / 100 XP");
 });
 
 test("a finished mission is claimed and the coins arrive", async ({ page, request }) => {

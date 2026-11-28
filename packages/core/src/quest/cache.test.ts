@@ -4,6 +4,7 @@ import { quest } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
 import { applyQuestEvent, showClaim, showReroll } from "./cache";
 import { questKeys } from "./keys";
+import { questQueries } from "./queries";
 
 const mission = (id: string, state = quest.MissionState.ACTIVE) =>
   create(quest.MissionSchema, { id, state });
@@ -75,5 +76,34 @@ describe("mission cache edits", () => {
       }),
     );
     expect(missions().daily[1]?.state).toBe(quest.MissionState.COMPLETED);
+  });
+});
+
+describe("the level, pushed during a read", () => {
+  const progress = (level: number, totalXp: bigint) =>
+    create(quest.ProgressSchema, { level: { level, totalXp }, xpToday: 10 });
+  const levelUp = (level: number, totalXp: bigint) =>
+    create(quest.QuestEventSchema, {
+      event: { case: "levelUp", value: { progress: { level, totalXp } } },
+    });
+
+  it("does not go back to the old level when a read made before the level up lands", async () => {
+    const queryClient = new QueryClient();
+    let answer: (response: quest.GetProgressResponse) => void = () => {};
+    const client = () =>
+      ({ getProgress: () => new Promise((resolve) => (answer = resolve)) }) as never;
+    queryClient.setQueryData(questKeys.progress, progress(3, 300n));
+    const reading = queryClient.fetchQuery({ ...questQueries.progress(client), staleTime: 0 });
+    applyQuestEvent(queryClient, levelUp(4, 420n));
+    answer(create(quest.GetProgressResponseSchema, { progress: progress(3, 300n) }));
+    await reading;
+    expect(queryClient.getQueryData<quest.Progress>(questKeys.progress)?.level?.level).toBe(4);
+  });
+
+  it("keeps the later level when an older one is applied after it", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(questKeys.progress, progress(5, 600n));
+    applyQuestEvent(queryClient, levelUp(4, 420n));
+    expect(queryClient.getQueryData<quest.Progress>(questKeys.progress)?.level?.level).toBe(5);
   });
 });

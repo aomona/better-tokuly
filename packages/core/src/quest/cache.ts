@@ -1,8 +1,30 @@
 import type { QueryClient } from "@tanstack/query-core";
 import type { quest } from "@tokuly/api";
+import { pushTo, reread } from "../query";
 import { questKeys as keys } from "./keys";
 
-type MissionList = quest.ListMissionsResponse | undefined;
+/**
+ * The quest caches kept in step with what the caller does and what realtime
+ * announces (`docs/realtime-consistency.md`, rule 2): every change goes
+ * through `pushTo`, so a read in flight does not undo it, and what only has
+ * to be read again is `reread`. A level is versioned by `totalXp`, which
+ * only grows: an older level never replaces a newer one.
+ */
+
+type MissionList = quest.ListMissionsResponse;
+type Progress = quest.Progress | undefined;
+
+const totalXp = (progress: quest.Progress) => progress.level?.totalXp ?? -1n;
+
+/** The progress with `level` in it (and today's XP with it), unless it already holds a later one. */
+function withLevel(
+  known: quest.Progress,
+  level: quest.LevelProgress,
+  xpToday?: number,
+): quest.Progress {
+  if (totalXp(known) > level.totalXp) return known;
+  return { ...known, level, xpToday: xpToday ?? known.xpToday };
+}
 
 /** Puts a mission the server returned in its slot of today's or this week's list. */
 const inSlot = (known: quest.ListMissionsResponse, mission: quest.Mission) => ({
@@ -22,34 +44,35 @@ export function showClaim(
   asked: quest.Mission,
 ): void {
   const mission = response.mission ?? asked;
-  queryClient.setQueryData<MissionList>(
-    keys.missions,
-    (known) =>
-      known && {
-        ...inSlot(known, mission),
-        unclaimed: known.unclaimed.filter((item) => item.id !== mission.id),
-        dailyBonus: response.dailyBonus ?? known.dailyBonus,
-      },
-  );
-  if (response.progress) queryClient.setQueryData(keys.progress, response.progress);
-  void queryClient.invalidateQueries({ queryKey: keys.missions });
+  pushTo<MissionList>(queryClient, keys.missions, (known) => ({
+    ...inSlot(known, mission),
+    unclaimed: known.unclaimed.filter((item) => item.id !== mission.id),
+    dailyBonus: response.dailyBonus ?? known.dailyBonus,
+  }));
+  const progress = response.progress;
+  if (progress) {
+    pushTo<Progress>(queryClient, keys.progress, (known) =>
+      totalXp(known) > totalXp(progress) ? known : progress,
+    );
+    // Nothing loaded yet: the answer is the first progress there is.
+    if (!queryClient.getQueryData(keys.progress)) queryClient.setQueryData(keys.progress, progress);
+  }
+  void reread(queryClient, [keys.missions]);
 }
 
 /** Shows the mission that took a rerolled one's slot, and the rerolls left. */
 export function showReroll(queryClient: QueryClient, response: quest.RerollMissionResponse): void {
   const mission = response.mission;
   if (!mission) return;
-  queryClient.setQueryData<MissionList>(
-    keys.missions,
-    (known) => known && { ...inSlot(known, mission), rerollsLeft: response.rerollsLeft },
-  );
+  pushTo<MissionList>(queryClient, keys.missions, (known) => ({
+    ...inSlot(known, mission),
+    rerollsLeft: response.rerollsLeft,
+  }));
 }
 
 /** What changes for every view of badges when the caller's showcase or title changes. */
 export function badgesChanged(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: keys.badges });
-  void queryClient.invalidateQueries({ queryKey: keys.progress });
-  void queryClient.invalidateQueries({ queryKey: keys.profiles });
+  void reread(queryClient, [keys.badges, keys.progress, keys.profiles]);
 }
 
 /**
@@ -58,43 +81,38 @@ export function badgesChanged(queryClient: QueryClient): void {
  */
 export function applyQuestEvent(queryClient: QueryClient, event: quest.QuestEvent): void {
   const setLevel = (level: quest.LevelProgress | undefined, xpToday?: number) => {
-    if (!level) return;
-    queryClient.setQueryData<quest.Progress | undefined>(keys.progress, (known) =>
-      known ? { ...known, level, xpToday: xpToday ?? known.xpToday } : known,
-    );
+    if (level)
+      pushTo<Progress>(queryClient, keys.progress, (known) => withLevel(known, level, xpToday));
   };
   switch (event.event.case) {
     case "xpGained": {
       const gained = event.event.value;
       setLevel(gained.level, gained.xpToday);
       // Per-source numbers, mission progress and rankings follow the XP.
-      void queryClient.invalidateQueries({ queryKey: keys.progress });
-      void queryClient.invalidateQueries({ queryKey: keys.missions });
-      void queryClient.invalidateQueries({ queryKey: keys.history });
-      void queryClient.invalidateQueries({ queryKey: keys.leaderboards });
-      void queryClient.invalidateQueries({ queryKey: keys.season });
+      void reread(queryClient, [
+        keys.progress,
+        keys.missions,
+        keys.history,
+        keys.leaderboards,
+        keys.season,
+      ]);
       return;
     }
     case "levelUp":
       setLevel(event.event.value.progress);
-      void queryClient.invalidateQueries({ queryKey: keys.profiles });
+      void reread(queryClient, [keys.profiles]);
       return;
     case "badgeUnlocked":
       badgesChanged(queryClient);
       return;
     case "missionCompleted": {
       const mission = event.event.value;
-      queryClient.setQueryData<MissionList>(
-        keys.missions,
-        (known) => known && inSlot(known, mission),
-      );
-      void queryClient.invalidateQueries({ queryKey: keys.missions });
+      pushTo<MissionList>(queryClient, keys.missions, (known) => inSlot(known, mission));
+      void reread(queryClient, [keys.missions]);
       return;
     }
     case "streakChanged":
-      void queryClient.invalidateQueries({ queryKey: keys.streaks });
-      void queryClient.invalidateQueries({ queryKey: keys.profiles });
-      void queryClient.invalidateQueries({ queryKey: keys.leaderboards });
+      void reread(queryClient, [keys.streaks, keys.profiles, keys.leaderboards]);
       return;
     default:
       return;
