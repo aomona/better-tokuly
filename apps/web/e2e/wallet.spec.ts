@@ -1,6 +1,7 @@
 import { toBinary } from "@bufbuild/protobuf";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { create, fromDate, wallet } from "@tokuly/api";
+import { holdAnswers, pushes } from "./races";
 import {
   type Account,
   adminAccount,
@@ -105,6 +106,28 @@ const proto = (
 });
 
 test.describe("wallet home", () => {
+  test("a movement that comes in while the history is read stays in it", async ({
+    page,
+    request,
+    me,
+  }) => {
+    const connected = await pushes(page);
+    const aboutTheBonus = await pushes(page, "daily_bonus");
+    const read = await holdAnswers(page, `${WALLET}/ListLedgerEntries`);
+    await page.goto("/wallet/history");
+    // Every read of the history is answered before the bonus is claimed (elsewhere: the API).
+    await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(read.answered, { timeout: 20_000 }).toBe(true);
+    await rpc(request, `${WALLET}/ClaimDailyBonus`, {}, me);
+    await expect.poll(aboutTheBonus, { timeout: 20_000 }).toBeGreaterThan(0);
+
+    await read.release();
+    const row = page.getByRole("button", { name: /ログインボーナス/ });
+    await expect(row).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(row).toBeVisible();
+  });
+
   test("claiming the daily bonus pays out once and shows in the balance and the history", async ({
     page,
     request,

@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { fromDate, toDate, wallet } from "@tokuly/api";
+import { journal } from "@tokuly/core/query";
 import { formatCoins, formatMoney, uniqueById, walletKeys } from "@tokuly/core/wallet";
 import { ChevronRight, Send } from "lucide-react";
 import { useState } from "react";
@@ -48,10 +49,15 @@ function rangeRequest(range: Range): { from: Date; bucket: wallet.EarningsBucket
 function usePayoutRequests() {
   return useInfiniteQuery({
     queryKey: walletKeys.payouts,
-    queryFn: ({ pageParam }) =>
-      earningsClient().listPayoutRequests({ page: { limit: PAGE_SIZE, cursor: pageParam } }),
+    queryFn: ({ pageParam, signal }) =>
+      earningsClient().listPayoutRequests(
+        { page: { limit: PAGE_SIZE, cursor: pageParam } },
+        { signal },
+      ),
     initialPageParam: "",
     getNextPageParam: (last) => last.page?.nextCursor || undefined,
+    // Statuses are pushed: a read in flight does not take them back (`rememberPayout`).
+    persister: journal,
   });
 }
 

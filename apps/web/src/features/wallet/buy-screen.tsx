@@ -8,6 +8,7 @@ import {
   rememberBalance,
   rememberPurchase,
   walletKeys,
+  walletQueries,
 } from "@tokuly/core/wallet";
 import { ReceiptText } from "lucide-react";
 import { useState } from "react";
@@ -238,9 +239,7 @@ function PurchaseDialog({
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [purchaseId, setPurchaseId] = useState<string | null>(null);
   const purchase = useQuery({
-    queryKey: walletKeys.purchase(purchaseId ?? ""),
-    queryFn: async () =>
-      (await walletClient().getPurchase({ purchaseId: purchaseId ?? "" })).purchase ?? null,
+    ...walletQueries.purchase(walletClient, purchaseId ?? ""),
     enabled: purchaseId !== null,
   }).data;
 

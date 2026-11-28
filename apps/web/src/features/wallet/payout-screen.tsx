@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { toDate, wallet } from "@tokuly/api";
+import { journal } from "@tokuly/core/query";
 import { formatCoins, walletKeys } from "@tokuly/core/wallet";
 import { Check, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -14,10 +15,16 @@ import { Fact, LinkButton } from "./parts";
 import { PayoutAmount, PayoutStatusChip, payoutMethodKey, useCancelPayout } from "./payouts";
 
 /** The API lists a user's requests but has no single-request lookup for them: walk the list. */
-async function findPayout(payoutId: string): Promise<wallet.PayoutRequest | null> {
+async function findPayout(
+  payoutId: string,
+  signal: AbortSignal,
+): Promise<wallet.PayoutRequest | null> {
   let cursor = "";
   do {
-    const page = await earningsClient().listPayoutRequests({ page: { limit: 100, cursor } });
+    const page = await earningsClient().listPayoutRequests(
+      { page: { limit: 100, cursor } },
+      { signal },
+    );
     const found = page.payouts.find((payout) => payout.id === payoutId);
     if (found) return found;
     cursor = page.page?.nextCursor ?? "";
@@ -30,7 +37,9 @@ export function PayoutScreen({ payoutId }: { payoutId: string }) {
   const { t, i18n } = useTranslation("wallet");
   const { data: payout, isPending } = useQuery({
     queryKey: walletKeys.payout(payoutId),
-    queryFn: () => findPayout(payoutId),
+    queryFn: ({ signal }) => findPayout(payoutId, signal),
+    // Its status is pushed: a read in flight does not take it back (`rememberPayout`).
+    persister: journal,
   });
   const [confirming, setConfirming] = useState(false);
   const cancel = useCancelPayout();
