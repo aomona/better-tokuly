@@ -1,0 +1,234 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type federation, toDate } from "@tokuly/api";
+import { Check, Copy, Globe, KeyRound } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "#/components/ui/button";
+import { ConfirmDialog } from "#/components/ui/confirm";
+import { LoadMore } from "#/components/ui/load-more";
+import { Skeleton } from "#/components/ui/page";
+import { SwitchRow } from "#/components/ui/switch";
+import { Group, SettingsPage } from "#/features/settings/shell/settings-page";
+import { errorMessage } from "#/lib/errors";
+import { useTranslation } from "#/lib/use-translation";
+import { federationClient, federationKeys, federationQueries, unavailableText } from "./data";
+
+/** A follower about to be removed, and whether for good. */
+type Removal = { follower: federation.RemoteFollower; block: boolean };
+
+/** `/settings/federation`: the account on Misskey, Mastodon and other servers. */
+export function FederationScreen() {
+  const { t, i18n } = useTranslation("federation");
+  const queryClient = useQueryClient();
+  const settings = useQuery(federationQueries.settings(federationClient));
+  const current = settings.data?.settings;
+  const enabled = current?.enabled ?? false;
+  const unavailable = unavailableText(current?.unavailableReason);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const [confirmRotate, setConfirmRotate] = useState(false);
+
+  const saved = (next: federation.FederationSettings | undefined) => {
+    queryClient.setQueryData(federationKeys.settings, { ...settings.data, settings: next });
+    return queryClient.invalidateQueries({ queryKey: federationKeys.followers });
+  };
+  const update = useMutation({
+    mutationFn: (on: boolean) => federationClient().updateFederationSettings({ enabled: on }),
+    onSuccess: (response) => {
+      setConfirmOff(false);
+      toast.success(response.settings?.enabled ? t("toast.on") : t("toast.off"));
+      return saved(response.settings);
+    },
+    onError: (error) => {
+      setConfirmOff(false);
+      toast.error(errorMessage(error, { namespace: "federation" }));
+    },
+  });
+  const rotate = useMutation({
+    mutationFn: () => federationClient().rotateFederationKey({}),
+    onSuccess: (response) => {
+      setConfirmRotate(false);
+      toast.success(t("key.rotated"));
+      return saved(response.settings);
+    },
+    onError: (error) => {
+      setConfirmRotate(false);
+      toast.error(errorMessage(error, { namespace: "federation" }));
+    },
+  });
+
+  const keyMade = toDate(current?.keyCreatedAt)?.toLocaleDateString(i18n.language, {
+    dateStyle: "medium",
+  });
+
+  return (
+    <SettingsPage title={t("title")}>
+      <Group title={t("group")} lead={t("lead")} flush>
+        {settings.isPending ? (
+          <Skeleton className="h-16" />
+        ) : (
+          <SwitchRow
+            label={
+              <span className="inline-flex items-center gap-2">
+                <Globe className="size-4" aria-hidden />
+                {t("toggle")}
+              </span>
+            }
+            hint={
+              unavailable
+                ? t(unavailable)
+                : enabled
+                  ? t("onHint", { address: current?.address })
+                  : t("offHint")
+            }
+            checked={enabled}
+            disabled={update.isPending || (!enabled && !!unavailable)}
+            onChange={(next) => (next ? update.mutate(true) : setConfirmOff(true))}
+          />
+        )}
+      </Group>
+
+      {enabled && current && (
+        <>
+          <Group title={t("address.label")}>
+            <AddressRow address={current.address} />
+          </Group>
+          <Followers />
+          <Group title={t("key.title")}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 text-sm text-ink-soft">
+                <KeyRound className="size-4" aria-hidden />
+                {keyMade && t("key.created", { when: keyMade })}
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => setConfirmRotate(true)}>
+                {t("key.rotate")}
+              </Button>
+            </div>
+          </Group>
+        </>
+      )}
+
+      <Group title={t("what.title")}>
+        <p className="text-sm leading-relaxed">{t("what.goes")}</p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{t("what.stays")}</p>
+      </Group>
+
+      <ConfirmDialog
+        open={confirmOff}
+        onOpenChange={setConfirmOff}
+        title={t("off.title")}
+        description={t("off.body")}
+        confirmLabel={t("off.confirm")}
+        danger
+        loading={update.isPending}
+        onConfirm={() => update.mutate(false)}
+      />
+      <ConfirmDialog
+        open={confirmRotate}
+        onOpenChange={setConfirmRotate}
+        title={t("key.confirmTitle")}
+        description={t("key.confirmBody")}
+        confirmLabel={t("key.confirm")}
+        loading={rotate.isPending}
+        onConfirm={() => rotate.mutate()}
+      />
+    </SettingsPage>
+  );
+}
+
+function AddressRow({ address }: { address: string }) {
+  const { t } = useTranslation("federation");
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(address);
+    setCopied(true);
+    toast.success(t("address.copied"));
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <div className="flex items-center gap-3">
+      <code className="min-w-0 flex-1 truncate font-mono text-[15px] font-bold">{address}</code>
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+        onClick={copy}
+      >
+        {t("address.copy")}
+      </Button>
+    </div>
+  );
+}
+
+function Followers() {
+  const { t } = useTranslation("federation");
+  const queryClient = useQueryClient();
+  const followers = useInfiniteQuery(federationQueries.followers(federationClient));
+  const rows = followers.data?.pages.flatMap((page) => page.followers) ?? [];
+  const [removal, setRemoval] = useState<Removal>();
+
+  const remove = useMutation({
+    mutationFn: ({ follower, block }: Removal) =>
+      federationClient().removeRemoteFollower({ followerId: follower.id, block }),
+    onSuccess: (_, { block }) => {
+      setRemoval(undefined);
+      toast.success(block ? t("followers.blocked") : t("followers.removed"));
+      return queryClient.invalidateQueries({ queryKey: federationKeys.all });
+    },
+    onError: (error) => {
+      setRemoval(undefined);
+      toast.error(errorMessage(error, { namespace: "federation" }));
+    },
+  });
+
+  return (
+    <Group title={t("followers.title")} flush>
+      {followers.isPending ? (
+        <Skeleton className="h-14" />
+      ) : rows.length === 0 ? (
+        <p className="px-3 py-3 text-sm text-ink-soft">{t("followers.empty")}</p>
+      ) : (
+        <ul>
+          {rows.map((follower) => (
+            <li key={follower.id} className="flex items-center gap-3 rounded-2xl px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-bold">
+                  {follower.displayName || follower.address}
+                </span>
+                <span className="block truncate text-sm text-ink-soft">{follower.address}</span>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRemoval({ follower, block: false })}
+              >
+                {t("followers.remove")}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setRemoval({ follower, block: true })}
+              >
+                {t("followers.block")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <LoadMore query={followers} />
+      <ConfirmDialog
+        open={!!removal}
+        onOpenChange={(open) => !open && setRemoval(undefined)}
+        title={
+          removal?.block
+            ? t("followers.blockTitle", { address: removal.follower.address })
+            : t("followers.removeTitle", { address: removal?.follower.address })
+        }
+        description={removal?.block ? t("followers.blockBody") : t("followers.removeBody")}
+        confirmLabel={removal?.block ? t("followers.block") : t("followers.remove")}
+        danger={removal?.block}
+        loading={remove.isPending}
+        onConfirm={() => removal && remove.mutate(removal)}
+      />
+    </Group>
+  );
+}

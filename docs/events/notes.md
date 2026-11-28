@@ -45,6 +45,11 @@ than the author (the author may renote their own followers, friends, close
 friends and circle notes; a renote never shows the note to anyone outside
 its audience). A lock or unlock applies at once.
 
+Other servers get listed notes only: `tokuly_notes::listed` hands them to the
+federation domain (through a server bridge) as an anonymous viewer sees
+them, and federation follows the events below to withdraw what stops being
+listed ([`docs/federation.md`](../federation.md)).
+
 Web paths used in notifications, activity entries, search documents and
 reports: `/notes/<note_id>`, `/notes/tags/<tag>`, `/stories/<story_id>`.
 

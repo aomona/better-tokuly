@@ -47,6 +47,14 @@
 		}
 	}
 
+	# ActivityPub (the federation domain): other servers look accounts up
+	# and post to inboxes at these paths, which must not move, so the API
+	# gets them as they are. The API answers 404 while federation is off.
+	@federation path /.well-known/webfinger /ap/*
+	handle @federation {
+		reverse_proxy h2c://{$TOKULY_EDGE_API:api:8081}
+	}
+
 	# WebSocket fallback of the realtime gateway (WebTransport bypasses the edge).
 	handle /rt/ws {
 		reverse_proxy {$TOKULY_EDGE_REALTIME:realtime:8082}

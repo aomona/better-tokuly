@@ -12,6 +12,7 @@ use tokuly_core::{Core, analytics, auth::auth_middleware, events};
 use tokuly_dev::{Dev, DevConfig};
 use tokuly_emoji::{Emoji, EmojiConfig};
 use tokuly_engagement::{Engagement, EngagementConfig};
+use tokuly_federation::{Federation, FederationConfig};
 use tokuly_feed::{Feed, FeedConfig};
 use tokuly_geo::{Geo, GeoConfig};
 use tokuly_identity::{Identity, IdentityConfig};
@@ -90,6 +91,8 @@ pub struct DomainConfigs {
     #[command(flatten)]
     pub dev: DevConfig,
     #[command(flatten)]
+    pub federation: FederationConfig,
+    #[command(flatten)]
     pub engagement: EngagementConfig,
     #[command(flatten)]
     pub realtime: RealtimeConfig,
@@ -122,6 +125,7 @@ pub struct Domains {
     pub moments: Moments,
     pub community: Community,
     pub dev: Dev,
+    pub federation: Federation,
     pub engagement: Engagement,
     pub gateway: Gateway,
 }
@@ -155,6 +159,7 @@ impl Domains {
         let community = Community::new(core.clone(), identity.clone(), cfg.community)?;
         // From here on `tkl_…` bearer tokens authenticate.
         let dev = Dev::new(core.clone(), identity.clone(), cfg.dev)?;
+        let federation = Federation::new(core.clone(), identity.clone(), cfg.federation)?;
         // After every domain that owns subjects: engagement only fills in the
         // subject types nobody else registered a resolver for.
         let engagement = Engagement::new(core.clone(), identity.clone(), cfg.engagement)?;
@@ -184,6 +189,7 @@ impl Domains {
             moments,
             community,
             dev,
+            federation,
             engagement,
             gateway,
         };
@@ -218,6 +224,7 @@ impl Domains {
         router = self.moments.register(router);
         router = self.community.register(router);
         router = self.dev.register(router);
+        router = self.federation.register(router);
         router = self.engagement.register(router);
         router = self.gateway.register(router);
         router
@@ -299,6 +306,7 @@ pub fn spawn_workers(core: &Core, domains: &Domains) {
     domains.moments.spawn_workers();
     domains.community.spawn_workers();
     domains.dev.spawn_workers();
+    domains.federation.spawn_workers();
     domains.engagement.spawn_workers();
     tracing::info!("workers started");
 }
@@ -410,6 +418,8 @@ pub fn api_router(core: Core, domains: &Domains, api: &ApiConfig) -> axum::Route
         .merge(domains.media.http_routes())
         // An app opening the web signed in (a one-time code for a cookie).
         .merge(domains.identity.http_routes())
+        // ActivityPub: WebFinger and `/ap/*`, for other servers (off unless federation is on).
+        .merge(domains.federation.http_routes())
         .fallback_service(connect.into_axum_service().with_deadline_policy(api.deadlines()))
         .layer(axum::middleware::from_fn_with_state(core.auth_layer.clone(), auth_middleware))
         // Our own infrastructure calling in. Both prove who they are in

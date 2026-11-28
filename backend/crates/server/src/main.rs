@@ -353,6 +353,7 @@ const SEALED: &[&[tokuly_core::rekey::Sealed]] = &[
     tokuly_live::SEALED,
     tokuly_wallet::SEALED,
     tokuly_dev::SEALED,
+    tokuly_federation::SEALED,
 ];
 
 async fn rekey(core: &Core) -> anyhow::Result<()> {

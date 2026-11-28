@@ -1,0 +1,49 @@
+[package]
+name = "tokuly-federation"
+description = "Federation: accounts and their public notes on the fediverse over ActivityPub (WebFinger, actors, inbox and outbox, HTTP Signatures)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+tokuly-core.workspace = true
+tokuly-proto = { workspace = true, features = ["common", "federation"] }
+tokuly-identity.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+connectrpc.workspace = true
+buffa.workspace = true
+futures.workspace = true
+sqlx.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+url.workspace = true
+clap.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
+parking_lot.workspace = true
+bytes.workspace = true
+base64.workspace = true
+sha2.workspace = true
+aws-lc-rs.workspace = true
+
+[dev-dependencies]
+# The notes domain behind the bridge the server gives this one, so the
+# tests publish real notes with their real audiences.
+tokuly-notes.workspace = true
+tokuly-social.workspace = true
+tokuly-proto = { workspace = true, features = ["notes", "social"] }
+tokuly-testkit.workspace = true
+tower.workspace = true
+http-body-util.workspace = true
+buffa.workspace = true
+futures.workspace = true

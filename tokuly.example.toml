@@ -1816,6 +1816,39 @@
 # (TOKULY_DEV_DEMO_PASSWORD; secret; restart: api, worker)
 # demo_password = ""
 
+[federation]
+
+# Take part in the fediverse (ActivityPub): accounts may then turn federation on for themselves.
+# Off: the endpoints answer 404 and nothing is delivered.
+# (TOKULY_FEDERATION_ENABLED; restart: api, worker)
+# enabled = false
+
+# Seconds one request to another server may take.
+# (TOKULY_FEDERATION_TIMEOUT_SECONDS; restart: api, worker)
+# timeout_seconds = 10
+
+# Attempts at one delivery before it is given up.
+# (TOKULY_FEDERATION_MAX_ATTEMPTS; console; restart: api, worker)
+# max_attempts = 8
+
+# Seconds before the first retry of a delivery; each later one waits four times longer (at most a
+# day).
+# (TOKULY_FEDERATION_RETRY_SECONDS; console; restart: api, worker)
+# retry_seconds = 60
+
+# Followers on other servers one account may have; follows beyond are refused.
+# (TOKULY_FEDERATION_MAX_FOLLOWERS; console; restart: api, worker)
+# max_followers = 10000
+
+# Activities one other server may post to the inboxes per minute.
+# (TOKULY_FEDERATION_INBOX_PER_HOST_PER_MINUTE; console; restart: api, worker)
+# inbox_per_host_per_minute = 300
+
+# Development and tests: let federation reach loopback addresses on any port over `http://`. Private
+# and link-local addresses stay refused. Refused in production.
+# (TOKULY_FEDERATION_ALLOW_LOOPBACK; restart: api, worker)
+# allow_loopback = false
+
 [engagement]
 
 # Comments (and replies) one user may write per minute.

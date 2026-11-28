@@ -51,6 +51,8 @@ pub use tokuly::dev::v1 as dev;
 pub use tokuly::emoji::v1 as emoji;
 #[cfg(feature = "engagement")]
 pub use tokuly::engagement::v1 as engagement;
+#[cfg(feature = "federation")]
+pub use tokuly::federation::v1 as federation;
 #[cfg(feature = "feed")]
 pub use tokuly::feed::v1 as feed;
 #[cfg(feature = "geo")]

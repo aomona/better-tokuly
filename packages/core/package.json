@@ -16,6 +16,7 @@
     "./community": "./src/community/index.ts",
     "./community/categories": "./src/community/categories.ts",
     "./emoji": "./src/emoji/index.ts",
+    "./federation": "./src/federation/index.ts",
     "./footprints": "./src/footprints/index.ts",
     "./friends": "./src/friends/index.ts",
     "./history": "./src/history/index.ts",

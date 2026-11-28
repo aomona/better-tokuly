@@ -1013,6 +1013,11 @@ export default {
   SPENDING_LIMIT_INVALID: "上限は0円〜1億円のあいだで決めてね",
   SPENDING_LIMIT_REACHED: "今月使えるのはここまで！来月になったらまた使えるよ",
   SPENDING_LIMIT_RESTRICTED: "18歳になるまでは、上限をこれより上げたり外したりはできないよ",
+  // federation
+  FEDERATION_UNAVAILABLE: "このサーバーは他のサーバーとの連合をしていないよ",
+  MINORS_CANNOT_FEDERATE: "他のサーバーとの連合は18歳から使えるよ",
+  FEDERATION_OFF: "先に連合をオンにしてね",
+  FOLLOWER_NOT_FOUND: "このフォロワーはもういないみたい",
   // reasons no screen had a text for yet
   ACCOUNT_CLOSED: "相手のアカウントはもう削除されているよ",
   ACCOUNT_EXISTS: "このメールアドレスのアカウントはもうあるよ",

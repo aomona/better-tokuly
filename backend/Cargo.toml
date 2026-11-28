@@ -58,6 +58,7 @@ tokuly-spaces = { path = "crates/spaces" }
 tokuly-moments = { path = "crates/moments" }
 tokuly-community = { path = "crates/community" }
 tokuly-dev = { path = "crates/dev" }
+tokuly-federation = { path = "crates/federation" }
 tokuly-demo = { path = "crates/demo" }
 tokuly-testkit = { path = "crates/testkit" }
 
@@ -108,6 +109,8 @@ base64 = "0.23"
 hex = "0.4"
 subtle = "2.6"
 chacha20poly1305 = "0.11"
+# RSA keys and signatures for ActivityPub (federation): constant-time, already in the tree through jsonwebtoken.
+aws-lc-rs = "1.19"
 
 # ── serde & data ──
 serde = { version = "1", features = ["derive"] }

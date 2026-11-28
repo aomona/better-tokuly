@@ -273,6 +273,18 @@ const DOMAINS: &[Domain] = &[
         )),
     },
     Domain {
+        name: "federation",
+        sensitive: false,
+        read: (
+            "他のサーバー（Misskey・Mastodonなど）との連合の設定と、他のサーバーのフォロワーを見る",
+            "See your federation settings (Misskey, Mastodon and other servers) and your followers there",
+        ),
+        write: Some((
+            "他のサーバーのフォロワーを外す・ブロックする（連合のオン・オフと鍵の更新はできません）",
+            "Remove or block your followers on other servers (never turns federation on or off, never renews its key)",
+        )),
+    },
+    Domain {
         name: "realtime",
         sensitive: false,
         read: ("リアルタイム接続先の情報を取得する", "Look up the realtime endpoints"),

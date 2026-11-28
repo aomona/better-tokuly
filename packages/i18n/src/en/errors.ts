@@ -1013,6 +1013,11 @@ export default {
   SPENDING_LIMIT_INVALID: "Pick a limit between ¥0 and ¥100,000,000",
   SPENDING_LIMIT_REACHED: "That's all you can spend this month! It starts over next month",
   SPENDING_LIMIT_RESTRICTED: "Until you turn 18, the limit can't go higher than this or be removed",
+  // federation
+  FEDERATION_UNAVAILABLE: "This server does not federate with other servers",
+  MINORS_CANNOT_FEDERATE: "Federation with other servers is for people 18 and over",
+  FEDERATION_OFF: "Turn federation on first",
+  FOLLOWER_NOT_FOUND: "This follower is no longer there",
   // reasons no screen had a text for yet
   ACCOUNT_CLOSED: "The other account has been deleted",
   ACCOUNT_EXISTS: "An account with this email address already exists",

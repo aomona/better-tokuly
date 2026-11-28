@@ -1,0 +1,64 @@
+# federation — events, jobs and configuration
+
+Crate `tokuly-federation`, migration `2600_federation.sql`, API
+`tokuly.federation.v1` (`FederationService`), plain HTTP endpoints for other
+servers (`/.well-known/webfinger`, `/ap/*`; the edge forwards both to the API
+unchanged). Depends on `identity` only; the notes it publishes come through
+`PublicNotes`, which the server bridges to `tokuly_notes::listed`. The
+security model is [`docs/federation.md`](../federation.md).
+
+## Endpoints
+
+| Path | What |
+|---|---|
+| `GET /.well-known/webfinger?resource=acct:<handle>@<host>` | the actor of an account that federates |
+| `GET /ap/users/<id>` | the actor (`Person`, `Service` for bots), with its public key |
+| `GET /ap/users/<id>/outbox` | `Create(Note)` for the notes everyone may see; `?page=true[&before=<note>]` |
+| `GET /ap/users/<id>/followers`, `/following` | counts only |
+| `POST /ap/users/<id>/inbox`, `POST /ap/inbox` | activities from other servers |
+| `GET /ap/notes/<id>` | a note everyone may see, or a Tombstone (410) once withdrawn |
+| `GET /ap/actor` | the server's actor, whose key signs fetches |
+
+## Events emitted
+
+None.
+
+## Events consumed
+
+Durable consumers `federation-notes` and `federation-accounts`. Every
+handler reads the note or account as it is now, so a repeated or late event
+changes nothing. Withdrawals are handled while the server's switch is off
+too; publications are not.
+
+| Topic | Reaction |
+|---|---|
+| `notes.note.created` | The note is published (`Create` to the followers' inboxes) if its author federates and everyone may see it. |
+| `notes.note.visibility_changed` | A published note nobody outside its audience may see any more is withdrawn (`Delete`); a withdrawn one everyone may see again is published again. |
+| `notes.note.edited` | A published note goes out again (`Update`). |
+| `notes.note.deleted` | A published note is withdrawn for good. |
+| `identity.user.deleted` | The account is taken off the fediverse like one turned off (`Delete(Person)`); its blocks go now, its key, publications and deliveries once nothing is left to deliver. |
+| `identity.user.banned` | The same farewell; the account stays off after the suspension is lifted until its owner turns it on. |
+
+## Jobs and timers
+
+| Name | What |
+|---|---|
+| `federation.deliver` `{ delivery_id }` | One attempt at one delivery (`federation_deliveries`): asks whether it may still go, signs it with the account's current key, sends it. |
+| timer, 15 s | Queues deliveries whose retry is due (the safety net for lost jobs). |
+| timer, 1 h | Drops settled deliveries after a week, turned-off accounts (their keys) a day after nothing is left to deliver, and remote actors that follow nobody here after a week. |
+
+## Configuration
+
+| Setting | Default | |
+|---|---|---|
+| `TOKULY_FEDERATION_ENABLED` | `false` | The server takes part. Not in the console. |
+| `TOKULY_FEDERATION_TIMEOUT_SECONDS` | 10 | One request to another server. |
+| `TOKULY_FEDERATION_MAX_ATTEMPTS` | 8 | Attempts at one delivery. |
+| `TOKULY_FEDERATION_RETRY_SECONDS` | 60 | First retry; each later one waits four times longer (at most a day). |
+| `TOKULY_FEDERATION_MAX_FOLLOWERS` | 10 000 | Followers elsewhere per account. |
+| `TOKULY_FEDERATION_INBOX_PER_HOST_PER_MINUTE` | 300 | Activities one server may post. |
+| `TOKULY_FEDERATION_ALLOW_LOOPBACK` | `false` | Development and tests only; refused in production. |
+
+The private keys (`federation_accounts.private_key`,
+`federation_instance_key.private_key`) are sealed with the server secret and
+resealed by `tokuly rekey`.

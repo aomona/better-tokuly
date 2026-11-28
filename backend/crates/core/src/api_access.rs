@@ -408,6 +408,15 @@ const TABLE: &[(&str, &[(&str, Rule)])] = &[
         // A report about a chat message quotes it.
         ("ListMyReports", With(&["engagement:read", "chat:read"])),
     ]),
+    // Taking the account onto other servers, or giving it a new key, is the
+    // person's own decision: an application cannot make it for them.
+    ("tokuly.federation.v1.FederationService", &[
+        ("GetFederationSettings", Read),
+        ("UpdateFederationSettings", Session),
+        ("RotateFederationKey", Session),
+        ("ListRemoteFollowers", Read),
+        ("RemoveRemoteFollower", Write),
+    ]),
     ("tokuly.feed.v1.ActivityService", &[
         ("ListMyActivity", With(&["feed:read", "geo:read"])),
         ("DeleteActivity", Write),

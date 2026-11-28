@@ -16,6 +16,7 @@ export * as common from "./gen/tokuly/common/v1/common_pb.js";
 export * as community from "./gen/tokuly/community/v1/community_pb.js";
 export * as emoji from "./gen/tokuly/emoji/v1/emoji_pb.js";
 export * as engagement from "./gen/tokuly/engagement/v1/engagement_pb.js";
+export * as federation from "./gen/tokuly/federation/v1/federation_pb.js";
 export * as feed from "./gen/tokuly/feed/v1/feed_pb.js";
 export * as geo from "./gen/tokuly/geo/v1/geo_pb.js";
 export * as identity from "./gen/tokuly/identity/v1/identity_pb.js";

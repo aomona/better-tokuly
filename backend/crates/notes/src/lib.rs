@@ -9,6 +9,8 @@
 //! - [`events`] holds the payloads of the events this domain emits.
 //! - [`Notes::post_note`] posts a note without going through the API (the
 //!   demo simulator).
+//! - [`listed`]: the notes everyone may see, as plain data, for publishing
+//!   them to other servers (federation, through a bridge).
 //!
 //! # Map of the crate
 //!
@@ -61,6 +63,7 @@ pub mod highlights;
 mod hydrate;
 mod insights;
 mod list_svc;
+pub mod listed;
 pub mod lists;
 pub mod markup;
 pub mod model;

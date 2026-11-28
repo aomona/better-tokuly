@@ -1,0 +1,8 @@
+//! Integration tests of the federation domain, one binary (one database).
+mod common;
+
+mod delivery;
+mod documents;
+mod egress;
+mod inbox;
+mod settings;

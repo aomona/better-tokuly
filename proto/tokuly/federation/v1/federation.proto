@@ -1,0 +1,117 @@
+syntax = "proto3";
+
+// Federation: an account and its public notes on the fediverse (ActivityPub:
+// Misskey, Mastodon and the other servers that speak it).
+//
+// - Off unless the server's operator turns it on (TOKULY_FEDERATION_ENABLED),
+//   and then off for every account until its owner turns it on. Minors
+//   cannot turn it on.
+// - An account that federates is `@handle@<server>` elsewhere. Only its
+//   notes that everyone may see (public, and the account not locked) leave
+//   the server; friends', followers' and private notes, stories, chat,
+//   location and everything else never do (docs/federation.md).
+// - People on other servers can follow it (accepted automatically). They
+//   are listed here and can be removed or blocked.
+package tokuly.federation.v1;
+
+import "google/protobuf/timestamp.proto";
+import "tokuly/common/v1/common.proto";
+
+// The caller's federation settings and their followers on other servers.
+//
+// Every RPC needs a signed-in caller (SIGN_IN_REQUIRED). Changes are rate
+// limited per caller (RATE_LIMITED).
+service FederationService {
+  rpc GetFederationSettings(GetFederationSettingsRequest) returns (GetFederationSettingsResponse);
+  // Turns federation on or off for the caller. On: the account gets its
+  // key and can be found and followed from other servers; its public notes
+  // from now on are delivered to its followers there. Off: other servers
+  // are told the account is gone, and its followers there are removed.
+  // Errors: FEDERATION_UNAVAILABLE (the server does not federate),
+  // MINORS_CANNOT_FEDERATE (under 18, or no birthdate given), RATE_LIMITED.
+  rpc UpdateFederationSettings(UpdateFederationSettingsRequest) returns (UpdateFederationSettingsResponse);
+  // Replaces the key other servers check the account's deliveries with,
+  // and tells its followers' servers. Errors: FEDERATION_OFF (the caller
+  // does not federate), RATE_LIMITED.
+  rpc RotateFederationKey(RotateFederationKeyRequest) returns (RotateFederationKeyResponse);
+  // The caller's followers on other servers, newest first.
+  rpc ListRemoteFollowers(ListRemoteFollowersRequest) returns (ListRemoteFollowersResponse);
+  // Removes one of them (their server is told). With `block`, that account
+  // cannot follow again. Errors: FOLLOWER_NOT_FOUND, RATE_LIMITED.
+  rpc RemoveRemoteFollower(RemoveRemoteFollowerRequest) returns (RemoveRemoteFollowerResponse);
+}
+
+// Why the caller cannot turn federation on.
+enum FederationUnavailableReason {
+  // They can.
+  FEDERATION_UNAVAILABLE_REASON_UNSPECIFIED = 0;
+  // The server does not federate.
+  FEDERATION_UNAVAILABLE_REASON_SERVER = 1;
+  // Under 18, or no birthdate given.
+  FEDERATION_UNAVAILABLE_REASON_MINOR = 2;
+}
+
+message FederationSettings {
+  // Whether the caller federates now.
+  bool enabled = 1;
+  // Set when the caller cannot turn it on (`enabled` is then false).
+  FederationUnavailableReason unavailable_reason = 2;
+  // The account's address on other servers, e.g. `@yui@tokuly.example`.
+  string address = 3;
+  // The account's ActivityPub actor; empty while it does not federate.
+  string actor_url = 4;
+  // When the current key was made; unset while it does not federate.
+  google.protobuf.Timestamp key_created_at = 5;
+  int32 remote_follower_count = 6;
+}
+
+message GetFederationSettingsRequest {}
+
+message GetFederationSettingsResponse {
+  FederationSettings settings = 1;
+}
+
+message UpdateFederationSettingsRequest {
+  bool enabled = 1;
+}
+
+message UpdateFederationSettingsResponse {
+  FederationSettings settings = 1;
+}
+
+message RotateFederationKeyRequest {}
+
+message RotateFederationKeyResponse {
+  FederationSettings settings = 1;
+}
+
+// An account on another server that follows the caller. Names come from
+// that server and are shown as plain text.
+message RemoteFollower {
+  string id = 1;
+  // Its ActivityPub actor.
+  string actor_url = 2;
+  // `@name@host`.
+  string address = 3;
+  string display_name = 4;
+  // Its profile page on its own server, when it gave one.
+  string profile_url = 5;
+  google.protobuf.Timestamp followed_at = 6;
+}
+
+message ListRemoteFollowersRequest {
+  tokuly.common.v1.PageRequest page = 1;
+}
+
+message ListRemoteFollowersResponse {
+  repeated RemoteFollower followers = 1;
+  tokuly.common.v1.PageInfo page = 2;
+}
+
+message RemoveRemoteFollowerRequest {
+  string follower_id = 1;
+  // Also refuse that account's follows from now on.
+  bool block = 2;
+}
+
+message RemoveRemoteFollowerResponse {}

@@ -14,6 +14,7 @@ use tokuly_core::{outbound::Localized, prelude::*, subject::SubjectInfo};
 use tokuly_chat::Chat;
 use tokuly_dev::{ConversationNotices, ImageStore};
 use tokuly_engagement::{ChannelDirectory, Engagement};
+use tokuly_federation::{PublicNote, PublicNotes};
 use tokuly_media::assets;
 use tokuly_proto::{
     common::{ChannelSummary, StampRef, SubjectType},
@@ -38,6 +39,41 @@ pub fn connect(core: &Core, domains: &Domains) {
     domains.admin.set_report_evidence(Arc::new(EvidenceOfReports));
     domains.admin.set_reported_subjects(Arc::new(ReportedForModerators { engagement: domains.engagement.clone() }));
     domains.shorts.set_clip_directory(Arc::new(ClipsForShorts { core: core.clone() }));
+    domains.federation.set_public_notes(Arc::new(NotesForFederation { notes: domains.notes.clone() }));
+}
+
+/// Publishing notes on other servers: federation asks, the notes domain
+/// answers with what everyone may see (`tokuly_notes::listed`).
+struct NotesForFederation {
+    notes: tokuly_notes::Notes,
+}
+
+fn public_note(note: tokuly_notes::listed::ListedNote) -> PublicNote {
+    PublicNote {
+        id: note.id,
+        author_id: note.author_id,
+        text: note.text,
+        content_warning: note.content_warning,
+        language: note.language,
+        reply_to_id: note.reply_to_id,
+        created_at: note.created_at,
+        edited_at: note.edited_at,
+    }
+}
+
+#[async_trait]
+impl PublicNotes for NotesForFederation {
+    async fn note(&self, note_id: Uuid) -> AppResult<Option<PublicNote>> {
+        Ok(self.notes.listed_note(note_id).await?.map(public_note))
+    }
+
+    async fn notes_by(&self, author_id: Uuid, before: Option<Uuid>, limit: i64) -> AppResult<Vec<PublicNote>> {
+        Ok(self.notes.listed_notes_by(author_id, before, limit).await?.into_iter().map(public_note).collect())
+    }
+
+    async fn count_by(&self, author_id: Uuid) -> AppResult<i64> {
+        self.notes.listed_note_count(author_id).await
+    }
 }
 
 /// Stamps in watch-party chat: the video domain asks, the stamp domain decides.

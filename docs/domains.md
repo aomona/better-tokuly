@@ -468,11 +468,27 @@ The whole API is open to the people who use it.
 - An API reference generated from the proto files that the server itself
   serves, and per-token usage statistics.
 
+## federation — 連合（Misskey・Mastodon）
+
+ActivityPub, so accounts and their public notes reach Misskey, Mastodon and
+the rest of the fediverse ([`federation.md`](federation.md)).
+
+- Off for the server unless its operator turns it on; then opt in per
+  account, never for minors. An account that federates is `@handle@host`
+  elsewhere: WebFinger, an actor with its own key (rotatable), an outbox of
+  its notes everyone may see.
+- New public notes go to the followers' servers as signed deliveries with
+  retries; edits follow, and deletions and narrowed audiences are withdrawn.
+  Turning it off removes the account from those servers.
+- People elsewhere follow it (accepted at once); the owner sees them and can
+  remove or block them.
+- Later: following accounts elsewhere from Tokuly, replies, likes and boosts
+  coming in, moderation of other servers, media, profile fields, Misskey's
+  extensions.
+
 ## Planned extensions of existing domains
 
 Collected here so the next pass over each domain has its list:
 
-- **federation** (new, after notes): ActivityPub, so accounts and notes
-  interoperate with Misskey and Mastodon.
 - **web**: deck layout, command palette, theme editor, API explorer.
 

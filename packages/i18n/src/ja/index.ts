@@ -9,6 +9,7 @@ import common from "./common";
 import community from "./community";
 import emoji from "./emoji";
 import errors from "./errors";
+import federation from "./federation";
 import follows from "./follows";
 import footprints from "./footprints";
 import friends from "./friends";
@@ -43,6 +44,7 @@ export default {
   moments,
   friends,
   follows,
+  federation,
   chat,
   notifications,
   stories,

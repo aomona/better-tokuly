@@ -1,0 +1,5 @@
+(request-target): post /ap/users/0190a8f2-0000-7000-8000-000000000001/inbox
+host: tokuly.example
+date: Sun, 29 Nov 2026 10:00:00 GMT
+digest: SHA-256=/e2whnvYBvC9Cf4vAp7uAD/D4USczUR7mpzjs/fFOHc=
+content-type: application/activity+json

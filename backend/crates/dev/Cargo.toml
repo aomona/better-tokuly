@@ -53,6 +53,7 @@ tokuly-proto = { workspace = true, features = [
     "community",
     "emoji",
     "engagement",
+    "federation",
     "feed",
     "geo",
     "identity",

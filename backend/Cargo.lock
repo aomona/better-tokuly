@@ -6206,6 +6206,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokuly-federation"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "aws-lc-rs",
+ "axum",
+ "base64 0.23.1",
+ "buffa",
+ "bytes",
+ "chrono",
+ "clap",
+ "connectrpc",
+ "futures",
+ "http-body-util",
+ "parking_lot 0.13.0",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
+ "tokio",
+ "tokuly-core",
+ "tokuly-identity",
+ "tokuly-notes",
+ "tokuly-proto",
+ "tokuly-social",
+ "tokuly-testkit",
+ "tower",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "tokuly-feed"
 version = "0.1.0"
 dependencies = [
@@ -6697,6 +6732,7 @@ dependencies = [
  "tokuly-dev",
  "tokuly-emoji",
  "tokuly-engagement",
+ "tokuly-federation",
  "tokuly-feed",
  "tokuly-geo",
  "tokuly-identity",

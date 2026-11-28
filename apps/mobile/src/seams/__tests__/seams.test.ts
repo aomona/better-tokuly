@@ -59,6 +59,7 @@ describe("the features on the seams", () => {
     expect(SETTINGS_ROWS.map((row) => row.id)).toEqual([
       "profile",
       "privacy",
+      "federation",
       "notifications",
       "security",
       "accounts",
@@ -132,6 +133,7 @@ describe("the features on the seams", () => {
       "school/new-assignment",
       "school/study",
       "search",
+      "settings/federation",
       "settings/index",
       "settings/notifications",
       "settings/privacy",

@@ -15,6 +15,7 @@ use tokuly_core::{
 use tokuly_dev::DevConfig;
 use tokuly_emoji::EmojiConfig;
 use tokuly_engagement::EngagementConfig;
+use tokuly_federation::FederationConfig;
 use tokuly_feed::FeedConfig;
 use tokuly_geo::GeoConfig;
 use tokuly_identity::IdentityConfig;
@@ -168,6 +169,7 @@ pub fn sections() -> Vec<SectionSpec> {
         SectionSpec::new("moments", MomentsConfig::augment_args).editable(MomentsConfig::CONSOLE_EDITABLE).check(check!(MomentsConfig)),
         SectionSpec::new("community", CommunityConfig::augment_args).editable(CommunityConfig::CONSOLE_EDITABLE).check(check!(CommunityConfig)),
         SectionSpec::new("dev", DevConfig::augment_args).editable(DevConfig::CONSOLE_EDITABLE).check(check!(DevConfig, production)),
+        SectionSpec::new("federation", FederationConfig::augment_args).editable(FederationConfig::CONSOLE_EDITABLE).check(check!(FederationConfig, production)),
         SectionSpec::new("engagement", EngagementConfig::augment_args).editable(EngagementConfig::CONSOLE_EDITABLE).empty_is_value(EngagementConfig::EMPTY_IS_A_VALUE),
     ]
 }
