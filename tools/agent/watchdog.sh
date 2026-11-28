@@ -38,7 +38,7 @@ printf 'dev api %s\n' "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1
 bin=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/target/main/debug/tokuly
 changed=$(git log -1 --format=%ct origin/main -- backend proto ':!*.md' 2>/dev/null || echo 0)
 if [ -x "$bin" ] && [ "$(stat -c %Y "$bin")" -lt "$changed" ]; then
-  echo "FAIL dev api binary is older than main's last backend change: rebuild (CARGO_TARGET_DIR=…/target/main cargo build -p tokuly-server) and restart (machine/dev.sh api)"
+  echo "FAIL dev api binary is older than main's last backend change: tools/agent/machine/dev-api-from-ci.sh (or rebuild: CARGO_TARGET_DIR=…/target/main cargo build -p tokuly-server, then machine/dev.sh api)"
 fi
 
 # Capture the start of this check. Anything posted after this point will still
