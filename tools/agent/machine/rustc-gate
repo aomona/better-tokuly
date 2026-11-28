@@ -18,11 +18,34 @@ SLOTS=${RUSTC_GATE_SLOTS:-14}
 HEAVY_SLOTS=${RUSTC_GATE_HEAVY_SLOTS:-1}
 BUSY=222 # flock's exit code when a slot is taken; no compiler exits with it
 
-# sccache's own commands and cargo's version probes are not compilations.
+# The server of this sccache build, for compilations and sccache's own commands alike. Not the
+# default port: a server cannot be stopped while it compiles, so the previous build's server
+# finishes its compilations there and is stopped once idle. (A new build takes the next port.)
+export SCCACHE_SERVER_PORT=${SCCACHE_SERVER_PORT:-4227}
+
+# sccache's own commands and cargo's version probes are not compilations. (Build scripts'
+# feature probes are, spelled `--crate-name=name`.)
 case " $* " in
-  *" --crate-name "*) ;;
+  *" --crate-name "* | *" --crate-name="*) ;;
   *) exec "$REAL" "$@" ;;
 esac
+
+# Every agent builds in its own worktree into its own target directory, and both paths are in
+# each compilation: in its inputs (the cwd, CARGO_MANIFEST_DIR, OUT_DIR, CARGO_TARGET_DIR) and,
+# through debug info and files included from OUT_DIR, in its outputs, which are the next
+# compilation's inputs. sccache leaves the paths out of its hash (sccache-rust-basedirs.patch)
+# and rustc out of its output, so a crate built by one agent is a cache hit for all the others:
+# the API crate compiles once per version, not once per worktree. Crates from the registry have
+# the same paths everywhere and are left as they are.
+cwd=$(pwd -P)
+SCCACHE_RUST_BASEDIRS="$cwd${CARGO_TARGET_DIR:+:$CARGO_TARGET_DIR}"
+export SCCACHE_RUST_BASEDIRS
+case "$cwd/" in
+  "${CARGO_HOME:-$HOME/.cargo}"/*) ;;
+  *) set -- "$@" "--remap-path-prefix=$cwd=." ;;
+esac
+[ -n "${CARGO_TARGET_DIR:-}" ] && set -- "$@" "--remap-path-prefix=$CARGO_TARGET_DIR=/target"
+set -- "$@" --remap-path-scope=all
 
 # The lead's integration builds do not queue behind the agents': merging finished work is
 # what unblocks everyone else. (RUSTC_GATE_BYPASS=1 in the environment of that build.)

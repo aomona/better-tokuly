@@ -1,0 +1,146 @@
+--- a/src/compiler/rust.rs
++++ b/src/compiler/rust.rs
+@@ -27,7 +27,7 @@
+ use crate::lru_disk_cache::{LruCache, Meter};
+ use crate::mock_command::{CommandCreatorSync, RunCommand};
+ use crate::util::{Digest, fmt_duration_as_secs, hash_all, hash_all_archives, run_input_output};
+-use crate::util::{HashToDigest, OsStrExt};
++use crate::util::{HashToDigest, OsStrExt, strip_basedirs_from_arg};
+ use crate::{counted_array, dist};
+ use async_trait::async_trait;
+ use filetime::FileTime;
+@@ -44,7 +44,7 @@
+ use std::env::consts::DLL_EXTENSION;
+ #[cfg(feature = "dist-client")]
+ use std::env::consts::{DLL_PREFIX, EXE_EXTENSION};
+-use std::ffi::OsString;
++use std::ffi::{OsStr, OsString};
+ use std::fmt;
+ use std::future::Future;
+ use std::hash::Hash;
+@@ -431,6 +431,48 @@
+ /// Version number for cache key.
+ const CACHE_VERSION: &[u8] = b"7";
+ 
++/// The path prefixes stripped from a Rust compilation's hash: the configured basedirs, plus
++/// those the client names in `SCCACHE_RUST_BASEDIRS` (separated like `PATH`), so a build
++/// tool can name the checkout and the build directory of each compilation.
++///
++/// They are stripped from the arguments, the cwd, the `CARGO_*` variables and `OUT_DIR`.
++/// The outputs are restored as they were built, with the paths of the build that stored
++/// them in debug info and metadata, unless rustc was told to remap them
++/// (`--remap-path-prefix`, which a dependent crate needs for its own hits: it hashes the
++/// contents of its dependencies). The dep-info is written afresh for every compilation.
++fn rust_basedirs(env_vars: &[(OsString, OsString)], configured: &[Vec<u8>]) -> Vec<Vec<u8>> {
++    let mut basedirs = configured.to_vec();
++    let named = env_vars.iter().find(|(k, _)| k == "SCCACHE_RUST_BASEDIRS");
++    for dir in named.into_iter().flat_map(|(_, v)| std::env::split_paths(v)) {
++        if !dir.is_absolute() {
++            continue;
++        }
++        let mut bytes = dir.into_os_string().into_encoded_bytes();
++        while bytes.ends_with(b"/") {
++            bytes.pop();
++        }
++        // Stripping the root would strip every path.
++        if bytes.is_empty() {
++            continue;
++        }
++        bytes.push(b'/');
++        if !basedirs.contains(&bytes) {
++            basedirs.push(bytes);
++        }
++    }
++    basedirs
++}
++
++/// `s` without the basedirs, as [`strip_basedirs_from_arg`] strips an argument.
++fn strip_basedirs_os(s: &OsStr, basedirs: &[Vec<u8>]) -> OsString {
++    match strip_basedirs_from_arg(s.as_encoded_bytes(), basedirs) {
++        Cow::Borrowed(_) => s.to_os_string(),
++        // SAFETY: only whole basedirs are removed, and each ends next to an ASCII byte
++        // (its `/`, an `=`, or the end of `s`), so the rest is still valid encoded bytes.
++        Cow::Owned(bytes) => unsafe { OsString::from_encoded_bytes_unchecked(bytes) },
++    }
++}
++
+ /// Run `rustc --emit=dep-info` to get the list of source files and env-deps.
+ ///
+ /// Also returns the dep-info text, from which the dep-info output is written.
+@@ -1657,10 +1699,11 @@
+         _may_dist: bool,
+         pool: &tokio::runtime::Handle,
+         _rewrite_includes_only: bool,
+-        _storage: Arc<dyn Storage>,
++        storage: Arc<dyn Storage>,
+         _cache_control: CacheControl,
+     ) -> Result<HashResult<T>> {
+         trace!("[{}]: generate_hash_key", self.parsed_args.crate_name);
++        let basedirs = rust_basedirs(&env_vars, storage.basedirs());
+         // TODO: this doesn't produce correct arguments if they should be concatenated - should use iter_os_strings
+         let os_string_arguments: Vec<(OsString, Option<OsString>)> = self
+             .parsed_args
+@@ -1701,7 +1744,19 @@
+                 pool,
+             )
+             .await?;
+-            let source_hashes = hash_all(&source_files, &source_hashes_pool).await?;
++            let mut source_hashes = hash_all(&source_files, &source_hashes_pool).await?;
++            // rustc lists the files by path, so checkouts and build directories at other
++            // places can list them in another order. Hash them in the order of their
++            // paths without the basedirs.
++            if !basedirs.is_empty() {
++                let mut by_path: Vec<_> = source_files
++                    .iter()
++                    .map(|f| strip_basedirs_os(f.as_os_str(), &basedirs))
++                    .zip(source_hashes)
++                    .collect();
++                by_path.sort();
++                source_hashes = by_path.into_iter().map(|(_, h)| h).collect();
++            }
+             Ok((source_files, source_hashes, env_deps, dep_info))
+         };
+ 
+@@ -1819,7 +1874,7 @@
+                 .chain(sortables)
+                 .flat_map(|(arg, val)| iter::once(arg).chain(val.as_ref()))
+                 .fold(OsString::new(), |mut a, b| {
+-                    a.push(b);
++                    a.push(strip_basedirs_os(b, &basedirs));
+                     a
+                 })
+         };
+@@ -1843,7 +1898,14 @@
+         for (var, val) in env_deps.iter() {
+             var.hash(&mut HashToDigest { digest: &mut m });
+             m.update(b"=");
+-            val.hash(&mut HashToDigest { digest: &mut m });
++            // OUT_DIR lies in the build directory, and what the crate reads from it is hashed
++            // as a source file. Any other variable the crate reads is kept verbatim: a crate
++            // that bakes in `env!("CARGO_MANIFEST_DIR")` really depends on where it is.
++            if var == "OUT_DIR" {
++                strip_basedirs_os(val, &basedirs).hash(&mut HashToDigest { digest: &mut m });
++            } else {
++                val.hash(&mut HashToDigest { digest: &mut m });
++            }
+         }
+         let mut env_vars: Vec<_> = env_vars
+             .iter()
+@@ -1874,10 +1936,15 @@
+ 
+             var.hash(&mut HashToDigest { digest: &mut m });
+             m.update(b"=");
+-            val.hash(&mut HashToDigest { digest: &mut m });
++            strip_basedirs_os(val, &basedirs).hash(&mut HashToDigest { digest: &mut m });
+         }
+         // 9. The cwd of the compile. This will wind up in the rlib.
+-        cwd.hash(&mut HashToDigest { digest: &mut m });
++        if basedirs.is_empty() {
++            cwd.hash(&mut HashToDigest { digest: &mut m });
++        } else {
++            PathBuf::from(strip_basedirs_os(cwd.as_os_str(), &basedirs))
++                .hash(&mut HashToDigest { digest: &mut m });
++        }
+         // 10. The version of the compiler.
+         self.version.hash(&mut HashToDigest { digest: &mut m });
+ 
