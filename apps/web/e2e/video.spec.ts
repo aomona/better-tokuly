@@ -379,16 +379,16 @@ test("a video that goes live while its channel is read joins the list, ready", a
   const channel = await makeChannel(request, me, `チャンネル${suffix()}`);
   const title = `できたて ${suffix()}`;
   const connected = await pushes(page);
+  const aboutTheVideo = await pushes(page, title);
   const read = await holdAnswers(page, `${CHANNELS}/ListChannelVideos`);
-  const video = await makeVideo(request, me, title, { processed: false });
-  const aboutTheVideo = await pushes(page, video.id);
 
-  // Every read of the channel's videos is answered while the video, published as it is
-  // processed, is not live yet.
+  // Every read of the channel's videos is answered before the video is uploaded.
   await page.goto(`/c/${channel.handle}/videos`);
   await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
   await expect.poll(read.answered, { timeout: 20_000 }).toBe(true);
-  // Processing is done and the video is live: the owner is told over realtime.
+  // Published as it is processed, it goes live once processing is done: the owner is told over
+  // realtime. Only now, so that the page is listening by then.
+  await makeVideo(request, me, title, { processed: false });
   await expect.poll(aboutTheVideo, { timeout: 90_000 }).toBeGreaterThan(0);
 
   await read.release();
