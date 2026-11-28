@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { common, live } from "@tokuly/api";
-import { authorName, mentionOf } from "@tokuly/core/live";
+import { common, type live } from "@tokuly/api";
+import { authorName, chatLineRights, mentionOf } from "@tokuly/core/live";
 import { AtSign, Ban, Flag, Pin, Timer, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -13,8 +13,6 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { chatClient, liveKeys } from "../api";
-
-const { ChatMessageKind, ChatRole } = live;
 
 /** How long a timeout lasts, in seconds; 0 is a ban for good. `key` is `moderation.duration.<key>`. */
 const DURATIONS = [
@@ -155,18 +153,8 @@ export function MessageActions({
   const channelId = stream.summary?.channel?.id ?? "";
   const author = message?.author?.user;
   const own = author !== undefined && author.id === selfId;
-  const byStreamer = message?.role === ChatRole.OWNER;
-  const isGift = message?.kind === ChatMessageKind.GIFT;
-  const moderator = Boolean(viewer?.isModerator);
   const owner = Boolean(viewer?.isOwner);
-  // The streamer's lines are the streamer's alone to delete; gifts need a moderator.
-  const mayDelete = byStreamer ? owner : moderator || (own && !isGift);
-  const mayRestrict =
-    moderator &&
-    author !== undefined &&
-    !own &&
-    !byStreamer &&
-    (owner || message?.role !== ChatRole.MODERATOR);
+  const rights = message ? chatLineRights(message, viewer, selfId) : undefined;
 
   const remove = useMutation({
     mutationFn: (messageId: string) => chatClient().deleteChatMessage({ messageId }),
@@ -205,7 +193,7 @@ export function MessageActions({
                 }}
               />
             )}
-            {moderator && message.kind !== ChatMessageKind.NOTICE && (
+            {rights?.pin && (
               <ActionRow
                 icon={<Pin />}
                 label={t("chat.pin")}
@@ -213,7 +201,7 @@ export function MessageActions({
                 onClick={() => pin.mutate(message.id)}
               />
             )}
-            {mayDelete && (
+            {rights?.delete && (
               <ActionRow
                 icon={<Trash2 />}
                 label={t("chat.delete")}
@@ -222,7 +210,7 @@ export function MessageActions({
                 onClick={() => remove.mutate(message.id)}
               />
             )}
-            {mayRestrict && author && (
+            {rights?.restrict && author && (
               <ActionRow
                 icon={<Timer />}
                 label={t("moderation.restrictAction")}

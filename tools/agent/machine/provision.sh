@@ -12,6 +12,10 @@ sudo -E apt-get install -y -qq --no-install-recommends \
   valkey-server docker.io docker-compose-v2 docker-buildx \
   clang lld mold pkg-config libssl-dev cmake ninja-build jq unzip rsync tini \
   qemu-system-x86 qemu-utils cloud-image-utils genisoimage ovmf openssh-client
+# Tauri's Linux build of apps/studio (the system webview and what it links); libdbus for the keychain (Secret Service).
+sudo -E apt-get install -y -qq --no-install-recommends \
+  libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev librsvg2-dev \
+  libayatana-appindicator3-dev libxdo-dev libdbus-1-dev file xdg-utils
 
 # The packaged services must not grab the default ports; tools/dev/infra.sh runs its own instances.
 sudo service postgresql stop >/dev/null 2>&1 || true

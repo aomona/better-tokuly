@@ -37,6 +37,9 @@ else bad "$bypass rustc compilation(s) bypass sccache (see above)"; fi
 pinned=$(cd "$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)/backend" && rustc --version 2>/dev/null)
 [ -n "$pinned" ] && ok "pinned Rust installed ($pinned)" || bad "the Rust of backend/rust-toolchain.toml is missing (provision.sh)"
 
+# Tauri's Linux build deps (apps/studio).
+pkg-config --exists webkit2gtk-4.1 libsoup-3.0 dbus-1 && ok "Tauri build deps installed" || bad "Tauri build deps missing (provision.sh)"
+
 # Guards.
 pgrep -f 'memguard.sh' >/dev/null && ok "memguard running" || bad "memguard not running (see docs/agents/machine.md)"
 pgrep -f 'diskguard.sh' >/dev/null && ok "diskguard running" || bad "diskguard not running"

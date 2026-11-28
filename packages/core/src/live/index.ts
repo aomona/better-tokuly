@@ -1,8 +1,8 @@
 /**
  * Live logic every app shares: query keys and options, the rules of gifts
  * (tiers, typed amounts, one key per attempt), of the chat (merging pushes,
- * highlights, slow mode, who may write, mentions) and of polls, countdowns,
- * and the cache: a stream under both its IDs, its chat with pushes kept
+ * highlights, slow mode, who may write, who may moderate a line, mentions),
+ * of polls, countdowns and masked stream keys, and the cache: a stream under both its IDs, its chat with pushes kept
  * across a read, and what every pushed `LiveEvent` changes.
  * Players, the realtime subscription and the studio stay in each app.
  */
@@ -21,13 +21,17 @@ export {
   authorName,
   CHAT_LIMIT,
   CHAT_MAX_LENGTH,
+  type ChatLineRights,
   chatBlockReason,
+  chatLineRights,
   chatTextParts,
   countdownParts,
   exactCoins,
   type GiftAttempt,
   giftAttempt,
   giftEntry,
+  maskSecret,
+  maskUrl,
   mentionOf,
   mergePoll,
   newIdempotencyKey,

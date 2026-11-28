@@ -4,7 +4,8 @@ import { formatCoins } from "../wallet/format.js";
 /**
  * The parts of watching a live stream that are plain arithmetic: which tier
  * a gift lands in, how a chat list takes pushes, whether the viewer may
- * write, how a poll is shown. No UI, no network.
+ * write, who may moderate a line, how a poll is shown, how a stream key is
+ * hidden. No UI, no network.
  */
 
 // ───────────────────────────── Gifts ─────────────────────────────
@@ -170,6 +171,43 @@ export function chatBlockReason(viewer: live.StreamViewerState | undefined, nowM
   return viewer.chatBlockReason;
 }
 
+/** What the viewer may do to one chat line, as the server enforces it. */
+export interface ChatLineRights {
+  pin: boolean;
+  delete: boolean;
+  /** Time its author out or ban them. */
+  restrict: boolean;
+}
+
+/**
+ * The moderation a viewer may apply to a chat line: moderators (the streamer
+ * among them) pin and restrict, everyone deletes their own lines but gifts.
+ * The streamer's lines are the streamer's alone to delete, and nobody
+ * restricts the streamer; a moderator does not restrict another moderator.
+ */
+export function chatLineRights(
+  message: live.ChatMessage,
+  viewer: live.StreamViewerState | undefined,
+  selfId: string | undefined,
+): ChatLineRights {
+  const author = message.author?.user;
+  const own = author !== undefined && author.id === selfId;
+  const byStreamer = message.role === live.ChatRole.OWNER;
+  const isGift = message.kind === live.ChatMessageKind.GIFT;
+  const moderator = Boolean(viewer?.isModerator);
+  const owner = Boolean(viewer?.isOwner);
+  return {
+    pin: moderator && message.kind !== live.ChatMessageKind.NOTICE,
+    delete: byStreamer ? owner : moderator || (own && !isGift),
+    restrict:
+      moderator &&
+      author !== undefined &&
+      !own &&
+      !byStreamer &&
+      (owner || message.role !== live.ChatRole.MODERATOR),
+  };
+}
+
 /** Who a chat line is from, as text: the channel for the streamer, the person otherwise. */
 export function authorName(message: live.ChatMessage): string {
   return message.author?.channel?.name || message.author?.user?.displayName || "";
@@ -242,4 +280,18 @@ export function countdownParts(targetMs: number, nowMs: number) {
     minutes: Math.floor((total % 3600) / 60),
     seconds: total % 60,
   };
+}
+
+// ───────────────────────────── Secrets ─────────────────────────────
+
+/** A secret as dots, so its length does not leak either. */
+export function maskSecret(value: string): string {
+  return value ? "•".repeat(12) : "";
+}
+
+/** A URL with its secret hidden: scheme and host stay readable, the rest is dots. */
+export function maskUrl(value: string): string {
+  const match = /^([a-z]+:\/\/[^/?#]+)(.*)$/i.exec(value);
+  if (!match) return maskSecret(value);
+  return match[2] ? `${match[1]}/${"•".repeat(12)}` : (match[1] ?? "");
 }

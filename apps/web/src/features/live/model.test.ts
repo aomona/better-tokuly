@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { live } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
-import { clampClipRange, fillAlertTemplate, maskSecret, maskUrl, tierStyle } from "./model";
+import { clampClipRange, fillAlertTemplate, tierStyle } from "./model";
 
 const tier = (level: number, minCoins: bigint, gradientColors: string[] = []) =>
   create(live.GiftTierSchema, { level, minCoins, backgroundColor: "#111111", gradientColors });
@@ -26,20 +26,6 @@ describe("clip range", () => {
     expect(clampClipRange(15, 99, 20, "end")).toEqual({ start: 15, end: 20 });
     expect(clampClipRange(8, 8, 20, "start")).toEqual({ start: 8, end: 8.1 });
     expect(clampClipRange(8, 2, 20, "end")).toEqual({ start: 1.9, end: 2 });
-  });
-});
-
-describe("secrets", () => {
-  it("masks without leaking the length", () => {
-    expect(maskSecret("abc")).toBe(maskSecret("a-much-longer-secret"));
-    expect(maskSecret("")).toBe("");
-  });
-
-  it("keeps the host of a URL readable and hides the rest", () => {
-    const masked = maskUrl("rtmp://live.example:1935/live/abc?token=SECRET");
-    expect(masked.startsWith("rtmp://live.example:1935/")).toBe(true);
-    expect(masked).not.toContain("SECRET");
-    expect(masked).not.toContain("abc");
   });
 });
 

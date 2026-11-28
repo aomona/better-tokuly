@@ -1,6 +1,6 @@
-import { engagement, live } from "@tokuly/api";
+import { engagement, type live } from "@tokuly/api";
 import type { Subject } from "@tokuly/core/engagement";
-import { authorName, mentionOf } from "@tokuly/core/live";
+import { authorName, chatLineRights, mentionOf } from "@tokuly/core/live";
 import { useTranslation } from "react-i18next";
 import { Alert } from "react-native";
 import { ActionSheet, type SheetAction } from "#/components/action-sheet";
@@ -8,7 +8,6 @@ import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
 import { chatClient } from "./data";
 
-const { ChatMessageKind, ChatRole } = live;
 const { ReportCategory } = engagement;
 
 /**
@@ -94,19 +93,15 @@ export function MessageActions({
 }) {
   const { t } = useTranslation("live");
   const viewer = stream.viewer;
-  const moderator = Boolean(viewer?.isModerator);
   const owner = Boolean(viewer?.isOwner);
   const actions: SheetAction[] = [];
   if (message) {
     const author = message.author?.user;
     const own = author !== undefined && author.id === selfId;
-    const byStreamer = message.role === ChatRole.OWNER;
-    const isGift = message.kind === ChatMessageKind.GIFT;
-    // The streamer's lines are the streamer's alone to delete; gifts need a moderator.
-    const mayDelete = byStreamer ? owner : moderator || (own && !isGift);
+    const rights = chatLineRights(message, viewer, selfId);
     if (mentionOf(message) && !own)
       actions.push({ key: "mention", label: t("chat.mention"), onPress: () => onMention(message) });
-    if (moderator && message.kind !== ChatMessageKind.NOTICE)
+    if (rights.pin)
       actions.push({
         key: "pin",
         label: t("chat.pin"),
@@ -116,7 +111,7 @@ export function MessageActions({
             t("chat.pinned"),
           ),
       });
-    if (mayDelete)
+    if (rights.delete)
       actions.push({
         key: "delete",
         label: t("chat.delete"),

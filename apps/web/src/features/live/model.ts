@@ -2,9 +2,9 @@ import type { live } from "@tokuly/api";
 
 /**
  * The parts of live streaming only the web has that are plain arithmetic:
- * the CSS of a gift tier, where a clip may start, how a secret is hidden,
- * an overlay's alert text. The rules every app shares (gifts, chat, polls)
- * are `@tokuly/core/live`. No React, no network.
+ * the CSS of a gift tier, where a clip may start, an overlay's alert text.
+ * The rules every app shares (gifts, chat, polls, masked secrets) are
+ * `@tokuly/core/live`. No React, no network.
  */
 
 /** CSS for a tier's highlight: its flat colour, or the gradient of the top tier. */
@@ -47,20 +47,6 @@ export function clampClipRange(
 }
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
-
-// ───────────────────────────── Secrets ─────────────────────────────
-
-/** A secret as dots, so its length does not leak either. */
-export function maskSecret(value: string): string {
-  return value ? "•".repeat(12) : "";
-}
-
-/** A URL with its secret hidden: scheme and host stay readable, the rest is dots. */
-export function maskUrl(value: string): string {
-  const match = /^([a-z]+:\/\/[^/?#]+)(.*)$/i.exec(value);
-  if (!match) return maskSecret(value);
-  return match[2] ? `${match[1]}/${"•".repeat(12)}` : (match[1] ?? "");
-}
 
 // ───────────────────────────── Overlay alerts ─────────────────────────────
 

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { live, type video } from "@tokuly/api";
+import { maskSecret, maskUrl } from "@tokuly/core/live";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +10,6 @@ import { copyText } from "#/features/engagement";
 import { useMyChannels } from "#/features/video";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { maskSecret, maskUrl } from "../model";
 import { ChannelFace } from "../parts";
 
 const { StreamStatus } = live;

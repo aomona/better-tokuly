@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@import "@fontsource/m-plus-rounded-1c/500.css";
+@import "@fontsource/m-plus-rounded-1c/700.css";
+@import "@fontsource/m-plus-rounded-1c/800.css";
+
+/* The variables come from @tokuly/core/tokens (src/lib/theme.ts). */
+@theme inline {
+  --font-sans: "M PLUS Rounded 1c", ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-lime: var(--lime);
+  --color-pink: var(--pink);
+  --color-sky: var(--sky);
+  --color-sun: var(--sun);
+  --color-coral: var(--coral);
+  --color-mint: var(--mint);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-live: var(--live);
+  --color-overlay: var(--overlay);
+  --radius-card: var(--radius-card);
+  --radius-control: var(--radius-control);
+  --shadow-pop-sm: 0 var(--pop-sm) 0 0 var(--shadow);
+  --shadow-pop: 0 var(--pop-md) 0 0 var(--shadow);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Text people may want to select: chat lines, codes, addresses. */
+.selectable {
+  user-select: text;
+}
+
+/* "Sticker pop": outlined in ink with a hard drop shadow; pressing pushes it down. */
+.sticker {
+  border: 2px solid var(--ink);
+  box-shadow: 0 var(--pop-sm) 0 0 var(--shadow);
+}
+.pressable {
+  transition:
+    transform 80ms ease,
+    box-shadow 80ms ease;
+}
+.pressable:active:not(:disabled) {
+  transform: translateY(var(--pop-sm));
+  box-shadow: none;
+}
+
+dialog::backdrop {
+  background: var(--overlay);
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}

@@ -18,7 +18,7 @@ Bump（旧 Zenly）のような地図を中心に、初代 Tokuly の機能を�
 | バックエンド（全ドメイン） | 動作中 |
 | Web アプリ（全ドメインの画面、PWA） | 動作中 |
 | モバイルアプリ（Expo） | 地図・フレンド・チャット・通知・ストーリー・ショート・動画・ノート・ライブ。ほかはアプリ内の Web 画面（[#28](https://github.com/fa0311/better-tokuly/issues/28)） |
-| 配信スタジオ（Tauri） | 未着手 |
+| 配信スタジオ（Tauri） | ログイン・配信の作成・ストリームキー・チャット管理・いまの様子（[#29](https://github.com/fa0311/better-tokuly/issues/29)） |
 
 ## 構成
 
@@ -27,7 +27,8 @@ proto/       API の契約（Protobuf, Connect RPC）
 backend/     Rust ワークスペース。ドメインごとに 1 クレート、バイナリは 1 つ
 apps/web     Web アプリ（TanStack Start）
 apps/mobile  iOS / Android アプリ（Expo）
-packages/    Web とモバイルで共有する API クライアント・ロジック・文言
+apps/studio  配信スタジオ（Tauri）
+packages/    アプリ間で共有する API クライアント・ロジック・文言
 infra/       Docker Compose で使う設定とイメージ
 docs/        機能の範囲、イベント、設定、デモ
 ```

@@ -5,11 +5,14 @@ import {
   activeHighlights,
   addChatMessages,
   chatBlockReason,
+  chatLineRights,
   chatTextParts,
   countdownParts,
   exactCoins,
   giftAttempt,
   giftEntry,
+  maskSecret,
+  maskUrl,
   mentionOf,
   mergePoll,
   newIdempotencyKey,
@@ -226,5 +229,63 @@ describe("who may write", () => {
     const toChannel = create(live.ChatMessageSchema, { author: { channel: { name: "ch" } } });
     expect(mentionOf(toUser)).toBe("@mina ");
     expect(mentionOf(toChannel)).toBe("");
+  });
+});
+
+describe("chat line rights", () => {
+  const line = (role: live.ChatRole, authorId: string, kind = live.ChatMessageKind.TEXT) =>
+    create(live.ChatMessageSchema, { id: "m", role, kind, author: { user: { id: authorId } } });
+  const owner = create(live.StreamViewerStateSchema, { isOwner: true, isModerator: true });
+  const moderator = create(live.StreamViewerStateSchema, { isModerator: true });
+  const viewer = create(live.StreamViewerStateSchema, {});
+
+  it("lets the streamer pin, delete and restrict anyone's lines but their own restriction", () => {
+    expect(chatLineRights(line(live.ChatRole.VIEWER, "v"), owner, "o")).toEqual({
+      pin: true,
+      delete: true,
+      restrict: true,
+    });
+    expect(chatLineRights(line(live.ChatRole.MODERATOR, "m"), owner, "o").restrict).toBe(true);
+    expect(chatLineRights(line(live.ChatRole.OWNER, "o"), owner, "o")).toEqual({
+      pin: true,
+      delete: true,
+      restrict: false,
+    });
+  });
+
+  it("keeps a moderator off the streamer and other moderators", () => {
+    expect(chatLineRights(line(live.ChatRole.OWNER, "o"), moderator, "m").delete).toBe(false);
+    expect(chatLineRights(line(live.ChatRole.MODERATOR, "m2"), moderator, "m").restrict).toBe(
+      false,
+    );
+  });
+
+  it("lets a viewer delete only their own lines, never a gift, and pin nothing", () => {
+    expect(chatLineRights(line(live.ChatRole.VIEWER, "v"), viewer, "v")).toEqual({
+      pin: false,
+      delete: true,
+      restrict: false,
+    });
+    expect(
+      chatLineRights(line(live.ChatRole.VIEWER, "v", live.ChatMessageKind.GIFT), viewer, "v")
+        .delete,
+    ).toBe(false);
+    expect(
+      chatLineRights(line(live.ChatRole.VIEWER, "x", live.ChatMessageKind.NOTICE), owner, "o").pin,
+    ).toBe(false);
+  });
+});
+
+describe("secrets", () => {
+  it("masks without leaking the length", () => {
+    expect(maskSecret("abc")).toBe(maskSecret("a-much-longer-secret"));
+    expect(maskSecret("")).toBe("");
+  });
+
+  it("keeps the host of a URL readable and hides the rest", () => {
+    const masked = maskUrl("rtmp://live.example:1935/live/abc?token=SECRET");
+    expect(masked.startsWith("rtmp://live.example:1935/")).toBe(true);
+    expect(masked).not.toContain("SECRET");
+    expect(masked).not.toContain("abc");
   });
 });
