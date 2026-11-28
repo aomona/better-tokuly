@@ -68,7 +68,7 @@ found.
 | Chat: conversations list (W M) | journal, every `Welcome`, `aheadOf` by `lastSeq` | — | |
 | Chat: timeline (W M) | journal, `seq`, union by ID, catch-up by `lastSeq` | — | |
 | Chat: unread totals, read cursors, typing, calls (W M) | version counter, forward-only cursors, `asOf` | — | |
-| Notifications: inbox, badge (W M) | cancel + reread, every `Welcome` | the list's own read overwrites a newer pushed unread count | #533 |
+| Notifications: inbox, badge (W M) | cancel + reread, every `Welcome`; a page's counts through `pushAfter` | — | |
 | Friends (W M) | reread on pushes, every `Welcome`; forgetters on removal | — | |
 | Notes: timelines (W M) | hints on every `Welcome`, a look after the first page | — | |
 | Notes: card topic (W M) | read again on `onSubscribed` and on refusal, batched | — | |

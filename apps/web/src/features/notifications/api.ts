@@ -3,9 +3,9 @@ import { notify } from "@tokuly/api";
 import {
   applyInboxChange,
   type InboxFilter,
+  inboxQuery,
   NOTHING_UNREAD,
   notifyKeys,
-  PAGE_SIZE,
   rereadInbox,
   storeUnread,
   type Unread,
@@ -33,20 +33,7 @@ export function useUnread(): Unread {
 /** One view of the inbox (a filter tab), newest first, paged. */
 export function useInbox(filter: InboxFilter) {
   const queryClient = useQueryClient();
-  return useInfiniteQuery({
-    queryKey: notifyKeys.inboxList(filter),
-    queryFn: async ({ pageParam }) => {
-      const response = await inboxClient().listNotifications({
-        page: { cursor: pageParam, limit: PAGE_SIZE },
-        category: filter.category,
-        unreadOnly: filter.unreadOnly,
-      });
-      applyUnread(queryClient, response.unread);
-      return response;
-    },
-    initialPageParam: "",
-    getNextPageParam: (last) => last.page?.nextCursor || undefined,
-  });
+  return useInfiniteQuery(inboxQuery(inboxClient, queryClient, filter));
 }
 
 /** Preferences: category switches, quiet hours, the push pause and the account's time zone. */

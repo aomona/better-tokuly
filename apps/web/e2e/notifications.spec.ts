@@ -356,6 +356,37 @@ test("the open inbox updates by itself instead of showing a toast", async ({
   await expect(toasts(page)).toHaveCount(0);
 });
 
+test("a page of the inbox read before a notification does not take the count back", async ({
+  page,
+  request,
+  me,
+}) => {
+  // Every page of the inbox reaches the server at once; its answer, with the unread count it
+  // carries, is kept from the page until the test lets it through, the newest first.
+  let holding = true;
+  const held: (() => Promise<void>)[] = [];
+  let answered = 0;
+  await page.route(`**/api/${INBOX}/ListNotifications`, async (route) => {
+    if (!holding) return route.fallback();
+    const response = await route.fetch();
+    answered++;
+    held.push(() => route.fulfill({ response }).catch(() => {}));
+  });
+  await page.goto("/notifications");
+  await expect.poll(() => answered).toBeGreaterThan(0);
+  await live(page);
+
+  // The notification arrives: the count pushed with it shows.
+  await friendRequestFrom(request, "haru", me);
+  await expect(navBadge(page)).toHaveText("1");
+
+  holding = false;
+  for (const fulfill of held.splice(0).reverse()) await fulfill();
+  await expect(row(page, "haruさんから友達リクエストが届いたよ")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(navBadge(page)).toHaveText("1");
+});
+
 test("everything can be marked read at once", async ({ page, request, me }) => {
   await twoRequests(request, me);
 

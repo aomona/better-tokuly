@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/query-core";
 import type { notify } from "@tokuly/api";
-import { reread } from "../query";
+import { pushTo, reread } from "../query";
 import type { InboxFilter, InboxPages } from "./inbox-cache";
 import { notifyKeys } from "./keys";
 import { type Unread, unreadOf } from "./unread";
@@ -19,9 +19,11 @@ export function storeUnread(
   unread: notify.UnreadCount | undefined,
 ): void {
   if (!unread) return;
-  queryClient.setQueryData<Unread>(notifyKeys.unread, unreadOf(unread));
-  // A count request still on its way was asked before this answer; it must not replace it.
-  void queryClient.cancelQueries({ queryKey: notifyKeys.unread, exact: true });
+  const counts = unreadOf(unread);
+  // Through the journal: a count read still on its way was asked before this and lands with it.
+  pushTo<Unread>(queryClient, notifyKeys.unread, () => counts);
+  if (!queryClient.getQueryData(notifyKeys.unread))
+    queryClient.setQueryData<Unread>(notifyKeys.unread, counts);
 }
 
 /**
