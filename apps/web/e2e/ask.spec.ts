@@ -1,5 +1,6 @@
 import { crc32, deflateSync } from "node:zlib";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import { holdAnswers, pushes } from "./races";
 import { type Account, befriend, createAccount, expect, rpc, signInAs, test } from "./support";
 
 const BOX = "tokuly.ask.v1.QuestionBoxService";
@@ -302,6 +303,30 @@ test("a question asked anonymously from a second account arrives live, without a
   await expect(row.getByTestId("sender")).toHaveText(/匿名さん/);
   await expect(row).not.toContainText(asker.displayName);
   await expect(page.getByRole("main")).not.toContainText(asker.handle);
+});
+
+test("a question that arrives while the inbox is read stays in it", async ({
+  page,
+  request,
+  me,
+}) => {
+  const asker = await createAccount(request, "himitsu");
+  await openBox(request, me);
+  const text = `いまきた質問 ${Date.now().toString(36)}`;
+  const connected = await pushes(page);
+  const aboutTheQuestion = await pushes(page, text);
+  const read = await holdAnswers(page, `${BOX}/ListInbox`);
+  await page.goto("/ask/inbox");
+  // Every read of the inbox is answered before the question is asked.
+  await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(read.answered, { timeout: 20_000 }).toBe(true);
+  await ask(request, asker, me, text);
+  await expect.poll(aboutTheQuestion, { timeout: 20_000 }).toBeGreaterThan(0);
+
+  await read.release();
+  await expect(questionRow(page, text)).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(questionRow(page, text)).toBeVisible();
 });
 
 test("asking on someone's box is anonymous by default and says what they will see", async ({

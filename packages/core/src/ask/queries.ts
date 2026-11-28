@@ -1,5 +1,5 @@
 import type { ask } from "@tokuly/api";
-import type { ClientSource } from "../query";
+import { type ClientSource, journal } from "../query";
 import { askKeys } from "./keys";
 
 type Box = ClientSource<typeof ask.QuestionBoxService>;
@@ -11,7 +11,10 @@ const cursorOf = (page: { page?: { nextCursor: string; hasMore: boolean } }) =>
   page.page?.hasMore ? page.page.nextCursor : undefined;
 const pageRequest = (cursor: string) => ({ cursor, limit: PAGE_SIZE });
 
-/** Query options of the question box. Each app adds `enabled` and its hooks around them. */
+/**
+ * Query options of the question box. Each app adds `enabled` and its hooks
+ * around them. What realtime changes reads through the journal (`pushTo` in `./cache`).
+ */
 export const boxQueries = {
   /** The viewer's own box settings. */
   settings: (client: Box) => ({
@@ -28,14 +31,17 @@ export const boxQueries = {
 
   counts: (client: Box) => ({
     queryKey: askKeys.counts,
-    queryFn: async () => (await client().getInboxCounts({})).counts!,
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await client().getInboxCounts({}, { signal })).counts!,
+    persister: journal,
     staleTime: 5 * 60_000,
   }),
 
   inbox: (client: Box, folder: ask.QuestionFolder) => ({
     queryKey: askKeys.inbox(folder),
-    queryFn: ({ pageParam }: { pageParam: string }) =>
-      client().listInbox({ folder, page: pageRequest(pageParam) }),
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      client().listInbox({ folder, page: pageRequest(pageParam) }, { signal }),
+    persister: journal,
     initialPageParam: "",
     getNextPageParam: cursorOf,
   }),
@@ -43,8 +49,9 @@ export const boxQueries = {
   /** The questions the viewer sent: "waiting" or "answered", nothing else. */
   asked: (client: Box) => ({
     queryKey: askKeys.asked,
-    queryFn: ({ pageParam }: { pageParam: string }) =>
-      client().listAskedQuestions({ page: pageRequest(pageParam) }),
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      client().listAskedQuestions({ page: pageRequest(pageParam) }, { signal }),
+    persister: journal,
     initialPageParam: "",
     getNextPageParam: cursorOf,
   }),
@@ -52,15 +59,18 @@ export const boxQueries = {
   /** Someone's Q&A page (by user ID). */
   answers: (client: Box, user: string) => ({
     queryKey: askKeys.answers(user),
-    queryFn: ({ pageParam }: { pageParam: string }) =>
-      client().listAnswers({ user, page: pageRequest(pageParam) }),
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      client().listAnswers({ user, page: pageRequest(pageParam) }, { signal }),
+    persister: journal,
     initialPageParam: "",
     getNextPageParam: cursorOf,
   }),
 
   question: (client: Box, id: string) => ({
     queryKey: askKeys.question(id),
-    queryFn: async () => (await client().getQuestion({ questionId: id })).question!,
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await client().getQuestion({ questionId: id }, { signal })).question!,
+    persister: journal,
   }),
 
   blocks: (client: Box) => ({
