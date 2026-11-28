@@ -13,6 +13,11 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
   delete it, no second answer) (11/27, left to the lead).
 - Buying coins stays a web screen until store distribution is decided; decide before the first store
   release (Google Play / App Store billing or no purchase entry in store builds) (11/27, left to the lead).
+- Third parties (mini apps, bots, federation) never get Tokuly's user IDs or handles: a per-app
+  pseudonymous ID plus display name and avatar at most; minors' data is not passed to mini apps beyond their
+  own per-app ID and name (11/29, left to the lead).
+- Tokuly Bot: other people's words reach an AI provider only with their consent, and a member's settings are
+  never visible to the group (silence, with a hint shown only to that member) (11/29, left to the lead).
 
 ## Engineering
 
