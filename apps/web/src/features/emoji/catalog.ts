@@ -3,6 +3,7 @@ import {
   type Catalog,
   type CatalogCategory,
   type CatalogEmoji,
+  catalogSyncer,
   catalogUpdate,
   EMPTY_CATALOG,
   findEmoji,
@@ -30,10 +31,6 @@ const store = createCatalogStore<CatalogEmoji, CatalogCategory>();
 
 let catalog: Catalog = EMPTY_CATALOG;
 const listeners = new Set<() => void>();
-let syncing: Promise<void> | null = null;
-/** A version announced while a sync was running: sync once more when it finishes. */
-let announced = 0n;
-
 function publish(next: Catalog): void {
   catalog = next;
   for (const listener of listeners) listener();
@@ -69,6 +66,11 @@ async function sync(): Promise<void> {
   }
 }
 
+const syncer = catalogSyncer(sync, () => ({
+  version: catalog.version,
+  ready: catalog.status === "ready",
+}));
+
 /**
  * Brings the copy up to date. Safe to call from anywhere, any number of
  * times: calls made while one is running share it. `version` is the one a
@@ -76,22 +78,13 @@ async function sync(): Promise<void> {
  */
 export function syncCatalog(version?: bigint): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
-  if (version !== undefined && catalog.status === "ready" && version <= catalog.version)
-    return Promise.resolve();
-  if (syncing) {
-    if (version !== undefined && version > announced) announced = version;
-    return syncing;
-  }
-  syncing = sync()
-    .catch(() => {})
-    .finally(() => {
-      syncing = null;
-      if (announced > catalog.version) {
-        announced = 0n;
-        void syncCatalog();
-      }
-    });
-  return syncing;
+  return syncer.sync(version);
+}
+
+/** Brings the copy up to date with a read that starts now: one already running does not count. */
+export function syncCatalogAfterNow(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  return syncer.syncAfterNow();
 }
 
 /** Loads the catalogue if nothing did yet. */

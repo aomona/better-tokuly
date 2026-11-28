@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { emojiKeys } from "@tokuly/core/emoji";
 import { useEffect } from "react";
 import { realtime } from "#/lib/realtime";
-import { syncCatalog } from "./catalog";
+import { syncCatalog, syncCatalogAfterNow } from "./catalog";
 import { bindUseReporting } from "./use";
 
 /** Everyone may follow this topic; it announces each new version of the catalogue. */
@@ -24,7 +24,9 @@ export default function EmojiBackground() {
     const client = realtime();
     // In effect (first, or back after a gap): announcements made before were missed, including
     // while the catalogue was first being read, so ask for changes (cheap when there are none).
-    const { release } = client.subscribe(CATALOG_TOPIC, { onSubscribed: () => void syncCatalog() });
+    const { release } = client.subscribe(CATALOG_TOPIC, {
+      onSubscribed: () => void syncCatalogAfterNow(),
+    });
     const off = client.onFrame((frame) => {
       if (frame.body.case !== "emoji") return;
       const event = frame.body.value.event;

@@ -28,4 +28,5 @@ export {
   unicodeChoice,
 } from "./search";
 export { emojiPageParam, shortcode, shortcodeName } from "./shortcode";
+export { catalogSyncer } from "./sync";
 export { shortcodePrefixAt, shortcodesIn, splitEmojiText, type TextSegment } from "./text";

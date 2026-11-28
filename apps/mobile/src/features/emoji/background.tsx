@@ -3,7 +3,7 @@ import { emojiKeys } from "@tokuly/core/emoji";
 import { useEffect } from "react";
 import { realtime } from "#/lib/realtime";
 import { useAfterFirstScreen } from "#/seams/background";
-import { syncCatalog } from "./catalog";
+import { syncCatalog, syncCatalogAfterNow } from "./catalog";
 
 /** Everyone may follow this topic; it announces each new version of the catalogue. */
 const CATALOG_TOPIC = "emoji:catalog";
@@ -21,7 +21,9 @@ export default function EmojiBackground() {
     if (!firstScreenUp) return;
     void syncCatalog();
     const client = realtime();
-    const { release } = client.subscribe(CATALOG_TOPIC, { onSubscribed: () => void syncCatalog() });
+    const { release } = client.subscribe(CATALOG_TOPIC, {
+      onSubscribed: () => void syncCatalogAfterNow(),
+    });
     const off = client.onFrame((frame) => {
       if (frame.body.case !== "emoji") return;
       const event = frame.body.value.event;

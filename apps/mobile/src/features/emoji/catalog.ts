@@ -1,5 +1,5 @@
 import { emoji } from "@tokuly/api";
-import { type Catalog, catalogUpdate, EMPTY_CATALOG } from "@tokuly/core/emoji";
+import { type Catalog, catalogSyncer, catalogUpdate, EMPTY_CATALOG } from "@tokuly/core/emoji";
 import { create } from "zustand";
 import { api } from "#/lib/api";
 
@@ -14,10 +14,6 @@ import { api } from "#/lib/api";
 export const emojiClient = () => api().service(emoji.EmojiService);
 
 export const useCatalogStore = create<{ catalog: Catalog }>(() => ({ catalog: EMPTY_CATALOG }));
-
-let syncing: Promise<void> | null = null;
-/** A version announced while a sync was running: sync once more when it finishes. */
-let announced = 0n;
 
 async function sync(): Promise<void> {
   const current = useCatalogStore.getState().catalog;
@@ -36,27 +32,19 @@ async function sync(): Promise<void> {
   }
 }
 
+const syncer = catalogSyncer(sync, () => {
+  const { catalog } = useCatalogStore.getState();
+  return { version: catalog.version, ready: catalog.status === "ready" };
+});
+
 /**
  * Brings the copy up to date. Calls made while one runs share it; `version`
  * is the one an announcement named, and a copy that has it is left alone.
  */
-export function syncCatalog(version?: bigint): Promise<void> {
-  const { catalog } = useCatalogStore.getState();
-  if (version !== undefined && catalog.status === "ready" && version <= catalog.version)
-    return Promise.resolve();
-  if (syncing) {
-    if (version !== undefined && version > announced) announced = version;
-    return syncing;
-  }
-  syncing = sync().finally(() => {
-    syncing = null;
-    if (announced > useCatalogStore.getState().catalog.version) {
-      announced = 0n;
-      void syncCatalog();
-    }
-  });
-  return syncing;
-}
+export const syncCatalog = (version?: bigint): Promise<void> => syncer.sync(version);
+
+/** Brings the copy up to date with a read that starts now: one already running does not count. */
+export const syncCatalogAfterNow = (): Promise<void> => syncer.syncAfterNow();
 
 /** The catalogue; the component draws again whenever it changes. */
 export function useCatalog(): Catalog {

@@ -268,6 +268,65 @@ test("text shows a shortcode as its emoji and leaves an unknown one, Unicode and
   await expect(preview.locator(`img[alt="${other.code}"]`)).toBeVisible();
 });
 
+test("an emoji added while the catalogue was first read, before its topic took effect, still arrives", async ({
+  page,
+  request,
+  me: _me,
+}) => {
+  const known = await catalogEmoji(request, { label: "mae" });
+  // The page's subscription to the catalogue topic waits (with everything the page sends after it)…
+  const needle = Buffer.from("emoji:catalog");
+  let holding = true;
+  const sent: (() => void)[] = [];
+  let heard = 0;
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(globalThis, "WebTransport");
+  });
+  await page.routeWebSocket(/\/rt\/ws/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      const bytes = typeof message === "string" ? Buffer.from(message) : message;
+      if (holding && (sent.length > 0 || bytes.includes(needle)))
+        sent.push(() => server.send(message));
+      else server.send(message);
+    });
+    server.onMessage((message) => {
+      if (!holding) heard++;
+      ws.send(message);
+    });
+  });
+  // …and so does the answer to the first sync, read before the new emoji exists.
+  let answered = () => {};
+  const read = new Promise<void>((resolve) => (answered = resolve));
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let first = true;
+  await page.route(/EmojiService\/GetCatalog(Changes)?$/, async (route) => {
+    if (!first) return route.fallback();
+    first = false;
+    const response = await route.fetch();
+    answered();
+    await released;
+    await route.fulfill({ response });
+  });
+  await page.goto(`/emoji/${known.name}`);
+  await read;
+  const added = await catalogEmoji(request, { label: "ato" });
+
+  // The topic takes effect while that sync is still on its way; then the sync lands.
+  holding = false;
+  for (const send of sent.splice(0)) send();
+  await expect.poll(() => heard, { timeout: 20_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  release();
+
+  const field = page.getByRole("textbox", { name: "ためし書きのテキスト" });
+  await field.fill(`あたらしい ${added.code}`);
+  await expect(
+    page.getByTestId("emoji-text-preview").first().locator(`img[alt="${added.code}"]`),
+  ).toBeVisible({ timeout: 20_000 });
+});
+
 test("an animated emoji moves only while it is on screen, and stands still for people who asked for less motion", async ({
   page,
   request,
