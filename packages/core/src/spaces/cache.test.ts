@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/query-core";
 import { spaces } from "@tokuly/api";
 import { describe, expect, it, vi } from "vitest";
-import { applySpacesEvent } from "./cache";
+import { applySpacesEvent, rememberSpace } from "./cache";
 import { spacesKeys } from "./keys";
 import { type HangoutBoard, spacesQueries } from "./queries";
 
@@ -180,5 +180,125 @@ describe("hangouts pushed during a read", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("rooms pushed during a read", () => {
+  const speaker = (id: string) =>
+    create(spaces.SpaceParticipantSchema, { user: { id }, role: spaces.SpaceRole.SPEAKER });
+  const live = create(spaces.SpaceSchema, {
+    id: "s1",
+    state: spaces.SpaceState.LIVE,
+    stage: [speaker("host"), speaker("guest")],
+  });
+  const ended: spaces.SpacesEvent["event"] = {
+    case: "spaceUpdated",
+    value: create(spaces.SpaceUpdatedSchema, {
+      space: { ...live, state: spaces.SpaceState.ENDED, stage: [] },
+    }),
+  };
+  const guestLeft: spaces.SpacesEvent["event"] = {
+    case: "participantLeft",
+    value: create(spaces.SpaceParticipantLeftSchema, { spaceId: "s1", userId: "guest" }),
+  };
+
+  it("an ended room does not show LIVE again when an older read lands", async () => {
+    const queryClient = new QueryClient();
+    const api = server<spaces.GetSpaceResponse>();
+    const client = () => ({ getSpace: api.request }) as never;
+    // The room's topic took effect: it is read again; it ends before the answer, made earlier, lands.
+    queryClient.setQueryData(spacesKeys.space("s1"), live);
+    const loading = queryClient.fetchQuery({ ...spacesQueries.space(client, "s1"), staleTime: 0 });
+    applySpacesEvent(queryClient, ended, "me");
+    api.answer(0, create(spaces.GetSpaceResponseSchema, { space: live }));
+    await loading;
+    expect(queryClient.getQueryData<spaces.Space>(spacesKeys.space("s1"))?.state).toBe(
+      spaces.SpaceState.ENDED,
+    );
+  });
+
+  it("an ended room does not come back LIVE on a list read before", async () => {
+    const queryClient = new QueryClient();
+    const api = server<spaces.ListLiveSpacesResponse>();
+    const client = () => ({ listLiveSpaces: api.request }) as never;
+    const query = spacesQueries.live(client, spaces.LiveScope.UNSPECIFIED);
+    const loading = queryClient.fetchInfiniteQuery(query);
+    applySpacesEvent(queryClient, ended, "me");
+    // The read made before the end lands; the lists are read again after it, too.
+    api.answer(0, create(spaces.ListLiveSpacesResponseSchema, { spaces: [live] }));
+    const endedRoom = { ...live, state: spaces.SpaceState.ENDED, stage: [] };
+    api.answer(1, create(spaces.ListLiveSpacesResponseSchema, { spaces: [endedRoom] }));
+    await loading;
+    const list = queryClient.getQueryData<{ pages: { spaces: spaces.Space[] }[] }>(query.queryKey);
+    expect(list?.pages[0]?.spaces[0]?.state).toBe(spaces.SpaceState.ENDED);
+  });
+
+  it("someone who left is not back on stage, nor among the people inside", async () => {
+    const queryClient = new QueryClient();
+    const rooms = server<spaces.GetSpaceResponse>();
+    const people = server<spaces.ListParticipantsResponse>();
+    const client = () => ({ getSpace: rooms.request, listParticipants: people.request }) as never;
+    const room = queryClient.fetchQuery(spacesQueries.space(client, "s1"));
+    const inside = spacesQueries.participants(client, "s1", spaces.ParticipantFilter.UNSPECIFIED);
+    const list = queryClient.fetchInfiniteQuery(inside);
+    applySpacesEvent(queryClient, guestLeft, "me");
+    rooms.answer(0, create(spaces.GetSpaceResponseSchema, { space: live }));
+    people.answer(0, create(spaces.ListParticipantsResponseSchema, { participants: live.stage }));
+    await Promise.all([room, list]);
+    const stage = queryClient.getQueryData<spaces.Space>(spacesKeys.space("s1"))?.stage;
+    expect(stage?.map((entry) => entry.user?.id)).toEqual(["host"]);
+    const listed = queryClient.getQueryData<{
+      pages: { participants: spaces.SpaceParticipant[] }[];
+    }>(inside.queryKey);
+    expect(listed?.pages[0]?.participants.map((entry) => entry.user?.id)).toEqual(["host"]);
+  });
+});
+
+describe("rooms: what a push does not change", () => {
+  const speaker = (id: string) =>
+    create(spaces.SpaceParticipantSchema, { user: { id }, role: spaces.SpaceRole.SPEAKER });
+  const live = create(spaces.SpaceSchema, { id: "s1", state: spaces.SpaceState.LIVE });
+
+  it("a mutation's answer is not replayed on a read in flight that lands after the room ended", async () => {
+    const queryClient = new QueryClient();
+    const api = server<spaces.GetSpaceResponse>();
+    const client = () => ({ getSpace: api.request }) as never;
+    queryClient.setQueryData(spacesKeys.space("s1"), live);
+    const loading = queryClient.fetchQuery({ ...spacesQueries.space(client, "s1"), staleTime: 0 });
+    // A join answered while the room was live lands while the room is read again …
+    rememberSpace(queryClient, live);
+    // … and that read was answered after the room ended.
+    const ended = { ...live, state: spaces.SpaceState.ENDED };
+    api.answer(0, create(spaces.GetSpaceResponseSchema, { space: ended }));
+    await loading;
+    expect(queryClient.getQueryData<spaces.Space>(spacesKeys.space("s1"))?.state).toBe(
+      spaces.SpaceState.ENDED,
+    );
+  });
+
+  it("someone who left stays on the list of who is gone", () => {
+    const queryClient = new QueryClient();
+    const past = spacesKeys.participants("s1", spaces.ParticipantFilter.PAST);
+    const inside = spacesKeys.participants("s1", spaces.ParticipantFilter.UNSPECIFIED);
+    const page = (ids: string[]) => ({
+      pages: [{ participants: ids.map(speaker), hiddenCount: 0, nextCursor: "" }],
+      pageParams: [""],
+    });
+    queryClient.setQueryData(past, page(["guest"]));
+    queryClient.setQueryData(inside, page(["host", "guest"]));
+    applySpacesEvent(
+      queryClient,
+      {
+        case: "participantLeft",
+        value: create(spaces.SpaceParticipantLeftSchema, { spaceId: "s1", userId: "guest" }),
+      },
+      "me",
+    );
+    const ids = (key: readonly unknown[]) =>
+      queryClient
+        .getQueryData<{ pages: { participants: spaces.SpaceParticipant[] }[] }>(key)
+        ?.pages[0]?.participants.map((entry) => entry.user?.id);
+    expect(ids(inside)).toEqual(["host"]);
+    expect(ids(past)).toEqual(["guest"]);
   });
 });
