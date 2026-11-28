@@ -392,6 +392,49 @@ test("a reply deleted while the replies are read stays out of the thread", async
   await expect(replies).toHaveCount(2);
 });
 
+test("someone I block leaves a thread I had open, without a reload", async ({
+  page,
+  me,
+  request,
+}) => {
+  const member = await createAccount(request, "member");
+  const community = await createCommunity(request, me);
+  await join(request, community, me, member);
+  const thread = await createThread(
+    request,
+    await firstChannelId(request, community, me),
+    me,
+    `ブロックのスレッド ${unique()}`,
+  );
+  const reply = (body: string, as: Account) =>
+    rpc(request, `${BOARD}/CreateReply`, { threadId: thread.id, body }, as);
+  await reply("ブロックされるへんじ", member);
+  await reply("のこるへんじ", me);
+
+  await page.goto(`/g/${community.handle}/t/${thread.shortId}`);
+  const replies = page.getByTestId("community-reply");
+  const theirs = replies.filter({ hasText: "ブロックされるへんじ" });
+  await expect(replies).toHaveCount(2);
+
+  // From their reply to their profile, and blocked there (it leads to the map).
+  await theirs.getByRole("link").first().click();
+  await expect(page).toHaveURL(new RegExp(`/u/${member.handle}`));
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "ブロック", exact: true }).click();
+  await expect(page).toHaveURL(/\/map/);
+
+  // Back to the thread in the same page: what was loaded of theirs is not shown again,
+  // not even while the replies are read again.
+  const reads = await holdAnswers(page, `${BOARD}/ListReplies`);
+  await page.goBack();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: thread.title })).toBeVisible();
+  await expect(theirs).toHaveCount(0);
+  await reads.release();
+  await expect(replies.filter({ hasText: "のこるへんじ" })).toBeVisible();
+  await expect(theirs).toHaveCount(0);
+});
+
 test("a moderator pins and locks a thread; a locked thread takes no replies", async ({
   page,
   me,

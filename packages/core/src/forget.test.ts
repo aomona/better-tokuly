@@ -27,13 +27,16 @@ import { videoKeys } from "./video/keys";
 
 type Forget = (queryClient: QueryClient, userId: string) => Promise<void>;
 
-/** Each area's forgetter, with a query keyed by the person ("ex") and a list of friends' content. */
+/**
+ * Each area's forgetter, with a query keyed by the person ("ex") and a list of friends' content.
+ * Lists the person is taken out of at once are in `forget-lists.test.ts`, with their shapes.
+ */
 const AREAS: [string, Forget, QueryKey[]][] = [
   ["ask", forgetUserAsk, [askKeys.box("ex"), askKeys.friendPrompts]],
   [
     "footprints",
     forgetUserFootprints,
-    [footprintKeys.stats("ex"), footprintKeys.leaderboard("world", 1)],
+    [footprintKeys.stats("ex"), footprintKeys.leaderboard("world", 2)],
   ],
   ["history", forgetUserHistory, [historyKeys.day("2026-11-29", "Asia/Tokyo")]],
   ["live", forgetUserLive, [liveKeys.friends]],
@@ -42,8 +45,8 @@ const AREAS: [string, Forget, QueryKey[]][] = [
   ["plans", forgetUserPlans, [planKeys.freeStatus("ex"), planKeys.birthdays]],
   ["profile", forgetUserProfile, [profileKeys.byId("ex")]],
   ["quest", forgetUserQuest, [questKeys.streak("ex"), questKeys.streakList]],
-  ["school", forgetUserSchool, [schoolKeys.friendTimetable("ex"), schoolKeys.studying]],
-  ["spaces", forgetUserSpaces, [spacesKeys.hangout("h"), spacesKeys.friendsInRooms]],
+  ["school", forgetUserSchool, [schoolKeys.friendTimetable("ex"), schoolKeys.friendTimetables]],
+  ["spaces", forgetUserSpaces, [spacesKeys.hangout("h"), spacesKeys.lists]],
   ["video", forgetUserVideo, [videoKeys.home]],
 ];
 

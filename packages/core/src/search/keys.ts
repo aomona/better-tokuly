@@ -4,6 +4,8 @@ import type { Sort } from "./params";
 /** Query keys of the search domain. Everything starts with `"search"`. */
 export const searchKeys = {
   all: ["search"] as const,
+  /** Every result list. */
+  resultLists: ["search", "results"] as const,
   /** Every result list of a query, whatever the tab. */
   query: (query: string) => ["search", "results", query] as const,
   results: (

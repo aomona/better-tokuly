@@ -110,14 +110,22 @@ export function patchThread(
         : {}),
     })),
   });
-  const lists = queryClient.getQueryCache().findAll({
-    queryKey: keys.all,
-    predicate: (query) =>
-      query.queryKey[3] === "threads" ||
-      query.queryKey[3] === "announcements" ||
-      query.queryKey[1] === "followed",
-  });
-  for (const list of lists) pushTo<InfiniteData<ThreadPage>>(queryClient, list.queryKey, inPages);
+  for (const key of threadLists(queryClient))
+    pushTo<InfiniteData<ThreadPage>>(queryClient, key, inPages);
+}
+
+/** The keys of every loaded list of threads: a channel's, the announcements, the followed threads. */
+export function threadLists(queryClient: QueryClient): QueryKey[] {
+  return queryClient
+    .getQueryCache()
+    .findAll({
+      queryKey: keys.all,
+      predicate: (query) =>
+        query.queryKey[3] === "threads" ||
+        query.queryKey[3] === "announcements" ||
+        query.queryKey[1] === "followed",
+    })
+    .map((query) => query.queryKey);
 }
 
 /** After the caller's own standing somewhere changed: everything that shows it. */

@@ -16,7 +16,7 @@ import { api, profileClient } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
 import { formatDistance } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
-import { forgetUser } from "#/seams/forget-user";
+import { forgetBlockedUser, forgetUser } from "#/seams/forget-user";
 import { type ProfileSectionProps, ProfileSlotView, ProfileStat } from "#/seams/profile";
 import { signOut as signOutOfApp } from "#/stores/session";
 
@@ -69,7 +69,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const block = useMutation({
     mutationFn: () => friendClient().blockUser({ userId: user!.id }),
     onSuccess: () => {
-      forgetUser(queryClient, user!.id);
+      forgetBlockedUser(queryClient, user!.id);
       return navigate({ to: "/map" });
     },
     onError,

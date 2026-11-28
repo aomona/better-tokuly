@@ -13,11 +13,15 @@ const channelClient = () => api().service(video.ChannelService);
 /** Query keys of comments. They start with `"engagement"`, the domain that serves them. */
 export const commentKeys = {
   all: ["engagement", "comments"] as const,
+  /** Every subject's thread. */
+  threads: ["engagement", "comments", "thread"] as const,
   /** Every sort order of one subject's thread. */
   subject: (subject: SubjectKey) =>
     ["engagement", "comments", "thread", subject.type, subject.id] as const,
   thread: (subject: SubjectKey, sort: engagement.CommentSort) =>
     ["engagement", "comments", "thread", subject.type, subject.id, sort] as const,
+  /** The replies of every comment of every subject. */
+  replyLists: ["engagement", "comments", "replies"] as const,
   /** The replies of every comment of one subject. */
   repliesOf: (subject: SubjectKey) =>
     ["engagement", "comments", "replies", subject.type, subject.id] as const,

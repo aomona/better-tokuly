@@ -26,7 +26,12 @@ at most once. This page is the client's half, and where the apps stand on it
 3. **A removed person leaves every feature.** A `friendRemovedUserId` push
    runs the same forgetters as the viewer's own block or unfriend
    (`seams/forget-user.ts` on both platforms, called from the friends
-   feature); no feature listens for the push itself.
+   feature); no feature listens for the push itself. Lists on screen that
+   name them (studying friends, leaderboards) drop them at once. The
+   viewer's own block also runs `forget-blocked-user.ts` for what only a
+   block hides (community posts, comments, search, likers, people in a
+   room); the push never does: to the blocked person a block looks like an
+   unfriend.
 4. **Versions only where order is lost.** Frames on one connection are in
    order, so rules 1–2 need nothing from the server. A version is needed where
    frames may be dropped or overtake each other, or one value has several
@@ -45,6 +50,7 @@ The helpers, in `@tokuly/core/query`:
 | `pushTo(queryClient, key, update)` | every push, removals included; `update` may return `null` (gone) |
 | `pushToAll(queryClient, prefix, update)` | the same for one list held under several keys (filters, sources) |
 | `pushAfter(queryClient, key, read)` | a read that is not the query's own and writes it: `read` returns the change |
+| `withoutUser`, `without`, `changePages` | an update that takes someone's rows out of a list, or of every page |
 
 State a feature keeps for a screen lives in the query cache too (the live
 overlay, the watch party), so that it can use them.
@@ -95,10 +101,9 @@ found.
    that reads again on `Welcome` (#524); notes timelines look after a hint
    during the first load on both platforms (#525).
 2. Topic reads replace a read in flight: notes cards, emoji (#526, #537).
-3. Done: one removal path on both platforms (#527, #528, #529), and a
-   forgetter in every area that shows friends-only content. What only a
-   block hides (community posts, search, comments) is not forgotten on the
-   push: to the blocked person a block looks like an unfriend.
+3. Done: one removal path on both platforms (#527, #528, #529), a
+   forgetter in every area that shows friends-only content, and what only a
+   block hides on the viewer's own block (web; #586).
 4. `journal` / `pushTo` (done; used by live chat, the live overlay, the
    watch party and the school room), then each area that writes with
    `setQueryData`, privacy first: chat, notes, stories, moments, plans,
