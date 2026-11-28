@@ -10,7 +10,13 @@ import {
   isActive,
 } from "#/features/session/account";
 import { errorMessage } from "#/lib/errors";
-import { forgetFiles, keepFile, keptPosts, readQueue, writeQueue } from "#/platform/transfer";
+import {
+  forgetFiles,
+  forgetStrayFiles,
+  keepFile,
+  readQueue,
+  writeQueue,
+} from "#/platform/transfer";
 import { type UploadState, uploadFile } from "./upload";
 
 /** A photo or video picked from the library or taken with the camera. */
@@ -318,9 +324,9 @@ export async function resumePosts(onDevice: ReadonlySet<string>): Promise<void> 
   if (kept.length !== posts.length) {
     usePosts.setState({ posts: kept });
     writeQueue(kept);
+    for (const post of posts) if (!kept.includes(post)) forgetFiles(post.id);
   }
-  const ids = new Set(kept.map((post) => post.id));
-  for (const orphan of keptPosts()) if (!ids.has(orphan)) forgetFiles(orphan);
+  forgetStrayFiles(new Set(kept.map((post) => post.id)));
   const account = currentAccount();
   for (const post of kept)
     if (post.sessionId === account?.sessionId && post.status !== "failed") void runPost(post.id);

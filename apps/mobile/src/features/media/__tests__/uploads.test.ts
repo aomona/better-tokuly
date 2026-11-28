@@ -9,7 +9,7 @@ import { uploadFile } from "../upload";
 jest.mock("#/platform/transfer", () => ({
   keepFile: jest.fn(async (_post: string, uri: string) => ({ uri: `kept:${uri}`, size: 10 })),
   forgetFiles: jest.fn(),
-  keptPosts: jest.fn(() => []),
+  forgetStrayFiles: jest.fn(),
   readQueue: jest.fn(async () => []),
   writeQueue: jest.fn(),
   slicePart: jest.fn(async (_uri: string, offset: number) => `part@${offset}`),

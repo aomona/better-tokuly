@@ -11,6 +11,13 @@ import { Directory, File, Paths } from "expo-file-system";
 
 const ROOT = new Directory(Paths.document, "uploads");
 
+/**
+ * The folders this run of the app keeps files in and has not thrown away
+ * yet: posts and drafts still open. A folder no one holds is from a run that
+ * ended (the app was killed mid-way) and may be swept.
+ */
+const held = new Set<string>();
+
 function folder(postId: string): Directory {
   if (!ROOT.exists) ROOT.create({ idempotent: true });
   const directory = new Directory(ROOT, postId);
@@ -19,15 +26,17 @@ function folder(postId: string): Directory {
 }
 
 /**
- * Copies a picked or recorded file into the post's folder; resolves to the
- * kept copy's URI and size, or rejects with a `LocalFileError` when the file
- * cannot be copied (one the OS took back, or a folder it refused).
+ * Copies a picked or recorded file into the folder of a post or a draft; the
+ * folder is held until `forgetFiles`. Resolves to the kept copy's URI and
+ * size, or rejects with a `LocalFileError` when the file cannot be copied
+ * (one the OS took back, or a folder it refused).
  */
 export async function keepFile(
   postId: string,
   uri: string,
   name: string,
 ): Promise<{ uri: string; size: number }> {
+  held.add(postId);
   try {
     const kept = new File(folder(postId), name);
     if (kept.exists) kept.delete();
@@ -38,18 +47,23 @@ export async function keepFile(
   }
 }
 
-/** Throws away everything kept for a post (posted, or given up). */
+/** Throws away everything kept for a post or a draft (posted, or given up). */
 export function forgetFiles(postId: string): void {
+  held.delete(postId);
   const directory = new Directory(ROOT, postId);
   if (directory.exists) directory.delete();
 }
 
-/** The posts whose files are on the device. */
-export function keptPosts(): string[] {
-  if (!ROOT.exists) return [];
-  return ROOT.list()
-    .filter((entry) => entry instanceof Directory)
-    .map((entry) => entry.name);
+/**
+ * Throws away the folders left by an earlier run: those of no post in
+ * `queued` and of nothing open in this run (a draft whose picked photo was
+ * just copied, while the app came back from the picker, stays).
+ */
+export function forgetStrayFiles(queued: ReadonlySet<string>): void {
+  if (!ROOT.exists) return;
+  for (const entry of ROOT.list())
+    if (entry instanceof Directory && !queued.has(entry.name) && !held.has(entry.name))
+      entry.delete();
 }
 
 const QUEUE = "queue.json";
