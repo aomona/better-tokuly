@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { accountColors } from "@tokuly/core/theme";
 import { useEffect } from "react";
 import { api } from "#/lib/api";
 import { useMe } from "#/stores/session";
 import { isThemeSetting, setAppearance, useAppearance } from "./appearance/appearance-store";
-import { accountColors, applyColors } from "./appearance/colors";
+import { applyColors } from "./appearance/colors";
 import { PRIVATE_KEYS, useSettings } from "./data";
 
 /** Which account's look this browser last took over from the server (forgotten on sign-out). */

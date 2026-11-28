@@ -160,6 +160,17 @@ test("an account's theme follows it to a new browser, and a new accent takes the
   await expect.poll(() => token(html, "bg")).toBe("#fff4e0");
   await expect.poll(() => token(html, "brand")).toBe("#d02060");
 
+  // The theme picker draws each theme in the account's colours, not only the one on screen.
+  const picker = page.getByRole("radiogroup", { name: "テーマ" });
+  const lightMiniature = picker
+    .getByRole("radio", { name: "ライト" })
+    .getByTestId("miniature-light");
+  const darkMiniature = picker.getByRole("radio", { name: "ダーク" }).getByTestId("miniature-dark");
+  expect(await token(lightMiniature, "bg")).toBe("#fff4e0");
+  expect(await token(lightMiniature, "brand")).toBe("#d02060");
+  expect(await token(darkMiniature, "ink")).toBe("#ffe0f0");
+  expect(await token(darkMiniature, "bg")).toBe("#0d0b14");
+
   // The accent sets the brand again; the other colours stay.
   await press(page.getByRole("radio", { name: "みどり" }));
   await expect.poll(() => token(html, "brand")).toBe("#0f8759");

@@ -1,6 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import type { identity } from "@tokuly/api";
-import { withoutBrand } from "@tokuly/core/theme";
+import {
+  ACCENTS,
+  accentTokens,
+  accountColors,
+  DEFAULT_COLORS,
+  isHexColor,
+  withoutBrand,
+} from "@tokuly/core/theme";
 import { Check, ChevronRight, Paintbrush } from "lucide-react";
 import { Skeleton } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
@@ -11,9 +18,8 @@ import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { useChangeSettings, useSettings } from "../data";
 import { Group, SettingsPage } from "../shell/settings-page";
-import { ACCENTS, accentTokens, isAccentColor } from "./accent";
 import { MAX_LEVEL, setAppearance, useAppearance } from "./appearance-store";
-import { accountColors, customColorsMessage } from "./colors";
+import { customColorsMessage } from "./colors";
 import { DopaminePreview } from "./dopamine-preview";
 import { ThemePicker } from "./theme-picker";
 
@@ -43,7 +49,11 @@ export function AppearanceSection() {
   return (
     <SettingsPage title={t("sections.appearance.title")}>
       <Group title={t("appearance.theme.title")}>
-        <ThemePicker value={theme} onChange={changeTheme} />
+        <ThemePicker
+          value={theme}
+          look={settings ? accountColors(settings) : DEFAULT_COLORS}
+          onChange={changeTheme}
+        />
         <p className="mt-3 px-1 text-sm text-ink-soft">{t(`appearance.theme.hints.${theme}`)}</p>
       </Group>
 
@@ -176,7 +186,7 @@ function AccentPicker({ value, onChange }: { value: string; onChange(color: stri
   const { t } = useTranslation("settings");
   const current = value.toLowerCase();
   const offered: { id: string; color: string }[] = [...ACCENTS];
-  if (isAccentColor(current) && !offered.some((accent) => accent.color === current))
+  if (isHexColor(current) && !offered.some((accent) => accent.color === current))
     offered.push({ id: "custom", color: current });
 
   return (

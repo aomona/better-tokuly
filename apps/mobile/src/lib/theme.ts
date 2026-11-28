@@ -1,3 +1,9 @@
+import {
+  type AccountColors,
+  isDefaultColors,
+  type ThemeName,
+  themeColors,
+} from "@tokuly/core/theme";
 import { type Colors, colors, inkOnBright, popDepth } from "@tokuly/core/tokens";
 import { vars } from "nativewind";
 import { createContext, useContext } from "react";
@@ -7,7 +13,8 @@ import { useColorScheme } from "react-native";
  * The design tokens of every Tokuly app ("sticker pop", `@tokuly/core/tokens`).
  * Components use the Tailwind names (`bg-surface`, `text-ink-soft`); native
  * props that take a colour (icons, the status bar, the map) read
- * `useTheme().colors`.
+ * `useTheme().colors`. Signed in, the account's colours (its accent, what it
+ * recoloured in the theme editor) replace them (`AccountThemes`).
  */
 const LIGHT = colors.light;
 const DARK = colors.dark;
@@ -28,21 +35,35 @@ function cssVariables(palette: Colors) {
   );
 }
 
-const THEMES = {
-  light: { dark: false, colors: LIGHT, variables: cssVariables(LIGHT) },
-  dark: { dark: true, colors: DARK, variables: cssVariables(DARK) },
-};
+function themeOf(palette: Colors, dark: boolean) {
+  return { dark, colors: palette, variables: cssVariables(palette) };
+}
+
+const THEMES = { light: themeOf(LIGHT, false), dark: themeOf(DARK, true) };
 
 export type Theme = (typeof THEMES)["light"];
+export type Themes = Record<ThemeName, Theme>;
+
+/** Both themes in an account's colours. */
+export function accountThemes(look: AccountColors): Themes {
+  if (isDefaultColors(look)) return THEMES;
+  return {
+    light: themeOf(themeColors(look, "light"), false),
+    dark: themeOf(themeColors(look, "dark"), true),
+  };
+}
+
+/** The themes in the colours of whoever is signed in (`features/settings/account-theme.tsx`). */
+export const AccountThemes = createContext<Themes>(THEMES);
 
 /** Set by a part of the screen that is dark whatever the device says (`components/stage.tsx`). */
 export const StageTheme = createContext<Theme | null>(null);
-export const DARK_THEME: Theme = THEMES.dark;
 
 /** The theme of the device's appearance setting (or of the dark stage around the component). */
 export function useTheme(): Theme {
   const stage = useContext(StageTheme);
-  const device = useColorScheme() === "dark" ? THEMES.dark : THEMES.light;
+  const themes = useContext(AccountThemes);
+  const device = useColorScheme() === "dark" ? themes.dark : themes.light;
   return stage ?? device;
 }
 

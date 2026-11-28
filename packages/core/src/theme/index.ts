@@ -1,4 +1,7 @@
 import { type ColorName, type Colors, colors } from "../tokens";
+import { accentTokens, DEFAULT_ACCENT } from "./accent";
+
+export { ACCENTS, type AccentTokens, accentTokens, DEFAULT_ACCENT } from "./accent";
 
 /**
  * Custom themes: the colours an account recoloured with the theme editor,
@@ -64,6 +67,63 @@ export function withoutBrand(custom: ThemeColors): ThemeColors {
 
 export function hasCustomColors(custom: ThemeColors): boolean {
   return Object.keys(custom.light).length > 0 || Object.keys(custom.dark).length > 0;
+}
+
+// ── The account's colours ───────────────────────────────────────────
+
+/**
+ * What an account looks like, from its appearance settings: the brand
+ * tokens of its accent colour, then what it recoloured in the theme editor.
+ * Every app applies these, each in its own way.
+ */
+export interface AccountColors {
+  accent: string;
+  custom: ThemeColors;
+}
+
+export const DEFAULT_COLORS: AccountColors = { accent: DEFAULT_ACCENT, custom: NO_CUSTOM_COLORS };
+
+/**
+ * The colours of an account's appearance settings (`AppearanceSettings`),
+ * kept only where valid: a `#rrggbb` accent, known tokens with `#rrggbb`
+ * colours.
+ */
+export function accountColors(appearance: {
+  accentColor: string;
+  customColors?: unknown;
+}): AccountColors {
+  const accent = appearance.accentColor.toLowerCase();
+  const themes = (
+    appearance.customColors && typeof appearance.customColors === "object"
+      ? appearance.customColors
+      : {}
+  ) as Partial<Record<ThemeName, unknown>>;
+  return {
+    accent: isHexColor(accent) ? accent : DEFAULT_ACCENT,
+    custom: { light: cleanColors(themes.light), dark: cleanColors(themes.dark) },
+  };
+}
+
+export function isDefaultColors({ accent, custom }: AccountColors): boolean {
+  return accent === DEFAULT_ACCENT && !hasCustomColors(custom);
+}
+
+/** A theme as the app shows it before the theme editor: the shipped colours with the accent's brand. */
+export function baseColors(accent: string, theme: ThemeName): Colors {
+  if (accent === DEFAULT_ACCENT) return colors[theme];
+  const brand = accentTokens(accent)[theme];
+  return {
+    ...colors[theme],
+    brand: brand.brand,
+    "brand-strong": brand.brandStrong,
+    "brand-soft": brand.brandSoft,
+    "on-brand": brand.onBrand,
+  };
+}
+
+/** Every token of a theme as the account sees it. */
+export function themeColors({ accent, custom }: AccountColors, theme: ThemeName): Colors {
+  return { ...baseColors(accent, theme), ...custom[theme] };
 }
 
 // ── Contrast ────────────────────────────────────────────────────────

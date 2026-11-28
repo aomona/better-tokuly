@@ -1,6 +1,7 @@
-import { colors } from "@tokuly/core/tokens";
 import { describe, expect, it } from "vitest";
-import { ACCENTS, accentTokens, DEFAULT_ACCENT, isAccentColor } from "./accent";
+import { colors } from "../tokens";
+import { isHexColor } from ".";
+import { ACCENTS, accentTokens, DEFAULT_ACCENT } from "./accent";
 
 /** WCAG contrast ratio between two #rrggbb colours. */
 function contrast(a: string, b: string): number {
@@ -17,10 +18,10 @@ function contrast(a: string, b: string): number {
 
 describe("accent colours", () => {
   it("accepts only #rrggbb", () => {
-    expect(isAccentColor("#7C5cff")).toBe(true);
-    expect(isAccentColor("#fff")).toBe(false);
-    expect(isAccentColor("red")).toBe(false);
-    expect(isAccentColor("#7c5cff; background: url(x)")).toBe(false);
+    expect(isHexColor("#7C5cff")).toBe(true);
+    expect(isHexColor("#fff")).toBe(false);
+    expect(isHexColor("red")).toBe(false);
+    expect(isHexColor("#7c5cff; background: url(x)")).toBe(false);
   });
 
   it("deepens the light theme's brand only as far as small text needs", () => {

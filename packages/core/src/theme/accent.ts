@@ -1,6 +1,6 @@
 /**
- * The accent colour of the account: the brand tokens it gives each theme
- * (`colors.ts` applies them).
+ * The accent colour of an account: the brand tokens it gives each theme
+ * (`baseColors` puts them in).
  */
 
 /** The colour the design ships with; choosing it removes the override. */
@@ -19,10 +19,6 @@ export const ACCENTS = [
 ] as const;
 
 type Rgb = [number, number, number];
-
-export function isAccentColor(value: string): boolean {
-  return /^#[0-9a-f]{6}$/i.test(value);
-}
 
 function parse(hex: string): Rgb {
   return [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16)) as Rgb;

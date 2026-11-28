@@ -1,6 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { identity } from "@tokuly/api";
 import {
+  type AccountColors,
+  accountColors,
+  baseColors,
   type ContrastProblem,
   contrastProblems,
   hasCustomColors,
@@ -8,6 +11,7 @@ import {
   type ThemeColors,
   type ThemeName,
   TOKEN_GROUPS,
+  themeColors,
   themeFile,
 } from "@tokuly/core/theme";
 import type { ColorName } from "@tokuly/core/tokens";
@@ -22,14 +26,7 @@ import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { changeSettings, useSettings } from "../data";
 import { Group, SettingsPage } from "../shell/settings-page";
-import {
-  type AccountColors,
-  accountColors,
-  applyColors,
-  baseColors,
-  customColorsMessage,
-  themeColors,
-} from "./colors";
+import { applyColors, customColorsMessage } from "./colors";
 import { ImportThemeDialog } from "./import-theme-dialog";
 import { ThemePreview } from "./theme-preview";
 

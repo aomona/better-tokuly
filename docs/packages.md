@@ -36,7 +36,7 @@ listed in its `package.json`), each with its own tests:
 | `@tokuly/core/ask`           | ask keys, question-box options, inbox and answer cache edits, pushed ask events, limits, share links, the question as a subject             |
 | `@tokuly/core/stamps`        | stamp keys and options of the store and the library, stamp and pack cache edits, pack states and send contexts                              |
 | `@tokuly/core/emoji`         | emoji keys and options, the catalogue copy (built, updated, looked up), `:shortcode:`s in text, emoji search, the deck limit                |
-| `@tokuly/core/theme`         | custom themes: the tokens the editor offers, recoloured tokens per theme, the contrast check (WCAG AA), theme files (JSON)                  |
+| `@tokuly/core/theme`         | the account's colours (accent, theme editor), the tokens the editor offers, the contrast check (WCAG AA), theme files (JSON)                |
 | `@tokuly/core/tokens`        | the design tokens as data: both themes' colours, the overlay, radii, the sticker shadow's depth                                             |
 | `@tokuly/core/wallet`        | wallet keys and options, balance snapshots (highest revision wins) and pushed wallet events in the cache, coins, money, history days        |
 | `@tokuly/core/video`         | video keys, cache edits, feeds, the watch page's rules (start position, chapters, description links), playlists, playback reporting, clocks |

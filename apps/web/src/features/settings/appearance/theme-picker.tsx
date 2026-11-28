@@ -1,3 +1,4 @@
+import { type AccountColors, type ThemeName, themeColors } from "@tokuly/core/theme";
 import { Check } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { ThemeSetting } from "#/lib/appearance";
@@ -5,33 +6,35 @@ import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 
 /**
- * The colours of each theme, for drawing a miniature of it next to the other
- * one. The live tokens only ever hold the active theme, so these few are
- * repeated here (from `styles.css`) as overrides of the same variables.
+ * The colours a miniature of a theme draws with, as the account sees that
+ * theme. The live tokens only ever hold the active theme, so the miniature
+ * overrides the same variables with the other theme's colours.
  */
-const MINIATURE: Record<"light" | "dark", CSSProperties> = {
-  light: {
-    "--bg": "#f4f1ff",
-    "--surface": "#ffffff",
-    "--surface-3": "#e4def5",
-    "--ink": "#17122b",
-    "--shadow": "#17122b",
-  } as CSSProperties,
-  dark: {
-    "--bg": "#0d0b14",
-    "--surface": "#17132a",
-    "--surface-3": "#2d274c",
-    "--ink": "#f6f3ff",
-    "--shadow": "#000000",
-  } as CSSProperties,
-};
+function miniatureColors(look: AccountColors, theme: ThemeName): CSSProperties {
+  const colors = themeColors(look, theme);
+  return Object.fromEntries(
+    (["bg", "surface", "surface-3", "ink", "shadow", "brand"] as const).map((name) => [
+      `--${name}`,
+      colors[name],
+    ]),
+  ) as CSSProperties;
+}
 
 /** A tiny screen in one theme: a card with two lines and a button. */
-function Miniature({ theme, className }: { theme: "light" | "dark"; className?: string }) {
+function Miniature({
+  look,
+  theme,
+  className,
+}: {
+  look: AccountColors;
+  theme: ThemeName;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden
-      style={MINIATURE[theme]}
+      data-testid={`miniature-${theme}`}
+      style={miniatureColors(look, theme)}
       className={cn("absolute inset-0 flex flex-col justify-end gap-1.5 bg-bg p-2.5", className)}
     >
       <span className="sticker-sm flex flex-col gap-1 rounded-lg bg-surface p-1.5">
@@ -45,12 +48,14 @@ function Miniature({ theme, className }: { theme: "light" | "dark"; className?: 
 
 const THEMES: ThemeSetting[] = ["system", "light", "dark"];
 
-/** Chooses between following the device, always light and always dark. */
+/** Chooses between following the device, always light and always dark, each shown in the account's colours. */
 export function ThemePicker({
   value,
+  look,
   onChange,
 }: {
   value: ThemeSetting;
+  look: AccountColors;
   onChange(theme: ThemeSetting): void;
 }) {
   const { t } = useTranslation("settings");
@@ -80,15 +85,16 @@ export function ThemePicker({
             <span className="relative block aspect-[4/3] w-full overflow-hidden rounded-xl border-2 border-ink">
               {theme === "system" ? (
                 <>
-                  <Miniature theme="light" />
+                  <Miniature look={look} theme="light" />
                   {/* The device decides: half of each. */}
                   <Miniature
+                    look={look}
                     theme="dark"
                     className="[clip-path:polygon(100%_0,100%_100%,0_100%)]"
                   />
                 </>
               ) : (
-                <Miniature theme={theme} />
+                <Miniature look={look} theme={theme} />
               )}
             </span>
             <span className="flex items-center gap-1 px-1 text-sm font-black">

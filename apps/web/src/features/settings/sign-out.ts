@@ -1,5 +1,6 @@
+import { DEFAULT_COLORS } from "@tokuly/core/theme";
 import type { SignOutCleanup } from "#/seams/sign-out";
-import { applyColors, DEFAULT_COLORS } from "./appearance/colors";
+import { applyColors } from "./appearance/colors";
 
 /**
  * The signed-out pages wear the default colours again: the account's colours
