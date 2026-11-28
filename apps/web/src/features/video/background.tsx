@@ -1,4 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { rereadOnWelcome } from "@tokuly/core/query";
+import { VIDEO_REREAD_KEYS } from "@tokuly/core/video/keys";
 import { Suspense, useEffect, useState } from "react";
 import { onDemand } from "#/components/on-demand";
 import { onFramesLoading, realtime } from "#/lib/realtime";
@@ -20,6 +22,9 @@ export default function VideoBackground() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    const client = realtime();
+    // What changed while the connection was down was not announced.
+    const offWelcome = rereadOnWelcome(queryClient, client, VIDEO_REREAD_KEYS);
     const off = onFramesLoading("video", () =>
       import("./frames").then(
         ({ applyVideoEvent }) =>
@@ -27,8 +32,11 @@ export default function VideoBackground() {
             applyVideoEvent(queryClient, event),
       ),
     );
-    realtime().start();
-    return off;
+    client.start();
+    return () => {
+      offWelcome();
+      off();
+    };
   }, [queryClient]);
 
   // The dialog loads the first time a video is saved, and stays mounted so it can animate out.

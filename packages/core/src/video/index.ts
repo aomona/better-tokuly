@@ -6,12 +6,19 @@
  * names and order, playback reporting, clocks, counts and ages, and the genres.
  * The player, its controls and the studio stay in each app.
  */
-export { patchVideoEverywhere, rateVideo, removeVideoEverywhere } from "./cache";
 export {
+  applyVideoEvent,
+  patchVideoEverywhere,
+  rateVideo,
+  removeVideoEverywhere,
+} from "./cache";
+export {
+  channelVideosQuery,
   type Dismissal,
   FEED_SOURCES,
   type FeedPage,
   feedKey,
+  feedQuery,
   feedVideos,
   loadFeedPage,
 } from "./feeds";
@@ -23,7 +30,7 @@ export {
   parseTimeParam,
   videoIdFromInput,
 } from "./format";
-export { videoKeys } from "./keys";
+export { VIDEO_REREAD_KEYS, videoKeys } from "./keys";
 export { CATEGORIES, categoryKey } from "./labels";
 export { PlaybackReporter, type PlaybackReporterDeps } from "./playback";
 export {

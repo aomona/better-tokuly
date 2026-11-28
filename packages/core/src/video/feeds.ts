@@ -1,5 +1,5 @@
 import { video } from "@tokuly/api";
-import type { ClientSource } from "../query";
+import { type ClientSource, journal, nextCursor } from "../query";
 import { videoKeys } from "./keys";
 import type { Feed } from "./search";
 
@@ -32,12 +32,56 @@ export function loadFeedPage(
   feed: Feed,
   category: video.VideoCategory,
   cursor: string,
-  limit = 24,
+  signal?: AbortSignal,
 ): Promise<FeedPage> {
-  const page = { limit, cursor };
-  if (feed === "home") return client().getHomeFeed({ page });
-  if (feed === "subscriptions") return client().getSubscriptionsFeed({ page });
-  return client().listTrending({ category, page });
+  const page = { limit: 24, cursor };
+  const options = { signal };
+  if (feed === "home") return client().getHomeFeed({ page }, options);
+  if (feed === "subscriptions") return client().getSubscriptionsFeed({ page }, options);
+  return client().listTrending({ category, page }, options);
+}
+
+/**
+ * Query options of a feed, page by page. Its reads go through the journal, so
+ * a card pushed while a page is read (`applyVideoEvent`) is applied to it.
+ */
+export function feedQuery(
+  client: ClientSource<typeof video.VideoFeedService>,
+  feed: Feed,
+  category: video.VideoCategory,
+) {
+  return {
+    queryKey: feedKey(feed, category),
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      loadFeedPage(client, feed, category, pageParam, signal),
+    initialPageParam: "",
+    getNextPageParam: nextCursor,
+    persister: journal,
+  };
+}
+
+/**
+ * Query options of a channel's videos tab, cached under its `handle` and read
+ * by `channel` (its handle or ID), through the journal like the feeds.
+ */
+export function channelVideosQuery(
+  client: ClientSource<typeof video.ChannelService>,
+  handle: string,
+  channel: string,
+  sort: video.ChannelVideoSort,
+  origin: video.VideoOrigin = video.VideoOrigin.UNSPECIFIED,
+) {
+  return {
+    queryKey: videoKeys.channelVideos(handle, sort, origin),
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      client().listChannelVideos(
+        { channelId: channel, sort, origin, page: { limit: 24, cursor: pageParam } },
+        { signal },
+      ),
+    initialPageParam: "",
+    getNextPageParam: nextCursor,
+    persister: journal,
+  };
 }
 
 /** What the viewer asked not to see again, kept until they leave the feed (so it can be undone in place). */

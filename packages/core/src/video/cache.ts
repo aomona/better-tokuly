@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/query-core";
 import type { video } from "@tokuly/api";
-import { videoKeys } from "./keys";
+import { pushToAll, reread } from "../query";
+import { VIDEO_REREAD_KEYS, videoKeys } from "./keys";
 import { withRating } from "./watch";
 
 type SummaryPatch = (summary: video.VideoSummary) => video.VideoSummary | null;
@@ -43,20 +44,36 @@ function patchSummaries(value: unknown, patch: SummaryPatch): unknown {
   return next ?? value;
 }
 
-/** Applies `patch` to every cached card of the video, wherever it is listed. */
+/**
+ * Applies `patch` to every cached card of the video, wherever it is listed,
+ * and to the lists of cards being read (`pushToAll`): a read in flight does
+ * not bring the card back as it was.
+ */
 export function patchVideoEverywhere(
   queryClient: QueryClient,
   videoId: string,
   patch: SummaryPatch,
 ): void {
-  queryClient.setQueriesData({ queryKey: videoKeys.all }, (data: unknown) => {
-    if (data === undefined) return data;
+  pushToAll<unknown>(queryClient, videoKeys.all, (data) => {
     const next = patchSummaries(data, (summary) =>
       summary.id === videoId || summary.shortId === videoId ? patch(summary) : summary,
     );
     // A cached value that is itself the card is not a list to drop it from.
-    return next === REMOVED ? data : next;
+    return next === REMOVED ? data : (next as object);
   });
+}
+
+/**
+ * What a video's realtime event changes: a creator's video changed state on
+ * its own (processing finished or failed, a scheduled video went live). Its
+ * cards follow; the full video, the studio lists and channels' videos (a
+ * video that went live joins them) are read again.
+ */
+export function applyVideoEvent(queryClient: QueryClient, event: video.VideoEvent["event"]): void {
+  if (event.case !== "videoUpdated") return;
+  const summary = event.value;
+  patchVideoEverywhere(queryClient, summary.id, () => summary);
+  void reread(queryClient, VIDEO_REREAD_KEYS);
 }
 
 /** Drops a video from every cached list (after deleting it, or "not interested"). */

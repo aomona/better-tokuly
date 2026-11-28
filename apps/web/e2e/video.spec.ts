@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import type { APIRequestContext, Browser, Locator, Page } from "@playwright/test";
+import { holdAnswers, pushes } from "./races";
 import {
   type Account,
   test as baseTest,
@@ -178,7 +179,7 @@ async function makeVideo(
   request: APIRequestContext,
   owner: Account,
   title: string,
-  options: { publish?: boolean; fields?: Record<string, unknown> } = {},
+  options: { publish?: boolean; processed?: boolean; fields?: Record<string, unknown> } = {},
 ): Promise<Video> {
   const bytes = fs.readFileSync(videoFile);
   const contentType = videoFile.endsWith(".webm") ? "video/webm" : "video/mp4";
@@ -212,6 +213,12 @@ async function makeVideo(
     owner,
   );
   const video = created.video.summary;
+  if (options.processed === false) {
+    // Published while it is processed: it goes live once processing is done.
+    if (options.publish !== false)
+      await rpc(request, `${VIDEOS}/PublishVideo`, { videoId: video.id }, owner);
+    return video;
+  }
   await expect(async () => {
     const current = await rpc<{ video: { summary: { processing: string } } }>(
       request,
@@ -362,6 +369,33 @@ test("a new creator makes a channel, uploads a video and publishes it; a subscri
   await friendPage.getByRole("link", { name: title }).click();
   await expect(friendPage.getByTestId("video-title")).toHaveText(title);
   await friendPage.context().close();
+});
+
+test("a video that goes live while its channel is read joins the list, ready", async ({
+  page,
+  me,
+  request,
+}) => {
+  const channel = await makeChannel(request, me, `チャンネル${suffix()}`);
+  const title = `できたて ${suffix()}`;
+  const connected = await pushes(page);
+  const read = await holdAnswers(page, `${CHANNELS}/ListChannelVideos`);
+  const video = await makeVideo(request, me, title, { processed: false });
+  const aboutTheVideo = await pushes(page, video.id);
+
+  // Every read of the channel's videos is answered while the video, published as it is
+  // processed, is not live yet.
+  await page.goto(`/c/${channel.handle}/videos`);
+  await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(read.answered, { timeout: 20_000 }).toBe(true);
+  // Processing is done and the video is live: the owner is told over realtime.
+  await expect.poll(aboutTheVideo, { timeout: 90_000 }).toBeGreaterThan(0);
+
+  await read.release();
+  const card = page.getByTestId("video-card").filter({ hasText: title }).first();
+  await expect(card).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(card).not.toContainText("処理中…");
 });
 
 test("the handle of a new channel is checked while it is typed", async ({ page, me, request }) => {

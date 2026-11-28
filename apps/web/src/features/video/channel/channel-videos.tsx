@@ -1,12 +1,13 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { video } from "@tokuly/api";
+import { channelVideosQuery } from "@tokuly/core/video";
 import { type ReactNode, useState } from "react";
 import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState } from "#/components/ui/page";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
-import { channelClient, nextCursor, videoKeys } from "../api";
+import { channelClient } from "../api";
 import { VideoCard, VideoCardSkeleton, VideoGrid } from "../video-card";
 
 const { ChannelVideoSort, VideoOrigin, TrafficSource } = video;
@@ -28,18 +29,8 @@ export function ChannelVideos({ channel }: { channel: video.Channel }) {
   const handle = channel.summary?.handle ?? "";
   const [sort, setSort] = useState<video.ChannelVideoSort>(ChannelVideoSort.NEWEST);
   const [origin, setOrigin] = useState<video.VideoOrigin>(VideoOrigin.UNSPECIFIED);
-  const query = useInfiniteQuery({
-    queryKey: videoKeys.channelVideos(handle, sort, origin),
-    queryFn: ({ pageParam }) =>
-      channelClient().listChannelVideos({
-        channelId: handle,
-        sort,
-        origin,
-        page: { limit: 24, cursor: pageParam },
-      }),
-    initialPageParam: "",
-    getNextPageParam: nextCursor,
-  });
+  const query = useInfiniteQuery(channelVideosQuery(channelClient, handle, handle, sort, origin));
+
   const videos = query.data?.pages.flatMap((page) => page.videos) ?? [];
 
   return (

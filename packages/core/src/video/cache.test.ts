@@ -1,7 +1,8 @@
 import { QueryClient } from "@tanstack/query-core";
 import { create, video } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
-import { patchVideoEverywhere, rateVideo, removeVideoEverywhere } from "./cache";
+import { applyVideoEvent, patchVideoEverywhere, rateVideo, removeVideoEverywhere } from "./cache";
+import { feedQuery } from "./feeds";
 import { videoKeys } from "./keys";
 
 const { Rating } = video;
@@ -99,5 +100,33 @@ describe("video cache edits", () => {
     expect(item?.viewer?.rating).toBe(Rating.NONE);
     expect(item?.summary?.likeCount).toBe(4n);
     expect(item?.summary?.viewCount).toBe(9n);
+  });
+});
+
+describe("a feed read while a video changed on its own", () => {
+  it("shows the card as the push left it, not as the older page had it", async () => {
+    const queryClient = new QueryClient();
+    let answer: (page: video.GetHomeFeedResponse) => void = () => {};
+    const client = () =>
+      ({
+        getHomeFeed: () => new Promise((resolve) => (answer = resolve)),
+      }) as never;
+    const query = feedQuery(client, "home", video.VideoCategory.UNSPECIFIED);
+    const loading = queryClient.fetchInfiniteQuery(query);
+    const ready = create(video.VideoSummarySchema, {
+      id: "a",
+      title: "a",
+      processing: video.ProcessingState.READY,
+    });
+    applyVideoEvent(queryClient, { case: "videoUpdated", value: ready });
+    // The page was made while the video was still being processed.
+    answer(
+      create(video.GetHomeFeedResponseSchema, {
+        videos: [{ ...ready, processing: video.ProcessingState.PROCESSING }],
+      }),
+    );
+    await loading;
+    const pages = queryClient.getQueryData<{ pages: video.GetHomeFeedResponse[] }>(query.queryKey);
+    expect(pages?.pages[0]?.videos[0]?.processing).toBe(video.ProcessingState.READY);
   });
 });

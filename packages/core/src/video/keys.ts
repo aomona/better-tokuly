@@ -14,6 +14,7 @@ export const videoKeys = {
   channel: (handle: string) => ["video", "channel", "page", handle] as const,
   channelVideos: (handle: string, sort: video.ChannelVideoSort, origin: video.VideoOrigin) =>
     ["video", "channel", "videos", handle, sort, origin] as const,
+  everyChannelVideos: ["video", "channel", "videos"] as const,
   channelPlaylists: (handle: string) => ["video", "channel", "playlists", handle] as const,
   subscribers: (channelId: string) => ["video", "channel", "subscribers", channelId] as const,
   myChannels: ["video", "channel", "mine"] as const,
@@ -39,3 +40,11 @@ export const videoKeys = {
   party: (code: string) => ["video", "party", code] as const,
   partyPreview: (code: string) => ["video", "party", "preview", code] as const,
 };
+
+/**
+ * What is read again when a video changes on its own (`applyVideoEvent`) and
+ * on every Welcome (`rereadOnWelcome`: a change pushed while the connection
+ * was down is lost): watch pages, the studio and channels' videos. Not the
+ * feeds, which would show other recommendations; their cards follow the push.
+ */
+export const VIDEO_REREAD_KEYS = [videoKeys.videos, videoKeys.studio, videoKeys.everyChannelVideos];

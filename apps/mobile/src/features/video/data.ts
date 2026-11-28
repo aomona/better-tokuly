@@ -2,9 +2,9 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { common, video } from "@tokuly/api";
 import { nextCursor } from "@tokuly/core/query";
 import {
+  channelVideosQuery,
   type Feed,
-  feedKey,
-  loadFeedPage,
+  feedQuery,
   nextInQueue,
   patchVideoEverywhere,
   rateVideo,
@@ -36,12 +36,7 @@ export function alertError(error: unknown): void {
 
 /** One of the three feeds, page by page (trending by genre). */
 export function useFeed(feed: Feed, category: video.VideoCategory) {
-  return useInfiniteQuery({
-    queryKey: feedKey(feed, category),
-    queryFn: ({ pageParam }) => loadFeedPage(feedClient, feed, category, pageParam),
-    initialPageParam: "",
-    getNextPageParam: nextCursor,
-  });
+  return useInfiniteQuery(feedQuery(feedClient, feed, category));
 }
 
 /** A video as the watch screen shows it. `videoId` is the UUID or the short ID. */
@@ -118,15 +113,7 @@ export function useChannelVideos(
   sort: video.ChannelVideoSort,
 ) {
   return useInfiniteQuery({
-    queryKey: videoKeys.channelVideos(handle, sort, video.VideoOrigin.UNSPECIFIED),
-    queryFn: ({ pageParam }) =>
-      channelClient().listChannelVideos({
-        channelId: channelId ?? "",
-        sort,
-        page: { limit: 24, cursor: pageParam },
-      }),
-    initialPageParam: "",
-    getNextPageParam: nextCursor,
+    ...channelVideosQuery(channelClient, handle, channelId ?? "", sort),
     enabled: Boolean(channelId),
   });
 }

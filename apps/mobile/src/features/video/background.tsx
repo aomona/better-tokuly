@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { patchVideoEverywhere, videoKeys } from "@tokuly/core/video";
+import { rereadOnWelcome } from "@tokuly/core/query";
+import { applyVideoEvent, VIDEO_REREAD_KEYS } from "@tokuly/core/video";
 import { useEffect } from "react";
 import { realtime } from "#/lib/realtime";
 import { SaveSheetHost } from "./save-sheet";
@@ -14,14 +15,16 @@ export default function VideoBackground() {
   const queryClient = useQueryClient();
   useEffect(() => {
     const client = realtime();
+    // What changed while the connection was down was not announced.
+    const offWelcome = rereadOnWelcome(queryClient, client, VIDEO_REREAD_KEYS);
     const off = client.onFrame((frame) => {
-      if (frame.body.case !== "video" || frame.body.value.event.case !== "videoUpdated") return;
-      const summary = frame.body.value.event.value;
-      patchVideoEverywhere(queryClient, summary.id, () => summary);
-      void queryClient.invalidateQueries({ queryKey: videoKeys.videos });
+      if (frame.body.case === "video") applyVideoEvent(queryClient, frame.body.value.event);
     });
     client.start();
-    return off;
+    return () => {
+      offWelcome();
+      off();
+    };
   }, [queryClient]);
   return <SaveSheetHost />;
 }

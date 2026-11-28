@@ -84,7 +84,7 @@ found.
 | Live: chat (W M) | journal, `onSubscribed` | — | |
 | Live: stream page (W M) | journal, `onSubscribed` reread | — | |
 | Live: overlay (W) | journal, removal through it | — | |
-| Watch party, video cards (W M) | party: journal + `sequence` | heartbeat playback lost to a reload; a pushed card overwritten | #539 |
+| Watch party, video cards (W M) | party: journal + `sequence`; cards: journal, reread on push and every `Welcome` | — | |
 | School: room (W) | journal, `onSubscribed` | — | |
 | School: own session (W M) | timer `serverTime` | a stopped session comes back until the heartbeat fails | #531 |
 | Wallet: balance (W M) | `revision`, every `Welcome` | — | |

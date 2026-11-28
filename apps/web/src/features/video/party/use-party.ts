@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorReason, type Timestamp, toMillis, video } from "@tokuly/api";
-import { journal, pushTo, reread } from "@tokuly/core/query";
+import { journal, pushAfter, pushTo, reread } from "@tokuly/core/query";
 import { useEffect, useRef } from "react";
 import { API_PATH, api } from "#/lib/api";
 import { realtime } from "#/lib/realtime";
@@ -62,15 +62,22 @@ function ordered(members: video.PartyMember[]): video.PartyMember[] {
   );
 }
 
-function fromSession(session: video.PartySession, previous?: PartyRoomState): PartyRoomState {
+/** The room as a read of the party gives it, over what was held (`previous`) when it landed. */
+export function fromSession(
+  session: video.PartySession,
+  previous?: PartyRoomState,
+): PartyRoomState {
   const party = session.party as video.Party;
+  const playback = shared(party.playback);
   return {
     party,
     self: session.self as video.PartyMember,
     members: ordered(session.members),
     messages: session.recentMessages,
     notices: previous?.notices ?? [],
-    playback: shared(party.playback),
+    // The playback with the higher sequence: one the heartbeat brought while this was read is newer.
+    playback:
+      previous && previous.playback.sequence > playback.sequence ? previous.playback : playback,
     clockOffsetMs: offsetFrom(session.serverTime, previous?.clockOffsetMs ?? 0),
     exit: party.endedAt
       ? { kind: "ended", reason: video.PartyEndReason.UNSPECIFIED }
@@ -99,8 +106,13 @@ export function usePartyRoom(initial: video.PartySession, guestToken: string) {
   const queryClient = useQueryClient();
   const partyId = initial.party?.id ?? "";
   const key = roomKey(partyId);
+  // Every change goes through the journal: a read of the party in flight (`reload`) does not undo it.
   const setState = (update: (current: PartyRoomState) => PartyRoomState) =>
-    queryClient.setQueryData<PartyRoomState>(key, (current) => current && update(current));
+    pushTo<PartyRoomState>(queryClient, key, update);
+  /** An answer that is not the party's own read and changes it (`pushAfter`); failures are the caller's. */
+  const setFromAnswer = (
+    read: () => Promise<((current: PartyRoomState) => PartyRoomState) | undefined>,
+  ) => pushAfter<PartyRoomState>(queryClient, key, read);
   const { data: state } = useQuery({
     queryKey: key,
     // What was pushed while the party was read may be newer than the answer: it is applied again.
@@ -138,15 +150,17 @@ export function usePartyRoom(initial: video.PartySession, guestToken: string) {
     latestState.current = state;
   });
 
-  const applyPlayback = (playback: video.PartyPlayback | undefined, serverTime?: Timestamp) =>
-    setState((current) => {
-      const next = shared(playback);
-      const clockOffsetMs = offsetFrom(serverTime, current.clockOffsetMs);
+  /** The playback an answer carried, and the clock offset measured when it arrived. */
+  const withPlayback = (playback: video.PartyPlayback | undefined, serverTime?: Timestamp) => {
+    const next = shared(playback);
+    const measured = serverTime ? offsetFrom(serverTime, 0) : undefined;
+    return (current: PartyRoomState): PartyRoomState => ({
+      ...current,
+      clockOffsetMs: measured ?? current.clockOffsetMs,
       // Older states (a push overtaken by a response, or the other way round) are ignored.
-      return playback && next.sequence > current.playback.sequence
-        ? { ...current, playback: next, clockOffsetMs }
-        : { ...current, clockOffsetMs };
+      playback: playback && next.sequence > current.playback.sequence ? next : current.playback,
     });
+  };
 
   const reload = () => reread(queryClient, [key]);
   const reloadRef = useRef(reload);
@@ -305,20 +319,13 @@ export function usePartyRoom(initial: video.PartySession, guestToken: string) {
 
   useEffect(() => {
     if (gone) return;
-    const beat = async () => {
-      try {
+    const beat = () =>
+      setFromAnswer(async () => {
         const response = await partyClient().heartbeatParty({ partyId, guestToken });
-        setState((current) => {
-          const next = shared(response.playback);
-          const clockOffsetMs = offsetFrom(response.serverTime, current.clockOffsetMs);
-          return {
-            ...current,
-            clockOffsetMs,
-            playback: next.sequence > current.playback.sequence ? next : current.playback,
-            party: { ...current.party, memberCount: response.memberCount },
-          };
-        });
-      } catch (error) {
+        const { memberCount } = response;
+        const update = withPlayback(response.playback, response.serverTime);
+        return (current) => ({ ...update(current), party: { ...current.party, memberCount } });
+      }).catch((error) => {
         const reason = errorReason(error);
         if (reason === "NOT_A_PARTY_MEMBER")
           setState((current) => ({ ...current, exit: current.exit ?? { kind: "timedOut" } }));
@@ -327,8 +334,7 @@ export function usePartyRoom(initial: video.PartySession, guestToken: string) {
             ...current,
             exit: current.exit ?? { kind: "ended", reason: video.PartyEndReason.UNSPECIFIED },
           }));
-      }
-    };
+      });
     const timer = setInterval(() => void beat(), HEARTBEAT_MS);
     return () => clearInterval(timer);
   }, [partyId, guestToken, gone]);
@@ -375,28 +381,31 @@ export function usePartyRoom(initial: video.PartySession, guestToken: string) {
     reload,
     /** Sets the party's playback; host and co-hosts only. */
     async setPlayback(next: { playing: boolean; positionSeconds: number; rate?: number }) {
-      const response = await partyClient().setPartyPlayback({
-        partyId,
-        playing: next.playing,
-        positionSeconds: next.positionSeconds,
-        rate: next.rate ?? 0,
+      await setFromAnswer(async () => {
+        const response = await partyClient().setPartyPlayback({
+          partyId,
+          playing: next.playing,
+          positionSeconds: next.positionSeconds,
+          rate: next.rate ?? 0,
+        });
+        return withPlayback(response.playback, response.serverTime);
       });
-      applyPlayback(response.playback, response.serverTime);
     },
     async sendMessage(message: { text?: string; stampId?: string }) {
-      const response = await partyClient().sendPartyMessage({
-        partyId,
-        guestToken,
-        text: message.text ?? "",
-        stampId: message.stampId ?? "",
-      });
-      const sent = response.message;
-      if (sent)
-        setState((current) =>
+      await setFromAnswer(async () => {
+        const response = await partyClient().sendPartyMessage({
+          partyId,
+          guestToken,
+          text: message.text ?? "",
+          stampId: message.stampId ?? "",
+        });
+        const sent = response.message;
+        if (!sent) return undefined;
+        return (current) =>
           current.messages.some((existing) => existing.id === sent.id)
             ? current
-            : { ...current, messages: latest([...current.messages, sent]) },
-        );
+            : { ...current, messages: latest([...current.messages, sent]) };
+      });
     },
     async leave() {
       setState((current) => ({ ...current, exit: current.exit ?? { kind: "left" } }));
