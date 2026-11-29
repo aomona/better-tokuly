@@ -12,6 +12,9 @@ Copy the first rule into the brief word for word: a link to it is not enough, ag
   (`docs/events/<domain>.md`), and for backend work `docs/agents/backend-checklist.md` (binding).
 - **Style**: match the code, READMEs and docs as of commit `060b8f66`. READMEs and docs don't grow;
   new detail goes into `docs/` at the same density.
+- **Never end your turn while waiting**: a build, test or CI run you are waiting on wakes nobody when
+  it finishes. Wait inside a command (`timeout 590 sh -c 'while kill -0 $PID; do sleep 15; done'`,
+  repeated) or report what is left, with the run id; "I'll continue when it finishes" stalls the work.
 - **Stop only your own processes**: kill by the PID you started (or your own port), never `pkill -f` by a
   command pattern — other agents run the same servers and builds from their worktrees.
 - **Your own checkout**: a worktree and a build directory `$TOKULY_DEV_HOME/target/<name>`;
