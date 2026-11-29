@@ -106,6 +106,37 @@ async fn likes_boosts_replies_and_mentions_reach_our_notes() {
 }
 
 #[tokio::test]
+async fn a_post_made_private_afterwards_stops_counting_and_showing() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    let (note, note_url) = published(&ctx, &yui, "どう思う?").await;
+    let send = |name: &'static str, kind: &'static str, object: Value| {
+        let request = remote.signed(name, "/ap/inbox", &remote.activity(name, kind, &object));
+        let ctx = &ctx;
+        async move { ctx.send(request).await.status }
+    };
+    let narrowed = |mut object: Value, name: &str| {
+        object["to"] = json!([format!("{}/followers", remote.actor(name))]);
+        object["cc"] = json!([]);
+        object
+    };
+    // A public reply counts; made followers-only, it does not any more.
+    let answer = reply(&remote, "carol", "いいと思う", Some(&note_url), &[]);
+    send("carol", "Create", answer.clone()).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (0, 0, 1));
+    assert_eq!(send("carol", "Update", narrowed(answer, "carol")).await, 202);
+    assert_eq!(counters(&ctx, &yui, note).await, (0, 0, 0));
+    // A followed account's public post leaves the timeline the same way.
+    ctx.follow_accepted(&yui, &remote, "bob").await;
+    let post = remote.note("bob", "<p>みんなへ</p>");
+    send("bob", "Create", post.clone()).await;
+    assert_eq!(remote_posts(&ctx, &yui).await, 1);
+    send("bob", "Update", narrowed(post, "bob")).await;
+    assert_eq!(remote_posts(&ctx, &yui).await, 0);
+}
+
+#[tokio::test]
 async fn blocks_minors_hidden_servers_and_muted_words_hold() {
     let ctx = start().await;
     let remote = Remote::start().await;

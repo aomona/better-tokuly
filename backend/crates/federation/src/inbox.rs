@@ -321,9 +321,19 @@ impl Federation {
         if !on_host || !by_signer {
             return Ok((StatusCode::BAD_REQUEST, "not the signer's post"));
         }
-        // Followers-only and direct posts are not public: nothing of them is taken.
+        // Followers-only and direct posts are not public: nothing of them is
+        // taken. One narrowed afterwards (its Update) goes as its Delete
+        // would: out of the timelines, and as a reply or mention it no
+        // longer counts.
         if !is_public(object) {
-            return Ok((StatusCode::ACCEPTED, "ignored"));
+            if !edit {
+                return Ok((StatusCode::ACCEPTED, "ignored"));
+            }
+            let mut tx = self.core.db.begin().await?;
+            self.timeline().delete(&mut tx, &signer.uri, uri).await?;
+            tx.commit().await?;
+            self.post_withdrawn(signer, uri).await?;
+            return Ok((StatusCode::ACCEPTED, "narrowed"));
         }
         // A reply to a note of ours, mentions of accounts here: told to them.
         if !edit {

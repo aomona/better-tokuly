@@ -108,8 +108,9 @@ read-only, under the readers' muted words, never to a reader who is a minor
 today, and kept `TOKULY_NOTES_REMOTE_RETENTION_DAYS` (90) after they arrived.
 Anyone signed in can report one (`SUBJECT_TYPE_NOTE`, no owner); a
 moderator's takedown hides it for good. The account itself can be reported
-too (below). The author's `Update` replaces it,
-its `Delete` removes it, the account's `Delete` removes all of them.
+too (below). The author's `Update` replaces it (or, when it is no longer
+public, removes it), its `Delete` removes it, the account's `Delete`
+removes all of them.
 
 Of an account elsewhere, a lookup (WebFinger on the address's host, through
 `webfinger-rs`, then its actor) keeps what its actor says (below), its
@@ -134,7 +135,8 @@ read from its first 20 mentions here) is kept by this domain (`federation_intera
 per account and note, a Like or Announce named on its actor's server) only while the note is published to other servers
 (for a mention: while the account federates — never a minor's, never a
 suspended one's) and neither side blocked the other. Undo and Delete take
-it back; deleting the note, or the account elsewhere going, drops it.
+it back, so does an `Update` that makes a reply or mention no longer
+public; deleting the note, or the account elsewhere going, drops it.
 
 - The note's like, boost (renote) and reply counts show them, added to its
   own: the notes domain keeps the numbers this domain hands over
