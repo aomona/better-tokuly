@@ -14,6 +14,14 @@ import { CopyField, SecretField } from "./shared";
 /** Where the ingest details live in the cache. They are secrets: kept in memory only while the panel is open. */
 export const ingestKey = (streamId: string) => ["live", "ingest", streamId] as const;
 
+/**
+ * Whether a failed read of the ingest details is asked again: twice at most,
+ * and only when the server gave no reason (the network, a restart). A reason
+ * (not the owner, no such stream) is the answer.
+ */
+export const retryIngest = (count: number, error: unknown): boolean =>
+  errorReason(error) === undefined && count < 2;
+
 /** The stream's ingest details (the key and the URLs that carry it), for its owner. */
 export function useIngestInfo(streamId: string, enabled = true) {
   return useQuery({
@@ -23,7 +31,7 @@ export function useIngestInfo(streamId: string, enabled = true) {
     staleTime: 60_000,
     // Dropped as soon as nothing shows them.
     gcTime: 0,
-    retry: (count, error) => errorReason(error) === "" && count < 2,
+    retry: retryIngest,
   });
 }
 

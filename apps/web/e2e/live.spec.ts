@@ -607,6 +607,24 @@ test("a gift lowers the sender's coins and shows highlighted in the chat", async
   await studio.context().close();
 });
 
+test("the encoder details come even when the first try to read them fails", async ({
+  page,
+  request,
+  me,
+}) => {
+  await createChannel(request, me);
+  const stream = await createStream(request, me);
+  // The first read of the stream key does not reach the server (the network, a restart).
+  let tries = 0;
+  await page.route(`**/api/${STREAMS}/GetIngestInfo`, (route) =>
+    tries++ === 0 ? route.abort("connectionreset") : route.fallback(),
+  );
+  await page.goto(`/studio/live/${stream.shortId}`);
+  await page.getByRole("tab", { name: "OBS・配信ソフト" }).click();
+  await expect(page.getByTestId("ingest-panel")).toBeVisible({ timeout: 20_000 });
+  baseExpect(tries).toBeGreaterThan(1);
+});
+
 test("a streamer under 18 is told that gifts come from 18 on", async ({ page, request }) => {
   const streamer = await createAccount(request, "teen", { birthdate: "2010-05-01" });
   await createChannel(request, streamer);
