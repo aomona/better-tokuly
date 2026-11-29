@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { federation } from "@tokuly/api";
-import { followStateText } from "@tokuly/core/federation";
-import { Bot, ExternalLink, Globe } from "lucide-react";
+import { followStateText, hostOfAddress } from "@tokuly/core/federation";
+import { Bot, ExternalLink, EyeOff, Globe } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -54,8 +54,10 @@ function useAccountActions(account: federation.RemoteAccount) {
       queryClient.invalidateQueries({ queryKey: federationKeys.following }),
       queryClient.invalidateQueries({ queryKey: federationKeys.followers }),
       queryClient.invalidateQueries({ queryKey: federationKeys.settings }),
+      queryClient.invalidateQueries({ queryKey: federationKeys.hiddenServers }),
     ]);
   };
+  const host = hostOfAddress(account.address);
   const failed = (error: unknown) => toast.error(errorMessage(error, { namespace: "federation" }));
   const actorUrl = account.actorUrl;
   return {
@@ -80,6 +82,17 @@ function useAccountActions(account: federation.RemoteAccount) {
       onSuccess: () => {
         toast.success(t("account.blockedToast"));
         return settle({ blocked: true, followState: federation.RemoteFollowState.UNSPECIFIED });
+      },
+      onError: failed,
+    }),
+    hideServer: useMutation({
+      mutationFn: async (hidden: boolean) => {
+        if (hidden) await federationClient().hideRemoteServer({ host });
+        else await federationClient().unhideRemoteServer({ host });
+      },
+      onSuccess: (_, hidden) => {
+        toast.success(t(hidden ? "servers.hidden" : "servers.shown", { host }));
+        return settle({ serverHidden: hidden });
       },
       onError: failed,
     }),
@@ -109,6 +122,7 @@ export function RemoteAccountCard({
   const { t } = useTranslation("federation");
   const actions = useAccountActions(account);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  const [confirmHide, setConfirmHide] = useState(false);
   const state = account.followState;
   const following = state !== federation.RemoteFollowState.UNSPECIFIED;
   const busy = Object.values(actions).some((action) => action.isPending);
@@ -201,6 +215,35 @@ export function RemoteAccountCard({
         )}
       </div>
       {!account.blocked && <p className="text-xs text-ink-soft">{t("account.postsHint")}</p>}
+      <div className="flex flex-wrap items-center gap-2 border-t-2 border-line pt-3">
+        {account.serverHidden && (
+          <span className="inline-flex items-center gap-1 text-sm font-bold text-ink-soft">
+            <EyeOff className="size-4" aria-hidden />
+            {t("servers.hiddenBadge")}
+          </span>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            account.serverHidden ? actions.hideServer.mutate(false) : setConfirmHide(true)
+          }
+        >
+          {account.serverHidden ? t("servers.unhide") : t("servers.hide")}
+        </Button>
+      </div>
+      <ConfirmDialog
+        open={confirmHide}
+        onOpenChange={setConfirmHide}
+        title={t("servers.hideTitle", { host: hostOfAddress(account.address) })}
+        description={t("servers.hideBody")}
+        confirmLabel={t("servers.hide")}
+        loading={actions.hideServer.isPending}
+        onConfirm={() =>
+          actions.hideServer.mutate(true, { onSettled: () => setConfirmHide(false) })
+        }
+      />
       <ConfirmDialog
         open={confirmBlock}
         onOpenChange={setConfirmBlock}

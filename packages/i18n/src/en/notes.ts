@@ -229,6 +229,7 @@ export default {
     quotesCount: "Quotes {{count}}",
     noReplies: "No replies yet",
     noRepliesBody: "Go ahead, say the first word!",
+    remoteReplies: "{{count}} replies came from other servers; open them from your notifications",
     noQuotes: "Nobody has quoted this yet",
     noQuotesBody: "Got something to say about it?",
     replyPlaceholder: "Reply to @{{handle}}…",

@@ -97,6 +97,7 @@ export function FederationScreen() {
           </Group>
           <Following />
           <Followers />
+          <HiddenServers />
           <Group title={t("key.title")}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-sm text-ink-soft">
@@ -240,6 +241,51 @@ function Following() {
         <LoadMore query={following} />
       </Group>
     </>
+  );
+}
+
+/** The servers the caller hides, each one a tap from being shown again. */
+function HiddenServers() {
+  const { t } = useTranslation("federation");
+  const queryClient = useQueryClient();
+  const hidden = useInfiniteQuery(federationQueries.hiddenServers(federationClient));
+  const hosts = hidden.data?.pages.flatMap((page) => page.hosts) ?? [];
+  const unhide = useMutation({
+    mutationFn: (host: string) => federationClient().unhideRemoteServer({ host }),
+    onSuccess: (_, host) => {
+      toast.success(t("servers.shown", { host }));
+      return queryClient.invalidateQueries({ queryKey: federationKeys.all });
+    },
+    onError: (error) => toast.error(errorMessage(error, { namespace: "federation" })),
+  });
+  if (!hidden.isPending && hosts.length === 0) return null;
+  return (
+    <Group title={t("servers.title")} flush>
+      {hidden.isPending ? (
+        <Skeleton className="h-14" />
+      ) : (
+        <ul>
+          {hosts.map((host) => (
+            <li
+              key={host}
+              className="flex items-center gap-3 rounded-2xl px-3 py-2"
+              data-testid="hidden-server"
+            >
+              <span className="min-w-0 flex-1 truncate font-mono font-bold">{host}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={unhide.isPending}
+                onClick={() => unhide.mutate(host)}
+              >
+                {t("servers.unhide")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <LoadMore query={hidden} />
+    </Group>
   );
 }
 

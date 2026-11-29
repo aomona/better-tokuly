@@ -173,6 +173,44 @@ function Following() {
           <Row label={t("followers.more")} onPress={() => void following.fetchNextPage()} />
         )}
       </Section>
+      <HiddenServers />
     </>
+  );
+}
+
+/** The servers the caller hides, each one a tap from being shown again (as the account that taps). */
+function HiddenServers() {
+  const { t } = useTranslation("federation");
+  const query = useQueryClient();
+  const hidden = useInfiniteQuery(federationQueries.hiddenServers(() => service(api())));
+  const hosts = hidden.data?.pages.flatMap((page) => page.hosts) ?? [];
+  if (hosts.length === 0) return null;
+  const show = async (host: string) => {
+    const account = currentAccount();
+    if (!account) return;
+    try {
+      await service(account.api).unhideRemoteServer({ host });
+      if (!isActive(account)) return;
+      void query.invalidateQueries({ queryKey: federationKeys.all });
+      Alert.alert(t("servers.shown", { host }));
+    } catch (error) {
+      if (isActive(account)) Alert.alert(errorMessage(error, { namespace: "federation" }));
+    }
+  };
+  return (
+    <Section title={t("servers.title")}>
+      {hosts.map((host) => (
+        <Row
+          key={host}
+          testID="hidden-server"
+          label={host}
+          hint={t("servers.unhide")}
+          onPress={() => void show(host)}
+        />
+      ))}
+      {hidden.hasNextPage && (
+        <Row label={t("followers.more")} onPress={() => void hidden.fetchNextPage()} />
+      )}
+    </Section>
   );
 }

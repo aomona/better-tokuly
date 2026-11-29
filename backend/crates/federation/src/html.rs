@@ -408,6 +408,17 @@ pub fn plain(html: &str, max: usize) -> String {
     out
 }
 
+/// A plain text as one short line: whitespace runs made one space, at most
+/// `max` characters (a notification's quote).
+pub fn excerpt(text: &str, max: usize) -> String {
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut out: String = line.chars().take(max).collect();
+    if line.chars().count() > max {
+        out.push('…');
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

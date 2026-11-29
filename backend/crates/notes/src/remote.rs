@@ -213,6 +213,30 @@ pub async fn store(tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppR
     Ok(stored.rows_affected() > 0)
 }
 
+/// What accounts on other servers did to a note of ours, as the federation
+/// domain counts it now (likes, boosts, replies); shown added to the note's
+/// own counters. Setting the count (not adding to it) gives the same result
+/// however often or late it comes.
+pub async fn set_counts(tx: &mut PgConnection, note_id: Uuid, likes: i64, boosts: i64, replies: i64) -> AppResult<()> {
+    sqlx::query(
+        "UPDATE notes SET remote_like_count = $2, remote_renote_count = $3, remote_reply_count = $4 WHERE id = $1",
+    )
+    .bind(note_id)
+    .bind(likes.max(0))
+    .bind(boosts.max(0))
+    .bind(replies.max(0))
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
+}
+
+/// Whether `text` holds one of `user_id`'s muted words (a reply or mention
+/// from another server is not announced to them then).
+pub async fn mutes_words(core: &Core, user_id: Uuid, text: &str) -> AppResult<bool> {
+    let viewer = crate::visibility::Viewer::load(core, Some(user_id)).await?;
+    Ok(TimelineFilter::load(core, &viewer).await?.mutes_text("", text))
+}
+
 /// The author deleted the post. Whether there was one.
 pub async fn delete(tx: &mut PgConnection, actor_uri: &str, uri: &str) -> AppResult<bool> {
     let deleted = sqlx::query(

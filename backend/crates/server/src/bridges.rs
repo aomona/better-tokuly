@@ -44,7 +44,7 @@ pub fn connect(core: &Core, domains: &Domains) {
     domains.admin.set_reported_subjects(Arc::new(ReportedForModerators { engagement: domains.engagement.clone() }));
     domains.shorts.set_clip_directory(Arc::new(ClipsForShorts { core: core.clone() }));
     domains.federation.set_public_notes(Arc::new(NotesForFederation { notes: domains.notes.clone() }));
-    domains.federation.set_remote_timeline(Arc::new(PostsFromOtherServers));
+    domains.federation.set_remote_timeline(Arc::new(PostsFromOtherServers { core: core.clone() }));
 }
 
 /// Publishing notes on other servers: federation asks, the notes domain
@@ -83,7 +83,9 @@ impl PublicNotes for NotesForFederation {
 
 /// Posts from other servers: federation decides what is taken, the notes
 /// domain keeps it for the following timelines (`tokuly_notes::remote`).
-struct PostsFromOtherServers;
+struct PostsFromOtherServers {
+    core: Core,
+}
 
 fn remote_author(author: &RemoteAuthor) -> tokuly_notes::remote::RemoteAuthor {
     tokuly_notes::remote::RemoteAuthor {
@@ -143,6 +145,21 @@ impl RemoteTimeline for PostsFromOtherServers {
 
     async fn forget_author(&self, tx: &mut PgConnection, actor_uri: &str) -> AppResult<()> {
         tokuly_notes::remote::forget_author(tx, actor_uri).await
+    }
+
+    async fn set_counts(
+        &self,
+        tx: &mut PgConnection,
+        note_id: Uuid,
+        likes: i64,
+        boosts: i64,
+        replies: i64,
+    ) -> AppResult<()> {
+        tokuly_notes::remote::set_counts(tx, note_id, likes, boosts, replies).await
+    }
+
+    async fn mutes(&self, user_id: Uuid, text: &str) -> AppResult<bool> {
+        tokuly_notes::remote::mutes_words(&self.core, user_id, text).await
     }
 }
 

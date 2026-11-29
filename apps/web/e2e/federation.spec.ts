@@ -1,5 +1,5 @@
 import { activity, publicNote, startFediverse } from "./fediverse";
-import { expect as baseExpect, rpc, signInAs, test } from "./support";
+import { adminAccount, expect as baseExpect, rpc, signInAs, test } from "./support";
 
 // Following an account on another server: found by address, followed, and
 // its public post in the following timeline, marked as from elsewhere, without
@@ -69,6 +69,93 @@ test("an account elsewhere is found, followed, and its post reaches the followin
     );
     // Read-only: no like or renote here.
     await expect(post.getByRole("button", { name: /いいね/ })).toHaveCount(0);
+  } finally {
+    await fediverse.close();
+  }
+});
+
+/** Skips unless the API on this machine federates and may reach loopback. */
+async function needsFederation(request: Parameters<typeof rpc>[0], me: Parameters<typeof rpc>[3]) {
+  test.skip(!API_URL, "needs TOKULY_E2E_API_URL: an API on this machine that federates");
+  const settings = await rpc<{ settings: { unavailableReason?: string } }>(
+    request,
+    `${FEDERATION}/GetFederationSettings`,
+    {},
+    me,
+  );
+  test.skip(
+    settings.settings.unavailableReason === "FEDERATION_UNAVAILABLE_REASON_SERVER",
+    "the server does not federate",
+  );
+}
+
+test("a like from elsewhere counts on the note, and staff can suspend its server", async ({
+  page,
+  request,
+  me,
+  baseURL,
+}, testInfo) => {
+  // The staff decision is one per server: one browser size makes it.
+  test.skip(testInfo.project.name !== "desktop", "a server's policy is global");
+  await needsFederation(request, me);
+  await rpc(request, `${FEDERATION}/UpdateFederationSettings`, { enabled: true }, me);
+  const fediverse = await startFediverse(API_URL ?? "", new URL(baseURL ?? "").host);
+  try {
+    const rules = await rpc<{ version: number }>(
+      request,
+      "tokuly.notes.v1.NoteService/GetNoteRules",
+      {},
+      me,
+    );
+    await rpc(
+      request,
+      "tokuly.notes.v1.NoteService/AgreeToNoteRules",
+      { version: rules.version },
+      me,
+    );
+    const { note } = await rpc<{ note: { id: string } }>(
+      request,
+      "tokuly.notes.v1.NoteService/CreateNote",
+      { text: "ほかのサーバーにも届くかな?", visibility: "VISIBILITY_PUBLIC" },
+      me,
+    );
+    const noteUrl = `${new URL(baseURL ?? "").origin}/ap/notes/${note.id}`;
+    // The note is published to other servers by a worker a moment later: like until it counts.
+    await expect
+      .poll(async () => {
+        await fediverse.post("bob", activity(fediverse, "bob", "Like", noteUrl));
+        const got = await rpc<{ note: { counters?: { likeCount?: string } } }>(
+          request,
+          "tokuly.notes.v1.NoteService/GetNote",
+          { noteId: note.id },
+          me,
+        );
+        return got.note.counters?.likeCount ?? "0";
+      })
+      .toBe("1");
+    await signInAs(page, me);
+    await page.goto(`/notes/${note.id}`);
+    await expect(page.getByTestId("note").first()).toContainText("1");
+
+    // A moderator suspends bob's server: the like goes with it.
+    const admin = await adminAccount(request);
+    await signInAs(page, admin);
+    await page.goto("/admin/federation");
+    await page.getByRole("textbox", { name: "ホストで探す" }).fill(fediverse.host);
+    const row = page.getByTestId("instance").filter({ hasText: fediverse.host });
+    await row.getByRole("button", { name: "変更" }).click();
+    await page.getByRole("radio", { name: /停止/ }).check();
+    await page.getByRole("textbox", { name: /理由/ }).fill("テスト用のサーバー");
+    await page.getByRole("button", { name: "決める" }).click();
+    await expect(row).toContainText("停止");
+    await expect(page.getByTestId("instance-action").first()).toContainText("テスト用のサーバー");
+    const after = await rpc<{ note: { counters?: { likeCount?: string } } }>(
+      request,
+      "tokuly.notes.v1.NoteService/GetNote",
+      { noteId: note.id },
+      me,
+    );
+    expect(after.note.counters?.likeCount ?? "0").toBe("0");
   } finally {
     await fediverse.close();
   }

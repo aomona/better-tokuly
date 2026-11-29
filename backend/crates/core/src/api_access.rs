@@ -440,6 +440,15 @@ const TABLE: &[(&str, &[(&str, Rule)])] = &[
         ("ListRemoteFollowing", Read),
         ("BlockRemoteAccount", Write),
         ("UnblockRemoteAccount", Write),
+        ("HideRemoteServer", Write),
+        ("UnhideRemoteServer", Write),
+        ("ListHiddenRemoteServers", Read),
+    ]),
+    // Moderating other servers is staff work: no token does it.
+    ("tokuly.federation.v1.FederationAdminService", &[
+        ("ListInstances", Session),
+        ("SetInstancePolicy", Session),
+        ("ListInstanceActions", Session),
     ]),
     ("tokuly.feed.v1.ActivityService", &[
         ("ListMyActivity", With(&["feed:read", "geo:read"])),

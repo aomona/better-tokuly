@@ -139,6 +139,13 @@ impl Federation {
 
     /// Whether the delivery may still go, and if not, why.
     async fn still_wanted(&self, delivery: &DeliveryRow) -> AppResult<Option<&'static str>> {
+        // Nothing goes to a suspended server, not even a withdrawal.
+        let host = url::Url::parse(&delivery.inbox).ok().and_then(|url| crate::remote::authority(&url));
+        if let Some(host) = host
+            && self.policy_of(&host).await? == crate::instances::Policy::Suspend
+        {
+            return Ok(Some("the server is suspended"));
+        }
         let enabled: Option<bool> = sqlx::query_scalar("SELECT enabled FROM federation_accounts WHERE user_id = $1")
             .bind(delivery.user_id)
             .fetch_optional(&self.core.db)
@@ -306,11 +313,14 @@ impl Federation {
         )
         .fetch_all(&self.core.db)
         .await?;
-        // Accounts elsewhere that follow nobody here, nobody here follows, and have not been heard of for a week.
+        // Accounts elsewhere that follow nobody here, nobody here follows, did
+        // nothing to our notes that is kept (their likes would go uncounted
+        // and could not be undone), and have not been heard of for a week.
         sqlx::query(
             "DELETE FROM federation_remote_actors a WHERE a.fetched_at < now() - interval '7 days'
              AND NOT EXISTS (SELECT 1 FROM federation_followers f WHERE f.actor_uri = a.uri)
-             AND NOT EXISTS (SELECT 1 FROM federation_following f WHERE f.actor_uri = a.uri)",
+             AND NOT EXISTS (SELECT 1 FROM federation_following f WHERE f.actor_uri = a.uri)
+             AND NOT EXISTS (SELECT 1 FROM federation_interactions x WHERE x.actor_uri = a.uri)",
         )
         .execute(&self.core.db)
         .await?;

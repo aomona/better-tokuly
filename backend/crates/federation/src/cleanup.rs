@@ -17,7 +17,7 @@ impl Federation {
     /// the fediverse like one turned off (its followers' servers are told,
     /// and drop its notes). A suspended account stays off when the
     /// suspension is lifted, until its owner turns it on again. Of an erased
-    /// account, what this domain keeps goes: its blocks (both ways) now, its key,
+    /// account, what this domain keeps goes: its blocks (both ways), hidden servers and what accounts elsewhere did to it now, its key,
     /// publications and deliveries once the farewell is out
     /// (`delivery::purge`). Idempotent.
     pub async fn on_account_event(&self, event: &Event) -> AppResult<()> {
@@ -29,6 +29,8 @@ impl Federation {
         for sql in [
             "DELETE FROM federation_blocked_actors WHERE user_id = $1",
             "DELETE FROM federation_blocked_by WHERE user_id = $1",
+            "DELETE FROM federation_hidden_hosts WHERE user_id = $1",
+            "DELETE FROM federation_interactions WHERE user_id = $1",
         ] {
             sqlx::query(sql).bind(user_id).execute(&self.core.db).await?;
         }
@@ -65,6 +67,14 @@ impl DataExporter for FederationExporter {
             "remote_followers": section(
                 "SELECT jsonb_build_object('actor', actor_uri, 'followed_at', created_at)
                  FROM federation_followers WHERE user_id = $1 ORDER BY created_at"
+            ).await?,
+            "hidden_remote_servers": section(
+                "SELECT jsonb_build_object('host', host, 'hidden_at', created_at)
+                 FROM federation_hidden_hosts WHERE user_id = $1 ORDER BY created_at"
+            ).await?,
+            "remote_interactions": section(
+                "SELECT jsonb_build_object('kind', kind, 'note_id', note_id, 'actor', actor_uri, 'url', url, 'at', created_at)
+                 FROM federation_interactions WHERE user_id = $1 ORDER BY created_at"
             ).await?,
             "blocked_remote_accounts": section(
                 "SELECT jsonb_build_object('actor', actor_uri, 'blocked_at', created_at)

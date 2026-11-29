@@ -12,6 +12,7 @@ export default {
     search: "Search",
     news: "News",
     emoji: "Emoji",
+    federation: "Other servers",
     moments: "Moments",
     settings: "Server settings",
     deadLetters: "Dead letters",

@@ -214,4 +214,45 @@ impl FederationService for Federation {
         })
         .await
     }
+
+    async fn hide_remote_server(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, HideRemoteServerRequest>,
+    ) -> ServiceResult<HideRemoteServerResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            self.set_hidden(user_id, request.host, true).await?;
+            ok(HideRemoteServerResponse::default())
+        })
+        .await
+    }
+
+    async fn unhide_remote_server(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, UnhideRemoteServerRequest>,
+    ) -> ServiceResult<UnhideRemoteServerResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            self.set_hidden(user_id, request.host, false).await?;
+            ok(UnhideRemoteServerResponse::default())
+        })
+        .await
+    }
+
+    async fn list_hidden_remote_servers(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListHiddenRemoteServersRequest>,
+    ) -> ServiceResult<ListHiddenRemoteServersResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            self.limit_reads(user_id).await?;
+            let page = Page::from_view(request.page.as_option(), 100);
+            let (hosts, info) = self.hidden_hosts(user_id, &page).await?;
+            ok(ListHiddenRemoteServersResponse { hosts, page: info.into(), ..Default::default() })
+        })
+        .await
+    }
 }

@@ -124,6 +124,13 @@ impl Urls {
     pub fn actor_id(&self, url: &str) -> Option<Uuid> {
         url.strip_prefix(&format!("{}/ap/users/", self.base))?.parse().ok()
     }
+
+    /// The note a URL of this server names: its object (`/ap/notes/<id>`)
+    /// or its page (`/notes/<id>`), as other servers may quote either.
+    pub fn note_id(&self, url: &str) -> Option<Uuid> {
+        let path = url.strip_prefix(&self.base)?;
+        path.strip_prefix("/ap/notes/").or_else(|| path.strip_prefix("/notes/"))?.parse().ok()
+    }
 }
 
 /// An account here, as its actor shows it.
@@ -425,6 +432,9 @@ mod tests {
         assert_eq!(urls.address("yui"), "@yui@tokuly.example");
         assert_eq!(urls.actor_id(&urls.actor(id)), Some(id));
         assert_eq!(urls.actor_id("https://elsewhere.example/ap/users/00000000-0000-0000-0000-000000000000"), None);
+        assert_eq!(urls.note_id(&urls.note(id)), Some(id));
+        assert_eq!(urls.note_id(&urls.note_page(id)), Some(id));
+        assert_eq!(urls.note_id("https://elsewhere.example/ap/notes/00000000-0000-0000-0000-000000000000"), None);
         assert_eq!(Urls::new("http://localhost:8080").address("yui"), "@yui@localhost:8080");
         assert!(urls.is_host("Tokuly.example") && urls.is_host("tokuly.example:443"));
         assert!(!urls.is_host("elsewhere.example") && !urls.is_host("tokuly.example:8443"));

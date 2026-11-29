@@ -1,0 +1,335 @@
+//! What accounts elsewhere do to our notes (likes, boosts, replies,
+//! mentions), and what staff and people decide about other servers.
+use serde_json::{Value, json};
+use tokuly_federation::{FederationConfig, instances::Policy};
+use tokuly_testkit::TestUser;
+use uuid::Uuid;
+
+use crate::common::*;
+
+/// The kinds of the notifications `user` was sent, oldest first.
+async fn notices(ctx: &Ctx, user: &TestUser) -> Vec<(String, Value)> {
+    ctx.app
+        .events("notify.requested")
+        .await
+        .into_iter()
+        .filter(|event| event.data["user_id"] == json!(user.id))
+        .map(|event| (event.data["kind"].as_str().unwrap_or_default().to_owned(), event.data))
+        .collect()
+}
+
+/// How many posts from other servers `user`'s following timeline holds.
+async fn remote_posts(ctx: &Ctx, user: &TestUser) -> usize {
+    ctx.timeline(user).await.iter().filter(|note| !note["remote"].is_null()).count()
+}
+
+/// The counters of a note as its author sees it.
+async fn counters(ctx: &Ctx, user: &TestUser, note: Uuid) -> (i64, i64, i64) {
+    let note = ctx.notes("GetNote", user, json!({ "noteId": note })).await;
+    let count = |name: &str| note["note"]["counters"][name].as_str().map_or(0, |n| n.parse().unwrap());
+    (count("likeCount"), count("renoteCount"), count("replyCount"))
+}
+
+/// A public note of `user`'s, published to other servers.
+async fn published(ctx: &Ctx, user: &TestUser, text: &str) -> (Uuid, String) {
+    let note = ctx.post(user, text, "VISIBILITY_PUBLIC").await;
+    ctx.fed.note_posted(note, user.id).await.unwrap();
+    (note, format!("{HERE}/ap/notes/{note}"))
+}
+
+fn like(remote: &Remote, name: &str, kind: &str, object: &str) -> Value {
+    json!({
+        "@context": "https://www.w3.org/ns/activitystreams",
+        "id": format!("{}/{}/{}", remote.actor(name), kind.to_lowercase(), Uuid::now_v7()),
+        "type": kind,
+        "actor": remote.actor(name),
+        "object": object,
+    })
+}
+
+/// A public reply of `name`'s to `parent`, mentioning `mentions`.
+fn reply(remote: &Remote, name: &str, text: &str, parent: Option<&str>, mentions: &[String]) -> Value {
+    let mut note = remote.note(name, &format!("<p>{text}</p>"));
+    if let Some(parent) = parent {
+        note["inReplyTo"] = json!(parent);
+    }
+    note["tag"] = json!(mentions.iter().map(|href| json!({ "type": "Mention", "href": href })).collect::<Vec<_>>());
+    note
+}
+
+#[tokio::test]
+async fn likes_boosts_replies_and_mentions_reach_our_notes() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    let (note, note_url) = published(&ctx, &yui, "こんにちは").await;
+    let send = |name: &'static str, activity: Value| {
+        let request = remote.signed(name, "/ap/inbox", &activity);
+        let ctx = &ctx;
+        async move { ctx.send(request).await.status }
+    };
+
+    let liked = like(&remote, "bob", "Like", &note_url);
+    assert_eq!(send("bob", liked.clone()).await, 202);
+    // Again, and under another ID: still one like of bob's.
+    send("bob", liked.clone()).await;
+    send("bob", like(&remote, "bob", "Like", &note_url)).await;
+    send("bob", like(&remote, "bob", "Announce", &note_url)).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (1, 1, 0));
+
+    let answer = reply(&remote, "carol", "すてき!", Some(&note_url), &[]);
+    send("carol", remote.activity("carol", "Create", &answer)).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (1, 1, 1));
+    let mention = reply(&remote, "dave", "ねえ見て", None, &[ctx.actor_url(&yui).await]);
+    send("dave", remote.activity("dave", "Create", &mention)).await;
+
+    let kinds: Vec<String> = notices(&ctx, &yui).await.into_iter().map(|(kind, _)| kind).collect();
+    assert_eq!(kinds, ["note.remote_like", "note.remote_boost", "note.remote_reply", "note.remote_mention"]);
+    let (_, reply_notice) = &notices(&ctx, &yui).await[2];
+    assert_eq!(reply_notice["body"]["ja"], "すてき!");
+    // A reply opens who wrote it (to block them, or hide their server); a like the note.
+    assert_eq!(reply_notice["path"], format!("/fediverse/@carol@{}", remote.host()));
+    assert_eq!(notices(&ctx, &yui).await[0].1["path"], format!("/notes/{note}"));
+
+    // Undo and Delete take them back; someone else's Undo does nothing.
+    send("carol", remote.activity("carol", "Undo", &liked)).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (1, 1, 1));
+    send("bob", remote.activity("bob", "Undo", &liked)).await;
+    send("carol", remote.activity("carol", "Delete", &json!({ "id": answer["id"], "type": "Tombstone" }))).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (0, 1, 0));
+
+    // Not a note of ours, or not one published: nothing.
+    send("bob", like(&remote, "bob", "Like", &format!("{HERE}/ap/notes/{}", Uuid::now_v7()))).await;
+    let friends_only = ctx.post(&yui, "内緒", "VISIBILITY_FRIENDS").await;
+    send("bob", like(&remote, "bob", "Like", &format!("{HERE}/ap/notes/{friends_only}"))).await;
+    assert_eq!(notices(&ctx, &yui).await.len(), 4);
+}
+
+#[tokio::test]
+async fn blocks_minors_hidden_servers_and_muted_words_hold() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    let (note, note_url) = published(&ctx, &yui, "こんにちは").await;
+    let send = |name: &'static str, activity: Value| {
+        let request = remote.signed(name, "/ap/inbox", &activity);
+        let ctx = &ctx;
+        async move { ctx.send(request).await.status }
+    };
+
+    // Blocked: nothing at all.
+    ctx.rpc("BlockRemoteAccount", Some(&yui), json!({ "actorUrl": remote.actor("mallory") })).await.unwrap();
+    send("mallory", like(&remote, "mallory", "Like", &note_url)).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (0, 0, 0));
+
+    // A muted word: counted, not announced.
+    ctx.notes_mute(&yui, "ネタバレ").await;
+    send("carol", remote.activity("carol", "Create", &reply(&remote, "carol", "ネタバレだけど", Some(&note_url), &[])))
+        .await;
+    assert_eq!(counters(&ctx, &yui, note).await, (0, 0, 1));
+    assert!(notices(&ctx, &yui).await.is_empty());
+
+    // A hidden server: counted, not announced.
+    ctx.rpc("HideRemoteServer", Some(&yui), json!({ "host": remote.host() })).await.unwrap();
+    send("bob", like(&remote, "bob", "Like", &note_url)).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (1, 0, 1));
+    assert!(notices(&ctx, &yui).await.is_empty());
+    let listed = ctx.rpc("ListHiddenRemoteServers", Some(&yui), json!({})).await.unwrap();
+    assert_eq!(listed["hosts"], json!([remote.host()]));
+    ctx.rpc("UnhideRemoteServer", Some(&yui), json!({ "host": remote.host() })).await.unwrap();
+
+    // Turned 17 by an admin's fix: no longer federates, hears of nothing.
+    sqlx::query("UPDATE users SET birthdate = $2 WHERE id = $1")
+        .bind(yui.id)
+        .bind(chrono::Utc::now().date_naive() - chrono::Duration::days(17 * 365))
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
+    send("dave", like(&remote, "dave", "Like", &note_url)).await;
+    assert_eq!(counters(&ctx, &yui, note).await, (1, 0, 1));
+    assert!(notices(&ctx, &yui).await.is_empty());
+}
+
+#[tokio::test]
+async fn interactions_count_towards_the_accounts_cap() {
+    let ctx = start_with(FederationConfig { posts_per_actor_per_minute: 2, ..config() }).await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    let name = format!("fan{}", Uuid::now_v7().simple());
+    let mut liked = Vec::new();
+    for i in 0..3 {
+        let (note, url) = published(&ctx, &yui, &format!("note {i}")).await;
+        ctx.send(remote.signed(&name, "/ap/inbox", &like(&remote, &name, "Like", &url))).await;
+        liked.push(counters(&ctx, &yui, note).await.0);
+    }
+    assert_eq!(liked, [1, 1, 0]);
+}
+
+#[tokio::test]
+async fn hiding_a_server_takes_its_posts_out_of_ones_timeline() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    ctx.follow_accepted(&yui, &remote, "bob").await;
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Create", &remote.note("bob", "<p>x</p>"))))
+        .await;
+    assert_eq!(ctx.timeline(&yui).await.len(), 1);
+
+    ctx.rpc("HideRemoteServer", Some(&yui), json!({ "host": remote.host() })).await.unwrap();
+    assert!(ctx.timeline(&yui).await.is_empty());
+    let found = ctx.rpc("LookUpRemoteAccount", Some(&yui), json!({ "address": remote.actor("bob") })).await.unwrap();
+    assert_eq!(found["account"]["serverHidden"], true);
+    assert_eq!(found["account"]["followState"], "REMOTE_FOLLOW_STATE_FOLLOWING", "still followed");
+    // While hidden, new posts are not taken for yui; shown again, the next ones are.
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Create", &remote.note("bob", "<p>y</p>"))))
+        .await;
+    ctx.rpc("UnhideRemoteServer", Some(&yui), json!({ "host": remote.host() })).await.unwrap();
+    assert!(ctx.timeline(&yui).await.is_empty(), "what was there went with the hiding");
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Create", &remote.note("bob", "<p>z</p>"))))
+        .await;
+    assert_eq!(ctx.timeline(&yui).await.len(), 1);
+    assert_eq!(
+        ctx.rpc("HideRemoteServer", Some(&yui), json!({ "host": "not a host" })).await.unwrap_err(),
+        "INVALID_HOST"
+    );
+}
+
+#[tokio::test]
+async fn staff_silence_limit_and_suspend_servers() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let host = remote.host();
+    let moderator = ctx.app.user_with_roles("mod", &["moderator"]).await;
+    let yui = ctx.federating("yui").await;
+    let other = ctx.federating("other").await;
+    let (note, note_url) = published(&ctx, &yui, "こんにちは").await;
+
+    // Only moderators.
+    assert_eq!(ctx.admin("ListInstances", Some(&yui), json!({})).await.unwrap_err(), "FORBIDDEN");
+    let policy = |policy: &str, reason: &str| json!({ "host": host, "policy": policy, "reason": reason });
+    assert_eq!(
+        ctx.admin("SetInstancePolicy", Some(&moderator), policy("INSTANCE_POLICY_SILENCE", " ")).await.unwrap_err(),
+        "REASON_REQUIRED"
+    );
+
+    // Silenced: only who follows its accounts hears from them.
+    ctx.follow_accepted(&yui, &remote, "bob").await;
+    ctx.admin("SetInstancePolicy", Some(&moderator), policy("INSTANCE_POLICY_SILENCE", "スパムが多い")).await.unwrap();
+    ctx.send(remote.signed("bob", "/ap/inbox", &like(&remote, "bob", "Like", &note_url))).await;
+    ctx.send(remote.signed("carol", "/ap/inbox", &like(&remote, "carol", "Like", &note_url))).await;
+    let kinds: Vec<_> = notices(&ctx, &yui).await.into_iter().map(|(kind, _)| kind).collect();
+    assert_eq!(kinds, ["note.remote_like"], "bob's, whom yui follows; carol's is counted only");
+    assert_eq!(counters(&ctx, &yui, note).await.0, 2);
+
+    // Limited: no new follows either way.
+    ctx.admin("SetInstancePolicy", Some(&moderator), policy("INSTANCE_POLICY_LIMIT", "様子見")).await.unwrap();
+    assert_eq!(
+        ctx.rpc("FollowRemoteAccount", Some(&other), json!({ "actorUrl": remote.actor("dave") })).await.unwrap_err(),
+        "REMOTE_SERVER_LIMITED"
+    );
+    ctx.send(remote.signed("dave", "/ap/inbox", &remote.follow("dave", &ctx.actor_url(&other).await))).await;
+    assert_eq!(ctx.follower_count(&other).await, 0);
+
+    // The list, with its counts.
+    let list = ctx.admin("ListInstances", Some(&moderator), json!({ "query": host })).await.unwrap();
+    let instance = &list["instances"][0];
+    assert_eq!(instance["host"], host);
+    assert_eq!(instance["policy"], "INSTANCE_POLICY_LIMIT");
+    assert_eq!(instance["followingCount"], "1");
+    assert_eq!(instance["interactionCount"], "2");
+
+    // Suspended: everything of it goes, nothing more is taken or sent.
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Create", &remote.note("bob", "<p>x</p>"))))
+        .await;
+    assert_eq!(remote_posts(&ctx, &yui).await, 1);
+    ctx.admin("SetInstancePolicy", Some(&moderator), policy("INSTANCE_POLICY_SUSPEND", "違法な内容")).await.unwrap();
+    assert_eq!(remote_posts(&ctx, &yui).await, 0);
+    assert!(ctx.rpc("ListRemoteFollowing", Some(&yui), json!({})).await.unwrap()["accounts"].is_null());
+    assert_eq!(counters(&ctx, &yui, note).await, (0, 0, 0));
+    assert_eq!(
+        ctx.send(remote.signed("erin", "/ap/inbox", &like(&remote, "erin", "Like", &note_url))).await.status,
+        202
+    );
+    assert_eq!(counters(&ctx, &yui, note).await, (0, 0, 0));
+    assert_eq!(
+        ctx.rpc("LookUpRemoteAccount", Some(&yui), json!({ "address": format!("@bob@{host}") })).await.unwrap_err(),
+        "REMOTE_ACCOUNT_NOT_FOUND"
+    );
+    // A note published now goes nowhere near it (nobody there follows yui anyway): nothing pending for it.
+    let before = remote.received().len();
+    ctx.deliver_all(&yui).await;
+    assert_eq!(remote.received().len(), before);
+
+    // The decisions, newest first, with who and why.
+    let actions = ctx.admin("ListInstanceActions", Some(&moderator), json!({ "host": host })).await.unwrap();
+    let actions = actions["actions"].as_array().unwrap();
+    assert_eq!(actions.len(), 3);
+    assert_eq!(actions[0]["policyAfter"], "INSTANCE_POLICY_SUSPEND");
+    assert_eq!(actions[0]["policyBefore"], "INSTANCE_POLICY_LIMIT");
+    assert_eq!(actions[0]["reason"], "違法な内容");
+    assert_eq!(actions[0]["staff"]["id"], moderator.id.to_string());
+}
+
+#[tokio::test]
+async fn a_suspended_server_cannot_come_back_under_another_name_of_its() {
+    let ctx = start().await;
+    let moderator = ctx.app.user_with_roles("mod", &["moderator"]).await;
+    let yui = ctx.federating("yui").await;
+    let db = &ctx.app.core.db;
+    // Accounts of it under a subdomain and with a trailing dot, one of them followed.
+    for (uri, host) in
+        [("https://a.evil.example/users/x", "a.evil.example"), ("https://evil.example./users/y", "evil.example.")]
+    {
+        sqlx::query(
+            "INSERT INTO federation_remote_actors (uri, host, inbox, key_id, public_key_pem)
+             VALUES ($1, $2, $1 || '/inbox', $1 || '#key', '')",
+        )
+        .bind(uri)
+        .bind(host)
+        .execute(db)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO federation_following (user_id, actor_uri, follow_id, state) VALUES ($1, $2, $3, 'accepted')",
+    )
+    .bind(yui.id)
+    .bind("https://a.evil.example/users/x")
+    .bind(format!("{HERE}/follows/{}", Uuid::now_v7()))
+    .execute(db)
+    .await
+    .unwrap();
+
+    let suspend = json!({ "host": "Evil.Example.", "policy": "INSTANCE_POLICY_SUSPEND", "reason": "違法な内容" });
+    ctx.admin("SetInstancePolicy", Some(&moderator), suspend).await.unwrap();
+    for host in ["evil.example", "a.evil.example", "b.a.evil.example", "evil.example.", "a.evil.example."] {
+        assert_eq!(ctx.fed.policy_of(host).await.unwrap(), Policy::Suspend, "{host}");
+    }
+    assert_eq!(ctx.fed.policy_of("notevil.example").await.unwrap(), Policy::None);
+    let follows: i64 = sqlx::query_scalar("SELECT count(*) FROM federation_following WHERE user_id = $1")
+        .bind(yui.id)
+        .fetch_one(db)
+        .await
+        .unwrap();
+    assert_eq!(follows, 0, "the subdomain's follows went with the server");
+    let listed = ctx.admin("ListInstances", Some(&moderator), json!({ "query": "evil" })).await.unwrap();
+    assert_eq!(listed["instances"][0]["host"], "evil.example");
+}
+
+#[tokio::test]
+async fn a_like_is_named_on_its_own_server() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    let (note, note_url) = published(&ctx, &yui, "こんにちは").await;
+    // Mallory takes the ID bob's server would give bob's like: refused, so bob's still counts.
+    let bobs = like(&remote, "bob", "Like", &note_url);
+    let squatted = {
+        let mut activity = like(&remote, "mallory", "Like", &note_url);
+        activity["id"] = json!("https://elsewhere.example/likes/1");
+        activity
+    };
+    assert_eq!(ctx.send(remote.signed("mallory", "/ap/inbox", &squatted)).await.status, 400);
+    assert_eq!(ctx.send(remote.signed("bob", "/ap/inbox", &bobs)).await.status, 202);
+    assert_eq!(counters(&ctx, &yui, note).await, (1, 0, 0));
+}

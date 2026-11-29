@@ -88,6 +88,7 @@ export function NoteScreen({ noteId }: { noteId: string }) {
   }
 
   const replyCount = Number(note.counters?.replyCount ?? 0n);
+  const remoteReplies = Number(note.counters?.remoteReplyCount ?? 0n);
   const quoteCount = Number(note.counters?.quoteCount ?? 0n);
   return (
     <NotesPage
@@ -127,6 +128,11 @@ export function NoteScreen({ noteId }: { noteId: string }) {
           },
         ]}
       />
+      {tab === "replies" && remoteReplies > 0 && (
+        <p className="mb-3 text-center text-sm text-ink-soft" data-testid="remote-replies">
+          🌐 {t("thread.remoteReplies", { count: remoteReplies })}
+        </p>
+      )}
       {tab === "replies" ? (
         replies.length === 0 ? (
           <EmptyState emoji="💭" title={t("thread.noReplies")} body={t("thread.noRepliesBody")} />

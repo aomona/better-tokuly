@@ -226,6 +226,7 @@ export default {
     quotesCount: "引用 {{count}}",
     noReplies: "まだ返信がないよ",
     noRepliesBody: "最初のひとことをどうぞ!",
+    remoteReplies: "ほかのサーバーからの返信が{{count}}件あるよ。お知らせから元の投稿を見られるよ",
     noQuotes: "まだ引用されてないよ",
     noQuotesBody: "このノートについて語ってみる?",
     replyPlaceholder: "@{{handle}}さんに返信…",

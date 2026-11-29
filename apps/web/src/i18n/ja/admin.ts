@@ -12,6 +12,7 @@ export default {
     search: "検索",
     news: "ニュース管理",
     emoji: "絵文字",
+    federation: "ほかのサーバー",
     moments: "いまの瞬間",
     settings: "サーバー設定",
     deadLetters: "届かなかったイベント",

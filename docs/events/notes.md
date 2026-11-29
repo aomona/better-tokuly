@@ -59,6 +59,10 @@ readers' following timelines as `Note.remote`, read-only, never to a reader
 who is a minor today. They go when nobody reads their author, and
 `remote_retention_days` after they arrived (an hourly pass; a taken-down
 post stays, emptied, so it is never taken again).
+What accounts elsewhere did to a note of ours (likes, boosts, replies) is
+counted by the federation domain and handed over as numbers
+(`tokuly_notes::remote::set_counts`, `notes.remote_*_count`), shown added to
+the note's counters; the likers and renoters lists show people here only.
 
 Web paths used in notifications, activity entries, search documents and
 reports: `/notes/<note_id>`, `/notes/tags/<tag>`, `/stories/<story_id>`.

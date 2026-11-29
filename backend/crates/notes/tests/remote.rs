@@ -268,3 +268,39 @@ async fn one_id_per_author_minors_see_none_and_old_posts_go() {
     .unwrap();
     assert_eq!(left, 1, "the taken-down one");
 }
+
+#[tokio::test]
+async fn counts_from_other_servers_add_to_a_notes_own() {
+    let ctx = start().await;
+    let (me, fan) = (ctx.member("me").await, ctx.member("fan").await);
+    let note = ctx.post(&me, "見てね").await;
+    let _: Value =
+        ctx.app.call("tokuly.notes.v1.NoteService/LikeNote", Some(&fan), &json!({ "noteId": note.id })).await.unwrap();
+    let id: Uuid = note.id.parse().unwrap();
+    // Set twice: the last count stands, nothing adds up.
+    for _ in 0..2 {
+        let mut tx = ctx.app.core.db.begin().await.unwrap();
+        remote::set_counts(&mut tx, id, 3, 2, 1).await.unwrap();
+        tx.commit().await.unwrap();
+    }
+    let got: Value =
+        ctx.app.call("tokuly.notes.v1.NoteService/GetNote", Some(&me), &json!({ "noteId": note.id })).await.unwrap();
+    let counters = &got["note"]["counters"];
+    assert_eq!(
+        (&counters["likeCount"], &counters["renoteCount"], &counters["replyCount"]),
+        (&json!("4"), &json!("2"), &json!("1"))
+    );
+    assert_eq!(counters["remoteReplyCount"], json!("1"), "the replies not listed in the thread");
+    // Muted words are the notes domain's to tell.
+    let _: Value = ctx
+        .app
+        .call(
+            "tokuly.notes.v1.NoteMuteService/UpdateMutedWords",
+            Some(&me),
+            &json!({ "words": [{ "text": "ネタバレ" }] }),
+        )
+        .await
+        .unwrap();
+    assert!(remote::mutes_words(&ctx.app.core, me.id, "これはネタバレです").await.unwrap());
+    assert!(!remote::mutes_words(&ctx.app.core, me.id, "ふつう").await.unwrap());
+}

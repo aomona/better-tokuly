@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type Api, federation } from "@tokuly/api";
-import { federationKeys, followStateText } from "@tokuly/core/federation";
+import { federationKeys, followStateText, hostOfAddress } from "@tokuly/core/federation";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,6 +61,7 @@ export function RemoteAccountView({
         );
       void query.invalidateQueries({ queryKey: federationKeys.following });
       void query.invalidateQueries({ queryKey: federationKeys.settings });
+      void query.invalidateQueries({ queryKey: federationKeys.hiddenServers });
       Alert.alert(done);
     } catch (error) {
       if (isActive(signedIn)) Alert.alert(errorMessage(error, { namespace: "federation" }));
@@ -85,6 +86,30 @@ export function RemoteAccountView({
       await client.unblockRemoteAccount({ actorUrl });
       return { blocked: false };
     }, t("account.unblockedToast"));
+  const host = hostOfAddress(account.address);
+  const hideServer = () =>
+    Alert.alert(t("servers.hideTitle", { host }), t("servers.hideBody"), [
+      { text: t("common:actions.cancel"), style: "cancel" },
+      {
+        text: t("servers.hide"),
+        onPress: () =>
+          void act(
+            async (client) => {
+              await client.hideRemoteServer({ host });
+              return { serverHidden: true };
+            },
+            t("servers.hidden", { host }),
+          ),
+      },
+    ]);
+  const showServer = () =>
+    act(
+      async (client) => {
+        await client.unhideRemoteServer({ host });
+        return { serverHidden: false };
+      },
+      t("servers.shown", { host }),
+    );
   const block = () =>
     Alert.alert(t("account.blockTitle", { address: account.address }), t("account.blockBody"), [
       { text: t("common:actions.cancel"), style: "cancel" },
@@ -177,6 +202,20 @@ export function RemoteAccountView({
         </Pressable>
       ) : null}
       {!account.blocked && <Text className="text-xs text-ink-soft">{t("account.postsHint")}</Text>}
+      <View className="flex-row flex-wrap items-center gap-2 border-t border-line pt-3">
+        {account.serverHidden ? (
+          <Text className="text-sm font-bold text-ink-soft">🙈 {t("servers.hiddenBadge")}</Text>
+        ) : null}
+        <Button
+          testID="remote-hide-server"
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onPress={() => (account.serverHidden ? void showServer() : hideServer())}
+        >
+          {account.serverHidden ? t("servers.unhide") : t("servers.hide")}
+        </Button>
+      </View>
     </View>
   );
 }

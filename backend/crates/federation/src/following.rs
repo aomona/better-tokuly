@@ -28,7 +28,7 @@ use crate::{
     delivery::{self, Outgoing},
     documents::{self, LocalActor},
     inbox::Answer,
-    remote::{ACTOR_COLUMNS, FetchError, RemoteActor, parse_address},
+    remote::{FetchError, RemoteActor, parse_address},
 };
 
 const LOOKUPS_PER_MINUTE: u32 = 30;
@@ -86,15 +86,17 @@ impl Federation {
 
     /// Where the owner of `user_id` stands with `actor`.
     async fn view(&self, user_id: Uuid, actor: &RemoteActor) -> AppResult<RemoteAccount> {
-        let (state, blocked): (Option<String>, bool) = sqlx::query_as(
+        let (state, blocked, hidden): (Option<String>, bool, bool) = sqlx::query_as(
             "SELECT (SELECT state FROM federation_following WHERE user_id = $1 AND actor_uri = $2),
-                    EXISTS (SELECT 1 FROM federation_blocked_actors WHERE user_id = $1 AND actor_uri = $2)",
+                    EXISTS (SELECT 1 FROM federation_blocked_actors WHERE user_id = $1 AND actor_uri = $2),
+                    EXISTS (SELECT 1 FROM federation_hidden_hosts WHERE user_id = $1 AND host = $3)",
         )
         .bind(user_id)
         .bind(&actor.uri)
+        .bind(&actor.host)
         .fetch_one(&self.core.db)
         .await?;
-        Ok(account_view(actor, state.as_deref(), blocked))
+        Ok(RemoteAccount { server_hidden: hidden, ..account_view(actor, state.as_deref(), blocked) })
     }
 
     /// `LookUpRemoteAccount`: the account at an address or actor URL.
@@ -132,6 +134,12 @@ impl Federation {
         let me = self.require_federating(user_id).await?;
         self.limit_follow_changes(user_id).await?;
         let actor = self.actor_at(actor_url, requester).await.map_err(not_found)?;
+        ensure!(
+            !self.policy_of(&actor.host).await?.refuses_follows(),
+            precondition,
+            "REMOTE_SERVER_LIMITED",
+            "this server does not take new follows of that server's accounts"
+        );
         let mut tx = self.core.db.begin().await?;
         // Follows of one account are counted and stored one at a time.
         sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('federation-following:' || $1::text, 0))")
@@ -305,8 +313,7 @@ impl Federation {
              FROM federation_following f JOIN federation_remote_actors a ON a.uri = f.actor_uri
              WHERE f.user_id = $1 AND ($2::uuid IS NULL OR f.id < $2)
              ORDER BY f.id DESC LIMIT $3",
-            columns =
-                ACTOR_COLUMNS.split(", ").map(|column| format!("a.{}", column.trim())).collect::<Vec<_>>().join(", "),
+            columns = crate::remote::prefixed_actor_columns("a"),
         )))
         .bind(user_id)
         .bind(before)
@@ -345,7 +352,17 @@ impl Federation {
         .await?;
         let Some(user_id) = user_id else { return Ok((StatusCode::ACCEPTED, "ignored")) };
         if accepted {
-            self.timeline().add_reader(&mut tx, user_id, &signer.author()).await?;
+            // Someone who hides the server follows its accounts without reading them.
+            let hidden: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM federation_hidden_hosts WHERE user_id = $1 AND host = $2)",
+            )
+            .bind(user_id)
+            .bind(&signer.host)
+            .fetch_one(&mut *tx)
+            .await?;
+            if !hidden {
+                self.timeline().add_reader(&mut tx, user_id, &signer.author()).await?;
+            }
         } else {
             self.timeline().remove_reader(&mut tx, user_id, Some(&signer.uri)).await?;
         }

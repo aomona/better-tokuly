@@ -17,6 +17,8 @@ export const federationKeys = {
   followers: ["federation", "followers"] as const,
   /** The accounts on other servers the caller follows (infinite). */
   following: ["federation", "following"] as const,
+  /** The servers the caller hides (infinite). */
+  hiddenServers: ["federation", "hidden-servers"] as const,
   /** One account elsewhere, by address or actor URL. */
   account: (address: string) => ["federation", "account", address] as const,
 };
@@ -43,6 +45,15 @@ export const federationQueries = {
     queryKey: federationKeys.following,
     queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
       client().listRemoteFollowing({ page: { cursor: pageParam, limit: 30 } }, { signal }),
+    initialPageParam: "",
+    getNextPageParam: nextCursor,
+  }),
+
+  /** The servers the caller hides, most recently hidden first. */
+  hiddenServers: (client: Federation) => ({
+    queryKey: federationKeys.hiddenServers,
+    queryFn: ({ pageParam, signal }: { pageParam: string; signal: AbortSignal }) =>
+      client().listHiddenRemoteServers({ page: { cursor: pageParam, limit: 30 } }, { signal }),
     initialPageParam: "",
     getNextPageParam: nextCursor,
   }),
@@ -75,6 +86,27 @@ export function hostOf(url: string): string {
     return new URL(url).host;
   } catch {
     return "";
+  }
+}
+
+/** The server of an address (`@name@host` → `host`); "" for anything else. */
+export function hostOfAddress(address: string): string {
+  return address.trim().replace(/^@/, "").split("@")[1] ?? "";
+}
+
+/** The `federation` strings key of a server policy. */
+export function policyKey(
+  policy: federation.InstancePolicy | undefined,
+): "none" | "silence" | "limit" | "suspend" {
+  switch (policy) {
+    case federation.InstancePolicy.SILENCE:
+      return "silence";
+    case federation.InstancePolicy.LIMIT:
+      return "limit";
+    case federation.InstancePolicy.SUSPEND:
+      return "suspend";
+    default:
+      return "none";
   }
 }
 

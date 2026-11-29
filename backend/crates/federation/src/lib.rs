@@ -29,10 +29,12 @@
 //! | [`remote`] | other servers: fetching their documents through the egress guard, their actors |
 //! | `inbox` | activities other servers post: follows, posts, blocks, deletions |
 //! | `following` | following accounts on other servers: lookup, Follow, Undo, blocks |
+//! | [`instances`] | other servers as a whole: staff policies (silence, limit, suspend), hiding a server |
+//! | `interactions` | likes, boosts, replies and mentions from other servers: counts and notifications |
 //! | `publishing` | notes events → Create, Update and Delete for the followers |
 //! | `delivery` | the deliveries: signing, sending, retries |
 //! | `http` | the plain HTTP endpoints (WebFinger, actors, outbox, inboxes, notes) |
-//! | `service` | `FederationService`, thin handlers over the modules above |
+//! | `service`, `admin_svc` | `FederationService` and the staff's `FederationAdminService`, thin handlers |
 //! | `cleanup`, `workers` | account deletion, the data export; background work |
 use std::{ops::Deref, sync::Arc};
 
@@ -41,6 +43,7 @@ use tokuly_core::{Core, egress};
 use tokuly_identity::Identity;
 
 mod accounts;
+mod admin_svc;
 mod cleanup;
 pub mod config;
 pub mod delivery;
@@ -49,6 +52,8 @@ mod following;
 pub mod html;
 mod http;
 mod inbox;
+pub mod instances;
+mod interactions;
 pub mod keys;
 pub mod notes;
 mod publishing;
@@ -142,10 +147,11 @@ impl Federation {
         self.timeline.read().clone()
     }
 
-    /// Registers `FederationService` on the Connect router.
+    /// Registers `FederationService` and `FederationAdminService` on the Connect router.
     pub fn register(&self, router: connectrpc::Router) -> connectrpc::Router {
-        use tokuly_proto::federation::FederationServiceExt;
-        FederationServiceExt::register(Arc::new(self.clone()), router)
+        use tokuly_proto::federation::{FederationAdminServiceExt, FederationServiceExt};
+        let router = FederationServiceExt::register(Arc::new(self.clone()), router);
+        FederationAdminServiceExt::register(Arc::new(self.clone()), router)
     }
 
     /// The plain HTTP endpoints other servers call: WebFinger and

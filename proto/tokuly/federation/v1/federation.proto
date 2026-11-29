@@ -67,6 +67,35 @@ service FederationService {
   rpc BlockRemoteAccount(BlockRemoteAccountRequest) returns (BlockRemoteAccountResponse);
   // Lifts the caller's block. Not blocking it is not an error. Errors: RATE_LIMITED.
   rpc UnblockRemoteAccount(UnblockRemoteAccountRequest) returns (UnblockRemoteAccountResponse);
+  // Hides a server for the caller: the posts of its accounts leave their
+  // following timeline (they still follow them) and what its accounts do to
+  // the caller's notes is not announced to them. Hiding it again is not an
+  // error. Errors: INVALID_HOST, HIDDEN_LIMIT_REACHED (1000 servers), RATE_LIMITED.
+  rpc HideRemoteServer(HideRemoteServerRequest) returns (HideRemoteServerResponse);
+  // Shows a hidden server again. Errors: INVALID_HOST, RATE_LIMITED.
+  rpc UnhideRemoteServer(UnhideRemoteServerRequest) returns (UnhideRemoteServerResponse);
+  // The servers the caller hides, most recently hidden first.
+  rpc ListHiddenRemoteServers(ListHiddenRemoteServersRequest) returns (ListHiddenRemoteServersResponse);
+}
+
+// Staff: the other servers this one has heard from, and what is decided
+// about them. Every RPC needs the moderator role (FORBIDDEN).
+//
+// - SILENCE: its posts and its accounts' likes, boosts, replies and
+//   mentions reach only people who follow its accounts.
+// - LIMIT: that, and no new follows either way.
+// - SUSPEND: nothing from it is taken, nothing is fetched from or sent to
+//   it, and what there was of it here goes (follows both ways, its posts,
+//   its interactions). Lifting it brings none of that back.
+service FederationAdminService {
+  // Servers, most recently heard from first: those with `policy` (when
+  // set), or whose host starts with `query`.
+  rpc ListInstances(ListInstancesRequest) returns (ListInstancesResponse);
+  // Decides about a server (also one not heard from yet), with a reason
+  // that is kept. Errors: INVALID_HOST, REASON_REQUIRED (1–500 characters).
+  rpc SetInstancePolicy(SetInstancePolicyRequest) returns (SetInstancePolicyResponse);
+  // The decisions about servers (`host`: one of them), newest first.
+  rpc ListInstanceActions(ListInstanceActionsRequest) returns (ListInstanceActionsResponse);
 }
 
 // Why the caller cannot turn federation on.
@@ -173,6 +202,8 @@ message RemoteAccount {
   RemoteFollowState follow_state = 7;
   // The caller blocked it.
   bool blocked = 8;
+  // The caller hides its server (HideRemoteServer).
+  bool server_hidden = 9;
 }
 
 message LookUpRemoteAccountRequest {
@@ -218,3 +249,95 @@ message UnblockRemoteAccountRequest {
 }
 
 message UnblockRemoteAccountResponse {}
+
+message HideRemoteServerRequest {
+  // The server's host, e.g. `mastodon.example`.
+  string host = 1;
+}
+
+message HideRemoteServerResponse {}
+
+message UnhideRemoteServerRequest {
+  string host = 1;
+}
+
+message UnhideRemoteServerResponse {}
+
+message ListHiddenRemoteServersRequest {
+  tokuly.common.v1.PageRequest page = 1;
+}
+
+message ListHiddenRemoteServersResponse {
+  repeated string hosts = 1;
+  tokuly.common.v1.PageInfo page = 2;
+}
+
+// What staff decided about a server.
+enum InstancePolicy {
+  // Nothing: it federates as any other.
+  INSTANCE_POLICY_UNSPECIFIED = 0;
+  INSTANCE_POLICY_SILENCE = 1;
+  INSTANCE_POLICY_LIMIT = 2;
+  INSTANCE_POLICY_SUSPEND = 3;
+}
+
+// A server this one has heard from.
+message Instance {
+  string host = 1;
+  InstancePolicy policy = 2;
+  // Why, as the moderator wrote it.
+  string reason = 3;
+  google.protobuf.Timestamp first_seen_at = 4;
+  google.protobuf.Timestamp last_seen_at = 5;
+  google.protobuf.Timestamp policy_changed_at = 6;
+  // Its accounts known here.
+  int64 account_count = 7;
+  // Follows of accounts here by its accounts, and of its accounts by ours.
+  int64 follower_count = 8;
+  int64 following_count = 9;
+  // Likes, boosts, replies and mentions of its accounts kept here.
+  int64 interaction_count = 10;
+}
+
+message ListInstancesRequest {
+  // Only servers with this policy; unset: every server.
+  optional InstancePolicy policy = 1;
+  // The start of a host.
+  string query = 2;
+  tokuly.common.v1.PageRequest page = 3;
+}
+
+message ListInstancesResponse {
+  repeated Instance instances = 1;
+  tokuly.common.v1.PageInfo page = 2;
+}
+
+message SetInstancePolicyRequest {
+  string host = 1;
+  InstancePolicy policy = 2;
+  string reason = 3;
+}
+
+message SetInstancePolicyResponse {}
+
+// One decision about a server.
+message InstanceAction {
+  string id = 1;
+  string host = 2;
+  InstancePolicy policy_before = 3;
+  InstancePolicy policy_after = 4;
+  string reason = 5;
+  // Who decided; unset once their account is gone.
+  tokuly.common.v1.UserSummary staff = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ListInstanceActionsRequest {
+  string host = 1;
+  tokuly.common.v1.PageRequest page = 2;
+}
+
+message ListInstanceActionsResponse {
+  repeated InstanceAction actions = 1;
+  tokuly.common.v1.PageInfo page = 2;
+}

@@ -89,6 +89,49 @@ Of an account elsewhere, a lookup (WebFinger on the address's host, then
 its actor) keeps what its actor says (below), its profile text as plain
 text (500 characters) and whether it is automated; no avatar is fetched.
 
+## Likes, boosts, replies and mentions
+
+What accounts elsewhere do to a note of ours (`Like`, `Announce`, a public
+reply) or to an account here (a public mention, at most 5 accounts a post,
+read from its first 20 mentions here) is kept by this domain (`federation_interactions`; one like and one boost
+per account and note, a Like or Announce named on its actor's server) only while the note is published to other servers
+(for a mention: while the account federates — never a minor's, never a
+suspended one's) and neither side blocked the other. Undo and Delete take
+it back; deleting the note, or the account elsewhere going, drops it.
+
+- The note's like, boost (renote) and reply counts show them, added to its
+  own: the notes domain keeps the numbers this domain hands over
+  (`tokuly_notes::remote::set_counts`), set rather than added, so repeats and
+  late Undos agree. Who liked or boosted it elsewhere is not listed.
+- Its author, or the account mentioned, is told (`note.remote_like`,
+  `note.remote_boost`, `note.remote_reply`, `note.remote_mention`;
+  `outbound::notify`; likes and boosts of one note gather into one) — not
+  when they hide the server, not when the server is silenced and they do
+  not follow the account, not when a reply or mention holds one of their
+  muted words. A reply or mention is not shown here, only quoted in the
+  notification (100 characters) and linked on its server.
+- Each one kept counts towards the account's cap of posts (below).
+
+## Servers
+
+Staff (moderators) decide about a whole server, with a reason; every
+decision is kept (`federation_instance_actions`) and listed with who made
+it (`FederationAdminService`, staff console). A decision about a server
+holds for its subdomains and for its name with a trailing dot too (the
+strictest one counts):
+
+- **silence**: its posts and its accounts' interactions reach only people
+  who follow its accounts;
+- **limit**: that, and no new follows either way;
+- **suspend**: what it sends is acknowledged and dropped before anything is
+  fetched for it; nothing is fetched from it or sent to it (also no
+  withdrawal); follows both ways, its accounts' posts and their interactions
+  with our notes go at once. Lifting it brings none of that back.
+
+Anyone can hide a server for themselves: its accounts' posts leave their
+following timeline (what was there goes; they still follow the accounts)
+and its interactions are not announced to them.
+
 ## Blocks
 
 - An account here blocks one elsewhere (from its profile, or when removing
@@ -129,8 +172,8 @@ name (control, format, private-use and unassigned characters dropped,
 marks of any script at most two in a row, a shown character made of at most
 4 characters — 10 for an emoji — empty when nothing is left to see, at most
 100; Unicode properties from `unicode-properties`), its inboxes, profile URL
-and key are kept; actors that follow nobody here and nobody here follows
-go after a week.
+and key are kept; actors that follow nobody here, nobody here follows and that
+have no like, boost, reply or mention kept here go after a week.
 `TOKULY_FEDERATION_ALLOW_LOOPBACK` (development and tests only, refused in
 production) admits loopback addresses; private ranges stay refused.
 
@@ -154,13 +197,17 @@ production) admits loopback addresses; private ranges stay refused.
   not count), apart from its server's inbox share; more are acknowledged,
   dropped and counted (`tokuly.federation.posts_dropped`). Deletions are
   never capped.
-- Owners: 10 changes of the setting an hour, 3 key rotations a day.
+- Owners: 10 changes of the setting an hour, 3 key rotations a day; 60
+  servers hidden or shown an hour, 1000 hidden at most.
+- Staff: 60 decisions about servers an hour per moderator.
 - Deliveries: retried with a fourfold growing delay up to
   `TOKULY_FEDERATION_MAX_ATTEMPTS`; any 4xx but 408 and 429 ends them. A
   withdrawn note's text leaves the delivery log at once (its unsent
   deliveries are cancelled); the log keeps a week.
 
-Understood from other servers so far: `Follow` (accepted at once), `Undo`
-of it; `Accept` and `Reject` of a follow sent from here; `Create`,
-`Update` and `Delete` of posts (above); `Block` and its `Undo`; `Delete` of
-the actor itself. Everything else is acknowledged and ignored.
+Understood from other servers so far: `Follow` (accepted at once, but not
+from a limited server), `Undo` of it; `Accept` and `Reject` of a follow sent
+from here; `Create`, `Update` and `Delete` of posts, replies and mentions;
+`Like` and `Announce` of our notes and their `Undo`; `Block` and its
+`Undo`; `Delete` of the actor itself. Everything else is acknowledged and
+ignored.

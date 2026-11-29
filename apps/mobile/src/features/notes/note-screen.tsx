@@ -43,6 +43,7 @@ export function NoteScreen({ noteId }: { noteId: string }) {
   const replies = (thread.data?.pages ?? [])
     .flatMap((page) => page.replies)
     .filter((reply) => !deleted.has(reply.id));
+  const remoteReplies = Number(note.counters?.remoteReplyCount ?? 0n);
   const rows: Row[] = [
     ...(first?.ancestors ?? [])
       .filter((ancestor) => !deleted.has(ancestor.id))
@@ -58,11 +59,18 @@ export function NoteScreen({ noteId }: { noteId: string }) {
         keyExtractor={rowKey}
         renderItem={({ item }) =>
           item.kind === "replies" ? (
-            <Text className="px-4 pt-4 pb-2 text-xs font-black text-ink-soft">
-              {item.count > 0
-                ? t("thread.repliesCount", { count: item.count })
-                : t("thread.noReplies")}
-            </Text>
+            <View className="gap-1 px-4 pt-4 pb-2">
+              <Text className="text-xs font-black text-ink-soft">
+                {item.count > 0
+                  ? t("thread.repliesCount", { count: item.count })
+                  : t("thread.noReplies")}
+              </Text>
+              {remoteReplies > 0 && (
+                <Text testID="remote-replies" className="text-xs text-ink-soft">
+                  🌐 {t("thread.remoteReplies", { count: remoteReplies })}
+                </Text>
+              )}
+            </View>
           ) : (
             <NoteCard note={item.note} focused={item.kind === "focus"} />
           )

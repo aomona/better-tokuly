@@ -84,6 +84,11 @@ pub struct RemoteActor {
 pub(crate) const ACTOR_COLUMNS: &str = "uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name, \
      profile_url, summary, bot, fetched_at";
 
+/// [`ACTOR_COLUMNS`] of the table aliased `alias`.
+pub(crate) fn prefixed_actor_columns(alias: &str) -> String {
+    ACTOR_COLUMNS.split(',').map(|column| format!("{alias}.{}", column.trim())).collect::<Vec<_>>().join(", ")
+}
+
 impl RemoteActor {
     /// Where deliveries for this account go: its server's shared inbox if it has one.
     pub fn delivery_inbox(&self) -> &str {
@@ -250,6 +255,16 @@ impl Federation {
         Ok(url)
     }
 
+    /// Refuses a URL of a suspended server: nothing is asked of it, and
+    /// what is known of its accounts is not used.
+    async fn not_suspended(&self, url: &url::Url) -> Result<(), FetchError> {
+        let host = authority(url).ok_or(FetchError::Invalid("no host"))?;
+        match self.policy_of(&host).await.map_err(|e| FetchError::Failed(e.to_string()))? {
+            crate::instances::Policy::Suspend => Err(FetchError::Refused("the server is suspended".into())),
+            _ => Ok(()),
+        }
+    }
+
     /// GETs an ActivityPub document of another server, signed with the
     /// server's key. `requester` is the address whose request needs it
     /// (`None`: this server).
@@ -260,6 +275,7 @@ impl Federation {
     async fn fetch_json(&self, text: &str, accept: &'static str, requester: Option<&str>) -> Result<Value, FetchError> {
         let url = self.check_remote_url(text)?;
         let host = authority(&url).ok_or(FetchError::Invalid("no host"))?;
+        self.not_suspended(&url).await?;
         for (key, limit) in [
             (format!("federation:fetch:{host}:{}", requester_key(requester)), FETCHES_PER_HOST_PER_MINUTE),
             (format!("federation:fetch:{host}"), FETCHES_PER_HOST_TOTAL),
@@ -359,6 +375,7 @@ impl Federation {
     /// fetched otherwise (the document must be the one its URL names).
     pub async fn actor_at(&self, uri: &str, requester: Option<&str>) -> Result<RemoteActor, FetchError> {
         let url = self.check_remote_url(uri)?;
+        self.not_suspended(&url).await?;
         let cached: Option<RemoteActor> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT {ACTOR_COLUMNS} FROM federation_remote_actors WHERE uri = $1 AND fetched_at > $2"
         )))
@@ -473,6 +490,7 @@ impl Federation {
     }
 
     async fn store_actor(&self, actor: &RemoteActor) -> AppResult<()> {
+        self.seen(&actor.host).await?;
         sqlx::query(
             "INSERT INTO federation_remote_actors (uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name,
                                                    profile_url, summary, bot, fetched_at)

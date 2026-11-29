@@ -25,6 +25,22 @@ posts of accounts elsewhere that people here follow go out through
 
 None.
 
+## Notification kinds
+
+Through `outbound::notify`, in the notes category, subject the note
+(`SUBJECT_TYPE_NOTE`) where there is one; `data = { actor_url, address, url }`.
+
+| Kind | To | When |
+|---|---|---|
+| `note.remote_like` | the note's author | an account elsewhere liked it (gathered per note) |
+| `note.remote_boost` | the note's author | an account elsewhere boosted it (gathered per note) |
+| `note.remote_reply` | the note's author | an account elsewhere replied publicly (quoted, 100 characters) |
+| `note.remote_mention` | the account | a public post elsewhere mentioned it (quoted) |
+
+Likes and boosts open the note; a reply or mention opens its author's
+profile here (`/fediverse/@name@host`), where they can be blocked and their
+server hidden.
+
 ## Events consumed
 
 Durable consumers `federation-notes` and `federation-accounts`. Every
@@ -37,8 +53,8 @@ too; publications are not.
 | `notes.note.created` | The note is published (`Create` to the followers' inboxes) if its author federates and everyone may see it. |
 | `notes.note.visibility_changed` | A published note nobody outside its audience may see any more is withdrawn (`Delete`); a withdrawn one everyone may see again is published again. |
 | `notes.note.edited` | A published note goes out again (`Update`). |
-| `notes.note.deleted` | A published note is withdrawn for good. |
-| `identity.user.deleted` | The account is taken off the fediverse like one turned off (`Delete(Person)`); its blocks go now, its key, publications and deliveries once nothing is left to deliver. |
+| `notes.note.deleted` | A published note is withdrawn for good; what accounts elsewhere did to it goes. |
+| `identity.user.deleted` | The account is taken off the fediverse like one turned off (`Delete(Person)`); its blocks, hidden servers and interactions go now, its key, publications and deliveries once nothing is left to deliver. |
 | `identity.user.banned` | The same farewell; the account stays off after the suspension is lifted until its owner turns it on. |
 
 ## Metrics

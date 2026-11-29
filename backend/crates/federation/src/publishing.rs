@@ -131,9 +131,14 @@ impl Federation {
         Ok(())
     }
 
-    /// The note is gone for good.
+    /// The note is gone for good, and so is what other servers did to it.
     pub async fn note_deleted(&self, note_id: Uuid, author_id: Uuid) -> AppResult<()> {
-        self.withdraw_note(note_id, author_id, true).await
+        self.withdraw_note(note_id, author_id, true).await?;
+        sqlx::query("DELETE FROM federation_interactions WHERE note_id = $1")
+            .bind(note_id)
+            .execute(&self.core.db)
+            .await?;
+        Ok(())
     }
 
     /// Sends a Delete for the note if it is published (`deleted`: it never

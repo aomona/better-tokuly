@@ -71,6 +71,7 @@ pub const NOTE_COLUMNS: &str = "n.id, n.author_id, n.text, n.attachments, n.asse
      n.channel_id, n.channel_removed_at, n.reply_to_id, n.reply_to_author_id, n.thread_root_id, n.quote_of_id, \
      n.hashtags, n.mentions, n.link_url, n.link_preview, \
      n.reply_count, n.renote_count, n.quote_count, n.like_count, n.view_count, n.clip_count, \
+     n.remote_reply_count, n.remote_renote_count, n.remote_like_count, \
      n.pinned_at, n.edited_at, n.edit_count, n.created_at";
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -115,6 +116,10 @@ pub struct NoteRow {
     pub like_count: i64,
     pub view_count: i64,
     pub clip_count: i64,
+    /// Replies, boosts and likes from other servers (`crate::remote::set_counts`).
+    pub remote_reply_count: i64,
+    pub remote_renote_count: i64,
+    pub remote_like_count: i64,
     pub pinned_at: Option<DateTime<Utc>>,
     pub edited_at: Option<DateTime<Utc>>,
     pub edit_count: i32,
@@ -173,12 +178,14 @@ impl NoteRow {
     pub fn counters(&self) -> NoteCounters {
         NoteCounters {
             note_id: self.id.to_string(),
-            reply_count: self.reply_count,
-            renote_count: self.renote_count,
+            // What other servers did is counted with ours.
+            reply_count: self.reply_count + self.remote_reply_count,
+            renote_count: self.renote_count + self.remote_renote_count,
             quote_count: self.quote_count,
-            like_count: self.like_count,
+            like_count: self.like_count + self.remote_like_count,
             view_count: self.view_count,
             clip_count: self.clip_count,
+            remote_reply_count: self.remote_reply_count,
             ..Default::default()
         }
     }

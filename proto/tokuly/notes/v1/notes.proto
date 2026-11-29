@@ -492,6 +492,9 @@ message NoteCounters {
   int64 view_count = 6;
   // Public clips (ClipService) that hold the note.
   int64 clip_count = 7;
+  // Of `reply_count`, the replies written on other servers (federation):
+  // they are not listed in the thread; the author was told of each.
+  int64 remote_reply_count = 8;
 }
 
 message NoteViewerState {

@@ -68,7 +68,9 @@ impl PublicNotes for NotesBridge {
 }
 
 /// The other bridge the server gives this domain: posts from other servers.
-struct TimelineBridge;
+struct TimelineBridge {
+    core: Core,
+}
 
 fn author(author: &RemoteAuthor) -> tokuly_notes::remote::RemoteAuthor {
     tokuly_notes::remote::RemoteAuthor {
@@ -128,6 +130,21 @@ impl RemoteTimeline for TimelineBridge {
     async fn forget_author(&self, tx: &mut PgConnection, actor_uri: &str) -> AppResult<()> {
         tokuly_notes::remote::forget_author(tx, actor_uri).await
     }
+
+    async fn set_counts(
+        &self,
+        tx: &mut PgConnection,
+        note_id: Uuid,
+        likes: i64,
+        boosts: i64,
+        replies: i64,
+    ) -> AppResult<()> {
+        tokuly_notes::remote::set_counts(tx, note_id, likes, boosts, replies).await
+    }
+
+    async fn mutes(&self, user_id: Uuid, text: &str) -> AppResult<bool> {
+        tokuly_notes::remote::mutes_words(&self.core, user_id, text).await
+    }
 }
 
 pub struct Ctx {
@@ -154,7 +171,7 @@ pub async fn start_with(cfg: FederationConfig) -> Ctx {
         let notes = Notes::new(core.clone(), identity.clone(), NotesConfig::default()).expect("notes");
         let fed = Federation::new(core.clone(), identity.clone(), cfg).expect("federation");
         fed.set_public_notes(Arc::new(NotesBridge(notes.clone())));
-        fed.set_remote_timeline(Arc::new(TimelineBridge));
+        fed.set_remote_timeline(Arc::new(TimelineBridge { core: core.clone() }));
         let router = fed.register(notes.register(social.register(identity.register(router))));
         domain = Some(fed);
         router
@@ -178,6 +195,26 @@ impl Ctx {
             .call::<_, Value>(&format!("tokuly.federation.v1.FederationService/{method}"), user, &request)
             .await
             .map_err(|e| e.reason)
+    }
+
+    pub async fn admin(&self, method: &str, user: Option<&TestUser>, request: Value) -> Result<Value, String> {
+        self.app
+            .call::<_, Value>(&format!("tokuly.federation.v1.FederationAdminService/{method}"), user, &request)
+            .await
+            .map_err(|e| e.reason)
+    }
+
+    /// `user` mutes a word in their timelines (and notifications from elsewhere).
+    pub async fn notes_mute(&self, user: &TestUser, word: &str) {
+        let _: Value = self
+            .app
+            .call(
+                "tokuly.notes.v1.NoteMuteService/UpdateMutedWords",
+                Some(user),
+                &json!({ "words": [{ "text": word }] }),
+            )
+            .await
+            .unwrap();
     }
 
     pub async fn notes(&self, method: &str, user: &TestUser, request: Value) -> Value {

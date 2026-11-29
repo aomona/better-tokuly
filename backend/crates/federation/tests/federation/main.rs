@@ -6,4 +6,5 @@ mod documents;
 mod egress;
 mod following;
 mod inbox;
+mod moderation;
 mod settings;

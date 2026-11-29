@@ -4,7 +4,8 @@
 //! - [`PublicNotes`]: the notes everyone may see, to publish them
 //!   (`tokuly_notes::listed`). Whatever the notes domain would not show
 //!   someone who is not signed in, this domain never learns of.
-//! - [`RemoteTimeline`]: posts from other servers, to hand them over to
+//! - [`RemoteTimeline`]: posts from other servers, and the counts of what
+//!   accounts elsewhere did to our notes, to hand them over to
 //!   the following timelines of the people who follow their authors
 //!   (`tokuly_notes::remote`). The notes domain writes its own tables, in
 //!   the transaction this domain decides in.
@@ -101,6 +102,17 @@ pub trait RemoteTimeline: Send + Sync + 'static {
     async fn delete(&self, tx: &mut PgConnection, actor_uri: &str, uri: &str) -> AppResult<()>;
     /// The author is gone, with its posts.
     async fn forget_author(&self, tx: &mut PgConnection, actor_uri: &str) -> AppResult<()>;
+    /// What accounts elsewhere did to a note of ours, counted here now.
+    async fn set_counts(
+        &self,
+        tx: &mut PgConnection,
+        note_id: Uuid,
+        likes: i64,
+        boosts: i64,
+        replies: i64,
+    ) -> AppResult<()>;
+    /// Whether `text` holds one of `user_id`'s muted words.
+    async fn mutes(&self, user_id: Uuid, text: &str) -> AppResult<bool>;
 }
 
 /// Until the server connects the notes domain: posts go nowhere.
@@ -126,5 +138,13 @@ impl RemoteTimeline for NoTimeline {
 
     async fn forget_author(&self, _: &mut PgConnection, _: &str) -> AppResult<()> {
         Ok(())
+    }
+
+    async fn set_counts(&self, _: &mut PgConnection, _: Uuid, _: i64, _: i64, _: i64) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn mutes(&self, _: Uuid, _: &str) -> AppResult<bool> {
+        Ok(false)
     }
 }

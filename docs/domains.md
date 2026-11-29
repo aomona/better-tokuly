@@ -489,8 +489,11 @@ the rest of the fediverse ([`federation.md`](federation.md)).
 - It follows accounts elsewhere, found by address: their public posts reach
   its following timeline as text, marked as remote and read-only, reportable.
   Blocks hold both ways.
-- Later: replies, likes and boosts coming in, moderation of other servers,
-  media, profile fields, Misskey's extensions.
+- Likes, boosts, public replies and mentions from elsewhere count on our
+  notes and are notified. Staff silence, limit or suspend whole servers;
+  anyone can hide a server for themselves.
+- Later: replies and boosts in the timelines, media, profile fields,
+  Misskey's extensions.
 
 ## Planned extensions of existing domains
 

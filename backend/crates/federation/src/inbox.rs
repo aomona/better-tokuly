@@ -39,6 +39,8 @@ use crate::{
     delivery::{self, Outgoing},
     documents::{self, PUBLIC},
     html,
+    instances::Policy,
+    interactions::{Incoming, Kind, MAX_MENTIONS, MENTIONS_READ},
     remote::{FetchError, RemoteActor, authority},
     signatures::SignedRequest,
 };
@@ -135,6 +137,13 @@ impl Federation {
         let actor_uri = activity["actor"].as_str().ok_or((StatusCode::BAD_REQUEST, "no actor"))?.to_owned();
         let actor_url = self.check_remote_url(&actor_uri).map_err(|_| (StatusCode::BAD_REQUEST, "actor"))?;
         let host = authority(&actor_url).ok_or((StatusCode::BAD_REQUEST, "actor"))?;
+        // A suspended server is not listened to: acknowledged (so it stops
+        // sending) and dropped before anything is fetched for it.
+        match self.policy_of(&host).await {
+            Ok(Policy::Suspend) => return Ok((StatusCode::ACCEPTED, "suspended")),
+            Ok(_) => {}
+            Err(_) => return Err((StatusCode::SERVICE_UNAVAILABLE, "try again")),
+        }
         // The key must be on the actor's server before anything is fetched for it.
         let key_host = url::Url::parse(&signed.key_id).ok().and_then(|url| authority(&url));
         if key_host.as_deref() != Some(host.as_str()) {
@@ -199,7 +208,36 @@ impl Federation {
         match activity["type"].as_str() {
             Some("Follow") => self.followed(inbox_of, signer, activity).await,
             Some("Undo") if object["type"] == "Block" => self.blocked_by(signer, id_of(&object["object"]), false).await,
-            Some("Undo") if object["type"] == "Follow" || object.is_string() => self.unfollowed(signer, activity).await,
+            Some("Undo") if matches!(object["type"].as_str(), Some("Like" | "Announce")) => {
+                self.undone(signer, object).await
+            }
+            Some("Undo") if object["type"] == "Follow" => self.unfollowed(signer, activity).await,
+            // Only an ID: a follow, or a like or boost, of this actor's.
+            Some("Undo") if object.is_string() => match self.unfollowed(signer, activity).await? {
+                (_, "ignored") => self.undone(signer, object).await,
+                answer => Ok(answer),
+            },
+            Some(kind @ ("Like" | "Announce")) => {
+                let Some(note_id) = id_of(object).and_then(|object| self.our_note(object)) else {
+                    // A boost of someone else's post: a later step.
+                    return Ok((StatusCode::ACCEPTED, "ignored"));
+                };
+                // Its ID is on the signer's server: nobody can take another's first.
+                let activity_id = activity["id"].as_str().unwrap_or_default();
+                let on_host = url::Url::parse(activity_id).ok().and_then(|url| authority(&url));
+                if on_host.as_deref() != Some(signer.host.as_str()) {
+                    return Ok((StatusCode::BAD_REQUEST, "not the signer's activity"));
+                }
+                let incoming = Incoming {
+                    kind: if kind == "Like" { Kind::Like } else { Kind::Announce },
+                    activity_id,
+                    note_id: Some(note_id),
+                    user_id: None,
+                    url: "",
+                    text: "",
+                };
+                self.interacted(signer, incoming).await
+            }
             Some("Accept") => self.follow_answered(signer, activity, true).await,
             Some("Reject") => self.follow_answered(signer, activity, false).await,
             Some("Block") => self.blocked_by(signer, id_of(object), true).await,
@@ -211,6 +249,7 @@ impl Federation {
                 // The account is gone on its server: so are its follows and posts.
                 let mut tx = self.core.db.begin().await?;
                 self.timeline().forget_author(&mut tx, &signer.uri).await?;
+                self.forget_interactions(&mut tx, std::slice::from_ref(&signer.uri)).await?;
                 sqlx::query("DELETE FROM federation_remote_actors WHERE uri = $1")
                     .bind(&signer.uri)
                     .execute(&mut *tx)
@@ -224,6 +263,8 @@ impl Federation {
                 let mut tx = self.core.db.begin().await?;
                 self.timeline().delete(&mut tx, &signer.uri, uri).await?;
                 tx.commit().await?;
+                // A reply or mention it was goes too.
+                self.post_withdrawn(signer, uri).await?;
                 Ok((StatusCode::ACCEPTED, "deleted"))
             }
             _ => Ok((StatusCode::ACCEPTED, "ignored")),
@@ -248,8 +289,16 @@ impl Federation {
         if !on_host || !by_signer {
             return Ok((StatusCode::BAD_REQUEST, "not the signer's post"));
         }
-        // Replies come with a later step; followers-only and direct posts are not public.
-        if !object["inReplyTo"].is_null() || !is_public(object) {
+        // Followers-only and direct posts are not public: nothing of them is taken.
+        if !is_public(object) {
+            return Ok((StatusCode::ACCEPTED, "ignored"));
+        }
+        // A reply to a note of ours, mentions of accounts here: told to them.
+        if !edit {
+            self.replied_or_mentioned(signer, uri, object).await?;
+        }
+        // Replies are not shown in the timelines (a later step).
+        if !object["inReplyTo"].is_null() {
             return Ok((StatusCode::ACCEPTED, "ignored"));
         }
         let followed: bool = sqlx::query_scalar(
@@ -271,17 +320,81 @@ impl Federation {
         if let Some(cap) = self.over_post_cap(&signer.uri).await? {
             tx.rollback().await?;
             // Taken as delivered, so its server does not send it again.
-            self.dropped_posts.add(1, &[opentelemetry::KeyValue::new("cap", cap)]);
-            tracing::info!(actor = %signer.uri, cap, "federation: post over the account's cap dropped");
+            self.dropped(&signer.uri, cap);
             return Ok((StatusCode::ACCEPTED, "dropped"));
         }
         tx.commit().await?;
         Ok((StatusCode::ACCEPTED, "taken"))
     }
 
+    /// The interactions a public post is: a reply to a note of ours (its
+    /// author hears of it), mentions of accounts here (at most
+    /// [`MAX_MENTIONS`], each once, the replied-to author not twice).
+    async fn replied_or_mentioned(&self, signer: &RemoteActor, uri: &str, object: &Value) -> AppResult<()> {
+        let text = html::read_post(object["content"].as_str().unwrap_or_default(), &signer.host).plain;
+        let url = self.original_url(signer, uri, object);
+        let reply_to = id_of(&object["inReplyTo"]).and_then(|parent| self.our_note(parent));
+        let mut told = Vec::new();
+        if let Some(note_id) = reply_to {
+            let incoming = Incoming {
+                kind: Kind::Reply,
+                activity_id: uri,
+                note_id: Some(note_id),
+                user_id: None,
+                url: &url,
+                text: &text,
+            };
+            self.interacted(signer, incoming).await?;
+            let author: Option<Uuid> = sqlx::query_scalar("SELECT author_id FROM federation_notes WHERE note_id = $1")
+                .bind(note_id)
+                .fetch_optional(&self.core.db)
+                .await?;
+            told.extend(author);
+        }
+        let mentioned: Vec<Uuid> = match &object["tag"] {
+            Value::Array(tags) => tags.iter().collect::<Vec<_>>(),
+            tag @ Value::Object(_) => vec![tag],
+            _ => Vec::new(),
+        }
+        .into_iter()
+        .filter(|tag| tag["type"] == "Mention")
+        .filter_map(|tag| tag["href"].as_str().and_then(|href| self.urls.actor_id(href)))
+        // A post naming thousands of made-up accounts here costs a few lookups, not thousands.
+        .take(MENTIONS_READ)
+        .collect();
+        let mut mentions = 0;
+        for actor_id in mentioned {
+            if mentions == MAX_MENTIONS {
+                break;
+            }
+            let Some(user_id) = self.account_of_actor(actor_id).await? else { continue };
+            if told.contains(&user_id) {
+                continue;
+            }
+            told.push(user_id);
+            mentions += 1;
+            let incoming = Incoming {
+                kind: Kind::Mention,
+                activity_id: uri,
+                note_id: None,
+                user_id: Some(user_id),
+                url: &url,
+                text: &text,
+            };
+            self.interacted(signer, incoming).await?;
+        }
+        Ok(())
+    }
+
+    /// Records a post or interaction over an account's cap.
+    pub(crate) fn dropped(&self, actor_uri: &str, cap: &'static str) {
+        self.dropped_posts.add(1, &[opentelemetry::KeyValue::new("cap", cap)]);
+        tracing::info!(actor = %actor_uri, cap, "federation: post over the account's cap dropped");
+    }
+
     /// Which cap a post of `actor_uri` is over, if any: posts per minute or
     /// per day of that one account, apart from its server's inbox share.
-    async fn over_post_cap(&self, actor_uri: &str) -> AppResult<Option<&'static str>> {
+    pub(crate) async fn over_post_cap(&self, actor_uri: &str) -> AppResult<Option<&'static str>> {
         for (cap, max, window) in [
             ("minute", self.cfg.posts_per_actor_per_minute, Duration::from_secs(60)),
             ("day", self.cfg.posts_per_actor_per_day, Duration::from_secs(24 * 3600)),
@@ -293,6 +406,19 @@ impl Federation {
             }
         }
         Ok(None)
+    }
+
+    /// Where a post can be read on its author's server: its `url` when that
+    /// is there (a page elsewhere is not it), its ID otherwise.
+    fn original_url(&self, signer: &RemoteActor, uri: &str, object: &Value) -> String {
+        match &object["url"] {
+            Value::Array(items) => items.iter().find_map(|item| item.as_str().or_else(|| item["href"].as_str())),
+            other => other.as_str().or_else(|| other["href"].as_str()),
+        }
+        .and_then(|url| self.check_remote_url(url).ok())
+        .filter(|url| authority(url).as_deref() == Some(signer.host.as_str()))
+        .map(|url| url.to_string())
+        .unwrap_or_else(|| uri.to_owned())
     }
 
     /// A post as the following timelines show it.
@@ -307,15 +433,7 @@ impl Federation {
             (None, false) => None,
         };
         let text = html::read_post(object["content"].as_str().unwrap_or_default(), &signer.host);
-        let url = match &object["url"] {
-            Value::Array(items) => items.iter().find_map(|item| item.as_str().or_else(|| item["href"].as_str())),
-            other => other.as_str().or_else(|| other["href"].as_str()),
-        }
-        .and_then(|url| self.check_remote_url(url).ok())
-        // The original is on its author's server: a page elsewhere is not it.
-        .filter(|url| authority(url).as_deref() == Some(signer.host.as_str()))
-        .map(|url| url.to_string())
-        .unwrap_or_else(|| uri.to_owned());
+        let url = self.original_url(signer, uri, object);
         let language = object["contentMap"]
             .as_object()
             .and_then(|languages| languages.keys().next())
@@ -352,6 +470,8 @@ impl Federation {
             return Ok((StatusCode::NOT_FOUND, "no such account"));
         };
         let user_id = account.id;
+        // A limited server's accounts follow nobody new here.
+        let limited = self.policy_of(&signer.host).await?.refuses_follows();
         let mut tx = self.core.db.begin().await?;
         // Follows of one account are counted and stored one at a time.
         sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('federation-followers:' || $1::text, 0))")
@@ -374,7 +494,7 @@ impl Federation {
         .bind(&signer.uri)
         .fetch_one(&mut *tx)
         .await?;
-        let accepted = !blocked && (already || followers < self.cfg.max_followers);
+        let accepted = !blocked && !limited && (already || followers < self.cfg.max_followers);
         if accepted {
             sqlx::query(
                 "INSERT INTO federation_followers (user_id, actor_uri, follow_id) VALUES ($1, $2, $3)
