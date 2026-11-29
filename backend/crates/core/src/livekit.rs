@@ -69,6 +69,9 @@ pub fn source_grant(source: proto::TrackSource) -> String {
 
 struct Deployment {
     rooms: RoomClient,
+    /// For asking LiveKit's root whether it is there ([`LiveKit::explain`]).
+    http: reqwest::Client,
+    api_url: String,
     verifier: TokenVerifier,
     webhooks: WebhookReceiver,
     public_url: String,
@@ -104,6 +107,10 @@ enum CallError {
     /// LiveKit knows no such room or participant.
     NotFound,
     Failed(AppError),
+    /// An error answer that is not a Twirp error, whose status the SDK does
+    /// not keep: LiveKit refusing the token before Twirp is reached (a plain
+    /// `401`), or something in front of it failing (a proxy's `502`).
+    Unexplained(String),
 }
 
 impl CallError {
@@ -131,31 +138,13 @@ impl CallError {
                 let reason = if refused { REJECTED } else { UNAVAILABLE };
                 unavailable(reason, format!("LiveKit {method} failed"), cause)
             }
-            // A token LiveKit does not accept is answered before Twirp is
-            // reached: an error status whose body is not a Twirp error.
             ServiceError::Twirp(TwirpError::Request(error)) if error.is_decode() => {
-                tracing::error!(method, %error, "LiveKit refused the call outside Twirp; check TOKULY_LIVEKIT_API_KEY / _SECRET");
-                unavailable(REJECTED, format!("LiveKit refused {method}"), error.to_string())
+                return Self::Unexplained(error.to_string());
             }
             other => unavailable(UNAVAILABLE, format!("LiveKit {method} failed"), other.to_string()),
         };
         Self::Failed(error)
     }
-}
-
-/// `Ok(None)` for "no such room or participant".
-fn found<T>(method: &str, result: Result<T, ServiceError>) -> AppResult<Option<T>> {
-    match result.map_err(|error| CallError::of(method, error)) {
-        Ok(value) => Ok(Some(value)),
-        Err(CallError::NotFound) => Ok(None),
-        Err(CallError::Failed(error)) => Err(error),
-    }
-}
-
-/// The answer, with "not found" a failure too.
-fn answered<T>(method: &str, result: Result<T, ServiceError>) -> AppResult<T> {
-    found(method, result)?
-        .ok_or_else(|| unavailable(REJECTED, format!("LiveKit refused {method}"), TwirpErrorCode::NOT_FOUND.to_owned()))
 }
 
 impl LiveKit {
@@ -175,9 +164,16 @@ impl LiveKit {
             .with_failover(false)
             .with_request_timeout(API_TIMEOUT);
         let verifier = TokenVerifier::with_api_key(api_key, api_secret);
+        let http = reqwest::Client::builder()
+            .user_agent("Tokuly/1.0")
+            .timeout(API_TIMEOUT)
+            .build()
+            .map_err(|e| anyhow::anyhow!("LiveKit http client: {e}"))?;
         Ok(Self {
             deployment: Some(Arc::new(Deployment {
                 rooms,
+                http,
+                api_url: format!("{}/", api_url.trim_end_matches('/')),
                 webhooks: WebhookReceiver::new(verifier.clone()),
                 verifier,
                 public_url: public_url.to_owned(),
@@ -289,33 +285,66 @@ impl LiveKit {
         Ok(&self.deployment()?.rooms)
     }
 
+    /// `Ok(None)` for "no such room or participant".
+    async fn found<T>(&self, method: &str, result: Result<T, ServiceError>) -> AppResult<Option<T>> {
+        match result.map_err(|error| CallError::of(method, error)) {
+            Ok(value) => Ok(Some(value)),
+            Err(CallError::NotFound) => Ok(None),
+            Err(CallError::Failed(error)) => Err(error),
+            Err(CallError::Unexplained(cause)) => Err(self.explain(method, cause).await),
+        }
+    }
+
+    /// The answer, with "not found" a failure too.
+    async fn answered<T>(&self, method: &str, result: Result<T, ServiceError>) -> AppResult<T> {
+        self.found(method, result).await?.ok_or_else(|| {
+            unavailable(REJECTED, format!("LiveKit refused {method}"), TwirpErrorCode::NOT_FOUND.to_owned())
+        })
+    }
+
+    /// Tells an error answer that is not a Twirp error apart by asking
+    /// LiveKit's root, which answers `200` to anyone: when LiveKit is there,
+    /// it is LiveKit that refused the call, so the key pair is wrong
+    /// ([`REJECTED`]); otherwise what stands in front of it failed
+    /// ([`UNAVAILABLE`]).
+    async fn explain(&self, method: &str, cause: String) -> AppError {
+        let Ok(deployment) = self.deployment() else { return not_configured() };
+        let answered = deployment.http.get(&deployment.api_url).send().await;
+        if answered.is_ok_and(|answer| answer.status().is_success()) {
+            tracing::error!(method, %cause, "LiveKit refused the server's token; check TOKULY_LIVEKIT_API_KEY / _SECRET");
+            unavailable(REJECTED, format!("LiveKit refused {method}"), cause)
+        } else {
+            unavailable(UNAVAILABLE, format!("LiveKit {method} failed"), cause)
+        }
+    }
+
     /// Creates a room, or returns the room of that name if it exists (its
     /// settings are then left as they are).
     pub async fn create_room(&self, name: &str, options: CreateRoomOptions) -> AppResult<proto::Room> {
-        answered("CreateRoom", self.rooms()?.create_room(name, options).await)
+        self.answered("CreateRoom", self.rooms()?.create_room(name, options).await).await
     }
 
     /// Closes a room, disconnecting everyone in it. `false` when there was
     /// no such room.
     pub async fn delete_room(&self, room: &str) -> AppResult<bool> {
-        Ok(found("DeleteRoom", self.rooms()?.delete_room(room).await)?.is_some())
+        Ok(self.found("DeleteRoom", self.rooms()?.delete_room(room).await).await?.is_some())
     }
 
     /// The rooms that exist among `names`, or every room when `names` is
     /// empty.
     pub async fn list_rooms(&self, names: &[String]) -> AppResult<Vec<proto::Room>> {
-        answered("ListRooms", self.rooms()?.list_rooms(names.to_vec()).await)
+        self.answered("ListRooms", self.rooms()?.list_rooms(names.to_vec()).await).await
     }
 
     /// Everyone connected to a room. Empty when nobody is, which is also
     /// what a room that does not exist looks like.
     pub async fn list_participants(&self, room: &str) -> AppResult<Vec<proto::ParticipantInfo>> {
-        Ok(found("ListParticipants", self.rooms()?.list_participants(room).await)?.unwrap_or_default())
+        Ok(self.found("ListParticipants", self.rooms()?.list_participants(room).await).await?.unwrap_or_default())
     }
 
     /// One participant; `None` when they are not connected to the room.
     pub async fn get_participant(&self, room: &str, identity: &str) -> AppResult<Option<proto::ParticipantInfo>> {
-        found("GetParticipant", self.rooms()?.get_participant(room, identity).await)
+        self.found("GetParticipant", self.rooms()?.get_participant(room, identity).await).await
     }
 
     /// Disconnects a participant. `false` when they were not connected.
@@ -324,7 +353,7 @@ impl LiveKit {
     /// stay out has to be refused on the way in as well (a webhook, or a
     /// comparison of `list_participants` with who is allowed).
     pub async fn remove_participant(&self, room: &str, identity: &str) -> AppResult<bool> {
-        Ok(found("RemoveParticipant", self.rooms()?.remove_participant(room, identity).await)?.is_some())
+        Ok(self.found("RemoveParticipant", self.rooms()?.remove_participant(room, identity).await).await?.is_some())
     }
 
     /// Changes a connected participant's permission, metadata or name; the
@@ -336,7 +365,7 @@ impl LiveKit {
         identity: &str,
         update: UpdateParticipantOptions,
     ) -> AppResult<Option<proto::ParticipantInfo>> {
-        found("UpdateParticipant", self.rooms()?.update_participant(room, identity, update).await)
+        self.found("UpdateParticipant", self.rooms()?.update_participant(room, identity, update).await).await
     }
 
     /// Mutes (or unmutes) one published track from the server. `None` when
@@ -352,7 +381,8 @@ impl LiveKit {
         track_sid: &str,
         muted: bool,
     ) -> AppResult<Option<proto::TrackInfo>> {
-        found("MutePublishedTrack", self.rooms()?.mute_published_track(room, identity, track_sid, muted).await)
+        self.found("MutePublishedTrack", self.rooms()?.mute_published_track(room, identity, track_sid, muted).await)
+            .await
     }
 }
 
@@ -492,6 +522,36 @@ mod tests {
     async fn an_unreachable_server_is_unavailable() {
         let error = livekit().list_rooms(&[]).await.unwrap_err();
         assert_eq!((error.code, error.reason.as_ref()), (ErrorCode::Unavailable, UNAVAILABLE), "{error}");
+    }
+
+    /// A server at a random port that answers the room service with
+    /// `twirp` and its root with `root`.
+    async fn stub(twirp: (u16, &'static str), root: (u16, &'static str)) -> LiveKit {
+        use axum::{
+            Router,
+            http::StatusCode,
+            routing::{any, get},
+        };
+        let status = |(code, body): (u16, &'static str)| (StatusCode::from_u16(code).unwrap(), body);
+        let router = Router::new()
+            .route("/", get(move || async move { status(root) }))
+            .route("/twirp/{*method}", any(move || async move { status(twirp) }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        LiveKit::new(&format!("http://{address}"), "ws://x", "devkey", SECRET).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_failing_proxy_is_not_a_wrong_key() {
+        // A proxy in front of LiveKit failing: its error page, its root failing too.
+        let proxy = stub((502, "<html>Bad Gateway</html>"), (502, "<html>Bad Gateway</html>")).await;
+        let error = proxy.list_rooms(&[]).await.unwrap_err();
+        assert_eq!((error.code, error.reason.as_ref()), (ErrorCode::Unavailable, UNAVAILABLE), "{error}");
+        // LiveKit itself refusing the key pair: a plain 401, while its root answers.
+        let refusing = stub((401, "invalid authorization token"), (200, "OK")).await;
+        let error = refusing.list_rooms(&[]).await.unwrap_err();
+        assert_eq!((error.code, error.reason.as_ref()), (ErrorCode::Unavailable, REJECTED), "{error}");
     }
 
     #[test]
