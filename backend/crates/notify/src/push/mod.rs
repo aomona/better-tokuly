@@ -11,7 +11,6 @@ use tokuly_core::{egress, keys::b64url, prelude::*};
 use tokuly_proto::notify::PushChannelKind;
 
 pub mod apns;
-pub mod ece;
 pub mod fcm;
 pub mod vapid;
 pub mod webpush;
@@ -149,9 +148,7 @@ fn builder() -> reqwest::ClientBuilder {
 pub(crate) async fn read_response(mut response: reqwest::Response) -> (u16, String) {
     const MAX_BODY_BYTES: usize = 64 * 1024;
     let status = response.status().as_u16();
-    let body = egress::read_capped(&mut response, MAX_BODY_BYTES)
-        .await
-        .unwrap_or_default();
+    let body = egress::read_capped(&mut response, MAX_BODY_BYTES).await.unwrap_or_default();
     (status, String::from_utf8_lossy(&body).into_owned())
 }
 

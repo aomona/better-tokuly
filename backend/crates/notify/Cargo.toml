@@ -31,23 +31,22 @@ tracing.workspace = true
 anyhow.workspace = true
 parking_lot.workspace = true
 reqwest.workspace = true
+http.workspace = true
 redis.workspace = true
-rand.workspace = true
 base64.workspace = true
 hex.workspace = true
-hkdf.workspace = true
 sha2.workspace = true
 # PEM parsing for the FCM service-account key (RSA) and the APNs .p8 key (EC).
 jsonwebtoken = { workspace = true, features = ["use_pem"] }
-# Web Push (RFC 8291): ECDH on P-256 and AES-128-GCM. Same versions the rest
-# of the dependency tree already uses.
-p256 = { version = "0.14", features = ["ecdh", "pkcs8"] }
-aes-gcm = "0.11"
+# Web Push message encryption (RFC 8291 / 8188) and VAPID (RFC 8292); the
+# requests go out through our own guarded client.
+sad-web-push = { version = "0.12", default-features = false }
 
 [dev-dependencies]
 tokuly-testkit.workspace = true
 # A local HTTP server stands in for push services.
 axum.workspace = true
-http.workspace = true
+# The receiving half of Web Push, Mozilla's: the tests decrypt what a browser would get.
+ece = "2.4"
 # Generates the throwaway RSA key the FCM tests sign with.
 aws-lc-rs = "1"

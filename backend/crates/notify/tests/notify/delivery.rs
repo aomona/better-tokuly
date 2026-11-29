@@ -96,7 +96,7 @@ async fn a_notification_reaches_the_push_service_encrypted_for_the_browser() {
 
     // Someone else's key does not open it.
     let stranger = Subscription::new(&subscription.endpoint);
-    assert!(tokuly_notify::push::ece::decrypt(&sent.body, &stranger.secret, &subscription.auth).is_err());
+    assert!(ece::decrypt(&stranger.keys, &subscription.auth, &sent.body).is_err());
 
     let listed = ctx.devices(&alice).await;
     assert_eq!(listed[0].id, device.id);

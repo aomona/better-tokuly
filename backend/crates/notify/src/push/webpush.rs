@@ -1,8 +1,10 @@
 //! Web Push (RFC 8030): notifications for browsers.
 //!
 //! A browser subscription is an endpoint URL at the browser vendor's push
-//! service plus two keys. Sending means POSTing the encrypted message
-//! ([`super::ece`]) to that URL with a VAPID token ([`super::vapid`]).
+//! service plus two keys. `sad-web-push` encrypts the message for those keys
+//! (RFC 8291) and builds the request with a VAPID token ([`super::vapid`]);
+//! what is ours is the payload, which endpoints are acceptable, sending it
+//! through the guarded client and what the answer means.
 //!
 //! The endpoint comes from the client, and this server makes requests to it,
 //! so [`EndpointPolicy`] decides which URLs are acceptable — when a device is
@@ -10,17 +12,40 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use sad_web_push::{
+    ContentEncoding, SubscriptionInfo, Urgency, VapidSignature, WebPushError, WebPushMessageBuilder, request_builder,
+};
 use serde_json::json;
-use tokuly_core::egress;
+use tokuly_core::{egress, keys::b64url};
 use tokuly_proto::notify::PushChannelKind;
 
 use super::{
-    PushChannel, PushMessage, PushOutcome, PushTarget, Trim, collapse_id, ece, fit_json, network_failure,
-    read_response, truncate_chars, vapid::Vapid,
+    PushChannel, PushMessage, PushOutcome, PushTarget, Trim, collapse_id, fit_json, network_failure, read_response,
+    truncate_chars, vapid::Vapid,
 };
 use crate::config::NotifyConfig;
 
 const MAX_ENDPOINT_LEN: usize = 2048;
+
+/// Largest plaintext that fits the 4096-byte body push services accept.
+pub const MAX_PLAINTEXT_LEN: usize = ContentEncoding::Aes128Gcm.max_payload_size();
+
+/// The subscription's `auth` secret is 16 bytes (RFC 8291 section 3.2).
+pub const AUTH_SECRET_LEN: usize = 16;
+
+/// The subscription as `sad-web-push` takes it.
+fn subscription(endpoint: &str, p256dh: &[u8], auth: &[u8]) -> SubscriptionInfo {
+    SubscriptionInfo::new(endpoint.to_owned(), b64url(p256dh), b64url(auth))
+}
+
+/// Whether a message can be encrypted for these keys: `p256dh` a P-256
+/// point, `auth` 16 bytes.
+pub fn keys_usable(p256dh: &[u8], auth: &[u8]) -> bool {
+    let subscription = subscription("https://push.example/", p256dh, auth);
+    let mut builder = WebPushMessageBuilder::new(&subscription);
+    builder.set_payload(ContentEncoding::Aes128Gcm, b"{}");
+    builder.build().is_ok()
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EndpointError {
@@ -130,32 +155,27 @@ impl PushChannel for WebPush {
         let (Some(p256dh), Some(auth)) = (&target.p256dh, &target.auth) else {
             return PushOutcome::Gone("subscription keys are missing".into());
         };
-        let body = match ece::encrypt(&payload(message), p256dh, auth) {
-            Ok(body) => body,
-            Err(e) => return PushOutcome::Gone(format!("subscription keys are unusable: {e}")),
-        };
-        let authorization = match self.vapid.authorization(&endpoint) {
-            Ok(value) => value,
+        let subscription = subscription(&target.token, p256dh, auth);
+        let signature = match self.vapid.signature(&subscription, &endpoint) {
+            Ok(signature) => signature,
             Err(e) => return PushOutcome::Rejected(format!("{e}")),
         };
-        let mut request = self
-            .http
-            .post(endpoint)
-            .header("ttl", message.ttl_seconds)
-            // RFC 8030 section 5.3: "high" may wake a sleeping device.
-            .header("urgency", if message.priority.is_high() { "high" } else { "normal" })
-            .header("content-encoding", "aes128gcm")
-            .header("content-type", "application/octet-stream")
-            .header("authorization", authorization);
-        if let Some(key) = &message.collapse_key {
-            request = request.header("topic", collapse_id(key));
-        }
-        match request.body(body).send().await {
+        let request =
+            match push_request::<reqwest::Body>(&subscription, message, Some(signature), self.policy.allow_insecure) {
+                Ok(request) => request,
+                Err(WebPushError::InvalidCryptoKeys) => {
+                    return PushOutcome::Gone("subscription keys are unusable".into());
+                }
+                Err(e) => return PushOutcome::Rejected(format!("push message could not be built: {e}")),
+            };
+        let request = match reqwest::Request::try_from(request) {
+            Ok(request) => request,
+            Err(e) => return PushOutcome::Rejected(format!("push request could not be built: {e}")),
+        };
+        match self.http.execute(request).await {
             Ok(response) => {
                 // Belt and braces behind the guarded resolver.
-                if !self.policy.allow_insecure
-                    && egress::check_peer(&response, egress::Policy::default()).is_err()
-                {
+                if !self.policy.allow_insecure && egress::check_peer(&response, egress::Policy::default()).is_err() {
                     return PushOutcome::Retry("network: address not allowed".into());
                 }
                 let (status, detail) = read_response(response).await;
@@ -164,6 +184,30 @@ impl PushChannel for WebPush {
             Err(e) => network_failure(&e),
         }
     }
+}
+
+/// The request that delivers `message` to `subscription`: the payload
+/// encrypted for its keys, RFC 8030 delivery options and the VAPID header.
+pub fn push_request<T: From<Vec<u8>> + From<&'static str>>(
+    subscription: &SubscriptionInfo,
+    message: &PushMessage,
+    vapid: Option<VapidSignature>,
+    allow_insecure: bool,
+) -> Result<http::Request<T>, WebPushError> {
+    let payload = payload(message);
+    let mut builder = WebPushMessageBuilder::new(subscription);
+    builder.allow_insecure_endpoint(allow_insecure);
+    builder.set_ttl(message.ttl_seconds);
+    // RFC 8030 section 5.3: "high" may wake a sleeping device.
+    builder.set_urgency(if message.priority.is_high() { Urgency::High } else { Urgency::Normal });
+    if let Some(key) = &message.collapse_key {
+        builder.set_topic(collapse_id(key));
+    }
+    builder.set_payload(ContentEncoding::Aes128Gcm, &payload);
+    if let Some(signature) = vapid {
+        builder.set_vapid_signature(signature);
+    }
+    request_builder::try_build_request(builder.build()?)
 }
 
 /// What a push service's answer means (RFC 8030 section 5 and vendor docs).
@@ -183,7 +227,7 @@ pub fn classify(status: u16, detail: &str) -> PushOutcome {
 /// notification without running any script; everywhere else the service
 /// worker's `push` handler reads the same JSON.
 pub fn payload(message: &PushMessage) -> Vec<u8> {
-    fit_json(ece::MAX_PLAINTEXT_LEN, |trim| payload_json(message, trim))
+    fit_json(MAX_PLAINTEXT_LEN, |trim| payload_json(message, trim))
 }
 
 fn payload_json(message: &PushMessage, trim: Trim) -> serde_json::Value {
@@ -315,6 +359,80 @@ mod tests {
         assert!(matches!(classify(301, ""), PushOutcome::Rejected(_)), "redirects are not followed");
     }
 
+    // RFC 8291 section 5 and appendix A, decrypted by Mozilla's implementation
+    // of the receiving side (what a browser does).
+    mod rfc_8291_example {
+        use tokuly_core::keys::b64url_decode;
+
+        use super::*;
+
+        const PLAINTEXT: &[u8] = b"When I grow up, I want to be a watermelon";
+        const UA_PRIVATE: &str = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94";
+        const UA_PUBLIC: &str =
+            "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
+        const AUTH_SECRET: &str = "BTBZMqHH6r4Tts7J_aSIgg";
+        const BODY: &str = "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN";
+
+        fn bytes(b64: &str) -> Vec<u8> {
+            b64url_decode(b64).expect("test vector is base64url")
+        }
+
+        fn decrypt(body: &[u8], auth: &[u8]) -> ece::Result<Vec<u8>> {
+            ece::decrypt(&ece::EcKeyComponents::new(bytes(UA_PRIVATE), bytes(UA_PUBLIC)), auth, body)
+        }
+
+        /// The body we send to the example subscription for a message whose payload is `plaintext`.
+        fn sent_body(message: &PushMessage) -> Vec<u8> {
+            let subscription = subscription("https://push.example/x", &bytes(UA_PUBLIC), &bytes(AUTH_SECRET));
+            push_request::<Vec<u8>>(&subscription, message, None, false).unwrap().into_body()
+        }
+
+        #[test]
+        fn the_receiver_reads_the_example_message() {
+            assert_eq!(decrypt(&bytes(BODY), &bytes(AUTH_SECRET)).unwrap(), PLAINTEXT);
+        }
+
+        #[test]
+        fn what_we_send_to_the_example_subscription_decrypts_with_its_key() {
+            let message = sample_message();
+            let first = sent_body(&message);
+            assert_ne!(first, sent_body(&message), "salt and sender key are fresh per message");
+            assert_eq!(decrypt(&first, &bytes(AUTH_SECRET)).unwrap(), payload(&message));
+            assert!(decrypt(&first, &[2u8; AUTH_SECRET_LEN]).is_err(), "the auth secret is bound in");
+            let mut tampered = first;
+            *tampered.last_mut().unwrap() ^= 1;
+            assert!(decrypt(&tampered, &bytes(AUTH_SECRET)).is_err());
+        }
+
+        #[test]
+        fn the_largest_message_fills_exactly_one_push_body() {
+            // Extra data grows the payload a byte per character, up to exactly what one record allows.
+            let mut message = sample_message();
+            let mut blob = String::new();
+            while payload(&message).len() < MAX_PLAINTEXT_LEN {
+                blob.push('x');
+                message.data = json!({ "blob": blob });
+            }
+            assert_eq!(payload(&message).len(), MAX_PLAINTEXT_LEN);
+            let body = sent_body(&message);
+            assert_eq!(body.len(), 4096);
+            assert_eq!(decrypt(&body, &bytes(AUTH_SECRET)).unwrap(), payload(&message));
+        }
+    }
+
+    #[test]
+    fn unusable_subscription_keys_are_refused() {
+        let auth = [0u8; AUTH_SECRET_LEN];
+        assert!(!keys_usable(&[4u8; 65], &auth), "not on the curve");
+        assert!(!keys_usable(&[0u8; 10], &auth));
+        let point = tokuly_core::keys::b64url_decode(
+            "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+        )
+        .unwrap();
+        assert!(!keys_usable(&point, &[0u8; 8]), "auth must be 16 bytes");
+        assert!(keys_usable(&point, &auth));
+    }
+
     #[test]
     fn payload_is_a_declarative_push_message() {
         let message = sample_message();
@@ -352,7 +470,7 @@ mod tests {
         message.data = json!({ "blob": "x".repeat(5000) });
         message.body = "あ".repeat(400);
         let bytes = payload(&message);
-        assert!(bytes.len() <= ece::MAX_PLAINTEXT_LEN);
+        assert!(bytes.len() <= MAX_PLAINTEXT_LEN);
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert!(value["notification"]["data"].get("extra").is_none(), "extra data went first");
         assert_eq!(value["notification"]["body"].as_str().unwrap().chars().count(), 400, "the text survived");
@@ -362,7 +480,7 @@ mod tests {
         message.body = "あ".repeat(5000);
         message.title = "い".repeat(500);
         let bytes = payload(&message);
-        assert!(bytes.len() <= ece::MAX_PLAINTEXT_LEN);
+        assert!(bytes.len() <= MAX_PLAINTEXT_LEN);
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert!(value["notification"]["body"].as_str().unwrap().ends_with('…'));
     }

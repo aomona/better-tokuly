@@ -89,14 +89,12 @@ async fn push_config_is_public_and_lists_configured_channels() {
 
 #[tokio::test]
 async fn a_configured_vapid_key_overrides_the_derived_one() {
-    let secret = tokuly_notify::push::ece::random_secret_key();
-    let cfg = NotifyConfig { vapid_private_key: tokuly_core::keys::b64url(&secret.to_bytes()), ..Default::default() };
+    let (key_pair, _) = ece::generate_keypair_and_auth_secret().unwrap();
+    let key = key_pair.raw_components().unwrap();
+    let cfg = NotifyConfig { vapid_private_key: tokuly_core::keys::b64url(key.private_key()), ..Default::default() };
     let ctx = start_with(cfg).await;
     let config: GetPushConfigResponse = ctx.app.call(CONFIG, None, &GetPushConfigRequest::default()).await.unwrap();
-    assert_eq!(
-        config.vapid_public_key,
-        tokuly_core::keys::b64url(&tokuly_notify::push::ece::public_key_bytes(&secret))
-    );
+    assert_eq!(config.vapid_public_key, tokuly_core::keys::b64url(key.public_key()));
 }
 
 #[tokio::test]

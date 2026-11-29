@@ -8,7 +8,6 @@ use tokuly_notify::push::{
     PushChannel as _, PushMessage, PushOutcome, PushPriority, PushTarget,
     apns::{Apns, ProviderClaims},
     collapse_id,
-    ece::public_key_bytes,
     fcm::{AssertionClaims, Fcm},
     http_client,
 };
@@ -229,13 +228,9 @@ async fn apns_sends_with_a_provider_token_and_delivery_headers() {
     let mut validation = Validation::new(Algorithm::ES256);
     validation.set_required_spec_claims::<&str>(&[]);
     validation.validate_exp = false; // provider tokens carry `iat` only
-    let claims = jsonwebtoken::decode::<ProviderClaims>(
-        token,
-        &es256_decoding_key(&public_key_bytes(&APNS_KEY.secret)),
-        &validation,
-    )
-    .expect("verifies with the .p8 key")
-    .claims;
+    let claims = jsonwebtoken::decode::<ProviderClaims>(token, &es256_decoding_key(&APNS_KEY.public), &validation)
+        .expect("verifies with the .p8 key")
+        .claims;
     assert_eq!(claims.iss, TEAM_ID);
     assert!((chrono::Utc::now().timestamp() - claims.iat).abs() <= 5);
 

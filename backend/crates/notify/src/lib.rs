@@ -90,7 +90,7 @@ impl Notify {
             vapid::parse_secret(&cfg.vapid_private_key)?
         };
         let vapid_subject = vapid::subject_from(&cfg.vapid_subject, core.cfg.public_url(), &core.cfg.mail_from);
-        let vapid = Arc::new(Vapid::new(&vapid_secret, vapid_subject)?);
+        let vapid = Arc::new(Vapid::new(vapid_secret, vapid_subject, cfg.webpush_allow_insecure)?);
         let endpoint_policy = EndpointPolicy::from_config(&cfg);
 
         let mut channels: Vec<Arc<dyn PushChannel>> = vec![Arc::new(WebPush::new(

@@ -17,8 +17,8 @@ use tokuly_proto::{
 use crate::{
     locks,
     push::{
-        PushTarget, ece,
-        webpush::{EndpointError, EndpointPolicy},
+        PushTarget,
+        webpush::{self, EndpointError, EndpointPolicy},
     },
 };
 
@@ -71,9 +71,8 @@ pub fn validate(policy: &EndpointPolicy, request: RegisterDeviceRequest) -> AppR
                     bail!(invalid, "ENDPOINT_NOT_ALLOWED", "the push endpoint does not belong to a known push service")
                 }
             }
-            let p256dh = decode_key(&subscription.p256dh).filter(|key| ece::validate_public_key(key).is_ok());
-            let auth = decode_key(&subscription.auth).filter(|secret| secret.len() == ece::AUTH_SECRET_LEN);
-            let (Some(p256dh), Some(auth)) = (p256dh, auth) else {
+            let keys = decode_key(&subscription.p256dh).zip(decode_key(&subscription.auth));
+            let Some((p256dh, auth)) = keys.filter(|(p256dh, auth)| webpush::keys_usable(p256dh, auth)) else {
                 bail!(
                     invalid,
                     "SUBSCRIPTION_KEYS_INVALID",
@@ -319,6 +318,12 @@ mod tests {
     use super::*;
     use crate::config::NotifyConfig;
 
+    /// A browser's subscription key.
+    fn browser_key() -> Vec<u8> {
+        let (key_pair, _) = ece::generate_keypair_and_auth_secret().unwrap();
+        key_pair.pub_as_raw().unwrap()
+    }
+
     fn policy() -> EndpointPolicy {
         EndpointPolicy::from_config(&NotifyConfig::default())
     }
@@ -336,7 +341,7 @@ mod tests {
     }
 
     fn valid_keys() -> (String, String) {
-        (b64url(&ece::public_key_bytes(&ece::random_secret_key())), b64url(&[9u8; 16]))
+        (b64url(&browser_key()), b64url(&[9u8; 16]))
     }
 
     fn reason(request: RegisterDeviceRequest) -> String {
@@ -367,11 +372,11 @@ mod tests {
     #[test]
     fn padded_and_standard_base64_keys_are_accepted() {
         use base64::Engine as _;
-        let secret = ece::random_secret_key();
-        let p256dh = base64::engine::general_purpose::STANDARD.encode(ece::public_key_bytes(&secret));
+        let public = browser_key();
+        let p256dh = base64::engine::general_purpose::STANDARD.encode(&public);
         let auth = base64::engine::general_purpose::STANDARD.encode([250u8; 16]);
         let device = validate(&policy(), web_push("https://web.push.apple.com/abc", &p256dh, &auth)).unwrap();
-        assert_eq!(device.p256dh.unwrap(), ece::public_key_bytes(&secret));
+        assert_eq!(device.p256dh.unwrap(), public);
     }
 
     #[test]

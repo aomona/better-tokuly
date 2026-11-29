@@ -12,7 +12,6 @@ use tokuly_notify::{
     Notify, NotifyConfig,
     consumer::{DropReason, PushDecision, PushSkip, RequestOutcome},
     delivery::PushJob,
-    push::ece,
 };
 use tokuly_proto::notify::{mark_read_request::Target, *};
 use tokuly_testkit::{TestApp, TestUser};
@@ -154,22 +153,21 @@ pub fn unread_of(response: &ListNotificationsResponse) -> i32 {
 /// private half of the keys it handed to the server.
 pub struct Subscription {
     pub endpoint: String,
-    pub secret: p256::SecretKey,
+    pub keys: ece::EcKeyComponents,
     pub auth: [u8; 16],
 }
 
 impl Subscription {
     pub fn new(endpoint: &str) -> Self {
-        let mut auth = [0u8; 16];
-        auth.copy_from_slice(&Uuid::new_v4().into_bytes());
-        Self { endpoint: endpoint.to_owned(), secret: ece::random_secret_key(), auth }
+        let (key_pair, auth) = ece::generate_keypair_and_auth_secret().expect("a P-256 key");
+        Self { endpoint: endpoint.to_owned(), keys: key_pair.raw_components().expect("its components"), auth }
     }
 
     /// The `RegisterDevice` request a browser would send.
     pub fn request(&self) -> RegisterDeviceRequest {
         let subscription = WebPushSubscription {
             endpoint: self.endpoint.clone(),
-            p256dh: tokuly_core::keys::b64url(&ece::public_key_bytes(&self.secret)),
+            p256dh: tokuly_core::keys::b64url(self.keys.public_key()),
             auth: tokuly_core::keys::b64url(&self.auth),
             ..Default::default()
         };
@@ -178,7 +176,7 @@ impl Subscription {
 
     /// Decrypts a push message body the way the browser would.
     pub fn decrypt(&self, body: &[u8]) -> serde_json::Value {
-        let plaintext = ece::decrypt(body, &self.secret, &self.auth)
+        let plaintext = ece::decrypt(&self.keys, &self.auth, body)
             .expect("the message decrypts with the subscription's private key");
         serde_json::from_slice(&plaintext).expect("the plaintext is JSON")
     }
@@ -287,16 +285,21 @@ pub fn fcm_service_account(token_uri: &str) -> String {
 }
 
 pub struct EcKey {
-    pub secret: p256::SecretKey,
+    /// Uncompressed P-256 point.
+    pub public: Vec<u8>,
     /// PKCS#8 PEM, the format of an APNs `.p8` file.
     pub p8: String,
 }
 
 pub static APNS_KEY: LazyLock<EcKey> = LazyLock::new(|| {
-    use p256::pkcs8::EncodePrivateKey as _;
-    let secret = ece::random_secret_key();
-    let p8 = pem("PRIVATE KEY", secret.to_pkcs8_der().expect("PKCS#8 encoding").as_bytes());
-    EcKey { secret, p8 }
+    use aws_lc_rs::{
+        rand::SystemRandom,
+        signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair as _},
+    };
+    let pkcs8 =
+        EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &SystemRandom::new()).expect("P-256 key");
+    let key_pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, pkcs8.as_ref()).expect("PKCS#8");
+    EcKey { public: key_pair.public_key().as_ref().to_vec(), p8: pem("PRIVATE KEY", pkcs8.as_ref()) }
 });
 
 /// A decoding key for ES256 tokens signed by `secret`.
