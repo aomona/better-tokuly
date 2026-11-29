@@ -42,7 +42,7 @@ describe("Avatar", () => {
 });
 
 describe("Tabs", () => {
-  it("marks the chosen view and reports another one tapped", async () => {
+  it("marks the chosen view and reports another one tapped (the segmented control)", async () => {
     const onChange = jest.fn();
     await render(
       <Tabs
@@ -55,8 +55,11 @@ describe("Tabs", () => {
         onChange={onChange}
       />,
     );
-    expect(screen.getByTestId("tab-inbox").props.accessibilityState).toEqual({ selected: true });
-    expect(screen.getByText("3")).toBeTruthy();
+    expect(screen.getByTestId("tab-inbox").props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    // A count that waits in a view is part of its label.
+    expect(screen.getByText("トーク 3")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("tab-requests"));
     expect(onChange).toHaveBeenCalledWith("requests");
   });

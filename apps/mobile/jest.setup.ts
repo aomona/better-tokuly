@@ -30,3 +30,9 @@ jest.mock("@livekit/react-native", () => ({
 jest.mock("expo-network", () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
+
+// The segmented control's native side (UISegmentedControl): tests render the package's own
+// JavaScript control, the one Android uses, whose segments carry their test IDs.
+jest.mock("@react-native-segmented-control/segmented-control", () =>
+  jest.requireActual("@react-native-segmented-control/segmented-control/js/SegmentedControl.js"),
+);

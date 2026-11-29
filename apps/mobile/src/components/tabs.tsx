@@ -1,6 +1,9 @@
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { CountBadge } from "#/components/page";
-import { sticker, useTheme } from "#/lib/theme";
+import NativeSegmentedControl, {
+  type SegmentedControlProps,
+} from "@react-native-segmented-control/segmented-control";
+import type { ComponentType } from "react";
+import { ScrollView } from "react-native";
+import { useTheme } from "#/lib/theme";
 
 export interface TabItem<T extends string> {
   value: T;
@@ -10,9 +13,30 @@ export interface TabItem<T extends string> {
 }
 
 /**
- * A pill-shaped segmented control for the views of one screen (the web's
- * `Tabs`): the chosen one is a small sticker on the rail, which scrolls
- * sideways when the labels do not fit. A tab's test ID is `<testID>-<value>`.
+ * The package's control as a component of its props. Its typings declare it
+ * as a class React 19's types do not take, and leave out `testIDS` (a test ID
+ * per segment), which iOS and Android both support.
+ */
+const SegmentedControl = NativeSegmentedControl as unknown as ComponentType<
+  SegmentedControlProps & { testIDS?: string[] }
+>;
+
+/**
+ * Room for one segment's label at the control's 14px: a Japanese character
+ * runs about as wide as the font size, a Latin one a little over half of it.
+ */
+const segmentWidth = (label: string) =>
+  Math.max(
+    56,
+    [...label].reduce((width, character) => width + (character > "\u2e7f" ? 14 : 8.5), 32),
+  );
+
+/**
+ * The views of one screen (the web's `Tabs`), on the platform's segmented
+ * control: UISegmentedControl on iOS, the package's own on Android, with the
+ * platform's accessibility. A count that waits in a view is part of its
+ * label. All segments are equally wide, each with room for the longest label;
+ * when they do not fit, the rail scrolls sideways. A tab's test ID is `<testID>-<value>`.
  */
 export function Tabs<T extends string>({
   items,
@@ -26,38 +50,30 @@ export function Tabs<T extends string>({
   testID: string;
 }) {
   const { colors } = useTheme();
+  const labels = items.map((item) => (item.badge ? `${item.label} ${item.badge}` : item.label));
+  // Every segment is as wide as the others (the package's control, and UISegmentedControl as it
+  // is configured): each gets room for the longest label.
+  const width = labels.length * Math.max(0, ...labels.map(segmentWidth));
   return (
-    <View className="shrink overflow-hidden rounded-full bg-surface-3">
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerClassName="gap-1 p-1"
-      >
-        {items.map((item) => {
-          const active = item.value === value;
-          return (
-            <Pressable
-              key={item.value}
-              testID={`${testID}-${item.value}`}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              onPress={() => onChange(item.value)}
-              className={`h-9 flex-row items-center gap-1.5 rounded-full px-4 ${active ? "bg-surface" : ""}`}
-              style={
-                active ? sticker(colors, "sm") : { borderWidth: 2, borderColor: "transparent" }
-              }
-            >
-              <Text
-                numberOfLines={1}
-                className={`text-sm font-black ${active ? "text-ink" : "text-ink-soft"}`}
-              >
-                {item.label}
-              </Text>
-              {item.badge ? <CountBadge count={item.badge} /> : null}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="shrink grow-0">
+      <SegmentedControl
+        testID={testID}
+        testIDS={items.map((item) => `${testID}-${item.value}`)}
+        values={labels}
+        selectedIndex={Math.max(
+          0,
+          items.findIndex((item) => item.value === value),
+        )}
+        onChange={(event) => {
+          const chosen = items[event.nativeEvent.selectedSegmentIndex];
+          if (chosen && chosen.value !== value) onChange(chosen.value);
+        }}
+        backgroundColor={colors["surface-3"]}
+        tintColor={colors.surface}
+        fontStyle={{ color: colors["ink-soft"], fontSize: 14, fontWeight: "800" }}
+        activeFontStyle={{ color: colors.ink, fontSize: 14, fontWeight: "900" }}
+        style={{ width, height: 36 }}
+      />
+    </ScrollView>
   );
 }
