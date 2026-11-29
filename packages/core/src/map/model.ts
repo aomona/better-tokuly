@@ -1,5 +1,7 @@
 import { geo, toMillis } from "@tokuly/api";
+import circle from "@turf/circle";
 import { distanceMeters } from "../format";
+import { polylinePoints } from "../format/polyline";
 
 /** Positions older than this are shown as stale (dimmed, with their age). */
 export const STALE_AFTER_MS = 10 * 60_000;
@@ -144,39 +146,13 @@ export function circleRing(
   radiusMeters: number,
   steps = 48,
 ): [number, number][] {
-  const ring: [number, number][] = [];
-  const latRadius = radiusMeters / 111_320;
-  const lngRadius = latRadius / Math.max(0.01, Math.cos((center.lat * Math.PI) / 180));
-  for (let i = 0; i <= steps; i++) {
-    const angle = (i / steps) * 2 * Math.PI;
-    ring.push([center.lng + Math.cos(angle) * lngRadius, center.lat + Math.sin(angle) * latRadius]);
-  }
-  return ring;
+  return circle([center.lng, center.lat], radiusMeters, { steps, units: "meters" }).geometry
+    .coordinates[0] as [number, number][];
 }
 
-/** Decodes a Google encoded polyline (precision 5) into `[lng, lat]` pairs. */
+/** Decodes a Google encoded polyline (precision 5) into `[lng, lat]` pairs, GeoJSON's order. */
 export function decodePolyline(encoded: string): [number, number][] {
-  const points: [number, number][] = [];
-  let index = 0;
-  let lat = 0;
-  let lng = 0;
-  const next = () => {
-    let result = 0;
-    let shift = 0;
-    let byte: number;
-    do {
-      byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20 && index < encoded.length);
-    return result & 1 ? ~(result >> 1) : result >> 1;
-  };
-  while (index < encoded.length) {
-    lat += next();
-    lng += next();
-    points.push([lng / 1e5, lat / 1e5]);
-  }
-  return points;
+  return polylinePoints(encoded).map(([lat, lng]) => [lng, lat]);
 }
 
 /** Order for the friend list: nearest first, people without a known distance last. */

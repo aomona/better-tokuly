@@ -1,5 +1,6 @@
 import { geo, toMillis } from "@tokuly/api";
 import { distanceMeters } from "../format";
+import { polylinePoints } from "../format/polyline";
 
 /** A point of the day's route, flattened for drawing and replay. */
 export interface TrackPoint {
@@ -24,30 +25,9 @@ export const toTrack = (points: geo.RoutePoint[]): TrackPoint[] =>
       : [],
   );
 
-/** Decodes a Google encoded polyline (precision 5) into `[lat, lng]` pairs. */
+/** Decodes a Google encoded polyline (precision 5) into `{ lat, lng }` points. */
 export function decodePolyline(encoded: string): { lat: number; lng: number }[] {
-  const points: { lat: number; lng: number }[] = [];
-  let [index, lat, lng] = [0, 0, 0];
-  const next = (): number | null => {
-    let [result, shift] = [0, 0];
-    for (;;) {
-      if (index >= encoded.length) return null;
-      const byte = encoded.charCodeAt(index++) - 63;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-      if (byte < 0x20) break;
-    }
-    return result & 1 ? ~(result >> 1) : result >> 1;
-  };
-  for (;;) {
-    const dLat = next();
-    const dLng = next();
-    if (dLat === null || dLng === null) break;
-    lat += dLat;
-    lng += dLng;
-    points.push({ lat: lat / 1e5, lng: lng / 1e5 });
-  }
-  return points;
+  return polylinePoints(encoded).map(([lat, lng]) => ({ lat, lng }));
 }
 
 export interface VisitItem {

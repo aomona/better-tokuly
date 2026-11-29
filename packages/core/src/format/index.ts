@@ -1,3 +1,4 @@
+import distance from "@turf/distance";
 import type { i18n as I18n } from "i18next";
 
 export { durationClock, minuteClock } from "./clock";
@@ -68,14 +69,7 @@ export function distanceMeters(
   a: { lat: number; lng: number },
   b: { lat: number; lng: number },
 ): number {
-  const R = 6_371_008.8;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  return distance([a.lng, a.lat], [b.lng, b.lat], { units: "meters" });
 }
 export { graphemes } from "./graphemes";
 export {
