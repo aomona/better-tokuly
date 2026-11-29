@@ -1,4 +1,5 @@
 import { common, video } from "@tokuly/api";
+import { findLinks } from "../links";
 import { parseClock, parseTimeParam } from "./format";
 
 const { PlaybackBlock, ProcessingState, Rating, PlaylistKind } = video;
@@ -30,32 +31,34 @@ export type DescriptionPart =
   | { kind: "link"; text: string }
   | { kind: "time"; text: string; seconds: number };
 
-// A web address runs as far as characters that belong in one: Japanese text often follows it without a space.
-const PATTERN =
-  /(https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+)|\b(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
-const TRAILING = /[.,!?;:)\]']+$/;
+const CLOCK = /\b(\d{1,2}:\d{2}(?::\d{2})?)\b/g;
 
-/** A description (or a comment) cut into text, web addresses and clock times (`1:23`). */
+/** A description (or a comment) cut into text, web addresses (`findLinks`) and clock times (`1:23`). */
 export function descriptionParts(text: string): DescriptionPart[] {
   const parts: DescriptionPart[] = [];
   let last = 0;
-  for (const match of text.matchAll(PATTERN)) {
-    const start = match.index;
-    let token = match[0];
-    let part: DescriptionPart;
-    if (match[1]) {
-      token = token.replace(TRAILING, "");
-      part = { kind: "link", text: token };
-    } else {
-      const seconds = parseClock(token);
+  const pushText = (to: number) => {
+    if (to > last) parts.push({ kind: "text", text: text.slice(last, to) });
+  };
+  /** The clock times in `text.slice(from, to)`, a run without links. */
+  const pushRun = (from: number, to: number) => {
+    for (const match of text.slice(from, to).matchAll(CLOCK)) {
+      const seconds = parseClock(match[0]);
       if (seconds === null) continue;
-      part = { kind: "time", text: token, seconds };
+      pushText(from + match.index);
+      parts.push({ kind: "time", text: match[0], seconds });
+      last = from + match.index + match[0].length;
     }
-    if (start > last) parts.push({ kind: "text", text: text.slice(last, start) });
-    parts.push(part);
-    last = start + token.length;
+  };
+  let position = 0;
+  for (const link of findLinks(text)) {
+    pushRun(position, link.start);
+    pushText(link.start);
+    parts.push({ kind: "link", text: link.url });
+    last = position = link.end;
   }
-  if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
+  pushRun(position, text.length);
+  pushText(text.length);
   return parts;
 }
 

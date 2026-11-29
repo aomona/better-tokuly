@@ -1,9 +1,11 @@
+import { findLinks } from "../links";
+
 /**
  * How a note's text is read: its length as people count it, and the
  * hashtags, `@mentions` and links inside it. This mirrors the server's
- * reading (`tokuly_notes::text`), so what the client links is exactly what
- * the server indexed: hashtags and mentions are only recognised outside of
- * links, a `#` glued to a word is part of that word, and Japanese text may
+ * reading (`tokuly_notes::text`), so what the client links is what the
+ * server indexed: links come from `findLinks`, which takes an address as the
+ * server does; hashtags and mentions are only recognised outside of links, a `#` glued to a word is part of that word, and Japanese text may
  * follow a link or a mention without a space.
  */
 
@@ -36,8 +38,6 @@ const WORD = /^[\p{Alphabetic}\p{N}_]$/u;
 const ASCII_ALPHANUMERIC = /^[a-z0-9]$/i;
 const HANDLE_CHAR = /^[a-z0-9_-]$/i;
 const NUMERIC_OR_UNDERSCORE = /^[\p{N}_]+$/u;
-const URL_FORBIDDEN = new Set(["<", ">", '"', "`", "{", "}", "|", "\\", "^"]);
-const URL_TRAILING = new Set([".", ",", "!", "?", ":", ";", "'", "]"]);
 
 const isWord = (char: string): boolean => WORD.test(char);
 
@@ -45,34 +45,6 @@ function runEnd(chars: string[], from: number, accept: (char: string) => boolean
   let end = from;
   while (end < chars.length && accept(chars[end]!)) end++;
   return end;
-}
-
-/** If a link starts at `start`, the index just past it. */
-function urlEnd(chars: string[], start: number, previous: string | undefined): number | undefined {
-  if (previous !== undefined && ASCII_ALPHANUMERIC.test(previous)) return undefined;
-  const schemeLength = ["https://", "http://"].find(
-    (scheme) =>
-      chars
-        .slice(start, start + scheme.length)
-        .join("")
-        .toLowerCase() === scheme,
-  )?.length;
-  if (!schemeLength) return undefined;
-  let end = runEnd(chars, start + schemeLength, (char) => {
-    const code = char.codePointAt(0)!;
-    return code >= 0x21 && code <= 0x7e && !URL_FORBIDDEN.has(char);
-  });
-  // Sentence punctuation right after a link is not part of it.
-  while (end > start + schemeLength) {
-    const last = chars[end - 1]!;
-    const inside = chars.slice(start, end);
-    const unbalancedClose =
-      last === ")" &&
-      inside.filter((char) => char === ")").length > inside.filter((char) => char === "(").length;
-    if (URL_TRAILING.has(last) || unbalancedClose) end--;
-    else break;
-  }
-  return end > start + schemeLength ? end : undefined;
 }
 
 /**
@@ -103,14 +75,24 @@ export function parseNoteText(text: string): Segment[] {
     segments.push(segment);
   };
 
+  // The links, by the character (not string) index they start at.
+  const links = new Map<number, { end: number; url: string }>();
+  const found = findLinks(text);
+  for (let index = 0, offset = 0; index < chars.length && found.length > 0; index++) {
+    if (offset === found[0]!.start) {
+      const link = found.shift()!;
+      links.set(index, { end: index + Array.from(link.url).length, url: link.url });
+    }
+    offset += chars[index]!.length;
+  }
+
   let index = 0;
   while (index < chars.length) {
     const previous = index > 0 ? chars[index - 1] : undefined;
-    const linkEnd = urlEnd(chars, index, previous);
-    if (linkEnd !== undefined) {
-      const url = chars.slice(index, linkEnd).join("");
-      push({ type: "url", text: url, url });
-      index = linkEnd;
+    const link = links.get(index);
+    if (link) {
+      push({ type: "url", text: link.url, url: link.url });
+      index = link.end;
       continue;
     }
     const char = chars[index]!;

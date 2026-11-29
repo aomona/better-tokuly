@@ -146,6 +146,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
           "https://github.com/syntax-tree/mdast-util-to-string",
           "MIT",
         ),
+        library("Linkify", "linkifyjs", "https://linkify.js.org/", "MIT"),
         library("LiveKit", "livekit-client", "https://livekit.io/", "Apache-2.0"),
         library("MapLibre GL JS", "maplibre-gl", "https://maplibre.org/", "BSD-3-Clause"),
         library(

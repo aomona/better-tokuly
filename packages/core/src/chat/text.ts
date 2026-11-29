@@ -1,4 +1,5 @@
 import type { i18n as I18n } from "i18next";
+import { findLinks } from "../links";
 
 /** Text and time formatting for chat. The times speak the language of the i18next instance given. */
 
@@ -12,16 +13,13 @@ export type Token =
   /** `@all`. */
   | { type: "everyone"; text: string };
 
-// A link runs as far as characters that can be in a URL go: Japanese text right behind it
-// ("https://…を見て") is not part of it.
-const URL_OR_MENTION = /(https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+)|@([A-Za-z0-9_-]+)/g;
-/** Punctuation that ends a sentence rather than a link. */
-const TRAILING = /[.,!?;:'")\]]+$/;
+const MENTION = /@([A-Za-z0-9_-]+)/g;
 
 /**
- * Splits message text into plain text, links and mentions. Only handles the
- * server reported as mentions are marked (`@someone` written about a
- * stranger stays text), and `@all` only when it reached everyone.
+ * Splits message text into plain text, links and mentions. Links come from
+ * `findLinks`; only handles the server reported as mentions are marked
+ * (`@someone` written about a stranger stays text), and `@all` only when it
+ * reached everyone.
  */
 export function tokenize(
   text: string,
@@ -30,41 +28,42 @@ export function tokenize(
 ): Token[] {
   const handles = new Set(mentionedHandles.map((handle) => handle.toLowerCase()));
   const tokens: Token[] = [];
-  let position = 0;
   const pushText = (value: string) => {
     if (!value) return;
     const last = tokens.at(-1);
     if (last?.type === "text") last.text += value;
     else tokens.push({ type: "text", text: value });
   };
-
-  for (const match of text.matchAll(URL_OR_MENTION)) {
-    const start = match.index;
-    pushText(text.slice(position, start));
-    position = start + match[0].length;
-    if (match[1]) {
-      // A closing bracket belongs to the link when the link opened it ("…/wiki/Tokyo_(city)").
-      let trailing = match[1].match(TRAILING)?.[0] ?? "";
-      while (
-        trailing.startsWith(")") &&
-        match[1].slice(0, match[1].length - trailing.length).includes("(")
-      )
-        trailing = trailing.slice(1);
-      const href = trailing ? match[1].slice(0, -trailing.length) : match[1];
-      tokens.push({ type: "link", text: href, href });
-      pushText(trailing);
-    } else {
-      const handle = match[2]!;
+  /** The mentions in `text.slice(from, to)`, a run without links. */
+  const pushRun = (from: number, to: number) => {
+    let position = from;
+    for (const match of text.slice(from, to).matchAll(MENTION)) {
+      const start = from + match.index;
+      const handle = match[1]!;
       // A mention starts a word: "mail@example" is not one.
       const startsWord = start === 0 || /[\s(（「、。]/.test(text[start - 1]!);
-      if (startsWord && mentionsEveryone && handle.toLowerCase() === "all")
-        tokens.push({ type: "everyone", text: match[0] });
-      else if (startsWord && handles.has(handle.toLowerCase()))
-        tokens.push({ type: "mention", text: match[0], handle });
-      else pushText(match[0]);
+      const token: Token | undefined = !startsWord
+        ? undefined
+        : mentionsEveryone && handle.toLowerCase() === "all"
+          ? { type: "everyone", text: match[0] }
+          : handles.has(handle.toLowerCase())
+            ? { type: "mention", text: match[0], handle }
+            : undefined;
+      if (!token) continue;
+      pushText(text.slice(position, start));
+      tokens.push(token);
+      position = start + match[0].length;
     }
+    pushText(text.slice(position, to));
+  };
+
+  let position = 0;
+  for (const link of findLinks(text)) {
+    pushRun(position, link.start);
+    tokens.push({ type: "link", text: link.url, href: link.url });
+    position = link.end;
   }
-  pushText(text.slice(position));
+  pushRun(position, text.length);
   return tokens;
 }
 
