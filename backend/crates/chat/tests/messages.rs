@@ -1067,6 +1067,17 @@ async fn reactions_are_counted_per_emoji() {
     let _: RemoveReactionResponse = ctx.call("Message", "RemoveReaction", &hanako, &unreact("🎉")).await.unwrap();
     assert_eq!(ctx.message(&taro, &message.id).await.reactions.len(), 2);
 
+    // A reaction stored under older, looser rules can still be taken back.
+    sqlx::query("INSERT INTO chat_reactions (message_id, user_id, emoji) VALUES ($1::uuid, $2, '★')")
+        .bind(&message.id)
+        .bind(hanako.id)
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
+    assert_eq!(ctx.message(&taro, &message.id).await.reactions.len(), 3);
+    let _: RemoveReactionResponse = ctx.call("Message", "RemoveReaction", &hanako, &unreact("★")).await.unwrap();
+    assert_eq!(ctx.message(&taro, &message.id).await.reactions.len(), 2);
+
     for invalid in ["", "ab", "🎉🎉", "いいね"] {
         assert_eq!(
             ctx.reason("Message", "AddReaction", &hanako, &react(invalid)).await,
@@ -1074,7 +1085,9 @@ async fn reactions_are_counted_per_emoji() {
             "{invalid:?}"
         );
     }
-    assert_eq!(ctx.reason("Message", "RemoveReaction", &hanako, &unreact("x")).await, "EMOJI_INVALID");
+    assert_eq!(ctx.reason("Message", "RemoveReaction", &hanako, &unreact("")).await, "EMOJI_INVALID");
+    // Anything else is looked up, not judged: removing what was never there is fine.
+    let _: RemoveReactionResponse = ctx.call("Message", "RemoveReaction", &hanako, &unreact("x")).await.unwrap();
     let outsider = ctx.app.user("outsider").await;
     assert_eq!(ctx.reason("Message", "AddReaction", &outsider, &react("🎉")).await, "MESSAGE_NOT_FOUND");
     assert_eq!(ctx.reason("Message", "RemoveReaction", &outsider, &unreact("🎉")).await, "MESSAGE_NOT_FOUND");

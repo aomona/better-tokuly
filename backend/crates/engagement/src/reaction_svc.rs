@@ -43,7 +43,7 @@ impl ReactionService for Engagement {
             let user_id = ctx.user_id()?;
             let request = request.to_owned_message();
             let which = match request.reaction.as_option() {
-                Some(reaction) => Some(reactions::requested(Some(reaction))?),
+                Some(reaction) => Some(reactions::requested_removal(reaction)?),
                 None => None,
             };
             let subject = self.requested_subject_loose(request.subject.as_option(), user_id).await?;

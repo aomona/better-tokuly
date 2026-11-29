@@ -110,6 +110,25 @@ pub(crate) fn requested(reaction: Option<&Reaction>) -> AppResult<Stored> {
     }
 }
 
+/// The reaction of a removal request in its stored form, without the checks
+/// of [`requested`]: a reaction kept from rules that have since changed can
+/// still be taken back (only the caller's own rows match).
+pub(crate) fn requested_removal(reaction: &Reaction) -> AppResult<Stored> {
+    match reaction.kind.as_known() {
+        Some(ReactionKind::REACTION_KIND_EMOJI) => {
+            let emoji = reaction.emoji.trim();
+            let emoji = match emoji.strip_prefix(':').and_then(|rest| rest.strip_suffix(':')) {
+                Some(_) => tokuly_emoji::validate::normalize_name(emoji).map(|name| format!(":{name}:")),
+                None => None,
+            };
+            let emoji = emoji.unwrap_or_else(|| reaction.emoji.trim().to_owned());
+            ensure!(!emoji.is_empty(), invalid, "EMOJI_INVALID", "name the emoji to take back");
+            Ok(Stored { kind: EMOJI, emoji })
+        }
+        _ => requested(Some(reaction)),
+    }
+}
+
 /// One Unicode emoji, or a custom emoji's `:shortcode:` (lowered).
 pub(crate) fn requested_emoji(input: &str) -> AppResult<String> {
     let emoji = input.trim();
@@ -715,6 +734,16 @@ mod tests {
             custom_emoji: true,
             sensitive_emoji: false,
         }
+    }
+
+    #[test]
+    fn removals_take_back_what_older_rules_allowed() {
+        let removal = |kind, text: &str| requested_removal(&reaction(kind, text));
+        assert_eq!(removal(ReactionKind::REACTION_KIND_EMOJI, " ★ ").unwrap(), emoji("★"));
+        assert_eq!(removal(ReactionKind::REACTION_KIND_EMOJI, ":BlobCat:").unwrap(), emoji(":blobcat:"));
+        assert_eq!(removal(ReactionKind::REACTION_KIND_LIKE, "").unwrap(), like());
+        assert_eq!(removal(ReactionKind::REACTION_KIND_EMOJI, " ").unwrap_err().reason, "EMOJI_INVALID");
+        assert_eq!(removal(ReactionKind::REACTION_KIND_UNSPECIFIED, "").unwrap_err().reason, "REACTION_INVALID");
     }
 
     #[test]
