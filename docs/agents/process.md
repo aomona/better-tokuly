@@ -46,7 +46,8 @@ squash merge, move the feature onto main with `git rebase --onto origin/main <ol
 
 ## Releasing
 
-The lead cuts a tag when main has user-visible changes since the last tag and CI, Stack and End to end are
+The lead cuts a tag, on a commit of main only (the tag run gets the signing key; `v*` tags cannot be moved
+or deleted), when main has user-visible changes since the last tag and CI, Stack and End to end are
 green on the commit (`gh workflow run e2e.yml --ref main` when a backend-only change skipped it). The tag is
 annotated, and its message is a short Japanese summary of what changed for users (`git tag -a vX.Y.Z -m
 "…"`): it opens the release notes, above GitHub's generated ones. `release.yml` publishes the images, the
