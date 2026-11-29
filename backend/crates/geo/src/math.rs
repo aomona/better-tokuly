@@ -1,5 +1,6 @@
 //! Geometry on the sphere, path simplification, polylines and H3 helpers.
 //! Everything here is pure.
+use geo::{Bearing as _, Destination as _, Haversine, InterpolatePoint as _};
 use h3o::{CellIndex, LatLng as H3LatLng, Resolution};
 use tokuly_proto::common::{BoundingBox, LatLng};
 
@@ -14,43 +15,48 @@ pub fn lat_lng(lat: f64, lng: f64) -> LatLng {
     LatLng { lat, lng, ..Default::default() }
 }
 
-/// Distance in meters between two points.
+/// Distance in meters between two points. Core's haversine rather than
+/// `geo::Haversine`: core does not depend on `geo`, and its version clamps
+/// the half-chord so nearly antipodal points give a distance, not NaN.
 pub fn distance(a: Point, b: Point) -> f64 {
     distance_meters(a.0, a.1, b.0, b.1)
 }
 
-fn normalize_lng(lng: f64) -> f64 {
-    let wrapped = (lng + 180.0).rem_euclid(360.0) - 180.0;
-    // Keep +180 as it is rather than flipping it to -180.
-    if wrapped == -180.0 && lng > 0.0 { 180.0 } else { wrapped }
+/// `(lat, lng)` as the `geo` crate's point (x is the longitude).
+fn geo_point((lat, lng): Point) -> geo::Point {
+    geo::Point::new(lng, lat)
+}
+
+fn from_geo(point: geo::Point) -> Point {
+    (point.y(), point.x())
 }
 
 /// The point `distance_m` meters from `(lat, lng)` in direction `bearing_deg`
 /// (clockwise from north).
 pub fn destination(lat: f64, lng: f64, bearing_deg: f64, distance_m: f64) -> Point {
-    let (phi, lambda, theta) = (lat.to_radians(), lng.to_radians(), bearing_deg.to_radians());
-    let delta = distance_m / EARTH_RADIUS_M;
-    let phi2 = (phi.sin() * delta.cos() + phi.cos() * delta.sin() * theta.cos()).clamp(-1.0, 1.0).asin();
-    let lambda2 = lambda + (theta.sin() * delta.sin() * phi.cos()).atan2(delta.cos() - phi.sin() * phi2.sin());
-    (phi2.to_degrees().clamp(-90.0, 90.0), normalize_lng(lambda2.to_degrees()))
+    let to = |meters: f64| from_geo(Haversine.destination(geo_point((lat, lng)), bearing_deg, meters));
+    let point = to(distance_m);
+    if !point.0.is_nan() {
+        return point;
+    }
+    // `geo` takes the arcsine of the new latitude's sine without clamping it, and right at a pole
+    // rounding can carry that sine past one: the point is the pole, which a metre short of it names.
+    let (short, lng) = to((distance_m - 1.0).max(0.0));
+    (90.0_f64.copysign(short), lng)
 }
 
 /// Initial bearing from `a` to `b`, degrees clockwise from north in `[0, 360)`.
 pub fn bearing(a: Point, b: Point) -> f64 {
-    let (phi1, phi2) = (a.0.to_radians(), b.0.to_radians());
-    let dl = (b.1 - a.1).to_radians();
-    let y = dl.sin() * phi2.cos();
-    let x = phi1.cos() * phi2.sin() - phi1.sin() * phi2.cos() * dl.cos();
-    y.atan2(x).to_degrees().rem_euclid(360.0)
+    Haversine.bearing(geo_point(a), geo_point(b))
 }
 
 /// The point a `fraction` (0..=1) of the way along the great circle from `a` to `b`.
 pub fn intermediate(a: Point, b: Point, fraction: f64) -> Point {
-    let total = distance(a, b);
-    if total < 1.0 {
+    // Below a meter the interpolation divides by almost zero.
+    if distance(a, b) < 1.0 {
         return if fraction < 0.5 { a } else { b };
     }
-    destination(a.0, a.1, bearing(a, b), total * fraction.clamp(0.0, 1.0))
+    from_geo(Haversine.point_at_ratio_between(geo_point(a), geo_point(b), fraction.clamp(0.0, 1.0)))
 }
 
 /// The great circle from `a` to `b` as a line with a vertex at least every
@@ -68,7 +74,9 @@ pub fn great_circle_line(a: Point, b: Point, max_segment_m: f64, max_vertices: u
 }
 
 /// Distance in meters from `p` to the segment `a`–`b` (planar approximation
-/// around `a`, fine for the short segments of a recorded path).
+/// around `a`, fine for the short segments of a recorded path). `simplify`
+/// needs its tolerance in meters, which `geo::Simplify` (planar, in the
+/// units of the coordinates, here degrees) cannot take.
 fn distance_to_segment(p: Point, a: Point, b: Point) -> f64 {
     let scale = a.0.to_radians().cos();
     let to_xy =
@@ -247,6 +255,50 @@ mod tests {
             let back = bearing(SHIBUYA, target);
             let diff = (back - bearing_deg).abs().min(360.0 - (back - bearing_deg).abs());
             assert!(diff < 0.5, "bearing {back} vs {bearing_deg}");
+        }
+    }
+
+    /// The values of the formulas written here before `geo` did the maths:
+    /// positions on the map do not move with the change.
+    #[test]
+    fn the_numbers_are_the_ones_before_geo() {
+        let close = |a: Point, b: Point| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
+        assert!(close(destination(SHIBUYA.0, SHIBUYA.1, 217.0, 300.0), (35.65734529596163, 139.69850167619654)));
+        assert!(close(destination(0.0, 179.9, 90.0, 50_000.0), (0.0, -179.6503398181377)));
+        assert!((bearing(SHIBUYA, TOKYO_STATION) - 68.1007898518633).abs() < 1e-9);
+        assert!(close(intermediate(SHIBUYA, TOKYO_STATION, 0.3), (35.66602465321268, 139.7204836900413)));
+        let new_york = (40.7128, -74.0060);
+        assert!(close(intermediate(SHIBUYA, new_york, 0.5), (69.64418615549855, -153.6886839065462)));
+        assert_eq!(
+            (intermediate(SHIBUYA, SHIBUYA, 0.7), intermediate(SHIBUYA, TOKYO_STATION, 2.0)),
+            (SHIBUYA, TOKYO_STATION)
+        );
+    }
+
+    #[test]
+    fn a_destination_at_a_pole_is_the_pole() {
+        // Right at a pole, rounding can carry the sine of the latitude past one.
+        for (lat, bearing, meters) in [
+            (89.95415694428242, 0.0, 5097.517043791744),
+            (89.93688503510688, 0.0, 7018.070996931431),
+            (89.99298594637142, 0.0, 779.9098065622909),
+        ] {
+            let (lat2, lng2) = destination(lat, 0.0, bearing, meters);
+            assert!(lat2.is_finite() && lng2.is_finite(), "{lat} {bearing} {meters}: {lat2} {lng2}");
+            assert!((lat2 - 90.0).abs() < 1e-6, "{lat2}");
+            let (south, _) = destination(-lat, 0.0, 180.0 - bearing, meters);
+            assert!(south.is_finite() && (south + 90.0).abs() < 1e-6, "{south}");
+        }
+    }
+
+    #[test]
+    fn halfway_to_the_other_side_of_the_earth_is_a_point() {
+        // Antipodal and nearly antipodal: every great circle, or one, goes there; none is NaN.
+        for b in [(-SHIBUYA.0, SHIBUYA.1 - 180.0), (-SHIBUYA.0 + 1e-9, SHIBUYA.1 - 180.0 + 1e-9)] {
+            for fraction in [0.25, 0.5, 0.75] {
+                let (lat, lng) = intermediate(SHIBUYA, b, fraction);
+                assert!(lat.is_finite() && lng.is_finite(), "{b:?} {fraction}: {lat} {lng}");
+            }
         }
     }
 
