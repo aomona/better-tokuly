@@ -47,6 +47,9 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
   implements it, even if it duplicates a dependency or needs adapting; a licence problem means finding
   another one or asking the owner, not writing our own. Where truly none exists, the code runs the
   standard's official test vectors / conformance suite in CI, and the PR says so (11/29).
+- When the same behaviour runs in two places (server and web, web and mobile, two libraries for the same
+  job), one shared fixture file of inputs and expected outputs is read by the tests on every side, and
+  any known difference is written down next to it. Library updates then cannot drift one side silently (11/29).
 
 ## Tools and money
 
