@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { errorReason, type video } from "@tokuly/api";
+import { relativeTime } from "@tokuly/core/format";
 import { type ReactNode, useState } from "react";
 import { EmptyState, Skeleton } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
@@ -376,7 +377,7 @@ function RealtimeCard({ target }: { target: { case: "channelId" | "videoId"; val
     const ago = all.length - 1 - index;
     return {
       value: Number(views),
-      label: ago === 0 ? t("studio.analytics.now") : t("studio.analytics.hoursAgo", { count: ago }),
+      label: ago === 0 ? t("studio.analytics.now") : relativeTime(i18n.language, ago, "hour"),
       longLabel: new Date(start).toLocaleString(i18n.language, {
         month: "numeric",
         day: "numeric",
@@ -388,8 +389,7 @@ function RealtimeCard({ target }: { target: { case: "channelId" | "videoId"; val
     const ago = all.length - 1 - index;
     return {
       value: Number(views),
-      label:
-        ago === 0 ? t("studio.analytics.now") : t("studio.analytics.minutesAgo", { count: ago }),
+      label: ago === 0 ? t("studio.analytics.now") : relativeTime(i18n.language, ago, "minute"),
       longLabel: time(now - ago * 60_000),
     };
   });

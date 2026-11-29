@@ -1,9 +1,10 @@
+import { minuteClock } from "@tokuly/core/format";
 import { shiftDate, zonedDate, zonedTime } from "#/lib/account-time";
 import i18n from "#/lib/i18n";
 
 /** Minutes after midnight → "18:05", the value of a time input. */
 export function clockOf(minute: number): string {
-  return `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+  return minuteClock(minute);
 }
 
 /** "18:05" → minutes after midnight; `null` for anything else. */
@@ -20,7 +21,7 @@ export function minuteOf(clock: string): number | null {
  */
 export function formatWhen(ms: number, zone: string, today: string, language: string): string {
   const { date, minute } = zonedTime(ms, zone);
-  const time = `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}`;
+  const time = minuteClock(minute, "H:mm");
   if (date === today) return i18n.t("spaces:when.today", { time });
   if (date === shiftDate(today, 1)) return i18n.t("spaces:when.tomorrow", { time });
   const day = new Intl.DateTimeFormat(language, {

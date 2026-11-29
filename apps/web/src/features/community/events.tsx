@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { community, fromDate, media } from "@tokuly/api";
 import { can, communityKeys, imageUrl, placesLeft } from "@tokuly/core/community";
+import { minuteClock } from "@tokuly/core/format";
 import { CalendarPlus, MapPin, Video } from "lucide-react";
 import { Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -172,8 +173,7 @@ export function EventsTab({ community: c }: { community: community.Community }) 
   );
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-const clock = (minute: number) => `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+const clock = (minute: number) => minuteClock(minute);
 const minuteOf = (time: string) => {
   const [hours = 0, minutes = 0] = time.split(":").map(Number);
   return hours * 60 + minutes;

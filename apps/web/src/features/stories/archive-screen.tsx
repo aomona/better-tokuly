@@ -1,5 +1,6 @@
 import type { notes } from "@tokuly/api";
 import { toMillis } from "@tokuly/api";
+import { lightFormat } from "date-fns";
 import { ChevronLeft, ChevronRight, Eye, Images, Plus, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -13,8 +14,6 @@ import { useMe } from "#/stores/session";
 import { storyCover, useArchivedStories, useStoryCalendar } from "./api";
 import { CreateStoryDialog } from "./create";
 import { openStoryViewer } from "./viewer-store";
-
-const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
  * The viewer's own stories, kept after their day is over: a calendar that
@@ -100,7 +99,7 @@ export function StoryArchiveScreen() {
             <span key={`pad:${index}`} />
           ))}
           {Array.from({ length: dayCount }, (_, index) => {
-            const key = `${month.year}-${pad(month.month)}-${pad(index + 1)}`;
+            const key = lightFormat(new Date(month.year, month.month - 1, index + 1), "yyyy-MM-dd");
             const day = days.get(key);
             const selected = date === key;
             if (!day) {

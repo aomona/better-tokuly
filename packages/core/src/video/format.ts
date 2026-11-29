@@ -1,4 +1,5 @@
 import type { i18n as I18n } from "i18next";
+import { relativeTime } from "../format";
 
 /** A position or length as a clock: `0:07`, `12:34`, `1:02:03`. */
 export function formatClock(seconds: number): string {
@@ -55,16 +56,17 @@ export function formatCount(language: string, value: number | bigint): string {
 /** How long ago something was published, coarsely: `3時間前`, `2週間前`, `1年前`. */
 export function formatAge(i18n: I18n, fromMs: number, nowMs = Date.now()): string {
   const minutes = Math.floor(Math.max(0, nowMs - fromMs) / 60_000);
-  const ago = (unit: string, count?: number) => i18n.t(`age.${unit}`, { ns: "video", count });
-  if (minutes < 1) return ago("now");
-  if (minutes < 60) return ago("minutes", minutes);
+  if (minutes < 1) return i18n.t("age.now", { ns: "video" });
+  const ago = (value: number, unit: Intl.RelativeTimeFormatUnit) =>
+    relativeTime(i18n.language, value, unit);
+  if (minutes < 60) return ago(minutes, "minute");
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return ago("hours", hours);
+  if (hours < 24) return ago(hours, "hour");
   const days = Math.floor(hours / 24);
-  if (days < 7) return ago("days", days);
-  if (days < 30) return ago("weeks", Math.floor(days / 7));
-  if (days < 365) return ago("months", Math.floor(days / 30));
-  return ago("years", Math.floor(days / 365));
+  if (days < 7) return ago(days, "day");
+  if (days < 30) return ago(Math.floor(days / 7), "week");
+  if (days < 365) return ago(Math.floor(days / 30), "month");
+  return ago(Math.floor(days / 365), "year");
 }
 
 /**

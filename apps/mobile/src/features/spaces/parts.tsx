@@ -1,6 +1,7 @@
 import { spaces, toMillis } from "@tokuly/api";
 import { compactCount } from "@tokuly/core/engagement";
 import { insideOf, nameOf } from "@tokuly/core/spaces";
+import { lightFormat } from "date-fns";
 import { router } from "expo-router";
 import { Headphones, Radio } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,7 @@ import { sticker, useTheme } from "#/lib/theme";
 /** "今日 18:00", "あした 9:30", "12/3(木) 20:00": when a room is planned for, on the phone's clock. */
 export function formatWhen(ms: number, now = Date.now()): string {
   const date = new Date(ms);
-  const time = `${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const time = lightFormat(date, "H:mm");
   const day = (offset: number) => {
     const other = new Date(now);
     other.setDate(other.getDate() + offset);

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { latenessText } from "@tokuly/core/moments";
+import { lightFormat } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -9,8 +10,6 @@ import { useAccountToday } from "#/lib/account-time";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { useMomentCalendar } from "./api";
-
-const pad = (value: number) => String(value).padStart(2, "0");
 
 /** The caller's own moments, a month at a time: only they ever see past days. */
 export function MomentCalendarScreen() {
@@ -78,7 +77,7 @@ export function MomentCalendarScreen() {
             <span key={`pad:${index}`} />
           ))}
           {Array.from({ length: dayCount }, (_, index) => {
-            const key = `${month.year}-${pad(month.month)}-${pad(index + 1)}`;
+            const key = lightFormat(new Date(month.year, month.month - 1, index + 1), "yyyy-MM-dd");
             const day = days.get(key);
             if (!day)
               return (

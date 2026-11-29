@@ -12,12 +12,6 @@ export default {
   meTiles: { studio: "スタジオ", history: "再生履歴", playlists: "再生リスト" },
   age: {
     now: "たった今",
-    minutes: "{{count}}分前",
-    hours: "{{count}}時間前",
-    days: "{{count}}日前",
-    weeks: "{{count}}週間前",
-    months: "{{count}}か月前",
-    years: "{{count}}年前",
   },
   watchTime: { seconds: "{{value}}秒", minutes: "{{value}}分", hours: "{{value}}時間" },
   category: {
@@ -709,8 +703,6 @@ export default {
       last48Hours: "過去48時間の視聴回数",
       last60Minutes: "過去60分の視聴回数",
       now: "いま",
-      hoursAgo: "{{count}}時間前",
-      minutesAgo: "{{count}}分前",
       hour: "時間",
       minute: "時刻",
       noViewsYet: "まだ視聴がありません",

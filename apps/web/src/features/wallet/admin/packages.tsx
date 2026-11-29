@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fromDate, type Timestamp, toDate, toMillis, wallet } from "@tokuly/api";
 import { formatCoins, formatMoney, walletKeys } from "@tokuly/core/wallet";
+import { lightFormat } from "date-fns";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -204,13 +205,11 @@ export function PackageManager() {
 
 const SKU_PATTERN = /^[a-z0-9_.-]{3,64}$/;
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 /** A timestamp as the value of a `datetime-local` input (local time, to the minute). */
 function toInput(timestamp: Timestamp | undefined): string {
   const date = toDate(timestamp);
   if (!date) return "";
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return lightFormat(date, "yyyy-MM-dd'T'HH:mm");
 }
 
 function fromInput(value: string): Timestamp | undefined {

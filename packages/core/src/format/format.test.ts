@@ -1,11 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { testI18n } from "../testing/i18n";
-import { compactAge, compactDuration, distanceMeters, formatDistance, kmh } from "./index";
+import {
+  compactAge,
+  compactDuration,
+  distanceMeters,
+  formatDistance,
+  kmh,
+  minuteClock,
+  relativeTime,
+} from "./index";
 
 const i18n = testI18n();
 
 describe("format", () => {
   const now = 1_800_000_000_000;
+
+  it("says a relative time the language's compact way", () => {
+    expect(relativeTime("ja", 12, "minute")).toBe("12分前");
+    expect(relativeTime("en", 12, "minute")).toBe("12m ago");
+    expect(relativeTime("en", 3, "hour")).toBe("3h ago");
+    expect(relativeTime("en", 1, "day")).toBe("1d ago");
+  });
+
+  it("writes minutes after midnight as a clock", () => {
+    expect(minuteClock(0)).toBe("00:00");
+    expect(minuteClock(18 * 60 + 5)).toBe("18:05");
+    expect(minuteClock(9 * 60 + 30, "H:mm")).toBe("9:30");
+    expect(minuteClock(23 * 60 + 59)).toBe("23:59");
+  });
 
   it("shows NOW for fresh positions, then growing units", () => {
     expect(compactAge(i18n, now - 3_000, now)).toBe("NOW");

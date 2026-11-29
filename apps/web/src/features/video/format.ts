@@ -1,4 +1,5 @@
 import * as core from "@tokuly/core/video";
+import { lightFormat } from "date-fns";
 import i18n from "#/lib/i18n";
 
 /** Clocks, counts and ages are `@tokuly/core/video`; the ones that speak get the web's language here. */
@@ -26,10 +27,10 @@ export function formatWatchTime(seconds: number): string {
 
 /** `YYYY-MM-DD` of a local calendar day, as the analytics API takes dates. */
 export function isoDay(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  return lightFormat(date, "yyyy-MM-dd");
 }
 
 /** The value a `<input type="datetime-local">` shows for a moment in local time. */
 export function toLocalInput(date: Date): string {
-  return `${isoDay(date)}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return lightFormat(date, "yyyy-MM-dd'T'HH:mm");
 }

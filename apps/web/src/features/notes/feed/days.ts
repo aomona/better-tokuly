@@ -1,3 +1,4 @@
+import { lightFormat } from "date-fns";
 import type { TFunction } from "i18next";
 
 export interface Day<T> {
@@ -9,8 +10,7 @@ export interface Day<T> {
 
 /** `YYYY-MM-DD` of a moment, in the device's time zone. */
 export function dayKey(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return lightFormat(date, "yyyy-MM-dd");
 }
 
 /** Splits a list that is already in time order into runs of the same calendar day, keeping the order. */

@@ -64,8 +64,5 @@ export default {
   time: {
     now: "NOW",
     justNow: "just now",
-    minutesAgo: "{{count}}m ago",
-    hoursAgo: "{{count}}h ago",
-    daysAgo: "{{count}}d ago",
   },
 } as const;

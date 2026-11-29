@@ -1,4 +1,14 @@
 import { school } from "@tokuly/api";
+import {
+  addDays as addCalendarDays,
+  differenceInCalendarDays,
+  getISODay,
+  isValid,
+  lightFormat,
+  parseISO,
+  startOfISOWeek,
+} from "date-fns";
+import { minuteClock } from "../format/clock";
 import { zonedMoment, zonedTime } from "../format/zoned";
 
 /**
@@ -7,11 +17,9 @@ import { zonedMoment, zonedTime } from "../format/zoned";
  * ever going through UTC, so a date never slips by a day.
  */
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 /** The calendar date of a moment on this device. "Today" for the API is the account's: `zonedDate` (`@tokuly/core/format`). */
 export function ymd(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return lightFormat(date, "yyyy-MM-dd");
 }
 
 /** Local midnight of a `YYYY-MM-DD` date. */
@@ -21,33 +29,31 @@ export function parseYmd(value: string): Date {
 }
 
 export function isYmd(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && ymd(parseYmd(value)) === value;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && isValid(parseISO(value));
 }
 
 export function addDays(value: string, days: number): string {
-  const date = parseYmd(value);
-  date.setDate(date.getDate() + days);
-  return ymd(date);
+  return ymd(addCalendarDays(parseYmd(value), days));
 }
 
 /** Whole days from `from` to `to` (negative when `to` is earlier). */
 export function daysBetween(from: string, to: string): number {
-  return Math.round((parseYmd(to).getTime() - parseYmd(from).getTime()) / 86_400_000);
+  return differenceInCalendarDays(parseYmd(to), parseYmd(from));
 }
 
-/** The weekday of a date as the API numbers them (Monday = 1 … Sunday = 7). */
+/** The weekday of a date as the API numbers them, ISO 8601's (Monday = 1 … Sunday = 7). */
 export function weekdayOf(value: string): school.Weekday {
-  return ((parseYmd(value).getDay() + 6) % 7) + 1;
+  return getISODay(parseYmd(value));
 }
 
 /** The Monday of the week a date is in (weeks start on Monday). */
 export function mondayOf(value: string): string {
-  return addDays(value, 1 - weekdayOf(value));
+  return ymd(startOfISOWeek(parseYmd(value)));
 }
 
 /** Minutes after midnight → "8:50". */
 export function clock(minute: number): string {
-  return `${Math.floor(minute / 60)}:${pad(minute % 60)}`;
+  return minuteClock(minute, "H:mm");
 }
 
 /** "08:50" (a time input's value) → minutes after midnight; `undefined` when it is not a time. */
@@ -60,14 +66,15 @@ export function parseClock(value: string): number | undefined {
 
 /** Minutes after midnight → "08:50", the value a time input wants. */
 export function clockInput(minute: number): string {
-  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+  return minuteClock(minute);
 }
 
 /** A running clock: "04:07", "1:02:03". */
 export function timerText(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(seconds / 3600);
-  const rest = `${pad(Math.floor((seconds % 3600) / 60))}:${pad(seconds % 60)}`;
+  const two = (value: number) => String(value).padStart(2, "0");
+  const rest = `${two(Math.floor((seconds % 3600) / 60))}:${two(seconds % 60)}`;
   return hours > 0 ? `${hours}:${rest}` : rest;
 }
 

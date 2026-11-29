@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { feed, isApiError } from "@tokuly/api";
+import { lightFormat } from "date-fns";
 import type { TFunction } from "i18next";
 import { ChevronLeft, ChevronRight, Download, Share2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -36,7 +37,7 @@ function toPeriod(p: string | number | undefined, now = new Date()): Period {
 }
 
 const toParam = (period: Period): string | number =>
-  period.month ? `${period.year}-${String(period.month).padStart(2, "0")}` : period.year;
+  period.month ? lightFormat(new Date(period.year, period.month - 1), "yyyy-MM") : period.year;
 
 function shift(period: Period, delta: number): Period {
   if (!period.month) return { ...period, year: period.year + delta };
@@ -87,7 +88,7 @@ export function RecapScreen({
 }) {
   const { t } = useTranslation("notes");
   const period = toPeriod(search.p);
-  const anchor = `${period.year}-${String(period.month || 1).padStart(2, "0")}-01`;
+  const anchor = lightFormat(new Date(period.year, (period.month || 1) - 1, 1), "yyyy-MM-dd");
   const recap = useRecap(period.period, anchor);
   const go = (next: Period) =>
     onSearchChange(isCurrent(next) && next.month ? {} : { p: toParam(next) });
@@ -367,7 +368,7 @@ function Heat({ recap }: { recap: feed.Recap }) {
     day <= end;
     day.setDate(day.getDate() + 1)
   ) {
-    const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+    const date = lightFormat(day, "yyyy-MM-dd");
     cells.push({ date, count: counts.get(date) ?? 0 });
   }
   // A month starts on its weekday, like a calendar; a year is a plain strip.

@@ -3,6 +3,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { common, live, media, toMillis, video } from "@tokuly/api";
+import { minuteClock } from "@tokuly/core/format";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -50,11 +51,9 @@ interface Draft {
   chat: live.ChatSettings;
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 function clockParts(ms: number, zone: string): { date: string; time: string } {
   const at = zonedTime(ms, zone);
-  return { date: at.date, time: `${pad(Math.floor(at.minute / 60))}:${pad(at.minute % 60)}` };
+  return { date: at.date, time: minuteClock(at.minute) };
 }
 
 function draftOf(stream: live.Stream | undefined, zone: string): Draft {

@@ -64,8 +64,5 @@ export default {
   time: {
     now: "NOW",
     justNow: "たった今",
-    minutesAgo: "{{count}}分前",
-    hoursAgo: "{{count}}時間前",
-    daysAgo: "{{count}}日前",
   },
 } as const;

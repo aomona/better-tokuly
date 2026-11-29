@@ -1,15 +1,36 @@
 import type { i18n as I18n } from "i18next";
 
-/** "NOW" within 10 s like the original marker pill, then a compact age. */
+export { minuteClock } from "./clock";
+
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
+
+/** "3分前" / "3m ago": the language's narrow relative time (CLDR, through the runtime's Intl). */
+export function relativeTime(
+  language: string,
+  value: number,
+  unit: Intl.RelativeTimeFormatUnit,
+): string {
+  let format = relativeFormats.get(language);
+  if (!format) {
+    format = new Intl.RelativeTimeFormat(language, { style: "narrow" });
+    relativeFormats.set(language, format);
+  }
+  return format.format(-value, unit);
+}
+
+/**
+ * "NOW" within 10 s like the original marker pill, "たった今" within the
+ * minute (our own words), then a compact age: "3分前", "5時間前", "2日前".
+ */
 export function compactAge(i18n: I18n, fromMs: number, nowMs = Date.now()): string {
   const seconds = Math.max(0, Math.floor((nowMs - fromMs) / 1000));
   if (seconds <= 10) return i18n.t("time.now");
   if (seconds < 60) return i18n.t("time.justNow");
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return i18n.t("time.minutesAgo", { count: minutes });
+  if (minutes < 60) return relativeTime(i18n.language, minutes, "minute");
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return i18n.t("time.hoursAgo", { count: hours });
-  return i18n.t("time.daysAgo", { count: Math.floor(hours / 24) });
+  if (hours < 24) return relativeTime(i18n.language, hours, "hour");
+  return relativeTime(i18n.language, Math.floor(hours / 24), "day");
 }
 
 /** A duration like "45分" / "3時間" / "2日" (ja) or "45m" / "3h" / "2d" (en). */
