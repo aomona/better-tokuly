@@ -20,9 +20,9 @@ on:
   pull_request:
     paths: [.github/workflows/release.yml]
 
+# Read only, but for the jobs that publish: the images (packages) and the Release (contents).
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   version:
@@ -84,6 +84,9 @@ jobs:
   images:
     needs: version
     if: needs.version.outputs.dry-run == 'false'
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/images.yml
     with:
       tags: ${{ needs.version.outputs.tags }}
@@ -92,6 +95,8 @@ jobs:
   android:
     name: Android app
     needs: version
+    # The release key is a secret of the environment `release`, which only `v*` tags reach.
+    environment: ${{ needs.version.outputs.dry-run == 'false' && 'release' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -125,7 +130,9 @@ jobs:
       # (the properties Android Studio's "Generate Signed APK" passes).
       # The server the app offers, only when there is one: unset, the app has none to offer.
       - if: needs.version.outputs.server != ''
-        run: echo "EXPO_PUBLIC_TOKULY_URL=${{ needs.version.outputs.server }}" >> "$GITHUB_ENV"
+        env:
+          SERVER: ${{ needs.version.outputs.server }}
+        run: echo "EXPO_PUBLIC_TOKULY_URL=$SERVER" >> "$GITHUB_ENV"
       - name: Build the Android app
         working-directory: apps/mobile
         env:
@@ -216,10 +223,14 @@ jobs:
           save-if: false
       - if: needs.version.outputs.server != ''
         shell: bash
-        run: echo "VITE_TOKULY_URL=${{ needs.version.outputs.server }}" >> "$GITHUB_ENV"
+        env:
+          SERVER: ${{ needs.version.outputs.server }}
+        run: echo "VITE_TOKULY_URL=$SERVER" >> "$GITHUB_ENV"
       # The tag's version, merged over tauri.conf.json.
       - shell: bash
-        run: echo '{"version":"${{ needs.version.outputs.version }}"}' > apps/studio/release.conf.json
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: jq -n --arg version "$VERSION" '{$version}' > apps/studio/release.conf.json
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         with:
           projectPath: apps/studio
@@ -233,6 +244,8 @@ jobs:
     needs: [version, images, android, studio]
     # Skipped with the images already; said here too, so a dry run can never publish.
     if: needs.version.outputs.dry-run == 'false'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
