@@ -9,14 +9,28 @@
 THRESHOLD_GB=${DISKGUARD_THRESHOLD_GB:-25}
 TARGETS="${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/target"
 free_gb() { df --output=avail -BG /home | tail -1 | tr -dc 0-9; }
+# Build directories a running cargo or rustc writes to: an old output there may still be
+# linked into the build in progress, so they are left alone (two builds broke mid-way, 11/29).
+idle_targets() {
+  local busy
+  busy=$(pgrep -a -f -- "$TARGETS/" | grep -oE "$TARGETS/[^/ ]+" | sort -u)
+  for d in "$TARGETS"/*/; do
+    d=${d%/}
+    grep -qxF "$d" <<<"$busy" || echo "$d"
+  done
+}
 while sleep 60; do
   before=$(free_gb)
   [ "$before" -ge "$THRESHOLD_GB" ] && continue
+  mapfile -t idle < <(idle_targets)
+  [ "${#idle[@]}" -eq 0 ] && continue
   for age in 120 45 15 5; do
-    find "$TARGETS"/*/debug/build -mindepth 2 -maxdepth 2 -type d -mmin +"$age" -exec rm -rf {} + 2>/dev/null
-    find "$TARGETS"/*/debug/incremental -mindepth 1 -maxdepth 1 -mmin +"$age" -exec rm -rf {} + 2>/dev/null
+    for t in "${idle[@]}"; do
+    find "$t"/debug/build -mindepth 2 -maxdepth 2 -type d -mmin +"$age" -exec rm -rf {} + 2>/dev/null
+    find "$t"/debug/incremental -mindepth 1 -maxdepth 1 -mmin +"$age" -exec rm -rf {} + 2>/dev/null
     # The old layout, for build directories made before 1.100.
-    find "$TARGETS"/*/debug/deps -maxdepth 1 -type f -perm -u+x ! -name '*.so' ! -name '*.rlib' -size +20M -mmin +"$age" -delete 2>/dev/null
+    find "$t"/debug/deps -maxdepth 1 -type f -perm -u+x ! -name '*.so' ! -name '*.rlib' -size +20M -mmin +"$age" -delete 2>/dev/null
+    done
     now=$(free_gb)
     echo "$(date '+%F %T') ${before} GB free < ${THRESHOLD_GB} GB: removed build outputs untouched for ${age} min, now ${now} GB"
     [ "$now" -ge "$THRESHOLD_GB" ] && break
