@@ -125,9 +125,10 @@ the public internet, checked on the URL, at connection time on what the
 name resolves to, and on the peer that answered. A remote actor's inboxes
 must be on its own host. Answers are read up to 256 KiB. Of a remote actor
 only the username (ASCII letters, digits, `_ . -`, at most 64), a display
-name (control, direction and invisible characters dropped, a shown
-character made of at most 4 characters — 10 for an emoji — in any script,
-empty when nothing is left to see, at most 100), its inboxes, profile URL
+name (control, format, private-use and unassigned characters dropped,
+marks of any script at most two in a row, a shown character made of at most
+4 characters — 10 for an emoji — empty when nothing is left to see, at most
+100; Unicode properties from `unicode-properties`), its inboxes, profile URL
 and key are kept; actors that follow nobody here and nobody here follows
 go after a week.
 `TOKULY_FEDERATION_ALLOW_LOOPBACK` (development and tests only, refused in

@@ -18,6 +18,7 @@ use std::{net::IpAddr, time::Duration};
 use axum::http::Method;
 use serde_json::Value;
 use tokuly_core::{egress, prelude::*, proxies};
+use unicode_properties::{GeneralCategory, UnicodeEmoji, UnicodeGeneralCategory};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{Federation, documents, html, keys, signatures};
@@ -150,34 +151,31 @@ pub fn clean_username(value: &Value) -> Option<String> {
 }
 
 /// Characters that change how the text around them reads without showing
-/// themselves: direction overrides and isolates, zero-width characters (the
-/// joiner emoji are made of stays),
-/// invisible fillers, tags, private use. Never kept from another server.
+/// themselves: format characters (direction overrides and isolates,
+/// zero-width spaces, tags; the joiner emoji are made of stays), private
+/// use and unassigned code points. Never kept from another server.
 fn is_invisible(c: char) -> bool {
-    matches!(c,
-        '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{115F}' | '\u{1160}' | '\u{17B4}' | '\u{17B5}' | '\u{180E}'
-        | '\u{200B}' | '\u{200C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' | '\u{3164}'
-        | '\u{FEFF}' | '\u{FFA0}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E000}'..='\u{F8FF}'
-        | '\u{E0000}'..='\u{E007F}' | '\u{F0000}'..='\u{10FFFF}')
+    matches!(c.general_category(), GeneralCategory::Format | GeneralCategory::PrivateUse | GeneralCategory::Unassigned)
+        && c != '\u{200D}'
+        // Shown as nothing though their category says otherwise
+        // (Default_Ignorable_Code_Point, which no category gives): the Hangul
+        // fillers are letters, the combining grapheme joiner and the Khmer
+        // inherent vowels are marks.
+        || matches!(c, '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}' | '\u{034F}' | '\u{17B4}' | '\u{17B5}')
 }
 
-/// Combining marks, of which a run longer than [`MAX_MARKS`] stacks into
+/// Marks that sit on the character before them (General_Category Mn and Me,
+/// in every script), of which a run longer than [`MAX_MARKS`] stacks into
 /// text that covers its neighbours.
 fn is_combining(c: char) -> bool {
-    matches!(c, '\u{0300}'..='\u{036F}' | '\u{1AB0}'..='\u{1AFF}' | '\u{1DC0}'..='\u{1DFF}' | '\u{20D0}'..='\u{20FF}' | '\u{FE20}'..='\u{FE2F}')
+    matches!(c.general_category(), GeneralCategory::NonspacingMark | GeneralCategory::EnclosingMark)
 }
 const MAX_MARKS: usize = 2;
 
-/// Characters an emoji is made of besides its pictures: the joiner,
-/// variation selectors, skin tones.
-fn is_emoji_glue(c: char) -> bool {
-    matches!(c, '\u{200D}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}' | '\u{1F3FB}'..='\u{1F3FF}')
-}
-
-/// Pictographs, of which emoji sequences are made.
-fn is_pictograph(c: char) -> bool {
-    // Arrows to symbols (with ☀ to ➿), and the emoji planes (with flags).
-    matches!(c, '\u{2190}'..='\u{2BFF}' | '\u{1F000}'..='\u{1FAFF}') || is_emoji_glue(c)
+/// What emoji sequences are made of: emoji and their components (the
+/// joiner, variation selectors, skin tones, keycaps, flags).
+fn is_emoji_part(c: char) -> bool {
+    c.is_emoji_char_or_emoji_component()
 }
 
 /// The most characters one shown character (a grapheme) may be made of:
@@ -188,7 +186,7 @@ const MAX_GRAPHEME_CHARS: usize = 4;
 
 /// The grapheme, cut to what one shown character may be made of.
 fn capped(grapheme: &str) -> &str {
-    let max = if grapheme.chars().all(is_pictograph) { MAX_EMOJI_CHARS } else { MAX_GRAPHEME_CHARS };
+    let max = if grapheme.chars().all(is_emoji_part) { MAX_EMOJI_CHARS } else { MAX_GRAPHEME_CHARS };
     match grapheme.char_indices().nth(max) {
         Some((end, _)) => &grapheme[..end],
         None => grapheme,
@@ -228,7 +226,7 @@ pub fn clean_display_name(value: &Value) -> String {
     }
     let out: String =
         out.graphemes(true).map(capped).collect::<String>().chars().take(MAX_DISPLAY_NAME_CHARS).collect();
-    let visible = out.chars().any(|c| !c.is_whitespace() && !is_emoji_glue(c) && !is_combining(c));
+    let visible = out.chars().any(|c| !c.is_whitespace() && c != '\u{200D}' && !is_combining(c));
     if visible { out } else { String::new() }
 }
 
@@ -538,13 +536,24 @@ mod tests {
         assert_eq!(clean_display_name(&json!("❤\u{FE0F}👩\u{200D}💻")), "❤\u{FE0F}👩\u{200D}💻");
         let family = "👨\u{200D}👩\u{200D}👧\u{200D}👦";
         assert_eq!(clean_display_name(&json!(family)), family);
-        // Marks stack in no script: Thai, Arabic, Devanagari are cut to a few per character.
+        // Marks stack in no script: Thai and Arabic marks are marks too, at most two in a row.
         let thai = format!("ก{}", "\u{0E34}\u{0E48}".repeat(20));
-        assert_eq!(clean_display_name(&json!(thai)).chars().count(), MAX_GRAPHEME_CHARS);
+        assert_eq!(clean_display_name(&json!(thai)).chars().count(), 1 + MAX_MARKS);
         assert_eq!(clean_display_name(&json!("กี่ไก่")), "กี่ไก่");
         let arabic = format!("ب{}", "\u{064B}".repeat(30));
-        assert_eq!(clean_display_name(&json!(arabic)).chars().count(), MAX_GRAPHEME_CHARS);
+        assert_eq!(clean_display_name(&json!(arabic)).chars().count(), 1 + MAX_MARKS);
         assert_eq!(clean_display_name(&json!("नमस्ते")), "नमस्ते");
+        // Every category, not a list of blocks: format characters anywhere
+        // (function application, Mongolian vowel separator, Arabic letter
+        // mark), unassigned code points, marks of other blocks (Cyrillic
+        // titlo, an enclosing circle).
+        assert_eq!(clean_display_name(&json!("a\u{2061}b\u{180E}c\u{061C}d\u{0378}e")), "abcde");
+        // Marks by their category that show nothing at all.
+        assert_eq!(clean_display_name(&json!("a\u{034F}b\u{17B4}c\u{17B5}")), "abc");
+        assert_eq!(clean_display_name(&json!(format!("x{}", "\u{0483}".repeat(9)))), "x\u{0483}\u{0483}");
+        assert_eq!(clean_display_name(&json!(format!("o{}", "\u{20DD}".repeat(9)))), "o\u{20DD}\u{20DD}");
+        // Keycaps and flags are emoji too.
+        assert_eq!(clean_display_name(&json!("1\u{FE0F}\u{20E3}🇯🇵")), "1\u{FE0F}\u{20E3}🇯🇵");
         // Nothing to see is nothing.
         assert_eq!(clean_display_name(&json!("\u{200D}\u{200D}\u{FE0F}")), "");
         assert_eq!(clean_display_name(&json!("\u{0301}\u{0301}")), "");
