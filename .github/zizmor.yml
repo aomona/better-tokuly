@@ -4,5 +4,3 @@
 rules:
   superfluous-actions:
     disable: true
-  cache-poisoning:
-    disable: true
