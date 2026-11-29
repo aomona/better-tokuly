@@ -18,8 +18,11 @@ interface LiveStore {
   calls: Record<string, chat.Call>;
   /** Who has the app open, as far as presence events told us. */
   online: Record<string, boolean>;
-  /** The conversation on screen whose new messages are being read as they arrive. */
-  readingId: string | null;
+  /**
+   * The conversations on screen whose new messages are being read as they
+   * arrive, once per screen showing one (two deck columns may show the same).
+   */
+  readingIds: string[];
   /** When each piece of per-conversation state was true, so an answer that was under way cannot undo a newer event. */
   asOf: Record<string, number>;
   /** Calls known to be over: nothing may bring one back. */
@@ -32,7 +35,10 @@ interface LiveStore {
   setOpenPov(conversationId: string, request: chat.PovRequest | undefined, asOf?: number): void;
   setCall(call: chat.Call): void;
   setOnline(userId: string, online: boolean): void;
-  setReading(conversationId: string | null): void;
+  /** A screen starts reading a conversation as its messages arrive. */
+  startReading(conversationId: string): void;
+  /** That screen stops (another may still read the same conversation). */
+  stopReading(conversationId: string): void;
   reset(): void;
 }
 
@@ -43,7 +49,7 @@ const EMPTY = {
   openPov: {},
   calls: {},
   online: {},
-  readingId: null,
+  readingIds: [],
   asOf: {},
   endedCalls: {},
 };
@@ -114,7 +120,13 @@ export const useLive = create<LiveStore>((set) => ({
     set((state) =>
       state.online[userId] === online ? state : { online: { ...state.online, [userId]: online } },
     ),
-  setReading: (readingId) => set({ readingId }),
+  startReading: (conversationId) =>
+    set((state) => ({ readingIds: [...state.readingIds, conversationId] })),
+  stopReading: (conversationId) =>
+    set((state) => {
+      const index = state.readingIds.indexOf(conversationId);
+      return index < 0 ? state : { readingIds: state.readingIds.toSpliced(index, 1) };
+    }),
   reset: () => set(EMPTY),
 }));
 

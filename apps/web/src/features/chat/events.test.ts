@@ -83,7 +83,7 @@ const created = (item: chat.Message): chat.ChatEvent["event"] => ({
   case: "messageCreated",
   value: create(chat.MessageCreatedSchema, { message: item }),
 });
-const context = { myId: ME, readingId: null };
+const context = { myId: ME, readingIds: [] };
 const unreadOf = (queryClient: QueryClient) => queryClient.getQueryData<Unread>(chatKeys.unread);
 const timelineOf = (queryClient: QueryClient) =>
   queryClient
@@ -135,7 +135,7 @@ describe("chat events", () => {
 
   it("counts nothing as unread in the conversation that is being read", () => {
     const queryClient = client([conversation("c1")]);
-    applyChatEvent(queryClient, created(message(3, "aoi")), { myId: ME, readingId: "c1" });
+    applyChatEvent(queryClient, created(message(3, "aoi")), { myId: ME, readingIds: ["c1"] });
     expect(timelineOf(queryClient)).toEqual([1, 2, 3]);
     expect(readConversation(queryClient, "c1")?.viewer?.unreadCount).toBe(0);
     expect(unreadOf(queryClient)?.badge).toBe(0);

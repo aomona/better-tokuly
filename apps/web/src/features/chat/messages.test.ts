@@ -41,7 +41,7 @@ const updated = (item: chat.Message, reason: chat.MessageUpdateReason) =>
     case: "messageUpdated",
     value: create(chat.MessageUpdatedSchema, { message: item, reason }),
   }) as const;
-const context = { myId: "me", readingId: "c1" };
+const context = { myId: "me", readingIds: ["c1"] };
 const texts = (queryClient: QueryClient) =>
   readTimeline(queryClient, "c1")?.messages.map((item) => (item.deleted ? "×" : item.text));
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));

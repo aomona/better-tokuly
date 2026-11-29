@@ -57,7 +57,7 @@ const removed = (conversationId: string): chat.ChatEvent["event"] => ({
     reason: chat.ConversationRemovalReason.LEFT,
   }),
 });
-const context = { myId: "me", readingId: null };
+const context = { myId: "me", readingIds: [] };
 
 let queryClient: QueryClient;
 afterEach(() => {

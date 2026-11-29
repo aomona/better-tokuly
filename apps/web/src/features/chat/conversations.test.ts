@@ -36,7 +36,7 @@ const removed = (conversationId: string): chat.ChatEvent["event"] => ({
     reason: chat.ConversationRemovalReason.REMOVED,
   }),
 });
-const context = { myId: "me", readingId: null };
+const context = { myId: "me", readingIds: [] };
 const inbox = (queryClient: QueryClient) =>
   queryClient
     .getQueryData<ListData>(chatKeys.list("inbox"))

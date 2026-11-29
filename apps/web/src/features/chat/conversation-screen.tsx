@@ -250,10 +250,8 @@ function OpenConversation({
   const reading = visible && atEnd && !hasNewer && loaded !== undefined;
   useEffect(() => {
     if (!reading) return;
-    useLive.getState().setReading(conversationId);
-    return () => {
-      if (useLive.getState().readingId === conversationId) useLive.getState().setReading(null);
-    };
+    useLive.getState().startReading(conversationId);
+    return () => useLive.getState().stopReading(conversationId);
   }, [reading, conversationId]);
 
   // ── New messages while scrolled away ──

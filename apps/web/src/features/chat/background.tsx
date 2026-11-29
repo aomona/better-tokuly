@@ -50,7 +50,7 @@ export default function ChatBackground() {
         case "chat":
           applyChatEvent(queryClient, frame.body.value.event, {
             myId: userId,
-            readingId: useLive.getState().readingId,
+            readingIds: useLive.getState().readingIds,
           });
           break;
         case "presence":

@@ -53,7 +53,8 @@ export function useChatSync(): void {
         applyChatEvent(
           queryClient,
           event,
-          { myId, readingId: useLive.getState().readingId },
+          // One screen at a time on a phone: at most one conversation is being read.
+          { myId, readingIds: [useLive.getState().readingId].filter((id) => id !== null) },
           chatSync,
         );
       }

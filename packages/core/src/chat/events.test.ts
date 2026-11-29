@@ -101,7 +101,7 @@ const created = (item: chat.Message): chat.ChatEvent["event"] => ({
   case: "messageCreated",
   value: create(chat.MessageCreatedSchema, { message: item }),
 });
-const context = { myId: ME, readingId: null };
+const context = { myId: ME, readingIds: [] };
 const unreadOf = (queryClient: QueryClient) => queryClient.getQueryData<Unread>(chatKeys.unread);
 const timelineOf = (queryClient: QueryClient) =>
   queryClient
@@ -155,9 +155,19 @@ describe("chat events", () => {
 
   it("counts nothing as unread in the conversation that is being read", () => {
     const queryClient = client([conversation("c1")]);
-    applyChatEvent(queryClient, created(message(3, "aoi")), { myId: ME, readingId: "c1" }, sync);
+    applyChatEvent(queryClient, created(message(3, "aoi")), { myId: ME, readingIds: ["c1"] }, sync);
     expect(timelineOf(queryClient)).toEqual([1, 2, 3]);
     expect(readConversation(queryClient, "c1")?.viewer?.unreadCount).toBe(0);
+    expect(unreadOf(queryClient)?.badge).toBe(0);
+  });
+
+  it("counts nothing as unread in any of the conversations being read side by side", () => {
+    const queryClient = client([conversation("c1"), conversation("c2")]);
+    const both = { myId: ME, readingIds: ["c1", "c2"] };
+    applyChatEvent(queryClient, created(message(3, "aoi", { conversationId: "c2" })), both, sync);
+    applyChatEvent(queryClient, created(message(3, "aoi")), both, sync);
+    expect(readConversation(queryClient, "c1")?.viewer?.unreadCount).toBe(0);
+    expect(readConversation(queryClient, "c2")?.viewer?.unreadCount).toBe(0);
     expect(unreadOf(queryClient)?.badge).toBe(0);
   });
 

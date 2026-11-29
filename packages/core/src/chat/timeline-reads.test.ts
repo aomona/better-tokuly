@@ -55,7 +55,7 @@ const sync = (pager: MessagePager): ChatSync => ({
   pager,
   fetchConversation: () => Promise.resolve(),
 });
-const context = { myId: "me", readingId: "c1" };
+const context = { myId: "me", readingIds: ["c1"] };
 const updated = (item: chat.Message, reason: chat.MessageUpdateReason) =>
   ({
     case: "messageUpdated",

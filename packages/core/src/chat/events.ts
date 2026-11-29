@@ -24,8 +24,11 @@ import type { UnreadTotals } from "./totals";
 /** Who is looking, and at what. */
 export interface EventContext {
   myId: string;
-  /** The conversation on screen and being read right now: its new messages do not count as unread. */
-  readingId: string | null;
+  /**
+   * The conversations on screen and being read right now (the deck can show
+   * several): their new messages do not count as unread.
+   */
+  readingIds: readonly string[];
 }
 
 /** The app's pieces the cache edits need. */
@@ -61,7 +64,7 @@ function onCreated(
     !mine &&
     countsAsUnread(message) &&
     message.seq > before.lastSeq &&
-    context.readingId !== message.conversationId;
+    !context.readingIds.includes(message.conversationId);
   // A hidden conversation comes back with its next message; where it lands is the server's call.
   const counted = unseen && viewer !== undefined && !viewer.hidden;
   const stored = storeCreated(

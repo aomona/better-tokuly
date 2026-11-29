@@ -6,6 +6,22 @@ test.describe.configure({ timeout: 120_000 });
 const expect = baseExpect.configure({ timeout: 20_000 });
 
 const NOTES = "tokuly.notes.v1.NoteService";
+const CONVERSATIONS = "tokuly.chat.v1.ConversationService";
+
+/** `as` writes `text` in a conversation. */
+async function say(
+  request: APIRequestContext,
+  as: Account,
+  conversationId: string,
+  text: string,
+): Promise<void> {
+  await rpc(
+    request,
+    "tokuly.chat.v1.MessageService/SendMessage",
+    { conversationId, clientId: crypto.randomUUID(), text },
+    as,
+  );
+}
 
 /** The columns of the deck, by their names, left to right. */
 const columnNames = (page: Page) =>
@@ -189,6 +205,76 @@ test.describe("on a wide screen", () => {
     await expect(back).toHaveCount(0);
     await expect(mentions.getByText("列のなかで開くよ")).toBeVisible();
     await expect(page).toHaveURL(/\/deck$/);
+  });
+
+  test("two conversations side by side are both being read: what arrives in either is not unread", async ({
+    page,
+    request,
+    me,
+  }) => {
+    // Two friends, a conversation with each, and a deck of the two side by side.
+    const conversations: string[] = [];
+    const friends: Account[] = [];
+    for (const name of ["aoi", "ren"]) {
+      const friend = await createAccount(request, name);
+      await befriend(request, me, friend);
+      const { conversation } = await rpc<{ conversation: { id: string } }>(
+        request,
+        `${CONVERSATIONS}/OpenDirect`,
+        { userId: friend.userId },
+        me,
+      );
+      await say(request, friend, conversation.id, `${name}だよ`);
+      friends.push(friend);
+      conversations.push(conversation.id);
+    }
+    const layout = {
+      enabled: true,
+      columns: conversations.map((conversationId, index) => ({
+        id: `chat-${index}`,
+        kind: "chat-conversation",
+        params: { conversationId },
+        title: "",
+        width: 360,
+      })),
+    };
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+      `tokuly.deck.${me.userId}`,
+      JSON.stringify(layout),
+    ] as const);
+    await page.goto("/deck");
+    const columns = page.locator("[data-deck-column]");
+    await expect(columns.nth(0).getByText("aoiだよ")).toBeVisible();
+    await expect(columns.nth(1).getByText("renだよ")).toBeVisible();
+
+    // The columns read what was there.
+    await expect
+      .poll(async () => {
+        const counts = await rpc<{ unread?: { badge?: number } }>(
+          request,
+          `${CONVERSATIONS}/GetUnreadCounts`,
+          {},
+          me,
+        );
+        return counts.unread?.badge ?? 0;
+      })
+      .toBe(0);
+    const badge = page.locator('nav[aria-label="main"] a[href="/chat"]').first();
+    await expect(badge).not.toContainText(/\d/);
+    // What the app counts by itself as messages arrive: the server's totals stay out of it (asked
+    // a moment before a column has marked its message read, they would count it).
+    for (const call of ["MarkRead", "GetUnreadCounts"]) {
+      await page.route(`**/api/${CONVERSATIONS}/${call}`, () => new Promise<void>(() => {}));
+    }
+
+    // A message in each column: each column reads its own as it comes.
+    await say(request, friends[1] as Account, conversations[1] as string, "右の列にとどいた？");
+    await expect(columns.nth(1).getByText("右の列にとどいた？")).toBeVisible();
+    await say(request, friends[0] as Account, conversations[0] as string, "左の列にも！");
+    await expect(columns.nth(0).getByText("左の列にも！")).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(badge).not.toContainText(/\d/);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });
 
