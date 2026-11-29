@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { common, spaces } from "@tokuly/api";
-import { isModerator, nameOf, onStage, patchSpace, rememberSpace } from "@tokuly/core/spaces";
+import { answerSpace, isModerator, nameOf, onStage, patchSpace } from "@tokuly/core/spaces";
 import {
   Ban,
   ChevronDown,
@@ -116,9 +116,8 @@ export function LiveRoom({ space }: { space: spaces.Space }) {
     setLeaving(true);
     try {
       expectEnd(spaceId);
-      const response = await spaceClient().endSpace({ spaceId });
+      await answerSpace(queryClient, spaceId, spaceClient().endSpace({ spaceId }));
       await leaveVenue(queryClient);
-      rememberSpace(queryClient, response.space);
       toast.success(t("toast.ended"));
     } catch {
       toast.error(t("toast.endFailed"));

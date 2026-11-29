@@ -549,6 +549,40 @@ test("a plan the person is taken out of while it loads does not come back", asyn
   await expect(page.getByRole("heading", { name: "映画いこ" })).toHaveCount(0);
 });
 
+test("an answer to a plan the person was taken out of meanwhile does not bring it back", async ({
+  page,
+  request,
+  me,
+}) => {
+  const host = await createAccount(request, "Sora");
+  await befriend(request, host, me);
+  const { plan } = await rpc<{ plan: { id: string } }>(
+    request,
+    `${PLAN}/CreatePlan`,
+    { title: "カラオケいこ", inviteeIds: [me.userId] },
+    host,
+  );
+  const connected = await pushes(page);
+  const aboutThePlan = await pushes(page, plan.id);
+  const answer = await holdAnswers(page, `${PLAN}/RespondToPlan`);
+  await page.goto(`/plans/${plan.id}`);
+  await expect(page.getByRole("heading", { name: "カラオケいこ", level: 1 })).toBeVisible();
+  await expect.poll(connected).toBeGreaterThan(0);
+
+  // The answer is made while the person is still in the plan; they are taken out before it lands.
+  await page.getByRole("radio", { name: /行く！/ }).click();
+  await expect.poll(answer.answered).toBe(true);
+  const before = aboutThePlan();
+  await rpc(request, `${PLAN}/RemovePlanParticipant`, { planId: plan.id, userId: me.userId }, host);
+  await expect.poll(aboutThePlan).toBeGreaterThan(before);
+  await expect(page.getByText("この予定は見つかりませんでした")).toBeVisible();
+
+  await answer.release();
+  await page.waitForTimeout(1000);
+  await expect(page.getByText("この予定は見つかりませんでした")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "カラオケいこ", level: 1 })).toHaveCount(0);
+});
+
 test("a poll deleted while its link loads does not come back", async ({ page, request, me }) => {
   const host = await createAccount(request, "Mio");
   await befriend(request, host, me);

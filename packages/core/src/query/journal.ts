@@ -154,3 +154,30 @@ export async function pushAfter<T>(
   journalOf(queryClient).record(hashKey(key), change);
   write(queryClient, key, change, "read");
 }
+
+/**
+ * `pushAfter` for the answer to one request that changes several queries (a
+ * room on its page and in every list that shows it). Pass `request` as it is
+ * sent, in the same moment: what is pushed to any of `keys` while it is on its
+ * way is applied after the answer's change there. `change` says what the
+ * answer does to each key (or nothing). Resolves to the answer; a failed
+ * request changes nothing and is thrown on.
+ */
+export async function pushAnswer<A>(
+  queryClient: QueryClient,
+  keys: readonly QueryKey[],
+  request: Promise<A>,
+  // Each key holds data of its own type; a change is written for the key it is given.
+  change: (answer: A, key: QueryKey) => ((current: never) => unknown) | undefined,
+): Promise<A> {
+  await Promise.all(
+    keys.map((key) =>
+      pushAfter<unknown>(
+        queryClient,
+        key,
+        async () => change(await request, key) as Update<unknown> | undefined,
+      ),
+    ),
+  );
+  return request;
+}

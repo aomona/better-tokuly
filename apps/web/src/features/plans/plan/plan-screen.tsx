@@ -38,7 +38,7 @@ import { CommentThread } from "#/features/comments";
 import { ReportDialog } from "#/features/engagement";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
-import { nameOf, planClient, rememberPlan, usePlan } from "../api";
+import { answerPlan, nameOf, planClient, usePlan } from "../api";
 import { formatDay, planTimeZone, ymd } from "../dates";
 import { buildIcs, downloadIcs } from "../ics";
 import { Checklist } from "./checklist";
@@ -110,18 +110,25 @@ function LoadedPlan({ plan }: { plan: plans.Plan }) {
 
   const update = useMutation({
     mutationFn: (edit: { before: PlanFormValue; value: PlanFormValue }) =>
-      planClient().updatePlan(toUpdateRequest(plan.id, edit.before, edit.value, planTimeZone())),
-    onSuccess: (response) => {
-      rememberPlan(queryClient, response.plan);
+      answerPlan(
+        queryClient,
+        plan.id,
+        planClient().updatePlan(toUpdateRequest(plan.id, edit.before, edit.value, planTimeZone())),
+      ),
+    onSuccess: () => {
       setEditing(undefined);
       toast.success(t("plan.saved"));
     },
     onError,
   });
   const cancel = useMutation({
-    mutationFn: () => planClient().cancelPlan({ planId: plan.id, reason: reason.trim() }),
-    onSuccess: (response) => {
-      rememberPlan(queryClient, response.plan);
+    mutationFn: () =>
+      answerPlan(
+        queryClient,
+        plan.id,
+        planClient().cancelPlan({ planId: plan.id, reason: reason.trim() }),
+      ),
+    onSuccess: () => {
       setCancelling(false);
       toast(t("plan.cancelledToast"));
     },

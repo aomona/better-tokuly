@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/query-core";
 import { plans } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
 import { journal } from "../query";
-import { applyPlansEvent } from "./cache";
+import { answerPlan, applyPlansEvent } from "./cache";
 import { planKeys } from "./keys";
 import { type PlanPage, planQueries } from "./queries";
 
@@ -104,5 +104,36 @@ describe("plans pushed during a read", () => {
     api.answer(0, other);
     await loading;
     expect(queryClient.getQueryData(planKeys.poll("other"))).toEqual(other);
+  });
+});
+
+describe("the answers to the caller's own changes", () => {
+  const plan = (title: string) => create(plans.PlanSchema, { id: "p1", title });
+  const removed: plans.PlansEvent["event"] = {
+    case: "planChanged",
+    value: create(plans.PlanChangedSchema, { planId: "p1", change: plans.PlanChange.REMOVED }),
+  };
+
+  it("does not bring back a plan removed while the change was on its way", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(planKeys.plan("p1"), plan("before"));
+    let answer: (response: { plan?: plans.Plan }) => void = () => {};
+    const saving = answerPlan(
+      queryClient,
+      "p1",
+      new Promise<{ plan?: plans.Plan }>((resolve) => (answer = resolve)),
+    );
+    // The caller is taken out of the plan before the answer, made earlier, arrives.
+    applyPlansEvent(queryClient, removed);
+    answer({ plan: plan("edited") });
+    await saving;
+    expect(queryClient.getQueryData(planKeys.plan("p1"))).toBeNull();
+  });
+
+  it("stores the answer when nothing was pushed meanwhile", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(planKeys.plan("p1"), plan("before"));
+    await answerPlan(queryClient, "p1", Promise.resolve({ plan: plan("edited") }));
+    expect(queryClient.getQueryData<plans.Plan>(planKeys.plan("p1"))?.title).toBe("edited");
   });
 });

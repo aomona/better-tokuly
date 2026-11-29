@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { spaces } from "@tokuly/api";
 import {
+  answerSpace,
   isModerator,
   nameOf,
   onStage,
   patchSpace,
-  rememberSpace,
   sortStage,
 } from "@tokuly/core/spaces";
 import { router, Stack } from "expo-router";
@@ -151,9 +151,8 @@ function LiveRoom({ space }: { space: spaces.Space }) {
   const end = async () => {
     expectEnd(spaceId);
     await run(async () => {
-      const response = await spaceClient().endSpace({ spaceId });
+      await answerSpace(queryClient, spaceId, spaceClient().endSpace({ spaceId }));
       await leaveVenue(queryClient);
-      rememberSpace(queryClient, response.space);
     }, t("toast.ended"));
   };
   const askLeave = () => {

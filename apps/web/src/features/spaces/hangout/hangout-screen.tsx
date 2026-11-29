@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { common, spaces } from "@tokuly/api";
-import { forgetHangout, insideOf, nameOf, rememberHangout, spacesKeys } from "@tokuly/core/spaces";
+import { answerHangout, forgetHangout, insideOf, nameOf, spacesKeys } from "@tokuly/core/spaces";
 import {
   Bell,
   BellOff,
@@ -128,9 +128,8 @@ function Loaded({ hangout }: { hangout: spaces.Hangout }) {
   /** A change that answers with the hangout as it is afterwards. */
   const change = useMutation({
     mutationFn: (run: { call(): Promise<{ hangout?: spaces.Hangout }>; done?: string }) =>
-      run.call(),
-    onSuccess: (response, run) => {
-      rememberHangout(queryClient, response.hangout);
+      answerHangout(queryClient, hangout.id, run.call()),
+    onSuccess: (_response, run) => {
       setSheet(null);
       setConfirm(null);
       if (run.done) toast.success(run.done);

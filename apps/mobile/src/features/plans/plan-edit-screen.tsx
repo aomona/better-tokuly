@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { plans } from "@tokuly/api";
 import {
+  answerPlan,
   formFromPlan,
   formProblem,
   type PlanFormValue,
-  rememberPlan,
   toUpdateRequest,
 } from "@tokuly/core/plans";
 import { router } from "expo-router";
@@ -38,10 +38,15 @@ function EditForm({ plan }: { plan: plans.Plan }) {
 
   const save = useMutation({
     mutationFn: () =>
-      asViewer((service) => service.updatePlan(toUpdateRequest(plan.id, before, value, zone))),
+      asViewer((service) =>
+        answerPlan(
+          queryClient,
+          plan.id,
+          service.updatePlan(toUpdateRequest(plan.id, before, value, zone)),
+        ),
+      ),
     onSuccess: (response) => {
       if (!response) return;
-      rememberPlan(queryClient, response.plan);
       router.back();
     },
     onError: showPlanError,

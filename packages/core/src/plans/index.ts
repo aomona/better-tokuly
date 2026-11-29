@@ -6,6 +6,9 @@
  * hooks and the screens stay in each app.
  */
 export {
+  answerFreeStatus,
+  answerPlan,
+  answerPoll,
   applyPlansEvent,
   type FreeBoardPage,
   forgetPlan,
@@ -13,7 +16,6 @@ export {
   patchFreeStatuses,
   rememberPlan,
   rememberPoll,
-  setMyFreeStatus,
   showMyRsvp,
 } from "./cache";
 export {

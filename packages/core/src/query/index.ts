@@ -47,6 +47,6 @@ export function nextCursor(last: { page?: { nextCursor: string } }): string | un
   return last.page?.nextCursor || undefined;
 }
 
-export { journal, pushAfter, pushTo, pushToAll, type Update } from "./journal";
+export { journal, pushAfter, pushAnswer, pushTo, pushToAll, type Update } from "./journal";
 export { changePages, without, withoutUser } from "./lists";
 export { forgetQueries, reread, rereadOnWelcome, type WelcomingConnection } from "./reread";

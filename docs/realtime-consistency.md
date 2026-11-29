@@ -50,6 +50,7 @@ The helpers, in `@tokuly/core/query`:
 | `pushTo(queryClient, key, update)` | every push, removals included; `update` may return `null` (gone) |
 | `pushToAll(queryClient, prefix, update)` | the same for one list held under several keys (filters, sources) |
 | `pushAfter(queryClient, key, read)` | a read that is not the query's own and writes it: `read` returns the change |
+| `pushAnswer(queryClient, keys, request, change)` | the same for one answer that changes several queries; pass `request` as it is sent |
 | `withoutUser`, `without`, `changePages` | an update that takes someone's rows out of a list, or of every page |
 
 State a feature keeps for a screen lives in the query cache too (the live

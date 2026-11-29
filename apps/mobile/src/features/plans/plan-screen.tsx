@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { plans, toDate } from "@tokuly/api";
 import {
+  answerPlan,
   forgetPlan,
   formatDay,
   isHostLike,
   nameOf,
   planTimeText,
-  rememberPlan,
   todayYmd,
   untilText,
   ymd,
@@ -75,10 +75,10 @@ function LoadedPlan({ plan }: { plan: plans.Plan }) {
   ].filter(Boolean);
 
   const cancel = useMutation({
-    mutationFn: () => asViewer((service) => service.cancelPlan({ planId: plan.id, reason: "" })),
-    onSuccess: (response) => {
-      if (response) rememberPlan(queryClient, response.plan);
-    },
+    mutationFn: () =>
+      asViewer((service) =>
+        answerPlan(queryClient, plan.id, service.cancelPlan({ planId: plan.id, reason: "" })),
+      ),
     onError: showPlanError,
   });
   const leave = useMutation({

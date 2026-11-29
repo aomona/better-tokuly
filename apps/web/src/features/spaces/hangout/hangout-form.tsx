@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { common, spaces } from "@tokuly/api";
-import { rememberHangout, spacesKeys } from "@tokuly/core/spaces";
+import { answerHangout, rememberHangout, spacesKeys } from "@tokuly/core/spaces";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -57,7 +57,13 @@ function Fields({ hangout, onDone }: { hangout?: spaces.Hangout; onDone(): void 
     mutationFn: async () => {
       const fields = { name: name.trim(), emoji, membersCanInvite };
       if (hangout)
-        return (await hangoutClient().updateHangout({ hangoutId: hangout.id, ...fields })).hangout;
+        return (
+          await answerHangout(
+            queryClient,
+            hangout.id,
+            hangoutClient().updateHangout({ hangoutId: hangout.id, ...fields }),
+          )
+        ).hangout;
       return (
         await hangoutClient().createHangout({
           ...fields,
@@ -66,7 +72,8 @@ function Fields({ hangout, onDone }: { hangout?: spaces.Hangout; onDone(): void 
       ).hangout;
     },
     onSuccess: (saved) => {
-      rememberHangout(queryClient, saved);
+      // A hangout just made: nothing reads it yet (an edit's answer was stored as it came).
+      if (!hangout) rememberHangout(queryClient, saved);
       void queryClient.invalidateQueries({ queryKey: spacesKeys.hangouts });
       onDone();
       if (hangout) return void toast.success(t("toast.saved"));

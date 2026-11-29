@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { common } from "@tokuly/api";
 import { plans } from "@tokuly/api";
-import { canInvite, nameOf, rememberPlan, rsvpKey } from "@tokuly/core/plans";
+import { answerPlan, canInvite, nameOf, rsvpKey } from "@tokuly/core/plans";
 import { router } from "expo-router";
 import { UserPlus } from "lucide-react-native";
 import { useState } from "react";
@@ -32,11 +32,14 @@ export function Participants({ plan }: { plan: plans.Plan }) {
   const invite = useMutation({
     mutationFn: (people: common.UserSummary[]) =>
       asViewer((service) =>
-        service.inviteToPlan({ planId: plan.id, userIds: people.map((user) => user.id) }),
+        answerPlan(
+          queryClient,
+          plan.id,
+          service.inviteToPlan({ planId: plan.id, userIds: people.map((user) => user.id) }),
+        ),
       ),
     onSuccess: (response) => {
       if (!response) return;
-      rememberPlan(queryClient, response.plan);
       setPicking(false);
       Alert.alert(
         response.invitedCount > 0

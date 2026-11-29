@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { spaces } from "@tokuly/api";
-import { forgetHangout, insideOf, nameOf, rememberHangout, spacesKeys } from "@tokuly/core/spaces";
+import { answerHangout, forgetHangout, insideOf, nameOf, spacesKeys } from "@tokuly/core/spaces";
 import { BellOff, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -167,10 +167,14 @@ export function useRespondToInvite(hangoutId: string) {
   const { t } = useTranslation("spaces");
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (accept: boolean) => hangoutClient().respondToHangoutInvite({ hangoutId, accept }),
-    onSuccess: (response, accept) => {
+    mutationFn: (accept: boolean) =>
+      answerHangout(
+        queryClient,
+        hangoutId,
+        hangoutClient().respondToHangoutInvite({ hangoutId, accept }),
+      ),
+    onSuccess: (_response, accept) => {
       if (accept) {
-        rememberHangout(queryClient, response.hangout);
         toast.success(t("toast.hangoutJoined"));
       } else forgetHangout(queryClient, hangoutId);
       void queryClient.invalidateQueries({ queryKey: spacesKeys.hangouts });

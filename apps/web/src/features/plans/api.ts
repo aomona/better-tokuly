@@ -12,12 +12,14 @@ export const anniversaryClient = () => api().service(plans.AnniversaryService);
 export const calendarClient = () => api().service(plans.CalendarService);
 
 export {
+  answerFreeStatus,
+  answerPlan,
+  answerPoll,
   nameOf,
   patchFreeStatuses,
   planKeys as keys,
   rememberPlan,
   rememberPoll,
-  setMyFreeStatus,
 } from "@tokuly/core/plans";
 
 /** Who is free: the friends whose status the caller may see, and the caller's own. */

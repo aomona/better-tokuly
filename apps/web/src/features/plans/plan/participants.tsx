@@ -14,7 +14,7 @@ import { EmojiText } from "#/features/emoji";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
-import { nameOf, planClient, rememberPlan } from "../api";
+import { answerPlan, nameOf, planClient } from "../api";
 import { FriendPicker } from "../friend-picker";
 import { SectionTitle } from "../parts";
 
@@ -39,9 +39,9 @@ export function Participants({ plan }: { plan: plans.Plan }) {
   const onError = (error: unknown) => toast.error(errorMessage(error, { namespace: "plans" }));
 
   const invite = useMutation({
-    mutationFn: (userIds: string[]) => planClient().inviteToPlan({ planId: plan.id, userIds }),
+    mutationFn: (userIds: string[]) =>
+      answerPlan(queryClient, plan.id, planClient().inviteToPlan({ planId: plan.id, userIds })),
     onSuccess: (response) => {
-      rememberPlan(queryClient, response.plan);
       setInviting(false);
       // People who left by their own choice are skipped without a word.
       toast.success(
@@ -54,17 +54,20 @@ export function Participants({ plan }: { plan: plans.Plan }) {
   });
   const setRole = useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: plans.PlanRole }) =>
-      planClient().setPlanRole({ planId: plan.id, userId, role }),
-    onSuccess: (response) => {
-      rememberPlan(queryClient, response.plan);
+      answerPlan(queryClient, plan.id, planClient().setPlanRole({ planId: plan.id, userId, role })),
+    onSuccess: () => {
       setConfirming(undefined);
     },
     onError,
   });
   const remove = useMutation({
-    mutationFn: (userId: string) => planClient().removePlanParticipant({ planId: plan.id, userId }),
-    onSuccess: (response) => {
-      rememberPlan(queryClient, response.plan);
+    mutationFn: (userId: string) =>
+      answerPlan(
+        queryClient,
+        plan.id,
+        planClient().removePlanParticipant({ planId: plan.id, userId }),
+      ),
+    onSuccess: () => {
       setConfirming(undefined);
       toast(t("people.removed"));
     },

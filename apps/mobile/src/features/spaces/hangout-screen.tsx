@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { spaces } from "@tokuly/api";
-import { forgetHangout, nameOf, rememberHangout } from "@tokuly/core/spaces";
+import { answerHangout, forgetHangout, nameOf } from "@tokuly/core/spaces";
 import { router, Stack } from "expo-router";
 import { LogOut, Mic, MicOff, Settings } from "lucide-react-native";
 import { useState } from "react";
@@ -60,12 +60,12 @@ function Invitation({ hangout }: { hangout: spaces.Hangout }) {
   const respond = async (accept: boolean) => {
     setBusy(true);
     try {
-      const response = await hangoutClient().respondToHangoutInvite({
-        hangoutId: hangout.id,
-        accept,
-      });
+      await answerHangout(
+        queryClient,
+        hangout.id,
+        hangoutClient().respondToHangoutInvite({ hangoutId: hangout.id, accept }),
+      );
       if (accept) {
-        rememberHangout(queryClient, response.hangout);
         Alert.alert(t("toast.hangoutJoined"));
       } else {
         forgetHangout(queryClient, hangout.id);

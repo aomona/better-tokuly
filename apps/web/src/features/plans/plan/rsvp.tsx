@@ -9,7 +9,7 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
-import { keys, planClient, rememberPlan } from "../api";
+import { answerPlan, keys, planClient } from "../api";
 
 const CHOICES = [
   { rsvp: plans.Rsvp.GOING, key: "going", emoji: "🙌", tone: "bg-lime text-[#17122b]" },
@@ -33,7 +33,11 @@ export function RsvpCard({ plan }: { plan: plans.Plan }) {
 
   const respond = useMutation({
     mutationFn: (rsvp: plans.Rsvp) =>
-      planClient().respondToPlan({ planId: plan.id, rsvp, comment: text.trim() }),
+      answerPlan(
+        queryClient,
+        plan.id,
+        planClient().respondToPlan({ planId: plan.id, rsvp, comment: text.trim() }),
+      ),
     onMutate: async (rsvp) => {
       // A read that is on its way would put the old answer back over this one.
       await queryClient.cancelQueries({ queryKey: keys.plan(plan.id) });
@@ -45,7 +49,6 @@ export function RsvpCard({ plan }: { plan: plans.Plan }) {
       return { before };
     },
     onSuccess: (response, asked) => {
-      rememberPlan(queryClient, response.plan);
       void queryClient.invalidateQueries({ queryKey: keys.split(plan.id) });
       setComment(null);
       if (asked === plans.Rsvp.GOING && response.rsvp === plans.Rsvp.WAITLISTED)

@@ -1,13 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { errorReason, isNotFound, spaces } from "@tokuly/api";
 import {
+  answerHangout,
+  answerSpace,
   type Exit,
   type ExitReason,
   goneReason,
   markLeftHangout,
   markLeftSpace,
   onStage,
-  rememberHangout,
   rememberSpace,
   SILENCE,
   SPEAKING_LINGER_MS,
@@ -194,15 +195,21 @@ async function freshCredentials(
   venue: Pick<ActiveVenue, "kind" | "id">,
 ): Promise<spaces.AudioCredentials | undefined> {
   if (venue.kind === "space") {
-    const response = await spaceService(account).joinSpace({ spaceId: venue.id });
+    const response = await answerSpace(
+      queryClient,
+      venue.id,
+      spaceService(account).joinSpace({ spaceId: venue.id }),
+    );
     if (!isActive(account)) return undefined;
-    rememberSpace(queryClient, response.space);
     if (response.me) update({ role: response.me.role });
     return response.credentials;
   }
-  const response = await hangoutService(account).joinHangout({ hangoutId: venue.id });
+  const response = await answerHangout(
+    queryClient,
+    venue.id,
+    hangoutService(account).joinHangout({ hangoutId: venue.id }),
+  );
   if (!isActive(account)) return undefined;
-  rememberHangout(queryClient, response.hangout);
   return response.credentials;
 }
 
@@ -258,12 +265,18 @@ async function whyOutside(
 ): Promise<ExitReason | null> {
   try {
     if (venue.kind === "space") {
-      const { space } = await spaceService(account).getSpace({ spaceId: venue.id });
-      rememberSpace(queryClient, space);
+      const { space } = await answerSpace(
+        queryClient,
+        venue.id,
+        spaceService(account).getSpace({ spaceId: venue.id }),
+      );
       return whyOutsideSpace(space, cut);
     }
-    const { hangout } = await hangoutService(account).getHangout({ hangoutId: venue.id });
-    rememberHangout(queryClient, hangout);
+    const { hangout } = await answerHangout(
+      queryClient,
+      venue.id,
+      hangoutService(account).getHangout({ hangoutId: venue.id }),
+    );
     return whyOutsideHangout(hangout);
   } catch (error) {
     if (isNotFound(error)) return goneReason(venue.kind);
@@ -287,9 +300,12 @@ export async function enterSpace(
   );
   const service = spaceService(account);
   try {
-    const response = await service.joinSpace({ spaceId: space.id });
+    const response = await answerSpace(
+      queryClient,
+      space.id,
+      service.joinSpace({ spaceId: space.id }),
+    );
     if (mine !== generation || !isActive(account)) return false;
-    rememberSpace(queryClient, response.space);
     update({
       title: response.space?.title ?? space.title,
       role: response.me?.role ?? response.space?.viewer?.role ?? spaces.SpaceRole.LISTENER,
@@ -311,10 +327,13 @@ export async function enterSpace(
 /**
  * Puts the person on air as a host: `call` starts their upcoming room or
  * creates one on the spot, and the session connects with the credentials it
- * answers with. Resolves to the room, or `null` when it did not happen.
+ * answers with. Resolves to the room, or `null` when it did not happen. A room
+ * created on the spot is stored as it is (`isNew`: nothing reads it yet); a
+ * started one is the caller's answer to store (`answerSpace`).
  */
 async function goLive(
   queryClient: QueryClient,
+  isNew: boolean,
   call: (
     service: ReturnType<typeof spaceService>,
   ) => Promise<{ space?: spaces.Space; credentials?: spaces.AudioCredentials }>,
@@ -337,7 +356,7 @@ async function goLive(
     { kind: "space", id: space.id, title: space.title, emoji: "" },
     space.viewer?.role ?? spaces.SpaceRole.HOST,
   );
-  rememberSpace(queryClient, space);
+  if (isNew) rememberSpace(queryClient, space);
   try {
     await connect(response.credentials, mine);
   } catch {
@@ -351,7 +370,9 @@ async function goLive(
 
 /** Starts the person's own upcoming room and connects to it as its host. */
 export function startSpace(queryClient: QueryClient, spaceId: string) {
-  return goLive(queryClient, (service) => service.startSpace({ spaceId }));
+  return goLive(queryClient, false, (service) =>
+    answerSpace(queryClient, spaceId, service.startSpace({ spaceId })),
+  );
 }
 
 /** Opens a room right now, with the person as its host. */
@@ -360,7 +381,7 @@ export function createSpaceNow(
   title: string,
   audience: spaces.SpaceAudience,
 ) {
-  return goLive(queryClient, (service) => service.createSpace({ title, audience }));
+  return goLive(queryClient, true, (service) => service.createSpace({ title, audience }));
 }
 
 /** Enters a hangout's voice room; everyone inside can talk, so the microphone opens. */
@@ -379,9 +400,12 @@ export async function enterHangout(
   );
   const service = hangoutService(account);
   try {
-    const response = await service.joinHangout({ hangoutId: hangout.id });
+    const response = await answerHangout(
+      queryClient,
+      hangout.id,
+      service.joinHangout({ hangoutId: hangout.id }),
+    );
     if (mine !== generation || !isActive(account)) return false;
-    rememberHangout(queryClient, response.hangout);
     await connect(response.credentials, mine, { microphone: true });
     return mine === generation;
   } catch (error) {

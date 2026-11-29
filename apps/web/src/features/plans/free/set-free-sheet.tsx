@@ -11,7 +11,7 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
-import { freeClient, keys, setMyFreeStatus, useFriends } from "../api";
+import { answerFreeStatus, freeClient, keys, useFriends } from "../api";
 import { fromDateTimeInput, toDateTimeInput } from "../dates";
 import { FriendChips } from "../friend-picker";
 import { ChoiceChips } from "../parts";
@@ -95,7 +95,7 @@ export function SetFreeSheet({
   const publish = useMutation({
     mutationFn: async (window: plans.FreeWindow) => {
       const area = withArea ? await roughPosition() : undefined;
-      const response = await freeClient().setFreeStatus({
+      const request = freeClient().setFreeStatus({
         window,
         startsAt: window === plans.FreeWindow.CUSTOM && from ? fromInput(from) : undefined,
         endsAt: window === plans.FreeWindow.CUSTOM && until ? fromInput(until) : undefined,
@@ -106,11 +106,10 @@ export function SetFreeSheet({
         chosenUserIds:
           audience === plans.FreeAudience.CHOSEN ? chosenUsers.map((user) => user.id) : [],
       });
-      return response.status;
+      return (await answerFreeStatus(queryClient, request, (answer) => answer.status)).status;
     },
     onSuccess: (status) => {
       rememberAudience(myId, audience, chosenUsers);
-      setMyFreeStatus(queryClient, status);
       void queryClient.invalidateQueries({ queryKey: keys.free });
       const end = toDate(status?.endsAt);
       toast.success(t("free.published"), {

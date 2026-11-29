@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { spaces } from "@tokuly/api";
-import { patchSpace, rememberSpace, spacesKeys } from "@tokuly/core/spaces";
+import { answerSpace, patchSpace, spacesKeys } from "@tokuly/core/spaces";
 import { Bell, BellRing } from "lucide-react";
 import { toast } from "sonner";
 import { Button, type ButtonProps } from "#/components/ui/button";
@@ -22,11 +22,17 @@ export function ReminderButton({
   const queryClient = useQueryClient();
   const set = Boolean(space.viewer?.reminderSet);
   const remind = useMutation({
-    mutationFn: (next: boolean) => spaceClient().setReminder({ spaceId: space.id, remind: next }),
+    mutationFn: (next: boolean) =>
+      answerSpace(
+        queryClient,
+        space.id,
+        spaceClient().setReminder({ spaceId: space.id, remind: next }),
+      ),
     onMutate: (next) => {
-      // The bell answers the tap at once.
+      // The bell answers the tap at once. Only a bell not set that way moves (a read in flight that
+      // already counted the reminder does not count it twice when this is applied to it).
       patchSpace(queryClient, space.id, (loaded) =>
-        loaded.viewer
+        loaded.viewer && loaded.viewer.reminderSet !== next
           ? {
               ...loaded,
               reminderCount: Math.max(0, loaded.reminderCount + (next ? 1 : -1)),
@@ -35,14 +41,13 @@ export function ReminderButton({
           : loaded,
       );
     },
-    onSuccess: (response, next) => {
-      rememberSpace(queryClient, response.space);
+    onSuccess: (_response, next) => {
       void queryClient.invalidateQueries({ queryKey: spacesKeys.lists });
       toast.success(t(next ? "toast.reminderOn" : "toast.reminderOff"));
     },
     onError: (error, next) => {
       patchSpace(queryClient, space.id, (loaded) =>
-        loaded.viewer
+        loaded.viewer && loaded.viewer.reminderSet === next
           ? {
               ...loaded,
               reminderCount: Math.max(0, loaded.reminderCount + (next ? -1 : 1)),

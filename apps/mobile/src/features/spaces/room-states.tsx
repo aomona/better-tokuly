@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { spaces, toMillis } from "@tokuly/api";
-import { type Exit, minutesOf, nameOf, rememberSpace } from "@tokuly/core/spaces";
+import { answerSpace, type Exit, minutesOf, nameOf } from "@tokuly/core/spaces";
 import { router } from "expo-router";
 import { Bell, BellRing } from "lucide-react-native";
 import { useState } from "react";
@@ -29,8 +29,11 @@ export function UpcomingRoom({ space }: { space: spaces.Space }) {
   const remind = async () => {
     setBusy(true);
     try {
-      const response = await spaceClient().setReminder({ spaceId: space.id, remind: !reminded });
-      rememberSpace(queryClient, response.space);
+      await answerSpace(
+        queryClient,
+        space.id,
+        spaceClient().setReminder({ spaceId: space.id, remind: !reminded }),
+      );
       Alert.alert(t(reminded ? "toast.reminderOff" : "toast.reminderOn"));
     } catch (error) {
       Alert.alert(errorMessage(error, { namespace: "spaces" }));

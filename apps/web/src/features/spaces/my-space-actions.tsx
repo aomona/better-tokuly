@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { spaces } from "@tokuly/api";
 import { pushTo } from "@tokuly/core/query";
-import { rememberSpace, spacesKeys } from "@tokuly/core/spaces";
+import { answerSpace, spacesKeys } from "@tokuly/core/spaces";
 import { Pencil, Play, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -39,7 +39,9 @@ export function MySpaceActions({
 
   const start = useMutation({
     mutationFn: async () =>
-      (await ensureAudioFocus()) ? spaceClient().startSpace({ spaceId: space.id }) : null,
+      (await ensureAudioFocus())
+        ? answerSpace(queryClient, space.id, spaceClient().startSpace({ spaceId: space.id }))
+        : null,
     onSuccess: async (response) => {
       if (!response) return;
       refreshLists();
@@ -50,9 +52,9 @@ export function MySpaceActions({
     onError: fail,
   });
   const cancel = useMutation({
-    mutationFn: () => spaceClient().cancelSpace({ spaceId: space.id }),
-    onSuccess: (response) => {
-      rememberSpace(queryClient, response.space);
+    mutationFn: () =>
+      answerSpace(queryClient, space.id, spaceClient().cancelSpace({ spaceId: space.id })),
+    onSuccess: () => {
       refreshLists();
       setConfirming(null);
       toast.success(t("toast.cancelled"));

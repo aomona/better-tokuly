@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from "@tanstack/query-core";
 import { fromDate, spaces } from "@tokuly/api";
-import { pushTo, pushToAll, reread } from "../query";
+import { pushAnswer, pushTo, pushToAll, reread } from "../query";
 import { spacesKeys } from "./keys";
 import {
   mergeHangout,
@@ -42,15 +42,20 @@ export function patchSpace(
   });
 }
 
+/** `space` with what only the loaded copy knows (friends inside). */
+const asLoaded = (space: spaces.Space) => (loaded: spaces.Space) => ({
+  ...space,
+  friendsInside: loaded.friendsInside,
+});
+
 /**
- * Stores a room the server just returned (with the caller's `viewer`). It is
- * the answer to a mutation, written as it is and not replayed on a read in
- * flight: that read may have been answered later (after the room ended), and
- * what changes after this answer is pushed anyway.
+ * Stores a room the server just returned (with the caller's `viewer`) when
+ * nothing can be reading it: a room the caller just opened or scheduled.
+ * Everything else goes through `answerSpace`.
  */
 export function rememberSpace(queryClient: QueryClient, space: spaces.Space | undefined): void {
   if (!space) return;
-  const remembered = (loaded: spaces.Space) => ({ ...space, friendsInside: loaded.friendsInside });
+  const remembered = asLoaded(space);
   queryClient.setQueryData<spaces.Space | null>(spacesKeys.space(space.id), (loaded) =>
     loaded ? remembered(loaded) : space,
   );
@@ -67,6 +72,43 @@ export function rememberSpace(queryClient: QueryClient, space: spaces.Space | un
         })),
       },
   );
+}
+
+/**
+ * Stores the room an answer carries (joining, a hand raised, a setting, the
+ * room read again before leaving it): `docs/realtime-consistency.md`, rule 2,
+ * an answer is a read. Pass the request as it is sent: what is pushed about
+ * the room while it is on its way (the room ended, someone left) is applied
+ * after the answer, on the room's page, in every list that shows it, and on a
+ * read of them in flight, so the answer does not bring back what came after
+ * it. Resolves to the answer; a refusal is thrown on and changes nothing.
+ */
+export async function answerSpace<A extends { space?: spaces.Space }>(
+  queryClient: QueryClient,
+  spaceId: string,
+  request: Promise<A>,
+): Promise<A> {
+  const page = spacesKeys.space(spaceId);
+  const lists = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: spacesKeys.lists })
+    .map((query) => query.queryKey);
+  const answer = await pushAnswer(queryClient, [page, ...lists], request, ({ space }, key) => {
+    if (!space) return undefined;
+    const remembered = asLoaded(space);
+    if (key === page) return remembered;
+    return (list: InfiniteData<SpacePage, string>) => ({
+      ...list,
+      pages: list.pages.map((each) => ({
+        ...each,
+        spaces: each.spaces.map((loaded) => (loaded.id === space.id ? remembered(loaded) : loaded)),
+      })),
+    });
+  });
+  // Not loaded yet: the answer is the first the cache holds of it.
+  if (answer.space && queryClient.getQueryData(page) === undefined)
+    queryClient.setQueryData(page, answer.space);
+  return answer;
 }
 
 /**
@@ -108,7 +150,11 @@ export function patchHangout(
   }));
 }
 
-/** Stores a hangout the server just returned (with the caller's `viewer`). */
+/**
+ * Stores a hangout the server just returned (with the caller's `viewer`) when
+ * nothing can be reading it: one the caller just made. Everything else goes
+ * through `answerHangout`.
+ */
 export function rememberHangout(queryClient: QueryClient, hangout: spaces.Hangout | undefined) {
   if (!hangout) return;
   const each = (list: spaces.Hangout[]) =>
@@ -118,6 +164,37 @@ export function rememberHangout(queryClient: QueryClient, hangout: spaces.Hangou
     spacesKeys.hangouts,
     (board) => board && { hangouts: each(board.hangouts), invitations: each(board.invitations) },
   );
+}
+
+/**
+ * Stores the hangout an answer carries, as `answerSpace` does for a room: what
+ * is pushed about it while the request is on its way (the caller was taken
+ * out, it closed) is applied after the answer.
+ */
+export async function answerHangout<A extends { hangout?: spaces.Hangout }>(
+  queryClient: QueryClient,
+  hangoutId: string,
+  request: Promise<A>,
+): Promise<A> {
+  const page = spacesKeys.hangout(hangoutId);
+  const answer = await pushAnswer(
+    queryClient,
+    [page, spacesKeys.hangouts],
+    request,
+    ({ hangout }, key) => {
+      if (!hangout) return undefined;
+      if (key === page) return () => hangout;
+      const each = (list: spaces.Hangout[]) =>
+        list.map((loaded) => (loaded.id === hangout.id ? hangout : loaded));
+      return (board: HangoutBoard) => ({
+        hangouts: each(board.hangouts),
+        invitations: each(board.invitations),
+      });
+    },
+  );
+  if (answer.hangout && queryClient.getQueryData(page) === undefined)
+    queryClient.setQueryData(page, answer.hangout);
+  return answer;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { spaces } from "@tokuly/api";
-import { forgetHangout, nameOf, rememberHangout, spacesKeys } from "@tokuly/core/spaces";
+import { answerHangout, forgetHangout, nameOf, spacesKeys } from "@tokuly/core/spaces";
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
@@ -169,12 +169,12 @@ function Hangouts() {
   const respond = async (hangout: spaces.Hangout, accept: boolean) => {
     setAnswering(hangout.id);
     try {
-      const response = await hangoutClient().respondToHangoutInvite({
-        hangoutId: hangout.id,
-        accept,
-      });
+      await answerHangout(
+        queryClient,
+        hangout.id,
+        hangoutClient().respondToHangoutInvite({ hangoutId: hangout.id, accept }),
+      );
       if (accept) {
-        rememberHangout(queryClient, response.hangout);
         Alert.alert(t("toast.hangoutJoined"));
       } else forgetHangout(queryClient, hangout.id);
       void queryClient.invalidateQueries({ queryKey: spacesKeys.hangouts });

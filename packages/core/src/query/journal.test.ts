@@ -1,6 +1,6 @@
 import { type InfiniteData, QueryClient } from "@tanstack/query-core";
 import { describe, expect, it } from "vitest";
-import { journal, pushAfter, pushTo, pushToAll } from "./journal";
+import { journal, pushAfter, pushAnswer, pushTo, pushToAll } from "./journal";
 import { reread } from "./reread";
 
 interface Line {
@@ -301,5 +301,40 @@ describe("a read that is not the query's own", () => {
       { id: "a", version: 1 },
       { id: "b", version: 1 },
     ]);
+  });
+});
+
+describe("one answer that changes several queries", () => {
+  it("applies the answer to each, then what was pushed to each while it was on its way", async () => {
+    const queryClient = new QueryClient();
+    const page = ["room", "r1"];
+    const list = ["rooms", "live"];
+    queryClient.setQueryData<Line[]>(page, [{ id: "r1", version: 1 }]);
+    queryClient.setQueryData<Line[]>(list, [{ id: "r1", version: 1 }]);
+    let answer: (line: Line) => void = () => {};
+    const joining = pushAnswer(
+      queryClient,
+      [page, list],
+      new Promise<Line>((resolve) => (answer = resolve)),
+      (line) => add(line),
+    );
+    // The room ends while the join is on its way; the join's answer was made before.
+    pushTo<Line[]>(queryClient, page, remove("r1"));
+    pushTo<Line[]>(queryClient, list, remove("r1"));
+    answer({ id: "r1", version: 2 });
+    await expect(joining).resolves.toEqual({ id: "r1", version: 2 });
+    expect(queryClient.getQueryData(page)).toEqual([]);
+    expect(queryClient.getQueryData(list)).toEqual([]);
+  });
+
+  it("changes nothing when the request fails, and says so", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData<Line[]>(key, []);
+    await expect(
+      pushAnswer(queryClient, [key], Promise.reject(new Error("refused")), () =>
+        add({ id: "a", version: 1 }),
+      ),
+    ).rejects.toThrow("refused");
+    expect(queryClient.getQueryData(key)).toEqual([]);
   });
 });

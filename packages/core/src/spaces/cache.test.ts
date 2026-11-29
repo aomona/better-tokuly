@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/query-core";
 import { spaces } from "@tokuly/api";
 import { describe, expect, it, vi } from "vitest";
-import { applySpacesEvent, rememberSpace } from "./cache";
+import { answerHangout, answerSpace, applySpacesEvent, rememberSpace } from "./cache";
 import { spacesKeys } from "./keys";
 import { type HangoutBoard, spacesQueries } from "./queries";
 
@@ -300,5 +300,75 @@ describe("rooms: what a push does not change", () => {
         ?.pages[0]?.participants.map((entry) => entry.user?.id);
     expect(ids(inside)).toEqual(["host"]);
     expect(ids(past)).toEqual(["guest"]);
+  });
+});
+
+describe("the answers to the caller's own changes", () => {
+  const live = create(spaces.SpaceSchema, { id: "s9", state: spaces.SpaceState.LIVE });
+  const ended: spaces.SpacesEvent["event"] = {
+    case: "spaceUpdated",
+    value: create(spaces.SpaceUpdatedSchema, {
+      space: { ...live, state: spaces.SpaceState.ENDED },
+    }),
+  };
+
+  it("a join answered while the room was live does not bring it back once it ended", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(spacesKeys.space("s9"), live);
+    let answer: (response: { space?: spaces.Space }) => void = () => {};
+    const joining = answerSpace(
+      queryClient,
+      "s9",
+      new Promise<{ space?: spaces.Space }>((resolve) => (answer = resolve)),
+    );
+    applySpacesEvent(queryClient, ended, "me");
+    answer({ space: live });
+    await joining;
+    expect(queryClient.getQueryData<spaces.Space>(spacesKeys.space("s9"))?.state).toBe(
+      spaces.SpaceState.ENDED,
+    );
+  });
+
+  it("nor on a read of the room made after the end (the #591 review)", async () => {
+    const queryClient = new QueryClient();
+    const rooms = server<spaces.GetSpaceResponse>();
+    const client = () => ({ getSpace: rooms.request }) as never;
+    queryClient.setQueryData(spacesKeys.space("s9"), live);
+    let answer: (response: { space?: spaces.Space }) => void = () => {};
+    const joining = answerSpace(
+      queryClient,
+      "s9",
+      new Promise<{ space?: spaces.Space }>((resolve) => (answer = resolve)),
+    );
+    // The room is read again (its topic took effect), the room ends, and that read, made after
+    // the end, is still on its way when the join's answer, made before, lands.
+    const reading = queryClient.fetchQuery({ ...spacesQueries.space(client, "s9"), staleTime: 0 });
+    applySpacesEvent(queryClient, ended, "me");
+    answer({ space: live });
+    await joining;
+    rooms.answer(
+      0,
+      create(spaces.GetSpaceResponseSchema, { space: { ...live, state: spaces.SpaceState.ENDED } }),
+    );
+    await reading.catch(() => {});
+    expect(queryClient.getQueryData<spaces.Space>(spacesKeys.space("s9"))?.state).toBe(
+      spaces.SpaceState.ENDED,
+    );
+  });
+
+  it("a hangout the person was taken out of while joining stays gone", async () => {
+    const queryClient = new QueryClient();
+    const hangout = create(spaces.HangoutSchema, { id: "h9" });
+    queryClient.setQueryData(spacesKeys.hangout("h9"), hangout);
+    let answer: (response: { hangout?: spaces.Hangout }) => void = () => {};
+    const joining = answerHangout(
+      queryClient,
+      "h9",
+      new Promise<{ hangout?: spaces.Hangout }>((resolve) => (answer = resolve)),
+    );
+    applySpacesEvent(queryClient, removed("h9"), "me");
+    answer({ hangout });
+    await joining;
+    expect(queryClient.getQueryData(spacesKeys.hangout("h9"))).toBeNull();
   });
 });

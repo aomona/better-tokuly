@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient, QueryKey } from "@tanstack/query-core";
 import { plans } from "@tokuly/api";
-import { pushTo, reread } from "../query";
+import { pushAnswer, pushTo, reread } from "../query";
 import { planKeys as keys } from "./keys";
 
 /** One page of who is free as it is cached; `mine` (the caller's own status) comes with the first page only. */
@@ -24,46 +24,88 @@ export function patchFreeStatuses(
   }));
 }
 
-/** Sets (or clears) the caller's own status in what is loaded. */
-export function setMyFreeStatus(
+/*
+ * The answers to the caller's own changes (`docs/realtime-consistency.md`,
+ * rule 2: an answer is a read). Each `answer…` takes the request as it is
+ * sent: what is pushed about the same thing while it is on its way is applied
+ * after the answer, in the cache and on a read of it in flight, so the answer
+ * does not undo it (a plan removed meanwhile stays removed). Each resolves to
+ * the answer; a refusal is thrown on and changes nothing.
+ */
+
+/** Sets (or clears) the caller's own status, from the answer to setting or ending it. */
+export function answerFreeStatus<A>(
   queryClient: QueryClient,
-  mine: plans.FreeStatus | undefined,
-): void {
-  queryClient.setQueryData<InfiniteData<FreeBoardPage, string>>(
-    keys.freeFriends,
-    (board) =>
-      board && {
-        ...board,
-        pages: board.pages.map((page, index) => (index === 0 ? { ...page, mine } : page)),
-      },
-  );
+  request: Promise<A>,
+  mine: (answer: A) => plans.FreeStatus | undefined,
+): Promise<A> {
+  return pushAnswer(queryClient, [keys.freeFriends], request, (answer) => {
+    const status = mine(answer);
+    return (board: InfiniteData<FreeBoardPage, string>) => ({
+      ...board,
+      pages: board.pages.map((page, index) => (index === 0 ? { ...page, mine: status } : page)),
+    });
+  });
 }
 
-/** Stores a plan the server just returned, so the page and the lists show it without asking again. */
+/** Stores the plan an answer carries on the plan's page, and reads the lists it is in again. */
+export async function answerPlan<A extends { plan?: plans.Plan }>(
+  queryClient: QueryClient,
+  planId: string,
+  request: Promise<A>,
+): Promise<A> {
+  const answer = await pushAnswer(queryClient, [keys.plan(planId)], request, ({ plan }) =>
+    plan ? () => plan : undefined,
+  );
+  if (answer.plan && queryClient.getQueryData(keys.plan(planId)) === undefined)
+    queryClient.setQueryData(keys.plan(planId), answer.plan);
+  void reread(queryClient, [keys.planLists, keys.calendars]);
+  return answer;
+}
+
+/** Stores the poll an answer carries under both of its addresses, and reads the lists again. */
+export async function answerPoll<A extends { poll?: plans.Poll }>(
+  queryClient: QueryClient,
+  poll: Pick<plans.Poll, "id" | "shortId">,
+  request: Promise<A>,
+): Promise<A> {
+  const addresses = [poll.id, ...(poll.shortId ? [poll.shortId] : [])].map(keys.poll);
+  const answer = await pushAnswer(queryClient, addresses, request, ({ poll: answered }) =>
+    answered ? () => answered : undefined,
+  );
+  void reread(queryClient, [keys.polls, keys.calendars]);
+  return answer;
+}
+
+/**
+ * Stores a plan just created (or one the person just joined by link), so its
+ * page opens without asking again. Nothing can be reading a plan nobody had,
+ * so it is written as it is.
+ */
 export function rememberPlan(queryClient: QueryClient, plan: plans.Plan | undefined): void {
   if (!plan) return;
   queryClient.setQueryData(keys.plan(plan.id), plan);
-  void queryClient.invalidateQueries({ queryKey: keys.planLists });
-  void queryClient.invalidateQueries({ queryKey: keys.calendars });
+  void reread(queryClient, [keys.planLists, keys.calendars]);
 }
 
 /** Forgets a plan the caller is no longer in (they left it), and re-reads the lists it was in. */
 export function forgetPlan(queryClient: QueryClient, planId: string): void {
   queryClient.removeQueries({ queryKey: keys.plan(planId) });
-  void queryClient.invalidateQueries({ queryKey: keys.planLists });
-  void queryClient.invalidateQueries({ queryKey: keys.calendars });
+  void reread(queryClient, [keys.planLists, keys.calendars]);
 }
 
-/** Stores a poll the server just returned under both of its addresses. */
+/** Stores a poll just created under both of its addresses, as `rememberPlan` does. */
 export function rememberPoll(queryClient: QueryClient, poll: plans.Poll | undefined): void {
   if (!poll) return;
   queryClient.setQueryData(keys.poll(poll.id), poll);
   if (poll.shortId) queryClient.setQueryData(keys.poll(poll.shortId), poll);
-  void queryClient.invalidateQueries({ queryKey: keys.polls });
-  void queryClient.invalidateQueries({ queryKey: keys.calendars });
+  void reread(queryClient, [keys.polls, keys.calendars]);
 }
 
-/** Shows the caller's answer at once, before the server confirms it; returns the answer it replaced. */
+/**
+ * Shows the caller's answer at once, before the server confirms it; returns
+ * the answer it replaced. The confirmation (`answerPlan`) then sets it right.
+ */
 export function showMyRsvp(
   queryClient: QueryClient,
   planId: string,

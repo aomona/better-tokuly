@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { spaces } from "@tokuly/api";
-import { rememberSpace, spacesKeys } from "@tokuly/core/spaces";
+import { answerSpace, spacesKeys } from "@tokuly/core/spaces";
 import { UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -41,9 +41,8 @@ export function PinDialog({
   }
   const save = useMutation({
     mutationFn: (pin: { text: string; url: string }) =>
-      spaceClient().setPin({ spaceId: space.id, ...pin }),
-    onSuccess: (response, pin) => {
-      rememberSpace(queryClient, response.space);
+      answerSpace(queryClient, space.id, spaceClient().setPin({ spaceId: space.id, ...pin })),
+    onSuccess: (_response, pin) => {
       onOpenChange(false);
       toast.success(t(pin.text || pin.url ? "toast.pinned" : "toast.unpinned"));
     },

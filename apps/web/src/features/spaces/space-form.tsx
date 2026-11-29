@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type common, fromDate, spaces, toMillis } from "@tokuly/api";
-import { parseTags, rememberSpace, spacesKeys } from "@tokuly/core/spaces";
+import { answerSpace, parseTags, rememberSpace, spacesKeys } from "@tokuly/core/spaces";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -117,18 +117,23 @@ function Fields({
           scheduledAt: when,
           inviteeIds: invitees.map((user) => user.id),
         });
-      return spaceClient().updateSpace({
-        spaceId: space.id,
-        ...shared,
-        setTags: true,
-        // Who may come and when can only change while the room is still ahead.
-        ...(upcoming ? { audience, scheduledAt: when } : {}),
-      });
+      return answerSpace(
+        queryClient,
+        space.id,
+        spaceClient().updateSpace({
+          spaceId: space.id,
+          ...shared,
+          setTags: true,
+          // Who may come and when can only change while the room is still ahead.
+          ...(upcoming ? { audience, scheduledAt: when } : {}),
+        }),
+      );
     },
     onSuccess: async (response) => {
       const saved = response?.space;
       if (!saved) return;
-      rememberSpace(queryClient, saved);
+      // A room just made: nothing reads it yet (an edit's answer was stored as it came).
+      if (!space) rememberSpace(queryClient, saved);
       void queryClient.invalidateQueries({ queryKey: spacesKeys.lists });
       onDone();
       if (space) return void toast.success(t("toast.saved"));

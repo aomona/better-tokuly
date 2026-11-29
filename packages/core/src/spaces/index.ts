@@ -6,6 +6,8 @@
  * the realtime subscription and emoji bursts stay in each app.
  */
 export {
+  answerHangout,
+  answerSpace,
   applySpacesEvent,
   forgetHangout,
   patchHangout,

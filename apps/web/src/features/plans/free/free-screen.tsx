@@ -15,7 +15,7 @@ import { errorMessage } from "#/lib/errors";
 import { compactAge } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
-import { freeClient, keys, nameOf, setMyFreeStatus, useFreeAnswers, useFreeBoard } from "../api";
+import { answerFreeStatus, freeClient, keys, nameOf, useFreeAnswers, useFreeBoard } from "../api";
 import { type PlanDraft, setPlanDraft } from "../draft";
 import { FriendPicker } from "../friend-picker";
 import { AvatarStack, SectionTitle, useNow } from "../parts";
@@ -85,9 +85,9 @@ function MyStatus({
   const me = useMe();
   const queryClient = useQueryClient();
   const end = useMutation({
-    mutationFn: () => freeClient().clearFreeStatus({}),
+    mutationFn: () =>
+      answerFreeStatus(queryClient, freeClient().clearFreeStatus({}), () => undefined),
     onSuccess: () => {
-      setMyFreeStatus(queryClient, undefined);
       void queryClient.invalidateQueries({ queryKey: keys.free });
       toast(t("free.ended"));
     },

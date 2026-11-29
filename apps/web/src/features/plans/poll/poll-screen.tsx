@@ -34,7 +34,7 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
-import { keys, nameOf, pollClient, rememberPlan, rememberPoll, usePoll } from "../api";
+import { answerPoll, keys, nameOf, pollClient, rememberPlan, usePoll } from "../api";
 import { formatDay, formatTime, fromDateTimeInput, toDateTimeInput, ymd } from "../dates";
 import { FriendPicker } from "../friend-picker";
 import { SectionTitle, useNow } from "../parts";
@@ -103,7 +103,9 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
   const link = `${window.location.origin}/plans/polls/${poll.shortId || poll.id}`;
   const deadline = toDate(poll.deadline);
   const onError = (error: unknown) => toast.error(errorMessage(error, { namespace: "plans" }));
-  const remember = (next: plans.Poll | undefined) => rememberPoll(queryClient, next);
+  // Every answer to a change of the poll is a read of it (`answerPoll`).
+  const answered = <A extends { poll?: plans.Poll }>(request: Promise<A>) =>
+    answerPoll(queryClient, poll, request);
   const gone = () => {
     queryClient.removeQueries({ queryKey: keys.poll(poll.id) });
     queryClient.removeQueries({ queryKey: keys.poll(poll.shortId) });
@@ -112,17 +114,15 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
   };
 
   const close = useMutation({
-    mutationFn: () => pollClient().closePoll({ pollId: poll.id }),
-    onSuccess: (response) => {
-      remember(response.poll);
+    mutationFn: () => answered(pollClient().closePoll({ pollId: poll.id })),
+    onSuccess: () => {
       toast(t("poll.closed"));
     },
     onError,
   });
   const reopen = useMutation({
-    mutationFn: () => pollClient().reopenPoll({ pollId: poll.id }),
-    onSuccess: (response) => {
-      remember(response.poll);
+    mutationFn: () => answered(pollClient().reopenPoll({ pollId: poll.id })),
+    onSuccess: () => {
       toast.success(t("poll.reopened"));
     },
     onError,
@@ -138,9 +138,9 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
     onError,
   });
   const invite = useMutation({
-    mutationFn: (userIds: string[]) => pollClient().inviteToPoll({ pollId: poll.id, userIds }),
+    mutationFn: (userIds: string[]) =>
+      answered(pollClient().inviteToPoll({ pollId: poll.id, userIds })),
     onSuccess: (response) => {
-      remember(response.poll);
       setInviting(false);
       toast.success(
         response.invitedCount > 0
@@ -151,9 +151,9 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
     onError,
   });
   const remove = useMutation({
-    mutationFn: (userId: string) => pollClient().removePollParticipant({ pollId: poll.id, userId }),
-    onSuccess: (response) => {
-      remember(response.poll);
+    mutationFn: (userId: string) =>
+      answered(pollClient().removePollParticipant({ pollId: poll.id, userId })),
+    onSuccess: () => {
       setConfirming(undefined);
       toast(t("people.removed"));
     },
@@ -469,16 +469,19 @@ function AnswerPanel({ poll, open }: { poll: plans.Poll; open: boolean }) {
 
   const send = useMutation({
     mutationFn: () =>
-      pollClient().answerPoll({
-        pollId: poll.id,
-        // A candidate removed meanwhile is not answered.
-        answers: poll.slots.flatMap((slot) =>
-          answers[slot.id] ? [{ slotId: slot.id, answer: answers[slot.id]! }] : [],
-        ),
-        comment: text.trim(),
-      }),
-    onSuccess: (response) => {
-      rememberPoll(queryClient, response.poll);
+      answerPoll(
+        queryClient,
+        poll,
+        pollClient().answerPoll({
+          pollId: poll.id,
+          // A candidate removed meanwhile is not answered.
+          answers: poll.slots.flatMap((slot) =>
+            answers[slot.id] ? [{ slotId: slot.id, answer: answers[slot.id]! }] : [],
+          ),
+          comment: text.trim(),
+        }),
+      ),
+    onSuccess: () => {
       setEdited(null);
       setComment(null);
       toast.success(t("poll.answerSaved"));
@@ -753,15 +756,19 @@ function FinalizeDialog({
 
   const finalize = useMutation({
     mutationFn: () =>
-      pollClient().finalizePoll({
-        pollId: poll.id,
-        slotId: chosen,
-        emoji,
-        place: place.trim() ? { name: place.trim() } : undefined,
-        description: "",
-      }),
+      answerPoll(
+        queryClient,
+        poll,
+        pollClient().finalizePoll({
+          pollId: poll.id,
+          slotId: chosen,
+          emoji,
+          place: place.trim() ? { name: place.trim() } : undefined,
+          description: "",
+        }),
+      ),
     onSuccess: (response) => {
-      rememberPoll(queryClient, response.poll);
+      // The plan it became is new: nothing reads it yet.
       rememberPlan(queryClient, response.plan);
       onOpenChange(false);
       toast.success(t("poll.finalized"));
@@ -888,18 +895,21 @@ function EditPollDialog({
   const deadlineAt = deadline ? fromDateTimeInput(deadline) : null;
   const save = useMutation({
     mutationFn: () =>
-      pollClient().updatePoll({
-        pollId: poll.id,
-        title: title.trim(),
-        description: description.trim(),
-        openToFriends,
-        deadline: deadlineAt ? fromDate(deadlineAt) : undefined,
-        clearDeadline: !deadline,
-        addSlots: buildSlots(addDays, null),
-        removeSlotIds: removeIds,
-      }),
-    onSuccess: (response) => {
-      rememberPoll(queryClient, response.poll);
+      answerPoll(
+        queryClient,
+        poll,
+        pollClient().updatePoll({
+          pollId: poll.id,
+          title: title.trim(),
+          description: description.trim(),
+          openToFriends,
+          deadline: deadlineAt ? fromDate(deadlineAt) : undefined,
+          clearDeadline: !deadline,
+          addSlots: buildSlots(addDays, null),
+          removeSlotIds: removeIds,
+        }),
+      ),
+    onSuccess: () => {
       onOpenChange(false);
       toast.success(t("poll.saved"));
     },

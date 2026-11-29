@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { spaces } from "@tokuly/api";
 import type { Voices } from "@tokuly/core/spaces";
-import { isModerator, nameOf, onStage, rememberSpace, spacesKeys } from "@tokuly/core/spaces";
+import { answerSpace, isModerator, nameOf, onStage, spacesKeys } from "@tokuly/core/spaces";
 import { router } from "expo-router";
 import { MicOff } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
@@ -247,8 +247,11 @@ export function PersonSheet({
               () =>
                 void run(
                   async () => {
-                    const response = await service.transferHost({ spaceId, userId });
-                    rememberSpace(queryClient, response.space);
+                    await answerSpace(
+                      queryClient,
+                      spaceId,
+                      service.transferHost({ spaceId, userId }),
+                    );
                   },
                   t("toast.transferred", { name }),
                 ),

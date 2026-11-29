@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { plans } from "@tokuly/api";
-import { planKeys, rememberPlan, showMyRsvp } from "@tokuly/core/plans";
+import { answerPlan, planKeys, showMyRsvp } from "@tokuly/core/plans";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, Text, View } from "react-native";
@@ -32,7 +32,13 @@ export function RsvpCard({ plan }: { plan: plans.Plan }) {
 
   const respond = useMutation({
     mutationFn: (rsvp: plans.Rsvp) =>
-      asViewer((service) => service.respondToPlan({ planId: plan.id, rsvp, comment: text.trim() })),
+      asViewer((service) =>
+        answerPlan(
+          queryClient,
+          plan.id,
+          service.respondToPlan({ planId: plan.id, rsvp, comment: text.trim() }),
+        ),
+      ),
     onMutate: async (rsvp) => {
       // A read on its way would put the old answer back over this one.
       await queryClient.cancelQueries({ queryKey: planKeys.plan(plan.id) });
@@ -40,7 +46,6 @@ export function RsvpCard({ plan }: { plan: plans.Plan }) {
     },
     onSuccess: (response, asked) => {
       if (!response) return;
-      rememberPlan(queryClient, response.plan);
       setComment(null);
       if (asked === plans.Rsvp.GOING && response.rsvp === plans.Rsvp.WAITLISTED)
         Alert.alert(t("rsvp.waitlistedToast"));
