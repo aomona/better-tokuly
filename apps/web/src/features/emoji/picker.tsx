@@ -20,6 +20,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { useStandsOnBottom } from "#/lib/bottom-sheets";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { useDeck, useRecentEmoji } from "./api";
@@ -106,6 +107,7 @@ export function EmojiPicker({
   const [open, setOpenState] = useState(false);
   const wide = useMediaQuery("(min-width: 640px)");
   const popup = useRef<HTMLDivElement>(null);
+  const sheet = useStandsOnBottom(popup);
   const setOpen = (next: boolean) => {
     setOpenState(next);
     onOpenChange?.(next);
@@ -156,7 +158,7 @@ export function EmojiPicker({
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <BaseDialog.Popup
-          ref={popup}
+          ref={sheet}
           // Focus goes to the sheet, not into its search box: that would raise the keyboard over the emoji.
           initialFocus={popup}
           data-testid="emoji-picker"

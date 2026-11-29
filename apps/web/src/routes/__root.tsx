@@ -11,6 +11,7 @@ import { I18nextProvider } from "react-i18next";
 import { Toaster } from "sonner";
 import { PWA_LINKS, PWA_META } from "#/features/pwa/head";
 import { BOOT_SCRIPT } from "#/lib/appearance";
+import { useBottomSheetHeight } from "#/lib/bottom-sheets";
 import { watchForRedeploy } from "#/lib/deploy";
 import i18n, { createI18n, loadAllStrings, normalizeLanguage } from "#/lib/i18n";
 import { getRequestStart, type RequestStart } from "#/lib/request-start";
@@ -109,8 +110,27 @@ function useIsPhone(): boolean {
   return phone;
 }
 
+/** Below this much room above a sheet, toasts would lie on the page's own header: they go to the top. */
+const ROOM_ABOVE_SHEET = 200;
+
+/**
+ * Where toasts come on a phone. They rise from the bottom and stop above the tab bar, since at
+ * the top they would lie on the page header (back, title, menu) for seconds. A sheet standing on
+ * the bottom (a dialog, a picker, the map's sheets) has its buttons there, and a finger that
+ * touched a toast holds it in place: toasts stop above the sheet, or come at the top when the
+ * sheet leaves no room above it.
+ */
+function usePhoneToastPlace(): { position: "top-center" | "bottom-center"; bottom?: string } {
+  const sheet = useBottomSheetHeight();
+  if (sheet === 0) return { position: "bottom-center", bottom: ABOVE_TAB_BAR };
+  if (window.innerHeight - sheet < ROOM_ABOVE_SHEET) return { position: "top-center" };
+  return { position: "bottom-center", bottom: `max(${ABOVE_TAB_BAR}, ${sheet + 12}px)` };
+}
+
 function RootComponent() {
   const phone = useIsPhone();
+  const phonePlace = usePhoneToastPlace();
+  const place = phone ? phonePlace : { position: "top-center" as const };
   const handedOff = (Route.useLoaderData() as RequestStart | undefined)?.handedOff ?? false;
   useEffect(() => {
     startSession({ handedOff });
@@ -120,18 +140,24 @@ function RootComponent() {
     <>
       <Outlet />
       {/*
-        On phones a toast at the top would lie on the page header (back, title, menu) for
-        seconds, so it rises from the bottom instead and stops above the tab bar. Wide screens
-        have room next to the header's controls: there it stays at the top.
+        Phones: see `usePhoneToastPlace`. Wide screens have room next to the header's controls:
+        there toasts stay at the top.
         Toasts stack with the newest in front, and a pointer opens the stack by resting on it.
-        A finger cannot: on phones they are always spread out, so a toast that just came (a
-        mission cleared by the check-in) never hides the button of the one before it.
+        A finger cannot: on phones they are spread out above the tab bar, so a toast that just
+        came (a mission cleared by the check-in) never hides the button of the one before it;
+        above a sheet, where room is short, they stay stacked.
       */}
       <Toaster
-        position={phone ? "bottom-center" : "top-center"}
-        expand={phone}
-        offset={phone ? { bottom: ABOVE_TAB_BAR } : undefined}
-        mobileOffset={{ bottom: ABOVE_TAB_BAR, left: 12, right: 12 }}
+        position={place.position}
+        expand={phone && place.bottom === ABOVE_TAB_BAR}
+        offset={place.bottom ? { bottom: place.bottom } : undefined}
+        mobileOffset={{
+          ...(place.bottom
+            ? { bottom: place.bottom }
+            : { top: "calc(0.75rem + env(safe-area-inset-top))" }),
+          left: 12,
+          right: 12,
+        }}
         toastOptions={{
           classNames: {
             toast: "!sticker !rounded-2xl !bg-surface !text-ink !font-sans !font-bold",

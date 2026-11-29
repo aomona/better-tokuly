@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { EmptyState, Skeleton } from "#/components/ui/page";
+import { useStandsOnBottom } from "#/lib/bottom-sheets";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { libraryClient, useLibrary, usePack } from "./api";
@@ -52,6 +53,7 @@ export function StampPicker({ onPick, trigger, keepOpen }: StampPickerProps) {
   const wide = useMediaQuery("(min-width: 640px)");
   // Focus goes to the panel, not into its search box: on a phone that would raise the keyboard over the stamps.
   const popup = useRef<HTMLDivElement>(null);
+  const sheet = useStandsOnBottom(popup);
   const panel = open && (
     <PickerPanel
       onPick={(picked) => {
@@ -97,7 +99,7 @@ export function StampPicker({ onPick, trigger, keepOpen }: StampPickerProps) {
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-overlay transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
         <BaseDialog.Popup
-          ref={popup}
+          ref={sheet}
           initialFocus={popup}
           data-testid="stamp-picker"
           className={cn(

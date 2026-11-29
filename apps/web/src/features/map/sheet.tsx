@@ -1,5 +1,6 @@
 import { ChevronLeft, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useStandsOnBottom } from "#/lib/bottom-sheets";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { useMapUi } from "./ui-store";
@@ -100,6 +101,7 @@ export function MapSheet({
   const { t } = useTranslation("common");
   const wide = useIsWide();
   const ref = useCoveredInset<HTMLElement>(wide ? "left" : "bottom");
+  const sheet = useStandsOnBottom(ref);
   const dismiss = onClose ?? onBack;
   // A sheet someone opened takes the focus, like a dialog would; the always-there
   // friend list on wide screens (nothing to close) leaves it where it is.
@@ -126,7 +128,7 @@ export function MapSheet({
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex px-2 pb-[5.25rem] md:inset-y-0 md:right-auto md:w-[25.5rem] md:p-4">
       <section
-        ref={ref}
+        ref={sheet}
         data-testid={testId ?? "map-sheet"}
         data-map-sheet
         tabIndex={-1}
