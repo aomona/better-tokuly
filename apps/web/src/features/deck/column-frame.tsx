@@ -126,12 +126,14 @@ export function ColumnFrame({
   };
 
   // A link the column can show opens inside it (a plain click: with a modifier key it goes where
-  // the browser takes it).
+  // the browser takes it), also one meant for a new tab: a chat message links every address that
+  // way, and a note of this app belongs in the column. Another site, or a page of the app the
+  // column cannot show, still goes where the link says.
   const openLinksHere = (event: MouseEvent<HTMLElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
     const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
-    if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+    if (!link || link.hasAttribute("download")) return;
     if (open(link.href)) event.preventDefault();
   };
 
