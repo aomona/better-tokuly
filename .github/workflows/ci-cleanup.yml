@@ -21,9 +21,8 @@ on:
   pull_request:
     types: [closed]
 
-permissions:
-  actions: write
-  packages: write
+# Nothing for the workflow; each job says what it deletes.
+permissions: {}
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -36,6 +35,8 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      actions: write # delete the pull request's caches
     env:
       REF: refs/pull/${{ github.event.pull_request.number }}/merge
     steps:
@@ -50,6 +51,11 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      packages: write # delete old versions of the CI images
+      actions: write # delete caches of closed pull requests and deleted branches
+      pull-requests: read # whether a cache's pull request is still open
+      contents: read # whether a cache's branch still exists
     env:
       OWNER: ${{ github.repository_owner }}
       REPO: ${{ github.event.repository.name }}

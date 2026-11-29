@@ -24,9 +24,15 @@ on:
         type: boolean
         default: false
 
+# Nothing for the workflow; each job says what it needs (within what the caller grants).
+permissions: {}
+
 jobs:
   stack:
     name: Compose stack (${{ matrix.arch }})
+    permissions:
+      contents: read # check out the source (and its tags for a release)
+      packages: write # the build caches, and this architecture's images once they pass
     strategy:
       fail-fast: false
       matrix:
@@ -141,6 +147,8 @@ jobs:
     needs: stack
     if: inputs.tags != ''
     runs-on: ubuntu-latest
+    permissions:
+      packages: write # tag the images of both architectures under the requested tags
     timeout-minutes: 15
     env:
       REGISTRY: ghcr.io/${{ github.repository }}

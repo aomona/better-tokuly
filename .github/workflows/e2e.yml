@@ -45,8 +45,8 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
-  contents: read
-  packages: read
+  contents: read # check out the source
+  packages: read # pull the images under test
 
 env:
   # How many jobs the browser tests and the phone flows are split across, each with its own
@@ -60,8 +60,8 @@ jobs:
     name: What changed
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pull-requests: read
+      contents: read # compare the commits
+      pull-requests: read # the pull request's changed files
     outputs:
       playwright: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
       maestro: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
@@ -109,8 +109,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
-      contents: read
-      packages: write
+      contents: read # check out the source
+      packages: write # push the images under test for the other jobs to pull
     outputs:
       images: ${{ steps.plan.outputs.images }}
       artifact: ${{ steps.plan.outputs.artifact }}

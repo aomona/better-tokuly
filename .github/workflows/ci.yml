@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: read # check out the source
 
 env:
   # How many runners the backend's tests are split across.
@@ -30,10 +30,9 @@ jobs:
     name: What changed
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pull-requests: read
-      # To find the last run on main that finished (below).
-      actions: read
+      contents: read # compare the commits
+      pull-requests: read # the pull request's changed files
+      actions: read # find the last run on this branch that finished (below)
     outputs:
       proto: ${{ steps.filter.outputs.proto }}
       backend: ${{ steps.filter.outputs.backend }}

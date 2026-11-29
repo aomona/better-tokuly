@@ -22,7 +22,7 @@ on:
 
 # Read only, but for the jobs that publish: the images (packages) and the Release (contents).
 permissions:
-  contents: read
+  contents: read # check out the source
 
 jobs:
   version:
@@ -85,8 +85,8 @@ jobs:
     needs: version
     if: needs.version.outputs.dry-run == 'false'
     permissions:
-      contents: read
-      packages: write
+      contents: read # check out the source
+      packages: write # publish the version's images
     uses: ./.github/workflows/images.yml
     with:
       tags: ${{ needs.version.outputs.tags }}
@@ -245,7 +245,7 @@ jobs:
     # Skipped with the images already; said here too, so a dry run can never publish.
     if: needs.version.outputs.dry-run == 'false'
     permissions:
-      contents: write
+      contents: write # create the GitHub Release and upload its files
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

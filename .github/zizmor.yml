@@ -6,10 +6,6 @@ rules:
     disable: true
   self-repository:
     disable: true
-  undocumented-permissions:
-    disable: true
-  excessive-permissions:
-    disable: true
   dependabot-cooldown:
     disable: true
   superfluous-actions:

@@ -25,14 +25,16 @@ concurrency:
   group: backend-image-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: read
-  packages: write
+# Nothing for the workflow; the job says what it needs.
+permissions: {}
 
 jobs:
   backend:
     name: ci-backend
     runs-on: ubuntu-latest
+    permissions:
+      contents: read # check out the source
+      packages: write # push ci-backend and its build cache to the registry
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
