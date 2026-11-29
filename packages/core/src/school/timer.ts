@@ -192,13 +192,19 @@ const serverTime = (session: school.StudySession | undefined) =>
  * realtime push) and not always in the order they were made. Each carries
  * the server's clock, so an older copy never replaces a newer one, and the
  * end of an earlier session never clears the one that followed it.
+ *
+ * `gone` is the session known to be over (ended, or no longer there): an
+ * end is final, so a copy of it that is still running — the answer to a
+ * read made before the stop — does not bring it back.
  */
 export function replacesSession(
   incoming: school.StudySession | undefined,
   kept: school.StudySession | undefined,
+  gone?: string,
 ): boolean {
-  if (!incoming || !kept) return true;
+  if (!incoming) return true;
   const ended = incoming.state === school.SessionState.ENDED;
+  if (!kept) return ended || incoming.id !== gone;
   if (ended) return incoming.id === kept.id;
   const at = serverTime(incoming);
   return !(at > 0 && at < serverTime(kept));

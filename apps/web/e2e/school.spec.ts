@@ -1,4 +1,5 @@
 import type { APIRequestContext, Browser, Page, TestInfo } from "@playwright/test";
+import { holdAnswers, pushes } from "./races";
 import { type Account, befriend, createAccount, expect, rpc, signInAs, test } from "./support";
 
 const TIMETABLE = "tokuly.school.v1.TimetableService";
@@ -349,6 +350,34 @@ test("the study timer runs on timestamps and survives a reload; logged time show
   // A timed session can only be made shorter; the dialog says so.
   await log.getByRole("listitem").filter({ hasText: "タイマー" }).getByRole("button").click();
   await expect(page.getByRole("dialog")).toContainText("短くすることだけできるよ");
+});
+
+test("a session stopped while the timer was being read stays stopped", async ({
+  page,
+  request,
+  me,
+}) => {
+  const { session } = await rpc<{ session: { id: string } }>(
+    request,
+    `${STUDY}/StartStudySession`,
+    { mode: "STUDY_MODE_STOPWATCH", subjectId: await createSubject(request, me, "数学") },
+    me,
+  );
+  const connected = await pushes(page);
+  const aboutTheSession = await pushes(page, session.id);
+  const read = await holdAnswers(page, `${STUDY}/GetCurrentStudySession`);
+  await page.goto("/school/study");
+  // Every read of the session is answered while it runs; it is stopped elsewhere before they land.
+  await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(read.answered, { timeout: 20_000 }).toBe(true);
+  await rpc(request, `${STUDY}/StopStudySession`, {}, me);
+  await expect.poll(aboutTheSession, { timeout: 20_000 }).toBeGreaterThan(0);
+
+  await read.release();
+  const timer = page.getByRole("region", { name: "勉強タイマー" });
+  await expect(timer.getByRole("button", { name: "スタート!" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(timer.getByRole("button", { name: "おわる" })).toHaveCount(0);
 });
 
 test("a friend who is studying shows on their profile and can be cheered on; an exam period shows too", async ({

@@ -161,6 +161,13 @@ describe("replacesSession", () => {
     expect(replacesSession(session("b", ENDED, T0), session("b", RUNNING, T0 + 1))).toBe(true);
   });
 
+  it("does not bring back a session that is over with an older copy of it", () => {
+    // The session ended (or the person left the room with none); a read made before still runs it.
+    expect(replacesSession(session("a", RUNNING, T0), undefined, "a")).toBe(false);
+    // Another session, started since, is taken.
+    expect(replacesSession(session("b", RUNNING, T0 + 1), undefined, "a")).toBe(true);
+  });
+
   it("takes anything when nothing is kept, and a known none", () => {
     expect(replacesSession(session("a", RUNNING, T0), undefined)).toBe(true);
     expect(replacesSession(undefined, session("a", RUNNING, T0))).toBe(true);

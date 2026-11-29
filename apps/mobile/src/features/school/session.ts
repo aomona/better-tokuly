@@ -32,6 +32,8 @@ interface StudyTimer {
   autoStopped: boolean;
   /** Counts every accepted change, so an answer asked for before one can be told apart. */
   revision: number;
+  /** The last session known to be over: an older copy of it that still runs does not come back. */
+  gone?: string;
 }
 
 const INITIAL: StudyTimer = {
@@ -42,6 +44,7 @@ const INITIAL: StudyTimer = {
   idleSeconds: 900,
   autoStopped: false,
   revision: 0,
+  gone: undefined,
 };
 
 export const useStudyTimer = create<StudyTimer>(() => INITIAL);
@@ -79,7 +82,7 @@ export function takeSession(
   limits: { heartbeatSeconds?: number; idleSeconds?: number } = {},
 ): boolean {
   const state = useStudyTimer.getState();
-  if (!replacesSession(session, state.session)) return false;
+  if (!replacesSession(session, state.session, state.gone)) return false;
   syncClock(session?.timer);
   const ended = session?.state === school.SessionState.ENDED;
   const outlived =
@@ -89,6 +92,7 @@ export function takeSession(
   if (session && !ended) heardAtMs = Date.now();
   useStudyTimer.setState({
     session: session && !ended ? session : undefined,
+    gone: session && !ended ? state.gone : (session?.id ?? state.session?.id ?? state.gone),
     loaded: true,
     failed: false,
     heartbeatSeconds: limits.heartbeatSeconds || state.heartbeatSeconds,

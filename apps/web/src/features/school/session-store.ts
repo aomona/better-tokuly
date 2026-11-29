@@ -14,6 +14,8 @@ interface ActiveSession {
   heartbeatSeconds: number;
   /** Counts every accepted change, so an answer that was asked for before one can be told apart. */
   revision: number;
+  /** The last session known to be over: an older copy of it that still runs does not come back. */
+  gone?: string;
 }
 
 /**
@@ -45,11 +47,12 @@ export function setActiveSession(
   heartbeatSeconds?: number,
 ): boolean {
   const state = useActiveSession.getState();
-  if (!replacesSession(session, state.session)) return false;
+  if (!replacesSession(session, state.session, state.gone)) return false;
   syncClock(session?.timer);
   const active = session && session.state !== school.SessionState.ENDED ? session : undefined;
   useActiveSession.setState({
     session: active,
+    gone: active ? state.gone : (session?.id ?? state.session?.id ?? state.gone),
     loaded: true,
     failed: false,
     heartbeatSeconds: heartbeatSeconds || state.heartbeatSeconds,
@@ -100,5 +103,11 @@ export async function loadActiveSession(
 }
 
 export function resetActiveSession(): void {
-  useActiveSession.setState({ session: undefined, loaded: false, failed: false, revision: 0 });
+  useActiveSession.setState({
+    session: undefined,
+    loaded: false,
+    failed: false,
+    revision: 0,
+    gone: undefined,
+  });
 }

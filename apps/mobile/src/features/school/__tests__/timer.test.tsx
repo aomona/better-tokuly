@@ -66,14 +66,17 @@ const { RUNNING, PAUSED, ENDED } = school.SessionState;
 /** One account's study service; what it was asked is listed in `calls`. */
 function accountOf(sessionId: string, { heartbeatEnds = false } = {}) {
   const calls: string[] = [];
+  let started = 0;
   const service = {
     getCurrentStudySession: async () => ({ heartbeatIntervalSeconds: 60, idleTimeoutSeconds: 900 }),
     getSchoolSettings: async () => ({ settings: undefined }),
     listSubjects: async () => ({ subjects: [] }),
     startStudySession: async (request: { mode: school.StudyMode }) => {
       calls.push(`start:${request.mode}`);
+      // Every start is a session of its own, as on the server.
+      started++;
       return {
-        session: session(RUNNING, Date.now()),
+        session: session(RUNNING, Date.now(), started > 1 ? { id: `st1-${started}` } : {}),
         heartbeatIntervalSeconds: 60,
         idleTimeoutSeconds: 900,
       };
@@ -123,6 +126,8 @@ function answerAlert(text: string) {
 afterEach(() => {
   jest.clearAllMocks();
   jest.restoreAllMocks();
+  // Every test's session is "st1": the one that ended in the test before is not over in the next.
+  useStudyTimer.setState({ gone: undefined });
 });
 
 describe("the timer's session", () => {

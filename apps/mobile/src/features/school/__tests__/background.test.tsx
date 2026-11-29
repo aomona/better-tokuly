@@ -112,6 +112,8 @@ beforeEach(() => {
 });
 afterEach(async () => {
   takeSession(undefined);
+  // Every test's session is "st1": the one that ended in the test before is not over in the next.
+  useStudyTimer.setState({ gone: undefined });
   jest.useRealTimers();
   jest.clearAllMocks();
   jest.restoreAllMocks();

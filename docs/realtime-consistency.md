@@ -86,7 +86,7 @@ found.
 | Live: overlay (W) | journal, removal through it | — | |
 | Watch party, video cards (W M) | party: journal + `sequence`; cards: journal, reread on push and every `Welcome` | — | |
 | School: room (W) | journal, `onSubscribed` | — | |
-| School: own session (W M) | timer `serverTime` | a stopped session comes back until the heartbeat fails | #531 |
+| School: own session (W M) | timer `serverTime`, an ended session stays ended | — | |
 | Wallet: balance (W M) | `revision`, every `Welcome` | — | |
 | Wallet: ledger, purchases, payouts (W M) | journal, status stages, every `Welcome` | — | |
 | Ask (W M) | journal, every `Welcome` | — | |

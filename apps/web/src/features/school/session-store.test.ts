@@ -57,6 +57,29 @@ describe("the active study session", () => {
     expect(useActiveSession.getState().loaded).toBe(true);
   });
 
+  it("does not bring back a stopped session with a read made before the stop", async () => {
+    setActiveSession(session("a", RUNNING, T0));
+    let answer: (current: { session?: school.StudySession }) => void = () => {};
+    // A room's timer moved: the session is read again; it is stopped before the answer lands.
+    const loading = loadActiveSession(
+      () =>
+        new Promise((resolve) => {
+          answer = (current) => resolve({ ...current, heartbeatIntervalSeconds: 60 });
+        }),
+    );
+    setActiveSession(session("a", ENDED, T0 + 2_000));
+    answer({ session: session("a", RUNNING, T0 + 1_000) });
+    await loading;
+    expect(stored()).toBeUndefined();
+    // Taken out of the room with nothing left: the same holds.
+    setActiveSession(session("b", RUNNING, T0 + 3_000));
+    setActiveSession(undefined);
+    expect(setActiveSession(session("b", RUNNING, T0 + 2_500))).toBe(false);
+    expect(stored()).toBeUndefined();
+    // A session started since is taken.
+    expect(setActiveSession(session("c", RUNNING, T0 + 4_000))).toBe(true);
+  });
+
   it("follows a room's timer only for the room the session is in, and never backwards", () => {
     setActiveSession(session("a", RUNNING, T0 + 10_000, { roomId: "room" }));
     const timer = (serverMs: number) =>
