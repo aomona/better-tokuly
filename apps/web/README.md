@@ -172,6 +172,13 @@ Primitives in `components/ui`: `Button`, `TextField` / `TextArea`,
   `errorMessage`) or `loadModule` (it tries again online) from
   `#/lib/load-module`, never a bare `import()` (`lint/no-bare-import.grit`).
 
+**Service worker**
+
+- `sw/sw.ts`, built by `vite-plugin-pwa` (injectManifest) on Workbox into
+  `/sw.js`: the offline page, the caches of built assets and map assets, push
+  and notification clicks. Only a production build has it (`vite build`); the
+  development server runs without one, so the PWA browser tests need a build.
+
 **Security headers**
 
 - Every page gets a Content-Security-Policy and a Permissions-Policy

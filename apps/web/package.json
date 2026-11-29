@@ -14,7 +14,7 @@
     "size": "node scripts/startup-size.mjs",
     "tokens": "node scripts/tokens.ts",
     "start": "node .output/server/index.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p sw",
     "test": "vitest run",
     "e2e": "playwright test"
   },
@@ -68,6 +68,7 @@
     "unified": "11.0.5",
     "use-debounce": "catalog:",
     "valibot": "catalog:",
+    "workbox-window": "7.4.1",
     "yet-another-react-lightbox": "^3.33.1",
     "zustand": "catalog:"
   },
@@ -88,6 +89,15 @@
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "catalog:",
+    "workbox-build": "7.4.1",
+    "workbox-cacheable-response": "7.4.1",
+    "workbox-core": "7.4.1",
+    "workbox-expiration": "7.4.1",
+    "workbox-navigation-preload": "7.4.1",
+    "workbox-precaching": "7.4.1",
+    "workbox-routing": "7.4.1",
+    "workbox-strategies": "7.4.1"
   }
 }

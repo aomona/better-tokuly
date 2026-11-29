@@ -1,16 +1,18 @@
+import type { Workbox } from "workbox-window";
 import { create } from "zustand";
+import { loadModule } from "#/lib/load-module";
 
 /**
- * The page's side of the service worker (public/sw.js): registering it,
- * noticing that a newer version is waiting, and handing that version over
- * when the person asks for it. The worker never replaces a running version by
- * itself, so nobody's page changes underneath them.
+ * The page's side of the service worker (`sw/sw.ts`), through `workbox-window`:
+ * registering it, noticing that a newer version is waiting, and handing that
+ * version over when the person asks for it. The worker never replaces a
+ * running version by itself, so nobody's page changes underneath them.
  */
 
 const SERVICE_WORKER_URL = "/sw.js";
 /** The app is often left open for days: look for a new version this often when it is looked at again. */
 const UPDATE_CHECK_EVERY_MS = 60 * 60_000;
-/** Names of the worker's caches start with this (see public/sw.js). */
+/** Names of the worker's caches start with this (see sw/sw.ts). */
 export const CACHE_PREFIX = "tokuly-";
 
 export type WorkerStatus =
@@ -45,6 +47,9 @@ export function pageIsBehind(state: WorkerState): boolean {
   return state.updateReady || state.replaced || state.outdated;
 }
 
+let workbox: Workbox | null = null;
+/** `workbox-window`, loaded after the page is up: registering never holds up the first render. */
+let windowLibrary: typeof import("workbox-window") | null = null;
 let registration: ServiceWorkerRegistration | null = null;
 let started = false;
 /** The person asked for the update on this page: reload when the new worker takes over. */
@@ -74,7 +79,8 @@ function follow(worker: ServiceWorker | null): void {
 export function startServiceWorker(): void {
   if (started || typeof navigator === "undefined") return;
   started = true;
-  if (!("serviceWorker" in navigator)) {
+  // The worker is built with the app (`vite build`): the development server has none.
+  if (!("serviceWorker" in navigator) || import.meta.env.DEV) {
     useWorker.setState({ status: "unsupported" });
     return;
   }
@@ -100,9 +106,23 @@ export function startServiceWorker(): void {
       void checkForUpdate();
   });
 
-  navigator.serviceWorker
-    .register(SERVICE_WORKER_URL)
+  loadModule(
+    () => import("workbox-window"),
+    (library) => {
+      windowLibrary = library;
+      register(new library.Workbox(SERVICE_WORKER_URL));
+    },
+  );
+}
+
+function register(created: Workbox): void {
+  workbox = created;
+  // A version waiting behind the running one, from this page's check or another tab's.
+  workbox.addEventListener("waiting", refresh);
+  workbox
+    .register()
     .then((registered) => {
+      if (!registered) throw new Error("the service worker was not registered");
       registration = registered;
       lastUpdateCheck = Date.now();
       registered.addEventListener("updatefound", () => {
@@ -118,10 +138,10 @@ export function startServiceWorker(): void {
 
 /** Asks the server whether there is a newer worker. Resolves to whether one is ready to take over. */
 export async function checkForUpdate(): Promise<boolean> {
-  if (!registration) return false;
+  if (!registration || !workbox) return false;
   lastUpdateCheck = Date.now();
   try {
-    await registration.update();
+    await workbox.update();
   } catch {
     // Offline, or the server is away: whatever is installed stays.
     return useWorker.getState().updateReady;
@@ -145,38 +165,30 @@ export async function checkForUpdate(): Promise<boolean> {
 
 /** Switches to the waiting version and reloads the page into it. */
 export function applyUpdate(): void {
-  const waiting = registration?.waiting;
-  if (!waiting) {
+  if (!registration?.waiting || !workbox) {
     // Another tab already switched: a reload is all this page needs.
     window.location.reload();
     return;
   }
   reloadOnTakeover = true;
-  waiting.postMessage({ type: "tokuly:skip-waiting" });
+  workbox.messageSkipWaiting();
   // Should the takeover never be announced, the reload still happens.
   window.setTimeout(() => window.location.reload(), 4000);
 }
 
 /** Posts `message` to the worker and resolves to its `{ ok }` answer (false when it does not answer). */
-function ask(
-  worker: ServiceWorker,
-  message: { type: string },
-  timeoutMs = 10_000,
-): Promise<boolean> {
-  return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    const timer = window.setTimeout(() => resolve(false), timeoutMs);
-    channel.port1.onmessage = (event: MessageEvent<{ ok?: boolean }>) => {
-      window.clearTimeout(timer);
-      resolve(event.data?.ok === true);
-    };
-    worker.postMessage(message, [channel.port2]);
-  });
+async function ask(worker: ServiceWorker, message: { type: string }, timeoutMs = 10_000) {
+  const timeout = new Promise<undefined>((resolve) => window.setTimeout(resolve, timeoutMs));
+  if (!windowLibrary) return false;
+  const answer = (await Promise.race([windowLibrary.messageSW(worker, message), timeout])) as
+    | { ok?: boolean }
+    | undefined;
+  return answer?.ok === true;
 }
 
 /**
  * Forgets everything the worker stored for offline use. The worker does it
- * (and stores the offline page again); without one, its caches are removed
+ * (its precached offline page stays); without one, its caches are removed
  * from here.
  */
 export async function clearOfflineData(): Promise<void> {

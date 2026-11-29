@@ -54,7 +54,7 @@ function entryUrl(): string | undefined {
 
 /**
  * Asks the server itself: a `HEAD` is never answered by the service worker
- * (`public/sw.js` handles GET only), and `no-store` skips the HTTP cache.
+ * (the service worker, `sw/sw.ts`, handles GET only), and `no-store` skips the HTTP cache.
  */
 async function gone(url: string): Promise<boolean> {
   const response = await fetch(url, { method: "HEAD", cache: "no-store" }).catch(() => undefined);
