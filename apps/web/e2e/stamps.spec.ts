@@ -700,7 +700,8 @@ test.describe("library", () => {
     await page.mouse.down();
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 20, { steps: 4 });
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-    await expect.poll(order).toEqual([names[1], names[0], names[2]]);
+    // The others make room while it is over them; the list takes the new order on the drop.
+    await page.waitForTimeout(250);
     await page.mouse.up();
     await expect.poll(order).toEqual([names[1], names[0], names[2]]);
 

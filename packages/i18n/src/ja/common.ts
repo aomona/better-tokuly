@@ -54,6 +54,13 @@ export default {
     reconnecting: "再接続中...",
     notLoaded: "うまく読み込めなかった… つながったらもう一度ためしてね!",
   },
+  reorder: {
+    hint: "ドラッグか矢印キーで並べかえ",
+    picked: "{{position}}番目をつかんだよ",
+    moved: "{{position}}番目に移動したよ",
+    dropped: "{{position}}番目に置いたよ",
+    cancelled: "並べかえをやめたよ",
+  },
   time: {
     now: "NOW",
     justNow: "たった今",

@@ -1,20 +1,40 @@
+import { LiveRegion, useAnnouncement } from "@dnd-kit/accessibility";
+import {
+  type Announcements,
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   type CSSProperties,
   type KeyboardEvent,
+  type MouseEventHandler,
   type ReactNode,
-  type PointerEvent as ReactPointerEvent,
+  type TouchEventHandler,
   useEffect,
-  useLayoutEffect,
-  useRef,
+  useId,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "#/lib/cn";
+import { useTranslation } from "#/lib/use-translation";
 
 /** Spread these on the element people grab to move an item (a grip button, or the item itself). */
 export interface SortableGrip {
-  onPointerDown(event: ReactPointerEvent<HTMLElement>): void;
+  ref(element: HTMLElement | null): void;
+  /** Where a drag starts (dnd-kit's mouse and touch sensors). */
+  onMouseDown?: MouseEventHandler<HTMLElement>;
+  onTouchStart?: TouchEventHandler<HTMLElement>;
   /** Arrow keys move the item one place. */
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
+  /** How to reorder, for screen readers. */
+  "aria-describedby": string;
   style: CSSProperties;
 }
 
@@ -47,40 +67,18 @@ export interface SortableProps<T> {
 /** Pointer travel before a press becomes a drag (or, on touch, a scroll). */
 const SLOP = 5;
 const LONG_PRESS_MS = 260;
-/** Distance from the scroll container's edge at which it starts scrolling during a drag. */
-const SCROLL_EDGE = 72;
 
-interface Drag {
-  key: string;
-  /** Where inside the item it was grabbed. */
-  grabX: number;
-  grabY: number;
-  startX: number;
-  startY: number;
-  x: number;
-  y: number;
-  active: boolean;
-  /** The order on screen while dragging. */
-  order: string[];
-  timer: ReturnType<typeof setTimeout> | undefined;
-  frame: number;
-  scroller: Element | null;
-  stop(): void;
-}
-
-function scrollParent(element: Element): Element | null {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    const overflow = getComputedStyle(node).overflowY;
-    if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight)
-      return node;
-  }
-  return null;
-}
+/** The arrow keys that move an item one place back or forward. */
+const STEPS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
 
 /**
  * A list or grid whose items can be dragged into a new order, with the
- * mouse, a finger or the arrow keys. The dragged item follows the pointer
- * and the others make room as it passes over them.
+ * mouse, a finger or the arrow keys (dnd-kit). The dragged item follows the
+ * pointer and the others make room as it passes over them.
+ *
+ * An arrow key moves the focused item one place at once, rather than
+ * dnd-kit's keyboard sensor (pick up with Space or Enter, move, drop): items
+ * that are buttons themselves (`grab="press"`) keep Space and Enter.
  */
 export function Sortable<T>({
   items,
@@ -92,214 +90,147 @@ export function Sortable<T>({
   className,
   itemClassName,
 }: SortableProps<T>) {
-  const elements = useRef(new Map<string, HTMLElement>());
-  const drag = useRef<Drag | null>(null);
-  /** The order shown while dragging; `null` when nothing is being dragged. */
-  const [order, setOrder] = useState<string[] | null>(null);
-  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const { t } = useTranslation("common");
+  const keys = items.map(getKey);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: SLOP } }),
+    useSensor(TouchSensor, {
+      activationConstraint:
+        grab === "press" ? { delay: LONG_PRESS_MS, tolerance: SLOP } : { distance: SLOP },
+    }),
+  );
 
-  const byKey = new Map(items.map((item) => [getKey(item), item]));
-  const keys = (order ?? items.map(getKey)).filter((key) => byKey.has(key));
-
-  /** Moves the dragged element under the pointer, whatever slot it currently occupies. */
-  const follow = () => {
-    const current = drag.current;
-    const element = current && elements.current.get(current.key);
-    if (!current?.active || !element) return;
-    element.style.transform = "";
-    const slot = element.getBoundingClientRect();
-    element.style.transform = `translate(${current.x - current.grabX - slot.left}px, ${current.y - current.grabY - slot.top}px) scale(1.04)`;
+  // dnd-kit announces drags only; an arrow-key move is announced here, the same way.
+  const { announce, announcement } = useAnnouncement();
+  const announcer = useId();
+  const move = (from: number, to: number) => {
+    if (from < 0 || to < 0 || to >= items.length || from === to) return false;
+    onReorder(arrayMove(items, from, to));
+    return true;
+  };
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over) move(keys.indexOf(String(active.id)), keys.indexOf(String(over.id)));
+  };
+  const position = (id: string | number) => keys.indexOf(String(id)) + 1;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => t("reorder.picked", { position: position(active.id) }),
+    onDragOver: ({ over }) =>
+      over ? t("reorder.moved", { position: position(over.id) }) : undefined,
+    onDragEnd: ({ over }) =>
+      over ? t("reorder.dropped", { position: position(over.id) }) : undefined,
+    onDragCancel: () => t("reorder.cancelled"),
   };
 
-  // After the others made room, the dragged item sits in a new slot: re-aim before the browser paints.
-  useLayoutEffect(follow);
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={() => navigator.vibrate?.(8)}
+      onDragEnd={onDragEnd}
+      accessibility={{ announcements, screenReaderInstructions: { draggable: t("reorder.hint") } }}
+    >
+      <SortableContext items={keys} strategy={rectSortingStrategy} disabled={disabled}>
+        <div className={className}>
+          {items.map((item, index) => (
+            <SortableItem
+              key={keys[index]}
+              id={keys[index]!}
+              grab={grab}
+              disabled={disabled}
+              className={itemClassName}
+              onStep={(step) => {
+                if (move(index, index + step))
+                  announce(t("reorder.moved", { position: index + step + 1 }));
+              }}
+            >
+              {(state) => children(item, state)}
+            </SortableItem>
+          ))}
+        </div>
+      </SortableContext>
+      <KeyboardAnnouncer id={announcer} announcement={announcement} />
+    </DndContext>
+  );
+}
 
-  const finish = (commit: boolean) => {
-    const current = drag.current;
-    if (!current) return;
-    current.stop();
-    drag.current = null;
-    const element = elements.current.get(current.key);
-    if (element) element.style.transform = "";
-    const dropped = current.order;
-    setOrder(null);
-    setDraggingKey(null);
-    if (!current.active) return;
-    // The click that ends a drag is not a click on the item.
-    const swallow = (event: MouseEvent) => {
-      event.stopPropagation();
-      event.preventDefault();
-    };
-    window.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
-    if (commit && dropped.some((key, index) => key !== getKey(items[index]!))) {
-      onReorder(dropped.flatMap((key) => (byKey.has(key) ? [byKey.get(key)!] : [])));
-    }
-  };
+/**
+ * dnd-kit's live region for the arrow-key moves, in the body as dnd-kit puts
+ * its own: never a child of the list's parent, whose layout it would change.
+ */
+function KeyboardAnnouncer({ id, announcement }: { id: string; announcement: string }) {
+  const [body, setBody] = useState<HTMLElement | null>(null);
+  useEffect(() => setBody(document.body), []);
+  return body && createPortal(<LiveRegion id={id} announcement={announcement} />, body);
+}
 
-  useEffect(() => () => drag.current?.stop(), []);
+function SortableItem({
+  id,
+  grab,
+  disabled,
+  className,
+  onStep,
+  children,
+}: {
+  id: string;
+  grab: "handle" | "press";
+  disabled?: boolean;
+  className?: string;
+  onStep(step: -1 | 1): void;
+  children(state: SortableItemState): ReactNode;
+}) {
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    listeners,
+    attributes,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled });
 
-  const start = (key: string, event: ReactPointerEvent<HTMLElement>) => {
-    const element = elements.current.get(key);
-    if (
-      disabled ||
-      !element ||
-      drag.current ||
-      (event.pointerType === "mouse" && event.button !== 0)
-    )
-      return;
-    const slot = element.getBoundingClientRect();
-    const waitsForPress = grab === "press" && event.pointerType === "touch";
-
-    const activate = () => {
-      const current = drag.current;
-      if (!current || current.active) return;
-      current.active = true;
-      current.scroller = scrollParent(element);
-      setOrder(current.order);
-      setDraggingKey(key);
-      navigator.vibrate?.(8);
-      const step = () => {
-        const live = drag.current;
-        if (!live) return;
-        // Near the top or bottom edge, the page scrolls along.
-        if (live.scroller) {
-          const bounds = live.scroller.getBoundingClientRect();
-          if (live.y < bounds.top + SCROLL_EDGE)
-            live.scroller.scrollTop -= Math.ceil((bounds.top + SCROLL_EDGE - live.y) / 6);
-          else if (live.y > bounds.bottom - SCROLL_EDGE)
-            live.scroller.scrollTop += Math.ceil((live.y - (bounds.bottom - SCROLL_EDGE)) / 6);
-        }
-        follow();
-        // Passing over another item takes its place.
-        for (const [other, node] of elements.current) {
-          if (other === live.key) continue;
-          const box = node.getBoundingClientRect();
-          if (live.x < box.left || live.x > box.right || live.y < box.top || live.y > box.bottom)
-            continue;
-          const target = live.order.indexOf(other);
-          live.order = live.order.filter((item) => item !== live.key);
-          live.order.splice(target, 0, live.key);
-          setOrder(live.order);
-          break;
-        }
-        live.frame = requestAnimationFrame(step);
-      };
-      current.frame = requestAnimationFrame(step);
-    };
-
-    const onMove = (moved: PointerEvent) => {
-      const current = drag.current;
-      if (!current) return;
-      current.x = moved.clientX;
-      current.y = moved.clientY;
-      if (
-        current.active ||
-        Math.hypot(current.x - current.startX, current.y - current.startY) < SLOP
-      )
-        return;
-      // A finger that moves before the press is up wants to scroll, not drag.
-      if (waitsForPress) finish(false);
-      else activate();
-    };
-    const onUp = () => finish(true);
-    const onCancel = () => finish(false);
-    const onKey = (pressed: globalThis.KeyboardEvent) => {
-      if (pressed.key === "Escape") finish(false);
-    };
-    // Once dragging, the finger must not scroll the page as well.
-    const onTouchMove = (touch: TouchEvent) => {
-      if (drag.current?.active && touch.cancelable) touch.preventDefault();
-    };
-
-    drag.current = {
-      key,
-      grabX: event.clientX - slot.left,
-      grabY: event.clientY - slot.top,
-      startX: event.clientX,
-      startY: event.clientY,
-      x: event.clientX,
-      y: event.clientY,
-      active: false,
-      order: items.map(getKey),
-      timer: waitsForPress ? setTimeout(activate, LONG_PRESS_MS) : undefined,
-      frame: 0,
-      scroller: null,
-      stop() {
-        clearTimeout(this.timer);
-        cancelAnimationFrame(this.frame);
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onCancel);
-        window.removeEventListener("keydown", onKey);
-        window.removeEventListener("touchmove", onTouchMove);
-      },
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onCancel);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("touchmove", onTouchMove, { passive: false });
-  };
-
-  const nudge = (key: string, event: KeyboardEvent<HTMLElement>) => {
-    const delta =
-      event.key === "ArrowUp" || event.key === "ArrowLeft"
-        ? -1
-        : event.key === "ArrowDown" || event.key === "ArrowRight"
-          ? 1
-          : 0;
-    if (delta === 0 || disabled) return;
-    const index = keys.indexOf(key);
-    const target = index + delta;
-    if (index < 0 || target < 0 || target >= keys.length) return;
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const step = STEPS[event.key];
+    if (!step || disabled) return;
     event.preventDefault();
-    const next = [...keys];
-    next.splice(index, 1);
-    next.splice(target, 0, key);
-    onReorder(next.map((item) => byKey.get(item)!));
+    onStep(step);
     // Keep the grip focused in its new place, so the keys can be pressed again.
     const focused = event.currentTarget;
     requestAnimationFrame(() => focused.focus());
   };
 
   return (
-    <div className={className}>
-      {keys.map((key) => {
-        const dragging = key === draggingKey;
-        return (
-          <div
-            key={key}
-            ref={(node) => {
-              if (node) elements.current.set(key, node);
-              else elements.current.delete(key);
-            }}
-            data-dragging={dragging || undefined}
-            className={cn(
-              "relative",
-              dragging && "z-10 drop-shadow-[0_10px_14px_rgb(23_18_43/0.3)]",
-              itemClassName,
-            )}
-            // On touch, a press that turns into a drag must not also open the browser's context menu.
-            onContextMenu={
-              grab === "press" ? (event) => drag.current && event.preventDefault() : undefined
-            }
-          >
-            {children(byKey.get(key)!, {
-              dragging,
-              grip: {
-                onPointerDown: (event) => start(key, event),
-                onKeyDown: (event) => nudge(key, event),
-                style: {
-                  touchAction: grab === "handle" ? "none" : "pan-y",
-                  cursor: disabled ? undefined : dragging ? "grabbing" : "grab",
-                  WebkitTouchCallout: "none",
-                  userSelect: "none",
-                },
-              },
-            })}
-          </div>
-        );
+    <div
+      ref={setNodeRef}
+      data-dragging={isDragging || undefined}
+      className={cn(
+        "relative",
+        isDragging && "z-10 drop-shadow-[0_10px_14px_rgb(23_18_43/0.3)]",
+        className,
+      )}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        transition,
+        scale: isDragging ? "1.04" : undefined,
+      }}
+      // On touch, a press that turns into a drag must not also open the browser's context menu.
+      onContextMenu={grab === "press" ? (event) => isDragging && event.preventDefault() : undefined}
+    >
+      {children({
+        dragging: isDragging,
+        grip: {
+          // dnd-kit types its listeners as bare functions; these two are its sensors' React handlers.
+          onMouseDown: listeners?.onMouseDown as MouseEventHandler<HTMLElement> | undefined,
+          onTouchStart: listeners?.onTouchStart as TouchEventHandler<HTMLElement> | undefined,
+          ref: setActivatorNodeRef,
+          onKeyDown,
+          "aria-describedby": attributes["aria-describedby"],
+          style: {
+            touchAction: grab === "handle" ? "none" : "manipulation",
+            cursor: disabled ? undefined : isDragging ? "grabbing" : "grab",
+            WebkitTouchCallout: "none",
+            userSelect: "none",
+          },
+        },
       })}
     </div>
   );

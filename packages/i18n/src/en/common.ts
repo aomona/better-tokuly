@@ -54,6 +54,13 @@ export default {
     reconnecting: "Reconnecting...",
     notLoaded: "Couldn't load this. Try again once you're connected.",
   },
+  reorder: {
+    hint: "Drag, or use the arrow keys, to reorder",
+    picked: "Picked up item {{position}}",
+    moved: "Moved to position {{position}}",
+    dropped: "Dropped at position {{position}}",
+    cancelled: "Reordering cancelled",
+  },
   time: {
     now: "NOW",
     justNow: "just now",
