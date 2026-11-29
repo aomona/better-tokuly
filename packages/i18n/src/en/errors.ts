@@ -31,7 +31,6 @@ export default {
   ACCOUNT_TOO_YOUNG: "Sorry, you need to be 13 or older to use Tokuly",
   RATE_LIMITED: "Slow down a little and try again",
   TOKEN_INVALID: "This link is invalid or has expired",
-  AUTHORIZATION_FAILED: "Couldn't complete the authorization. Please try again",
   SIGN_IN_REQUIRED: "Please sign in",
   PASSKEY_FAILED: "Couldn't verify the passkey",
   PASSKEY_UNKNOWN: "This passkey isn't registered",

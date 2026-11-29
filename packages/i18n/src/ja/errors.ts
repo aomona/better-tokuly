@@ -31,7 +31,6 @@ export default {
   ACCOUNT_TOO_YOUNG: "ごめんなさい、Tokulyは13歳から使えます",
   RATE_LIMITED: "ちょっと待ってから、もう一度ためしてね",
   TOKEN_INVALID: "このリンクは無効か、期限が切れています",
-  AUTHORIZATION_FAILED: "連携を完了できなかったよ。もう一度ためしてね",
   SIGN_IN_REQUIRED: "ログインが必要です",
   PASSKEY_FAILED: "パスキーを確認できませんでした",
   PASSKEY_UNKNOWN: "このパスキーは登録されていません",
