@@ -131,6 +131,8 @@ cookie = "0.18"
 headers = "0.4"
 accept-language = "3.1"
 ipnet = "2.12"
+# The IANA special-purpose address registries (egress guard).
+iprfc = "1.0"
 percent-encoding = "2.3"
 crc32fast = "1.5"
 regex = "1.13"

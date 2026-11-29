@@ -51,6 +51,7 @@ url.workspace = true
 headers.workspace = true
 accept-language.workspace = true
 ipnet.workspace = true
+iprfc.workspace = true
 icu_locale_core.workspace = true
 linkify.workspace = true
 lol_html.workspace = true
