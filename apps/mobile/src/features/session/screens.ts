@@ -3,6 +3,7 @@ import type { ScreenEntry } from "#/seams/screens";
 
 export default [
   { name: "accounts", options: () => ({ title: i18n.t("accounts:title") }) },
+  { name: "settings/server", options: () => ({ title: i18n.t("mobile:settings.serverLabel") }) },
   {
     name: "add-account",
     options: () => ({ title: i18n.t("accounts:addTitle"), presentation: "modal" }),

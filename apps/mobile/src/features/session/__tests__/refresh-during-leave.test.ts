@@ -1,6 +1,7 @@
 import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { create, identity } from "@tokuly/api";
+import { VAULT } from "#/features/session/vault";
 import { api, resetApi, settleApi } from "#/lib/api";
 import { signOut, switchAccount } from "../session";
 import { useSessionStore } from "../store";
@@ -67,8 +68,8 @@ beforeEach(async () => {
   await api().session.adopt(answer("main", "rt-main"));
   useSessionStore.setState({ state: api().session.state, generation: 0 });
   const { writeJson } = jest.requireActual("#/platform/secure-storage");
-  await writeJson("tokuly.session.parked", { "s-alt": "rt-alt" });
-  await writeJson("tokuly.session.departed", {});
+  await writeJson(VAULT.parked, { "s-alt": "rt-alt" });
+  await writeJson(VAULT.departed, {});
 });
 
 describe("a refresh on its way while the account leaves", () => {

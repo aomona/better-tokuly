@@ -1,15 +1,47 @@
+import { base64urlnopad } from "@scure/base";
 import { TILE_ZOOMS, type TileConfig } from "@tokuly/core/map";
+import { readSecureNow } from "#/platform/secure-storage";
 
 /**
- * The Tokuly server of this build (`EXPO_PUBLIC_TOKULY_URL`, inlined at build
- * time): one origin that serves the API, the realtime fallback, media, tiles
- * and the web app. In development it is the web dev server, which forwards
- * every path to the dev API (`adb reverse tcp:3000 tcp:3000` on Android).
+ * The Tokuly server this install talks to: one origin that serves the API,
+ * the realtime fallback, media, tiles and the web app. The person chooses it
+ * on first launch (`features/session/server-screen`), and changing it starts
+ * the app over (`switchServer`), so it is read once, here, before anything
+ * talks to it. Empty until one is chosen.
+ *
+ * `EXPO_PUBLIC_TOKULY_URL` (inlined at build time) is the address offered. A
+ * build for plain http (development, the end-to-end tests) is not for people's
+ * phones: it talks to that address, or to the web dev server (`adb reverse tcp:3000
+ * tcp:3000` on Android), without asking.
  */
-export const SERVER_URL = (process.env.EXPO_PUBLIC_TOKULY_URL ?? "http://localhost:3000").replace(
-  /\/+$/,
-  "",
-);
+export const CHOSEN_SERVER_KEY = "tokuly.server";
+
+const BUILD_SERVER = process.env.EXPO_PUBLIC_TOKULY_URL?.replace(/\/+$/, "");
+
+/** Plain http is taken for this machine and private networks in development and test builds only. */
+export const ALLOW_LOCAL_HTTP = __DEV__ || Boolean(BUILD_SERVER?.startsWith("http://"));
+
+/** The address the server screen offers before anything is typed. */
+export const OFFERED_SERVER = BUILD_SERVER ?? (__DEV__ ? "http://localhost:3000" : "");
+
+function chosenServer(): string | null {
+  try {
+    return readSecureNow(CHOSEN_SERVER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export const SERVER_URL = chosenServer() ?? (ALLOW_LOCAL_HTTP ? OFFERED_SERVER : "");
+
+/**
+ * What an origin's entries in secure storage are filed under (`tokuly.session.active.<scope>`):
+ * every server keeps its own accounts. Keys may only hold letters, digits, `.`, `-` and `_`,
+ * so the origin goes in as base64url (RFC 4648), one scope per origin.
+ */
+export function serverScope(origin: string): string {
+  return base64urlnopad.encode(new TextEncoder().encode(origin));
+}
 
 export const API_URL = `${SERVER_URL}/api`;
 

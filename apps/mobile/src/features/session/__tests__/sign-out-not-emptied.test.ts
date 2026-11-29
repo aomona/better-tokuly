@@ -2,6 +2,7 @@ import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { create, identity } from "@tokuly/api";
 import * as SecureStore from "expo-secure-store";
+import { VAULT } from "#/features/session/vault";
 import { api, resetApi } from "#/lib/api";
 import { settleDeparted, signOut, startSession } from "../session";
 import { useSessionStore } from "../store";
@@ -58,8 +59,8 @@ beforeEach(async () => {
   await api().session.adopt(answer("main", "rt-main"));
   useSessionStore.setState({ state: api().session.state, generation: 0 });
   const { writeJson } = jest.requireActual("#/platform/secure-storage");
-  await writeJson("tokuly.session.parked", {});
-  await writeJson("tokuly.session.departed", {});
+  await writeJson(VAULT.parked, {});
+  await writeJson(VAULT.departed, {});
 });
 
 describe("signing out when the active store cannot be emptied", () => {

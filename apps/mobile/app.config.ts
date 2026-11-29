@@ -10,11 +10,12 @@ const { writeLicenses } = require("./scripts/licenses.js") as { writeLicenses():
 writeLicenses();
 
 /**
- * The Tokuly server this build talks to: one origin that serves `/api`,
- * `/rt/ws`, `/media`, `/tiles` and `/map-assets` (the edge in production,
- * the web dev server's proxy in development). Read at build time.
+ * The server this build offers (`src/lib/config.ts`): people choose theirs on
+ * first launch. A build for a plain-http server (a development or test stack)
+ * talks to it without asking, and only such a build may send plain HTTP; a
+ * debug build may anyway (its own manifest), for the web dev server.
  */
-const serverUrl = process.env.EXPO_PUBLIC_TOKULY_URL ?? "http://localhost:3000";
+const plainHttpBuild = process.env.EXPO_PUBLIC_TOKULY_URL?.startsWith("http://") ?? false;
 
 /**
  * Push goes through the phones' own services, not Expo's: FCM on Android
@@ -136,11 +137,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
           isAndroidForegroundServiceEnabled: true,
         },
       ],
-      [
-        "expo-build-properties",
-        // A development or test stack is plain HTTP; a release against production is not.
-        { android: { usesCleartextTraffic: serverUrl.startsWith("http://") } },
-      ],
+      ["expo-build-properties", { android: { usesCleartextTraffic: plainHttpBuild } }],
     ],
     experiments: { reactCompiler: true },
   });

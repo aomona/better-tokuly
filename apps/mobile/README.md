@@ -14,14 +14,24 @@ pnpm --filter @tokuly/mobile android            # build and install the dev clie
 pnpm --filter @tokuly/mobile start              # Metro for the installed dev client
 ```
 
-**The server.** `EXPO_PUBLIC_TOKULY_URL` (read at build time) is the one
-origin the app talks to: `/api`, `/rt/ws` via the realtime endpoints, `/media`,
-`/tiles`, `/map-assets`. The default, `http://localhost:3000`, is the web dev
-server, which forwards all of them to the dev API: on an Android device or
-emulator run `adb reverse tcp:3000 tcp:3000` (the iOS simulator shares the
-host's localhost). Against the Compose stack from an emulator use
-`EXPO_PUBLIC_TOKULY_URL=http://10.0.2.2`. A plain-HTTP URL turns on cleartext
-traffic in the Android build; an HTTPS one does not.
+**The server.** People choose theirs on first launch, as in Misskey and
+Mastodon apps, and can change it from the welcome screen or settings
+(`src/features/session/server-screen.tsx`). It is checked to be a Tokuly
+server before the app moves there, and changing it starts the app over
+(`src/lib/config.ts` reads it once). Each server has its own vault of
+accounts (`vault.ts`): the account in use leaves and is parked on the old
+server, and is found there again on coming back. A release takes `https`
+only.
+
+`EXPO_PUBLIC_TOKULY_URL` (read at build time) is the address offered. A build
+for a plain-http server (development, the end-to-end tests) talks to it
+without asking, and may also be moved to another server on this machine or a
+private network. Without it, a debug build talks to the web dev server at
+`http://localhost:3000`, which forwards all of `/api`, `/rt/ws`, `/media`,
+`/tiles` and `/map-assets` to the dev API: on an Android device or emulator
+run `adb reverse tcp:3000 tcp:3000` (the iOS simulator shares the host's
+localhost). Against the Compose stack from an emulator use
+`EXPO_PUBLIC_TOKULY_URL=http://10.0.2.2`.
 
 ## Layout
 

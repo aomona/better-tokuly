@@ -1,5 +1,6 @@
 import type { OwnPosition } from "@tokuly/core/map";
 import { AppState } from "react-native";
+import { VAULT } from "#/features/session/vault";
 import { stopBackgroundUpdates } from "#/platform/location";
 import { writeSecure } from "#/platform/secure-storage";
 import { BACKGROUND_OWNER_KEY, choiceKey } from "../sharing";
@@ -41,7 +42,7 @@ const fix: OwnPosition = {
 
 describe("a fix in the background while the API is rate-limited", () => {
   it("is dropped at once, and sharing stays on", async () => {
-    await writeSecure("tokuly.session.active", "rt-alice");
+    await writeSecure(VAULT.active, "rt-alice");
     await writeSecure(BACKGROUND_OWNER_KEY, "alice");
     await writeSecure(choiceKey("alice"), "on");
     AppState.currentState = "background";

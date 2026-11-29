@@ -21,6 +21,14 @@ export async function writeSecure(key: string, value: string | null): Promise<vo
   else await SecureStore.setItemAsync(key, value, OPTIONS);
 }
 
+/**
+ * Read at once, without waiting: for what the app must know before any
+ * module that talks to the server is set up (`#/lib/config`).
+ */
+export function readSecureNow(key: string): string | null {
+  return SecureStore.getItem(key, OPTIONS);
+}
+
 /** A value written with `writeJson`, read back through `schema`; `fallback` when missing or not fitting. */
 export async function readJson<const Schema extends v.GenericSchema>(
   key: string,

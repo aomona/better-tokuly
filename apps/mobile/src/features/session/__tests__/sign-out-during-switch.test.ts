@@ -2,6 +2,7 @@ import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { create, identity } from "@tokuly/api";
 import * as SecureStore from "expo-secure-store";
+import { VAULT } from "#/features/session/vault";
 import { api, resetApi } from "#/lib/api";
 import { signOut, switchAccount } from "../session";
 import { useSessionStore } from "../store";
@@ -62,8 +63,8 @@ beforeEach(async () => {
   await api().session.adopt(answer("main", "rt-main"));
   useSessionStore.setState({ state: api().session.state, generation: 0 });
   const { writeJson } = jest.requireActual("#/platform/secure-storage");
-  await writeJson("tokuly.session.parked", { "s-alt": "rt-alt" });
-  await writeJson("tokuly.session.departed", {});
+  await writeJson(VAULT.parked, { "s-alt": "rt-alt" });
+  await writeJson(VAULT.departed, {});
 });
 
 describe("signing out while a switch is on its way", () => {
@@ -96,7 +97,7 @@ describe("signing out while a switch is on its way", () => {
     const real = write.getMockImplementation();
     let kept = () => {};
     write.mockImplementation(async (key, value, options) => {
-      if (key === "tokuly.session.active" && value === "rt-alt-2")
+      if (key === VAULT.active && value === "rt-alt-2")
         await new Promise<void>((resolve) => {
           kept = resolve;
         });

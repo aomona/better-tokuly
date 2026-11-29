@@ -1,3 +1,4 @@
+import { VAULT } from "#/features/session/vault";
 import { api } from "#/lib/api";
 import { writeSecure } from "#/platform/secure-storage";
 import { startSession } from "../session";
@@ -32,7 +33,7 @@ jest.mock("expo/fetch", () => ({
 
 describe("startSession", () => {
   it("starts signed out, and says why, when the install cannot be checked", async () => {
-    await writeSecure("tokuly.session.active", "rt-previous");
+    await writeSecure(VAULT.active, "rt-previous");
     const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
 
     await expect(startSession()).resolves.toBeUndefined();

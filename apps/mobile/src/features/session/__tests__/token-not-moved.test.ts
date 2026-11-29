@@ -2,6 +2,7 @@ import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { create, identity } from "@tokuly/api";
 import * as SecureStore from "expo-secure-store";
+import { VAULT } from "#/features/session/vault";
 import { api, resetApi } from "#/lib/api";
 import { enterAccount, signOut } from "../session";
 import { useSessionStore } from "../store";
@@ -55,14 +56,14 @@ beforeEach(async () => {
   await api().session.adopt(answer("main", "rt-main"));
   useSessionStore.setState({ state: api().session.state, generation: 0 });
   const { writeJson } = jest.requireActual("#/platform/secure-storage");
-  await writeJson("tokuly.session.parked", {});
-  await writeJson("tokuly.session.departed", {});
+  await writeJson(VAULT.parked, {});
+  await writeJson(VAULT.departed, {});
 });
 
 describe("the account's token could not be moved", () => {
   it("stays the account in use, and its session refreshes as before", async () => {
     // Adding `alt` beside `main`: parking `main` fails.
-    failNextWrite("tokuly.session.parked");
+    failNextWrite(VAULT.parked);
     await expect(enterAccount(answer("alt", "rt-alt"))).rejects.toThrow("storage is full");
 
     expect(await parkedTokens()).toEqual({});
@@ -85,7 +86,7 @@ describe("the account's token could not be moved", () => {
   });
 
   it("stays signed in when its token cannot be set aside for the sign-out", async () => {
-    failNextWrite("tokuly.session.departed");
+    failNextWrite(VAULT.departed);
     await expect(signOut()).rejects.toThrow("storage is full");
 
     const { state } = useSessionStore.getState();

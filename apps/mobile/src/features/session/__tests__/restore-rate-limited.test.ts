@@ -1,6 +1,7 @@
 import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { create, identity } from "@tokuly/api";
+import { VAULT } from "#/features/session/vault";
 import { readSecure, writeSecure } from "#/platform/secure-storage";
 import { startSession } from "../session";
 import { useSessionStore } from "../store";
@@ -55,7 +56,7 @@ jest.mock("expo/fetch", () => ({
 
 describe("starting the app while the API is rate-limited", () => {
   it("keeps the session and tries again after Retry-After", async () => {
-    await writeSecure("tokuly.session.active", "rt-me");
+    await writeSecure(VAULT.active, "rt-me");
     const states: string[] = [];
     useSessionStore.subscribe(({ state }) => states.push(state.status));
 
@@ -67,6 +68,6 @@ describe("starting the app while the API is rate-limited", () => {
     expect(refreshes.map((r) => r.token)).toEqual(["rt-me", "rt-me"]);
     const [first, second] = refreshes;
     expect((second?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(950);
-    expect(await readSecure("tokuly.session.active")).toBe("rt-me-2");
+    expect(await readSecure(VAULT.active)).toBe("rt-me-2");
   });
 });

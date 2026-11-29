@@ -1,6 +1,7 @@
 import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { type Api, create, identity } from "@tokuly/api";
+import { VAULT } from "#/features/session/vault";
 import { api, resetApi } from "#/lib/api";
 import { LEAVE_TIMEOUT_MS } from "#/seams/lifecycle";
 import type { Account } from "../account";
@@ -69,8 +70,8 @@ beforeEach(async () => {
   mockOtherBeforeLeave.mockReset();
   mockBeforeEnd.mockReset().mockResolvedValue(undefined);
   const { writeJson } = jest.requireActual("#/platform/secure-storage");
-  await writeJson("tokuly.session.parked", {});
-  await writeJson("tokuly.session.departed", {});
+  await writeJson(VAULT.parked, {});
+  await writeJson(VAULT.departed, {});
   resetApi();
   await api().session.adopt(answer("main", "rt-main"));
   useSessionStore.setState({ state: api().session.state, generation: 0 });
@@ -143,7 +144,7 @@ describe("a feature's beforeEnd", () => {
   beforeEach(async () => {
     // `main` signed out while the server could not be told: its session waits aside.
     const { writeJson } = jest.requireActual("#/platform/secure-storage");
-    await writeJson("tokuly.session.departed", {
+    await writeJson(VAULT.departed, {
       "s-main": { token: "rt-main", allSessions: false },
     });
   });

@@ -17,6 +17,20 @@ export default {
     signUp: "はじめる",
     signIn: "ログイン",
   },
+  server: {
+    title: "どのサーバーにつなぐ？",
+    lead: "Tokuly はだれでもサーバーを立てられます。使っているサーバーのアドレスを入れてね（例: tokuly.example）。",
+    label: "サーバーのアドレス",
+    submit: "このサーバーにつなぐ",
+    change: "サーバーを変える · {{host}}",
+    switchNote: "いまのアカウントはこの端末に残ります。このサーバーにもどると、また続けられるよ。",
+    invalid:
+      "アドレスの形がちがうみたい。tokuly.example や https://tokuly.example のように入れてね。",
+    insecure: "https のサーバーにだけつなげます。アドレスが https:// ではじまるか確認してね。",
+    unreachable: "サーバーにつながりませんでした。アドレスとネットワークを確認してね。",
+    notTokuly: "ここは Tokuly のサーバーではないみたい。アドレスを確認してね。",
+    failed: "サーバーを切り替えられませんでした。もう一度ためしてね。",
+  },
   accounts: {
     continueTitle: "この端末のアカウント",
     continue: "@{{handle}}で続ける",
@@ -85,6 +99,7 @@ export default {
     licenses: "オープンソースライセンス",
     title: "設定",
     accounts: "アカウント切り替え",
+    serverLabel: "サーバー",
     web: "そのほかの設定",
     webHint: "まだアプリにない設定は、Webでひらくよ",
     webNote: "アプリのアカウントのまま、Webでひらくよ！",

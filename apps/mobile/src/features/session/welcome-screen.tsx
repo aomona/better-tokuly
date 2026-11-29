@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "#/components/button";
 import { LogoMark } from "#/components/logo";
 import { Section } from "#/components/page";
+import { SERVER_URL } from "#/lib/config";
 import { AccountList } from "./account-list";
 import { useDeviceAccounts } from "./device-accounts";
 
@@ -42,6 +43,13 @@ export function WelcomeScreen() {
             {tm("welcome.signIn")}
           </Button>
         </Link>
+        {SERVER_URL ? (
+          <Link href="/server" asChild>
+            <Button testID="welcome-server" variant="ghost" block>
+              {tm("server.change", { host: new URL(SERVER_URL).host })}
+            </Button>
+          </Link>
+        ) : null}
       </View>
     </SafeAreaView>
   );

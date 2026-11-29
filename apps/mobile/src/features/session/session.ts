@@ -1,16 +1,19 @@
 import { Code, ConnectError, identity } from "@tokuly/api";
+import { reloadAppAsync } from "expo";
 import { api, apiWith, authClient, resetApi, settleApi } from "#/lib/api";
+import { CHOSEN_SERVER_KEY, SERVER_URL } from "#/lib/config";
 import { prepareRealtime, resetRealtime } from "#/lib/realtime";
 import { DEVICE_ID_KEY } from "#/platform/device";
 import { forgetPreviousInstall } from "#/platform/install";
+import { writeSecure } from "#/platform/secure-storage";
 import { FEATURE_SECURE_KEYS, runBeforeEnd, runBeforeLeave, runForget } from "#/seams/lifecycle";
 import { currentAccount } from "./account";
 import { withParkedTokens } from "./parked";
 import { useSessionStore } from "./store";
 import {
-  ACCOUNT_KEYS,
   activeTokenStore,
   addDeparted,
+  adoptUnscopedVault,
   departedTokenStore,
   departedTokens,
   departPreviousInstall,
@@ -19,6 +22,8 @@ import {
   forgetParked,
   parkActive,
   parkedTokens,
+  previousInstallKeys,
+  rememberServer,
   rotateParked,
 } from "./vault";
 
@@ -40,14 +45,22 @@ function bindStore(nextGeneration = false): void {
  * storage, unless this is a new install (its keychain may hold a previous
  * one's accounts: they are ended on the server, best effort, and forgotten). Never leaves the session unknown, which would keep the
  * splash screen up for good: when the device's storage fails, the app starts
- * signed out.
+ * signed out. With no server chosen yet, nobody is signed in (the app asks for one).
  */
 export async function startSession(): Promise<void> {
   try {
+    // First, so that a reinstall departs them with the rest of their server's accounts.
+    await adoptUnscopedVault();
     await forgetPreviousInstall(
-      [...ACCOUNT_KEYS, DEVICE_ID_KEY, ...FEATURE_SECURE_KEYS],
+      [...(await previousInstallKeys()), DEVICE_ID_KEY, ...FEATURE_SECURE_KEYS],
       departPreviousInstall,
     );
+    if (!SERVER_URL) {
+      bindStore();
+      api().session.assumeSignedOut();
+      return;
+    }
+    await rememberServer(SERVER_URL);
     await dropDepartedActive();
     await prepareRealtime();
     bindStore();
@@ -239,4 +252,23 @@ export function settleDeparted(): Promise<void> {
       }
     }
   });
+}
+
+/**
+ * Moves this install to the server at `origin` (checked to be one already):
+ * the account in use leaves as on a switch (its features stop sending for it)
+ * and is parked in this server's vault, where it is found again on coming
+ * back. The app then starts over on the other server, with that server's
+ * own accounts. Nothing changes when the account cannot be parked.
+ */
+export async function switchServer(origin: string): Promise<void> {
+  await withParkedTokens(async () => {
+    const current = activeSessionId();
+    if (!current) return;
+    await leave();
+    await park(current);
+  });
+  await rememberServer(origin);
+  await writeSecure(CHOSEN_SERVER_KEY, origin);
+  await reloadAppAsync("The server changed");
 }

@@ -63,6 +63,7 @@ describe("the features on the seams", () => {
       "notifications",
       "security",
       "accounts",
+      "server",
       "web",
       "licenses",
     ]);
@@ -141,6 +142,7 @@ describe("the features on the seams", () => {
       "settings/privacy",
       "settings/profile",
       "settings/security",
+      "settings/server",
       "settings/totp",
       "shorts/mine",
       "shorts/new",

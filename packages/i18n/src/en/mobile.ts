@@ -17,6 +17,21 @@ export default {
     signUp: "Get started",
     signIn: "Sign in",
   },
+  server: {
+    title: "Which server?",
+    lead: "Anyone can run a Tokuly server. Enter the address of yours (for example tokuly.example).",
+    label: "Server address",
+    submit: "Connect to this server",
+    change: "Change server · {{host}}",
+    switchNote:
+      "Your current account stays on this phone. Come back to this server to continue with it.",
+    invalid:
+      "That doesn't look like an address. Enter it like tokuly.example or https://tokuly.example.",
+    insecure: "Only https servers can be used. Check that the address starts with https://.",
+    unreachable: "Couldn't reach the server. Check the address and your network.",
+    notTokuly: "This doesn't seem to be a Tokuly server. Check the address.",
+    failed: "Couldn't switch servers. Try again.",
+  },
   accounts: {
     continueTitle: "Accounts on this device",
     continue: "Continue as @{{handle}}",
@@ -85,6 +100,7 @@ export default {
     licenses: "Open-source licences",
     title: "Settings",
     accounts: "Switch accounts",
+    serverLabel: "Server",
     web: "More settings",
     webHint: "Settings the app doesn't have yet open on the web",
     webNote: "Opens on the web, signed in as this account!",

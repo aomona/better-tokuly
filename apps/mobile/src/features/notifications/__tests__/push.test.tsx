@@ -6,7 +6,7 @@ import { listOf } from "@tokuly/core/stored";
 import * as v from "valibot";
 import { settleDeparted, signOut, switchAccount } from "#/features/session/session";
 import { useSessionStore } from "#/features/session/store";
-import { parkedTokens } from "#/features/session/vault";
+import { parkedTokens, VAULT } from "#/features/session/vault";
 import { api, resetApi } from "#/lib/api";
 import { readJson } from "#/platform/secure-storage";
 import { pushChoiceKey, UNREGISTER_OWED_KEY, usePush, usePushRegistration } from "../push";
@@ -128,7 +128,7 @@ async function signedInMain() {
   resetApi();
   await api().session.adopt(signedInAs("main", "s-main"));
   useSessionStore.setState({ state: api().session.state, generation: 0 });
-  await writeJson("tokuly.session.parked", { "s-alt": "rt-alt" });
+  await writeJson(VAULT.parked, { "s-alt": "rt-alt" });
   await writeSecure(pushChoiceKey("main"), "on");
   await writeSecure(pushChoiceKey("alt"), null);
   await writeSecure(UNREGISTER_OWED_KEY, null);

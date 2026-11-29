@@ -1,6 +1,7 @@
 import type { RefreshTokenStore } from "@tokuly/api";
 import { recordOf } from "@tokuly/core/stored";
 import * as v from "valibot";
+import { CHOSEN_SERVER_KEY, SERVER_URL, serverScope } from "#/lib/config";
 import { readJson, readSecure, writeJson, writeSecure } from "#/platform/secure-storage";
 
 /**
@@ -8,13 +9,33 @@ import { readJson, readSecure, writeJson, writeSecure } from "#/platform/secure-
  * (the session's own store, rotated on every refresh) and the parked ones
  * (a main account, a 裏垢, a creator account), by their session ID. Only
  * this device ever holds them; the server never learns they belong together.
+ *
+ * Each server has a vault of its own (its origin's scope in every key), so
+ * the accounts of one server never meet another's. A list of every server's
+ * accounts can read them all from the servers this install has used
+ * (`knownServers`), without moving anything.
  */
-const ACTIVE_KEY = "tokuly.session.active";
-const PARKED_KEY = "tokuly.session.parked";
-const DEPARTED_KEY = "tokuly.session.departed";
+export function vaultKeys(origin: string) {
+  const scope = serverScope(origin);
+  return {
+    active: `tokuly.session.active.${scope}`,
+    parked: `tokuly.session.parked.${scope}`,
+    departed: `tokuly.session.departed.${scope}`,
+  };
+}
 
-/** Every account this install holds, for forgetting them all at once. */
-export const ACCOUNT_KEYS = [ACTIVE_KEY, PARKED_KEY] as const;
+/** The vault of the server this run talks to. */
+export const VAULT = vaultKeys(SERVER_URL);
+const ACTIVE_KEY = VAULT.active;
+const PARKED_KEY = VAULT.parked;
+const DEPARTED_KEY = VAULT.departed;
+
+/** Before vaults were per server (development builds): their entries move into the current server's. */
+const UNSCOPED = {
+  active: "tokuly.session.active",
+  parked: "tokuly.session.parked",
+  departed: "tokuly.session.departed",
+};
 
 /** session ID → refresh token of each parked account. */
 export type ParkedTokens = Record<string, string>;
@@ -129,16 +150,74 @@ export function departedTokenStore(sessionId: string): RefreshTokenStore {
   };
 }
 
+const SERVERS_KEY = "tokuly.servers";
+
+/** Every server this install has talked to, in the order they were first chosen. */
+export function knownServers(): Promise<string[]> {
+  return readJson(SERVERS_KEY, v.array(v.string()), []);
+}
+
+export async function rememberServer(origin: string): Promise<void> {
+  const known = await knownServers();
+  if (!known.includes(origin)) await writeJson(SERVERS_KEY, [...known, origin]);
+}
+
+/**
+ * What a new install forgets of a previous one's (`forgetPreviousInstall`):
+ * the accounts of every server it used, and which server it was on. The
+ * departed ones stay, to be ended on their servers.
+ */
+export async function previousInstallKeys(): Promise<string[]> {
+  const scoped = (await knownServers()).flatMap((origin) => {
+    const keys = vaultKeys(origin);
+    return [keys.active, keys.parked];
+  });
+  return [...scoped, CHOSEN_SERVER_KEY];
+}
+
 /**
  * A new install found the accounts of a previous one in the keychain (iOS
  * keeps it across an uninstall): they are not signed in here, but their
- * sessions may be alive on the server with this phone's push token, so they
- * go aside as departed, to be ended there.
+ * sessions may be alive on their servers with this phone's push token, so
+ * they go aside as departed, each in its server's vault, to be ended there
+ * the next time the app is on that server.
  */
 export async function departPreviousInstall(): Promise<void> {
-  const active = await activeTokenStore.get();
-  const parked = await parkedTokens();
-  if (active) await addDeparted("previous-install", { token: active, allSessions: false });
-  for (const [sessionId, token] of Object.entries(parked))
-    await addDeparted(sessionId, { token, allSessions: false });
+  for (const origin of await knownServers()) {
+    const keys = vaultKeys(origin);
+    const active = await readSecure(keys.active);
+    const parked = await readJson(keys.parked, recordOf(v.string()), {});
+    const departed = await readJson(keys.departed, recordOf(DepartedSchema), {});
+    if (active) departed["previous-install"] = { token: active, allSessions: false };
+    for (const [sessionId, token] of Object.entries(parked))
+      departed[sessionId] = { token, allSessions: false };
+    await writeJson(keys.departed, departed);
+  }
+}
+
+/**
+ * Before vaults were per server, a build talked to its own server only
+ * (`EXPO_PUBLIC_TOKULY_URL`, else the web dev server): that server issued
+ * whatever the old vault holds.
+ */
+const UNSCOPED_ORIGIN = new URL(process.env.EXPO_PUBLIC_TOKULY_URL ?? "http://localhost:3000")
+  .origin;
+
+/**
+ * The vault of an install from before vaults were per server moves into the
+ * vault of the server that issued its tokens, never the one chosen now: a
+ * token of one server is never sent to another. Runs with no server chosen
+ * as well (it only moves entries in storage).
+ */
+export async function adoptUnscopedVault(): Promise<void> {
+  const target = vaultKeys(UNSCOPED_ORIGIN);
+  let moved = false;
+  for (const name of ["active", "parked", "departed"] as const) {
+    const value = await readSecure(UNSCOPED[name]);
+    if (value === null) continue;
+    if ((await readSecure(target[name])) === null) await writeSecure(target[name], value);
+    await writeSecure(UNSCOPED[name], null);
+    moved = true;
+  }
+  if (moved) await rememberServer(UNSCOPED_ORIGIN);
 }

@@ -1,9 +1,10 @@
 import type { SessionState } from "@tokuly/api";
 import { create } from "zustand";
+import { SERVER_URL } from "#/lib/config";
 
-/** Where a signed-in start lands, and where everyone else does. */
+/** Where a signed-in start lands, and where everyone else does (the server first, until one is chosen). */
 export const SIGNED_IN_HOME = "/map";
-export const SIGNED_OUT_HOME = "/welcome";
+export const SIGNED_OUT_HOME = SERVER_URL ? "/welcome" : "/server";
 
 /** Which part of the app a route belongs to: `/` itself, the signed-in screens, or sign-in. */
 export type RouteArea = "root" | "app" | "auth";

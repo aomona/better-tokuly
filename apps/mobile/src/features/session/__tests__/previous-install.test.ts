@@ -2,9 +2,11 @@ import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { waitFor } from "@testing-library/react-native";
 import { create, identity } from "@tokuly/api";
+import { SERVER_URL } from "#/lib/config";
 import { readSecure, writeSecure } from "#/platform/secure-storage";
 import { startSession } from "../session";
 import { useSessionStore } from "../store";
+import { rememberServer, VAULT, vaultKeys } from "../vault";
 
 // Of the features' hooks (`#/seams/lifecycle`), the one a session that left meets (its push
 // registrations go), and what live keeps for the device's accounts (an unanswered gift).
@@ -70,8 +72,13 @@ jest.mock("expo/fetch", () => ({
 
 describe("a reinstall", () => {
   it("signs the previous install's accounts out on the server before forgetting them", async () => {
-    await writeSecure("tokuly.session.active", "rt-before");
-    await writeSecure("tokuly.session.parked", JSON.stringify({ "s-other": "rt-other" }));
+    await rememberServer(SERVER_URL);
+    await writeSecure(VAULT.active, "rt-before");
+    await writeSecure(VAULT.parked, JSON.stringify({ "s-other": "rt-other" }));
+    // An account on another server the previous install was on.
+    const elsewhere = vaultKeys("https://elsewhere.example");
+    await rememberServer("https://elsewhere.example");
+    await writeSecure(elsewhere.parked, JSON.stringify({ "s-far": "rt-far" }));
     await writeSecure(
       "tokuly.live.gifts",
       JSON.stringify({ before: { streamId: "s1", key: "gift-k", coins: "100", message: "" } }),
@@ -79,8 +86,13 @@ describe("a reinstall", () => {
 
     await startSession();
     expect(useSessionStore.getState().state.status).toBe("signedOut");
-    expect(await readSecure("tokuly.session.active")).toBeNull();
-    expect(await readSecure("tokuly.session.parked")).toBeNull();
+    expect(await readSecure(VAULT.active)).toBeNull();
+    expect(await readSecure(VAULT.parked)).toBeNull();
+    expect(await readSecure(elsewhere.parked)).toBeNull();
+    // That server's account is ended the next time the app is on it.
+    expect(JSON.parse((await readSecure(elsewhere.departed)) ?? "{}")).toEqual({
+      "s-far": { token: "rt-far", allSessions: false },
+    });
     // A gift the previous install left unanswered is not the new install's to repeat.
     expect(await readSecure("tokuly.live.gifts")).toBeNull();
 
@@ -95,6 +107,6 @@ describe("a reinstall", () => {
         "SignOut as other",
       ]),
     );
-    await waitFor(async () => expect(await readSecure("tokuly.session.departed")).toBe("{}"));
+    await waitFor(async () => expect(await readSecure(VAULT.departed)).toBe("{}"));
   });
 });

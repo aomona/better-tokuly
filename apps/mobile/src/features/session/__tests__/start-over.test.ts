@@ -1,6 +1,7 @@
 import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { create, identity } from "@tokuly/api";
+import { VAULT } from "#/features/session/vault";
 import { api, resetApi } from "#/lib/api";
 import { enterAccount, signOut } from "../session";
 import { useSessionStore } from "../store";
@@ -54,8 +55,8 @@ async function signedInAs(user: string): Promise<void> {
 
 beforeEach(async () => {
   const { writeJson } = jest.requireActual("#/platform/secure-storage");
-  await writeJson("tokuly.session.parked", {});
-  await writeJson("tokuly.session.departed", {});
+  await writeJson(VAULT.parked, {});
+  await writeJson(VAULT.departed, {});
 });
 
 describe("starting over as another account", () => {
