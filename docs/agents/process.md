@@ -20,6 +20,9 @@ worktrees. The other agent (`agent:mac`) works through issues and pull requests 
   in the tools, instead of letting each agent retry (owner, 11/29);
 - idle capacity — fewer delegates running than the machine allows: start the next issues by priority,
   at least half of them new features; no delegate running is never "nothing to do".
+  The machine, not a fixed count, sets the number: at most 3 agents building the Rust backend at once,
+  1 on Android/Gradle, the rest on light work (web, docs, reviews). While memguard killed builds in the
+  last hour, start no new heavy agent; when nothing was killed and memory is free, fill the slots (owner, 11/29).
 
 ## Delegating
 
