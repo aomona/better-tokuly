@@ -5,6 +5,7 @@
 # A dozen agents build at once here. Without a limit they start a hundred compilers on 16
 # cores, and the generated API crate alone takes 3-6 GB per compilation: the machine ran out
 # of memory and rebooted. With it, compilations beyond the limits wait their turn:
+#   - big ones (the API crate, test binaries, binaries) until there is memory for them,
 #   - HEAVY_SLOTS at a time for the huge crates (the API crate takes up to 13 GB: one),
 #   - SLOTS at a time for everything else.
 # A slot is a flock(2) lock held by this process's `flock` child, so a build that is killed
@@ -17,6 +18,8 @@ SLOTS_DIR="${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/run/rustc-slots"
 SLOTS=${RUSTC_GATE_SLOTS:-14}
 HEAVY_SLOTS=${RUSTC_GATE_HEAVY_SLOTS:-1}
 BUSY=222 # flock's exit code when a slot is taken; no compiler exits with it
+BIG_MB=${RUSTC_GATE_BIG_MB:-12000}         # what a big compilation takes at its peak
+RESERVE_MB=${RUSTC_GATE_RESERVE_MB:-10000} # left free: memguard's 8 GB and the small compilations
 
 # The server of this sccache build, for compilations and sccache's own commands alike. Not the
 # default port: a server cannot be stopped while it compiles, so the previous build's server
@@ -51,9 +54,70 @@ set -- "$@" --remap-path-scope=all
 # what unblocks everyone else. (RUSTC_GATE_BYPASS=1 in the environment of that build.)
 [ -n "${RUSTC_GATE_BYPASS:-}" ] && exec "$REAL" "$@"
 
+# Big compilations take 9-13 GB each: the API crate, and the test binaries and binaries of the
+# workspace when they generate code (`cargo check` and clippy do not). A slot says nothing about
+# memory: five of them started together, and memguard killed one after another, each after ten
+# minutes of work. So they wait for memory instead of a slot, before they start (admit).
+# There is no cgroup or systemd in this container to do it (/sys/fs/cgroup is read-only).
+is_big() {
+  case "$1" in
+    *" --crate-name tokuly_proto "*) return 0 ;;
+    *" --crate-name build_script_"*) return 1 ;;
+    *" --test "* | *" --crate-type bin "*) [[ $1 =~ \ --emit[=\ ][a-z,-]*link ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+# The big compilations running machine-wide (the lead's too), and the memory they will still
+# take: each one's peak minus what it holds now.
+count_big() {
+  running=0 pending=0
+  local pid args rss
+  for pid in $(pgrep -x 'rustc|clippy-driver'); do
+    { args=" $(tr '\0' ' ' < "/proc/$pid/cmdline") "
+      rss=$(awk '/^VmRSS/ {print int($2/1024)}' "/proc/$pid/status"); } 2>/dev/null || continue # gone
+    is_big "$args" || continue
+    running=$((running + 1))
+    [ "${rss:-0}" -lt "$BIG_MB" ] && pending=$((pending + BIG_MB - rss))
+  done
+}
+
+# One big compilation is admitted at a time, when the memory free after all of them reach their
+# peak stays above RESERVE_MB, or when no big compilation runs: then nothing that waiting would
+# free holds the memory. The admission is a flock(2) lock like the slots. It is held until the
+# compilation's rustc runs (found by its unique `-C metadata=`), so the next one counts it.
+admit() {
+  local lock avail said='' meta='' prev='' crate=''
+  for arg; do
+    case "$prev" in -C) [ "${arg#metadata=}" != "$arg" ] && meta=$arg ;; --crate-name) crate=$arg ;; esac
+    prev=$arg
+  done
+  say() { [ -n "$said" ] || echo "rustc-gate: $crate waits for memory ($*)" >&2; said=1; }
+  exec {lock}>"$SLOTS_DIR/admit"
+  flock --wait 5 "$lock" || { say "another big compilation waits before it"; flock "$lock"; }
+  while :; do
+    count_big
+    avail=$(awk '/^MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+    { [ $((avail - pending - BIG_MB)) -ge "$RESERVE_MB" ] || [ "$running" -eq 0 ]; } && break
+    say "$((avail / 1000)) GB free; $running big compilation(s) running will take $((pending / 1000)) GB more"
+    sleep 5
+  done
+  [ -n "$meta" ] && ( exec >/dev/null 2>&1
+    for _ in $(seq 30); do
+      kill -0 $$ || exit # done: a cache hit starts no rustc
+      for pid in $(pgrep -f -- "-C $meta "); do
+        case "$(cat "/proc/$pid/comm")" in rustc | clippy-driver) exit ;; esac
+      done
+      sleep 1
+    done ) &
+  exec {lock}>&-
+}
+
+# The API crate waits for memory and then for its slot; the other big ones only for memory.
 case " $* " in
-  *" --crate-name tokuly_proto "*) dir="$SLOTS_DIR/heavy"; count=$HEAVY_SLOTS ;;
-  *) dir="$SLOTS_DIR/normal"; count=$SLOTS ;;
+  *" --crate-name tokuly_proto "*) admit "$@"; dir="$SLOTS_DIR/heavy"; count=$HEAVY_SLOTS ;;
+  *) is_big " $* " && { admit "$@"; exec "$REAL" "$@"; }
+     dir="$SLOTS_DIR/normal"; count=$SLOTS ;;
 esac
 
 # Take the first free slot...

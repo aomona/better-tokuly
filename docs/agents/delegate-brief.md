@@ -16,7 +16,8 @@ Copy the first rule into the brief word for word: a link to it is not enough, ag
   command pattern — other agents run the same servers and builds from their worktrees.
 - **Your own checkout**: a worktree and a build directory `$TOKULY_DEV_HOME/target/<name>`;
   `CARGO_INCREMENTAL=0`; build and test only the crates you touch plus `tokuly-server`; delete
-  `debug/incremental` and the directory when done. Never `cargo clean` anything else.
+  `debug/incremental` and the directory when done. Never `cargo clean` anything else. A big compilation
+  waits for free memory in the gate by itself (`rustc-gate: … waits for memory`): no wait loops of your own.
 - **Keep the existing rules** of the area you extend: audiences and blocks both ways, withdrawal events,
   rate limits, the egress guard, session revocation, account safety on mobile (`apps/mobile/README.md`).
   Classify every new RPC in `backend/crates/core/src/api_access.rs` and the dev scope catalogue.

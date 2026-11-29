@@ -5,7 +5,7 @@
 set -euo pipefail
 D=$TOKULY_DEV_HOME
 HERE=$(cd "$(dirname "$0")" && pwd)
-mkdir -p "$D/libexec" "$D/libexec-build" "$HOME/.cargo/bin" "$HOME/.config/sccache"
+mkdir -p "$D/libexec" "$D/libexec-build" "$D/run/rustc-slots/heavy" "$D/run/rustc-slots/normal" "$HOME/.cargo/bin" "$HOME/.config/sccache"
 
 # The real binary: sccache with sccache-rust-basedirs.patch, which lets the gate leave each
 # agent's worktree and target directory out of the cache key. It must keep the name `sccache`
@@ -25,7 +25,9 @@ if [ "$(cat "$D/libexec/sccache.patch" 2>/dev/null)" != "$patch_sum" ]; then
   echo "sccache rebuilt: give it the next SCCACHE_SERVER_PORT in rustc-gate; stop the old server once idle"
 fi
 
-install -m 755 "$HERE/rustc-gate" "$HOME/.cargo/bin/sccache"
+# Renamed into place: bash reads a running script as it goes, and running gates keep the old file.
+install -m 755 "$HERE/rustc-gate" "$HOME/.cargo/bin/sccache.new"
+mv "$HOME/.cargo/bin/sccache.new" "$HOME/.cargo/bin/sccache"
 printf '[cache.disk]\ndir = "%s/.cache/sccache"\nsize = 42949672960\n' "$HOME" > "$HOME/.config/sccache/config"
 grep -q '^rustc-wrapper' "$HOME/.cargo/config.toml" 2>/dev/null || cat >> "$HOME/.cargo/config.toml" <<CFG
 
