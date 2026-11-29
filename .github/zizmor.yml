@@ -1,0 +1,22 @@
+# zizmor (the "Workflows: zizmor" job in ci.yml) runs with the pedantic persona, so that
+# `template-injection` refuses every `${{ }}` inside a shell script (#817). The audits below
+# still have findings in our workflows and are off until each is dealt with (#850).
+rules:
+  unpinned-uses:
+    disable: true
+  artipacked:
+    disable: true
+  self-repository:
+    disable: true
+  undocumented-permissions:
+    disable: true
+  excessive-permissions:
+    disable: true
+  dependabot-cooldown:
+    disable: true
+  superfluous-actions:
+    disable: true
+  concurrency-limits:
+    disable: true
+  cache-poisoning:
+    disable: true

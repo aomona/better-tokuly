@@ -407,7 +407,7 @@ jobs:
           tools/init-env.sh
           # As in the browser tests: a small map region and no request limits (the flows make
           # their accounts from one address). The edge on the port the emulator is given.
-          sed -i 's/^TOKULY_MAP_REGION_BBOX=.*/TOKULY_MAP_REGION_BBOX=139.695,35.655,139.705,35.665/; s/^TOKULY_MAP_REGION_MAXZOOM=.*/TOKULY_MAP_REGION_MAXZOOM=12/; s|^TOKULY_PUBLIC_URL=.*|TOKULY_PUBLIC_URL=${{ env.SERVER }}|; s/^TOKULY_HTTP_PORT=.*/TOKULY_HTTP_PORT=8080/' .env
+          sed -i 's/^TOKULY_MAP_REGION_BBOX=.*/TOKULY_MAP_REGION_BBOX=139.695,35.655,139.705,35.665/; s/^TOKULY_MAP_REGION_MAXZOOM=.*/TOKULY_MAP_REGION_MAXZOOM=12/; s|^TOKULY_PUBLIC_URL=.*|TOKULY_PUBLIC_URL='"$SERVER"'|; s/^TOKULY_HTTP_PORT=.*/TOKULY_HTTP_PORT=8080/' .env
           echo 'TOKULY_RATE_LIMITS=false' >> .env
       - name: Start the stack
         run: tools/ci/stack-up.sh
@@ -453,7 +453,7 @@ jobs:
             # ([touch-log]) and skipped frames (Choreographer), a crash at launch. On failure,
             # also what the device shows.
             adb logcat -G 32M
-            maestro test apps/mobile/maestro --env SERVER=${{ env.SERVER }} --test-output-dir "$RUNNER_TEMP/mobile-screenshots" --format junit --output "$RUNNER_TEMP/maestro.xml" --debug-output "$RUNNER_TEMP/maestro"; status=$?; adb logcat -d -v threadtime > "$RUNNER_TEMP/maestro-logcat.txt"; [ $status -eq 0 ] || { adb exec-out screencap -p > "$RUNNER_TEMP/maestro-screen.png"; exit 1; }
+            maestro test apps/mobile/maestro --env SERVER="$SERVER" --test-output-dir "$RUNNER_TEMP/mobile-screenshots" --format junit --output "$RUNNER_TEMP/maestro.xml" --debug-output "$RUNNER_TEMP/maestro"; status=$?; adb logcat -d -v threadtime > "$RUNNER_TEMP/maestro-logcat.txt"; [ $status -eq 0 ] || { adb exec-out screencap -p > "$RUNNER_TEMP/maestro-screen.png"; exit 1; }
 
       - name: Keep the Maestro output
         if: always()

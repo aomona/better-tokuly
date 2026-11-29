@@ -41,6 +41,8 @@ jobs:
       # The images are built under this tag locally and renamed when published.
       TOKULY_VERSION: candidate
       REGISTRY: ghcr.io/${{ github.repository }}
+      ARCH: ${{ matrix.arch }}
+      RELEASE: ${{ inputs.release }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -127,10 +129,10 @@ jobs:
         if: inputs.tags != ''
         run: |
           for image in backend web tiles postgres; do
-            docker tag "$REGISTRY/$image:candidate" "$REGISTRY/$image:sha-${GITHUB_SHA::12}-${{ matrix.arch }}"
-            docker push "$REGISTRY/$image:sha-${GITHUB_SHA::12}-${{ matrix.arch }}"
+            docker tag "$REGISTRY/$image:candidate" "$REGISTRY/$image:sha-${GITHUB_SHA::12}-$ARCH"
+            docker push "$REGISTRY/$image:sha-${GITHUB_SHA::12}-$ARCH"
           done
-          if [ "${{ inputs.release && matrix.arch == 'amd64' }}" = true ]; then
+          if [ "$RELEASE" = true ] && [ "$ARCH" = amd64 ]; then
             docker push "$REGISTRY/ci-demo-data:sha-${GITHUB_SHA::12}"
           fi
 
@@ -143,17 +145,19 @@ jobs:
     env:
       REGISTRY: ghcr.io/${{ github.repository }}
       TAGS: ${{ inputs.tags }}
+      RELEASE: ${{ inputs.release }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Join the two architectures under each tag
         run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           sha="sha-${GITHUB_SHA::12}"
           for image in backend web tiles postgres; do
             names=()
             for tag in "$sha" $TAGS; do names+=(-t "$REGISTRY/$image:$tag"); done
             docker buildx imagetools create "${names[@]}" "$REGISTRY/$image:$sha-amd64" "$REGISTRY/$image:$sha-arm64"
           done
-          if [ "${{ inputs.release }}" = true ]; then
+          if [ "$RELEASE" = true ]; then
             for tag in $TAGS; do docker buildx imagetools create -t "$REGISTRY/ci-demo-data:$tag" "$REGISTRY/ci-demo-data:$sha"; done
           fi

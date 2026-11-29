@@ -45,6 +45,7 @@ jobs:
       studio: ${{ steps.filter.outputs.studio }}
       studio-shell: ${{ steps.filter.outputs.studio-shell }}
       packages-js: ${{ steps.filter.outputs.packages }}
+      workflows: ${{ steps.filter.outputs.workflows }}
       test-parts: ${{ steps.parts.outputs.list }}
     steps:
       - uses: actions/checkout@v7
@@ -132,6 +133,8 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-js/**'
+            workflows:
+              - '.github/**'
       - name: Choose the crates to build and test
         id: packages
         env:
@@ -145,6 +148,27 @@ jobs:
           echo "touched=$touched" >> "$GITHUB_OUTPUT"
       - id: parts
         run: echo "list=[$(seq -s , 1 "$BACKEND_TEST_PARTS")]" >> "$GITHUB_OUTPUT"
+
+  # ── Workflows ───────────────────────────────────────────────────────────────
+  # zizmor over every workflow and action (.github/zizmor.yml says which audits run). Among
+  # them: no `${{ }}` inside a shell script, whatever it expands to; values go in through `env:`.
+  workflows-lint:
+    name: "Workflows: zizmor"
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          persona: pedantic
+          online-audits: false
+          advanced-security: false
+          annotations: true
 
   # ── API contract ────────────────────────────────────────────────────────────
   proto-lint:
