@@ -288,19 +288,12 @@ impl RealtimeConfig {
 /// Parses `500ms`, `25s`, `2m`, `1h`, `13d` or a bare number of seconds.
 pub fn parse_duration(text: &str) -> Result<Duration, String> {
     let text = text.trim();
-    let split = text.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(text.len());
-    let (number, unit) = text.split_at(split);
-    let value: f64 =
-        number.parse().map_err(|_| format!("`{text}` is not a duration (examples: 500ms, 25s, 2m, 1h, 13d)"))?;
-    let seconds = match unit.trim() {
-        "ms" => value / 1000.0,
-        "" | "s" => value,
-        "m" => value * 60.0,
-        "h" => value * 3600.0,
-        "d" => value * 86_400.0,
-        other => return Err(format!("unknown duration unit `{other}` (use ms, s, m, h or d)")),
-    };
-    Duration::try_from_secs_f64(seconds).map_err(|e| format!("`{text}` is not a usable duration: {e}"))
+    // A bare number is seconds, as it always was here; humantime wants a unit.
+    if let Ok(seconds) = text.parse::<f64>() {
+        return Duration::try_from_secs_f64(seconds).map_err(|e| format!("`{text}` is not a usable duration: {e}"));
+    }
+    humantime::parse_duration(text)
+        .map_err(|e| format!("`{text}` is not a duration ({e}; examples: 500ms, 25s, 2m, 1h, 13d)"))
 }
 
 impl RealtimeConfig {
@@ -345,7 +338,10 @@ mod tests {
         assert_eq!(parse_duration("1h").unwrap(), Duration::from_secs(3600));
         assert_eq!(parse_duration("13d").unwrap(), MAX_SELF_SIGNED_VALIDITY);
         assert!(parse_duration("soon").is_err());
-        assert!(parse_duration("5 weeks").is_err());
+        // humantime's units and combinations work too.
+        assert_eq!(parse_duration("1m 30s").unwrap(), Duration::from_secs(90));
+        assert_eq!(parse_duration("2weeks").unwrap(), Duration::from_secs(14 * 86_400));
+        assert!(parse_duration("5 fortnights").is_err());
         assert!(parse_duration("").is_err());
     }
 

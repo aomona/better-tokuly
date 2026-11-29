@@ -320,17 +320,11 @@ struct EmojiOut {
     role_ids_that_can_be_used_this_emoji_as_reaction: Vec<String>,
 }
 
-/// The file extension Misskey gives an image of this content type.
+/// The usual file extension of a content type (mime-db, e.g. `jpg` for
+/// `image/jpeg`), `bin` when it has none.
 pub fn extension_for(content_type: &str) -> &'static str {
-    match content_type.split(';').next().unwrap_or_default().trim() {
-        "image/png" | "image/apng" => "png",
-        "image/gif" => "gif",
-        "image/webp" => "webp",
-        "image/jpeg" | "image/jpg" => "jpg",
-        "image/avif" => "avif",
-        "image/svg+xml" => "svg",
-        _ => "bin",
-    }
+    let essence = content_type.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+    mime2ext::mime2ext(essence.as_str()).unwrap_or("bin")
 }
 
 /// A pack being written.
@@ -454,7 +448,9 @@ mod tests {
         assert_eq!(extension_for("image/gif"), "gif");
         assert_eq!(extension_for("image/webp"), "webp");
         assert_eq!(extension_for("image/jpeg; charset=binary"), "jpg");
-        assert_eq!(extension_for("application/zip"), "bin");
+        assert_eq!(extension_for("image/avif"), "avif");
+        assert_eq!(extension_for("image/svg+xml"), "svg");
+        assert_eq!(extension_for("application/x-unheard-of"), "bin");
     }
 
     fn exported(name: &str, content_type: &str) -> ExportedEmoji {

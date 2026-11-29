@@ -64,17 +64,10 @@ impl SecretKind {
     }
 }
 
-const BASE62: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
+/// The CRC-32 (IEEE 802.3, the checksum GitHub-style tokens carry) of
+/// `body` in base62, padded to [`CHECKSUM_CHARS`] (62⁶ > 2³²).
 fn checksum(body: &str) -> String {
-    // CRC-32 (IEEE 802.3), the checksum GitHub-style tokens carry.
-    let mut value = crc32fast::hash(body.as_bytes());
-    let mut out = [b'0'; CHECKSUM_CHARS];
-    for slot in out.iter_mut().rev() {
-        *slot = BASE62[(value % 62) as usize];
-        value /= 62;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    format!("{:0>CHECKSUM_CHARS$}", base62::encode(crc32fast::hash(body.as_bytes())))
 }
 
 /// A new secret of the given kind.
@@ -127,6 +120,14 @@ pub fn normalize_user_code(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checksums_keep_their_format() {
+        // Computed by the hand-written encoder this replaced.
+        assert_eq!(checksum("tkl_pat_000000000000000000000000000000000000"), "27O1m3");
+        assert_eq!(checksum("tkl_bot_ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"), "40xfTz");
+        assert_eq!(checksum(""), "000000");
+    }
 
     #[test]
     fn crc32_matches_the_standard_check_value() {

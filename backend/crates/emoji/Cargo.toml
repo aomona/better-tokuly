@@ -35,6 +35,7 @@ unicode-normalization.workspace = true
 # compression such packs use; zopfli (the slow, smaller encoder that the
 # crate's `deflate` feature adds) is not needed.
 zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+mime2ext.workspace = true
 
 [dev-dependencies]
 tokuly-testkit.workspace = true

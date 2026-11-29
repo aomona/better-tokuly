@@ -76,7 +76,7 @@ fn kind_text(kind: Kind) -> &'static str {
 /// ` (did you mean `x`?)` for the closest known name, if one is close.
 fn suggestion<'a>(given: &str, known: impl Iterator<Item = &'a str>) -> String {
     known
-        .map(|k| (distance(given, k), k))
+        .map(|k| (strsim::levenshtein(given, k), k))
         .filter(|(d, k)| *d <= 2.max(k.len() / 4))
         .min()
         .map(|(_, k)| format!(" (did you mean `{k}`?)"))
@@ -84,21 +84,6 @@ fn suggestion<'a>(given: &str, known: impl Iterator<Item = &'a str>) -> String {
 }
 
 /// Levenshtein distance.
-fn distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut previous = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let current = row[j + 1];
-            row[j + 1] = if ca == *cb { previous } else { 1 + previous.min(row[j]).min(row[j + 1]) };
-            previous = current;
-        }
-    }
-    row[b.len()]
-}
-
 /// A stored value written as TOML.
 pub fn to_toml(def: &Def, raw: &str) -> String {
     match def.kind {

@@ -45,6 +45,7 @@ hex.workspace = true
 hmac.workspace = true
 sha2.workspace = true
 clickhouse.workspace = true
+base62.workspace = true
 
 [dev-dependencies]
 # The API reference describes every package, and the tests check the access

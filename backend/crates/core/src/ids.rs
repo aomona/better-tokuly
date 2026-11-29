@@ -23,12 +23,9 @@ pub fn parse_ids<S: AsRef<str>>(values: &[S]) -> AppResult<Vec<Uuid>> {
     values.iter().map(|v| parse_id(v.as_ref())).collect()
 }
 
-const BASE62: &[u8; 62] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-/// Random base62 string, e.g. for tokens and codes.
+/// Random base62 string (`0-9`, `A-Z`, `a-z`, uniformly), e.g. for tokens and codes.
 pub fn random_base62(len: usize) -> String {
-    let mut rng = rand::rng();
-    (0..len).map(|_| BASE62[rng.random_range(0..BASE62.len())] as char).collect()
+    rand::rng().sample_iter(rand::distr::Alphanumeric).take(len).map(char::from).collect()
 }
 
 /// An 11-character public ID for shareable content (~65 bits of entropy).

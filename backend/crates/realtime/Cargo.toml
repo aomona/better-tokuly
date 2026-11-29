@@ -43,6 +43,7 @@ parking_lot.workspace = true
 dashmap.workspace = true
 hex.workspace = true
 tokio-tungstenite = { version = "0.30", optional = true }
+humantime.workspace = true
 
 [dev-dependencies]
 tokuly-testkit.workspace = true
