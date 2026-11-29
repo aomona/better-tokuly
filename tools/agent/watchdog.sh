@@ -41,6 +41,13 @@ if [ -x "$bin" ] && [ "$(stat -c %Y "$bin")" -lt "$changed" ]; then
   echo "FAIL dev api binary is older than main's last backend change: tools/agent/machine/dev-api-from-ci.sh (or rebuild: CARGO_TARGET_DIR=…/target/main cargo build -p tokuly-server, then machine/dev.sh api)"
 fi
 
+# Builds memguard killed in the last hour: agents fighting over memory, even if every thread is moving.
+memlog=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/logs/memguard.log
+if [ -f "$memlog" ]; then
+  kills=$(awk -v since="$(date -d '1 hour ago' '+%F %T')" '($1 " " $2) >= since && /killing (rustc|mold|ld|java)/' "$memlog" | wc -l)
+  [ "$kills" -gt 0 ] && echo "FAIL memguard killed $kills builds in the last hour: agents are fighting over memory (docs/agents/process.md)"
+fi
+
 # Capture the start of this check. Anything posted after this point will still
 # be returned by the next run if it arrives while the requests are in flight.
 checked_at=$(date -u +%FT%TZ) || { echo "FAIL could not read the current time; cursor unchanged" >&2; exit 1; }
