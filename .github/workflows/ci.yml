@@ -32,6 +32,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # To find the last run on main that finished (below).
+      actions: read
     outputs:
       proto: ${{ steps.filter.outputs.proto }}
       backend: ${{ steps.filter.outputs.backend }}
@@ -48,9 +50,28 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # A push is compared with the commit before it. On main nearly every run is cancelled by the
+      # next merge (see `concurrency`), and what a cancelled run did not check, the next one would
+      # not check either: a push is compared with the last commit whose run finished instead.
+      - name: Last commit whose run finished
+        id: base
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch "$BRANCH" --event push --limit 100 \
+            --json headSha,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // ""')
+          # Unknown here (a force-push rewrote it, or no run finished yet): the commit before, as usual.
+          if [ -n "$sha" ] && git cat-file -e "$sha^{commit}" 2>/dev/null; then
+            echo "Comparing with $sha, the last commit whose run finished"
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         id: filter
         with:
+          # Empty (pull requests, or no finished run): the filter's own choice of base.
+          base: ${{ steps.base.outputs.sha }}
           filters: |
             proto:
               - 'proto/**'
