@@ -103,6 +103,11 @@ meilisearch-sdk = "0.33"
 # ── auth & crypto ──
 argon2 = "0.6"
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
+# LiveKit's server SDK: access tokens, webhooks, the room service (and its protocol types).
+livekit-api = { version = "0.11", default-features = false, features = ["access-token", "webhooks", "services"] }
+livekit-protocol = "0.9"
+# Protobuf messages (the LiveKit room service stub in the chat tests).
+prost = "0.14"
 ed25519-dalek = { version = "3", features = ["pkcs8", "pem"] }
 webauthn-rs = { version = "0.6.2", features = ["danger-allow-state-serialisation", "conditional-ui"] }
 totp-rs = { version = "6", features = ["otpauth", "gen_secret"] }
