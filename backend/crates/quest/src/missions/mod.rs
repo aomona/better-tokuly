@@ -694,10 +694,19 @@ impl Quest {
         // A metric that left the code cannot be drawn again anyway.
         let replaced_metric = Metric::from_key(&mission.metric);
         let seed = draw::seed(user_id, mission.period_start, period, 1 + mission.slot as u32);
-        let replacement = match replaced_metric {
-            Some(metric) => draw::replacement(period, difficulty, &mission.mission_key, metric, &taken, &player, seed),
-            None => draw::draw(period, 1, &player, seed).into_iter().find(|def| !taken.contains(&def.metric)),
+        let replacement_for = |player: &draw::Player| match replaced_metric {
+            Some(metric) => draw::replacement(period, difficulty, &mission.mission_key, metric, &taken, player, seed),
+            None => draw::draw(period, 1, player, seed).into_iter().find(|def| !taken.contains(&def.metric)),
         };
+        let mut replacement = replacement_for(&player);
+        if replacement.is_none() {
+            // The live rules are cached per process, and only the process that saw a rule fire
+            // forgets its copy at once (the worker, where the API runs apart from it): read them
+            // afresh before saying that nothing else suits.
+            self.live_rules.invalidate(&()).await;
+            let fresh = draw::Player { live_rules: self.live_rule_keys().await?.as_ref().clone(), ..player };
+            replacement = replacement_for(&fresh);
+        }
         let Some(new) = replacement else {
             bail!(precondition, "NO_OTHER_MISSION", "no other mission suits you right now");
         };
