@@ -134,7 +134,17 @@ export function ColumnFrame({
       return;
     const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
     if (!link || link.hasAttribute("download")) return;
-    if (open(link.href)) event.preventDefault();
+    if (open(link.href)) {
+      event.preventDefault();
+      return;
+    }
+    // A page of this app the column cannot show, from a link meant for a new tab (a chat
+    // message's): a new tab, as the link says. Left alone, the link's own handler would take the
+    // whole app there, away from the deck.
+    if (link.target === "_blank" && new URL(link.href).origin === window.location.origin) {
+      event.preventDefault();
+      window.open(link.href, "_blank", "noopener");
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {

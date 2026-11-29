@@ -1,7 +1,24 @@
-import type { APIRequestContext, Browser, Page, TestInfo } from "@playwright/test";
+import type { APIRequestContext, Browser, Locator, Page, TestInfo } from "@playwright/test";
 import { holdAnswers } from "./answers";
 import { pushes } from "./races";
 import { type Account, createAccount, expect, RpcError, rpc, signInAs, test } from "./support";
+
+/**
+ * Presses Ctrl+Enter in `field` as a Japanese input method passes it on mid-conversion
+ * (keyCode 229): the key belongs to the input method, nothing is sent.
+ */
+async function imeControlEnter(field: Locator): Promise<void> {
+  await field.evaluate((element) => {
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(enter, "keyCode", { value: 229 });
+    element.dispatchEvent(enter);
+  });
+}
 
 const COMMUNITY = "tokuly.community.v1.CommunityService";
 const BOARD = "tokuly.community.v1.CommunityBoardService";
@@ -212,6 +229,9 @@ test("create a community, post a thread with a poll; a friend joins by invite co
   await expect(theirPoll.getByText("1人が投票")).toBeVisible();
 
   await theirs.getByLabel("返信", { exact: true }).fill("日曜なら行ける！");
+  // Ctrl+Enter while a conversion is under way sends nothing: the text is not settled yet.
+  await imeControlEnter(theirs.getByLabel("返信", { exact: true }));
+  await expect(theirs.getByLabel("返信", { exact: true })).toHaveValue("日曜なら行ける！");
   await theirs.getByRole("button", { name: "返信する" }).click();
   await expect(
     theirs.getByRole("main").getByRole("listitem").filter({ hasText: "日曜なら行ける！" }),

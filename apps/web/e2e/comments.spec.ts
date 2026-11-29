@@ -7,6 +7,23 @@ import type { APIRequestContext, Browser, Locator, Page } from "@playwright/test
 import { holdAnswers } from "./answers";
 import { type Account, test as baseTest, createAccount, expect, rpc, signInAs } from "./support";
 
+/**
+ * Presses Ctrl+Enter in `field` as a Japanese input method passes it on mid-conversion
+ * (keyCode 229): the key belongs to the input method, nothing is sent.
+ */
+async function imeControlEnter(field: Locator): Promise<void> {
+  await field.evaluate((element) => {
+    const enter = new KeyboardEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(enter, "keyCode", { value: 229 });
+    element.dispatchEvent(enter);
+  });
+}
+
 const CHANNELS = "tokuly.video.v1.ChannelService";
 const VIDEOS = "tokuly.video.v1.VideoService";
 const MEDIA = "tokuly.media.v1.MediaService";
@@ -579,6 +596,10 @@ test("mentions are suggested while typing and become links; a comment can be edi
   await editing.getByRole("button", { name: "保存する" }).click();
   await expect(editing.getByText("コメントを入力してね")).toBeVisible();
   await editing.getByLabel("編集する").fill("やっぱりこっち！");
+  // Ctrl+Enter while a conversion is under way saves nothing: the text is not settled yet.
+  await imeControlEnter(editing.getByLabel("編集する"));
+  await expect(editing.getByLabel("編集する")).toBeVisible();
+  await expect(editing.getByText("編集済み")).toHaveCount(0);
   await editing.getByRole("button", { name: "保存する" }).click();
   await expect(commentWith(page, "やっぱりこっち！")).toContainText("編集済み");
   await expect(commentWith(page, "すごい！")).toHaveCount(0);

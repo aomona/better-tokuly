@@ -445,7 +445,7 @@ test.describe("on a wide screen", () => {
       request,
       friend,
       conversation.id,
-      `これ見て ${origin}/notes/${note.id} と https://example.com/`,
+      `これ見て ${origin}/notes/${note.id} と https://example.com/ と ${origin}/map`,
     );
     const chat = page.locator('[data-deck-column="chat"]');
 
@@ -465,6 +465,14 @@ test.describe("on a wide screen", () => {
     const tab = await opened;
     await tab.waitForURL(`**/notes/${note.id}`);
     await tab.close();
+    await expect(page).toHaveURL(/\/deck$/);
+
+    // A page of this app the column cannot show: a new tab too, not the whole app away from the deck.
+    const mapTab = page.waitForEvent("popup");
+    await chat.getByRole("link", { name: `${origin}/map` }).click();
+    const mapPage = await mapTab;
+    await mapPage.waitForURL("**/map");
+    await mapPage.close();
     await expect(page).toHaveURL(/\/deck$/);
 
     // A note of this app: inside the column, the deck stays.
