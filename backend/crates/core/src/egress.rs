@@ -73,6 +73,11 @@ impl std::fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
+// The special-purpose ranges are listed here rather than taken from a crate:
+// std's `IpAddr::is_global` is still unstable, and the crates that list them
+// are unmaintained (`ip_network`'s last release is from 2021, `ip_rfc`'s
+// from 2020).
+
 fn is_public_v4(ip: Ipv4Addr) -> bool {
     let [a, b, c, _] = ip.octets();
     let special = a == 0                                  // "this network"

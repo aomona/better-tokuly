@@ -22,13 +22,14 @@
 use std::{net::IpAddr, time::Duration};
 
 use chrono::Utc;
+use ipnet::Ipv6Net;
 use uuid::Uuid;
 
 use crate::{
     auth::AuthState,
     cache::Cache,
     error::{AppError, AppResult},
-    proxies,
+    proxies::subscriber_of,
 };
 
 /// Calls per minute; 0 means no limit.
@@ -100,7 +101,7 @@ impl Caller {
         match state {
             AuthState::Authenticated(ctx) if ctx.is_session() => Some(Self::Account(ctx.user_id)),
             AuthState::Authenticated(_) => None,
-            AuthState::Anonymous | AuthState::Invalid(_) => address.map(|address| Self::Address(network_of(address))),
+            AuthState::Anonymous | AuthState::Invalid(_) => address.map(subscriber_of).map(Self::Address),
         }
     }
 
@@ -110,7 +111,11 @@ impl Caller {
         let (count, network) = match self {
             Self::Account(user_id) => (Count::Account(user_id), None),
             Self::Address(address) => {
-                (Count::Address(address), address.is_ipv6().then(|| Count::Network(proxies::masked(address, 48))))
+                let network = match address {
+                    IpAddr::V6(v6) => Some(Count::Network(Ipv6Net::new_assert(v6, 48).network().into())),
+                    IpAddr::V4(_) => None,
+                };
+                (Count::Address(address), network)
             }
         };
         std::iter::once(count).chain(network)
@@ -150,14 +155,6 @@ impl Count {
             Self::Address(_) => format!("{limit} requests per minute are allowed without signing in"),
             Self::Network(_) => format!("{limit} requests per minute are allowed without signing in from one IPv6 /48"),
         }
-    }
-}
-
-/// What one subscriber holds: the address itself for IPv4, its /64 for IPv6.
-fn network_of(address: IpAddr) -> IpAddr {
-    match address.to_canonical() {
-        IpAddr::V4(v4) => IpAddr::V4(v4),
-        v6 => proxies::masked(v6, 64),
     }
 }
 
@@ -229,13 +226,13 @@ mod tests {
 
     #[test]
     fn ipv6_addresses_count_per_64_and_ipv4_per_address() {
-        assert_eq!(network_of(ip("2001:db8:1:2:aaaa::1")), ip("2001:db8:1:2::"));
-        assert_eq!(network_of(ip("2001:db8:1:2:ffff:ffff:ffff:ffff")), network_of(ip("2001:db8:1:2::7")));
-        assert_ne!(network_of(ip("2001:db8:1:3::1")), network_of(ip("2001:db8:1:2::1")));
-        assert_eq!(network_of(ip("203.0.113.7")), ip("203.0.113.7"));
-        assert_ne!(network_of(ip("203.0.113.7")), network_of(ip("203.0.113.8")));
+        assert_eq!(subscriber_of(ip("2001:db8:1:2:aaaa::1")), ip("2001:db8:1:2::"));
+        assert_eq!(subscriber_of(ip("2001:db8:1:2:ffff:ffff:ffff:ffff")), subscriber_of(ip("2001:db8:1:2::7")));
+        assert_ne!(subscriber_of(ip("2001:db8:1:3::1")), subscriber_of(ip("2001:db8:1:2::1")));
+        assert_eq!(subscriber_of(ip("203.0.113.7")), ip("203.0.113.7"));
+        assert_ne!(subscriber_of(ip("203.0.113.7")), subscriber_of(ip("203.0.113.8")));
         // An IPv4 client seen through an IPv6 socket is still that IPv4 address.
-        assert_eq!(network_of(ip("::ffff:203.0.113.7")), ip("203.0.113.7"));
+        assert_eq!(subscriber_of(ip("::ffff:203.0.113.7")), ip("203.0.113.7"));
     }
 
     #[test]

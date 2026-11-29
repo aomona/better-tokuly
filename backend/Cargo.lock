@@ -6272,6 +6272,7 @@ dependencies = [
  "hkdf",
  "hmac",
  "http",
+ "ipnet",
  "jsonwebtoken 12.0.0",
  "lettre",
  "meilisearch-sdk",

@@ -108,9 +108,9 @@ impl RemoteActor {
 
 /// Who a fetch is counted against: an IPv4 address, or the /64 of an IPv6 one.
 fn requester_key(requester: Option<&str>) -> String {
-    match requester.and_then(|text| text.parse::<IpAddr>().ok()).map(|address| address.to_canonical()) {
+    match requester.and_then(|text| text.parse::<IpAddr>().ok()).map(proxies::subscriber_of) {
         Some(address @ IpAddr::V4(_)) => address.to_string(),
-        Some(address) => format!("{}/64", proxies::masked(address, 64)),
+        Some(network) => format!("{network}/64"),
         None => requester.unwrap_or("-").to_owned(),
     }
 }
@@ -563,6 +563,7 @@ mod tests {
     fn fetches_count_an_ipv6_64_as_one_requester() {
         assert_eq!(requester_key(Some("2001:db8:1:2:aaaa::1")), requester_key(Some("2001:db8:1:2:bbbb::9")));
         assert_ne!(requester_key(Some("2001:db8:1:2::1")), requester_key(Some("2001:db8:1:3::1")));
+        assert_eq!(requester_key(Some("2001:db8:1:2:aaaa::1")), "2001:db8:1:2::/64");
         assert_eq!(requester_key(Some("::ffff:192.0.2.7")), "192.0.2.7");
         assert_eq!(requester_key(Some("192.0.2.7")), "192.0.2.7");
         assert_eq!(requester_key(None), "-");

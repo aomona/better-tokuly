@@ -10,16 +10,7 @@
 use std::{net::IpAddr, sync::Arc};
 
 use dashmap::{DashMap, Entry};
-use tokuly_core::proxies::masked;
-
-/// What the limit counts as "one address": an IPv4 address, or an IPv6 /64
-/// (a single subscriber or device can use any address within its /64).
-fn bucket_of(address: IpAddr) -> IpAddr {
-    match address.to_canonical() {
-        v4 @ IpAddr::V4(_) => v4,
-        v6 @ IpAddr::V6(_) => masked(v6, 64),
-    }
-}
+use tokuly_core::proxies::subscriber_of;
 
 /// Counts open connections per client address and refuses those over the limit.
 pub(crate) struct IpLimiter {
@@ -35,7 +26,7 @@ impl IpLimiter {
 
     /// Whether `address` already holds as many connections as it may.
     pub(crate) fn is_full(&self, address: IpAddr) -> bool {
-        self.max > 0 && self.open.get(&bucket_of(address)).is_some_and(|open| *open >= self.max)
+        self.max > 0 && self.open.get(&subscriber_of(address)).is_some_and(|open| *open >= self.max)
     }
 
     /// Reserves a connection slot for `address`; `None` if it has none left.
@@ -44,7 +35,7 @@ impl IpLimiter {
         if self.max == 0 {
             return Some(IpPermit { limiter: self.clone(), bucket: None });
         }
-        let bucket = bucket_of(address);
+        let bucket = subscriber_of(address);
         let mut open = self.open.entry(bucket).or_insert(0);
         if *open >= self.max {
             return None;
