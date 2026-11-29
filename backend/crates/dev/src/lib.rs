@@ -9,12 +9,11 @@
 //!   (`tokuly_core::api_tokens`), answering from Valkey. What a token may
 //!   do is its scopes; `scopes.rs` is the catalogue with the wording people
 //!   agree to.
-//! - **OAuth 2.1** (`apps.rs` registers applications; `oauth.rs` holds the
-//!   protocol: authorization requests, codes with PKCE, token issue and
-//!   rotation, the device flow; `consent_svc.rs` is the user's side over
-//!   RPC, `oauth_http.rs` the endpoints OAuth libraries call;
-//!   `oauth_store.rs` keeps the records of the `oauth-as` server taking
-//!   its place, #720).
+//! - **OAuth 2.1** on `oauth-as` (`apps.rs` registers applications, the
+//!   clients; `oauth.rs` is what is Tokuly's around the library: clients
+//!   from applications, consent, approvals, withdrawal; `oauth_store.rs` its
+//!   records; `oauth_http.rs` the endpoints, with `oauth_edge.rs` framing the
+//!   credentials; `consent_svc.rs` is the user's side over RPC).
 //! - **Bots** (`bots.rs`): accounts owned by a person; `transfers.rs`
 //!   hands one over to another person.
 //! - **Webhooks** (`webhooks.rs` subscriptions and the event catalogue,
@@ -32,7 +31,10 @@
 //! middleware), [`Dev::spawn_workers`], [`Dev::set_images`] bridged to
 //! the media domain, [`Dev::set_conversation_notices`] bridged to the
 //! chat domain and [`Dev::set_friendships`] bridged to the social domain. See `docs/events/dev.md`.
-use std::{ops::Deref, sync::Arc};
+use std::{
+    ops::Deref,
+    sync::{Arc, OnceLock},
+};
 
 use parking_lot::RwLock;
 use tokuly_core::prelude::*;
@@ -51,6 +53,7 @@ pub mod images;
 pub mod mini_apps;
 pub mod notices;
 mod oauth;
+mod oauth_edge;
 mod oauth_http;
 pub mod oauth_store;
 pub mod reference;
@@ -94,6 +97,9 @@ pub struct DevInner {
     webhook_http: reqwest::Client,
     /// Event types somebody subscribed to, so the rest costs nothing.
     subscribed: fanout::SubscribedTypes,
+    /// The OAuth authorization server. Set by [`Dev::new`]: its store
+    /// reads applications through this domain, so it needs the domain first.
+    oauth: OnceLock<oauth::OAuth>,
 }
 
 /// The developer platform. Cheap to clone.
@@ -121,10 +127,15 @@ impl Dev {
             notices: RwLock::new(None),
             friendships: RwLock::new(None),
             subscribed: fanout::SubscribedTypes::default(),
+            oauth: OnceLock::new(),
             core,
             identity,
             cfg,
         }));
+        let oauth = oauth::OAuth::new(Arc::downgrade(&dev.0), &dev.core, &dev.cfg)?;
+        if dev.oauth.set(oauth).is_err() {
+            anyhow::bail!("the OAuth server is set up once");
+        }
         dev.core.api_tokens.register(Arc::new(verify::Verifier(dev.clone())));
         dev.core
             .subjects
@@ -150,6 +161,11 @@ impl Dev {
     /// handed to a mini app.
     pub fn set_friendships(&self, friendships: Arc<dyn Friendships>) {
         *self.friendships.write() = Some(friendships);
+    }
+
+    pub(crate) fn oauth(&self) -> &oauth::OAuth {
+        // Set in `Dev::new`, before anyone holds a `Dev`.
+        self.oauth.get().expect("the OAuth server is set up with the domain")
     }
 
     pub(crate) fn images(&self) -> AppResult<Arc<dyn ImageStore>> {

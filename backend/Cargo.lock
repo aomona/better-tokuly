@@ -4537,9 +4537,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8704847e09c0cf9f33526b2840f18bb5f395c966a461a1db886ed3ec1c2f2a8"
 dependencies = [
  "base64 0.22.1",
+ "bytes",
  "getrandom 0.3.4",
  "hmac 0.12.1",
+ "http",
+ "http-body",
  "serde",
+ "serde_json",
  "sha2 0.10.9",
  "subtle",
 ]

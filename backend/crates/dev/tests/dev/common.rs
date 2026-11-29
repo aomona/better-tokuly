@@ -327,12 +327,19 @@ pub async fn authorize(ctx: &Ctx, user: &TestUser, app: &OAuthApp, scope: &str) 
     (code, verifier)
 }
 
-/// Exchanges a code at the token endpoint and returns the JSON answer.
+/// Exchanges a code at the token endpoint and returns the JSON answer. The
+/// authorization request named its redirect URI, so this names it again
+/// (RFC 6749 section 4.1.3).
 pub async fn exchange(ctx: &Ctx, app: &OAuthApp, code: &str, verifier: &str) -> HttpReply {
     ctx.form(
         "/oauth/token",
         app.basic(),
-        &[("grant_type", "authorization_code"), ("code", code), ("code_verifier", verifier)],
+        &[
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("code_verifier", verifier),
+            ("redirect_uri", REDIRECT_URI),
+        ],
     )
     .await
 }

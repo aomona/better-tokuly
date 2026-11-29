@@ -163,14 +163,15 @@ impl OAuthStore {
             .await
             .map_err(db)?;
         sqlx::query(
-            "INSERT INTO dev_oauth_access_tokens (token_hash, client_id, subject, family_id, expires_at_ns, sealed)
-             VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO dev_oauth_access_tokens (token_hash, client_id, subject, family_id, expires_at_ns, granted_at_ns, sealed)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
         .bind(&hashes[0])
         .bind(token.client_id.as_str())
         .bind(token.subject.as_deref())
         .bind(token.family_id.as_deref())
         .bind(nanos(token.expires_at))
+        .bind(nanos(token.grant_established_at))
         .bind(self.seal(ACCESS_TOKENS, token)?)
         .execute(&mut *tx)
         .await
@@ -186,14 +187,15 @@ impl OAuthStore {
             .await
             .map_err(db)?;
         sqlx::query(
-            "INSERT INTO dev_oauth_refresh_tokens (token_hash, client_id, subject, family_id, expires_at_ns, sealed)
-             VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO dev_oauth_refresh_tokens (token_hash, client_id, subject, family_id, expires_at_ns, granted_at_ns, sealed)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
         .bind(&hashes[0])
         .bind(record.client_id.as_str())
         .bind(record.subject.as_deref())
         .bind(&record.family_id)
         .bind(record.expires_at.map(nanos))
+        .bind(nanos(record.grant_established_at))
         .bind(self.seal(REFRESH_TOKENS, record)?)
         .execute(&mut *tx)
         .await
@@ -254,6 +256,197 @@ impl OAuthStore {
         .await
         .map_err(db)?;
         Ok(())
+    }
+}
+
+/// What a revocation removed: how many records, and the keyed hashes of the
+/// access tokens among them (what the API token verifier caches answers by).
+#[derive(Debug, Default)]
+pub struct Removed {
+    pub records: u64,
+    pub access_tokens: Vec<String>,
+    /// For a client: whether its registration was there.
+    pub existed: bool,
+}
+
+impl Removed {
+    fn add(&mut self, other: Removed) {
+        self.records += other.records;
+        self.access_tokens.extend(other.access_tokens);
+    }
+}
+
+/// Deletes `table`'s rows matching `condition` (over `$1`, `$2`) on `tx`.
+async fn remove_where(
+    tx: &mut PgConnection,
+    table: &str,
+    condition: &str,
+    first: &str,
+    second: Option<&str>,
+) -> Result<Removed, StorageError> {
+    let statement = format!("DELETE FROM {table} WHERE {condition} RETURNING {}", key_column(table));
+    let mut query = sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(statement)).bind(first);
+    if let Some(second) = second {
+        query = query.bind(second);
+    }
+    let keys = query.fetch_all(&mut *tx).await.map_err(db)?;
+    let records = keys.len() as u64;
+    let access_tokens = if table == ACCESS_TOKENS.0 { keys } else { Vec::new() };
+    Ok(Removed { records, access_tokens, existed: false })
+}
+
+fn key_column(table: &str) -> &'static str {
+    if table == ACCESS_TOKENS.0 || table == REFRESH_TOKENS.0 { "token_hash" } else { "code_hash" }
+}
+
+impl OAuthStore {
+    /// [`Storage::revoke_token_family`], telling which access tokens went.
+    pub async fn revoke_family(&self, family_id: &str, window: RevocationWindow) -> Result<Removed, StorageError> {
+        reject_empty("family_id", family_id)?;
+        let mut tx = self.begin().await?;
+        lock_exclusive(&mut tx, &scope_key("family", family_id, "")).await?;
+        record_barrier(&mut tx, "family", "", family_id, "", window).await?;
+        let mut removed = Removed::default();
+        for table in [ACCESS_TOKENS.0, REFRESH_TOKENS.0] {
+            removed.add(remove_where(&mut tx, table, "family_id = $1", family_id, None).await?);
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(removed)
+    }
+
+    /// [`Storage::delete_client`], telling which access tokens went.
+    pub async fn remove_client(&self, client_id: &str, window: RevocationWindow) -> Result<Removed, StorageError> {
+        reject_empty("client_id", client_id)?;
+        let mut tx = self.begin().await?;
+        lock_exclusive(&mut tx, &scope_key("client", client_id, "")).await?;
+        // Recorded whether or not the client is still there: an issuance in
+        // flight holds a `Client` it read before either deletion.
+        record_barrier(&mut tx, "client", client_id, "", "", window).await?;
+        let mut removed = Removed::default();
+        for table in [ACCESS_TOKENS.0, REFRESH_TOKENS.0, CODES.0, DEVICE_GRANTS.0] {
+            removed.add(remove_where(&mut tx, table, "client_id = $1", client_id, None).await?);
+        }
+        removed.existed = sqlx::query("DELETE FROM dev_oauth_clients WHERE client_id = $1")
+            .bind(client_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(db)?
+            .rows_affected()
+            > 0;
+        tx.commit().await.map_err(db)?;
+        Ok(removed)
+    }
+
+    /// Withdraws everything one client holds for one person: the
+    /// consent-scope barrier, so that a grant made before `window.recorded_at`
+    /// mints nothing more, and every token, code and approved device grant.
+    pub async fn revoke_grant(
+        &self,
+        client_id: &str,
+        subject: &str,
+        window: RevocationWindow,
+    ) -> Result<Removed, StorageError> {
+        reject_empty("client_id", client_id)?;
+        reject_empty("subject", subject)?;
+        let mut tx = self.begin().await?;
+        lock_exclusive(&mut tx, &scope_key("consent", client_id, subject)).await?;
+        record_barrier(&mut tx, "consent", client_id, "", subject, window).await?;
+        let mut removed = Removed::default();
+        for (table, column) in [
+            (ACCESS_TOKENS.0, "subject"),
+            (REFRESH_TOKENS.0, "subject"),
+            (CODES.0, "subject"),
+            (DEVICE_GRANTS.0, "approved_subject"),
+        ] {
+            let condition = format!("client_id = $1 AND {column} = $2");
+            removed.add(remove_where(&mut tx, table, &condition, client_id, Some(subject)).await?);
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(removed)
+    }
+
+    /// Erases what is held for a deleted account. No barrier: whatever a
+    /// write in flight brings back acts for an account that is gone, which
+    /// the API token verifier refuses.
+    pub async fn remove_subject(&self, subject: &str) -> Result<Removed, StorageError> {
+        reject_empty("subject", subject)?;
+        let mut tx = self.begin().await?;
+        let mut removed = Removed::default();
+        for (table, column) in [
+            (ACCESS_TOKENS.0, "subject"),
+            (REFRESH_TOKENS.0, "subject"),
+            (CODES.0, "subject"),
+            (DEVICE_GRANTS.0, "approved_subject"),
+        ] {
+            removed.add(remove_where(&mut tx, table, &format!("{column} = $1"), subject, None).await?);
+        }
+        tx.commit().await.map_err(db)?;
+        Ok(removed)
+    }
+
+    /// Revokes every refresh family with a token granted at or before
+    /// `granted_before` (`tokuly sessions revoke-all`), a few hundred
+    /// families at a time.
+    pub async fn revoke_granted_before(
+        &self,
+        granted_before: SystemTime,
+        window: RevocationWindow,
+    ) -> Result<Removed, StorageError> {
+        let mut removed = Removed::default();
+        loop {
+            let families: Vec<String> = sqlx::query_scalar(
+                "SELECT DISTINCT family_id FROM (
+                     SELECT family_id FROM dev_oauth_refresh_tokens WHERE granted_at_ns <= $1
+                     UNION SELECT family_id FROM dev_oauth_access_tokens WHERE family_id IS NOT NULL AND granted_at_ns <= $1
+                 ) f LIMIT 500",
+            )
+            .bind(nanos(granted_before))
+            .fetch_all(&self.db)
+            .await
+            .map_err(db)?;
+            if families.is_empty() {
+                return Ok(removed);
+            }
+            for family in families {
+                removed.add(self.revoke_family(&family, window).await?);
+            }
+        }
+    }
+
+    /// The keyed hashes of the live access tokens of a client, of a person,
+    /// or of a client for a person.
+    pub async fn access_tokens_of(
+        &self,
+        client_id: Option<&str>,
+        subject: Option<&str>,
+    ) -> Result<Vec<String>, StorageError> {
+        sqlx::query_scalar(
+            "SELECT token_hash FROM dev_oauth_access_tokens
+             WHERE ($1::text IS NULL OR client_id = $1) AND ($2::text IS NULL OR subject = $2) AND expires_at_ns > $3",
+        )
+        .bind(client_id)
+        .bind(subject)
+        .bind(nanos(SystemTime::now()))
+        .fetch_all(&self.db)
+        .await
+        .map_err(db)
+    }
+
+    /// The grant behind a refresh token, without touching it: what the HTTP
+    /// edge checks before the library redeems it.
+    pub async fn refresh_subject(&self, refresh_token: &str) -> Result<Option<(String, Option<String>)>, StorageError> {
+        Ok(self
+            .get::<RefreshTokenRecord>(REFRESH_TOKENS, "token_hash", refresh_token)
+            .await?
+            .map(|record| (record.client_id.as_str().to_owned(), record.subject)))
+    }
+
+    /// The person and client behind an authorization code, without touching it.
+    pub async fn code_subject(&self, code: &str) -> Result<Option<(String, String)>, StorageError> {
+        Ok(self
+            .get::<AuthorizationCodeRecord>(CODES, "code_hash", code)
+            .await?
+            .map(|record| (record.client_id.as_str().to_owned(), record.subject)))
     }
 }
 
@@ -417,29 +610,7 @@ impl Storage for OAuthStore {
     }
 
     async fn delete_client(&self, client_id: &ClientId, window: RevocationWindow) -> Result<bool, StorageError> {
-        let id = client_id.as_str();
-        reject_empty("client_id", id)?;
-        let mut tx = self.begin().await?;
-        lock_exclusive(&mut tx, &scope_key("client", id, "")).await?;
-        // Recorded whether or not the client is still there: an issuance in
-        // flight holds a `Client` it read before either deletion.
-        record_barrier(&mut tx, "client", id, "", "", window).await?;
-        for table in [ACCESS_TOKENS.0, REFRESH_TOKENS.0, CODES.0, DEVICE_GRANTS.0] {
-            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE client_id = $1")))
-                .bind(id)
-                .execute(&mut *tx)
-                .await
-                .map_err(db)?;
-        }
-        let existed = sqlx::query("DELETE FROM dev_oauth_clients WHERE client_id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await
-            .map_err(db)?
-            .rows_affected()
-            > 0;
-        tx.commit().await.map_err(db)?;
-        Ok(existed)
+        Ok(self.remove_client(client_id.as_str(), window).await?.existed)
     }
 
     async fn put_device_grant(&self, grant: DeviceGrant) -> Result<(), StorageError> {
@@ -592,21 +763,7 @@ impl Storage for OAuthStore {
     }
 
     async fn revoke_token_family(&self, family_id: &str, window: RevocationWindow) -> Result<u64, StorageError> {
-        reject_empty("family_id", family_id)?;
-        let mut tx = self.begin().await?;
-        lock_exclusive(&mut tx, &scope_key("family", family_id, "")).await?;
-        record_barrier(&mut tx, "family", "", family_id, "", window).await?;
-        let mut removed = 0;
-        for table in [ACCESS_TOKENS.0, REFRESH_TOKENS.0] {
-            removed += sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table} WHERE family_id = $1")))
-                .bind(family_id)
-                .execute(&mut *tx)
-                .await
-                .map_err(db)?
-                .rows_affected();
-        }
-        tx.commit().await.map_err(db)?;
-        Ok(removed)
+        Ok(self.revoke_family(family_id, window).await?.records)
     }
 
     async fn sweep_expired(&self, now: SystemTime) -> Result<u64, StorageError> {
