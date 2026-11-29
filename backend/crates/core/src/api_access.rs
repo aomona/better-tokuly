@@ -310,6 +310,7 @@ const TABLE: &[(&str, &[(&str, Rule)])] = &[
         ("SubmitMiniApp", Session),
         ("DeleteMiniApp", Session),
         ("GetMiniApp", Session),
+        ("ListMiniApps", Session),
         ("GrantMiniApp", Session),
         ("RevokeMiniAppGrant", Session),
         ("GetMiniAppPeople", Session),

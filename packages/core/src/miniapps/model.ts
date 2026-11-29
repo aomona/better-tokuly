@@ -58,6 +58,11 @@ export function readMiniAppLink(href: string, webOrigin: string): MiniAppLink | 
   return { appId: appId.toLowerCase(), path: url.searchParams.get("p") ?? "" };
 }
 
+/** The message that sends a mini app itself (from the store or the chat's picker): its link alone. */
+export function miniAppMessage(appId: string, webOrigin: string): string {
+  return `${new URL(webOrigin).origin}${miniAppHref(appId)}`;
+}
+
 /** The message a shared card becomes: its words, then the link that opens it. */
 export function cardMessage(card: Card, webOrigin: string, appId: string): string {
   const link = `${new URL(webOrigin).origin}${miniAppHref(appId, { path: card.path === "/" ? "" : card.path })}`;
