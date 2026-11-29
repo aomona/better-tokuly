@@ -49,6 +49,27 @@ export function maxItems(schema: DescMessage, name: string): number | undefined 
     : undefined;
 }
 
+/** Whether a bool field must be `true` (`bool.const = true`: terms to accept). */
+export function mustBeTrue(schema: DescMessage, name: string): boolean {
+  const rules = rulesOf(schema, name)?.type;
+  return rules?.case === "bool" && rules.value.const === true;
+}
+
+/** The reason a field breaking `rule` is refused with: the rule's own reason, or the field's. */
+function reasonOfRule(field: DescField, rule: string): string | undefined {
+  const own = getOption(field, rule_reasons).find((r) => r.rule === rule);
+  return own?.reason || getOption(field, reason) || undefined;
+}
+
+/**
+ * The reason the server refuses a value of a field with when it breaks
+ * `rule` (`string.max_len`, `repeated.max_items`): what a form shows for it.
+ */
+export function ruleReason(schema: DescMessage, name: string, rule: string): string | undefined {
+  const field = fieldOf(schema, name);
+  return field && reasonOfRule(field, rule);
+}
+
 /** `text` cut to `max` code points: what a field with that `maxLength` accepts. */
 export function clip(text: string, max: number | undefined): string {
   if (max === undefined) return text;
@@ -101,9 +122,7 @@ function checker(validator: Validator): RequestRules {
       if (!field) return "INVALID_ARGUMENT";
       // An empty value breaks a format rule as `<rule>_empty` (`string.uuid_empty`): the
       // rule's own reason covers both.
-      const rule = first.ruleId.replace(/_empty$/, "");
-      const own = getOption(field, rule_reasons).find((r) => r.rule === rule);
-      return own?.reason || getOption(field, reason) || "INVALID_ARGUMENT";
+      return reasonOfRule(field, first.ruleId.replace(/_empty$/, "")) ?? "INVALID_ARGUMENT";
     },
   };
 }

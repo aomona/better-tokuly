@@ -5,7 +5,8 @@ import * as v from "valibot";
  * the server's (identity `users.rs`), with its reasons as the messages, so a
  * form shows the same `errors` text for a value it refuses itself as for one
  * the server refuses. Lengths count graphemes after trimming, as the server
- * does. Move to the proto (`buf.validate`) with identity's rules (#738).
+ * does; that is why these stay in code there and here, not in identity's
+ * proto (#738 moved only rules that read the raw field).
  */
 
 export const DISPLAY_NAME_MAX = 40;
