@@ -1016,5 +1016,20 @@ test.describe("audit log", () => {
     await page.getByRole("button", { name: "絞り込みをリセット" }).click();
     await expect(page).toHaveURL(/\/admin\/audit$/);
     await expect(page.getByText("この条件の記録はありません")).toHaveCount(0);
+
+    // The account pickers: Escape closes the list, Enter picks the first account.
+    const picker = page.getByRole("combobox", { name: "対象ユーザー" });
+    await picker.fill(target.handle);
+    const accounts = page.getByRole("listbox", { name: "対象ユーザー" });
+    await expect(accounts.getByRole("option", { name: new RegExp(target.handle) })).toBeVisible();
+    await expect(picker).toHaveAttribute("aria-expanded", "true");
+    await picker.press("Escape");
+    await expect(accounts).toHaveCount(0);
+    await expect(picker).toHaveAttribute("aria-expanded", "false");
+    await picker.press("Space");
+    await expect(accounts.getByRole("option", { name: new RegExp(target.handle) })).toBeVisible();
+    await picker.press("Backspace");
+    await picker.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`targetUser=${target.userId}`));
   });
 });

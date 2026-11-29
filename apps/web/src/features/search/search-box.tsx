@@ -1,18 +1,24 @@
 import type { search } from "@tokuly/api";
 import { MAX_QUERY_LENGTH } from "@tokuly/core/search";
 import { Search, X } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { SEARCH_BOX_ATTRIBUTE } from "./palette";
-import { optionId, SuggestionList, useOpenSuggestion, useSuggestionKeys } from "./suggestion-list";
+import {
+  SuggestionInput,
+  SuggestionList,
+  SuggestionRoot,
+  useOpenSuggestion,
+} from "./suggestion-list";
 import { useSuggestions } from "./typeahead";
 
 /**
  * The search field of `/search`: answers while typing with completions and
- * things to jump to; arrow keys walk the list, Enter searches for the text or
- * opens the selected line, Escape closes the list.
+ * things to jump to (a combobox, `SuggestionRoot`): arrow keys walk the list,
+ * Enter searches for the text or opens the highlighted line, Escape closes the
+ * list.
  */
 export function SearchBox({
   query,
@@ -30,7 +36,6 @@ export function SearchBox({
   className?: string;
 }) {
   const { t } = useTranslation("search");
-  const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(query);
   const [open, setOpen] = useState(false);
@@ -61,84 +66,72 @@ export function SearchBox({
     input.current?.blur();
     openSuggestion(suggestion);
   };
-  const keys = useSuggestionKeys({
-    suggestions: open ? suggestions : [],
-    onChoose: choose,
-    onSubmit: () => submit(text),
-    onEscape: () => setOpen(false),
-  });
   const expanded = open && suggestions.length > 0;
 
   return (
-    <search className={cn("relative block", className)}>
-      <form
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          submit(text);
-        }}
-        className="sticker flex h-14 items-center gap-2 rounded-full bg-surface pr-2 pl-5 focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-brand focus-within:outline-solid"
-      >
-        <Search className="size-5 shrink-0 text-ink-soft" aria-hidden />
-        <input
-          ref={input}
-          {...{ [SEARCH_BOX_ATTRIBUTE]: "" }}
-          role="combobox"
-          aria-label={t("box.label")}
-          aria-expanded={expanded}
-          aria-controls={expanded ? listId : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={
-            expanded && keys.active >= 0 ? optionId(listId, keys.active) : undefined
-          }
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            setOpen(true);
+    <SuggestionRoot
+      suggestions={open ? suggestions : []}
+      text={text}
+      onText={(next) => {
+        setText(next);
+        setOpen(true);
+      }}
+      open={expanded}
+      // Escape closes the list; the field stays as it is.
+      onOpenChange={(next) => !next && setOpen(false)}
+      onChoose={choose}
+      onSubmit={() => submit(text)}
+    >
+      <search className={cn("relative block", className)}>
+        <form
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            submit(text);
           }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
-          onKeyDown={keys.onKeyDown}
-          placeholder={t("box.placeholder")}
-          maxLength={MAX_QUERY_LENGTH}
-          // biome-ignore lint/a11y/noAutofocus: the explore page exists to be typed into.
-          autoFocus={autoFocus}
-          enterKeyHint="search"
-          autoCapitalize="none"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          className="h-full min-w-0 flex-1 bg-transparent text-[17px] font-bold outline-none placeholder:font-normal placeholder:text-ink-faint"
-        />
-        {loading && open && <Spinner className="size-5 shrink-0 text-ink-faint" />}
-        {text && (
-          <button
-            type="button"
-            aria-label={t("box.clear")}
-            // Keep the field focused: clearing is the start of typing something else.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              setText("");
-              setOpen(true);
-              input.current?.focus();
-            }}
-            className="grid size-10 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-surface-2 hover:text-ink"
-          >
-            <X className="size-5" />
-          </button>
-        )}
-      </form>
-      {expanded && (
-        <div className="sticker absolute inset-x-0 top-full z-30 mt-2 max-h-[min(26rem,60dvh)] overflow-y-auto rounded-3xl bg-surface p-1.5">
-          <SuggestionList
-            listId={listId}
-            label={t("suggest.label")}
-            suggestions={suggestions}
-            active={keys.active}
-            onActive={keys.setActive}
-            onChoose={choose}
+          className="sticker flex h-14 items-center gap-2 rounded-full bg-surface pr-2 pl-5 focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-brand focus-within:outline-solid"
+        >
+          <Search className="size-5 shrink-0 text-ink-soft" aria-hidden />
+          <SuggestionInput
+            ref={input}
+            {...{ [SEARCH_BOX_ATTRIBUTE]: "" }}
+            aria-label={t("box.label")}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setOpen(false)}
+            placeholder={t("box.placeholder")}
+            maxLength={MAX_QUERY_LENGTH}
+            // The explore page exists to be typed into.
+            autoFocus={autoFocus}
+            enterKeyHint="search"
+            autoCapitalize="none"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="h-full min-w-0 flex-1 bg-transparent text-[17px] font-bold outline-none placeholder:font-normal placeholder:text-ink-faint"
           />
-        </div>
-      )}
-    </search>
+          {loading && open && <Spinner className="size-5 shrink-0 text-ink-faint" />}
+          {text && (
+            <button
+              type="button"
+              aria-label={t("box.clear")}
+              // Keep the field focused: clearing is the start of typing something else.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setText("");
+                setOpen(true);
+                input.current?.focus();
+              }}
+              className="grid size-10 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-surface-2 hover:text-ink"
+            >
+              <X className="size-5" />
+            </button>
+          )}
+        </form>
+        {expanded && (
+          <div className="sticker absolute inset-x-0 top-full z-30 mt-2 max-h-[min(26rem,60dvh)] overflow-y-auto rounded-3xl bg-surface p-1.5">
+            <SuggestionList label={t("suggest.label")} suggestions={suggestions} />
+          </div>
+        )}
+      </search>
+    </SuggestionRoot>
   );
 }

@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { MAX_QUERY_LENGTH } from "@tokuly/core/search";
 import { ArrowDown, ArrowUp, CornerDownLeft, Search, X } from "lucide-react";
-import { type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { Spinner } from "#/components/ui/spinner";
 import { useStaffAccess } from "#/features/admin";
 import { cn } from "#/lib/cn";
@@ -13,7 +13,12 @@ import { HUB_NAMESPACES, HUB_TILES } from "#/seams/hub";
 import { submitSearch } from "./api";
 import { useHasKeyboard } from "./hooks";
 import { closeQuickSearch, usePalette } from "./palette";
-import { optionId, SuggestionList, useOpenSuggestion, useSuggestionKeys } from "./suggestion-list";
+import {
+  SuggestionInput,
+  SuggestionList,
+  SuggestionRoot,
+  useOpenSuggestion,
+} from "./suggestion-list";
 import { commandSuggestions, destinationSuggestions } from "./suggestions";
 import { useSuggestions } from "./typeahead";
 
@@ -55,7 +60,6 @@ function Palette({ field }: { field: RefObject<HTMLInputElement | null> }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const keyboard = useHasKeyboard();
-  const listId = useId();
   const [text, setText] = useState(() => usePalette.getState().query);
   const typeahead = useSuggestions(text);
   const isStaff = useStaffAccess().staff;
@@ -83,27 +87,22 @@ function Palette({ field }: { field: RefObject<HTMLInputElement | null> }) {
     closeQuickSearch();
     openSuggestion(suggestion);
   };
-  const keys = useSuggestionKeys({
-    suggestions,
-    onChoose: choose,
-    onSubmit: () => runSearch(text),
-  });
 
   return (
-    <>
+    // The list is always there, under the field: Escape closes the palette itself (its dialog).
+    <SuggestionRoot
+      suggestions={suggestions}
+      text={text}
+      onText={setText}
+      open
+      onChoose={choose}
+      onSubmit={() => runSearch(text)}
+    >
       <div className="flex h-16 shrink-0 items-center gap-3 border-b-2 border-line pr-3 pl-5 pt-safe sm:pt-0">
         <Search className="size-5 shrink-0 text-ink-soft" aria-hidden />
-        <input
+        <SuggestionInput
           ref={field}
-          role="combobox"
           aria-label={t("palette.title")}
-          aria-expanded={suggestions.length > 0}
-          aria-controls={suggestions.length > 0 ? listId : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={keys.active >= 0 ? optionId(listId, keys.active) : undefined}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={keys.onKeyDown}
           placeholder={t("palette.placeholder")}
           maxLength={MAX_QUERY_LENGTH}
           enterKeyHint="search"
@@ -123,14 +122,7 @@ function Palette({ field }: { field: RefObject<HTMLInputElement | null> }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
         {suggestions.length > 0 ? (
-          <SuggestionList
-            listId={listId}
-            label={t("suggest.label")}
-            suggestions={suggestions}
-            active={keys.active}
-            onActive={keys.setActive}
-            onChoose={choose}
-          />
+          <SuggestionList label={t("suggest.label")} suggestions={suggestions} />
         ) : (
           <p className="px-4 py-8 text-center text-sm leading-relaxed text-ink-soft">
             {t("palette.hint")}
@@ -165,7 +157,7 @@ function Palette({ field }: { field: RefObject<HTMLInputElement | null> }) {
           {t("palette.openPage")}
         </Link>
       </footer>
-    </>
+    </SuggestionRoot>
   );
 }
 

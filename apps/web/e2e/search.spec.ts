@@ -90,11 +90,11 @@ async function arrowTo(page: Page, option: ReturnType<Page["getByRole"]>): Promi
   await expect(option).toBeVisible();
   for (
     let presses = 0;
-    presses < 12 && (await option.getAttribute("aria-selected")) !== "true";
+    presses < 12 && (await option.getAttribute("data-highlighted")) === null;
     presses++
   )
     await page.keyboard.press("ArrowDown");
-  await expect(option).toHaveAttribute("aria-selected", "true");
+  await expect(option).toHaveAttribute("data-highlighted");
 }
 
 test.describe("searching", () => {
@@ -303,8 +303,10 @@ test.describe("typeahead", () => {
     await page.goto("/search");
     await searchBox(page).fill(name);
     await expect(page.getByRole("listbox", { name: "検索の候補" })).toBeVisible();
+    await expect(searchBox(page)).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox", { name: "検索の候補" })).toHaveCount(0);
+    await expect(searchBox(page)).toHaveAttribute("aria-expanded", "false");
 
     await searchBox(page).press("Enter");
     await expect(page).toHaveURL((url) => url.searchParams.get("q") === name);

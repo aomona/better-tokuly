@@ -1,8 +1,16 @@
+import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useRouter } from "@tanstack/react-router";
 import { search } from "@tokuly/api";
 import { extraFlag, extraNumber, extraText, hitExtra, isKind, kindSlug } from "@tokuly/core/search";
 import { BadgeCheck, Clock, CornerDownLeft, Search, TrendingUp, X } from "lucide-react";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useRef,
+} from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
@@ -14,52 +22,119 @@ import { useHasKeyboard } from "./hooks";
 import { KindTile } from "./kind-icon";
 import type { Suggestion, SuggestionGroup } from "./suggestions";
 
+/** What a suggestion reads as in the field, for the combobox's own use (screen readers, typing ahead). */
+const textOf = (suggestion: Suggestion): string =>
+  suggestion.type === "hit"
+    ? suggestion.hit.title
+    : suggestion.type === "destination"
+      ? suggestion.tile.label
+      : suggestion.type === "command"
+        ? suggestion.command.label
+        : suggestion.query;
+
 /**
- * Arrow keys, Enter and Escape for a search field with a suggestion list.
- * Nothing is selected until an arrow key is pressed, so Enter searches for
- * what was typed. Keys pressed while an input method is composing (choosing
- * kanji) belong to it, not to the list.
+ * A search field with its suggestions: Base UI's `Autocomplete` (the WAI-ARIA
+ * combobox). The field keeps the focus while the arrow keys walk the list
+ * (virtual focus, `aria-activedescendant`); nothing is highlighted until an
+ * arrow key is pressed or the pointer is over a line, so Enter searches for
+ * what was typed — or opens the highlighted line. The list is ours to place
+ * (`inline`): under the field, or inside the palette. The suggestions come
+ * from the server already matched, so the combobox filters nothing and leaves
+ * the text as typed (`mode="none"`). Put `SuggestionInput` and
+ * `SuggestionList` inside.
  */
-export function useSuggestionKeys({
+export function SuggestionRoot({
   suggestions,
+  text,
+  onText,
+  open,
+  onOpenChange,
   onChoose,
   onSubmit,
-  onEscape,
+  children,
 }: {
   suggestions: Suggestion[];
+  text: string;
+  onText(text: string): void;
+  /** Whether the list is shown. */
+  open: boolean;
+  onOpenChange?(open: boolean): void;
   onChoose(suggestion: Suggestion): void;
   onSubmit(): void;
-  onEscape?(): void;
+  children: ReactNode;
 }) {
-  const [active, setActive] = useState(-1);
-  // A different list starts without a selection.
-  const signature = suggestions.map((suggestion) => suggestion.id).join("\n");
-  const [shown, setShown] = useState(signature);
-  if (shown !== signature) {
-    setShown(signature);
-    setActive(-1);
-  }
+  const highlighted = useRef<Suggestion | undefined>(undefined);
+  const expanded = open && suggestions.length > 0;
+  return (
+    <ChoiceContext.Provider value={{ highlighted, expanded, onOpenChange, onChoose, onSubmit }}>
+      <Autocomplete.Root
+        items={suggestions}
+        mode="none"
+        inline
+        open={open}
+        onOpenChange={(next) => onOpenChange?.(next)}
+        value={text}
+        onValueChange={(next, details) => details.reason !== "item-press" && onText(next)}
+        itemToStringValue={textOf}
+        onItemHighlighted={(value) => {
+          highlighted.current = value;
+        }}
+      >
+        {children}
+      </Autocomplete.Root>
+    </ChoiceContext.Provider>
+  );
+}
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    const last = suggestions.length - 1;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActive(active >= last ? (last >= 0 ? 0 : -1) : active + 1);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActive(active < 0 ? last : active - 1);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      const chosen = suggestions[active];
-      if (chosen) onChoose(chosen);
-      else onSubmit();
-    } else if (event.key === "Escape" && onEscape) {
-      event.preventDefault();
-      onEscape();
-    }
-  };
-  return { active, setActive, onKeyDown };
+const ChoiceContext = createContext<{
+  highlighted: RefObject<Suggestion | undefined>;
+  /** Whether the list is on screen (an inline list counts as always expanded to Base UI). */
+  expanded: boolean;
+  onOpenChange?(open: boolean): void;
+  onChoose(suggestion: Suggestion): void;
+  onSubmit(): void;
+}>({
+  highlighted: { current: undefined },
+  expanded: false,
+  onChoose: () => {},
+  onSubmit: () => {},
+});
+
+/**
+ * The field of a `SuggestionRoot`. Enter opens the highlighted line, or
+ * searches for the text when none is; Escape closes the list when it is the
+ * root's to close (an inline list leaves Escape to us, and a palette without
+ * `onOpenChange` lets it close the dialog). Keys pressed while an input method
+ * is composing (choosing kanji) are its own. Base UI calls an inline list
+ * expanded for as long as it is mounted, so `aria-expanded` says whether ours
+ * is shown.
+ */
+export function SuggestionInput({
+  onKeyDown,
+  ...props
+}: ComponentProps<typeof Autocomplete.Input>) {
+  const { highlighted, expanded, onOpenChange, onChoose, onSubmit } = useContext(ChoiceContext);
+  return (
+    <Autocomplete.Input
+      {...props}
+      aria-expanded={expanded}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.key === "Escape" && expanded && onOpenChange) {
+          event.preventDefault();
+          onOpenChange(false);
+          return;
+        }
+        if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+        // Our Enter, not the combobox's (which would put the line's text into the field).
+        event.preventBaseUIHandler();
+        event.preventDefault();
+        const chosen = highlighted.current;
+        if (chosen) onChoose(chosen);
+        else onSubmit();
+      }}
+    />
+  );
 }
 
 /** Opens what a suggestion stands for: a result page for a query, the subject's own page for a hit. */
@@ -75,37 +150,19 @@ export function useOpenSuggestion(
   };
 }
 
-export const optionId = (listId: string, index: number) => `${listId}-option-${index}`;
-
-/**
- * The suggestions of a search field as a listbox. The field keeps the focus
- * (`aria-activedescendant` points at the active option), so typing never
- * stops.
- */
+/** The suggestions of a `SuggestionRoot` as its listbox, in groups under their headings. */
 export function SuggestionList({
-  listId,
   label,
   suggestions,
-  active,
-  onActive,
-  onChoose,
   className,
 }: {
-  listId: string;
   label: string;
   suggestions: Suggestion[];
-  active: number;
-  onActive(index: number): void;
-  onChoose(suggestion: Suggestion): void;
   className?: string;
 }) {
   const { t } = useTranslation("search");
   const { forget } = useHistoryActions();
-
-  useEffect(() => {
-    if (active >= 0)
-      document.getElementById(optionId(listId, active))?.scrollIntoView({ block: "nearest" });
-  }, [active, listId]);
+  const { onChoose } = useContext(ChoiceContext);
 
   const headings: Partial<Record<SuggestionGroup, string>> = {
     recent: t("recent.title"),
@@ -115,42 +172,36 @@ export function SuggestionList({
     commands: t("suggest.commands"),
   };
   return (
-    // Clicking the list must not take the focus away from the field (which would close it before the click lands).
-    <div
-      id={listId}
-      role="listbox"
-      aria-label={label}
-      className={cn("flex flex-col", className)}
-      onMouseDown={(event) => event.preventDefault()}
-    >
+    <Autocomplete.List aria-label={label} className={cn("flex flex-col", className)}>
       {suggestions.map((suggestion, index) => {
         const heading =
           suggestion.group !== suggestions[index - 1]?.group
             ? headings[suggestion.group]
             : undefined;
-        const selected = index === active;
         return (
           <div key={suggestion.id} role="presentation">
             {heading && (
               <p className="px-3 pt-3 pb-1 text-xs font-black text-ink-faint">{heading}</p>
             )}
-            <div className={cn("flex items-center rounded-2xl", selected && "bg-surface-2")}>
-              {/* biome-ignore lint/a11y/useFocusableInteractive: the focus stays in the field, which names the active option with aria-activedescendant and handles the keys. */}
-              <div
-                id={optionId(listId, index)}
-                role="option"
-                aria-selected={selected}
-                onClick={() => onChoose(suggestion)}
-                onPointerMove={() => !selected && onActive(index)}
-                className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-1.5"
+            <div className="group/line flex items-center rounded-2xl has-[[data-highlighted]]:bg-surface-2">
+              <Autocomplete.Item
+                value={suggestion}
+                index={index}
+                onClick={(event) => {
+                  event.preventBaseUIHandler();
+                  onChoose(suggestion);
+                }}
+                className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-1.5 outline-none"
               >
-                <SuggestionFace suggestion={suggestion} selected={selected} />
-              </div>
+                <SuggestionFace suggestion={suggestion} />
+              </Autocomplete.Item>
               {suggestion.type === "query" && suggestion.recentId && (
                 <button
                   type="button"
                   tabIndex={-1}
                   aria-label={t("recent.forget", { query: suggestion.query })}
+                  // Keep the field focused: the list stays while a line is forgotten.
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => forget.mutate(suggestion.recentId as string)}
                   className="mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-ink-faint hover:bg-surface-3 hover:text-ink"
                 >
@@ -161,13 +212,13 @@ export function SuggestionList({
           </div>
         );
       })}
-    </div>
+    </Autocomplete.List>
   );
 }
 
 const iconTile = "grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-soft";
 
-function SuggestionFace({ suggestion, selected }: { suggestion: Suggestion; selected: boolean }) {
+function SuggestionFace({ suggestion }: { suggestion: Suggestion }) {
   const { t } = useTranslation("search");
   const { t: tileName } = useTranslation(HUB_NAMESPACES, { useSuspense: false });
   const keyboard = useHasKeyboard();
@@ -180,8 +231,11 @@ function SuggestionFace({ suggestion, selected }: { suggestion: Suggestion; sele
         <span className="min-w-0 flex-1 truncate font-bold">
           {t("suggest.searchFor", { query: suggestion.query })}
         </span>
-        {keyboard && selected && (
-          <CornerDownLeft className="size-4 shrink-0 text-ink-faint" aria-hidden />
+        {keyboard && (
+          <CornerDownLeft
+            className="hidden size-4 shrink-0 text-ink-faint group-has-[[data-highlighted]]/line:block"
+            aria-hidden
+          />
         )}
       </>
     );
