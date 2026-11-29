@@ -749,7 +749,11 @@ async fn subtitles_are_stored_as_webvtt_per_language() {
         ("ja", "日本語", true, 2)
     );
     assert_eq!(japanese.original_format, SubtitleFormat::SUBTITLE_FORMAT_VTT);
-    assert_eq!(stored_subtitle(&ctx, &japanese).await, VTT);
+    // Stored as fasrt writes WebVTT (no hours when there are none).
+    assert_eq!(
+        stored_subtitle(&ctx, &japanese).await,
+        "WEBVTT\n\n00:01.000 --> 00:03.000\nこんにちは!\n\n00:04.000 --> 00:06.000\nまたね!\n"
+    );
 
     // SRT is converted; without a label the language tag is shown.
     let response: AddSubtitleResponse = ctx.call(VIDEOS, "AddSubtitle", Some(&alice), &add("en", SRT)).await.unwrap();
@@ -760,7 +764,7 @@ async fn subtitles_are_stored_as_webvtt_per_language() {
     );
     assert_eq!(
         stored_subtitle(&ctx, &english).await,
-        "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello!\n\n00:00:04.000 --> 00:00:06.000\nBye!\n"
+        "WEBVTT\n\n00:01.000 --> 00:03.000\nHello!\n\n00:04.000 --> 00:06.000\nBye!\n"
     );
 
     // An uploaded file works the same way.

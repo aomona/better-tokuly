@@ -34,6 +34,8 @@ parking_lot.workspace = true
 url.workspace = true
 hex.workspace = true
 unicode-segmentation.workspace = true
+servo-webvtt.workspace = true
+fasrt.workspace = true
 
 [dev-dependencies]
 # A gateway and a WebSocket client, to see subscriptions end.

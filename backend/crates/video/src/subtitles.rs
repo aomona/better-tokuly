@@ -1,10 +1,27 @@
-//! Subtitle tracks: parsing WebVTT and SubRip (SRT), and storing tracks.
+//! Subtitle tracks: parsing WebVTT (servo-webvtt, the specification's
+//! parser) and SubRip (fasrt), and storing tracks.
 //!
-//! Whatever is uploaded is parsed into cues and written back out as a clean
-//! WebVTT file: timings are validated and normalized, cues sorted, comments,
-//! style and region blocks dropped. That file is stored in the media bucket
+//! Whatever is uploaded is parsed into cues and written back out (by fasrt)
+//! as a clean WebVTT file: timings are validated, cues sorted, comments,
+//! style and region blocks dropped, cue settings normalized. That file is stored in the media bucket
 //! under a content-addressed key and served publicly like the video's
 //! streams (`<track src>` needs a plain URL).
+use std::{cell::RefCell, time::Duration};
+
+use fasrt::{
+    srt::{
+        self,
+        text::{Tag, TextParser, TextToken},
+    },
+    vtt,
+};
+use servo_webvtt::{
+    IncrementalWebVTTParser, WebVttParserSink,
+    cue::settings::{
+        WebVttCue, WebVttLineAlignment, WebVttLineAndPositionSetting, WebVttPositionAlignment, WebVttSnapToLines,
+        WebVttTextAlignment, WebVttWritingDirection,
+    },
+};
 use tokuly_core::{keys::sha256_hex, prelude::*, storage::Bucket};
 use tokuly_media::assets;
 use tokuly_proto::{
@@ -30,8 +47,8 @@ const FORMAT_SRT: i32 = SubtitleFormat::SUBTITLE_FORMAT_SRT as i32;
 pub struct Cue {
     pub start_ms: u64,
     pub end_ms: u64,
-    /// WebVTT cue settings (`line:0 align:start`), empty for SRT.
-    pub settings: String,
+    /// WebVTT cue settings (`line:0 align:start`), none for SRT.
+    pub settings: Option<vtt::CueOptions<'static>>,
     pub text: String,
 }
 
@@ -47,163 +64,155 @@ fn invalid(message: &str) -> AppError {
     AppError::invalid("SUBTITLE_INVALID", message.to_owned())
 }
 
-/// Parses `[hh:]mm:ss.ttt` (WebVTT) or `hh:mm:ss,ttt` (SRT) into milliseconds.
-fn parse_timestamp(input: &str) -> Option<u64> {
-    let input = input.trim();
-    let (clock, fraction) = match input.split_once(['.', ',']) {
-        Some((clock, fraction)) => (clock, fraction),
-        None => (input, "0"),
-    };
-    if fraction.is_empty() || fraction.len() > 3 || !fraction.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    let millis = fraction.parse::<u64>().ok()? * 10u64.pow(3 - fraction.len() as u32);
-    let parts: Vec<&str> = clock.split(':').collect();
-    let number = |part: &str, max_len: usize| -> Option<u64> {
-        (!part.is_empty() && part.len() <= max_len && part.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| part.parse().ok())
-            .flatten()
-    };
-    let (hours, minutes, seconds) = match parts.as_slice() {
-        [minutes, seconds] => (0, number(minutes, 2)?, number(seconds, 2)?),
-        [hours, minutes, seconds] => (number(hours, 4)?, number(minutes, 2)?, number(seconds, 2)?),
-        _ => return None,
-    };
-    if minutes >= 60 || seconds >= 60 {
-        return None;
-    }
-    Some(((hours * 60 + minutes) * 60 + seconds) * 1000 + millis)
-}
-
-fn format_timestamp(ms: u64) -> String {
-    format!("{:02}:{:02}:{:02}.{:03}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
-}
-
-/// Parses a cue timing line; returns `(start, end, rest of the line)`.
-fn parse_timing(line: &str) -> Option<(u64, u64, &str)> {
-    let (start, rest) = line.split_once("-->")?;
-    let rest = rest.trim_start();
-    let (end, settings) = match rest.split_once([' ', '\t']) {
-        Some((end, settings)) => (end, settings.trim()),
-        None => (rest, ""),
-    };
-    let (start, end) = (parse_timestamp(start)?, parse_timestamp(end)?);
-    (end > start).then_some((start, end, settings))
-}
-
-/// Keeps cue settings only when they are plain `name:value` pairs.
-fn clean_settings(settings: &str) -> String {
-    let plain = settings.split_whitespace().all(|pair| {
-        pair.split_once(':').is_some_and(|(name, value)| {
-            !name.is_empty()
-                && name.bytes().all(|b| b.is_ascii_alphabetic())
-                && !value.is_empty()
-                && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'%' | b',' | b'.' | b'-'))
-        })
-    });
-    if plain { settings.split_whitespace().collect::<Vec<_>>().join(" ") } else { String::new() }
-}
-
 /// Cue text as it goes into the WebVTT file: no arrows (they would start a
 /// new cue) and no blank lines (they would end it).
-fn clean_text(lines: &[&str]) -> String {
-    lines
-        .iter()
+fn clean_text(text: &str) -> String {
+    text.lines()
         .map(|line| line.trim_end().replace("-->", "→"))
         .filter(|line| !line.trim().is_empty())
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-/// Removes what SubRip files carry that WebVTT does not know: `{\an8}`
-/// style overrides and `<font>` tags. `<b>`, `<i>` and `<u>` mean the same
-/// in both formats and stay.
-fn clean_srt_line(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(start) = rest.find(['{', '<']) {
-        out.push_str(&rest[..start]);
-        let tail = &rest[start..];
-        let close = if tail.starts_with('{') { '}' } else { '>' };
-        match tail.find(close) {
-            Some(end) => {
-                let tag = &tail[..=end];
-                let inner = tag[1..tag.len() - 1].trim().to_ascii_lowercase();
-                let keep = close == '>' && matches!(inner.as_str(), "b" | "/b" | "i" | "/i" | "u" | "/u");
-                let drop = (close == '}' && inner.starts_with('\\'))
-                    || (close == '>' && (inner.starts_with("font") || inner == "/font"));
-                if keep || !drop {
-                    out.push_str(tag);
-                }
-                rest = &tail[end + 1..];
-            }
-            None => {
-                out.push_str(tail);
-                rest = "";
-            }
-        }
+/// Collects the cues of a WebVTT parse.
+#[derive(Default)]
+struct Cues(RefCell<Vec<WebVttCue>>);
+
+impl WebVttParserSink<()> for Cues {
+    fn consume_cue(&self, _: &mut (), cue: WebVttCue) {
+        self.0.borrow_mut().push(cue);
     }
-    out.push_str(rest);
-    out
 }
 
-fn blocks(text: &str) -> impl Iterator<Item = Vec<&str>> {
-    text.split("\n\n")
-        .map(|block| block.lines().filter(|line| !line.trim().is_empty()).collect::<Vec<_>>())
-        .filter(|lines| !lines.is_empty())
+/// Parses WebVTT with the specification's parser (servo-webvtt). `None` when
+/// the file does not start with the WebVTT signature. Blocks the parser
+/// skips (comments, styles, regions, cues without a valid timing line) are
+/// left out, as browsers leave them out.
+fn parse_vtt(text: &str) -> Option<Vec<Cue>> {
+    let mut parser = IncrementalWebVTTParser::new(Cues::default());
+    parser.parse_sync(&mut (), text).ok()?;
+    let cues = parser.sink.0.take();
+    Some(
+        cues.into_iter()
+            .map(|cue| Cue {
+                start_ms: millis(cue.start_time),
+                end_ms: millis(cue.end_time),
+                settings: settings(&cue),
+                text: clean_text(&cue.text),
+            })
+            .collect(),
+    )
 }
 
-fn parse_vtt(text: &str) -> AppResult<Vec<Cue>> {
-    let mut cues = Vec::new();
-    // The first block is the header (`WEBVTT`, optionally with metadata lines).
-    for lines in blocks(text).skip(1) {
-        let first = lines[0].trim_start();
-        if first.starts_with("NOTE") || first.starts_with("STYLE") || first.starts_with("REGION") {
-            continue;
-        }
-        // An optional identifier line precedes the timing line.
-        let timing_at = if lines[0].contains("-->") { 0 } else { 1 };
-        let timing = lines.get(timing_at).and_then(|line| parse_timing(line));
-        let Some((start_ms, end_ms, settings)) = timing else {
-            return Err(invalid("a cue has no valid timing line (hh:mm:ss.ttt --> hh:mm:ss.ttt)"));
+fn millis(seconds: f64) -> u64 {
+    (seconds * 1000.0).round().max(0.0) as u64
+}
+
+/// The settings of a parsed cue that differ from the defaults, as fasrt
+/// writes them.
+fn settings(cue: &WebVttCue) -> Option<vtt::CueOptions<'static>> {
+    let percent = vtt::Percentage::try_with;
+    let mut options = vtt::CueOptions::default();
+    options.update_vertical(match cue.writing_direction {
+        WebVttWritingDirection::Horizontal => None,
+        WebVttWritingDirection::VerticalGrowingLeft => Some(vtt::Vertical::Rl),
+        WebVttWritingDirection::VerticalGrowingRight => Some(vtt::Vertical::Lr),
+    });
+    if let WebVttLineAndPositionSetting::Double(value) = cue.line {
+        let value = match cue.snap_to_lines {
+            WebVttSnapToLines::Yes => Some(vtt::LineValue::Number(value as i32)),
+            WebVttSnapToLines::No => percent(value).map(vtt::LineValue::Percentage),
         };
-        let text = clean_text(&lines[timing_at + 1..]);
-        if !text.is_empty() {
-            cues.push(Cue { start_ms, end_ms, settings: clean_settings(settings), text });
-        }
+        let alignment = match cue.line_alignment {
+            WebVttLineAlignment::Start => None,
+            WebVttLineAlignment::Center => Some(vtt::LineAlign::Center),
+            WebVttLineAlignment::End => Some(vtt::LineAlign::End),
+        };
+        options.update_line(value.map(|value| vtt::Line::new(value).maybe_alignment(alignment)));
     }
-    Ok(cues)
+    if let WebVttLineAndPositionSetting::Double(value) = cue.position {
+        let alignment = match cue.position_alignment {
+            WebVttPositionAlignment::Auto => None,
+            WebVttPositionAlignment::LineLeft => Some(vtt::PositionAlign::LineLeft),
+            WebVttPositionAlignment::Center => Some(vtt::PositionAlign::Center),
+            WebVttPositionAlignment::LineRight => Some(vtt::PositionAlign::LineRight),
+        };
+        options.update_position(percent(value).map(|value| vtt::Position::new(value).maybe_alignment(alignment)));
+    }
+    if cue.size.0 != 100.0 {
+        options.update_size(percent(cue.size.0).map(vtt::Size::new));
+    }
+    options.update_align(match cue.text_alignment {
+        WebVttTextAlignment::Center => None,
+        WebVttTextAlignment::Start => Some(vtt::Align::Start),
+        WebVttTextAlignment::End => Some(vtt::Align::End),
+        WebVttTextAlignment::Left => Some(vtt::Align::Left),
+        WebVttTextAlignment::Right => Some(vtt::Align::Right),
+    });
+    (options != vtt::CueOptions::default()).then_some(options)
 }
 
+/// Parses SubRip with fasrt (the cue numbers may be missing). What SubRip
+/// carries that WebVTT does not know goes: `{\an8}` style overrides and
+/// `<font>` tags. `<b>`, `<i>` and `<u>` mean the same in both formats and stay.
 fn parse_srt(text: &str) -> AppResult<Vec<Cue>> {
-    let mut cues = Vec::new();
-    for lines in blocks(text) {
-        let numbered = lines[0].trim().bytes().all(|b| b.is_ascii_digit());
-        let timing_at = usize::from(numbered && !lines[0].contains("-->"));
-        let timing = lines.get(timing_at).and_then(|line| parse_timing(line));
-        let Some((start_ms, end_ms, _)) = timing else {
-            return Err(invalid("not a WebVTT or SRT file, or a cue has no valid timing line"));
-        };
-        let cleaned: Vec<String> = lines[timing_at + 1..].iter().map(|line| clean_srt_line(line)).collect();
-        let text = clean_text(&cleaned.iter().map(String::as_str).collect::<Vec<_>>());
-        if !text.is_empty() {
-            cues.push(Cue { start_ms, end_ms, settings: String::new(), text });
-        }
+    let options = srt::Options::strict().with_allow_missing_index(true).with_monotonic_index(false);
+    srt::Parser::with_options(text, options)
+        .map(|entry| {
+            let entry = entry.map_err(|_| invalid("not a WebVTT or SRT file, or a cue has no valid timing line"))?;
+            let header = entry.header_ref();
+            let mut body = String::new();
+            for token in TextParser::new(entry.body()) {
+                match token {
+                    TextToken::Text(text) => body.push_str(text),
+                    TextToken::LineBreak => body.push('\n'),
+                    TextToken::StartTag(tag) => body.push_str(kept_tag(tag.tag(), "<")),
+                    TextToken::EndTag(tag) => body.push_str(kept_tag(tag, "</")),
+                    TextToken::InlineCode(_) => {}
+                }
+            }
+            Ok(Cue {
+                start_ms: header.start().to_duration().as_millis() as u64,
+                end_ms: header.end().to_duration().as_millis() as u64,
+                settings: None,
+                text: clean_text(&body),
+            })
+        })
+        .collect()
+}
+
+/// `<b>`, `<i>` or `<u>` (opened or closed by `open`), nothing for the rest.
+fn kept_tag(tag: Tag, open: &str) -> &'static str {
+    match (tag, open) {
+        (Tag::Bold, "<") => "<b>",
+        (Tag::Bold, _) => "</b>",
+        (Tag::Italic, "<") => "<i>",
+        (Tag::Italic, _) => "</i>",
+        (Tag::Underline, "<") => "<u>",
+        (Tag::Underline, _) => "</u>",
+        _ => "",
     }
-    Ok(cues)
 }
 
 /// Parses a WebVTT or SRT file. Fails with `SUBTITLE_TOO_LARGE` or
-/// `SUBTITLE_INVALID` (not text, neither format, malformed timings, no cues).
+/// `SUBTITLE_INVALID` (not text, neither format, malformed or backwards
+/// timings, no cues).
 pub fn parse(bytes: &[u8]) -> AppResult<Parsed> {
     ensure!(bytes.len() <= MAX_BYTES, invalid, "SUBTITLE_TOO_LARGE", "subtitle files are at most 1 MiB");
     let text = std::str::from_utf8(bytes).map_err(|_| invalid("subtitle files must be UTF-8 text"))?;
+    // The input conversion the WebVTT parser expects done (line breaks), and NULs dropped.
     let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n").replace('\0', "");
     // A line of only spaces separates cues like an empty one.
     let text = text.lines().map(|line| if line.trim().is_empty() { "" } else { line }).collect::<Vec<_>>().join("\n");
     let body = text.trim_start();
-    let is_vtt = body.strip_prefix("WEBVTT").is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t', '\n']));
-    let (format, mut cues) = if is_vtt { (FORMAT_VTT, parse_vtt(body)?) } else { (FORMAT_SRT, parse_srt(body)?) };
+    let (format, cues) = match parse_vtt(body) {
+        Some(cues) => (FORMAT_VTT, cues),
+        None => (FORMAT_SRT, parse_srt(body)?),
+    };
+    if cues.iter().any(|cue| cue.end_ms <= cue.start_ms) {
+        return Err(invalid("a cue ends before it starts"));
+    }
+    let mut cues: Vec<Cue> = cues.into_iter().filter(|cue| !cue.text.is_empty()).collect();
     if cues.is_empty() {
         return Err(invalid("the file has no cues"));
     }
@@ -215,23 +224,20 @@ pub fn parse(bytes: &[u8]) -> AppResult<Parsed> {
 }
 
 impl Parsed {
-    /// The track as a WebVTT file.
+    /// The track as a WebVTT file (written by fasrt).
     pub fn to_vtt(&self) -> String {
-        let mut out = String::from("WEBVTT\n");
+        let mut writer = vtt::Writer::new(Vec::new());
         for cue in &self.cues {
-            out.push('\n');
-            out.push_str(&format_timestamp(cue.start_ms));
-            out.push_str(" --> ");
-            out.push_str(&format_timestamp(cue.end_ms));
-            if !cue.settings.is_empty() {
-                out.push(' ');
-                out.push_str(&cue.settings);
-            }
-            out.push('\n');
-            out.push_str(&cue.text);
-            out.push('\n');
+            let timestamp = |ms: u64| vtt::Timestamp::from_duration(Duration::from_millis(ms));
+            let header =
+                vtt::Header::new(timestamp(cue.start_ms), timestamp(cue.end_ms)).maybe_settings(cue.settings.clone());
+            // Writing into a Vec cannot fail.
+            let _ = writer.write(&vtt::Block::Cue(vtt::Cue::new(header, cue.text.as_str())));
         }
-        out
+        if self.cues.is_empty() {
+            let _ = writer.write_header(None);
+        }
+        String::from_utf8(writer.into_inner()).unwrap_or_default()
     }
 }
 
@@ -508,15 +514,40 @@ mod tests {
     use super::*;
 
     #[test]
-    fn timestamps_parse_in_both_dialects() {
-        assert_eq!(parse_timestamp("00:00:01.000"), Some(1000));
-        assert_eq!(parse_timestamp("01:02.5"), Some(62_500));
-        assert_eq!(parse_timestamp("1:00:00,250"), Some(3_600_250));
-        assert_eq!(parse_timestamp("100:59:59.999"), Some(363_599_999));
-        for bad in ["", "1", "00:60:00.000", "00:00:61.000", "a:b:c", "00:00:01.0000", "00:00:01.", "-1:00.000"] {
-            assert_eq!(parse_timestamp(bad), None, "{bad}");
+    fn timings_are_read_in_both_dialects() {
+        let vtt = parse(
+            b"WEBVTT
+
+01:02.500 --> 1:00:00.250
+x
+
+100:59:59.000 --> 100:59:59.999
+y
+",
+        )
+        .unwrap();
+        let times: Vec<(u64, u64)> = vtt.cues.iter().map(|cue| (cue.start_ms, cue.end_ms)).collect();
+        assert_eq!(times, [(62_500, 3_600_250), (363_599_000, 363_599_999)]);
+        let srt = parse(
+            b"1
+00:00:01,000 --> 01:02:03,004
+x
+",
+        )
+        .unwrap();
+        assert_eq!((srt.cues[0].start_ms, srt.cues[0].end_ms), (1000, 3_723_004));
+        assert!(srt.to_vtt().contains("00:01.000 --> 01:02:03.004"));
+        // Malformed timings are not cues (WebVTT skips them, as browsers do).
+        for bad in ["00:60:00.000", "00:00:61.000", "a:b:c", "00:00:01.0000", "00:00:01.", "1"] {
+            let file = format!(
+                "WEBVTT
+
+{bad} --> 00:01:00.000
+x
+"
+            );
+            assert_eq!(parse(file.as_bytes()).unwrap_err().reason, "SUBTITLE_INVALID", "{bad}");
         }
-        assert_eq!(format_timestamp(3_723_004), "01:02:03.004");
     }
 
     #[test]
@@ -528,7 +559,7 @@ mod tests {
         assert_eq!(parsed.format, FORMAT_VTT);
         assert_eq!(
             parsed.to_vtt(),
-            "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nfirst\n\n00:00:05.000 --> 00:00:07.500 line:0 align:start\n<v とく>こんにちは!\n二行目\n"
+            "WEBVTT\n\n00:01.000 --> 00:02.000\nfirst\n\n00:05.000 --> 00:07.500 line:0 align:start\n<v とく>こんにちは!\n二行目\n"
         );
     }
 
@@ -539,7 +570,7 @@ mod tests {
         assert_eq!(parsed.format, FORMAT_SRT);
         assert_eq!(
             parsed.to_vtt(),
-            "WEBVTT\n\n00:00:01.000 --> 00:00:03.200\nHello <i>there</i>\n\n00:00:04.000 --> 00:00:05.000\nan arrow → here\n"
+            "WEBVTT\n\n00:01.000 --> 00:03.200\nHello <i>there</i>\n\n00:04.000 --> 00:05.000\nan arrow → here\n"
         );
         // What comes out is itself valid WebVTT with the same cues.
         let again = parse(parsed.to_vtt().as_bytes()).unwrap();
