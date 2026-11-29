@@ -217,6 +217,39 @@ pub async fn nearby(cache: &Cache, lat: f64, lng: f64, radius_meters: f64, limit
     Ok(hits.into_iter().filter_map(|(member, dist)| Uuid::parse_str(&member).ok().map(|id| (id, dist))).collect())
 }
 
+/// The users among `ids` whose latest position is within `radius_meters` of a
+/// point, nearest first, as `(user_id, distance in meters)`. Unlike [`nearby`]
+/// it looks only at them, however many others are there: in a crowded spot the
+/// nearest few may all be strangers. Positions may be stale, as with
+/// [`nearby`].
+pub async fn nearby_among(
+    cache: &Cache,
+    lat: f64,
+    lng: f64,
+    radius_meters: f64,
+    ids: &[Uuid],
+) -> AppResult<Vec<(Uuid, f64)>> {
+    let mut found = Vec::new();
+    for chunk in ids.chunks(500) {
+        let mut conn = cache.conn();
+        let mut cmd = redis::cmd("GEOPOS");
+        cmd.arg(POSITIONS);
+        for id in chunk {
+            cmd.arg(id.simple().to_string());
+        }
+        let positions: Vec<Option<(f64, f64)>> = cmd.query_async(&mut conn).await?;
+        for (id, position) in chunk.iter().zip(positions) {
+            let Some((their_lng, their_lat)) = position else { continue };
+            let distance = distance_meters(lat, lng, their_lat, their_lng);
+            if distance <= radius_meters {
+                found.push((*id, distance));
+            }
+        }
+    }
+    found.sort_by(|a, b| a.1.total_cmp(&b.1));
+    Ok(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

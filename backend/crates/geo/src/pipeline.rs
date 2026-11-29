@@ -525,10 +525,12 @@ impl Geo {
         let mut near_now = Vec::new();
         if !friends.is_empty() {
             let radius = self.cfg.gathering_radius_meters;
+            // Among friends only: in a crowded spot the nearest users may all be strangers.
+            let others: Vec<Uuid> = friends.iter().copied().filter(|id| *id != user_id).collect();
             let hits =
-                geoindex::nearby(&self.core.cache, position.0, position.1, radius + NEAR_ALLOWANCE_M, 64).await?;
-            let nearby: Vec<Uuid> =
-                hits.into_iter().map(|(id, _)| id).filter(|id| *id != user_id && friends.contains(id)).collect();
+                geoindex::nearby_among(&self.core.cache, position.0, position.1, radius + NEAR_ALLOWANCE_M, &others)
+                    .await?;
+            let nearby: Vec<Uuid> = hits.into_iter().map(|(id, _)| id).collect();
             // "Near" is a fact about two true positions. It may exist only
             // between two people each of whom sees the other's precise pin:
             // anything else would tell one of them where the other is.

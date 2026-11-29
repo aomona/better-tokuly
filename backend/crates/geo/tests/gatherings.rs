@@ -10,6 +10,7 @@ use tokuly_proto::{
     social::{GetFriendshipRequest, GetFriendshipResponse},
 };
 use tokuly_testkit::TestUser;
+use uuid::Uuid;
 
 async fn gatherings(ctx: &Ctx, viewer: &TestUser) -> Vec<Gathering> {
     let response: ListGatheringsResponse =
@@ -119,6 +120,35 @@ async fn friends_in_the_same_spot_form_a_gathering_their_friends_can_see() {
         .unwrap();
     let together = friendship.friendship.as_option().unwrap().time_together_seconds;
     assert!((60..=300).contains(&together), "about two minutes together: {together} s");
+}
+
+#[tokio::test]
+async fn friends_gather_in_a_crowded_spot_too() {
+    let ctx = start().await;
+    let (aoi, ren, mio) = (ctx.app.user("aoi").await, ctx.app.user("ren").await, ctx.app.user("mio").await);
+    ctx.befriend(&aoi, &ren).await;
+    ctx.befriend(&mio, &aoi).await;
+    ctx.befriend(&mio, &ren).await;
+    let spot = somewhere();
+    // A crowd between them, closer to each than the other is: more people than the nearest few
+    // a search around either of them would return.
+    let crowd: Vec<Uuid> = (0..70).map(|_| Uuid::now_v7()).collect();
+    let (lat, lng) = offset(spot, 90.0, 4.0);
+    for id in &crowd {
+        tokuly_core::geoindex::set(&ctx.app.core.cache, *id, lat, lng, Utc::now()).await.unwrap();
+    }
+
+    let t = Utc::now();
+    seen_at(&ctx, &aoi, spot, t, &[300, 270, 240]).await;
+    seen_at(&ctx, &ren, offset(spot, 90.0, 8.0), t, &[300, 270, 240]).await;
+    seen_at(&ctx, &aoi, spot, t, &[200]).await;
+    seen_at(&ctx, &ren, offset(spot, 90.0, 8.0), t, &[110]).await;
+    seen_at(&ctx, &aoi, spot, t, &[60]).await;
+    let listed = gatherings(&ctx, &mio).await;
+    for id in &crowd {
+        tokuly_core::geoindex::remove(&ctx.app.core.cache, *id).await.unwrap();
+    }
+    assert_eq!(listed.iter().map(member_ids).collect::<Vec<_>>(), vec![sorted(&[&aoi, &ren])]);
 }
 
 #[tokio::test]
