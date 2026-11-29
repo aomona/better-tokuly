@@ -6,6 +6,7 @@ import { Coins } from "#/components/ui/coins";
 import { Skeleton } from "#/components/ui/page";
 import { ReadoutSlider } from "#/components/ui/readout-slider";
 import { Tabs } from "#/components/ui/tabs";
+import { axisTop, valueScale } from "#/lib/chart";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { formatCount, studioClient } from "./api";
@@ -15,14 +16,6 @@ const RANGES = ["7", "30", "90"] as const;
 type Range = (typeof RANGES)[number];
 const METRICS = ["sends", "installs", "sales", "earnings"] as const;
 type Metric = (typeof METRICS)[number];
-
-/** The top of a value axis: the next "clean" number at or above `value` (1, 2 or 5 times a power of ten). */
-export function niceCeiling(value: number): number {
-  if (value <= 0) return 1;
-  const magnitude = 10 ** Math.floor(Math.log10(value));
-  const leading = value / magnitude;
-  return (leading <= 1 ? 1 : leading <= 2 ? 2 : leading <= 5 ? 5 : 10) * magnitude;
-}
 
 /** A pack's numbers for its creator: totals, a day-by-day chart, where it is sent, and its most sent stamps. */
 export function PackStats({
@@ -202,7 +195,8 @@ function DailyChart({ daily, metric }: { daily: stamp.DailyPackStats[]; metric: 
   const values = daily.map((day) => metricValue(day, metric));
   // New installs are net of same-day uninstalls and can dip below zero; the columns start at zero.
   const peak = Math.max(0, ...values);
-  const top = niceCeiling(peak);
+  const scale = valueScale(peak, { whole: true });
+  const top = axisTop(scale);
   const total = values.reduce((sum, value) => sum + value, 0);
 
   // Dates are calendar days in Japan time; noon keeps them on the same day in any time zone.
@@ -248,8 +242,8 @@ function DailyChart({ daily, metric }: { daily: stamp.DailyPackStats[]; metric: 
       <div className="mt-4 flex gap-2">
         <div className="flex h-36 w-9 shrink-0 flex-col justify-between text-right text-[10px] leading-none font-bold text-ink-faint tabular-nums">
           <span className="-translate-y-1/2">{tick(top)}</span>
-          {/* Counts are whole numbers: no "0.5" on a scale that only reaches 1. */}
-          <span>{Number.isInteger(top / 2) ? tick(top / 2) : ""}</span>
+          {/* Counts are whole numbers: the scale keeps its half whole too. */}
+          <span>{tick(top / 2)}</span>
           <span className="translate-y-1/2">0</span>
         </div>
         <div className="min-w-0 flex-1">
@@ -293,7 +287,7 @@ function DailyChart({ daily, metric }: { daily: stamp.DailyPackStats[]; metric: 
                       active !== null && active !== index && "opacity-45",
                     )}
                     style={{
-                      height: `${(Math.max(0, values[index] ?? 0) / top) * 100}%`,
+                      height: `${scale(Math.max(0, values[index] ?? 0))}%`,
                       minHeight: (values[index] ?? 0) > 0 ? 2 : 0,
                     }}
                   />

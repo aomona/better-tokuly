@@ -1,13 +1,6 @@
 import { wallet } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
-import {
-  checkoutStep,
-  niceCeiling,
-  parseCoins,
-  payoutMoney,
-  payoutProblem,
-  safeCheckoutUrl,
-} from "./format";
+import { checkoutStep, parseCoins, payoutMoney, payoutProblem, safeCheckoutUrl } from "./format";
 
 describe("payoutMoney", () => {
   it("applies the rate per 100 coins and rounds down", () => {
@@ -74,18 +67,5 @@ describe("safeCheckoutUrl", () => {
     expect(safeCheckoutUrl("https://pay.example/c/1")).toBe("https://pay.example/c/1");
     expect(safeCheckoutUrl("javascript:alert(1)")).toBeUndefined();
     expect(safeCheckoutUrl("not a url")).toBeUndefined();
-  });
-});
-
-describe("niceCeiling", () => {
-  it("rounds up to a number that halves cleanly", () => {
-    expect(niceCeiling(0)).toBe(2);
-    expect(niceCeiling(3)).toBe(4);
-    expect(niceCeiling(7)).toBe(10);
-    expect(niceCeiling(120)).toBe(200);
-    expect(niceCeiling(1000)).toBe(1000);
-    expect(niceCeiling(1300)).toBe(2000);
-    expect(niceCeiling(4100)).toBe(5000);
-    expect(niceCeiling(87_000)).toBe(100_000);
   });
 });

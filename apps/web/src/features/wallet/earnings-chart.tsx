@@ -3,9 +3,9 @@ import { formatCoins } from "@tokuly/core/wallet";
 import { useState } from "react";
 import { Card } from "#/components/ui/card";
 import { ReadoutSlider } from "#/components/ui/readout-slider";
+import { axisTop, valueScale } from "#/lib/chart";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { niceCeiling } from "./format";
 
 /**
  * Net earnings per day (or month) as columns. Hovering, focusing or tapping
@@ -24,7 +24,8 @@ export function EarningsChart({
 
   const values = series.map((point) => Number(point.totals?.net ?? 0n));
   const peak = Math.max(0, ...values);
-  const top = niceCeiling(peak);
+  const scale = valueScale(peak, { whole: true });
+  const top = axisTop(scale);
   const empty = peak === 0;
 
   const shortDate = (date: Date | undefined) =>
@@ -126,7 +127,7 @@ export function EarningsChart({
                       active !== null && active !== index && "opacity-45",
                     )}
                     style={{
-                      height: `${top > 0 ? ((values[index] ?? 0) / top) * 100 : 0}%`,
+                      height: `${scale(values[index] ?? 0)}%`,
                       minHeight: (values[index] ?? 0) > 0 ? 2 : 0,
                     }}
                   />

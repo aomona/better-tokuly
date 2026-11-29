@@ -130,6 +130,8 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("dnd kit Accessibility", "@dnd-kit/accessibility", "https://dndkit.com/", "MIT"),
         library("dnd kit Sortable", "@dnd-kit/sortable", "https://dndkit.com/", "MIT"),
         library("dnd kit Utilities", "@dnd-kit/utilities", "https://dndkit.com/", "MIT"),
+        library("d3-scale", "d3-scale", "https://d3js.org/d3-scale", "ISC"),
+        library("d3-shape", "d3-shape", "https://d3js.org/d3-shape", "ISC"),
         library("date-fns", "date-fns", "https://date-fns.org/", "MIT"),
         library("date-fns tz", "@date-fns/tz", "https://github.com/date-fns/tz", "MIT"),
         library("date-fns UTC", "@date-fns/utc", "https://github.com/date-fns/utc", "MIT"),

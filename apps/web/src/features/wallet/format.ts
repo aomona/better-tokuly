@@ -71,15 +71,3 @@ export function safeCheckoutUrl(url: string): string | undefined {
     return undefined;
   }
 }
-
-/** The top of a value axis: the next "clean" number at or above `value`, whose half is clean too (0 / 500 / 1,000). */
-export function niceCeiling(value: number): number {
-  if (value <= 2) return 2;
-  if (value <= 4) return 4;
-  if (value <= 10) return 10;
-  const magnitude = 10 ** Math.floor(Math.log10(value));
-  for (const step of [1, 2, 4, 5, 10]) {
-    if (value <= step * magnitude) return step * magnitude;
-  }
-  return 10 * magnitude;
-}
