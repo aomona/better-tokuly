@@ -1,13 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { maskSecret, maskUrl } from "@tokuly/core/live";
-import { Check, Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Button, IconButton } from "#/components/button";
+import { Button } from "#/components/button";
 import { ConfirmDialog } from "#/components/dialog";
+import { SecretField } from "#/components/secret-field";
 import { streamClient } from "#/lib/api";
-import { copyText } from "#/lib/desktop";
 import { errorMessage } from "#/lib/errors";
 import { ingestKey, useIngestInfo } from "./queries";
 
@@ -45,12 +45,12 @@ export function IngestPanel({ streamId }: { streamId: string }) {
   return (
     <div className="flex flex-col gap-3" data-testid="ingest-panel">
       <p className="text-sm text-ink-soft">{t("ingest.lead")}</p>
-      <Field
+      <SecretField
         label={t("ingest.rtmpServer")}
         value={ingest.rtmpServerUrl}
         shown={ingest.rtmpServerUrl}
       />
-      <Field
+      <SecretField
         label={t("ingest.streamKey")}
         value={ingest.rtmpStreamKey}
         shown={maskSecret(ingest.rtmpStreamKey)}
@@ -63,14 +63,14 @@ export function IngestPanel({ streamId }: { streamId: string }) {
           {t("ingest.other")}
         </summary>
         <div className="mt-3 flex flex-col gap-3">
-          <Field
+          <SecretField
             label={t("ingest.srt")}
             value={ingest.srtUrl}
             shown={maskUrl(ingest.srtUrl)}
             secret
           />
-          <Field label={t("ingest.whip")} value={ingest.whipUrl} shown={ingest.whipUrl} />
-          <Field
+          <SecretField label={t("ingest.whip")} value={ingest.whipUrl} shown={ingest.whipUrl} />
+          <SecretField
             label={t("ingest.whipToken")}
             value={ingest.whipBearerToken}
             shown={maskSecret(ingest.whipBearerToken)}
@@ -98,59 +98,6 @@ export function IngestPanel({ streamId }: { streamId: string }) {
         loading={rotate.isPending}
         onConfirm={() => rotate.mutate()}
       />
-    </div>
-  );
-}
-
-/** One line of the panel: a label, the value (masked when `secret`), copy and show. */
-function Field({
-  label,
-  value,
-  shown,
-  secret,
-  testId,
-}: {
-  label: string;
-  value: string;
-  /** What is shown while the secret is hidden. */
-  shown: string;
-  secret?: boolean;
-  testId?: string;
-}) {
-  const { t } = useTranslation("live");
-  const [revealed, setRevealed] = useState(false);
-  const [copied, setCopied] = useState(false);
-  if (!value) return null;
-  return (
-    <div className="flex flex-col gap-1" data-testid={testId}>
-      <span className="text-xs font-black text-ink-soft">{label}</span>
-      <div className="flex h-11 items-center gap-1 rounded-control border-2 border-line bg-surface pr-1 pl-3">
-        <code
-          className={`min-w-0 flex-1 truncate text-sm ${revealed ? "selectable" : ""}`}
-          data-testid={testId && `${testId}-value`}
-        >
-          {secret && !revealed ? shown : value}
-        </code>
-        {secret && (
-          <IconButton
-            label={t(revealed ? "secret.hide" : "secret.show", { label })}
-            onClick={() => setRevealed(!revealed)}
-          >
-            {revealed ? <EyeOff /> : <Eye />}
-          </IconButton>
-        )}
-        <IconButton
-          label={t("secret.copy", { label })}
-          onClick={async () => {
-            if (!(await copyText(value))) return;
-            setCopied(true);
-            toast.success(t("secret.copied", { label }));
-            setTimeout(() => setCopied(false), 1500);
-          }}
-        >
-          {copied ? <Check /> : <Copy />}
-        </IconButton>
-      </div>
     </div>
   );
 }

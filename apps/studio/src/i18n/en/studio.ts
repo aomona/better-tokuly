@@ -43,6 +43,14 @@ export default {
     notTokuly: "This doesn't seem to be a Tokuly server. Check the address.",
     notKept: "Couldn't save the server. Restart the app and try again.",
   },
+  views: {
+    label: "Views",
+  },
+  overlays: {
+    urlHidden: "(hidden — press show to see it)",
+    previewLead:
+      "Once saved, this shows the widget exactly as OBS will. Test alerts appear here too.",
+  },
   account: {
     signOut: "Sign out",
     signedInAs: "Signed in as {{name}}",

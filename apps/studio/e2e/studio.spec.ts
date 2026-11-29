@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 
 /** The server the page talks to (`VITE_TOKULY_URL`); the tests arrange their state through it too. */
 const API = `${(process.env.VITE_TOKULY_URL ?? "http://localhost:3000").replace(/\/+$/, "")}/api`;
@@ -46,6 +46,21 @@ async function createAccount(request: APIRequestContext, name: string): Promise<
   return { handle, accessToken: auth.accessToken };
 }
 
+/** Signs in the way a person does: the studio shows a code, their browser approves it. */
+async function signIn(page: Page, request: APIRequestContext, as: Account) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "ブラウザでログイン" }).click();
+  const code = (await page.getByTestId("user-code").textContent())?.trim() ?? "";
+  expect(code).not.toBe("");
+  await rpc(
+    request,
+    "tokuly.identity.v1.AuthService/ApproveDeviceLogin",
+    { userCode: code, approve: true },
+    as,
+  );
+  await expect(page.getByText(`${as.handle.split("_")[0]} でログイン中`)).toBeVisible();
+}
+
 test("a streamer signs in with a code, makes a stream, sees its key and moderates the chat", async ({
   page,
   request,
@@ -60,17 +75,7 @@ test("a streamer signs in with a code, makes a stream, sees its key and moderate
   const viewer = await createAccount(request, "viewer");
 
   // Signing in: the studio shows a code, the streamer's browser approves it.
-  await page.goto("/");
-  await page.getByRole("button", { name: "ブラウザでログイン" }).click();
-  const code = (await page.getByTestId("user-code").textContent())?.trim() ?? "";
-  expect(code).not.toBe("");
-  await rpc(
-    request,
-    "tokuly.identity.v1.AuthService/ApproveDeviceLogin",
-    { userCode: code, approve: true },
-    streamer,
-  );
-  await expect(page.getByText("studio でログイン中")).toBeVisible();
+  await signIn(page, request, streamer);
 
   // A new stream, and what OBS needs: the key stays masked until asked for.
   await page.getByRole("button", { name: "配信を作る" }).click();
@@ -113,3 +118,62 @@ test("a streamer signs in with a code, makes a stream, sees its key and moderate
   );
   expect(read.stream.chat.slowModeSeconds).toBe(30);
 });
+
+test("a streamer adds an OBS widget, copies its URL and sees a test alert in its preview", async ({
+  page,
+  request,
+}) => {
+  const streamer = await createAccount(request, "obs");
+  await rpc(
+    request,
+    "tokuly.video.v1.ChannelService/CreateChannel",
+    { handle: `ch_${suffix()}`, name: "ウィジェットてすと" },
+    streamer,
+  );
+  await signIn(page, request, streamer);
+
+  await page.getByRole("button", { name: "OBSオーバーレイ" }).click();
+  await expect(page.getByText("ウィジェットはまだないよ")).toBeVisible();
+  await page.getByRole("button", { name: "ウィジェットを追加" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /アラート/ }).click();
+  await dialog.getByRole("button", { name: "追加する" }).click();
+
+  // The URL is a secret: hidden, but it copies whole.
+  const editor = page.getByTestId("overlay-editor");
+  await expect(editor).toBeVisible();
+  await expect(page.getByTestId("overlay-url-value")).not.toContainText("/overlay/");
+  await editor.getByRole("button", { name: "OBSに貼りつけるURLをコピー" }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("/overlay/");
+
+  // The preview is the widget's own page, the one OBS shows; a test alert pops up in it.
+  await expect(page.getByTestId("overlay-preview")).toHaveAttribute("src", copied);
+  const preview = page.frameLocator('[data-testid="overlay-preview"]');
+  await expect(preview.locator("body")).toBeAttached();
+  await editor.getByRole("button", { name: "ギフトをテスト" }).click();
+  await expect(page.getByText("テストアラートを 1個のアラートに送りました")).toBeVisible();
+  await expect(preview.getByText(/コイン/)).toBeVisible();
+
+  // Its options are kept.
+  await editor.getByLabel("表示する秒数").fill("12");
+  await editor.getByRole("button", { name: "保存する" }).click();
+  await expect(page.getByText("ウィジェットを保存しました")).toBeVisible();
+  const read = await rpc<{ overlays: { settings: { alertBox: { durationSeconds?: number } } }[] }>(
+    request,
+    "tokuly.live.v1.OverlayService/ListOverlays",
+    { channelId: await channelOf(request, streamer) },
+    streamer,
+  );
+  expect(read.overlays[0]?.settings.alertBox.durationSeconds).toBe(12);
+});
+
+async function channelOf(request: APIRequestContext, as: Account): Promise<string> {
+  const mine = await rpc<{ channels: { summary: { id: string } }[] }>(
+    request,
+    "tokuly.video.v1.ChannelService/ListMyChannels",
+    {},
+    as,
+  );
+  return mine.channels[0]?.summary.id ?? "";
+}

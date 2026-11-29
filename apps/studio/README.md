@@ -1,7 +1,8 @@
 # Tokuly Studio
 
 The desktop app for streamers: go live from OBS and run the stream from here —
-the stream key, the chat with its moderation, the numbers. Tauri 2 (the
+the stream key, the chat with its moderation, the numbers, and the OBS
+widgets (overlays) with their live preview. Tauri 2 (the
 system's webview) · React 19 · Vite 8 · Tailwind 4 · TanStack Query · Connect RPC.
 
 ```sh
@@ -50,13 +51,15 @@ src/features/server/    choosing the server
 src/features/session/   device login, the sign-in screen
 src/features/streams/   the channel's streams, a new stream, the stream key, the stats bar
 src/features/chat/      the chat with its moderation, the realtime room of a stream
+src/features/overlays/  the OBS widgets: their URLs, options, test alerts, the widget's own page as preview
 src/lib/                api, realtime, i18n, the desktop (keychain, browser, clipboard), theme
 src/i18n/{ja,en}/       the studio's own strings; streaming words come from @tokuly/i18n `live`
 src-tauri/              the shell: window, keychain commands, capabilities
 ```
 
 Logic shared with the web and phone apps comes from `@tokuly/core` (live keys,
-the chat cache and its pushes, who may moderate a line); UI is the studio's
+the chat cache and its pushes, who may moderate a line, the widgets' kinds and
+defaults); UI is the studio's
 own. What a screen shows follows `docs/realtime-consistency.md`: the stream's
 topic is read again on every `onSubscribed`, the user's own events on every
 `Welcome`.

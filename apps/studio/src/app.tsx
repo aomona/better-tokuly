@@ -3,11 +3,12 @@ import type { SessionState, video } from "@tokuly/api";
 import { liveKeys } from "@tokuly/core/live";
 import { rereadOnWelcome } from "@tokuly/core/query";
 import { videoKeys } from "@tokuly/core/video/keys";
-import { LogOut, Radio } from "lucide-react";
+import { Layers, LogOut, Radio } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/button";
 import { followOwnStreams } from "#/features/chat/room";
+import { OverlaysView } from "#/features/overlays/overlays-view";
 import { ServerScreen } from "#/features/server/server-screen";
 import { SignInScreen } from "#/features/session/sign-in-screen";
 import { CreateStreamDialog } from "#/features/streams/create-dialog";
@@ -15,6 +16,7 @@ import { useMyChannels } from "#/features/streams/queries";
 import { NoChannel, StreamList } from "#/features/streams/stream-list";
 import { StreamView } from "#/features/streams/stream-view";
 import { api } from "#/lib/api";
+import { cn } from "#/lib/cn";
 import { SERVER_URL } from "#/lib/config";
 import { realtime } from "#/lib/realtime";
 
@@ -50,6 +52,7 @@ function Studio({ name }: { name: string }) {
   const [channelId, setChannelId] = useState("");
   const [streamId, setStreamId] = useState("");
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState<"streams" | "overlays">("streams");
 
   useEffect(() => {
     const offOwn = followOwnStreams(queryClient);
@@ -77,6 +80,28 @@ function Studio({ name }: { name: string }) {
           <Radio className="size-4" />
         </span>
         <span className="font-black">{t("appName")}</span>
+        <nav className="ml-2 flex gap-1" aria-label={t("views.label")}>
+          {(
+            [
+              ["streams", <Radio key="streams" />, t("streams.title")],
+              ["overlays", <Layers key="overlays" />, t("live:overlays.title")],
+            ] as const
+          ).map(([name, icon, label]) => (
+            <button
+              key={name}
+              type="button"
+              aria-current={view === name ? "page" : undefined}
+              onClick={() => setView(name)}
+              className={cn(
+                "flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-black [&>svg]:size-4",
+                view === name ? "bg-brand-soft text-ink" : "text-ink-soft hover:bg-surface-2",
+              )}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
+        </nav>
         {list.length > 1 && (
           <select
             aria-label={t("live:studio.channelPicker")}
@@ -111,6 +136,8 @@ function Studio({ name }: { name: string }) {
       </header>
       {channels.isPending ? null : !channel?.summary ? (
         <NoChannel />
+      ) : view === "overlays" ? (
+        <OverlaysView key={channel.summary.id} channelId={channel.summary.id} />
       ) : (
         <div className="flex min-h-0 flex-1">
           <aside className="flex w-72 shrink-0 flex-col border-r-2 border-line p-3">

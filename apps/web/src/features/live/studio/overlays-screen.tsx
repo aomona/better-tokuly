@@ -1,6 +1,14 @@
 import { create } from "@bufbuild/protobuf";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { live } from "@tokuly/api";
+import {
+  boundedNumber,
+  OVERLAY_KINDS,
+  OVERLAY_LIMIT,
+  type OverlayKindKey,
+  overlayKindKey,
+  overlaySettings,
+} from "@tokuly/core/live";
 import { BarChart3, BellRing, MessageSquare, Plus, RefreshCw, Target, Trash2 } from "lucide-react";
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -28,36 +36,14 @@ import { LiveChannelPicker, NoChannel, SecretField, Section, useLiveChannel } fr
 
 const { OverlayKind, AlertKind, GoalKind, ChatMessageKind, ChatRole } = live;
 
-const KINDS: {
-  value: live.OverlayKind;
-  key: string;
-  icon: ComponentType<{ className?: string }>;
-}[] = [
-  { value: OverlayKind.CHAT_BOX, key: "chatBox", icon: MessageSquare },
-  { value: OverlayKind.ALERT_BOX, key: "alertBox", icon: BellRing },
-  { value: OverlayKind.GOAL, key: "goal", icon: Target },
-  { value: OverlayKind.POLL, key: "poll", icon: BarChart3 },
-];
+const ICONS: Record<OverlayKindKey, ComponentType<{ className?: string }>> = {
+  chatBox: MessageSquare,
+  alertBox: BellRing,
+  goal: Target,
+  poll: BarChart3,
+};
 
-const kindOf = (kind: live.OverlayKind) => KINDS.find((entry) => entry.value === kind) ?? KINDS[0]!;
 const fail = (error: unknown) => toast.error(errorMessage(error, { namespace: "live" }));
-
-/** The settings a widget of a kind starts from when it has none stored. */
-function settingsOf(overlay: live.Overlay): live.OverlaySettings {
-  if (overlay.settings?.widget.case) return overlay.settings;
-  const widget =
-    overlay.kind === OverlayKind.ALERT_BOX
-      ? ({ case: "alertBox", value: create(live.AlertBoxSettingsSchema, {}) } as const)
-      : overlay.kind === OverlayKind.GOAL
-        ? ({
-            case: "goal",
-            value: create(live.GoalSettingsSchema, { kind: GoalKind.COINS, target: 1000n }),
-          } as const)
-        : overlay.kind === OverlayKind.POLL
-          ? ({ case: "poll", value: create(live.PollWidgetSettingsSchema, {}) } as const)
-          : ({ case: "chatBox", value: create(live.ChatBoxSettingsSchema, {}) } as const);
-  return create(live.OverlaySettingsSchema, { widget });
-}
 
 /**
  * Draws its children inside a frame of their own, so a widget's CSS (which
@@ -191,11 +177,6 @@ function SampleWidget({
   );
 }
 
-function numberField(text: string, min: number, max: number): number {
-  const value = Number.parseInt(text, 10);
-  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : 0;
-}
-
 /** The options of a widget, by its kind. */
 function SettingsFields({
   settings,
@@ -220,7 +201,7 @@ function SettingsFields({
             min={1}
             max={50}
             value={String(value.maxMessages || 20)}
-            onChange={(event) => set({ maxMessages: numberField(event.target.value, 1, 50) })}
+            onChange={(event) => set({ maxMessages: boundedNumber(event.target.value, 1, 50) })}
           />
           <TextField
             label={t("overlays.chatBox.fadeSeconds")}
@@ -229,7 +210,7 @@ function SettingsFields({
             min={0}
             max={600}
             value={String(value.fadeSeconds)}
-            onChange={(event) => set({ fadeSeconds: numberField(event.target.value, 0, 600) })}
+            onChange={(event) => set({ fadeSeconds: boundedNumber(event.target.value, 0, 600) })}
           />
         </div>
         <div className="-mx-3 flex flex-col">
@@ -287,7 +268,7 @@ function SettingsFields({
             min={0}
             value={String(value.minGiftCoins)}
             onChange={(event) =>
-              set({ minGiftCoins: BigInt(numberField(event.target.value, 0, 100_000)) })
+              set({ minGiftCoins: BigInt(boundedNumber(event.target.value, 0, 100_000)) })
             }
           />
           <TextField
@@ -296,7 +277,7 @@ function SettingsFields({
             min={2}
             max={30}
             value={String(value.durationSeconds || 6)}
-            onChange={(event) => set({ durationSeconds: numberField(event.target.value, 2, 30) })}
+            onChange={(event) => set({ durationSeconds: boundedNumber(event.target.value, 2, 30) })}
           />
         </div>
         <TextField
@@ -349,7 +330,7 @@ function SettingsFields({
             min={1}
             value={String(value.target)}
             onChange={(event) =>
-              set({ target: BigInt(numberField(event.target.value, 1, 1_000_000_000)) })
+              set({ target: BigInt(boundedNumber(event.target.value, 1, 1_000_000_000)) })
             }
           />
         </div>
@@ -401,7 +382,7 @@ function OverlayEditor({
   const [name, setName] = useState(overlay.name);
   const [preset, setPreset] = useState(overlay.preset);
   const [customCss, setCustomCss] = useState(overlay.customCss);
-  const [settings, setSettings] = useState(() => settingsOf(overlay));
+  const [settings, setSettings] = useState(() => overlaySettings(overlay));
   const [dirty, setDirty] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -463,7 +444,7 @@ function OverlayEditor({
     onError: fail,
   });
 
-  const kind = kindOf(overlay.kind);
+  const kindKey = overlayKindKey(overlay.kind);
   return (
     <div className="flex flex-col gap-4" data-testid="overlay-editor">
       <SecretField
@@ -565,7 +546,7 @@ function OverlayEditor({
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}
-        title={t("overlays.deleteTitle", { name: overlay.name || t(`overlays.kinds.${kind.key}`) })}
+        title={t("overlays.deleteTitle", { name: overlay.name || t(`overlays.kinds.${kindKey}`) })}
         description={t("overlays.deleteBody")}
         confirmLabel={t("common:actions.delete")}
         danger
@@ -599,7 +580,7 @@ function Overlays({ channelId }: { channelId: string }) {
       overlayClient().createOverlay({
         channelId,
         kind,
-        name: name.trim() || t(`overlays.kinds.${kindOf(kind).key}`),
+        name: name.trim() || t(`overlays.kinds.${overlayKindKey(kind)}`),
         preset: "",
         customCss: "",
       }),
@@ -637,14 +618,14 @@ function Overlays({ channelId }: { channelId: string }) {
       ) : (
         <div className="flex flex-col gap-4">
           {list.map((overlay) => {
-            const entry = kindOf(overlay.kind);
-            const Icon = entry.icon;
+            const key = overlayKindKey(overlay.kind);
+            const Icon = ICONS[key];
             const open = openId === overlay.id;
             return (
               <Section
                 key={overlay.id}
-                title={overlay.name || t(`overlays.kinds.${entry.key}`)}
-                lead={t(`overlays.kinds.${entry.key}`)}
+                title={overlay.name || t(`overlays.kinds.${key}`)}
+                lead={t(`overlays.kinds.${key}`)}
                 actions={
                   <Button
                     variant="secondary"
@@ -669,7 +650,7 @@ function Overlays({ channelId }: { channelId: string }) {
               </Section>
             );
           })}
-          {list.length < 20 && (
+          {list.length < OVERLAY_LIMIT && (
             <Button
               variant="secondary"
               className="self-start"
@@ -695,17 +676,17 @@ function Overlays({ channelId }: { channelId: string }) {
           <legend className="mb-2 px-1 text-sm font-bold text-ink-soft">
             {t("overlays.kind")}
           </legend>
-          {KINDS.map((entry) => {
-            const Icon = entry.icon;
+          {OVERLAY_KINDS.map((entry) => {
+            const Icon = ICONS[entry.key];
             return (
               <button
                 key={entry.key}
                 type="button"
-                aria-pressed={kind === entry.value}
-                onClick={() => setKind(entry.value)}
+                aria-pressed={kind === entry.kind}
+                onClick={() => setKind(entry.kind)}
                 className={cn(
                   "flex flex-col items-start gap-1 rounded-2xl border-2 p-3 text-left",
-                  kind === entry.value ? "border-ink bg-brand-soft" : "border-line",
+                  kind === entry.kind ? "border-ink bg-brand-soft" : "border-line",
                 )}
               >
                 <Icon className="size-5" />

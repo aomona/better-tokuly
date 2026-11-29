@@ -57,13 +57,15 @@ mod tests {
         invoke(window, "plugin:opener|open_url", serde_json::json!({ "url": url }))
     }
 
-    /// The person chooses the server, so a release may connect to any, but only over TLS.
+    /// The person chooses the server, so a release may connect to any, and frame its pages (an
+    /// OBS widget's preview), but only over TLS.
     #[test]
     fn the_release_connects_to_servers_over_tls_only() {
         let context: tauri::Context<MockRuntime> = tauri::generate_context!();
         let csp = context.config().app.security.csp.as_ref().map(ToString::to_string).unwrap();
-        let connect = csp.split("; ").find(|directive| directive.starts_with("connect-src")).unwrap();
-        assert_eq!(connect, "connect-src 'self' ipc: http://ipc.localhost https: wss:");
+        let directive = |name: &str| csp.split("; ").find(|directive| directive.starts_with(name)).unwrap().to_owned();
+        assert_eq!(directive("connect-src"), "connect-src 'self' ipc: http://ipc.localhost https: wss:");
+        assert_eq!(directive("frame-src"), "frame-src https:");
     }
 
     #[test]

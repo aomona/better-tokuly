@@ -39,6 +39,14 @@ export default {
     notTokuly: "ここは Tokuly のサーバーではないみたい。アドレスを確認してね。",
     notKept: "サーバーを保存できませんでした。アプリを再起動して、もう一度ためしてね。",
   },
+  views: {
+    label: "表示の切り替え",
+  },
+  overlays: {
+    urlHidden: "（伏せています。表示を押すと見えます）",
+    previewLead:
+      "保存すると、OBS に映るのと同じ表示がここに出ます。テストアラートもここで確かめられます。",
+  },
   account: {
     signOut: "ログアウト",
     signedInAs: "{{name}} でログイン中",
