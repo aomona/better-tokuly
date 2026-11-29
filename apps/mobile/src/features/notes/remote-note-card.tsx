@@ -1,4 +1,5 @@
 import { engagement, type notes, toMillis } from "@tokuly/api";
+import { hostOf } from "@tokuly/core/federation";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
@@ -109,7 +110,10 @@ export const RemoteNoteCard = memo(function RemoteNoteCard({ note }: { note: not
           )}
           <View className="flex-row items-center">
             <Pressable accessibilityRole="link" onPress={open} hitSlop={6}>
-              <Text className="text-sm font-bold text-ink-soft">↗ {t("remote.open")}</Text>
+              <Text className="text-sm font-bold text-ink-soft">
+                ↗ {t("remote.open")}{" "}
+                <Text className="font-normal text-ink-faint">{hostOf(origin.url)}</Text>
+              </Text>
             </Pressable>
             <Pressable
               testID="remote-note-report"

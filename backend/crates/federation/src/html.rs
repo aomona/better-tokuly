@@ -9,6 +9,11 @@
 //! …), and so is every attribute but a link's `href` — event handlers,
 //! styles and classes mean nothing here. Entities are decoded once; the
 //! result is text the clients render as text, never as HTML.
+//!
+//! A post ([`read_post`]) also shows where its links go: a label that reads
+//! like an address of another site becomes the real address, and a link
+//! off its author's server says its host after the label. Its size is
+//! capped with the links' addresses counted.
 use url::Url;
 
 /// One piece of a paragraph.
@@ -29,7 +34,8 @@ pub struct Text {
     pub plain: String,
 }
 
-/// The longest text kept of a post (characters; the rest is cut with `…`).
+/// The longest text kept of a post, in characters, the links' addresses
+/// counted (the rest is cut with `…`).
 pub const MAX_TEXT_CHARS: usize = 5000;
 /// The longest link kept as a link (longer ones stay text).
 const MAX_LINK_BYTES: usize = 2048;
@@ -312,13 +318,14 @@ impl Builder {
         }
     }
 
-    fn finish(mut self) -> Text {
+    fn finish(mut self) -> Vec<Vec<Inline>> {
         self.end_paragraph();
-        cap(self.paragraphs)
+        self.paragraphs
     }
 }
 
-/// Cuts the paragraphs to [`MAX_TEXT_CHARS`] and writes the plain text.
+/// Cuts the paragraphs to [`MAX_TEXT_CHARS`] (a link costs its label and its
+/// address) and writes the plain text.
 fn cap(paragraphs: Vec<Vec<Inline>>) -> Text {
     let mut left = MAX_TEXT_CHARS;
     let mut kept = Vec::new();
@@ -327,7 +334,7 @@ fn cap(paragraphs: Vec<Vec<Inline>>) -> Text {
         for piece in paragraph {
             let len = match &piece {
                 Inline::Text(text) => text.chars().count(),
-                Inline::Link { label, .. } => label.chars().count(),
+                Inline::Link { label, url } => label.chars().count() + url.chars().count(),
             };
             if len > left {
                 if let Inline::Text(text) = piece {
@@ -361,6 +368,83 @@ fn cap(paragraphs: Vec<Vec<Inline>>) -> Text {
 
 /// Reads another server's HTML.
 pub fn read(html: &str) -> Text {
+    cap(paragraphs(html))
+}
+
+/// Reads a post of an account on `author_host` (`host[:port]`), its links
+/// showing where they go.
+pub fn read_post(html: &str, author_host: &str) -> Text {
+    cap(paragraphs(html).into_iter().map(|paragraph| show_targets(paragraph, author_host)).collect())
+}
+
+/// `host[:port]` of a URL.
+fn authority_of(url: &Url) -> Option<String> {
+    let host = url.host_str()?.to_ascii_lowercase();
+    Some(match url.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host,
+    })
+}
+
+/// The host a link's label names, when it reads like an address
+/// (`example.com/x`, `https://example.com`); `None` for words.
+fn named_host(label: &str) -> Option<String> {
+    let label = label.trim().trim_end_matches('…');
+    if label.is_empty() || label.contains(char::is_whitespace) || !label.contains('.') {
+        return None;
+    }
+    let with_scheme =
+        if label.contains("://") { label.to_owned() } else { format!("https://{}", label.trim_start_matches("//")) };
+    let url = Url::parse(&with_scheme).ok()?;
+    // `bank.example@evil.example` names evil.example but reads as bank.example: it names no
+    // host it can be trusted to name (an empty one, which no link goes to).
+    if !url.username().is_empty() || url.password().is_some() {
+        return Some(String::new());
+    }
+    authority_of(&url).filter(|host| host.contains('.'))
+}
+
+/// Whether a host is written with letters that only look like ASCII ones
+/// may be (an internationalised name, kept as `xn--…`).
+fn international(host: &str) -> bool {
+    host.split(['.', ':']).any(|part| part.starts_with("xn--"))
+}
+
+/// Makes a paragraph's links say where they go: a label naming another host
+/// than its target becomes the target itself; a link to a host other than
+/// the author's own is followed by that host (`ラベル (example.org)`).
+fn show_targets(paragraph: Vec<Inline>, author_host: &str) -> Vec<Inline> {
+    let mut out = Vec::with_capacity(paragraph.len());
+    for piece in paragraph {
+        let Inline::Link { url, label } = piece else {
+            out.push(piece);
+            continue;
+        };
+        let Some(target) = Url::parse(&url).ok().and_then(|parsed| authority_of(&parsed)) else { continue };
+        match named_host(&label) {
+            Some(named)
+                if named.strip_prefix("www.").unwrap_or(&named) == target.strip_prefix("www.").unwrap_or(&target) =>
+            {
+                out.push(Inline::Link { url, label });
+                // A label in letters that look like others' (`bаnk.example`, a Cyrillic а) names
+                // its own host faithfully but reads as another: the host follows as it is spelt.
+                if international(&target) && !target.eq_ignore_ascii_case(author_host) {
+                    out.push(Inline::Text(format!(" ({target})")));
+                }
+            }
+            // It reads like an address, of another site: show the real one.
+            Some(_) => out.push(Inline::Link { label: url.clone(), url }),
+            None if target.eq_ignore_ascii_case(author_host) => out.push(Inline::Link { url, label }),
+            None => {
+                out.push(Inline::Link { url, label });
+                out.push(Inline::Text(format!(" ({target})")));
+            }
+        }
+    }
+    out
+}
+
+fn paragraphs(html: &str) -> Vec<Vec<Inline>> {
     let mut out = Builder::default();
     let mut rest = html;
     // Inside a hidden element: its name, and how deeply it nests in itself.
@@ -554,5 +638,69 @@ mod tests {
         assert_eq!(read.plain.chars().count(), MAX_TEXT_CHARS + 1);
         assert!(read.plain.ends_with('…'));
         assert_eq!(plain("<p>abcdef</p>", 3), "abc…");
+    }
+
+    #[test]
+    fn links_in_posts_say_where_they_go() {
+        let post = |html: &str| read_post(html, "m.example").paragraphs;
+        // The author's own server (mentions, hashtags): as they are.
+        assert_eq!(
+            post(r#"<p><a href="https://m.example/@bob">@bob</a></p>"#),
+            [vec![link("https://m.example/@bob", "@bob")]]
+        );
+        // Words leading elsewhere: the host follows.
+        assert_eq!(
+            post(r#"<p><a href="https://evil.example/login">ここ</a></p>"#),
+            [vec![link("https://evil.example/login", "ここ"), text(" (evil.example)")]]
+        );
+        // A label that reads like another site's address shows the real one.
+        assert_eq!(
+            post(r#"<p><a href="https://evil.example/login">https://bank.example/login</a></p>"#),
+            [vec![link("https://evil.example/login", "https://evil.example/login")]]
+        );
+        assert_eq!(
+            post(r#"<p><a href="https://evil.example/">bank.example</a></p>"#),
+            [vec![link("https://evil.example/", "https://evil.example/")]]
+        );
+        // A shortened label of the same site stays.
+        assert_eq!(
+            post(r#"<p><a href="https://www.example.org/a/long/path">example.org/a/lo…</a></p>"#),
+            [vec![link("https://www.example.org/a/long/path", "example.org/a/lo…")]]
+        );
+        assert_eq!(post("<p>ok</p>"), read("<p>ok</p>").paragraphs);
+    }
+
+    #[test]
+    fn a_label_cannot_borrow_another_sites_name() {
+        let post = |html: &str| read_post(html, "m.example").paragraphs;
+        // The part before `@` is a user name, not the host: the real address shows.
+        assert_eq!(
+            post(r#"<p><a href="https://evil.example/login">https://bank.example@evil.example/login</a></p>"#),
+            [vec![link("https://evil.example/login", "https://evil.example/login")]]
+        );
+        assert_eq!(
+            post(r#"<p><a href="https://evil.example/">bank.example:pw@evil.example</a></p>"#),
+            [vec![link("https://evil.example/", "https://evil.example/")]]
+        );
+        // Letters that look like ASCII ones (a Cyrillic а): the host follows as it is spelt.
+        assert_eq!(
+            post(r#"<p><a href="https://bаnk.example/login">bаnk.example/login</a></p>"#),
+            [vec![link("https://xn--bnk-6cd.example/login", "bаnk.example/login"), text(" (xn--bnk-6cd.example)")]]
+        );
+        // A port is part of where a link goes.
+        assert_eq!(
+            post(r#"<p><a href="https://bank.example:8443/">bank.example</a></p>"#),
+            [vec![link("https://bank.example:8443/", "https://bank.example:8443/")]]
+        );
+    }
+
+    #[test]
+    fn link_addresses_count_towards_the_size() {
+        let long = format!("https://x.example/{}", "a".repeat(2000));
+        let html = format!(r#"<p><a href="{long}">1</a><a href="{long}">2</a><a href="{long}">3</a></p>"#);
+        let read = read(&html);
+        let links = read.paragraphs[0].iter().filter(|piece| matches!(piece, Inline::Link { .. })).count();
+        assert_eq!(links, 2, "the third would go past the cap");
+        assert!(read.plain.ends_with('…'));
     }
 }

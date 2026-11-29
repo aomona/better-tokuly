@@ -54,8 +54,11 @@ listed ([`docs/federation.md`](../federation.md)).
 hands them over through `tokuly_notes::remote` (a server bridge, in its own
 transaction) for the people who follow their authors there
 (`note_remote_readers`). They are kept apart from notes
-(`note_remote_notes`), shown only in their readers' following timelines as
-`Note.remote`, read-only, and go when nobody reads their author.
+(`note_remote_notes`, one per author and object ID), shown only in their
+readers' following timelines as `Note.remote`, read-only, never to a reader
+who is a minor today. They go when nobody reads their author, and
+`remote_retention_days` after they arrived (an hourly pass; a taken-down
+post stays, emptied, so it is never taken again).
 
 Web paths used in notifications, activity entries, search documents and
 reports: `/notes/<note_id>`, `/notes/tags/<tag>`, `/stories/<story_id>`.
@@ -271,6 +274,7 @@ hashtag completion 120/min per user or IP.
 | `TOKULY_NOTES_TREND_MIN_ACCOUNT_AGE_HOURS` | `72` | Accounts younger than this count for nothing in trends. |
 | `TOKULY_NOTES_TREND_NEW_ACCOUNT_DAYS` | `30` | Accounts younger than this many days that joined on the same day count as one person in trends. |
 | `TOKULY_NOTES_SCHEDULE_INTERVAL_SECONDS` | `30` | Pause between passes of the poll closer and the scheduler of notes. |
+| `TOKULY_NOTES_REMOTE_RETENTION_DAYS` | `90` | Days a post from another server is kept after it arrived. |
 
 The posting rules (`GetNoteRules`) are text in `tokuly_notes::rules`, Japanese
 and English; raising `RULES_VERSION` there asks everyone to agree again before

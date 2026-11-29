@@ -21,6 +21,8 @@ use crate::{
 
 /// Stories archived per pass of the expiry worker.
 const EXPIRY_BATCH: i64 = 500;
+/// How often posts from other servers past their retention are dropped.
+const REMOTE_PURGE_INTERVAL: Duration = Duration::from_secs(3600);
 
 impl Notes {
     /// Starts the notes workers (worker processes only):
@@ -28,7 +30,8 @@ impl Notes {
     ///   `media.asset.deleted` and `admin.content.removed`;
     /// - the `notes.link_preview` and `notes.antenna_match` jobs;
     /// - the story expiry pass, every `story_expiry_interval_seconds`;
-    /// - the trending hashtags refresh, every `trend_interval_seconds`.
+    /// - the trending hashtags refresh, every `trend_interval_seconds`;
+    /// - dropping posts from other servers past `remote_retention_days`, hourly.
     pub fn spawn_workers(&self) {
         let notes = self.clone();
         tokio::spawn(async move {
@@ -126,6 +129,13 @@ impl Notes {
                 Ok(())
             },
         );
+        self.spawn_periodic("remote posts retention", REMOTE_PURGE_INTERVAL, |notes| async move {
+            match notes.purge_remote().await? {
+                0 => {}
+                purged => tracing::info!(purged, "posts from other servers past their retention dropped"),
+            }
+            Ok(())
+        });
         self.spawn_periodic(
             "trending hashtags",
             Duration::from_secs(self.cfg.trend_interval_seconds),

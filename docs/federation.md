@@ -60,19 +60,26 @@ them, and only:
 
 - signed by their author (`attributedTo` is the signer, the object lives on
   the signer's server), public or unlisted (addressed to the public
-  collection), not replies (a later step);
+  collection), not replies (a later step); a post is its author's object
+  ID, so another account cannot take an ID first;
 - while someone here has a follow of that account its server accepted;
   once nobody follows it, its posts go;
 - as text: the HTML is read into paragraphs, line breaks and `http(s)`
   links (`tokuly_federation::html`); scripts, styles, every other element
   and every attribute but a link's `href` are dropped, entities decoded
-  once, the text capped at 5000 characters. Pictures and videos are not
-  fetched: the post says it has some and links to its server.
+  once, the text capped at 5000 characters with the links' addresses
+  counted. Links say where they go: a label that reads like another site's
+  address (or borrows one before an `@`) becomes the real one, and a link
+  off the author's server, or to an internationalised name, is followed by
+  its host as it is spelt (`xn--…`). Pictures and videos are not fetched: the post says
+  it has some and links to its original, which must be on the author's
+  server (its object ID otherwise).
 
 They are the notes domain's to keep (`tokuly_notes::remote`, handed over
 through a bridge in the same transaction), shown in the followers'
 following timelines (not among friends' notes) marked as remote and
-read-only, under the readers' muted words.
+read-only, under the readers' muted words, never to a reader who is a minor
+today, and kept `TOKULY_NOTES_REMOTE_RETENTION_DAYS` (90) after they arrived.
 Anyone signed in can report one (`SUBJECT_TYPE_NOTE`, no owner); a
 moderator's takedown hides it for good. The author's `Update` replaces it,
 its `Delete` removes it, the account's `Delete` removes all of them.
@@ -140,9 +147,11 @@ production) admits loopback addresses; private ranges stay refused.
 - Following elsewhere: at most `TOKULY_FEDERATION_MAX_FOLLOWING` per account;
   30 lookups a minute and 60 follows, unfollows and blocks an hour.
 - Posts coming in: per account elsewhere at most
-  `TOKULY_FEDERATION_POSTS_PER_ACTOR_PER_MINUTE` and `_PER_DAY`, apart from
-  its server's inbox share; more are acknowledged, dropped and counted
-  (`tokuly.federation.posts_dropped`). Deletions are never capped.
+  `TOKULY_FEDERATION_POSTS_PER_ACTOR_PER_MINUTE` and `_PER_DAY` stored
+  posts and edits (a repeat delivery or an edit of a post never taken does
+  not count), apart from its server's inbox share; more are acknowledged,
+  dropped and counted (`tokuly.federation.posts_dropped`). Deletions are
+  never capped.
 - Owners: 10 changes of the setting an hour, 3 key rotations a day.
 - Deliveries: retried with a fourfold growing delay up to
   `TOKULY_FEDERATION_MAX_ATTEMPTS`; any 4xx but 408 and 429 ends them. A

@@ -1056,6 +1056,11 @@
 # (TOKULY_NOTES_STORY_EXPIRY_INTERVAL_SECONDS; console; restart: api, worker)
 # story_expiry_interval_seconds = 60
 
+# Days a post from another server is kept after it arrived; older ones leave the following timelines
+# and the database.
+# (TOKULY_NOTES_REMOTE_RETENTION_DAYS; console; restart: api, worker)
+# remote_retention_days = 90
+
 [video]
 
 # Channels one account may own.

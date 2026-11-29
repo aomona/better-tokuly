@@ -1,6 +1,6 @@
 import { federation } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
-import { followStateText, isRemoteAddress, normalizeAddress } from "./index";
+import { followStateText, hostOf, isRemoteAddress, normalizeAddress } from "./index";
 
 describe("addresses of the fediverse", () => {
   it("are a name and a host, the first @ optional", () => {
@@ -30,5 +30,13 @@ describe("the follow button", () => {
     expect(followStateText(undefined)).toBe("account.follow");
     expect(followStateText(federation.RemoteFollowState.PENDING)).toBe("account.pending");
     expect(followStateText(federation.RemoteFollowState.FOLLOWING)).toBe("account.following");
+  });
+});
+
+describe("where a link leads", () => {
+  it("is its host", () => {
+    expect(hostOf("https://m.example/@bob/1")).toBe("m.example");
+    expect(hostOf("http://127.0.0.1:8080/x")).toBe("127.0.0.1:8080");
+    expect(hostOf("not a url")).toBe("");
   });
 });

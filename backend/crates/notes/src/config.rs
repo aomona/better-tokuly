@@ -105,6 +105,16 @@ pub struct NotesConfig {
         default_value_t = 60
     )]
     pub story_expiry_interval_seconds: u64,
+
+    /// Days a post from another server is kept after it arrived; older ones
+    /// leave the following timelines and the database.
+    #[arg(
+        id = "notes_remote_retention_days",
+        long = "notes-remote-retention-days",
+        env = "TOKULY_NOTES_REMOTE_RETENTION_DAYS",
+        default_value_t = 90
+    )]
+    pub remote_retention_days: i64,
 }
 
 impl Default for NotesConfig {
@@ -121,6 +131,7 @@ impl Default for NotesConfig {
             trend_new_account_days: 30,
             schedule_interval_seconds: 30,
             story_expiry_interval_seconds: 60,
+            remote_retention_days: 90,
         }
     }
 }
@@ -145,6 +156,7 @@ impl NotesConfig {
             self.story_expiry_interval_seconds > 0,
             "TOKULY_NOTES_STORY_EXPIRY_INTERVAL_SECONDS must be positive"
         );
+        anyhow::ensure!(self.remote_retention_days > 0, "TOKULY_NOTES_REMOTE_RETENTION_DAYS must be positive");
         Ok(())
     }
 }
@@ -167,6 +179,7 @@ impl NotesConfig {
         "trend_new_account_days",
         "schedule_interval_seconds",
         "story_expiry_interval_seconds",
+        "remote_retention_days",
     ];
 }
 

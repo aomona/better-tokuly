@@ -6,7 +6,9 @@
 //! here, in its own transaction, through a bridge in the server. This
 //! domain keeps its own copy of who reads whom (`note_remote_readers`) and
 //! never takes a post of an author nobody reads; an author nobody reads
-//! any more goes, with its posts.
+//! any more goes, with its posts. Posts are kept `remote_retention_days`
+//! after they arrived. A reader who is a minor today sees none of them
+//! (federation is for adults; the age is asked on every read).
 //!
 //! The text arrives sanitised into paragraphs of plain text and links
 //! ([`RemoteInline`]) and is stored as the same [`RichText`] tree local
@@ -24,6 +26,9 @@ use tokuly_proto::{
 };
 
 use crate::{Notes, model::to_json, mutes::TimelineFilter, text};
+
+/// Posts from other servers dropped per statement by the retention pass.
+const PURGE_BATCH: i64 = 1000;
 
 /// An account on another server, as the federation domain knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -189,7 +194,7 @@ pub async fn store(tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppR
             "INSERT INTO note_remote_notes (uri, author_id, url, text, body, content_warning, content_warning_text,
                                             language, has_media, edited_at, published_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-             ON CONFLICT (uri) DO NOTHING",
+             ON CONFLICT (author_id, uri) DO NOTHING",
         )
     }
     .bind(&post.uri)
@@ -280,13 +285,16 @@ impl RemoteRow {
 
 impl Notes {
     /// The posts of the authors `user_id` reads, newest first: up to
-    /// `limit` older than `before`, without what the viewer's muted words hide.
+    /// `limit` older than `before`. None for a reader who is a minor today.
     pub(crate) async fn remote_page(
         &self,
         user_id: Uuid,
         before: Option<Uuid>,
         limit: i64,
     ) -> AppResult<Vec<RemoteRow>> {
+        if tokuly_identity::age::is_minor(&self.core, user_id).await? {
+            return Ok(Vec::new());
+        }
         let sql = format!(
             "SELECT {REMOTE_COLUMNS} FROM note_remote_notes n JOIN note_remote_authors a ON a.id = n.author_id
              WHERE n.author_id IN (SELECT author_id FROM note_remote_readers WHERE user_id = $1)
@@ -301,8 +309,9 @@ impl Notes {
             .await?)
     }
 
-    /// A post `viewer` may see: one of an author they read (`for_report`:
-    /// any post that was not taken down — they are public on their server).
+    /// A post `viewer` may see: one of an author they read, unless they are
+    /// a minor today (`for_report`: any post that was not taken down — they
+    /// are public on their server).
     pub(crate) async fn find_remote(
         &self,
         viewer: Option<Uuid>,
@@ -310,6 +319,9 @@ impl Notes {
         for_report: bool,
     ) -> AppResult<Option<RemoteRow>> {
         let Some(viewer) = viewer else { return Ok(None) };
+        if !for_report && tokuly_identity::age::is_minor(&self.core, viewer).await? {
+            return Ok(None);
+        }
         let sql = format!(
             "SELECT {REMOTE_COLUMNS} FROM note_remote_notes n JOIN note_remote_authors a ON a.id = n.author_id
              WHERE n.id = $1 AND n.removed_at IS NULL
@@ -334,6 +346,30 @@ impl Notes {
         .execute(&self.core.db)
         .await?;
         Ok(removed.rows_affected() > 0)
+    }
+
+    /// Drops the posts that arrived more than `remote_retention_days` ago,
+    /// a batch at a time; how many. Taken-down posts stay (emptied) while
+    /// their author does, so they are never taken again.
+    pub async fn purge_remote(&self) -> AppResult<u64> {
+        let mut purged = 0;
+        loop {
+            let done = sqlx::query(
+                "DELETE FROM note_remote_notes WHERE id IN (
+                     SELECT id FROM note_remote_notes
+                     WHERE removed_at IS NULL AND created_at < now() - make_interval(days => $1::int)
+                     LIMIT $2)",
+            )
+            .bind(self.cfg.remote_retention_days.min(i32::MAX as i64))
+            .bind(PURGE_BATCH)
+            .execute(&self.core.db)
+            .await?
+            .rows_affected();
+            purged += done;
+            if done < PURGE_BATCH as u64 {
+                return Ok(purged);
+            }
+        }
     }
 
     /// `identity.user.deleted`: the account reads nobody elsewhere any more.

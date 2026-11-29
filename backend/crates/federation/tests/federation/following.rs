@@ -145,7 +145,7 @@ async fn posts_of_followed_accounts_reach_the_home_timeline_sanitised() {
     assert_eq!(post["remote"]["url"], note["url"]);
     assert_eq!(post["author"]["handle"], format!("bob@{}", remote.host()));
     assert!(post["author"]["id"].is_null());
-    assert_eq!(post["text"], "こんにちは\n2行目 リンク 罠\n\n二段落目");
+    assert_eq!(post["text"], "こんにちは\n2行目 リンク (example.org) 罠\n\n二段落目");
     let body = post["body"].to_string();
     assert!(body.contains("https://example.org/x"), "{body}");
     for gone in ["javascript", "script", "steal", "onerror", "onmouseover", "alert", "style"] {
@@ -401,4 +401,77 @@ async fn one_account_elsewhere_cannot_flood_the_timeline() {
     ctx.follow_accepted(&yui, &remote, &daily).await;
     ctx.set_reader(&yui);
     assert_eq!(flood(&ctx, &remote, &daily, 4).await, 2);
+}
+
+#[tokio::test]
+async fn only_stored_posts_count_towards_the_cap() {
+    let ctx = start_with(FederationConfig { posts_per_actor_per_minute: 3, ..config() }).await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    let name = format!("busy{}", uuid::Uuid::now_v7().simple());
+    ctx.follow_accepted(&yui, &remote, &name).await;
+    ctx.set_reader(&yui);
+    let personal = format!("{}/inbox", ctx.actor_path(&yui).await);
+    // One post delivered four times (to the shared and the personal inbox), and edits of posts never taken.
+    let once = remote.note(&name, "<p>once</p>");
+    for inbox in ["/ap/inbox", personal.as_str(), personal.as_str(), "/ap/inbox"] {
+        ctx.send(remote.signed(&name, inbox, &remote.activity(&name, "Create", &once))).await;
+    }
+    for _ in 0..4 {
+        let unknown = remote.note(&name, "<p>never taken</p>");
+        ctx.send(remote.signed(&name, "/ap/inbox", &remote.activity(&name, "Update", &unknown))).await;
+    }
+    // Two more posts still fit; the fourth does not.
+    assert_eq!(flood(&ctx, &remote, &name, 3).await, 3);
+}
+
+#[tokio::test]
+async fn another_account_cannot_take_a_post_id_first() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    ctx.follow_accepted(&yui, &remote, "bob").await;
+    ctx.follow_accepted(&yui, &remote, "carol").await;
+    // carol posts first, under the ID bob's next post will have (same server).
+    let real = remote.note("bob", "<p>本物</p>");
+    let mut squat = remote.note("carol", "<p>先取り</p>");
+    squat["id"] = real["id"].clone();
+    ctx.send(remote.signed("carol", "/ap/inbox", &remote.activity("carol", "Create", &squat))).await;
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Create", &real))).await;
+    let texts = |notes: Vec<serde_json::Value>| {
+        notes
+            .iter()
+            .map(|note| {
+                (note["remote"]["actorUrl"].as_str().unwrap().to_owned(), note["text"].as_str().unwrap().to_owned())
+            })
+            .collect::<Vec<_>>()
+    };
+    let shown = texts(ctx.timeline(&yui).await);
+    assert!(shown.contains(&(remote.actor("bob"), "本物".to_owned())), "{shown:?}");
+    assert!(shown.contains(&(remote.actor("carol"), "先取り".to_owned())), "{shown:?}");
+    // bob's Delete takes bob's post, not carol's.
+    let tombstone = json!({ "id": real["id"], "type": "Tombstone" });
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Delete", &tombstone))).await;
+    assert_eq!(texts(ctx.timeline(&yui).await), [(remote.actor("carol"), "先取り".to_owned())]);
+}
+
+#[tokio::test]
+async fn links_lead_where_they_say() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    ctx.follow_accepted(&yui, &remote, "bob").await;
+    // The original "elsewhere" is not believed: its own ID is the original.
+    let mut note = remote.note("bob", r#"<p><a href="https://evil.example/login">ここ</a></p>"#);
+    note["url"] = json!("https://evil.example/fake-original");
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Create", &note))).await;
+    let post = &ctx.timeline(&yui).await[0];
+    assert_eq!(post["remote"]["url"], note["id"]);
+    assert_eq!(post["text"], "ここ (evil.example)");
+    // An original on the author's server is kept.
+    let mut fine = remote.note("bob", "<p>ok</p>");
+    let original = format!("http://{}/@bob/2", remote.host());
+    fine["url"] = json!(original);
+    ctx.send(remote.signed("bob", "/ap/inbox", &remote.activity("bob", "Create", &fine))).await;
+    assert_eq!(ctx.timeline(&yui).await[0]["remote"]["url"], original);
 }

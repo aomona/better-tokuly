@@ -211,3 +211,60 @@ async fn muted_words_reports_and_takedowns_apply() {
         .unwrap();
     assert_eq!(readers, 0);
 }
+
+#[tokio::test]
+async fn one_id_per_author_minors_see_none_and_old_posts_go() {
+    let ctx = start().await;
+    let me = ctx.member("me").await;
+    let (bob, carol) = (unique("bob"), unique("carol"));
+    reads(&ctx, &me, &bob).await;
+    reads(&ctx, &me, &carol).await;
+
+    // The same object ID under two authors is two posts.
+    let real = post(&bob, "本物");
+    let mut squat = post(&carol, "先取り");
+    squat.uri = real.uri.clone();
+    assert!(store(&ctx, &squat, false).await);
+    assert!(store(&ctx, &real, false).await);
+    assert_eq!(texts_of(&timeline(&ctx, &me, 10, "").await).len(), 2);
+
+    // A reader who is a minor today sees none of them; a report still resolves.
+    let id = timeline(&ctx, &me, 10, "").await["entries"][0]["note"]["id"].as_str().unwrap().to_owned();
+    sqlx::query("UPDATE users SET birthdate = $2 WHERE id = $1")
+        .bind(me.id)
+        .bind(chrono::Utc::now().date_naive() - chrono::Duration::days(16 * 365))
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
+    assert!(texts_of(&timeline(&ctx, &me, 10, "").await).is_empty());
+    let subjects = &ctx.app.core.subjects;
+    assert!(subjects.resolve(SubjectType::SUBJECT_TYPE_NOTE, &id, Some(me.id)).await.is_err());
+    assert!(subjects.resolve_for_report(SubjectType::SUBJECT_TYPE_NOTE, &id, Some(me.id)).await.is_ok());
+    sqlx::query("UPDATE users SET birthdate = '2000-04-02' WHERE id = $1")
+        .bind(me.id)
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
+
+    // Past the retention window (90 days by default) a post goes; a taken-down one stays, empty.
+    let removal = json!({ "subject_type": SubjectType::SUBJECT_TYPE_NOTE as i32, "subject_id": id, "reason": "spam" });
+    ctx.notes.handle_event(event("admin.content.removed", removal)).await.unwrap();
+    sqlx::query(
+        "UPDATE note_remote_notes SET created_at = now() - interval '91 days'
+         WHERE author_id IN (SELECT id FROM note_remote_authors WHERE actor_uri = ANY($1))",
+    )
+    .bind(vec![real.author.actor_uri.clone(), squat.author.actor_uri.clone()])
+    .execute(&ctx.app.core.db)
+    .await
+    .unwrap();
+    assert!(ctx.notes.purge_remote().await.unwrap() >= 1);
+    assert!(texts_of(&timeline(&ctx, &me, 10, "").await).is_empty());
+    let left: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM note_remote_notes n JOIN note_remote_authors a ON a.id = n.author_id WHERE a.actor_uri = ANY($1)",
+    )
+    .bind(vec![real.author.actor_uri.clone(), squat.author.actor_uri.clone()])
+    .fetch_one(&ctx.app.core.db)
+    .await
+    .unwrap();
+    assert_eq!(left, 1, "the taken-down one");
+}

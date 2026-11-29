@@ -18,8 +18,9 @@
 //! - `Accept` and `Reject` of a Follow sent from here (`following`);
 //! - `Create` and `Update` of a public post (a `Note` or a poll) by the
 //!   signer itself, taken only while someone here has an accepted follow of
-//!   it and only up to `posts_per_actor_per_minute` and `_per_day` of that
-//!   account (more are acknowledged, dropped and counted in
+//!   it and only up to `posts_per_actor_per_minute` and `_per_day` stored
+//!   posts of that account (repeats and edits of posts never taken do not
+//!   count; more are acknowledged, dropped and counted in
 //!   `tokuly.federation.posts_dropped`), and `Delete` of such a post, always
 //!   honoured;
 //! - `Block` of an account here, and its `Undo` (`following`);
@@ -260,17 +261,22 @@ impl Federation {
         if !followed {
             return Ok((StatusCode::ACCEPTED, "nobody follows"));
         }
+        let post = self.post_of(signer, uri, object);
+        let mut tx = self.core.db.begin().await?;
+        // Only what is really stored counts towards the account's cap: a
+        // repeat (one delivery per inbox), or an edit of a post never taken, does not.
+        if !self.timeline().store(&mut tx, &post, edit).await? {
+            return Ok((StatusCode::ACCEPTED, "ignored"));
+        }
         if let Some(cap) = self.over_post_cap(&signer.uri).await? {
+            tx.rollback().await?;
             // Taken as delivered, so its server does not send it again.
             self.dropped_posts.add(1, &[opentelemetry::KeyValue::new("cap", cap)]);
             tracing::info!(actor = %signer.uri, cap, "federation: post over the account's cap dropped");
             return Ok((StatusCode::ACCEPTED, "dropped"));
         }
-        let post = self.post_of(signer, uri, object);
-        let mut tx = self.core.db.begin().await?;
-        let taken = self.timeline().store(&mut tx, &post, edit).await?;
         tx.commit().await?;
-        Ok((StatusCode::ACCEPTED, if taken { "taken" } else { "ignored" }))
+        Ok((StatusCode::ACCEPTED, "taken"))
     }
 
     /// Which cap a post of `actor_uri` is over, if any: posts per minute or
@@ -300,12 +306,14 @@ impl Federation {
             (None, true) => Some(String::new()),
             (None, false) => None,
         };
-        let text = html::read(object["content"].as_str().unwrap_or_default());
+        let text = html::read_post(object["content"].as_str().unwrap_or_default(), &signer.host);
         let url = match &object["url"] {
             Value::Array(items) => items.iter().find_map(|item| item.as_str().or_else(|| item["href"].as_str())),
             other => other.as_str().or_else(|| other["href"].as_str()),
         }
         .and_then(|url| self.check_remote_url(url).ok())
+        // The original is on its author's server: a page elsewhere is not it.
+        .filter(|url| authority(url).as_deref() == Some(signer.host.as_str()))
         .map(|url| url.to_string())
         .unwrap_or_else(|| uri.to_owned());
         let language = object["contentMap"]
