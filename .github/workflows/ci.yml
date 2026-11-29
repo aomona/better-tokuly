@@ -275,6 +275,10 @@ jobs:
         part: ${{ fromJSON(needs.changes.outputs.test-parts) }}
     steps:
       - uses: actions/checkout@v7
+      # `tokuly-proto`'s tests read the API's descriptors through `buf build` (tests/reasons.rs).
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1
+        with:
+          setup_only: true
       - uses: actions/download-artifact@v8
         with:
           name: backend-tests
