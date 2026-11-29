@@ -137,6 +137,9 @@ ego-tree = "0.11"
 # Unicode character properties (General_Category, Emoji).
 unicode-properties = "0.1"
 pem = "4"
+# HTTP Signatures (draft-cavage-12, RFC 9421) for federation; MIT OR Apache-2.0, on aws-lc-rs.
+actpub-httpsig = "0.2"
+httpdate = "1"
 unicode-normalization = "0.1"
 # BCP 47 language tags (ICU4X); already in the tree through url.
 icu_locale_core = { version = "2.4", features = ["alloc"] }

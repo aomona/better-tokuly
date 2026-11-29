@@ -143,6 +143,10 @@ and its interactions are not announced to them.
 
 ## Signatures
 
+Built and checked with `actpub-httpsig` (MIT/Apache, on aws-lc); CI runs
+the published test values of draft-cavage-http-signatures-12 (Appendix C)
+and RFC 9421 (Appendix B.2.6, the Ed25519 case; Content-Digest of B.2).
+
 - Every request to another server is signed (draft-cavage HTTP Signatures,
   RSA-SHA256, 2048-bit keys, covering the request line, host, date and the
   body's SHA-256 digest): deliveries with the account's key, fetches with
@@ -151,10 +155,14 @@ and its interactions are not announced to them.
   server secret (`tokuly rekey` reseals them) and can be replaced by their
   owner (`RotateFederationKey`; the followers' servers get the new key).
 - An activity posted to an inbox is believed only with a signature that
-  covers request line, host, date and digest, a date within an hour of now,
-  a digest that matches the body, a `Host` that is this server, and a key
-  whose owner is the activity's actor and lives on the actor's server. A
-  failing cached key is fetched again once (rotation on the other side).
+  covers request line, host, date and digest (RFC 9421: method, target URI
+  — made from this server's own address — and `Content-Digest`), a signed
+  time within an hour of now (the covered `Date`; a cavage `created`
+  parameter is not signed and does not count; RFC 9421 must carry its
+  signed `created`), a digest that matches the body, a `Host` that is this
+  server, and a key whose owner is the activity's actor and lives on the
+  actor's server. A failing cached key is fetched again once (rotation on
+  the other side).
 - A signed request is taken once: its key and what it signed (inbox, date,
   digest) are remembered for the two hours its date can be accepted in, and
   a repeat is refused.

@@ -42,7 +42,7 @@ use crate::{
     instances::Policy,
     interactions::{Incoming, Kind, MAX_MENTIONS, MENTIONS_READ},
     remote::{FetchError, RemoteActor, authority},
-    signatures::SignedRequest,
+    signatures::{SignedRequest, Verified},
 };
 
 /// The largest activity accepted.
@@ -121,6 +121,7 @@ impl Federation {
         let now = chrono::Utc::now();
         let signed = SignedRequest::read(
             request.method,
+            &self.urls.origin(),
             request.path_and_query,
             request.host,
             request.headers,
@@ -151,8 +152,8 @@ impl Federation {
         }
         let is_self_delete = activity["type"] == "Delete" && id_of(&activity["object"]) == Some(actor_uri.as_str());
         let requester = request.client_ip.as_deref();
-        let signer = match self.verified_signer(&signed, requester).await {
-            Ok(signer) => signer,
+        let (signer, verified) = match self.verified_signer(&signed, requester).await {
+            Ok(found) => found,
             // An account that is gone cannot show its key any more: nothing to undo.
             Err(_) if is_self_delete => return Ok((StatusCode::ACCEPTED, "unknown actor")),
             Err(answer) => return Err(answer),
@@ -164,7 +165,7 @@ impl Federation {
         let first = self
             .core
             .cache
-            .set_nx(&format!("federation:seen:{}", signed.replay_key()), "1", REPLAY_MEMORY)
+            .set_nx(&format!("federation:seen:{}", verified.replay_key()), "1", REPLAY_MEMORY)
             .await
             .map_err(|_| (StatusCode::SERVICE_UNAVAILABLE, "try again"))?;
         if !first {
@@ -186,21 +187,28 @@ impl Federation {
         })
     }
 
-    /// The actor whose key made the signature.
-    async fn verified_signer(&self, signed: &SignedRequest, requester: Option<&str>) -> Result<RemoteActor, Answer> {
+    /// The actor whose key made the signature, and the request as verified.
+    async fn verified_signer(
+        &self,
+        signed: &SignedRequest,
+        requester: Option<&str>,
+    ) -> Result<(RemoteActor, Verified), Answer> {
         let unverified = |e: FetchError| {
             tracing::debug!(error = %e, key = %signed.key_id, "federation: key not had");
             (StatusCode::UNAUTHORIZED, "key")
         };
         let actor = self.actor_for_key(&signed.key_id, false, requester).await.map_err(unverified)?;
-        if signed.verify(&actor.public_key_pem) {
-            return Ok(actor);
+        if let Some(verified) = signed.verify(&actor.public_key_pem) {
+            return Ok((actor, verified));
         }
         if chrono::Utc::now() - actor.fetched_at < REFETCH_AFTER {
             return Err((StatusCode::UNAUTHORIZED, "signature"));
         }
         let actor = self.actor_for_key(&signed.key_id, true, requester).await.map_err(unverified)?;
-        if signed.verify(&actor.public_key_pem) { Ok(actor) } else { Err((StatusCode::UNAUTHORIZED, "signature")) }
+        match signed.verify(&actor.public_key_pem) {
+            Some(verified) => Ok((actor, verified)),
+            None => Err((StatusCode::UNAUTHORIZED, "signature")),
+        }
     }
 
     async fn act(&self, inbox_of: Option<Uuid>, signer: &RemoteActor, activity: &Value) -> AppResult<Answer> {

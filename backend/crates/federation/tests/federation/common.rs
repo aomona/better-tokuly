@@ -345,8 +345,17 @@ impl Received {
 
     /// Whether the request carries a valid signature by `public_key_pem`.
     pub fn signed_by(&self, public_key_pem: &str) -> bool {
-        SignedRequest::read(&Method::POST, &self.path, None, &self.headers, Some(&self.body), chrono::Utc::now())
-            .is_ok_and(|signed| signed.verify(public_key_pem))
+        let origin = format!("http://{}", self.headers["host"].to_str().unwrap());
+        SignedRequest::read(
+            &Method::POST,
+            &origin,
+            &self.path,
+            None,
+            &self.headers,
+            Some(&self.body),
+            chrono::Utc::now(),
+        )
+        .is_ok_and(|signed| signed.verify(public_key_pem).is_some())
     }
 }
 

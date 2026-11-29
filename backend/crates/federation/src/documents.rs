@@ -52,6 +52,13 @@ impl Urls {
         &self.host
     }
 
+    /// Scheme and host of the public URL (`https://tokuly.example`): what
+    /// requests to this server are made to.
+    pub fn origin(&self) -> String {
+        let scheme = if self.base.starts_with("https://") { "https" } else { "http" };
+        format!("{scheme}://{}", self.host)
+    }
+
     /// Whether a request's `Host` names this server (the default port may be spelled out).
     pub fn is_host(&self, host: &str) -> bool {
         let default_port = if self.base.starts_with("https://") { ":443" } else { ":80" };
