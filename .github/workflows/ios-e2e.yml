@@ -59,10 +59,10 @@ jobs:
           path: ${{ runner.temp }}/Tokuly.app.zip
           key: ios-simulator-app-${{ steps.toolchain.outputs.key }}-${{ hashFiles('apps/mobile/**', '!apps/mobile/maestro/**', 'packages/**', 'proto/**', 'buf.yaml', 'buf.lock', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.github/actions/setup-js/**', '.github/actions/ios-simulator-app/**', '.github/workflows/ios-e2e.yml') }}-localhost-8080
       - if: steps.cached.outputs.cache-hit != 'true'
-        uses: ./.github/actions/setup-js
+        uses: $/.github/actions/setup-js
       - if: steps.cached.outputs.cache-hit != 'true'
         id: build
-        uses: ./.github/actions/ios-simulator-app
+        uses: $/.github/actions/ios-simulator-app
         with:
           configuration: Release
           server-url: ${{ env.SERVER }}
@@ -94,7 +94,7 @@ jobs:
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           setup_only: true
-      - uses: ./.github/actions/setup-rust
+      - uses: $/.github/actions/setup-rust
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: backend

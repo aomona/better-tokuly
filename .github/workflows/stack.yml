@@ -47,6 +47,6 @@ jobs:
     permissions:
       contents: read # check out the source
       packages: write # publish the images that passed (edge) and the build caches
-    uses: ./.github/workflows/images.yml
+    uses: $/.github/workflows/images.yml
     with:
       tags: ${{ github.ref_name == 'main' && 'edge' || '' }}

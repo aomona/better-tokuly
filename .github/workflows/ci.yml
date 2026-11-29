@@ -218,7 +218,7 @@ jobs:
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           setup_only: true
-      - uses: ./.github/actions/setup-rust
+      - uses: $/.github/actions/setup-rust
       # Saved on main only, read by pull requests: per-branch caches would fill the 10 GB limit.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -265,7 +265,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-rust
+      - uses: $/.github/actions/setup-rust
         with:
           components: clippy, rustfmt
       - name: Formatting
@@ -305,7 +305,7 @@ jobs:
         with:
           setup_only: true
           version: 1.75.0
-      - uses: ./.github/actions/setup-rust
+      - uses: $/.github/actions/setup-rust
         with:
           toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -409,7 +409,7 @@ jobs:
       - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
           setup_only: true
-      - uses: ./.github/actions/setup-rust
+      - uses: $/.github/actions/setup-rust
       # Runs on pull requests only: starts from main's cache of the build job (same toolchain
       # and settings), saves nothing.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -437,7 +437,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       # The web app and the client packages (`pnpm format:web` fixes what can be fixed).
       - run: pnpm lint:web
 
@@ -451,7 +451,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - name: Write the route tree (the build does)
         run: pnpm --filter @tokuly/web build
       - run: pnpm --filter @tokuly/web typecheck
@@ -466,7 +466,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter @tokuly/web test
 
   web-build:
@@ -479,7 +479,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter @tokuly/web build
       # What the first page of each route downloads must stay within apps/web/startup-budget.json.
       - run: pnpm --filter @tokuly/web size --check
@@ -495,7 +495,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter "./packages/*" run --if-present test
 
   packages-typecheck:
@@ -508,7 +508,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter "./packages/*" run --if-present typecheck
 
   # ── Phone app ───────────────────────────────────────────────────────────────
@@ -522,7 +522,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter @tokuly/mobile typecheck
 
   mobile-lint:
@@ -535,7 +535,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter @tokuly/mobile lint
 
   mobile-test:
@@ -548,7 +548,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter @tokuly/mobile test --ci
 
   mobile-bundle:
@@ -561,7 +561,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm --filter @tokuly/mobile export
 
   # ── Desktop studio ──────────────────────────────────────────────────────────
@@ -575,7 +575,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-js
+      - uses: $/.github/actions/setup-js
       - run: pnpm exec biome ci apps/studio
       - run: pnpm --filter @tokuly/studio typecheck
       - run: pnpm --filter @tokuly/studio test
