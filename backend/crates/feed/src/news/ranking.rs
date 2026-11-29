@@ -13,6 +13,10 @@
 //! to carry the seed and an offset.
 use std::collections::{HashMap, HashSet};
 
+use rand_xoshiro::{
+    SplitMix64,
+    rand_core::{Rng as _, SeedableRng as _},
+};
 use tokuly_core::prelude::*;
 
 /// Interest added by opening an article, per tag.
@@ -69,24 +73,12 @@ pub fn score(candidate: &Candidate, affinity: &HashMap<String, f64>, now: Time) 
     freshness * (interest * INTEREST_GAIN).exp() * seen
 }
 
-/// A small deterministic generator (SplitMix64). The order of random picks
-/// must be reproducible from a seed for as long as cursors live, whatever
-/// version of a random-number library is linked.
-struct SplitMix64(u64);
-
-impl SplitMix64 {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    /// A number in `0..bound` (`bound` > 0).
-    fn below(&mut self, bound: usize) -> usize {
-        (self.next() % bound as u64) as usize
-    }
+/// A number in `0..bound` (`bound` > 0). The order of random picks must be
+/// reproducible from a seed for as long as cursors live, so the generator is
+/// SplitMix64 (value-stable by its algorithm) and the range is written here
+/// rather than taken from `rand`, whose algorithms may change.
+fn below(rng: &mut SplitMix64, bound: usize) -> usize {
+    (rng.next_u64() % bound as u64) as usize
 }
 
 /// A seed from a cursor token (FNV-1a).
@@ -96,7 +88,7 @@ pub fn seed_of(token: &str) -> u64 {
 
 fn shuffle<T>(items: &mut [T], rng: &mut SplitMix64) {
     for i in (1..items.len()).rev() {
-        items.swap(i, rng.below(i + 1));
+        items.swap(i, below(rng, i + 1));
     }
 }
 
@@ -118,7 +110,7 @@ pub fn recommend(
 
     let mut random: Vec<Uuid> =
         candidates.iter().filter(|candidate| !candidate.clicked).map(|candidate| candidate.id).collect();
-    shuffle(&mut random, &mut SplitMix64(seed));
+    shuffle(&mut random, &mut SplitMix64::seed_from_u64(seed));
 
     let mut scored: Vec<(f64, Uuid)> =
         candidates.iter().map(|candidate| (score(candidate, affinity, now), candidate.id)).collect();
@@ -300,5 +292,13 @@ mod tests {
         assert_eq!(seed_of("abc"), seed_of("abc"));
         assert_ne!(seed_of("abc"), seed_of("abd"));
         assert_ne!(seed_of(""), seed_of("a"));
+    }
+
+    /// Cursors live across releases: the shuffle a seed gives must not move.
+    #[test]
+    fn a_seed_always_gives_the_same_shuffle() {
+        let mut items: Vec<u32> = (0..10).collect();
+        shuffle(&mut items, &mut SplitMix64::seed_from_u64(42));
+        assert_eq!(items, [0, 9, 5, 8, 6, 4, 7, 2, 1, 3]);
     }
 }

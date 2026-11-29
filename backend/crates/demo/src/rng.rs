@@ -1,19 +1,25 @@
 //! The simulator's random numbers: the same seed gives the same demo.
 //!
-//! A generator of our own (SplitMix64) instead of a crate's, because the
-//! sequence is part of the demo: an upgrade of a dependency must not change
-//! who walks where.
+//! The sequence is part of the demo: an upgrade of a dependency must not
+//! change who walks where. So the generator is `rand_xoshiro`'s SplitMix64,
+//! whose output is fixed by its algorithm (the crate's generators are
+//! value-stable; a test below pins it), and the ranges and shuffles are
+//! written here rather than taken from `rand`, whose algorithms may change.
+use rand_xoshiro::{
+    SplitMix64,
+    rand_core::{Rng as _, SeedableRng as _},
+};
 
 /// A deterministic stream of random numbers.
 #[derive(Debug, Clone)]
 pub struct Rng {
     seed: u64,
-    state: u64,
+    generator: SplitMix64,
 }
 
 impl Rng {
     pub fn new(seed: u64) -> Self {
-        Self { seed, state: seed }
+        Self { seed, generator: SplitMix64::seed_from_u64(seed) }
     }
 
     /// A stream of its own for `label`, independent of how much of this one
@@ -28,11 +34,7 @@ impl Rng {
     }
 
     pub fn draw(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
+        self.generator.next_u64()
     }
 
     /// A whole number below `bound` (0 when `bound` is 0).
@@ -75,6 +77,18 @@ mod tests {
         let (mut a, mut b) = (Rng::new(7), Rng::new(7));
         assert_eq!((0..50).map(|_| a.draw()).collect::<Vec<_>>(), (0..50).map(|_| b.draw()).collect::<Vec<_>>());
         assert_ne!(Rng::new(7).draw(), Rng::new(8).draw());
+    }
+
+    /// The numbers the demo was built with: a changed generator would move
+    /// every bot.
+    #[test]
+    fn the_sequence_is_the_one_the_demo_was_built_with() {
+        let mut rng = Rng::new(7);
+        assert_eq!(
+            [rng.draw(), rng.draw(), rng.draw()],
+            [0x63cb_e1e4_5932_0dd7, 0x044c_3cd7_f43c_661c, 0xe698_4080_bab1_2a02]
+        );
+        assert_eq!(Rng::new(7).fork("walk").draw(), 0x6220_5c0d_81f7_63e9);
     }
 
     #[test]

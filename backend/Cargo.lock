@@ -4578,6 +4578,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rand_xoshiro"
+version = "0.8.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "905ba3ffb2d41441ed3382287a8c9d7cde1bdf49c33db808956e9f01ebb13436"
+dependencies = [
+ "rand_core 0.10.1",
+]
+
+[[package]]
 name = "raw-cpuid"
 version = "11.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6316,7 +6325,9 @@ dependencies = [
  "clap",
  "futures",
  "hkdf",
+ "png",
  "rand 0.10.4",
+ "rand_xoshiro",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
@@ -6491,6 +6502,7 @@ dependencies = [
  "feed-rs",
  "futures",
  "quick-xml",
+ "rand_xoshiro",
  "redis",
  "reqwest 0.13.5",
  "serde",

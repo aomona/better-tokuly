@@ -23,6 +23,8 @@ chacha20poly1305.workspace = true
 hkdf.workspace = true
 sha2.workspace = true
 rand.workspace = true
+rand_xoshiro.workspace = true
+png.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]

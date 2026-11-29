@@ -36,6 +36,7 @@ url.workspace = true
 reqwest.workspace = true
 bytes.workspace = true
 unicode-normalization.workspace = true
+rand_xoshiro.workspace = true
 # RSS / Atom / JSON Feed parsing for the news fetcher.
 feed-rs = "3.0.0"
 # One extra pass over feed documents for item thumbnails feed-rs drops

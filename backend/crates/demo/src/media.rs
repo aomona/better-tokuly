@@ -66,47 +66,17 @@ fn hsl(hue: f64, saturation: f64, lightness: f64) -> [f64; 3] {
     [r + lift, g + lift, b + lift]
 }
 
-/// Encodes 8-bit RGB pixels as a PNG. The image data is stored without
-/// compression: the pictures are small and the server makes WebP of them.
+/// Encodes 8-bit RGB pixels as a PNG.
 fn png(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
-    let row = width as usize * 3;
-    let mut raw = Vec::with_capacity((row + 1) * height as usize);
-    for line in rgb.chunks(row) {
-        raw.push(0); // filter: none
-        raw.extend_from_slice(line);
-    }
-    // A zlib stream of stored blocks (at most 65535 bytes each).
-    let mut data = vec![0x78, 0x01];
-    let mut blocks = raw.chunks(65_535).peekable();
-    while let Some(block) = blocks.next() {
-        data.push(u8::from(blocks.peek().is_none()));
-        data.extend((block.len() as u16).to_le_bytes());
-        data.extend((!(block.len() as u16)).to_le_bytes());
-        data.extend_from_slice(block);
-    }
-    let (a, b) = raw
-        .iter()
-        .fold((1u32, 0u32), |(a, b), byte| ((a + u32::from(*byte)) % 65_521, (a + u32::from(*byte) + b) % 65_521));
-    data.extend((b << 16 | a).to_be_bytes());
-
-    let mut header = Vec::new();
-    header.extend(width.to_be_bytes());
-    header.extend(height.to_be_bytes());
-    header.extend([8, 2, 0, 0, 0]); // 8 bits per channel, RGB
-    let mut file = b"\x89PNG\r\n\x1a\n".to_vec();
-    for (kind, body) in [(b"IHDR", header.as_slice()), (b"IDAT", data.as_slice()), (b"IEND", &[][..])] {
-        file.extend((body.len() as u32).to_be_bytes());
-        file.extend(kind);
-        file.extend(body);
-        file.extend(crc32(kind, body).to_be_bytes());
-    }
+    let mut file = Vec::new();
+    let mut encoder = png::Encoder::new(&mut file, width, height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    // Writing to memory only fails on a size mismatch, which `paint` rules out.
+    let mut writer = encoder.write_header().expect("PNG header");
+    writer.write_image_data(rgb).expect("PNG data");
+    writer.finish().expect("PNG end");
     file
-}
-
-fn crc32(kind: &[u8], body: &[u8]) -> u32 {
-    !kind.iter().chain(body).fold(!0u32, |crc, byte| {
-        (0..8).fold(crc ^ u32::from(*byte), |crc, _| if crc & 1 == 1 { (crc >> 1) ^ 0xedb8_8320 } else { crc >> 1 })
-    })
 }
 
 /// A file to upload.
@@ -163,14 +133,16 @@ mod tests {
         assert_eq!((&picture[16..20], &picture[20..24]), (&90u32.to_be_bytes()[..], &160u32.to_be_bytes()[..]));
         assert_eq!(picture, paint(7, 90, 160));
         assert_ne!(picture, paint(8, 90, 160));
-        // Header, one data chunk, end: stored rows plus the wrapping.
-        assert!(picture.len() > 90 * 160 * 3 && picture.len() < 90 * 160 * 3 + 400);
     }
 
     #[test]
-    fn checksums_match_the_png_specification() {
-        // The CRC of an empty IEND chunk is a constant of the format.
-        assert_eq!(crc32(b"IEND", &[]), 0xae42_6082);
+    fn a_png_holds_exactly_the_pixels_it_was_given() {
+        let pixels: Vec<u8> = (0..4 * 3 * 3).map(|i| (i * 7) as u8).collect();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(png(4, 3, &pixels))).read_info().unwrap();
+        let mut decoded = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut decoded).unwrap();
+        assert_eq!((info.width, info.height, info.color_type), (4, 3, png::ColorType::Rgb));
+        assert_eq!(decoded, pixels);
     }
 
     #[test]
