@@ -37,6 +37,11 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
 - A machine-wide setting lives in machine config and is checked by `tools/agent/machine/env-check.sh`;
   state facts about the environment only after checking them (11/26).
 
+- Use external packages and libraries wherever they fit: before building anything, look for a maintained
+  library first (and say what was found in the PR); replace existing hand-written code with one when a
+  good one exists. Within the licence allow-list and the weekly audit (`backend/deny.toml`, `pnpm audit`)
+  (11/29).
+
 ## Tools and money
 
 - The CI runs on GitHub-hosted runners only (public repo: no self-hosted runners); GHCR may be used freely;
