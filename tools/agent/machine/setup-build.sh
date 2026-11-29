@@ -28,7 +28,7 @@ fi
 # Renamed into place: bash reads a running script as it goes, and running gates keep the old file.
 install -m 755 "$HERE/rustc-gate" "$HOME/.cargo/bin/sccache.new"
 mv "$HOME/.cargo/bin/sccache.new" "$HOME/.cargo/bin/sccache"
-printf '[cache.disk]\ndir = "%s/.cache/sccache"\nsize = 42949672960\n' "$HOME" > "$HOME/.config/sccache/config"
+printf '[cache.disk]\ndir = "%s/.cache/sccache"\nsize = 32212254720\n' "$HOME" > "$HOME/.config/sccache/config"
 grep -q '^rustc-wrapper' "$HOME/.cargo/config.toml" 2>/dev/null || cat >> "$HOME/.cargo/config.toml" <<CFG
 
 [build]

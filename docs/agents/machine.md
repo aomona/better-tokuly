@@ -24,7 +24,7 @@ Map tiles for the web: `pmtiles serve $TOKULY_DEV_HOME/data/tiles --port 58090 -
 | Limit | Guard |
 |---|---|
 | Memory: one `rustc` on the generated API crate, a test binary or a binary takes 9–13 GB | `rustc-gate` (installed as `~/.cargo/bin/sccache`, set as `rustc-wrapper`): such a big compilation waits until there is memory for its peak (`rustc-gate: … waits for memory`); one compilation of the API crate and 14 others at a time machine-wide; `memguard.sh`, the last line of defence, kills the largest `rustc` under 8 GB free |
-| Rebuilding the same crates per agent | sccache behind the gate, 40 GiB cache, needs `CARGO_INCREMENTAL=0`; the gate takes the worktree and target directory out of the cache key and the outputs (`sccache-rust-basedirs.patch`), so a crate compiled in one worktree is a hit in every other |
+| Rebuilding the same crates per agent | sccache behind the gate, 30 GiB cache, needs `CARGO_INCREMENTAL=0`; the gate takes the worktree and target directory out of the cache key and the outputs (`sccache-rust-basedirs.patch`), so a crate compiled in one worktree is a hit in every other |
 | Disk: an agent's build directory grows to 10–100 GB | one `CARGO_TARGET_DIR` per agent under `$TOKULY_DEV_HOME/target/`, deleted when its PR merges; `diskguard.sh` |
 | Test leftovers (NATS streams, databases) | testkit removes them at exit and sweeps older runs (#196) |
 
