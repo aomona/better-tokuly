@@ -125,6 +125,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
           "https://connectrpc.com/",
           "Apache-2.0",
         ),
+        library("Culori", "culori", "https://culorijs.org/", "MIT"),
         library("dnd kit", "@dnd-kit/core", "https://dndkit.com/", "MIT"),
         library("dnd kit Accessibility", "@dnd-kit/accessibility", "https://dndkit.com/", "MIT"),
         library("dnd kit Sortable", "@dnd-kit/sortable", "https://dndkit.com/", "MIT"),

@@ -45,6 +45,7 @@
     "./video": "./src/video/index.ts",
     "./video/search": "./src/video/search.ts",
     "./theme": "./src/theme/index.ts",
+    "./theme/account": "./src/theme/account.ts",
     "./stored": "./src/stored/index.ts",
     "./theme/file": "./src/theme/file.ts",
     "./tokens": "./src/tokens/index.ts",
@@ -66,6 +67,7 @@
     "@tokuly/api": "workspace:*",
     "@tokuly/i18n": "workspace:*",
     "@tokuly/miniapp": "workspace:*",
+    "culori": "^4.0.2",
     "date-fns": "4.4.0",
     "i18next": "catalog:",
     "linkifyjs": "4.4.0",
@@ -73,6 +75,7 @@
     "valibot": "catalog:"
   },
   "devDependencies": {
+    "@types/culori": "^4.0.1",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

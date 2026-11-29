@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { accountColors } from "@tokuly/core/theme";
+import { accountColors } from "@tokuly/core/theme/account";
 import { useEffect } from "react";
 import { api } from "#/lib/api";
 import { useMe } from "#/stores/session";
 import { isThemeSetting, setAppearance, useAppearance } from "./appearance/appearance-store";
-import { applyColors } from "./appearance/colors";
+import { showColors } from "./appearance/show-colors";
 import { PRIVATE_KEYS, useSettings } from "./data";
 
 /** Which account's look this browser last took over from the server (forgotten on sign-out). */
@@ -49,7 +49,7 @@ export default function SettingsBackground() {
   // Compared by value: a save's answer repeats what the theme editor already shows.
   const look = appearance ? JSON.stringify(accountColors(appearance)) : undefined;
   useEffect(() => {
-    if (look) applyColors(JSON.parse(look));
+    if (look) showColors(JSON.parse(look));
   }, [look]);
 
   useEffect(() => {

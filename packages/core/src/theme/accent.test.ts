@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { colors } from "../tokens";
 import { isHexColor } from ".";
-import { ACCENTS, accentTokens, DEFAULT_ACCENT } from "./accent";
+import { ACCENTS, accentTokens } from "./accent";
+import { DEFAULT_ACCENT } from "./account";
 
 /** WCAG contrast ratio between two #rrggbb colours. */
 function contrast(a: string, b: string): number {

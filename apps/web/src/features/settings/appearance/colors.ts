@@ -8,6 +8,7 @@ import {
 } from "@tokuly/core/theme";
 import type { Colors } from "@tokuly/core/tokens";
 import { COLORS_KEY, COLORS_STYLE_ID } from "#/lib/appearance";
+import { forgetColors } from "./show-colors";
 
 /**
  * The account's colours (`@tokuly/core/theme`), applied on top of the theme.
@@ -39,12 +40,11 @@ export function colorsCss(look: AccountColors): string {
 
 /** Applies the account's colours to the whole app and remembers them for the next visit. */
 export function applyColors(look: AccountColors): void {
-  const existing = document.getElementById(COLORS_STYLE_ID);
   if (isDefaultColors(look)) {
-    existing?.remove();
-    window.localStorage.removeItem(COLORS_KEY);
+    forgetColors();
     return;
   }
+  const existing = document.getElementById(COLORS_STYLE_ID);
   const css = colorsCss(look);
   const style =
     existing ??
