@@ -3,6 +3,7 @@ import { common, engagement } from "@tokuly/api";
 import {
   admit,
   cardMessage,
+  HAND_OVER_TIMEOUT_MS,
   miniAppKeys,
   opening,
   personOf,
@@ -47,7 +48,8 @@ const MiniAppWebView = WebView<object>;
 type Waiting =
   | { id: string; kind: "consent"; scope: Scope; call: Call }
   | { id: string; kind: "friends"; max: number }
-  | { id: string; kind: "share"; card: Card };
+  /** `clientId` is the message's, made once: a retry after a lost answer posts it once. */
+  | { id: string; kind: "share"; card: Card; clientId: string };
 
 const REPORT_CATEGORIES = [
   ["SPAM", engagement.ReportCategory.SPAM],
@@ -144,6 +146,10 @@ function Host({
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
+  /** The call waiting now, for work that finishes later: it answers only that one. */
+  const pending = useRef<string | null>(null);
+  /** A sheet's hand-over is on its way: the sheet cannot be closed under it. */
+  const [busy, setBusy] = useState(false);
   const target = useShareTarget(conversationId);
   const origin = miniApp.origin;
   const requested = miniApp.scopes.map((scope) => scope.scope);
@@ -206,9 +212,9 @@ function Host({
           ? void handOver(id, [me.user.id], true)
           : send(refuse(id, "UNAVAILABLE", "not signed in"));
       case "pickFriends":
-        return setWaiting({ id, kind: "friends", max: call.max });
+        return wait({ id, kind: "friends", max: call.max });
       case "shareCard":
-        return setWaiting({ id, kind: "share", card: call.card });
+        return wait({ id, kind: "share", card: call.card, clientId: randomUUID() });
       case "close":
         send(answer(id, { closed: true }));
         router.back();
@@ -229,13 +235,33 @@ function Host({
       now: Date.now(),
     });
     if (step.kind === "refuse") return send(refuse(id, step.code, step.message));
-    if (step.kind === "ask") return setWaiting({ id, kind: "consent", scope: step.scope, call });
+    if (step.kind === "ask") return wait({ id, kind: "consent", scope: step.scope, call });
     run(id, call);
   };
 
-  const settle = () => setWaiting(null);
+  function wait(next: Waiting) {
+    pending.current = next.id;
+    setWaiting(next);
+  }
+
+  const settle = () => {
+    pending.current = null;
+    setWaiting(null);
+  };
+
+  /** Runs a hand-over; the sheet stays until it is done. */
+  const handing = async (work: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await work();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const cancel = (code: "CONSENT_DENIED" | "CANCELLED") => {
+    // A "no" while a "yes" is on its way would answer twice.
+    if (busy) return;
     if (waiting) send(refuse(waiting.id, code, "the person said no"));
     quietUntil.current = Date.now() + QUIET_AFTER_NO_MS;
     settle();
@@ -247,11 +273,15 @@ function Host({
     const client = miniAppClient();
     try {
       // Everything the approved manifest asks for, agreed to once.
-      const response = await client.grantMiniApp({ appId: miniApp.appId, scopes: requested });
+      const response = await client.grantMiniApp(
+        { appId: miniApp.appId, scopes: requested },
+        { timeoutMs: HAND_OVER_TIMEOUT_MS },
+      );
       queryClient.setQueryData(miniAppKeys.app(miniApp.appId), {
         miniApp,
         grantedScopes: response.grantedScopes,
       });
+      if (pending.current !== id) return;
       settle();
       run(id, call);
     } catch (error) {
@@ -271,14 +301,15 @@ function Host({
 
   const share = async () => {
     if (waiting?.kind !== "share") return;
+    const { id, card, clientId } = waiting;
     const messages = messageClient();
     try {
-      await messages.sendMessage({
-        conversationId,
-        clientId: randomUUID(),
-        text: cardMessage(waiting.card, SERVER_URL, miniApp.appId),
-      });
-      send(answer(waiting.id, { shared: true }));
+      await messages.sendMessage(
+        { conversationId, clientId, text: cardMessage(card, SERVER_URL, miniApp.appId) },
+        { timeoutMs: HAND_OVER_TIMEOUT_MS },
+      );
+      if (pending.current !== id) return;
+      send(answer(id, { shared: true }));
       settle();
     } catch (error) {
       Alert.alert(errorMessage(error));
@@ -452,7 +483,8 @@ function Host({
       <ConsentSheet
         visible={waiting?.kind === "consent"}
         miniApp={miniApp}
-        onAllow={grant}
+        busy={busy}
+        onAllow={() => void handing(grant)}
         onDeny={() => cancel("CONSENT_DENIED")}
       />
       <FriendsSheet
@@ -467,7 +499,8 @@ function Host({
         miniApp={miniApp}
         card={waiting?.kind === "share" ? waiting.card : undefined}
         to={target.data && me?.user ? titleOf(target.data, me.user.id) : ""}
-        onShare={share}
+        busy={busy}
+        onShare={() => void handing(share)}
         onCancel={() => cancel("CANCELLED")}
       />
     </SafeAreaView>

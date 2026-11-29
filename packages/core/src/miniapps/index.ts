@@ -8,6 +8,7 @@
 export {
   admit,
   cardMessage,
+  HAND_OVER_TIMEOUT_MS,
   type MiniAppLink,
   miniAppHref,
   nextStep,

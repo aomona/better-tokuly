@@ -113,6 +113,14 @@ export function nextStep(
 export const QUIET_AFTER_NO_MS = 3000;
 
 /**
+ * How long a sheet's hand-over (the grant, the card's message) may take. The
+ * sheet cannot be closed while it runs, and a request that never answers
+ * (a phone between networks; React Native's Android requests have no
+ * timeout of their own) would keep it up for good, over Tokuly's bar.
+ */
+export const HAND_OVER_TIMEOUT_MS = 15_000;
+
+/**
  * What a host does with a call that just arrived: `nextStep`, behind the two
  * rules of the sheets. One question to the person at a time (`BUSY` while
  * one is `waiting`), and after a "no" (`quietUntil`) no sheet for a moment:

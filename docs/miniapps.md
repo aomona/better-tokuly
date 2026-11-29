@@ -89,11 +89,14 @@ clients draw it as the mini app's card. Opening it loads
   either asks again. It is withdrawn from the page's menu. The buttons that
   hand something over (allow, give, send) work only after their sheet has
   been in front for a moment, because the mini app chooses when a sheet
-  appears; after a "no" it cannot open another for three seconds.
+  appears; after a "no" it cannot open another for three seconds. Once
+  one is pressed, the sheet stays until what it handed over is done, and
+  only the call it answers hears the result.
 - **Sharing.** A card is posted only after the person sends it from a sheet
   that shows it and names the conversation it goes to, as an ordinary
   message from their session into the conversation the mini app was opened
-  from: chat's own rules apply.
+  from: chat's own rules apply. Its message ID is made once per request, so
+  sending again after a lost answer posts it once.
 - One sheet at a time (`BUSY`). Location and coin payments are not part of
   the bridge.
 

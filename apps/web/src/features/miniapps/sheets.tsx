@@ -17,16 +17,20 @@ import { AppIcon } from "./parts";
  * every scope the approved manifest asks for, in the catalogue's words.
  * "Allow" works only once the sheet has been in front for a moment
  * (`useArmed`): the mini app chooses when the sheet appears, and must not be
- * able to time it under a tap meant for itself. Closing it is "not now".
+ * able to time it under a tap meant for itself. Closing it is "not now",
+ * until "Allow" was pressed (`busy`).
  */
 export function ConsentSheet({
   open,
   miniApp,
+  busy,
   onAllow,
   onDeny,
 }: {
   open: boolean;
   miniApp: dev.MiniApp;
+  /** The grant is on its way. */
+  busy: boolean;
   onAllow(): void;
   onDeny(): void;
 }) {
@@ -34,10 +38,10 @@ export function ConsentSheet({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => !next && onDeny()}
+      onOpenChange={(next) => !next && !busy && onDeny()}
       title={t("consent.title", { name: miniApp.name })}
       description={t("consent.lead")}
-      footer={open && <ConsentButtons onAllow={onAllow} onDeny={onDeny} />}
+      footer={open && <ConsentButtons busy={busy} onAllow={onAllow} onDeny={onDeny} />}
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
@@ -67,39 +71,38 @@ export function ConsentSheet({
   );
 }
 
-function ConsentButtons({ onAllow, onDeny }: { onAllow(): void; onDeny(): void }) {
+function ConsentButtons({
+  busy,
+  onAllow,
+  onDeny,
+}: {
+  busy: boolean;
+  onAllow(): void;
+  onDeny(): void;
+}) {
   const { t } = useTranslation(NS);
   const armed = useArmed();
   return (
     <div className="flex w-full flex-col gap-2">
-      <Button block disabled={!armed} onClick={() => armed && onAllow()}>
+      <Button block disabled={!armed} loading={busy} onClick={() => armed && !busy && onAllow()}>
         {t("consent.allow")}
       </Button>
-      <Button block variant="secondary" onClick={onDeny}>
+      <Button block variant="secondary" disabled={busy} onClick={onDeny}>
         {t("consent.deny")}
       </Button>
     </div>
   );
 }
 
-function SendButton({ ready, onShare }: { ready: boolean; onShare(): Promise<void> }) {
+function SendButton({ ready, busy, onShare }: { ready: boolean; busy: boolean; onShare(): void }) {
   const { t } = useTranslation(NS);
   const armed = useArmed() && ready;
-  const [sending, setSending] = useState(false);
-  const share = async () => {
-    setSending(true);
-    try {
-      await onShare();
-    } finally {
-      setSending(false);
-    }
-  };
   return (
     <Button
       disabled={!armed}
-      loading={sending}
+      loading={busy}
       icon={<Send className="size-4" />}
-      onClick={() => armed && void share()}
+      onClick={() => armed && !busy && onShare()}
     >
       {t("share.send")}
     </Button>
@@ -167,13 +170,15 @@ function GiveButton({ count, onGive }: { count: number; onGive(): void }) {
 
 /**
  * What the mini app wants to post, as it will look. "Send" is armed like
- * "Allow": a tap meant for the mini app must not post as the person.
+ * "Allow": a tap meant for the mini app must not post as the person. Once
+ * pressed, the sheet stays until the card is sent or failed.
  */
 export function ShareSheet({
   open,
   miniApp,
   card,
   to,
+  busy,
   onShare,
   onCancel,
 }: {
@@ -182,19 +187,28 @@ export function ShareSheet({
   card: Card | undefined;
   /** The conversation's name: where the card goes. */
   to: string;
-  onShare(): Promise<void>;
+  /** The card is on its way. */
+  busy: boolean;
+  onShare(): void;
   onCancel(): void;
 }) {
   const { t } = useTranslation(NS);
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => !next && onCancel()}
+      onOpenChange={(next) => !next && !busy && onCancel()}
       title={t("share.title")}
       description={t("share.lead", { name: miniApp.name, to: to || "…" })}
       // Not before the person can read where it goes; armed from when they can.
       footer={
-        open && <SendButton key={to ? "named" : "unnamed"} ready={Boolean(to)} onShare={onShare} />
+        open && (
+          <SendButton
+            key={to ? "named" : "unnamed"}
+            ready={Boolean(to)}
+            busy={busy}
+            onShare={onShare}
+          />
+        )
       }
     >
       {card && (

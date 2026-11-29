@@ -1,8 +1,11 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { chat, create } from "@tokuly/api";
 import * as dev from "@tokuly/api/gen/tokuly/dev/v1/dev_pb.js";
+import { HAND_OVER_TIMEOUT_MS } from "@tokuly/core/miniapps";
 import { type Call, PROTOCOL } from "@tokuly/miniapp/protocol";
+import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useSessionStore } from "#/features/session/store";
 import { api } from "#/lib/api";
@@ -12,7 +15,11 @@ import { MiniAppScreen } from "../screen";
 
 jest.mock("#/lib/api", () => ({ api: jest.fn(), apiWith: jest.fn(), authClient: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
-jest.mock("expo-crypto", () => ({ randomUUID: () => "0193b7a2-0000-7000-8000-000000000001" }));
+/** Each new ID one higher, from …0001 in every test. */
+let mockUuids = 0;
+jest.mock("expo-crypto", () => ({
+  randomUUID: () => `0193b7a2-0000-7000-8000-${String(++mockUuids).padStart(12, "0")}`,
+}));
 jest.mock("#/platform/web-data", () => ({ clearWebData: jest.fn(async () => {}) }));
 
 /** The web view, at the edge: the props it was given and the scripts run in its page. */
@@ -51,8 +58,14 @@ const MINI_APP = create(dev.MiniAppSchema, {
 });
 
 /** The API of the account in use, and every request it was sent. */
-function signIn({ granted = [] as string[] } = {}) {
-  const sent: { method: string; request: unknown }[] = [];
+type Sent = { method: string; request: unknown }[];
+
+/** `overrides` replaces methods of the API, given the requests sent so far. */
+function signIn({
+  granted = [] as string[],
+  overrides = (_sent: Sent): Record<string, (request: never) => Promise<unknown>> => ({}),
+} = {}) {
+  const sent: Sent = [];
   const record =
     <T,>(method: string, result: (request: never) => T) =>
     async (request: never) => {
@@ -80,6 +93,7 @@ function signIn({ granted = [] as string[] } = {}) {
       }),
     }),
     sendMessage: record("sendMessage", () => ({})),
+    ...overrides(sent),
   };
   jest.mocked(api).mockReturnValue({ service: () => service } as never);
   useSessionStore.setState({
@@ -143,6 +157,7 @@ async function pressArmed(testID: string) {
 }
 
 beforeEach(() => {
+  mockUuids = 0;
   mockWeb.props = {};
   mockWeb.scripts = [];
 });
@@ -273,6 +288,94 @@ describe("MiniAppScreen", () => {
         },
       },
     ]);
+  });
+
+  it("keeps a sheet up while its yes is on its way, and answers that yes once", async () => {
+    let grantArrives = () => {};
+    signIn({
+      overrides: () => ({
+        grantMiniApp: async () => {
+          await new Promise<void>((resolve) => {
+            grantArrives = resolve;
+          });
+          return { grantedScopes: ["profile", "friends"] };
+        },
+      }),
+    });
+    await open();
+    await ask("1", { method: "getProfile" });
+    await screen.findByTestId("mini-app-consent");
+    await pressArmed("mini-app-allow");
+    // A tap outside, or "not now", while the grant is on its way: the sheet stays.
+    await act(() => fireEvent.press(screen.getByTestId("mini-app-consent-backdrop")));
+    expect(screen.getByTestId("mini-app-deny")).toBeDisabled();
+    await act(() => fireEvent.press(screen.getByTestId("mini-app-deny")));
+    expect(answerTo("1")).toBeUndefined();
+    expect(screen.getByTestId("mini-app-consent")).toBeOnTheScreen();
+
+    await act(async () => grantArrives());
+    await waitFor(() => expect(answerTo("1")).toBeDefined());
+    expect(answers()).toEqual([
+      expect.objectContaining({
+        id: "1",
+        ok: true,
+        result: expect.objectContaining({ id: "app-me" }),
+      }),
+    ]);
+  });
+
+  it("lets the sheet go when its yes never arrives: the grant has a time limit", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const limits: (number | undefined)[] = [];
+    signIn({
+      overrides: () => ({
+        grantMiniApp: async (_request: never, options?: { timeoutMs?: number }) => {
+          limits.push(options?.timeoutMs);
+          // What the transport does once the time limit has passed.
+          throw new ConnectError("the grant took too long", Code.DeadlineExceeded);
+        },
+      }),
+    });
+    await open();
+    await ask("1", { method: "getProfile" });
+    await screen.findByTestId("mini-app-consent");
+    await pressArmed("mini-app-allow");
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(limits).toEqual([HAND_OVER_TIMEOUT_MS]);
+    // Not stuck: "not now" works again, and the mini app hears it.
+    await waitFor(() => expect(screen.getByTestId("mini-app-deny")).toBeEnabled());
+    await act(() => fireEvent.press(screen.getByTestId("mini-app-consent-backdrop")));
+    await waitFor(() => expect(answerTo("1")?.error?.code).toBe("CONSENT_DENIED"));
+    alert.mockRestore();
+  });
+
+  it("sends a card again under the same message ID after a lost answer: it posts once", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    let tries = 0;
+    const sent = signIn({
+      granted: ["profile", "friends"],
+      overrides: (sent) => ({
+        sendMessage: async (request: never, options?: { timeoutMs?: number }) => {
+          sent.push({ method: "sendMessage", request });
+          expect(options?.timeoutMs).toBe(HAND_OVER_TIMEOUT_MS);
+          tries += 1;
+          // The server took the first one; only its answer got lost.
+          if (tries === 1) throw new Error("network lost");
+          return {};
+        },
+      }),
+    });
+    await open();
+    await ask("1", { method: "shareCard", card: { title: "割り勘", text: "", path: "/" } });
+    await screen.findByText("「割り勘」がこのカードを「ゆい」に送ろうとしています。");
+    await pressArmed("mini-app-send");
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(answerTo("1")).toBeUndefined();
+    await act(() => fireEvent.press(screen.getByTestId("mini-app-send")));
+    await waitFor(() => expect(answerTo("1")).toMatchObject({ ok: true }));
+    const ids = sent.map(({ request }) => (request as { clientId: string }).clientId);
+    expect(ids).toEqual([ids[0], ids[0]]);
+    alert.mockRestore();
   });
 
   it("shares nothing when it was not opened from a conversation", async () => {

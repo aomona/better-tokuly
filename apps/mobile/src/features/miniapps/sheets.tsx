@@ -17,7 +17,8 @@ import { AppIcon } from "./parts";
 
 /**
  * A sheet rising from the bottom over the mini app. A tap outside it or the
- * back button is the sheet's "no" (`onClose`).
+ * back button is the sheet's "no" (`onClose`), except while what the person
+ * said yes to is on its way (`busy`).
  */
 function Sheet({
   visible,
@@ -25,6 +26,7 @@ function Sheet({
   title,
   lead,
   onClose,
+  busy = false,
   footer,
   children,
 }: {
@@ -33,13 +35,22 @@ function Sheet({
   title: string;
   lead: string;
   onClose(): void;
+  busy?: boolean;
   footer: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const close = () => {
+    if (!busy) onClose();
+  };
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityRole="none" className="flex-1 bg-black/40" onPress={onClose} />
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
+      <Pressable
+        testID={`${testID}-backdrop`}
+        accessibilityRole="none"
+        className="flex-1 bg-black/40"
+        onPress={close}
+      />
       <KeyboardAvoidingView behavior="padding">
         <View
           testID={testID}
@@ -78,17 +89,20 @@ function Asker({ miniApp }: { miniApp: dev.MiniApp }) {
 /**
  * The once-per-mini-app question: who is asking and every scope the approved
  * manifest asks for, in the catalogue's words. "Allow" is armed
- * (`useArmed`); closing the sheet is "not now".
+ * (`useArmed`); closing the sheet is "not now", until "Allow" was pressed.
  */
 export function ConsentSheet({
   visible,
   miniApp,
+  busy,
   onAllow,
   onDeny,
 }: {
   visible: boolean;
   miniApp: dev.MiniApp;
-  onAllow(): Promise<void>;
+  /** The grant is on its way. */
+  busy: boolean;
+  onAllow(): void;
   onDeny(): void;
 }) {
   const { t } = useTranslation("mobile");
@@ -100,12 +114,13 @@ export function ConsentSheet({
       title={t("miniApps.consent.title", { name: miniApp.name })}
       lead={t("miniApps.consent.lead")}
       onClose={onDeny}
+      busy={busy}
       footer={
         <View className="gap-2">
-          <ArmedButton testID="mini-app-allow" onPress={onAllow}>
+          <ArmedButton testID="mini-app-allow" busy={busy} onPress={onAllow}>
             {t("miniApps.consent.allow")}
           </ArmedButton>
-          <Button testID="mini-app-deny" variant="secondary" block onPress={onDeny}>
+          <Button testID="mini-app-deny" variant="secondary" block disabled={busy} onPress={onDeny}>
             {t("miniApps.consent.deny")}
           </Button>
         </View>
@@ -182,7 +197,7 @@ export function FriendsSheet({
         <ArmedButton
           testID="mini-app-give"
           disabled={picked.length === 0}
-          onPress={() => onPick(picked)}
+          onPress={() => void onPick(picked)}
         >
           {t("miniApps.friends.give", { count: picked.length })}
         </ArmedButton>
@@ -238,13 +253,15 @@ export function FriendsSheet({
 
 /**
  * What the mini app wants to post, as it will look, and the conversation it
- * goes to. "Send" waits until that name is there, and is armed from then.
+ * goes to. "Send" waits until that name is there, and is armed from then;
+ * once pressed, the sheet stays until the card is sent or failed.
  */
 export function ShareSheet({
   visible,
   miniApp,
   card,
   to,
+  busy,
   onShare,
   onCancel,
 }: {
@@ -253,7 +270,9 @@ export function ShareSheet({
   card: Card | undefined;
   /** The conversation's name; empty until it is known. */
   to: string;
-  onShare(): Promise<void>;
+  /** The card is on its way. */
+  busy: boolean;
+  onShare(): void;
   onCancel(): void;
 }) {
   const { t } = useTranslation("mobile");
@@ -264,11 +283,13 @@ export function ShareSheet({
       title={t("miniApps.share.title")}
       lead={t("miniApps.share.lead", { name: miniApp.name, to: to || "…" })}
       onClose={onCancel}
+      busy={busy}
       footer={
         <ArmedButton
           key={to ? "named" : "unnamed"}
           testID="mini-app-send"
           disabled={!to}
+          busy={busy}
           onPress={onShare}
         >
           {t("miniApps.share.send")}
@@ -291,28 +312,21 @@ export function ShareSheet({
   );
 }
 
-/** A button that hands something over: armed, and busy while its work runs. */
+/** A button that hands something over: armed, and busy while what it handed over is on its way. */
 function ArmedButton({
   testID,
   disabled = false,
+  busy = false,
   onPress,
   children,
 }: {
   testID: string;
   disabled?: boolean;
-  onPress(): Promise<void>;
+  busy?: boolean;
+  onPress(): void;
   children: string;
 }) {
   const armed = useArmed();
-  const [busy, setBusy] = useState(false);
-  const press = async () => {
-    setBusy(true);
-    try {
-      await onPress();
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <Button
       testID={testID}
@@ -320,7 +334,7 @@ function ArmedButton({
       block
       disabled={disabled || !armed}
       loading={busy}
-      onPress={() => void press()}
+      onPress={onPress}
     >
       {children}
     </Button>

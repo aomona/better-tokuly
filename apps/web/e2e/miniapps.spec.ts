@@ -251,6 +251,67 @@ test.describe("mini apps", () => {
     await expect(frameOf(page).locator("#total")).toHaveValue("12000");
   });
 
+  test("a sheet stays while its yes is on its way; a card sent again after a lost answer posts once", async ({
+    page,
+    request,
+    me,
+  }) => {
+    const appId = await approvedMiniApp(request, sample, {
+      path: "/",
+      scopes: ["profile", "friends"],
+    });
+    const yui = await createAccount(request, "yui");
+    await befriend(request, me, yui);
+    const conversationId = await directWith(request, me, yui);
+    // The grant is held back until the test lets it go.
+    let grantGoes: () => void = () => undefined;
+    const grantHeld = new Promise<void>((resolve) => {
+      grantGoes = resolve;
+    });
+    await page.route("**/tokuly.dev.v1.MiniAppService/GrantMiniApp", async (route) => {
+      await grantHeld;
+      await route.continue();
+    });
+    await page.goto(
+      `/miniapps/${appId}?c=${conversationId}&o=${encodeURIComponent(sample.origin)}`,
+    );
+
+    // "Allow" pressed: neither Escape nor "not now" closes the sheet under it.
+    const consent = page.getByRole("dialog");
+    await consent.getByRole("button", { name: "許可する" }).click();
+    await page.keyboard.press("Escape");
+    await expect(consent.getByRole("button", { name: "今はしない" })).toBeDisabled();
+    await expect(consent).toBeVisible();
+    await expect(frameOf(page).locator("#status")).toHaveText("");
+    grantGoes();
+    await expect(frameOf(page).locator("#hello")).toHaveText(`こんにちは、${me.displayName}さん!`);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // The first send reaches the server, but its answer is lost; the second is the same message.
+    let sends = 0;
+    await page.route("**/tokuly.chat.v1.MessageService/SendMessage", async (route) => {
+      sends += 1;
+      if (sends > 1) return route.continue();
+      await route.fetch();
+      await route.abort("failed");
+    });
+    await frameOf(page).getByRole("button", { name: "チャットに送る" }).click();
+    const share = page.getByRole("dialog");
+    const send = share.getByRole("button", { name: "送る" });
+    await send.click();
+    await expect.poll(() => sends).toBe(1);
+    await expect(share).toBeVisible();
+    await send.click();
+    await expect(frameOf(page).locator("#status")).toHaveText("チャットに送ったよ!");
+    const { messages = [] } = await rpc<{ messages?: { text: string }[] }>(
+      request,
+      `${MESSAGES}/ListMessages`,
+      { conversationId, limit: 20 },
+      yui,
+    );
+    expect(messages.filter((message) => message.text.startsWith("割り勘:"))).toHaveLength(1);
+  });
+
   test("the bridge answers its own frame only, and only within the manifest", async ({
     page,
     request,
