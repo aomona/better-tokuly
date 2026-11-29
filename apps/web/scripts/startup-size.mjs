@@ -18,6 +18,11 @@
  * The budget holds the load every page shares (the root), what a signed-in
  * page adds for the background features, and the heaviest single route. Raise it on purpose, in the PR that needs it, never to make
  * CI pass.
+ *
+ * The root carries the route tree: every route's definition (its path, search
+ * rules and the list of chunks it loads, not its screen) is in it, so each new
+ * route adds a little. The two mini-app routes (#571) took the root from 255.0
+ * to 255.3 kB with no mini-app code in it; the root budget is 255.5 kB since.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
