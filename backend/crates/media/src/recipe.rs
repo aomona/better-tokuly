@@ -533,5 +533,4 @@ mod tests {
         assert_eq!(extension_of("weird.ex/../t"), "");
         assert_eq!(extension_of("noext"), "");
     }
-
 }
