@@ -22,7 +22,6 @@ export {
   BUZZ_RADIUS_M,
   byDistance,
   circleRing,
-  clusterOnScreen,
   decodePolyline,
   distanceTo,
   fanOffset,
@@ -33,7 +32,6 @@ export {
   MOVING_SPEED_MPS,
   type PinState,
   pinState,
-  type ScreenPoint,
   STALE_AFTER_MS,
   seeEachOther,
   stayMillis,
@@ -51,4 +49,5 @@ export {
   reportDecision,
   type SampleContext,
 } from "./reporting";
+export { type PinStack, pinStacks, STACK_POINTS, type StackPin } from "./stacks";
 export { buildMapStyle, type MapStyleId, TILE_ZOOMS, type TileConfig } from "./style";

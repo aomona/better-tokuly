@@ -205,6 +205,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("remark-gfm", "remark-gfm", "https://github.com/remarkjs/remark-gfm", "MIT"),
         library("remark-parse", "remark-parse", "https://remark.js.org/", "MIT"),
         library("SimpleWebAuthn", "@simplewebauthn/browser", "https://simplewebauthn.dev/", "MIT"),
+        library("Supercluster", "supercluster", "https://github.com/mapbox/supercluster", "ISC"),
         library("Sonner", "sonner", "https://sonner.emilkowal.ski/", "MIT"),
         library("TanStack Query", "@tanstack/react-query", "https://tanstack.com/query", "MIT"),
         library("TanStack Query Core", "@tanstack/query-core", "https://tanstack.com/query", "MIT"),

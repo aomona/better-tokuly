@@ -73,6 +73,7 @@
     "i18next": "catalog:",
     "linkifyjs": "4.4.0",
     "pretty-bytes": "7.2.0",
+    "supercluster": "9.1.0",
     "valibot": "catalog:"
   },
   "devDependencies": {

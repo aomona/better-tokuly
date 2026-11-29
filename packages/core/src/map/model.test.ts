@@ -1,7 +1,6 @@
 import { create, fromDate, geo, type MessageInitShape } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
 import {
-  clusterOnScreen,
   decodePolyline,
   fanOffset,
   ghostRuleFor,
@@ -11,6 +10,7 @@ import {
   seeEachOther,
   stayMillis,
 } from "./model";
+import { pinStacks } from "./stacks";
 
 const NOW = Date.UTC(2026, 10, 22, 9, 0, 0);
 const at = (minutesAgo: number) => fromDate(new Date(NOW - minutesAgo * 60_000));
@@ -104,54 +104,54 @@ describe("ghost rules", () => {
   });
 });
 
-describe("clusterOnScreen", () => {
-  it("groups overlapping pins transitively and leaves loners alone", () => {
-    const groups = clusterOnScreen(
-      [
-        { id: "c", x: 60, y: 0 },
-        { id: "a", x: 0, y: 0 },
-        { id: "b", x: 30, y: 0 },
-        { id: "far", x: 500, y: 500 },
-      ],
-      40,
-    );
-    expect(groups).toEqual([["a", "b", "c"]]);
-  });
-});
+describe("pinStacks", () => {
+  // Shibuya station, a café 150 m away, and Yokohama.
+  const pins = [
+    { id: "b", lat: 35.6592, lng: 139.7024 },
+    { id: "a", lat: 35.658, lng: 139.7016 },
+    { id: "c", lat: 35.4658, lng: 139.6223 },
+  ];
 
-describe("clusterOnScreen at scale", () => {
-  it("agrees with comparing every pair, for a few hundred scattered pins", () => {
-    let seed = 42;
-    const random = () => {
-      seed = (seed * 1664525 + 1013904223) % 4294967296;
-      return seed / 4294967296;
-    };
-    const points = Array.from({ length: 400 }, (_, i) => ({
-      id: `p${i}`,
-      x: random() * 1500,
-      y: random() * 900,
-    }));
-    const radius = 46;
-    const parent = points.map((_, i) => i);
-    const find = (i: number): number => {
-      let root = i;
-      while (parent[root] !== root) root = parent[root] as number;
-      return root;
-    };
-    for (let a = 0; a < points.length; a++)
-      for (let b = a + 1; b < points.length; b++) {
-        const pa = points[a] as { x: number; y: number };
-        const pb = points[b] as { x: number; y: number };
-        if ((pa.x - pb.x) ** 2 + (pa.y - pb.y) ** 2 <= radius * radius) parent[find(a)] = find(b);
-      }
-    const expected = new Map<number, string[]>();
-    points.forEach((point, i) => {
-      expected.set(find(i), [...(expected.get(find(i)) ?? []), point.id]);
-    });
-    const normalize = (groups: string[][]) => groups.map((ids) => [...ids].sort().join(",")).sort();
-    expect(normalize(clusterOnScreen(points, radius))).toEqual(
-      normalize([...expected.values()].filter((ids) => ids.length >= 2)),
-    );
+  it("stacks the pins that would cover each other, and only those", () => {
+    const [stack, ...rest] = pinStacks(pins, 11);
+    expect(rest).toEqual([]);
+    expect(stack?.ids).toEqual(["a", "b"]);
+    expect(stack?.lat).toBeCloseTo(35.6586, 3);
+    // Zoomed in until they part.
+    expect(stack?.partsAt).toBeGreaterThan(11);
+    expect(pinStacks(pins, stack?.partsAt ?? 0)).toEqual([]);
+  });
+
+  it("stacks everyone when the whole region fits a thumb", () => {
+    expect(pinStacks(pins, 5).map((stack) => stack.ids)).toEqual([["a", "b", "c"]]);
+  });
+
+  it("keeps friends in the very same place together at any zoom, and says they never part", () => {
+    const same = [
+      { id: "a", lat: 35.658, lng: 139.7016 },
+      { id: "b", lat: 35.658, lng: 139.7016 },
+    ];
+    expect(pinStacks(same, 22)).toEqual([
+      { ids: ["a", "b"], lat: expect.any(Number), lng: expect.any(Number), partsAt: Infinity },
+    ]);
+  });
+
+  it("stacks at 46 points on screen at the map's own zoom, between whole zooms too", () => {
+    // Two pins on the equator `points` apart on screen at `zoom` (512-point tiles).
+    const pair = (points: number, zoom: number) => [
+      { id: "a", lat: 0, lng: 0 },
+      { id: "b", lat: 0, lng: (points * 360) / (512 * 2 ** zoom) },
+    ];
+    for (const zoom of [14, 14.5, 14.9]) {
+      expect(pinStacks(pair(40, zoom), zoom), `40 at ${zoom}`).toHaveLength(1);
+      // Apart enough not to cover each other: both stay on the map.
+      expect(pinStacks(pair(60, zoom), zoom), `60 at ${zoom}`).toEqual([]);
+    }
+  });
+
+  it("is nothing for a lone pin or none", () => {
+    expect(pinStacks([], 12)).toEqual([]);
+    expect(pinStacks(pins.slice(2), 12)).toEqual([]);
   });
 });
 

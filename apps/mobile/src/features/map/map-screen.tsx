@@ -17,7 +17,7 @@ import { IconButton } from "#/components/icon-button";
 import { useMapStyle } from "#/lib/map-style";
 import { sticker, useTheme } from "#/lib/theme";
 import { useNow } from "./clock";
-import { boundsOf, CLOSEST_ZOOM, type Crowd, crowdsAt } from "./crowds";
+import { boundsOf, type Crowd, crowdsAt } from "./crowds";
 import { useFriendsById, useGhostSettings } from "./data";
 import { FriendCard } from "./friend-card";
 import { FriendList } from "./friend-list";
@@ -124,7 +124,7 @@ export function MapScreen() {
   };
   // A stack opens by zooming until its faces part; friends in the very same place are listed instead.
   const openCrowd = (crowd: Crowd) => {
-    if (crowdsAt(crowd.members, CLOSEST_ZOOM).length > 0) setPanel({ kind: "list", crowd });
+    if (crowd.partsAt === Number.POSITIVE_INFINITY) setPanel({ kind: "list", crowd });
     else {
       camera.current?.fitBounds(boundsOf(crowd), {
         padding: { top: 160, right: 80, bottom: 320, left: 80 },

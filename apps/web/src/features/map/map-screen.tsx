@@ -2,12 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { common, geo } from "@tokuly/api";
 import {
-  clusterOnScreen,
   distanceTo,
   fanOffset,
   ghostRuleFor,
   ghostSummary,
   isBlurred,
+  pinStacks,
   pinState,
   seeEachOther,
 } from "@tokuly/core/map";
@@ -76,8 +76,6 @@ const MomentsOnMap = onDemand(() =>
   import("#/features/moments").then((module) => module.MomentsOnMap),
 );
 
-/** Pins closer than this on screen are drawn as one stack. */
-const CLUSTER_PIXELS = 46;
 /** Pins this far outside the screen are still drawn, so they are there when the map pans. */
 const OFFSCREEN_MARGIN = 160;
 /** How often, at most, the pins are laid out again while the map moves. */
@@ -297,7 +295,7 @@ function FriendLayer() {
     const compute = () => {
       timer = undefined;
       const box = map.getContainer();
-      const points: { id: string; x: number; y: number }[] = [];
+      const pins: { id: string; lng: number; lat: number }[] = [];
       const onScreen: string[] = [];
       for (const location of visible) {
         const point = map.project([location.position?.lng ?? 0, location.position?.lat ?? 0]);
@@ -310,10 +308,15 @@ function FriendLayer() {
         if (location.userId === focusedId) onScreen.push(location.userId);
         else if (near) {
           onScreen.push(location.userId);
-          points.push({ id: location.userId, x: point.x, y: point.y });
+          pins.push({
+            id: location.userId,
+            lng: location.position?.lng ?? 0,
+            lat: location.position?.lat ?? 0,
+          });
         }
       }
-      const next = { clusters: clusterOnScreen(points, CLUSTER_PIXELS), onScreen: onScreen.sort() };
+      const clusters = pinStacks(pins, map.getZoom()).map((stack) => stack.ids);
+      const next = { clusters, onScreen: onScreen.sort() };
       setLayout((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
     };
     const schedule = () => {

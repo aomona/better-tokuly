@@ -1,5 +1,5 @@
 import { create, geo } from "@tokuly/api";
-import { boundsOf, CLOSEST_ZOOM, crowdsAt } from "../crowds";
+import { boundsOf, crowdsAt } from "../crowds";
 
 const pin = (userId: string, lat: number, lng: number) =>
   create(geo.FriendLocationSchema, { userId, position: { lat, lng } });
@@ -15,8 +15,10 @@ describe("crowdsAt", () => {
     expect(boundsOf(crowds[0]!)).toEqual([139.7016, 35.658, 139.7024, 35.6592]);
   });
 
-  it("parts them once the map is zoomed in far enough", () => {
-    expect(crowdsAt(pins, CLOSEST_ZOOM)).toEqual([]);
+  it("parts them once the map is zoomed in as far as the stack says", () => {
+    const [crowd] = crowdsAt(pins, 11);
+    expect(crowd?.partsAt).toBeGreaterThan(11);
+    expect(crowdsAt(pins, crowd?.partsAt ?? 0)).toEqual([]);
   });
 
   it("stacks everyone when the whole region fits a thumb", () => {
@@ -29,6 +31,9 @@ describe("crowdsAt", () => {
 
   it("keeps friends in the very same place together at any zoom", () => {
     const same = [pin("a", 35.658, 139.7016), pin("b", 35.658, 139.7016)];
-    expect(crowdsAt(same, CLOSEST_ZOOM).map((crowd) => crowd.key)).toEqual(["a,b"]);
+    const [crowd, ...rest] = crowdsAt(same, 22);
+    expect(rest).toEqual([]);
+    expect(crowd?.key).toBe("a,b");
+    expect(crowd?.partsAt).toBe(Number.POSITIVE_INFINITY);
   });
 });
