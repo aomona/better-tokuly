@@ -37,6 +37,8 @@ sha2.workspace = true
 aws-lc-rs.workspace = true
 unicode-segmentation.workspace = true
 opentelemetry.workspace = true
+scraper.workspace = true
+ego-tree.workspace = true
 
 [dev-dependencies]
 # The notes domain behind the bridge the server gives this one, so the

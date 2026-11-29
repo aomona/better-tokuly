@@ -1,8 +1,11 @@
 //! Another server's HTML (a post's `content`, an actor's `summary`) as
 //! plain text and links. Pure functions, no I/O.
 //!
-//! Nothing of the markup survives: tags are dropped and only their meaning
-//! for reading is kept — paragraphs (`<p>`, `<div>`, headings, list items,
+//! The HTML is parsed as a browser parses it (html5ever, through scraper):
+//! entities, unclosed and misnested tags, comments and raw-text elements
+//! are the specification's, not ours. Of what it builds nothing of the
+//! markup survives: tags are dropped and only their meaning for reading is
+//! kept — paragraphs (`<p>`, `<div>`, headings, list items,
 //! quotes), line breaks (`<br>`) and links (`<a href>` with an `http(s)`
 //! URL; the label is its text). What a browser would never show is dropped
 //! with everything inside it (`<script>`, `<style>`, `<template>`, `<head>`
@@ -14,6 +17,8 @@
 //! like an address of another site becomes the real address, and a link
 //! off its author's server says its host after the label. Its size is
 //! capped with the links' addresses counted.
+use ego_tree::iter::Edge;
+use scraper::{Html, Node};
 use url::Url;
 
 /// One piece of a paragraph.
@@ -37,6 +42,12 @@ pub struct Text {
 /// The longest text kept of a post, in characters, the links' addresses
 /// counted (the rest is cut with `…`).
 pub const MAX_TEXT_CHARS: usize = 5000;
+/// The most of an HTML text that is parsed; the rest is not read. A post's
+/// text is capped at [`MAX_TEXT_CHARS`] anyway, and the parsing algorithm
+/// takes time that grows with the square of the nesting depth (the
+/// specification checks the stack of open elements for each tag; browsers
+/// cap the depth, html5ever does not): the cap keeps every input cheap.
+pub const MAX_HTML_BYTES: usize = 32 * 1024;
 /// The longest link kept as a link (longer ones stay text).
 const MAX_LINK_BYTES: usize = 2048;
 
@@ -97,111 +108,6 @@ const BLOCKS: &[&str] = &[
     "figure",
     "figcaption",
 ];
-
-/// A tag as the tokenizer read it.
-struct Tag {
-    name: String,
-    closing: bool,
-    href: Option<String>,
-}
-
-/// Reads the tag starting after `<` at `rest`; `None` when it is not one
-/// (a stray `<` is text). Returns the tag and what follows it.
-fn read_tag(rest: &str) -> Option<(Tag, &str)> {
-    let (closing, body) = match rest.strip_prefix('/') {
-        Some(body) => (true, body),
-        None => (false, rest),
-    };
-    let name_len = body.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(body.len());
-    if name_len == 0 || !body.as_bytes()[0].is_ascii_alphabetic() {
-        return None;
-    }
-    let name = body[..name_len].to_ascii_lowercase();
-    let mut attrs = &body[name_len..];
-    let mut href = None;
-    // Attributes, quoted values may hold `>`.
-    loop {
-        attrs = attrs.trim_start_matches(|c: char| c.is_whitespace() || c == '/');
-        if attrs.is_empty() {
-            return None;
-        }
-        if let Some(after) = attrs.strip_prefix('>') {
-            return Some((Tag { name, closing, href }, after));
-        }
-        let key_len = attrs.find(|c: char| c.is_whitespace() || matches!(c, '=' | '>' | '/')).unwrap_or(attrs.len());
-        let key = attrs[..key_len].to_ascii_lowercase();
-        attrs = attrs[key_len..].trim_start();
-        let mut value = None;
-        if let Some(after) = attrs.strip_prefix('=') {
-            let after = after.trim_start();
-            let (text, remaining) = match after.chars().next() {
-                Some(quote @ ('"' | '\'')) => {
-                    let inner = &after[1..];
-                    let end = inner.find(quote)?;
-                    (&inner[..end], &inner[end + 1..])
-                }
-                _ => {
-                    let end = after.find(|c: char| c.is_whitespace() || c == '>').unwrap_or(after.len());
-                    (&after[..end], &after[end..])
-                }
-            };
-            value = Some(text);
-            attrs = remaining;
-        }
-        if key == "href" && href.is_none() {
-            href = value.map(decode_entities);
-        }
-        if key_len == 0 && value.is_none() {
-            // Something that is no attribute: skip a character.
-            let mut chars = attrs.chars();
-            chars.next();
-            attrs = chars.as_str();
-        }
-    }
-}
-
-/// Decodes the entities of a text once (`&amp;lt;` is `&lt;`).
-fn decode_entities(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find('&') {
-        out.push_str(&rest[..start]);
-        rest = &rest[start..];
-        let end = rest[1..].find(|c: char| !c.is_ascii_alphanumeric() && c != '#').map(|i| i + 1);
-        let decoded = end.filter(|end| rest[*end..].starts_with(';')).and_then(|end| {
-            let entity = &rest[1..end];
-            let c = match entity {
-                "amp" => Some('&'),
-                "lt" => Some('<'),
-                "gt" => Some('>'),
-                "quot" => Some('"'),
-                "apos" => Some('\''),
-                "nbsp" => Some(' '),
-                _ => {
-                    let number = entity.strip_prefix('#')?;
-                    let code = match number.strip_prefix(['x', 'X']) {
-                        Some(hex) => u32::from_str_radix(hex, 16).ok()?,
-                        None => number.parse().ok()?,
-                    };
-                    char::from_u32(code).filter(|c| *c != '\0')
-                }
-            }?;
-            Some((c, end + 1))
-        });
-        match decoded {
-            Some((c, len)) => {
-                out.push(c);
-                rest = &rest[len..];
-            }
-            None => {
-                out.push('&');
-                rest = &rest[1..];
-            }
-        }
-    }
-    out.push_str(rest);
-    out
-}
 
 /// Characters never kept from another server's text: controls (but the
 /// line break) and the direction overrides and isolates that make text
@@ -444,74 +350,48 @@ fn show_targets(paragraph: Vec<Inline>, author_host: &str) -> Vec<Inline> {
     out
 }
 
+/// The paragraphs of `html` (its first [`MAX_HTML_BYTES`]), read by the HTML parsing algorithm of the
+/// specification (html5ever, through scraper): what a browser would build,
+/// entities decoded, then walked without recursion (a deeply nested input
+/// does not exhaust the stack).
 fn paragraphs(html: &str) -> Vec<Vec<Inline>> {
+    let end = html.floor_char_boundary(MAX_HTML_BYTES);
+    let document = Html::parse_fragment(&html[..end]);
     let mut out = Builder::default();
-    let mut rest = html;
-    // Inside a hidden element: its name, and how deeply it nests in itself.
-    let mut hidden: Option<(String, usize)> = None;
-    while !rest.is_empty() {
-        let Some(start) = rest.find('<') else {
-            if hidden.is_none() {
-                out.push_text(&decode_entities(rest));
-            }
-            break;
-        };
-        if hidden.is_none() {
-            out.push_text(&decode_entities(&rest[..start]));
-        }
-        let after = &rest[start + 1..];
-        // Comments and declarations (`<!-- -->`, `<!DOCTYPE>`, `<?xml?>`) say nothing.
-        if let Some(comment) = after.strip_prefix("!--") {
-            rest = comment.find("-->").map_or("", |end| &comment[end + 3..]);
-            continue;
-        }
-        if after.starts_with(['!', '?']) {
-            rest = after.find('>').map_or("", |end| &after[end + 1..]);
-            continue;
-        }
-        let Some((tag, remaining)) = read_tag(after) else {
-            // A tag that never ends (no `>`, or a quote never closed) runs to
-            // the end of the input, as a browser reads it: nothing after it is
-            // text. Read on from the next `<` instead, every one would be
-            // looked for to the end again: a time that grows with the square
-            // of the input's length.
-            if after.strip_prefix('/').unwrap_or(after).starts_with(|c: char| c.is_ascii_alphabetic()) {
-                break;
-            }
-            if hidden.is_none() {
-                out.push_text("<");
-            }
-            rest = after;
-            continue;
-        };
-        rest = remaining;
-        if let Some((name, depth)) = &mut hidden {
-            if *name == tag.name {
-                if tag.closing {
-                    *depth -= 1;
-                    if *depth == 0 {
-                        hidden = None;
+    // Elements open inside a hidden one (itself included).
+    let mut hidden = 0usize;
+    for edge in document.tree.root().traverse() {
+        match edge {
+            Edge::Open(node) => match node.value() {
+                Node::Element(element) => {
+                    let name = element.name();
+                    if hidden > 0 || HIDDEN.contains(&name) {
+                        hidden += 1;
+                        continue;
                     }
-                } else {
-                    *depth += 1;
+                    match name {
+                        "br" => out.line_break(),
+                        "a" => out.start_link(element.attr("href").map(str::to_owned)),
+                        _ if BLOCKS.contains(&name) => out.end_paragraph(),
+                        _ => {}
+                    }
+                }
+                Node::Text(text) if hidden == 0 => out.push_text(text),
+                _ => {}
+            },
+            Edge::Close(node) => {
+                if let Node::Element(element) = node.value() {
+                    if hidden > 0 {
+                        hidden -= 1;
+                        continue;
+                    }
+                    match element.name() {
+                        "a" => out.end_link(),
+                        name if BLOCKS.contains(&name) => out.end_paragraph(),
+                        _ => {}
+                    }
                 }
             }
-            continue;
-        }
-        let name = tag.name.as_str();
-        if HIDDEN.contains(&name) {
-            if !tag.closing {
-                hidden = Some((tag.name, 1));
-            }
-            continue;
-        }
-        match name {
-            "br" => out.line_break(),
-            "a" if tag.closing => out.end_link(),
-            "a" => out.start_link(tag.href),
-            "img" => {}
-            _ if BLOCKS.contains(&name) => out.end_paragraph(),
-            _ => {}
         }
     }
     out.finish()
@@ -566,8 +446,8 @@ mod tests {
         );
         assert_eq!(read.paragraphs, [vec![text("ok")]]);
         assert!(!read.plain.contains("alert"));
-        // Nested hidden elements end where they end.
-        assert_eq!(read_plain("<noscript><noscript>a</noscript>b</noscript>c"), "c");
+        // Raw text ends where a browser ends it.
+        assert_eq!(read_plain("<noscript><noscript>a</noscript>b</noscript>c"), "bc");
         // A hidden element that never ends hides the rest.
         assert_eq!(read_plain("ok<script>alert(1)"), "ok");
     }
@@ -604,7 +484,9 @@ mod tests {
         // Escaped markup is decoded once into text, never read as tags.
         assert_eq!(read_plain("&lt;script&gt;alert(1)&lt;/script&gt;"), "<script>alert(1)</script>");
         assert_eq!(read_plain("a < b &amp;lt; c"), "a < b &lt; c");
-        assert_eq!(read_plain("x &#0; &#x110000; &bogus; y"), "x &#0; &#x110000; &bogus; y");
+        // Every entity of the specification, and what it does with broken ones.
+        assert_eq!(read_plain("&hellip; &mdash; &copy; &#x1F600;"), "… — © 😀");
+        assert_eq!(read_plain("x &#0; &#x110000; &bogus; y"), "x \u{FFFD} \u{FFFD} &bogus; y");
         // Direction overrides and controls go.
         assert_eq!(read_plain("evil\u{202E}txt.exe\u{0007}"), "eviltxt.exe");
         // Attribute values may hold `>`.
@@ -615,19 +497,46 @@ mod tests {
     fn a_tag_that_never_ends_ends_the_text() {
         assert_eq!(read_plain("ok <b"), "ok");
         assert_eq!(read_plain(r#"ok <a href="https://x.example/>more <b>bold</b>"#), "ok");
-        // Not a tag: still text.
-        assert_eq!(read_plain("1 < 2 and 3 </ 4"), "1 < 2 and 3 </ 4");
+        // Not a tag: still text (`</ …>` is a comment, as in a browser).
+        assert_eq!(read_plain("1 < 2 and 3 <= 4"), "1 < 2 and 3 <= 4");
+        assert_eq!(read_plain("a </ b> c"), "a c");
     }
 
     #[test]
     fn hostile_markup_takes_linear_time() {
         // Each of these made every `<` look to the end of the input again.
-        for unit in ["<a", "<a x='>'", "<a x=\"", "</b"] {
+        // The parser's own worst cases too: deep nesting, misnested
+        // formatting elements, tables, unclosed comments and raw text.
+        for unit in [
+            "<a",
+            "<a x='>'",
+            "<a x=\"",
+            "</b",
+            "<div>",
+            "<b>",
+            "<a><p>",
+            "<b><i></b></i>",
+            "<table><tr><td>",
+            "<!--",
+            "<script>",
+            "<p>x",
+            "&amp",
+            "<select><option>",
+        ] {
             let html = unit.repeat(256 * 1024 / unit.len());
             let start = std::time::Instant::now();
             let _ = read(&html);
             assert!(start.elapsed() < std::time::Duration::from_secs(2), "{unit}: {:?}", start.elapsed());
         }
+    }
+
+    #[test]
+    fn only_the_first_part_of_a_huge_input_is_read() {
+        let html = format!("<p>{}</p><p>never read</p>", "a".repeat(MAX_HTML_BYTES));
+        assert!(!read_plain(&html).contains("never"));
+        // Cut inside a character: still a valid text.
+        let html = "あ".repeat(MAX_HTML_BYTES);
+        assert!(read_plain(&html).starts_with("あ"));
     }
 
     #[test]

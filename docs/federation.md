@@ -64,8 +64,9 @@ them, and only:
   ID, so another account cannot take an ID first;
 - while someone here has a follow of that account its server accepted;
   once nobody follows it, its posts go;
-- as text: the HTML is read into paragraphs, line breaks and `http(s)`
-  links (`tokuly_federation::html`); scripts, styles, every other element
+- as text: the HTML (its first 32 KiB) is parsed as a browser parses it
+  (html5ever, through scraper) and read into paragraphs, line breaks and
+  `http(s)` links (`tokuly_federation::html`); scripts, styles, every other element
   and every attribute but a link's `href` are dropped, entities decoded
   once, the text capped at 5000 characters with the links' addresses
   counted. Links say where they go: a label that reads like another site's
