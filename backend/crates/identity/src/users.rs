@@ -458,25 +458,31 @@ pub fn claimable_handle(input: &str) -> Result<String, &'static str> {
     Ok(handle)
 }
 
-/// A handle as it reads at a glance: separators dropped, digits and letters
-/// that pass for one another made the same (`0`/`o`, `1`/`i`/`l`, `rn`/`m`...).
+/// A handle as it reads at a glance, for comparing with reserved words:
+/// separators dropped, digits that stand in for letters made those letters
+/// (`3`/`e`, `4`/`a`… — leetspeak, which Unicode's confusables do not cover)
+/// and the two that UTS #39 leaves out for lower case (`i`/`l`: an `I` typed
+/// for `l` is an `i` once the handle is lower case; `vv`/`w`),
+/// then the Unicode confusable skeleton (UTS #39: `0`/`o`, `1`/`l`/`I`,
+/// `rn`/`m`, `vv`/`w`…), lowercased: handles are lower case, the skeleton's
+/// prototypes often are not.
 fn fold_lookalikes(handle: &str) -> String {
-    let folded: String = handle
+    let letters = handle
         .chars()
         .filter(|c| !matches!(c, '_' | '-'))
         .map(|c| match c {
-            '0' => 'o',
-            '1' | 'i' => 'l',
             '3' => 'e',
             '4' => 'a',
             '5' => 's',
             '7' => 't',
             '8' => 'b',
             '9' => 'g',
+            'i' => 'l',
             c => c,
         })
-        .collect();
-    folded.replace("rn", "m").replace("vv", "w")
+        .collect::<String>()
+        .replace("vv", "w");
+    unicode_security::skeleton(&letters).collect::<String>().to_lowercase()
 }
 
 pub fn validate_handle(input: &str) -> AppResult<String> {
@@ -609,6 +615,10 @@ mod tests {
             "m0derator",
             "5taff",
             "0fficial",
+            // Unicode's confusables (UTS #39).
+            "adrnin",
+            "rnoderator",
+            "tokuiy",
         ] {
             assert_eq!(claimable_handle(lookalike), Err("RESERVED"), "{lookalike}");
             assert_eq!(validate_handle(lookalike).unwrap_err().reason, "HANDLE_RESERVED", "{lookalike}");

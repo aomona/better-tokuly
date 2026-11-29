@@ -18,6 +18,7 @@
 //! off its author's server says its host after the label. Its size is
 //! capped with the links' addresses counted.
 use ego_tree::iter::Edge;
+use icu_properties::{CodePointSetData, props::BidiControl};
 use scraper::{Html, Node};
 use url::Url;
 
@@ -110,10 +111,10 @@ const BLOCKS: &[&str] = &[
 ];
 
 /// Characters never kept from another server's text: controls (but the
-/// line break) and the direction overrides and isolates that make text
-/// read as something else.
+/// line break) and the bidirectional controls (Unicode's Bidi_Control: marks,
+/// embeddings, overrides and isolates) that make text read as something else.
 fn is_unwanted(c: char) -> bool {
-    (c.is_control() && c != '\n') || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+    (c.is_control() && c != '\n') || CodePointSetData::new::<BidiControl>().contains(c)
 }
 
 /// An `http(s)` URL with a host, as a link may point to.
@@ -500,6 +501,8 @@ mod tests {
         assert_eq!(read_plain("x &#0; &#x110000; &bogus; y"), "x \u{FFFD} \u{FFFD} &bogus; y");
         // Direction overrides and controls go.
         assert_eq!(read_plain("evil\u{202E}txt.exe\u{0007}"), "eviltxt.exe");
+        // Every Bidi_Control, the marks and the Arabic letter mark too.
+        assert_eq!(read_plain("a\u{200E}b\u{200F}c\u{061C}d\u{2067}e\u{2069}"), "abcde");
         // Attribute values may hold `>`.
         assert_eq!(read_plain(r#"<span title="a>b">c</span>"#), "c");
     }

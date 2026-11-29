@@ -16,6 +16,10 @@
 use std::{net::IpAddr, time::Duration};
 
 use axum::http::Method;
+use icu_properties::{
+    CodePointSetData,
+    props::{DefaultIgnorableCodePoint, VariationSelector},
+};
 use serde_json::Value;
 use tokuly_core::{egress, prelude::*, proxies};
 use unicode_properties::{GeneralCategory, UnicodeEmoji, UnicodeGeneralCategory};
@@ -160,13 +164,16 @@ pub fn clean_username(value: &Value) -> Option<String> {
 /// zero-width spaces, tags; the joiner emoji are made of stays), private
 /// use and unassigned code points. Never kept from another server.
 fn is_invisible(c: char) -> bool {
-    matches!(c.general_category(), GeneralCategory::Format | GeneralCategory::PrivateUse | GeneralCategory::Unassigned)
-        && c != '\u{200D}'
-        // Shown as nothing though their category says otherwise
-        // (Default_Ignorable_Code_Point, which no category gives): the Hangul
-        // fillers are letters, the combining grapheme joiner and the Khmer
-        // inherent vowels are marks.
-        || matches!(c, '\u{115F}' | '\u{1160}' | '\u{3164}' | '\u{FFA0}' | '\u{034F}' | '\u{17B4}' | '\u{17B5}')
+    // The joiner and the variation selectors are part of emoji.
+    let emoji_glue = c == '\u{200D}' || CodePointSetData::new::<VariationSelector>().contains(c);
+    let hidden = matches!(
+        c.general_category(),
+        GeneralCategory::Format | GeneralCategory::PrivateUse | GeneralCategory::Unassigned
+    )
+        // Shown as nothing whatever their category (the Hangul fillers are
+        // letters, the combining grapheme joiner a mark).
+        || CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(c);
+    hidden && !emoji_glue
 }
 
 /// Marks that sit on the character before them (General_Category Mn and Me,
@@ -544,6 +551,10 @@ mod tests {
     fn display_names_lose_what_hides_or_misleads() {
         assert_eq!(clean_display_name(&json!("みか🌙")), "みか🌙");
         assert_eq!(clean_display_name(&json!("evil\u{202E}gnp.exe")), "evilgnp.exe");
+        // The right-to-left and Arabic letter marks, and the Hangul filler, go;
+        // emoji keep their joiner and variation selector.
+        assert_eq!(clean_display_name(&json!("ali\u{200F}ce\u{061C}\u{3164}")), "alice");
+        assert_eq!(clean_display_name(&json!("❤\u{FE0F}👩\u{200D}💻")), "❤\u{FE0F}👩\u{200D}💻");
         assert_eq!(clean_display_name(&json!("a\u{200B}b\u{FEFF}c\u{3164}")), "abc");
         assert_eq!(clean_display_name(&json!("  two \n\t  words \u{2028} ")), "two words");
         assert_eq!(clean_display_name(&json!("z\u{0301}\u{0301}\u{0301}\u{0301}")), "z\u{0301}\u{0301}");

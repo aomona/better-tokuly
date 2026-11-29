@@ -140,6 +140,10 @@ scraper = { version = "0.29", default-features = false }
 ego-tree = "0.11"
 # Unicode character properties (General_Category, Emoji).
 unicode-properties = "0.1"
+# Unicode properties by name (Bidi_Control, Default_Ignorable_Code_Point); already in the tree through url.
+icu_properties = "2.4"
+# UTS #39 confusable skeletons (lookalike handles).
+unicode-security = "0.1.3"
 pem = "4"
 # HTTP Signatures (draft-cavage-12, RFC 9421) for federation; MIT OR Apache-2.0, on aws-lc-rs.
 actpub-httpsig = "0.2"
