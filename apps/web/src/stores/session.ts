@@ -1,7 +1,6 @@
 import type { identity, SessionState } from "@tokuly/api";
 import { create } from "zustand";
 import { api } from "#/lib/api";
-import { loadNow } from "#/lib/load-module";
 import { forgetSignedOutAccount } from "#/seams/sign-out";
 
 interface SessionStore {
@@ -20,22 +19,6 @@ export const useSessionStore = create<SessionStore>(() => ({ state: { status: "u
  * signed-out visit would cost a failing refresh request.
  */
 const SESSION_HINT_KEY = "tokuly.signedIn";
-
-/**
- * Set (readable, nothing secret in it) by the app's hand-off
- * (`/api/auth/handoff`) beside the refresh cookie: a fresh in-app web view
- * has no hint of its own, yet a session is waiting for it.
- */
-const HANDOFF_HINT_COOKIE = "tokuly_session_hint";
-
-/** Takes the hand-off's hint, if it is there (once: it is removed). */
-async function takeHandoffHint(): Promise<boolean> {
-  const { readCookie, writeCookie } = await loadNow(() => import("#/lib/cookies"));
-  const present = readCookie(HANDOFF_HINT_COOKIE) !== undefined;
-  if (present)
-    writeCookie({ name: HANDOFF_HINT_COOKIE, value: "", path: "/", maxAge: 0, sameSite: "lax" });
-  return present;
-}
 
 let started = false;
 
@@ -100,7 +83,13 @@ function listenForAccountChanges(): void {
   }
 }
 
-export function startSession(): void {
+/**
+ * Wires the store up and settles the session. `handedOff`: the server render
+ * found the app's hand-off hint (`/api/auth/handoff` sets it beside the
+ * refresh cookie, see `request-start.ts`), so a fresh in-app web view with
+ * no hint of its own still restores the session waiting for it.
+ */
+export function startSession({ handedOff = false }: { handedOff?: boolean } = {}): void {
   if (started || typeof window === "undefined") return;
   started = true;
   const session = api().session;
@@ -119,18 +108,8 @@ export function startSession(): void {
         console.error("sign-out: the cleanup could not run", error),
       );
   });
-  // A session this browser had: restored at once. Otherwise the hand-off may have left one (its
-  // hint is a cookie, read once the small cookie module is in).
-  if (window.localStorage.getItem(SESSION_HINT_KEY)) {
-    void session.restore();
-    void takeHandoffHint().catch(() => false);
-  } else
-    void takeHandoffHint()
-      .catch(() => false)
-      .then((handedOff) => {
-        if (handedOff) void session.restore();
-        else session.assumeSignedOut();
-      });
+  if (handedOff || window.localStorage.getItem(SESSION_HINT_KEY)) void session.restore();
+  else session.assumeSignedOut();
 }
 
 /** The signed-in account, or `null` while unknown / signed out. */

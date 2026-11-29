@@ -51,6 +51,8 @@ test("an app's hand-off opens the web signed in, once", async ({ page, request }
   expect(page.url()).not.toContain("code=");
   const readable = await page.evaluate(() => document.cookie);
   expect(readable).not.toContain("tokuly_rt");
+  // The hint was taken by the server render that read it.
+  expect(readable).not.toContain("tokuly_session_hint");
 
   // Used: even with the verifier, another load lands on the sign-in page.
   const other = await page.context().browser()?.newContext();
@@ -96,4 +98,15 @@ test("a hand-off only leads to the web app's own screens", async ({ request }) =
       path,
     ).rejects.toMatchObject({ reason: "INVALID_PATH" });
   }
+});
+
+test("a first, signed-out visit settles at once, without loading code to read cookies", async ({
+  page,
+}) => {
+  const loaded: string[] = [];
+  page.on("request", (request) => loaded.push(new URL(request.url()).pathname));
+  await page.goto("/ask/inbox");
+  // Signed out: the app goes on to sign-in, no session waiting on a module.
+  await expect(page).toHaveURL(/\/login/);
+  expect(loaded.filter((path) => /\/assets\/cookies-[\w-]+\.js$/.test(path))).toEqual([]);
 });

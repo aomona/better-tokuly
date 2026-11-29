@@ -12,18 +12,18 @@ import { Toaster } from "sonner";
 import { PWA_LINKS, PWA_META } from "#/features/pwa/head";
 import { BOOT_SCRIPT } from "#/lib/appearance";
 import { watchForRedeploy } from "#/lib/deploy";
-import i18n, { createI18n, type Language, loadAllStrings, normalizeLanguage } from "#/lib/i18n";
-import { getRequestLanguage } from "#/lib/request-language";
+import i18n, { createI18n, loadAllStrings, normalizeLanguage } from "#/lib/i18n";
+import { getRequestStart, type RequestStart } from "#/lib/request-start";
 import { startSession } from "#/stores/session";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  // Decided once per page load on the server and handed to the client, so
-  // both render the same language.
+  // Decided once per page load on the server and handed to the client, so both render the
+  // same language, and the session settles without the client reading a cookie.
   loader: async () => {
     // The server holds every string before it renders; the browser loads what it shows.
     if (import.meta.env.SSR) await loadAllStrings();
-    return { language: await getRequestLanguage() };
+    return await getRequestStart();
   },
   staleTime: Number.POSITIVE_INFINITY,
   head: () => ({
@@ -70,7 +70,7 @@ function NotFound() {
 function RootDocument({ children }: { children: ReactNode }) {
   // While this module is hot-reloaded in development the loader data can be
   // missing for a moment; the document already says which language it is in.
-  const loaded = Route.useLoaderData() as { language: Language } | undefined;
+  const loaded = Route.useLoaderData() as RequestStart | undefined;
   const language =
     loaded?.language ??
     normalizeLanguage(typeof document === "undefined" ? undefined : document.documentElement.lang);
@@ -111,10 +111,11 @@ function useIsPhone(): boolean {
 
 function RootComponent() {
   const phone = useIsPhone();
+  const handedOff = (Route.useLoaderData() as RequestStart | undefined)?.handedOff ?? false;
   useEffect(() => {
-    startSession();
+    startSession({ handedOff });
     return watchForRedeploy();
-  }, []);
+  }, [handedOff]);
   return (
     <>
       <Outlet />
