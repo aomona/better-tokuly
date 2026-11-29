@@ -1,0 +1,6 @@
+# Off-machine copies of release secrets. Either recipient decrypts: the owner's GPG key or the
+# owner's SSH key (the one on GitHub). Edit with `sops secrets/<file>`.
+creation_rules:
+  - path_regex: ^secrets/
+    pgp: EAB5AF5AA7ED7A16C4027B5283A8A5E74872A8AA
+    age: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDXMtBS0fs78SjDqXepsyudJVStPJuBhQhyAeVl6KWIV"
