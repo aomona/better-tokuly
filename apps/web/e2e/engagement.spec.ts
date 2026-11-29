@@ -216,6 +216,55 @@ test("a reaction pushed while my own was on its way is not undone by its answer"
   await expect(fire).toContainText("1");
 });
 
+test("a save pushed while my own was on its way is not undone by its answer", async ({
+  page,
+  me,
+  request,
+}) => {
+  // My own note: its numbers, saves among them, are in its menu.
+  const text = `e2e こたえを待つ保存 ${tag()}`;
+  const friend = await createAccount(request, "friend");
+  await befriend(request, me, friend);
+  const rules = await rpc<{ version: number }>(request, `${NOTES}/GetNoteRules`, {}, me);
+  await rpc(request, `${NOTES}/AgreeToNoteRules`, { version: rules.version }, me);
+  const { note: created } = await rpc<{ note: { id: string } }>(
+    request,
+    `${NOTES}/CreateNote`,
+    { text },
+    me,
+  );
+  await page.goto(`/notes/${created.id}`);
+  const note = card(page, text);
+  await expect(note).toBeVisible();
+  // The card follows the note's topic a moment after it shows: react until the push arrives.
+  const party = note.getByRole("button", { name: /^🎊/ });
+  await expect(async () => {
+    await rpc(request, `${REACTIONS}/RemoveReaction`, { subject: subject(created.id) }, friend);
+    await rpc(
+      request,
+      `${REACTIONS}/SetReaction`,
+      { subject: subject(created.id), reaction: { kind: "REACTION_KIND_EMOJI", emoji: "🎊" } },
+      friend,
+    );
+    await expect(party).toContainText("1", { timeout: 4_000 });
+  }).toPass({ timeout: 30_000 });
+
+  // I save it; the answer is held back, made before the friend saves it too.
+  const mine = await holdAnswers(page, `${BOOKMARKS}/AddBookmark`);
+  await note.getByRole("button", { name: "保存する" }).click();
+  await expect.poll(mine.answered, { timeout: 20_000 }).toBe(true);
+  await rpc(request, `${BOOKMARKS}/AddBookmark`, { subject: subject(created.id) }, friend);
+  await note.getByRole("button", { name: "メニュー" }).click();
+  await page.getByRole("menuitem", { name: "ノートの数字" }).click();
+  const saves = page.getByRole("dialog").getByText("保存", { exact: true }).locator("xpath=..");
+  await expect(saves).toContainText("2");
+
+  await mine.release();
+  await expect(page.getByText("保存したよ!")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(saves).toContainText("2");
+});
+
 test("a note is saved, found under bookmarks, filed into a collection and unsaved", async ({
   page,
   me,

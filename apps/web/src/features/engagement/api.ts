@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { common, engagement } from "@tokuly/api";
 import {
+  answerBookmark,
   answerReaction,
   type Engagement,
   engagementKeys,
@@ -350,16 +351,10 @@ export function useBookmark(subject: Subject): {
       );
     }
     try {
-      const result = await call();
-      patch(queryClient, subject, (current) => ({
-        ...current,
-        bookmarked: result.bookmarked,
-        bookmarkCount: Number(result.bookmarkCount),
-      }));
+      const result = await answerBookmark(queryClient, subject, before, call());
       void refreshBookmarks(queryClient);
       return result.bookmarked;
     } catch (error) {
-      queryClient.setQueryData(key, before);
       void queryClient.invalidateQueries({ queryKey: key, exact: true });
       toast.error(errorMessage(error, { namespace: "engagement" }));
       return undefined;

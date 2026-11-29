@@ -4,7 +4,7 @@
  * the server answers, realtime counters on top, and the query keys. Loading,
  * the controls and their toasts stay in each app.
  */
-export { answerReaction } from "./cache";
+export { answerBookmark, answerReaction } from "./cache";
 export { engagementKeys } from "./keys";
 export {
   compactCount,
