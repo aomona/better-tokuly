@@ -953,7 +953,7 @@ export default {
   CANNOT_SUBSCRIBE_TO_OWN_CHANNEL: "You cannot subscribe to your own channel",
   CHANNEL_DESCRIPTION_TOO_LONG: "The description can be up to 1000 characters",
   CHANNEL_LIMIT_REACHED: "You cannot create more channels",
-  CHANNEL_LINKS_INVALID: "Up to five links, each an http(s) URL",
+  CHANNEL_LINKS_INVALID: "Up to five links, each with a name and an http(s) URL",
   CHAPTERS_INVALID: "Chapters start at 0:00 and are at least 5 seconds apart",
   GUESTS_CANNOT_HOST: "Guests cannot be host or co-host",
   GUEST_NAME_INVALID: "The name must be 1–24 characters",

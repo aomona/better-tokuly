@@ -952,7 +952,7 @@ export default {
   CANNOT_SUBSCRIBE_TO_OWN_CHANNEL: "自分のチャンネルは登録できないよ",
   CHANNEL_DESCRIPTION_TOO_LONG: "紹介文は1000文字までだよ",
   CHANNEL_LIMIT_REACHED: "チャンネルはこれ以上作れません",
-  CHANNEL_LINKS_INVALID: "リンクは5つまで、http(s) のURLで入力してね",
+  CHANNEL_LINKS_INVALID: "リンクは5つまで、なまえと http(s) のURLを入れてね",
   CHAPTERS_INVALID: "チャプターは 0:00 からはじめて、5秒以上あけてね",
   GUESTS_CANNOT_HOST: "ゲストはホストやサブホストになれません",
   GUEST_NAME_INVALID: "なまえは1〜24文字で入力してね",
