@@ -48,6 +48,7 @@ import { StampImage, StampPicker } from "#/features/stamps";
 import { api, profileClient } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
+import { isInputMethodKey } from "#/lib/input-method";
 import { useTranslation } from "#/lib/use-translation";
 import { useLocations } from "#/stores/locations";
 import { postNote } from "./actions";
@@ -327,7 +328,7 @@ export function Composer({ context, user }: { context: ComposeContext; user: com
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Keys pressed while a Japanese conversion is under way belong to the input method.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (isInputMethodKey(event)) return;
     if (suggesting) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
@@ -818,7 +819,7 @@ function PlaceForm({ onSave, onCancel }: { onSave(place: PlaceDraft): void; onCa
           aria-label={t("compose.placePlaceholder")}
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && !isInputMethodKey(event)) {
               event.preventDefault();
               save();
             }

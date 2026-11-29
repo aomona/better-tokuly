@@ -1029,6 +1029,15 @@ test.describe("audit log", () => {
     await picker.press("Space");
     await expect(accounts.getByRole("option", { name: new RegExp(target.handle) })).toBeVisible();
     await picker.press("Backspace");
+    // The Enter that confirms a Japanese conversion, as Safari sends it after the conversion has
+    // ended (not composing any more, keyCode 229): it picks nobody.
+    await picker.evaluate((input) => {
+      const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      Object.defineProperty(enter, "keyCode", { value: 229 });
+      input.dispatchEvent(enter);
+    });
+    await expect(accounts.getByRole("option", { name: new RegExp(target.handle) })).toBeVisible();
+    await expect(page).not.toHaveURL(/targetUser=/);
     await picker.press("Enter");
     await expect(page).toHaveURL(new RegExp(`targetUser=${target.userId}`));
   });

@@ -31,6 +31,7 @@ import { Menu, type MenuAction } from "#/components/ui/menu";
 import { EmojiPicker, EmojiSuggestBar } from "#/features/emoji";
 import { StampPicker } from "#/features/stamps";
 import { cn } from "#/lib/cn";
+import { isInputMethodKey } from "#/lib/input-method";
 import { realtime } from "#/lib/realtime";
 import { useTranslation } from "#/lib/use-translation";
 import { AssistButton, SuggestedReplies } from "./assist";
@@ -282,7 +283,7 @@ export function Composer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter while the keyboard is composing Japanese confirms the conversion; it is not "send".
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (isInputMethodKey(event)) return;
     if (choices.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();

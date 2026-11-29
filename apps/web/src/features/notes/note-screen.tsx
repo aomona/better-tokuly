@@ -13,6 +13,7 @@ import { Tabs } from "#/components/ui/tabs";
 import { compactCount } from "#/features/engagement";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
+import { isInputMethodKey } from "#/lib/input-method";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { postNote } from "./actions";
@@ -241,7 +242,7 @@ function ReplyBox({ note }: { note: notes.Note }) {
   const openFull = () => openCompose({ replyTo: note, text });
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (isInputMethodKey(event)) return;
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && canSend) {
       event.preventDefault();
       send.mutate();

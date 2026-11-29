@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { onDemand } from "#/components/on-demand";
+import { isInputMethodKey } from "#/lib/input-method";
 import { SEARCH_BOX_ATTRIBUTE, toggleQuickSearch, usePalette } from "./palette";
 
 const QuickSearch = onDemand(
@@ -43,7 +44,7 @@ function typing(target: EventTarget | null): boolean {
  * with their own code (`#/lib/hotkeys`).
  */
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing || event.repeat) return;
+  if (event.defaultPrevented || isInputMethodKey(event) || event.repeat) return;
   const modifier = event.ctrlKey || event.metaKey || event.altKey;
   if (paletteLoading() && event.key.length === 1 && !modifier) {
     event.preventDefault();

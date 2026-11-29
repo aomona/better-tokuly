@@ -7,6 +7,7 @@ import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/ui/avatar";
 import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
+import { isInputMethodKey } from "#/lib/input-method";
 import { useTranslation } from "#/lib/use-translation";
 import { userAdminClient } from "../api";
 
@@ -112,7 +113,7 @@ export function UserPicker({
                 setOpen(false);
                 return;
               }
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              if (event.key !== "Enter" || isInputMethodKey(event)) return;
               event.preventBaseUIHandler();
               event.preventDefault();
               if (open && highlighted.current) pick(highlighted.current);

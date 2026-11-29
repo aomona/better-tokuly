@@ -12,6 +12,7 @@ import { StampImage, StampPicker } from "#/features/stamps";
 import { profileClient } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
+import { isInputMethodKey } from "#/lib/input-method";
 import { uploadAndProcess } from "#/lib/upload";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
@@ -188,6 +189,7 @@ export function Composer({ replyTo, autoFocus, onCancel, onPosted }: ComposerPro
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isInputMethodKey(event)) return;
     if (suggested.length > 0) {
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();

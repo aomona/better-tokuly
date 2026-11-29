@@ -7,6 +7,7 @@ import { TextArea, TextField } from "#/components/ui/field";
 import { SelectField } from "#/components/ui/select";
 import { SwitchRow } from "#/components/ui/switch";
 import { cn } from "#/lib/cn";
+import { isInputMethodKey } from "#/lib/input-method";
 import { useTranslation } from "#/lib/use-translation";
 import { videoClient, videoKeys } from "../api";
 import { CircleField, LockedNote } from "../audience";
@@ -244,7 +245,7 @@ function TagsField({ tags, onChange }: { tags: string[]; onChange(tags: string[]
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // While an input method is composing (Japanese), Enter confirms the conversion, not the tag.
-    if (event.nativeEvent.isComposing) return;
+    if (isInputMethodKey(event)) return;
     if (event.key === "Enter" || event.key === ",") {
       event.preventDefault();
       add(text);

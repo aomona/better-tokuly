@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { cn } from "#/lib/cn";
+import { isInputMethodKey } from "#/lib/input-method";
 
 export interface FilterOption<T extends string> {
   value: T;
@@ -133,7 +134,7 @@ export function FilterTextInput({
         value={text}
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}
-        onKeyDown={(event) => event.key === "Enter" && commit()}
+        onKeyDown={(event) => event.key === "Enter" && !isInputMethodKey(event) && commit()}
         placeholder={placeholder}
         className={cn(control, "px-3 font-normal placeholder:text-ink-faint")}
         autoCapitalize="none"
@@ -177,7 +178,7 @@ export function SearchBox({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onCommit}
-        onKeyDown={(event) => event.key === "Enter" && onCommit?.()}
+        onKeyDown={(event) => event.key === "Enter" && !isInputMethodKey(event) && onCommit?.()}
         placeholder={placeholder}
         className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-ink-faint [&::-webkit-search-cancel-button]:hidden"
         autoCapitalize="none"

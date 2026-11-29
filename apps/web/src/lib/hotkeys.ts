@@ -1,4 +1,5 @@
 import type { Options } from "react-hotkeys-hook";
+import { isInputMethodKey } from "#/lib/input-method";
 
 // The app's shortcuts come from here, so react-hotkeys-hook and these options are one chunk.
 export { type Options as HotkeyOptions, useHotkeys } from "react-hotkeys-hook";
@@ -32,5 +33,5 @@ export const SCREEN_KEYS = {
   ignoreModifiers: true,
   preventDefault: true,
   ignoreEventWhen: (event) =>
-    event.defaultPrevented || event.isComposing || withModifier(event) || overlayOpen(),
+    event.defaultPrevented || isInputMethodKey(event) || withModifier(event) || overlayOpen(),
 } satisfies Options;

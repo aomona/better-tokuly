@@ -22,6 +22,7 @@ import {
 } from "react";
 import { useStandsOnBottom } from "#/lib/bottom-sheets";
 import { cn } from "#/lib/cn";
+import { isInputMethodKey } from "#/lib/input-method";
 import { useTranslation } from "#/lib/use-translation";
 import { useDeck, useRecentEmoji } from "./api";
 import { useCatalog } from "./catalog";
@@ -329,7 +330,7 @@ function PickerPanel({
     if (event.key === "ArrowDown") {
       event.preventDefault();
       cells()[0]?.focus();
-    } else if (event.key === "Enter" && !event.nativeEvent.isComposing && results[0]) {
+    } else if (event.key === "Enter" && !isInputMethodKey(event) && results[0]) {
       event.preventDefault();
       onPick(results[0]);
     }

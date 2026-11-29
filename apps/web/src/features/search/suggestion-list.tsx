@@ -13,6 +13,7 @@ import {
 } from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { cn } from "#/lib/cn";
+import { isInputMethodKey } from "#/lib/input-method";
 import { useTranslation } from "#/lib/use-translation";
 import { COMMAND_NAMESPACES, type PaletteCommand } from "#/seams/commands";
 import { HUB_NAMESPACES } from "#/seams/hub";
@@ -125,7 +126,7 @@ export function SuggestionInput({
           onOpenChange(false);
           return;
         }
-        if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+        if (event.key !== "Enter" || isInputMethodKey(event)) return;
         // Our Enter, not the combobox's (which would put the line's text into the field).
         event.preventBaseUIHandler();
         event.preventDefault();

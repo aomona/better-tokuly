@@ -12,6 +12,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { SwitchRow } from "#/components/ui/switch";
 import { cn } from "#/lib/cn";
 import { errorMessage, reasonText } from "#/lib/errors";
+import { isInputMethodKey } from "#/lib/input-method";
 import { uploadAndProcess } from "#/lib/upload";
 import { useTranslation } from "#/lib/use-translation";
 import { submissionClient } from "./api";
@@ -157,7 +158,7 @@ export function EmojiForm({
     setAliasText("");
   };
   const onAliasKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isInputMethodKey(event)) return;
     if (event.key === "Enter" || event.key === "," || event.key === " ") {
       if (event.key === "Enter" || aliasText.trim()) event.preventDefault();
       addAliases(aliasText);
