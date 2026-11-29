@@ -5,7 +5,7 @@ import { CHOSEN_SERVER_KEY, SERVER_URL } from "#/lib/config";
 import { prepareRealtime, resetRealtime } from "#/lib/realtime";
 import { DEVICE_ID_KEY } from "#/platform/device";
 import { forgetPreviousInstall } from "#/platform/install";
-import { writeSecure } from "#/platform/secure-storage";
+import { readSecure, writeSecure } from "#/platform/secure-storage";
 import { FEATURE_SECURE_KEYS, runBeforeEnd, runBeforeLeave, runForget } from "#/seams/lifecycle";
 import { currentAccount } from "./account";
 import { withParkedTokens } from "./parked";
@@ -262,9 +262,12 @@ export function settleDeparted(): Promise<void> {
  * own accounts. Nothing changes when the account cannot be parked. When the
  * move fails after that (the phone refuses to write which server is chosen),
  * the app stays on this server signed out, with the account among those to
- * continue as: never signed in with no token behind it.
+ * continue as: never signed in with no token behind it. The server it had
+ * chosen stays the chosen one, so what the next start opens is what is on
+ * screen now (a refused restart would otherwise leave the other one saved).
  */
 export async function switchServer(origin: string): Promise<void> {
+  const previous = await readSecure(CHOSEN_SERVER_KEY);
   const parked = await withParkedTokens(async () => {
     const current = activeSessionId();
     if (!current) return false;
@@ -277,6 +280,11 @@ export async function switchServer(origin: string): Promise<void> {
     await writeSecure(CHOSEN_SERVER_KEY, origin);
     await reloadAppAsync("The server changed");
   } catch (error) {
+    try {
+      await writeSecure(CHOSEN_SERVER_KEY, previous);
+    } catch {
+      // Refused again: the next start opens the other server, signed out there as here.
+    }
     if (parked) await startOver(null);
     throw error;
   }

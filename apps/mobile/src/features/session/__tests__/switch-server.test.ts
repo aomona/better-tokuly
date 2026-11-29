@@ -143,6 +143,30 @@ describe("a switch the phone's storage cuts short", () => {
     await expectSignedOutHere();
   });
 
+  it("keeps the server it was on saved when the restart is refused", async () => {
+    await signedIn();
+    await writeSecure(CHOSEN_SERVER_KEY, "https://a.example");
+    jest.mocked(reloadAppAsync).mockRejectedValueOnce(new Error("reload refused"));
+
+    await expect(switchServer(ELSEWHERE)).rejects.toThrow("reload refused");
+
+    // What is on screen (this server, signed out) is what the next start opens.
+    expect(await readSecure(CHOSEN_SERVER_KEY)).toBe("https://a.example");
+    expect(useSessionStore.getState().state.status).toBe("signedOut");
+    expect(await activeTokenStore.get()).toBeNull();
+    expect(await parkedTokens()).toEqual({ "s-main": "rt-main" });
+  });
+
+  it("keeps no server saved when none was, and the restart is refused", async () => {
+    await signedIn();
+    jest.mocked(reloadAppAsync).mockRejectedValueOnce(new Error("reload refused"));
+
+    await expect(switchServer(ELSEWHERE)).rejects.toThrow("reload refused");
+
+    expect(await readSecure(CHOSEN_SERVER_KEY)).toBeNull();
+    expect(useSessionStore.getState().state.status).toBe("signedOut");
+  });
+
   it("changes nothing when nobody was signed in", async () => {
     useSessionStore.setState({ state: { status: "signedOut" }, generation: 0 });
     failWriteOf(CHOSEN_SERVER_KEY);
