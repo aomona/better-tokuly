@@ -21,7 +21,7 @@ import {
   useId,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 
@@ -192,10 +192,12 @@ function SortableItem({
     const step = STEPS[event.key];
     if (!step || disabled) return;
     event.preventDefault();
-    onStep(step);
-    // Keep the grip focused in its new place, so the keys can be pressed again.
-    const focused = event.currentTarget;
-    requestAnimationFrame(() => focused.focus());
+    // The item moves in the page now, and its grip keeps the focus there, so the keys can be
+    // pressed again: moving a focused element in the page drops its focus. Done at once, not on
+    // the next frame, which could take the focus back from where it has gone since.
+    const grip = event.currentTarget;
+    flushSync(() => onStep(step));
+    if (grip.isConnected && document.activeElement !== grip) grip.focus();
   };
 
   return (

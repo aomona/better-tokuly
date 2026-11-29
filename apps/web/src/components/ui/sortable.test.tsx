@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sortable } from "./sortable";
@@ -68,5 +68,53 @@ describe("Sortable", () => {
       (region) => region.textContent,
     );
     expect(live.some((text) => text?.includes("reorder.moved"))).toBe(false);
+  });
+});
+
+/** A list that takes its new order, beside another control. */
+function Reorderable() {
+  const [items, setItems] = useState(["a", "b", "c"]);
+  return (
+    <>
+      <Sortable items={items} getKey={(item) => item} onReorder={setItems}>
+        {(item, { grip }) => (
+          <button type="button" {...grip} data-item={item}>
+            {item}
+          </button>
+        )}
+      </Sortable>
+      <button type="button" data-elsewhere>
+        elsewhere
+      </button>
+    </>
+  );
+}
+
+const grip = (item: string) => host.querySelector<HTMLElement>(`[data-item="${item}"]`)!;
+const order = () => [...host.querySelectorAll("[data-item]")].map((node) => node.textContent);
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+describe("the focus after an arrow key moved an item", () => {
+  it("stays on the grip in its new place", async () => {
+    act(() => root.render(<Reorderable />));
+    grip("a").focus();
+    press("a", "ArrowRight");
+    expect(order()).toEqual(["b", "a", "c"]);
+    expect(document.activeElement).toBe(grip("a"));
+    await act(nextFrame);
+    expect(document.activeElement).toBe(grip("a"));
+  });
+
+  // Run 46228811262: the deck's grip took the focus back from the column's width control on the
+  // next frame, and the arrow key meant for the width moved the column.
+  it("is not taken back from where it went next, before the next frame", async () => {
+    act(() => root.render(<Reorderable />));
+    grip("a").focus();
+    press("a", "ArrowRight");
+    const elsewhere = host.querySelector<HTMLElement>("[data-elsewhere]")!;
+    elsewhere.focus();
+    await act(nextFrame);
+    await act(nextFrame);
+    expect(document.activeElement).toBe(elsewhere);
   });
 });
