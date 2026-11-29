@@ -1,0 +1,232 @@
+import {
+  type AnyFieldLikeMetaBase,
+  type AnyFieldMeta,
+  createFormHook,
+  createFormHookContexts,
+  useStore,
+} from "@tanstack/react-form";
+import { errorReason } from "@tokuly/api";
+import type { FormEvent, ReactNode } from "react";
+import { errorMessage, reasonText } from "#/lib/errors";
+import { Button, type ButtonProps } from "./button";
+import { TextArea, type TextAreaProps, TextField, type TextFieldProps } from "./field";
+
+/**
+ * Forms on TanStack Form. A form gets its fields' rules as valibot schemas
+ * (`@tokuly/core/<feature>/rules`, or a proto's rules through
+ * `@tokuly/api`), whose messages are API reasons (`HANDLE_TAKEN`): a field
+ * shows the same `errors` text for a value the form refuses itself as for
+ * one the server refuses (`refuseFields`).
+ *
+ * Each field carries its own rule (`validators={{ onChange: rule }}`), not
+ * the form one schema of all: TanStack Form submits only once every field
+ * passes, and runs a form-level schema after that, so its errors would stay
+ * unsaid while a field (a taken handle) is refused.
+ *
+ *   const form = useAppForm({ defaultValues, onSubmit });
+ *   <form.AppForm>
+ *     <form.Form>
+ *       <form.AppField name="displayName" validators={{ onChange: displayNameRule }}>
+ *         {(field) => <field.TextField label="なまえ" />}
+ *       </form.AppField>
+ *       <form.SubmitButton>保存する</form.SubmitButton>
+ *     </form.Form>
+ *   </form.AppForm>
+ *
+ * An error shows once the field has been left or a submit was tried, so a
+ * half-typed address is not called wrong; `live` shows it while typing, for a
+ * field whose every character counts (a handle).
+ */
+
+const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts();
+
+/** The i18n namespace a form's reasons are looked up in first (`errors.<REASON>` there). */
+type Namespaced = { namespace?: string };
+
+/** The text of a field error: a reason from a schema or the server, or a text as it is. */
+function errorTextOf(error: unknown, namespace: string | undefined): string | undefined {
+  const message =
+    typeof error === "string"
+      ? error
+      : typeof error === "object" && error !== null && "message" in error
+        ? String(error.message)
+        : undefined;
+  if (!message) return undefined;
+  return reasonText(message, { namespace }) ?? message;
+}
+
+/** The first error of the field in context, once it is time to show it (see above). */
+function useFieldError(live: boolean, namespace: string | undefined): string | undefined {
+  const field = useFieldContext<unknown>();
+  const tried = useStore(field.form.store, (state) => state.submissionAttempts > 0);
+  // Subscribed, not read off `field.state`: a render must follow every change of the field.
+  const meta: AnyFieldMeta = useStore(field.store, (state) => state.meta);
+  // A refusal of the server or an async check is news whenever it comes.
+  const shown = live || tried || meta.isBlurred || meta.errorMap.onSubmit !== undefined;
+  if (!shown) return undefined;
+  for (const error of meta.errors.flat()) {
+    const text = errorTextOf(error, namespace);
+    if (text) return text;
+  }
+  return undefined;
+}
+
+type ControlledProps = "value" | "onChange" | "onBlur" | "name" | "error";
+
+function FormTextField({
+  live = false,
+  namespace,
+  input,
+  ...props
+}: Omit<TextFieldProps, ControlledProps> &
+  Namespaced & {
+    live?: boolean;
+    /** What the field keeps of what is typed (`handleInput`). */
+    input?: (text: string) => string;
+  }) {
+  const field = useFieldContext<string>();
+  const value = useStore(field.store, (state) => state.value);
+  const error = useFieldError(live, namespace);
+  return (
+    <TextField
+      {...props}
+      name={field.name}
+      value={value}
+      onChange={(event) =>
+        field.handleChange(input ? input(event.target.value) : event.target.value)
+      }
+      onBlur={field.handleBlur}
+      error={error}
+    />
+  );
+}
+
+function FormTextArea({
+  live = false,
+  namespace,
+  ...props
+}: Omit<TextAreaProps, ControlledProps> & Namespaced & { live?: boolean }) {
+  const field = useFieldContext<string>();
+  const value = useStore(field.store, (state) => state.value);
+  const error = useFieldError(live, namespace);
+  return (
+    <TextArea
+      {...props}
+      name={field.name}
+      value={value}
+      onChange={(event) => field.handleChange(event.target.value)}
+      onBlur={field.handleBlur}
+      error={error}
+    />
+  );
+}
+
+/** A check box whose label is `children`; its error shows under it. */
+function FormCheckbox({ children, namespace }: Namespaced & { children: ReactNode }) {
+  const field = useFieldContext<boolean>();
+  const checked = useStore(field.store, (state) => state.value);
+  const error = useFieldError(false, namespace);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="flex items-start gap-3 rounded-2xl bg-surface-2 p-3 text-sm font-normal">
+        <input
+          type="checkbox"
+          name={field.name}
+          checked={checked}
+          onChange={(event) => field.handleChange(event.target.checked)}
+          onBlur={field.handleBlur}
+          aria-invalid={error ? true : undefined}
+          className="mt-0.5 size-5 accent-[var(--brand)]"
+        />
+        <span>{children}</span>
+      </label>
+      {error && (
+        <p role="alert" className="px-1 text-sm font-normal text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The `<form>` element: submitting runs the rules and then `onSubmit`. The
+ * browser's own checks are off (`noValidate`): the rules say what is wrong,
+ * in the app's words.
+ */
+function Form({ className, children }: { className?: string; children: ReactNode }) {
+  const form = useFormContext();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void form.handleSubmit();
+  };
+  return (
+    <form onSubmit={submit} noValidate className={className}>
+      {children}
+    </form>
+  );
+}
+
+/** The submit button: busy while submitting, off while a rule is broken or a check runs. */
+function SubmitButton({ disabled, ...props }: Omit<ButtonProps, "type" | "loading">) {
+  const form = useFormContext();
+  const [submitting, canSubmit, validating] = useStore(form.store, (state) => [
+    state.isSubmitting,
+    state.canSubmit,
+    state.isValidating,
+  ]);
+  return (
+    <Button
+      {...props}
+      type="submit"
+      loading={submitting}
+      disabled={disabled || !canSubmit || validating}
+    />
+  );
+}
+
+/** A form-level error (not of one field): `errors.<REASON>` or the error's message. */
+function FormError({ error }: { error: string | null | undefined }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-bold text-danger">
+      {error}
+    </p>
+  );
+}
+
+export const { useAppForm, withForm } = createFormHook({
+  fieldContext,
+  formContext,
+  fieldComponents: { TextField: FormTextField, TextArea: FormTextArea, Checkbox: FormCheckbox },
+  formComponents: { Form, SubmitButton },
+});
+
+export { FormError, FormTextField, useFieldContext };
+
+/** A form whose fields can be marked refused (`refuseFields`). */
+interface RefusableForm<Name extends string> {
+  setFieldMeta(name: Name, update: (meta: AnyFieldLikeMetaBase) => AnyFieldLikeMetaBase): void;
+}
+
+/**
+ * Puts a refusal of the server under the field it is about (`fieldOf`
+ * reason → field), where it stays until that field is changed. Returns the
+ * text to show for the whole form instead when no field takes the reason.
+ */
+export function refuseFields<Name extends string>(
+  form: RefusableForm<Name>,
+  error: unknown,
+  fieldOf: Partial<Record<string, Name>>,
+  namespace?: string,
+): string | undefined {
+  const reason = errorReason(error);
+  const field = reason ? fieldOf[reason] : undefined;
+  if (!field || !reason) return errorMessage(error, { namespace });
+  form.setFieldMeta(field, (meta) => ({
+    ...meta,
+    errorMap: { ...meta.errorMap, onSubmit: reason },
+  }));
+  return undefined;
+}

@@ -22,7 +22,7 @@ export default {
   PASSWORD_TOO_SHORT: "Use at least 8 characters",
   PASSWORD_TOO_LONG: "That password is too long",
   PASSWORD_TOO_WEAK: "Pick a password that's harder to guess",
-  HANDLE_INVALID: "Use 3-24 characters: a-z, 0-9, _ and -",
+  HANDLE_INVALID: "Use 3-24 characters: a-z, 0-9, _ and -, starting with a letter or digit",
   HANDLE_RESERVED: "This handle can't be used",
   HANDLE_TAKEN: "This handle is already taken",
   DISPLAY_NAME_INVALID: "Names are 1-40 characters",

@@ -253,6 +253,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("Supercluster", "supercluster", "https://github.com/mapbox/supercluster", "ISC"),
         library("scure-base", "@scure/base", "https://github.com/paulmillr/scure-base", "MIT"),
         library("Sonner", "sonner", "https://sonner.emilkowal.ski/", "MIT"),
+        library("TanStack Form", "@tanstack/react-form", "https://tanstack.com/form", "MIT"),
         library("TanStack Query", "@tanstack/react-query", "https://tanstack.com/query", "MIT"),
         library("TanStack Query Core", "@tanstack/query-core", "https://tanstack.com/query", "MIT"),
         library("TanStack Router", "@tanstack/react-router", "https://tanstack.com/router", "MIT"),

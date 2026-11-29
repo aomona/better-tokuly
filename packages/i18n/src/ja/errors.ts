@@ -22,7 +22,7 @@ export default {
   PASSWORD_TOO_SHORT: "パスワードは8文字以上にしてね",
   PASSWORD_TOO_LONG: "パスワードが長すぎます",
   PASSWORD_TOO_WEAK: "もう少し推測されにくいパスワードにしてね",
-  HANDLE_INVALID: "ハンドルは3〜24文字の a-z、0-9、_、- で入力してね",
+  HANDLE_INVALID: "ハンドルは3〜24文字の a-z、0-9、_、- で、最初は英数字にしてね",
   HANDLE_RESERVED: "このハンドルは使えません",
   HANDLE_TAKEN: "このハンドルはもう使われています",
   DISPLAY_NAME_INVALID: "なまえは1〜40文字で入力してね",

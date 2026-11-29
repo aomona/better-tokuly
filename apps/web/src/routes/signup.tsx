@@ -1,12 +1,18 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Check, X } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { DISPLAY_NAME_MAX, displayNameRule } from "@tokuly/core/profile/rules";
+import {
+  acceptTermsRule,
+  birthdateRule,
+  emailRule,
+  newPasswordRule,
+} from "@tokuly/core/session/rules";
+import { format } from "date-fns";
+import { useState } from "react";
 import { AuthLayout } from "#/components/auth-layout";
-import { Button } from "#/components/ui/button";
-import { TextField } from "#/components/ui/field";
+import { FormError, refuseFields, useAppForm } from "#/components/ui/form";
 import { enterAccount } from "#/features/settings";
+import { HandleField, useHandleValidators } from "#/features/settings/profile/handle-field";
 import { api, authClient } from "#/lib/api";
-import { errorMessage } from "#/lib/errors";
 import { parseRedirect } from "#/lib/redirect";
 import { useTranslation } from "#/lib/use-translation";
 
@@ -21,95 +27,58 @@ export const Route = createFileRoute("/signup")({
   component: SignUp,
 });
 
-type HandleState =
-  | { status: "idle" | "checking" | "available" }
-  | { status: "unavailable"; reason: string };
-
-/** Checks handle availability a moment after the user stops typing. */
-function useHandleCheck(handle: string): HandleState {
-  const [state, setState] = useState<HandleState>({ status: "idle" });
-  useEffect(() => {
-    if (handle.length < 3) {
-      setState({ status: "idle" });
-      return;
-    }
-    setState({ status: "checking" });
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const result = await authClient().checkHandle({ handle });
-        if (cancelled) return;
-        setState(
-          result.available
-            ? { status: "available" }
-            : { status: "unavailable", reason: result.reason },
-        );
-      } catch {
-        if (!cancelled) setState({ status: "idle" });
-      }
-    }, 350);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [handle]);
-  return state;
-}
+/** Which field an API reason belongs under; any other refusal shows above the button. */
+const FIELD_OF_REASON = {
+  DISPLAY_NAME_INVALID: "displayName",
+  HANDLE_INVALID: "handle",
+  HANDLE_RESERVED: "handle",
+  HANDLE_TAKEN: "handle",
+  EMAIL_INVALID: "email",
+  EMAIL_TAKEN: "email",
+  PASSWORD_TOO_SHORT: "password",
+  PASSWORD_TOO_LONG: "password",
+  PASSWORD_TOO_WEAK: "password",
+  BIRTHDATE_INVALID: "birthdate",
+  AGE_RESTRICTED: "birthdate",
+} as const;
 
 function SignUp() {
   const { t } = useTranslation("auth");
   const navigate = useNavigate();
   const { invite, redirect, add } = Route.useSearch();
-  const [form, setForm] = useState({
-    displayName: "",
-    handle: "",
-    email: "",
-    password: "",
-    birthdate: "",
+  const [error, setError] = useState<string>();
+  const handle = useHandleValidators();
+  const today = format(new Date(), "yyyy-MM-dd");
+
+  const form = useAppForm({
+    defaultValues: {
+      displayName: "",
+      handle: "",
+      email: "",
+      password: "",
+      birthdate: "",
+      acceptTerms: false,
+    },
+    onSubmit: async ({ value }) => {
+      setError(undefined);
+      try {
+        const response = await authClient().signUp({
+          ...value,
+          inviteCode: invite ?? "",
+          addAccount: add === true,
+          client: {
+            locale: navigator.language,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          },
+        });
+        if (add) return enterAccount();
+        await api().session.adopt(response);
+        await navigate({ to: redirect ?? "/map", replace: true });
+      } catch (e) {
+        setError(refuseFields(form, e, FIELD_OF_REASON));
+      }
+    },
   });
-  const [acceptTerms, setAcceptTerms] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const handleState = useHandleCheck(form.handle);
-
-  const update = (key: keyof typeof form) => (event: { target: { value: string } }) =>
-    setForm((current) => ({ ...current, [key]: event.target.value }));
-
-  const handleMessage =
-    handleState.status === "available"
-      ? t("signUp.handleAvailable")
-      : handleState.status === "unavailable"
-        ? handleState.reason === "TAKEN"
-          ? t("signUp.handleTaken")
-          : handleState.reason === "RESERVED"
-            ? t("signUp.handleReserved")
-            : t("signUp.handleInvalid")
-        : undefined;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await authClient().signUp({
-        ...form,
-        acceptTerms,
-        inviteCode: invite ?? "",
-        addAccount: add === true,
-        client: {
-          locale: navigator.language,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        },
-      });
-      if (add) return enterAccount();
-      await api().session.adopt(response);
-      await navigate({ to: redirect ?? "/map", replace: true });
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <AuthLayout
@@ -127,101 +96,63 @@ function SignUp() {
         </>
       }
     >
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <TextField
-          label={t("signUp.displayName")}
-          hint={t("signUp.displayNameHint")}
-          value={form.displayName}
-          onChange={update("displayName")}
-          autoComplete="nickname"
-          maxLength={40}
-          required
-        />
-        <TextField
-          label={t("signUp.handle")}
-          value={form.handle}
-          onChange={(e) =>
-            setForm((c) => ({
-              ...c,
-              handle: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""),
-            }))
-          }
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={24}
-          required
-          hint={
-            handleState.status === "available" ? (
-              <span className="font-bold text-success">{handleMessage}</span>
-            ) : (
-              t("signUp.handleHint")
-            )
-          }
-          error={handleState.status === "unavailable" ? handleMessage : undefined}
-          trailing={
-            handleState.status === "available" ? (
-              <Check className="mr-2 size-5 text-success" aria-hidden />
-            ) : handleState.status === "unavailable" ? (
-              <X className="mr-2 size-5 text-danger" aria-hidden />
-            ) : null
-          }
-        />
-        <TextField
-          label={t("signUp.email")}
-          type="email"
-          value={form.email}
-          onChange={update("email")}
-          autoComplete="email"
-          required
-        />
-        <TextField
-          label={t("signUp.password")}
-          hint={t("signUp.passwordHint")}
-          type="password"
-          value={form.password}
-          onChange={update("password")}
-          autoComplete="new-password"
-          minLength={8}
-          required
-        />
-        <TextField
-          label={t("signUp.birthdate")}
-          hint={t("signUp.birthdateHint")}
-          type="date"
-          value={form.birthdate}
-          onChange={update("birthdate")}
-          autoComplete="bday"
-          required
-        />
-        <label className="flex items-start gap-3 rounded-2xl bg-surface-2 p-3 text-sm font-normal">
-          <input
-            type="checkbox"
-            checked={acceptTerms}
-            onChange={(e) => setAcceptTerms(e.target.checked)}
-            className="mt-0.5 size-5 accent-[var(--brand)]"
-            required
-          />
-          <span>{t("signUp.terms")}</span>
-        </label>
-        {error && (
-          <p
-            role="alert"
-            className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-bold text-danger"
-          >
-            {error}
-          </p>
-        )}
-        <Button
-          type="submit"
-          size="lg"
-          block
-          loading={busy}
-          disabled={handleState.status === "unavailable"}
-        >
-          {t("signUp.submit")}
-        </Button>
-      </form>
+      <form.AppForm>
+        <form.Form className="flex flex-col gap-4">
+          <form.AppField name="displayName" validators={{ onChange: displayNameRule }}>
+            {(field) => (
+              <field.TextField
+                label={t("signUp.displayName")}
+                hint={t("signUp.displayNameHint")}
+                autoComplete="nickname"
+                maxLength={DISPLAY_NAME_MAX}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="handle" validators={handle.validators}>
+            {() => (
+              <HandleField
+                label={t("signUp.handle")}
+                hint={t("signUp.handleHint")}
+                availableHint={t("signUp.handleAvailable")}
+                available={handle.available}
+                autoComplete="username"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="email" validators={{ onChange: emailRule }}>
+            {(field) => (
+              <field.TextField label={t("signUp.email")} type="email" autoComplete="email" />
+            )}
+          </form.AppField>
+          <form.AppField name="password" validators={{ onChange: newPasswordRule }}>
+            {(field) => (
+              <field.TextField
+                label={t("signUp.password")}
+                hint={t("signUp.passwordHint")}
+                type="password"
+                autoComplete="new-password"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="birthdate" validators={{ onChange: birthdateRule(today) }}>
+            {(field) => (
+              <field.TextField
+                label={t("signUp.birthdate")}
+                hint={t("signUp.birthdateHint")}
+                type="date"
+                autoComplete="bday"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="acceptTerms" validators={{ onChange: acceptTermsRule }}>
+            {(field) => <field.Checkbox>{t("signUp.terms")}</field.Checkbox>}
+          </form.AppField>
+          <FormError error={error} />
+          <form.SubmitButton size="lg" block>
+            {t("signUp.submit")}
+          </form.SubmitButton>
+        </form.Form>
+      </form.AppForm>
     </AuthLayout>
   );
 }

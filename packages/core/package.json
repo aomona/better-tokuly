@@ -51,6 +51,7 @@
     "./tokens": "./src/tokens/index.ts",
     "./wallet": "./src/wallet/index.ts",
     "./*/keys": "./src/*/keys.ts",
+    "./*/rules": "./src/*/rules.ts",
     "./*/forget": "./src/*/forget.ts",
     "./server": "./src/server/index.ts"
   },

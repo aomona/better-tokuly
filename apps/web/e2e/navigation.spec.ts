@@ -193,6 +193,47 @@ test("someone who signs up from a public page comes back to it", async ({ page, 
   await expect(mainNav(page)).toBeVisible();
 });
 
+test("sign-up says what is wrong under each field, and puts the server's refusal under its field", async ({
+  page,
+  request,
+}) => {
+  const other = await createAccount(request, "mailtaken");
+  const handle = `form_${Date.now().toString(36).slice(-6)}${Math.random().toString(36).slice(2, 5)}`;
+  await page.goto("/signup");
+  const submit = page.locator('form button[type="submit"]');
+
+  // Nothing typed: every rule speaks at once, before anything is sent.
+  await submit.click();
+  for (const text of [
+    "なまえは1〜40文字で入力してね",
+    "ハンドルは3〜24文字の a-z、0-9、_、- で、最初は英数字にしてね",
+    "メールアドレスの形式が正しくありません",
+    "パスワードは8文字以上にしてね",
+    "誕生日を正しく入力してね",
+    "利用規約への同意が必要です",
+  ])
+    await expect(page.getByText(text)).toBeVisible();
+  await expect(page).toHaveURL(/\/signup$/);
+
+  // Everything right by the rules, but the address belongs to someone already.
+  await page.getByLabel("なまえ").fill("フォームの人");
+  await page.getByLabel("ハンドル").fill(handle);
+  await expect(page.getByText("このハンドルは使えます！")).toBeVisible();
+  await page.getByLabel("メールアドレス").fill(other.email);
+  await page.getByLabel("パスワード").fill(PASSWORD);
+  await page.getByLabel("誕生日").fill("2000-04-02");
+  await page.getByRole("checkbox").check();
+  await submit.click();
+  const taken = page.getByText("このメールアドレスはすでに登録されています");
+  await expect(taken).toBeVisible();
+
+  // Changing the address takes the refusal away; a free one signs up.
+  await page.getByLabel("メールアドレス").fill(`${handle}@e2e.tokuly.test`);
+  await expect(taken).toBeHidden();
+  await submit.click();
+  await expect(page).toHaveURL(/\/map$/);
+});
+
 test("a redirect that would leave the app is ignored", async ({ page }) => {
   await page.goto("/signup?redirect=//example.com/");
   await expect(page).toHaveURL(/\/signup$/);

@@ -31,6 +31,7 @@
     "@lottiefiles/dotlottie-web": "0.83.2",
     "@scure/base": "2.4.0",
     "@simplewebauthn/browser": "catalog:",
+    "@tanstack/react-form": "1.33.5",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-start": "catalog:",
