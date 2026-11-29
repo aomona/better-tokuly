@@ -1,10 +1,11 @@
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { create, fromDate, plans } from "@tokuly/api";
-import { addDays, addMonths, planStartRange, todayYmd } from "@tokuly/core/plans";
+import { addDays, combine, planStartRange, todayYmd } from "@tokuly/core/plans";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Alert, Linking } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useSessionStore } from "#/features/session/store";
 import { api } from "#/lib/api";
@@ -20,6 +21,9 @@ jest.mock("expo-router", () => ({
       options?.headerRight?.() ?? null,
   },
 }));
+jest.mock("@react-native-community/datetimepicker", () => {
+  return require("../datetimepicker.mock");
+});
 // The map is the device's.
 jest.mock("@maplibre/maplibre-react-native", () => {
   const { View } = require("react-native");
@@ -107,6 +111,32 @@ async function show(children: ReactNode) {
   );
 }
 
+async function withPlatform<T>(os: string, action: () => Promise<T>) {
+  const original = Object.getOwnPropertyDescriptor(Platform, "OS");
+  Object.defineProperty(Platform, "OS", { configurable: true, value: os });
+  try {
+    return await action();
+  } finally {
+    if (original) Object.defineProperty(Platform, "OS", original);
+  }
+}
+
+async function chooseDay(day: string) {
+  const picker = screen.getByTestId("plan-date-picker");
+  const selected = combine(day, "12:00", "Asia/Tokyo");
+  if (!selected) throw new Error(`Invalid plan day: ${day}`);
+  await act(() => picker.props.onValueChange({}, selected));
+  await act(() => fireEvent.press(screen.getByTestId("plan-picker-confirm")));
+}
+
+async function chooseTime(day: string, time: string) {
+  const picker = screen.getByTestId("plan-time-picker");
+  const selected = combine(day, time, "Asia/Tokyo");
+  if (!selected) throw new Error(`Invalid plan time: ${day} ${time}`);
+  await act(() => picker.props.onValueChange({}, selected));
+  await act(() => fireEvent.press(screen.getByTestId("plan-picker-confirm")));
+}
+
 describe("PlanScreen", () => {
   it("shows when and where on the account's clock, and sends the answer as the account", async () => {
     const { sent } = signIn();
@@ -190,13 +220,11 @@ describe("PlanNewScreen", () => {
 
     await act(() => fireEvent.changeText(screen.getByTestId("plan-form-title"), "映画"));
     await act(() => fireEvent.press(screen.getByTestId("plan-when-time")));
+    const day = addDays(todayYmd("Asia/Tokyo"), 1);
     await act(() => fireEvent.press(screen.getByTestId("plan-form-date")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-day-next")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-day-next")));
-    await act(() => fireEvent.press(screen.getByTestId(/^plan-day-\d{4}-\d{2}-10$/)));
+    await chooseDay(day);
     await act(() => fireEvent.press(screen.getByTestId("plan-form-time")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-hour-19")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-minute-30")));
+    await chooseTime(day, "19:30");
     await act(() => fireEvent.press(screen.getByTestId("plan-create")));
 
     expect(sent).toHaveLength(1);
@@ -231,16 +259,14 @@ describe("PlanNewScreen", () => {
     await show(<PlanNewScreen />);
     await act(() => fireEvent.changeText(screen.getByTestId("plan-form-title"), "カウントダウン"));
     await act(() => fireEvent.press(screen.getByTestId("plan-when-time")));
+    const day = addDays(todayYmd("Asia/Tokyo"), 1);
     await act(() => fireEvent.press(screen.getByTestId("plan-form-date")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-day-next")));
-    await act(() => fireEvent.press(screen.getByTestId(/^plan-day-\d{4}-\d{2}-10$/)));
+    await chooseDay(day);
     await act(() => fireEvent.press(screen.getByTestId("plan-form-time")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-hour-22")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-minute-00")));
+    await chooseTime(day, "22:00");
     await act(() => fireEvent(screen.getByTestId("plan-form-has-end"), "valueChange", true));
     await act(() => fireEvent.press(screen.getByTestId("plan-form-end-time")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-hour-01")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-minute-30")));
+    await chooseTime(day, "01:30");
     await act(() => fireEvent.press(screen.getByTestId("plan-create")));
 
     const time = (sent[0]?.request as plans.CreatePlanRequest | undefined)?.time;
@@ -249,44 +275,121 @@ describe("PlanNewScreen", () => {
     expect(at(time?.end) - at(time?.start)).toBe(3.5 * 3600);
   });
 
-  it("bounds the day picker to the server's accepted start range", async () => {
+  it("passes the account's day bounds and timezone to the native picker", async () => {
     signIn();
-    const { min, max } = planStartRange(todayYmd("Asia/Tokyo"));
-    const beforeMin = addDays(min, -1);
+    const zone = "Asia/Tokyo";
+    const today = todayYmd(zone);
+    const { min, max } = planStartRange(today);
+    const day = addDays(today, 1);
 
     await show(<PlanNewScreen />);
     await act(() => fireEvent.press(screen.getByTestId("plan-when-date")));
     await act(() => fireEvent.press(screen.getByTestId("plan-form-date")));
-    await act(() => fireEvent.press(screen.getByTestId("plan-day-prev")));
+    const startPicker = screen.getByTestId("plan-date-picker");
+    expect(JSON.parse(startPicker.props.accessibilityLabel)).toEqual({
+      timeZoneName: zone,
+      minimumDate: combine(min, "00:00", zone)?.toISOString(),
+      maximumDate: combine(max, "23:59", zone)?.toISOString(),
+      minuteInterval: 5,
+    });
+    await chooseDay(day);
 
-    expect(screen.getByTestId(`plan-day-${beforeMin}`).props.accessibilityState).toMatchObject({
-      disabled: true,
+    await act(() => fireEvent(screen.getByTestId("plan-form-has-end"), "valueChange", true));
+    await act(() => fireEvent.press(screen.getByTestId("plan-form-end-date")));
+    const endPicker = screen.getByTestId("plan-date-picker");
+    expect(JSON.parse(endPicker.props.accessibilityLabel)).toEqual({
+      timeZoneName: zone,
+      minimumDate: combine(day, "00:00", zone)?.toISOString(),
+      maximumDate: combine(addDays(day, 31), "23:59", zone)?.toISOString(),
+      minuteInterval: 5,
     });
-    expect(screen.getByTestId(`plan-day-${min}`).props.accessibilityState).toMatchObject({
-      disabled: false,
-    });
-    await act(() => fireEvent.press(screen.getByTestId(`plan-day-${beforeMin}`)));
-    expect(screen.getByTestId("plan-day-sheet")).toBeOnTheScreen();
-    await act(() => fireEvent.press(screen.getByTestId(`plan-day-${min}`)));
-    expect(screen.queryByTestId("plan-day-sheet")).not.toBeOnTheScreen();
+  });
 
-    await act(() => fireEvent.press(screen.getByTestId("plan-form-date")));
-    let month = min.slice(0, 7);
-    const maxMonth = max.slice(0, 7);
-    while (month < maxMonth) {
-      await act(() => fireEvent.press(screen.getByTestId("plan-day-next")));
-      month = addMonths(month, 1);
-    }
-    expect(screen.getByTestId("plan-day-next").props.accessibilityState).toMatchObject({
-      disabled: true,
+  it("opens Android's native date dialog with the same account-calendar bounds", async () => {
+    const zone = "Asia/Tokyo";
+    const today = todayYmd(zone);
+    const { min, max } = planStartRange(today);
+    jest.mocked(DateTimePickerAndroid.open).mockClear();
+
+    await withPlatform("android", async () => {
+      signIn();
+      await show(<PlanNewScreen />);
+      await act(() => fireEvent.press(screen.getByTestId("plan-when-date")));
+      await act(() => fireEvent.press(screen.getByTestId("plan-form-date")));
+      await waitFor(() => expect(DateTimePickerAndroid.open).toHaveBeenCalledTimes(1));
+
+      const options = jest.mocked(DateTimePickerAndroid.open).mock.calls[0]?.[0];
+      expect(options).toMatchObject({
+        mode: "date",
+        timeZoneName: zone,
+        minimumDate: combine(min, "00:00", zone),
+        maximumDate: combine(max, "23:59", zone),
+        testID: "plan-date-picker",
+      });
     });
-    expect(screen.getByTestId(`plan-day-${max}`).props.accessibilityState).toMatchObject({
-      disabled: false,
+  });
+
+  it("confirms the iOS picker's displayed day even when it is not changed", async () => {
+    const { sent } = signIn();
+    const today = todayYmd("Asia/Tokyo");
+
+    await withPlatform("ios", async () => {
+      await show(<PlanNewScreen />);
+      await act(() => fireEvent.changeText(screen.getByTestId("plan-form-title"), "きょうの予定"));
+      await act(() => fireEvent.press(screen.getByTestId("plan-when-date")));
+      await act(() => fireEvent.press(screen.getByTestId("plan-form-date")));
+      await act(() => fireEvent.press(screen.getByTestId("plan-picker-confirm")));
+      await act(() => fireEvent.press(screen.getByTestId("plan-create")));
+
+      await waitFor(() => expect(sent).toHaveLength(1));
+      const request = sent[0]?.request as plans.CreatePlanRequest;
+      expect(request.time?.start).toEqual({ case: "startDate", value: today });
     });
-    expect(
-      screen.getByTestId(`plan-day-${addDays(max, 1)}`).props.accessibilityState,
-    ).toMatchObject({
-      disabled: true,
+  });
+
+  it("uses Android time mode and handles selected and dismissed dialogs", async () => {
+    const zone = "Asia/Tokyo";
+    const day = addDays(todayYmd(zone), 1);
+    const { sent } = signIn();
+    jest.mocked(DateTimePickerAndroid.open).mockClear();
+
+    await withPlatform("android", async () => {
+      await show(<PlanNewScreen />);
+      await act(() => fireEvent.changeText(screen.getByTestId("plan-form-title"), "あしたの予定"));
+      await act(() => fireEvent.press(screen.getByTestId("plan-when-time")));
+      await act(() => fireEvent.press(screen.getByTestId("plan-form-date")));
+      await waitFor(() => expect(DateTimePickerAndroid.open).toHaveBeenCalledTimes(1));
+
+      const dateOptions = jest.mocked(DateTimePickerAndroid.open).mock.calls[0]?.[0];
+      const pickedDay = combine(day, "12:00", zone);
+      if (!dateOptions || !pickedDay) throw new Error("The Android day picker did not open");
+      await act(() => dateOptions.onValueChange?.({} as never, pickedDay));
+
+      await act(() => fireEvent.press(screen.getByTestId("plan-form-time")));
+      await waitFor(() => expect(DateTimePickerAndroid.open).toHaveBeenCalledTimes(2));
+      const dismissedTime = jest.mocked(DateTimePickerAndroid.open).mock.calls[1]?.[0];
+      expect(dismissedTime).toMatchObject({ mode: "time", timeZoneName: zone, minuteInterval: 5 });
+      await act(() => dismissedTime?.onDismiss?.());
+
+      await act(() => fireEvent.press(screen.getByTestId("plan-form-time")));
+      await waitFor(() => expect(DateTimePickerAndroid.open).toHaveBeenCalledTimes(3));
+      const timeOptions = jest.mocked(DateTimePickerAndroid.open).mock.calls[2]?.[0];
+      const pickedTime = combine(day, "19:30", zone);
+      if (!timeOptions || !pickedTime) throw new Error("The Android time picker did not reopen");
+      expect(timeOptions).toMatchObject({ mode: "time", timeZoneName: zone, minuteInterval: 5 });
+      await act(() => timeOptions.onValueChange?.({} as never, pickedTime));
+      await act(() => fireEvent.press(screen.getByTestId("plan-create")));
+
+      await waitFor(() => expect(sent).toHaveLength(1));
+      const request = sent[0]?.request as plans.CreatePlanRequest;
+      const start = request.time?.start;
+      expect(start?.case).toBe("startAt");
+      if (start?.case === "startAt") {
+        expect(new Date(Number(start.value.seconds) * 1000).toISOString()).toBe(
+          pickedTime.toISOString(),
+        );
+      }
+      expect(request.time?.timeZone).toBe(zone);
     });
   });
 });

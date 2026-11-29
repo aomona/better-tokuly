@@ -82,6 +82,7 @@ export function PlanForm({
       </View>
       <TextField
         testID="plan-form-title"
+        labelTestID="plan-form-title-label"
         label={t("plans:plan.form.title")}
         placeholder={t("plans:plan.form.titlePlaceholder")}
         value={value.title}
@@ -183,7 +184,7 @@ export function PlanForm({
 
       {withInvitees && (
         <View className="gap-2">
-          <Text className="px-1 text-sm font-bold text-ink-soft">
+          <Text testID="plan-form-invitees-label" className="px-1 text-sm font-bold text-ink-soft">
             {t("plans:plan.form.invitees")}
           </Text>
           {value.invitees.map((user) => (
@@ -286,13 +287,18 @@ export function PlanForm({
         today={today}
         minDay={picking === "endDate" ? value.date : startRange.min}
         maxDay={picking === "endDate" ? addDays(value.date, PLAN_MAX_LENGTH_DAYS) : startRange.max}
+        zone={zone}
+        confirmLabel={t("plans:picker.confirm")}
         onChange={(day) => set(picking === "endDate" ? { endDate: day } : { date: day })}
         onClose={() => setPicking(null)}
       />
       <TimeSheet
         visible={picking === "time" || picking === "endTime"}
         title={t(picking === "endTime" ? "plans:plan.form.endTime" : "plans:plan.form.time")}
+        date={picking === "endTime" ? value.endDate || value.date || today : value.date || today}
         value={picking === "endTime" ? value.endTime : value.time}
+        zone={zone}
+        confirmLabel={t("plans:picker.confirm")}
         onChange={(time) =>
           picking === "endTime" ? onChange(withEndTime(value, time)) : set({ time })
         }

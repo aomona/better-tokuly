@@ -4,6 +4,7 @@ import { useTheme } from "#/lib/theme";
 
 export interface TextFieldProps extends TextInputProps {
   label: string;
+  labelTestID?: string;
   hint?: string;
   /** Shown under the field instead of the hint, in the danger colour. */
   error?: string;
@@ -18,14 +19,24 @@ export interface TextFieldProps extends TextInputProps {
  * (`ReactEditText.onTouchEvent`). Hence the vertical padding is set (not the
  * platform's) and the height is a minimum.
  */
-export function TextField({ label, hint, error, onFocus, onBlur, ...input }: TextFieldProps) {
+export function TextField({
+  label,
+  labelTestID,
+  hint,
+  error,
+  onFocus,
+  onBlur,
+  ...input
+}: TextFieldProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
   const border = error ? "border-danger" : focused ? "border-brand" : "border-line";
   const box = input.multiline ? "min-h-28 py-3" : "min-h-12 py-0";
   return (
     <View className="gap-1.5">
-      <Text className="px-1 text-sm font-bold text-ink-soft">{label}</Text>
+      <Text testID={labelTestID} className="px-1 text-sm font-bold text-ink-soft">
+        {label}
+      </Text>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={colors["ink-faint"]}

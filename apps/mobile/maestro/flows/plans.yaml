@@ -21,11 +21,11 @@ env:
     timeout: 15000
 - tapOn: { id: "plans-filter-invited" }
 - extendedWaitUntil:
-    visible: ${output.title}
+    visible: ".*${output.title}.*"
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: 27-plans
-- tapOn: ${output.title}
+- tapOn: ".*${output.title}.*"
 
 # Its screen: when, where on the map, the reminders. Going!
 - extendedWaitUntil:
@@ -46,25 +46,45 @@ env:
 - waitForAnimationToEnd
 - takeScreenshot: 28-plan
 
-# A plan of their own: a day of next month, a place, the friend invited.
+# A plan of their own: confirm the date shown by the native picker, then invite the friend.
 - runFlow: ../subflows/back.yaml
 - tapOn: { id: "plans-new" }
 - tapOn: { id: "plan-form-title" }
 - inputText: "e2e movie"
-- hideKeyboard
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: "plan-form-title-label" }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - hideKeyboard
 - tapOn: { id: "plan-when-date" }
 - tapOn: { id: "plan-form-date" }
-- tapOn: { id: "plan-day-next" }
-- tapOn: { id: "plan-day-${output.day}" }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: "plan-picker-confirm" }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: { text: "OK" }
 - tapOn: { id: "plan-form-place" }
 - inputText: "Shinjuku"
-- hideKeyboard
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - hideKeyboard
 - runFlow:
     file: ../subflows/tap-in-view.yaml
     env: { ID: plan-form-invite }
 - tapOn: { id: "plan-friend-${output.friend}" }
 - tapOn: { id: "plan-friend-confirm" }
 - waitForAnimationToEnd
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: "plan-form-invitees-label" }
 - takeScreenshot: 29-plan-form
 - runFlow:
     file: ../subflows/tap-in-view.yaml
@@ -72,6 +92,6 @@ env:
 - extendedWaitUntil:
     visible: { id: "plan-screen" }
     timeout: 15000
-- assertVisible: "e2e movie"
-- assertVisible: "Shinjuku"
+- assertVisible: ".*e2e movie.*"
+- assertVisible: ".*Shinjuku.*"
 - takeScreenshot: 30-plan-created

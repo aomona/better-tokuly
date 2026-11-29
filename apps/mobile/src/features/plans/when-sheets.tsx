@@ -1,47 +1,203 @@
-import { addMonths, formatMonth, monthGrid, monthOf, weekdayLabels } from "@tokuly/core/plans";
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
-import { type ReactNode, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { combine, timeOf, ymd } from "@tokuly/core/plans";
+import { type ReactNode, useEffect, useRef } from "react";
+import { Modal, Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconButton } from "#/components/icon-button";
-import { useTheme } from "#/lib/theme";
 
-/** A sheet rising from the bottom with a title; a tap outside closes it. */
-function Sheet({
+/** A sheet around iOS's native picker; Android presents its native dialog instead. */
+function PickerSheet({
   visible,
   title,
-  testID,
+  value,
+  zone,
+  mode,
+  minimumDate,
+  maximumDate,
+  confirmLabel,
+  onSelect,
   onClose,
-  children,
 }: {
   visible: boolean;
   title: string;
-  testID: string;
+  value: Date;
+  zone: string;
+  mode: "date" | "time";
+  minimumDate?: Date;
+  maximumDate?: Date;
+  confirmLabel: string;
+  onSelect(date: Date): void;
+  onClose(): void;
+}) {
+  if (Platform.OS === "android") {
+    return (
+      <AndroidPicker
+        visible={visible}
+        value={value}
+        zone={zone}
+        mode={mode}
+        minimumDate={minimumDate}
+        maximumDate={maximumDate}
+        onSelect={onSelect}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (!visible) return null;
+  return (
+    <IOSPickerSheet
+      title={title}
+      value={value}
+      zone={zone}
+      mode={mode}
+      minimumDate={minimumDate}
+      maximumDate={maximumDate}
+      confirmLabel={confirmLabel}
+      onSelect={onSelect}
+      onClose={onClose}
+    />
+  );
+}
+
+function AndroidPicker({
+  visible,
+  value,
+  zone,
+  mode,
+  minimumDate,
+  maximumDate,
+  onSelect,
+  onClose,
+}: {
+  visible: boolean;
+  value: Date;
+  zone: string;
+  mode: "date" | "time";
+  minimumDate?: Date;
+  maximumDate?: Date;
+  onSelect(date: Date): void;
+  onClose(): void;
+}) {
+  const opened = useRef(false);
+
+  useEffect(() => {
+    if (!visible) {
+      opened.current = false;
+      return;
+    }
+    if (opened.current) return;
+
+    opened.current = true;
+    DateTimePickerAndroid.open({
+      value,
+      mode,
+      timeZoneName: zone,
+      minuteInterval: 5,
+      ...(mode === "date" ? { minimumDate, maximumDate, testID: "plan-date-picker" } : {}),
+      onValueChange: (_event, selectedDate) => {
+        onSelect(selectedDate);
+        onClose();
+      },
+      onDismiss: onClose,
+      onError: onClose,
+    });
+  }, [visible, value, zone, mode, minimumDate, maximumDate, onSelect, onClose]);
+
+  useEffect(
+    () => () => {
+      if (opened.current) void DateTimePickerAndroid.dismiss(mode);
+    },
+    [mode],
+  );
+
+  return null;
+}
+
+function IOSPickerSheet({
+  title,
+  value,
+  zone,
+  mode,
+  minimumDate,
+  maximumDate,
+  confirmLabel,
+  onSelect,
+  onClose,
+}: {
+  title: string;
+  value: Date;
+  zone: string;
+  mode: "date" | "time";
+  minimumDate?: Date;
+  maximumDate?: Date;
+  confirmLabel: string;
+  onSelect(date: Date): void;
+  onClose(): void;
+}) {
+  return (
+    <PickerModal
+      title={title}
+      confirmLabel={confirmLabel}
+      onConfirm={() => {
+        onSelect(value);
+        onClose();
+      }}
+      onClose={onClose}
+    >
+      <DateTimePicker
+        testID={mode === "date" ? "plan-date-picker" : "plan-time-picker"}
+        mode={mode}
+        display="spinner"
+        value={value}
+        timeZoneName={zone}
+        minuteInterval={5}
+        minimumDate={minimumDate}
+        maximumDate={maximumDate}
+        onValueChange={(_event, selectedDate) => onSelect(selectedDate)}
+        style={{ width: "100%" }}
+      />
+    </PickerModal>
+  );
+}
+
+function PickerModal({
+  title,
+  confirmLabel,
+  onConfirm,
+  onClose,
+  children,
+}: {
+  title: string;
+  confirmLabel: string;
+  onConfirm(): void;
   onClose(): void;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="none" className="flex-1 bg-black/40" onPress={onClose} />
       <View
-        testID={testID}
+        testID="plan-picker-sheet"
         className="gap-3 rounded-t-3xl bg-surface px-4 pt-4"
         style={{ paddingBottom: insets.bottom + 16 }}
       >
         <Text className="text-center font-black text-ink-soft">{title}</Text>
         {children}
+        <Pressable
+          testID="plan-picker-confirm"
+          accessibilityRole="button"
+          onPress={onConfirm}
+          className="items-center rounded-2xl bg-brand px-4 py-3"
+        >
+          <Text className="font-black text-on-brand">{confirmLabel}</Text>
+        </Pressable>
       </View>
     </Modal>
   );
 }
 
-/**
- * A day on a month page, Sunday first (the web's calendar): today is
- * ringed, the chosen day filled. Days are `YYYY-MM-DD` on the account's
- * calendar.
- */
+/** Chooses one day on the plan owner's calendar, bounded by the API's accepted range. */
 export function DaySheet({
   visible,
   title,
@@ -49,6 +205,8 @@ export function DaySheet({
   today,
   minDay,
   maxDay,
+  zone,
+  confirmLabel,
   onChange,
   onClose,
 }: {
@@ -58,156 +216,63 @@ export function DaySheet({
   today: string;
   minDay: string;
   maxDay: string;
+  zone: string;
+  confirmLabel: string;
   onChange(day: string): void;
   onClose(): void;
 }) {
-  const { t, i18n } = useTranslation("plans");
-  const { colors } = useTheme();
-  const [month, setMonth] = useState(() => monthOf(value || today));
-  const minMonth = monthOf(minDay);
-  const maxMonth = monthOf(maxDay);
-  useEffect(() => {
-    if (visible) setMonth(monthOf(value || today));
-  }, [visible, value, today]);
+  const selectedDay = value || today;
+  const pickerValue = combine(selectedDay, "12:00", zone) ?? new Date();
+  const minimumDate = combine(minDay, "00:00", zone) ?? undefined;
+  const maximumDate = combine(maxDay, "23:59", zone) ?? undefined;
+
   return (
-    <Sheet visible={visible} title={title} testID="plan-day-sheet" onClose={onClose}>
-      <View className="flex-row items-center">
-        <IconButton
-          testID="plan-day-prev"
-          label={t("calendar.prev")}
-          icon={<ChevronLeft size={22} color={colors.ink} />}
-          onPress={() => setMonth(addMonths(month, -1))}
-          disabled={month <= minMonth}
-        />
-        <Text testID="plan-day-month" className="flex-1 text-center text-lg font-black text-ink">
-          {formatMonth(month, i18n.language)}
-        </Text>
-        <IconButton
-          testID="plan-day-next"
-          label={t("calendar.next")}
-          icon={<ChevronRight size={22} color={colors.ink} />}
-          onPress={() => setMonth(addMonths(month, 1))}
-          disabled={month >= maxMonth}
-        />
-      </View>
-      <View className="flex-row">
-        {weekdayLabels(i18n.language).map((label, index) => (
-          <Text
-            key={`${index}-${label}`}
-            className="flex-1 text-center text-xs font-black text-ink-soft"
-          >
-            {label}
-          </Text>
-        ))}
-      </View>
-      {monthGrid(month).map((week) => (
-        <View key={week[0]} className="flex-row">
-          {week.map((day) => {
-            const chosen = day === value;
-            const inMonth = monthOf(day) === month;
-            const outOfRange = day < minDay || day > maxDay;
-            return (
-              <Pressable
-                key={day}
-                testID={`plan-day-${day}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: chosen, disabled: outOfRange }}
-                disabled={outOfRange}
-                onPress={() => {
-                  onChange(day);
-                  onClose();
-                }}
-                className={`h-11 flex-1 items-center justify-center ${outOfRange ? "opacity-30" : ""}`}
-              >
-                <View
-                  className={`size-10 items-center justify-center rounded-full ${chosen ? "bg-brand" : ""} ${day === today && !chosen ? "border-2 border-brand" : ""}`}
-                >
-                  <Text
-                    className={`font-black ${chosen ? "text-on-brand" : inMonth ? "text-ink" : "text-ink-faint"}`}
-                  >
-                    {Number(day.slice(8))}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-    </Sheet>
+    <PickerSheet
+      visible={visible}
+      title={title}
+      value={pickerValue}
+      zone={zone}
+      mode="date"
+      minimumDate={minimumDate}
+      maximumDate={maximumDate}
+      confirmLabel={confirmLabel}
+      onSelect={(date) => onChange(ymd(date, zone))}
+      onClose={onClose}
+    />
   );
 }
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
-const MINUTES = Array.from({ length: 12 }, (_, step) => String(step * 5).padStart(2, "0"));
-
-/** A time of day (`HH:MM`) as an hour and a minute in steps of five. */
+/** Chooses a time on the plan owner's calendar in five-minute steps. */
 export function TimeSheet({
   visible,
   title,
+  date,
   value,
+  zone,
+  confirmLabel,
   onChange,
   onClose,
 }: {
   visible: boolean;
   title: string;
+  date: string;
   value: string;
+  zone: string;
+  confirmLabel: string;
   onChange(time: string): void;
   onClose(): void;
 }) {
-  const { t } = useTranslation("mobile");
-  const [hour = "", minute = ""] = value ? value.split(":") : [];
-  const set = (nextHour: string, nextMinute: string) => onChange(`${nextHour}:${nextMinute}`);
+  const pickerValue = combine(date, value || "18:00", zone) ?? new Date();
   return (
-    <Sheet visible={visible} title={title} testID="plan-time-sheet" onClose={onClose}>
-      <Text className="px-1 text-sm font-black text-ink-soft">{t("plans.hour")}</Text>
-      <Grid
-        items={HOURS}
-        value={hour}
-        testID="plan-hour"
-        onPick={(picked) => set(picked, minute || "00")}
-      />
-      <Text className="px-1 text-sm font-black text-ink-soft">{t("plans.minute")}</Text>
-      <Grid
-        items={MINUTES}
-        value={minute}
-        testID="plan-minute"
-        onPick={(picked) => {
-          set(hour || "18", picked);
-          onClose();
-        }}
-      />
-    </Sheet>
-  );
-}
-
-function Grid({
-  items,
-  value,
-  testID,
-  onPick,
-}: {
-  items: string[];
-  value: string;
-  testID: string;
-  onPick(item: string): void;
-}) {
-  return (
-    <ScrollView contentContainerClassName="flex-row flex-wrap gap-2">
-      {items.map((item) => {
-        const chosen = item === value;
-        return (
-          <Pressable
-            key={item}
-            testID={`${testID}-${item}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: chosen }}
-            onPress={() => onPick(item)}
-            className={`h-10 w-[14.5%] items-center justify-center rounded-xl ${chosen ? "bg-brand" : "bg-surface-2"}`}
-          >
-            <Text className={`font-black ${chosen ? "text-on-brand" : "text-ink"}`}>{item}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <PickerSheet
+      visible={visible}
+      title={title}
+      value={pickerValue}
+      zone={zone}
+      mode="time"
+      confirmLabel={confirmLabel}
+      onSelect={(selectedDate) => onChange(timeOf(selectedDate, zone))}
+      onClose={onClose}
+    />
   );
 }
