@@ -480,7 +480,8 @@ describe("the server's totals while a conversation is being read", () => {
       const queryClient = client([conversation("c1")]);
       // A busy conversation on a screen that never manages to mark it read (its mark-read fails).
       let seq = 3;
-      const arrives = () => applyChatEvent(queryClient, created(message(seq++, "aoi")), reading, sync);
+      const arrives = () =>
+        applyChatEvent(queryClient, created(message(seq++, "aoi")), reading, sync);
       arrives();
       vi.advanceTimersByTime(5_000);
       // A message comes in before the server has answered again: the answer stands all the same.
