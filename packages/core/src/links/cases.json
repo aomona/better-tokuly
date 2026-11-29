@@ -1,0 +1,118 @@
+{
+  "about": "Texts and the http(s) links in them, read by the server's finder (backend/crates/core/src/links.rs, the linkify crate) and the apps' (packages/core/src/links, linkifyjs). `links` is what both find; a case where the two libraries' rules differ gives `server` and `apps` instead, with `why`.",
+  "cases": [
+    { "text": "見て https://example.com/a?b=1。すごい", "links": ["https://example.com/a?b=1"] },
+    { "text": "これhttps://youtu.be/dQw4w9WgXcQ見て！", "links": ["https://youtu.be/dQw4w9WgXcQ"] },
+    {
+      "text": "「https://example.com/a」、https://example.com/b。",
+      "links": ["https://example.com/a", "https://example.com/b"]
+    },
+    { "text": "https://example.com/aを見てw", "links": ["https://example.com/a"] },
+    { "text": "https://example.com/を見て", "links": ["https://example.com/"] },
+    { "text": "（https://example.com/x）", "links": ["https://example.com/x"] },
+    {
+      "text": "詳しくは https://tokuly.example/a?b=1. です",
+      "links": ["https://tokuly.example/a?b=1"]
+    },
+    { "text": "https://x.example/a,b!", "links": ["https://x.example/a,b"] },
+    { "text": "HTTPS://Example.com/x, next", "links": ["HTTPS://Example.com/x"] },
+    { "text": "(see http://Example.com/x).", "links": ["http://Example.com/x"] },
+    {
+      "text": "wiki: https://en.wikipedia.org/wiki/Rust_(programming_language)!",
+      "links": ["https://en.wikipedia.org/wiki/Rust_(programming_language)"]
+    },
+    {
+      "text": "(https://en.wikipedia.org/wiki/Tokyo_(disambiguation)).",
+      "links": ["https://en.wikipedia.org/wiki/Tokyo_(disambiguation)"]
+    },
+    {
+      "text": "見て(https://ja.wikipedia.org/wiki/Tokyo_(city))です",
+      "links": ["https://ja.wikipedia.org/wiki/Tokyo_(city)"]
+    },
+    {
+      "text": "<https://example.com/a>\"https://example.com/b\"",
+      "links": ["https://example.com/a", "https://example.com/b"]
+    },
+    { "text": "https://x.example/a\"b", "links": ["https://x.example/a"] },
+    { "text": "https://x.example/<b>", "links": ["https://x.example/"] },
+    {
+      "text": "https://x.example/a|b https://x.example/c`d",
+      "links": ["https://x.example/a", "https://x.example/c"]
+    },
+    { "text": "見て https://x.example/x{y}z です", "links": ["https://x.example/x{y}z"] },
+    {
+      "text": "https://x.example/a\\b https://x.example/a^b",
+      "links": ["https://x.example/a\\b", "https://x.example/a^b"]
+    },
+    {
+      "text": "見て https://example.com/a?b=1#top。あと http://second.example @erin",
+      "links": ["https://example.com/a?b=1#top", "http://second.example"]
+    },
+    {
+      "text": "https://example.com/@someone/#top と #本物",
+      "links": ["https://example.com/@someone/#top"]
+    },
+    { "text": "🍣 https://x.example/🍣", "links": ["https://x.example/"] },
+    {
+      "text": "first https://a.example/1 then https://b.example/2",
+      "links": ["https://a.example/1", "https://b.example/2"]
+    },
+    { "text": "http://localhost:8080/path?q=1", "links": ["http://localhost:8080/path?q=1"] },
+    { "text": "https://x.example/a;b:c?d", "links": ["https://x.example/a;b:c?d"] },
+    { "text": "xhttps://example.com https:// http:// ftp://example.com example.com", "links": [] },
+    { "text": "example.com と www.example.jp と mail@example.com", "links": [] },
+    { "text": "ftp://x.example javascript:alert(1)", "links": [] },
+    { "text": "no link here", "links": [] },
+    { "text": "", "links": [] },
+
+    {
+      "text": "https://x.example/a*",
+      "server": ["https://x.example/a"],
+      "apps": ["https://x.example/a*"],
+      "why": "a trailing `*`: linkify stops before it, linkifyjs keeps it"
+    },
+    {
+      "text": "https://x.example/a)b",
+      "server": ["https://x.example/a"],
+      "apps": ["https://x.example/a)b"],
+      "why": "a `)` the link did not open, inside a path"
+    },
+    {
+      "text": "https://x.example/a'b'",
+      "server": ["https://x.example/a'b'"],
+      "apps": ["https://x.example/a'b"],
+      "why": "a closing `'`: linkify balances quotes"
+    },
+    {
+      "text": "https://x.example/a%",
+      "server": ["https://x.example/a%"],
+      "apps": ["https://x.example/a"],
+      "why": "a trailing `%`"
+    },
+    {
+      "text": "https://x.example./a",
+      "server": ["https://x.example"],
+      "apps": ["https://x.example./a"],
+      "why": "a host with a trailing dot: linkify ends the link before the dot"
+    },
+    {
+      "text": "https://-x.example/",
+      "server": [],
+      "apps": ["https://-x.example/"],
+      "why": "a label starting with `-`, which no browser opens"
+    },
+    {
+      "text": "https://x..example/",
+      "server": [],
+      "apps": ["https://x..example/"],
+      "why": "an empty label"
+    },
+    {
+      "text": "https:///x.example",
+      "server": [],
+      "apps": ["https:///x.example"],
+      "why": "three slashes"
+    },
+    { "text": "http://[::1]/", "server": ["http://[::1]/"], "apps": [], "why": "an IPv6 literal" }
+  ]
+}

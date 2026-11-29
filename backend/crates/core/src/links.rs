@@ -11,13 +11,9 @@
 //! The apps find links with linkifyjs (`@tokuly/core/links`), which stops at
 //! the same characters (anything not printable ASCII, and `< > " ` |`) and
 //! agrees on Japanese text, sentence punctuation and brackets around a link.
-//! Where the two libraries' rules differ, the edges are not the same:
-//! linkifyjs keeps a trailing `*` (`…/a*`) and a `)` it did not open inside a
-//! path (`…/a)b`) where linkify stops before them; linkify keeps a closing
-//! `'` (`…/a'b'`) and a trailing `%`, and a host with a trailing dot
-//! (`x.example./a`) ends its link at the dot. Hosts no browser opens
-//! (`-x.example`, `x..example`, `https:///…`) are links only to linkifyjs,
-//! an IPv6 literal (`http://[::1]/`) only to linkify.
+//! Both are tested with the same texts, `packages/core/src/links/cases.json`;
+//! the cases where the two libraries' rules differ (a trailing `*` or `%`, a
+//! `)` or `'` inside a path, hosts no browser opens, IPv6 literals) say so there.
 
 use std::ops::Range;
 
@@ -79,6 +75,29 @@ mod tests {
 
     fn http(text: &str) -> Vec<&str> {
         http_links(text).map(|range| &text[range]).collect()
+    }
+
+    /// The texts both finders are tested with: this one and the apps'
+    /// (`packages/core/src/links`). Where the libraries differ the case gives
+    /// `server` and `apps` apart.
+    #[test]
+    fn the_shared_cases() {
+        let shared: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../packages/core/src/links/cases.json")).unwrap();
+        let cases = shared["cases"].as_array().unwrap();
+        assert!(cases.len() > 30);
+        for case in cases {
+            let text = case["text"].as_str().unwrap();
+            let expected: Vec<&str> = case
+                .get("server")
+                .or_else(|| case.get("links"))
+                .and_then(serde_json::Value::as_array)
+                .unwrap_or_else(|| panic!("{text:?} has no expected links"))
+                .iter()
+                .map(|link| link.as_str().unwrap())
+                .collect();
+            assert_eq!(http(text), expected, "{text:?}");
+        }
     }
 
     #[test]

@@ -1,9 +1,43 @@
 import { describe, expect, it } from "vitest";
 import { findLinks } from ".";
+import shared from "./cases.json";
+
+interface Case {
+  text: string;
+  links?: string[];
+  server?: string[];
+  apps?: string[];
+  why?: string;
+}
 
 const urls = (text: string) => findLinks(text).map((link) => link.url);
 
+describe("the shared cases", () => {
+  // Both finders read the file; a malformed case would quietly expect nothing on one side.
+  it("give `links`, or `server`, `apps` and the reason they differ", () => {
+    for (const c of shared.cases as Case[]) {
+      const split = c.server !== undefined || c.apps !== undefined || c.why !== undefined;
+      if (split) {
+        expect(c.links, c.text).toBeUndefined();
+        expect(Array.isArray(c.server) && Array.isArray(c.apps), c.text).toBe(true);
+        expect(c.why?.trim(), c.text).toBeTruthy();
+        expect(c.server, c.text).not.toEqual(c.apps);
+      } else {
+        expect(Array.isArray(c.links), c.text).toBe(true);
+      }
+    }
+  });
+});
+
 describe("findLinks", () => {
+  // The same texts the server's finder is tested with (backend/crates/core/src/links.rs).
+  it.each((shared.cases as Case[]).map((c) => [c.text, c.apps ?? c.links ?? []] as const))(
+    "finds in %j what the shared cases say",
+    (text, expected) => {
+      expect(urls(text)).toEqual(expected);
+    },
+  );
+
   it("ends a link where Japanese text or sentence punctuation follows it", () => {
     expect(urls("https://example.com/を見て")).toEqual(["https://example.com/"]);
     expect(urls("詳しくは https://tokuly.example/a?b=1. です")).toEqual([
