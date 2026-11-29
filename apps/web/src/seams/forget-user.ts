@@ -21,9 +21,11 @@ export type ForgetUser = (queryClient: QueryClient, userId: string) => void;
 /**
  * What only a block hides (their community posts, comments, search hits,
  * them among likers and in rooms) is forgotten from
- * `src/features/<area>/forget-blocked-user.ts`, the same way. Only the
- * viewer's own block action runs it (`forgetBlockedUser`), never the push:
- * to the person blocked, a block must look like an unfriend.
+ * `src/features/<area>/forget-blocked-user.ts`, the same way. The viewer's
+ * own block runs it (`forgetBlockedUser`): the block action in the tab that
+ * blocked, and the `blockedUserId` push in their other tabs and devices,
+ * which only the blocker receives. `friendRemovedUserId` never does: to the
+ * person blocked, a block must look like an unfriend.
  */
 export type ForgetBlockedUser = ForgetUser;
 

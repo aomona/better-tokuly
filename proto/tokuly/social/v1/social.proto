@@ -1129,6 +1129,10 @@ message SocialEvent {
     FollowEntry follow_request_approved = 13;
     // Someone started following the recipient.
     FollowEntry new_follower = 14;
+    // The recipient blocked this user (from this session or another of
+    // theirs): forget what only a block hides. Sent to the blocker alone;
+    // to the person blocked a block looks like an unfriend.
+    string blocked_user_id = 15;
   }
 }
 

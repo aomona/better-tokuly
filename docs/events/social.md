@@ -98,7 +98,8 @@ Durable consumer `social`. Every handler is idempotent.
 | `friend_request_received` | recipient | A request arrived. |
 | `friend_request_cancelled_id` | recipient | The sender withdrew a request the recipient could still see. |
 | `friend_request_accepted` | the user who had asked | They are friends now (accept, crossed request, bump or invite completing a request). |
-| `friend_removed_user_id` | both sides | Unfriend, block of a friend, or the friend's account was deleted. A block between non-friends pushes nothing (blocks are silent). |
+| `friend_removed_user_id` | both sides | Unfriend, block of a friend, or the friend's account was deleted. A block between non-friends pushes nothing to the person blocked (blocks are silent). |
+| `blocked_user_id` | the blocker alone | They blocked someone (pushed after `friend_removed_user_id` if they were friends): every session of theirs forgets what only a block hides. Never sent to the person blocked; a repeated block pushes nothing. |
 | `bump` | both participants | A bump was recorded. Between strangers each gets their own shake's position as `location`. |
 | `friends_bumped` | mutual friends of two friends who bumped | At most once per pair every 10 minutes, to at most 200 friends. Without `location`: either of the two may hide their position from the recipient (ghost mode). |
 | `buzz`, `knock` | the friend | Buzz / knock. |

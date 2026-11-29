@@ -1,5 +1,6 @@
 import type { APIRequestContext, Browser, Page, TestInfo } from "@playwright/test";
 import { holdAnswers } from "./answers";
+import { pushes } from "./races";
 import { type Account, createAccount, expect, RpcError, rpc, signInAs, test } from "./support";
 
 const COMMUNITY = "tokuly.community.v1.CommunityService";
@@ -429,6 +430,42 @@ test("someone I block leaves a thread I had open, without a reload", async ({
   await page.goBack();
   await page.goBack();
   await expect(page.getByRole("heading", { name: thread.title })).toBeVisible();
+  await expect(theirs).toHaveCount(0);
+  await reads.release();
+  await expect(replies.filter({ hasText: "のこるへんじ" })).toBeVisible();
+  await expect(theirs).toHaveCount(0);
+});
+
+test("someone I block on another device leaves the thread open here, without a reload", async ({
+  page,
+  me,
+  request,
+}) => {
+  const member = await createAccount(request, "member");
+  const community = await createCommunity(request, me);
+  await join(request, community, me, member);
+  const thread = await createThread(
+    request,
+    await firstChannelId(request, community, me),
+    me,
+    `よそでブロック ${unique()}`,
+  );
+  const reply = (body: string, as: Account) =>
+    rpc(request, `${BOARD}/CreateReply`, { threadId: thread.id, body }, as);
+  await reply("よそでブロックされるへんじ", member);
+  await reply("のこるへんじ", me);
+
+  const connected = await pushes(page);
+  await page.goto(`/g/${community.handle}/t/${thread.shortId}`);
+  const replies = page.getByTestId("community-reply");
+  const theirs = replies.filter({ hasText: "よそでブロックされるへんじ" });
+  await expect(replies).toHaveCount(2);
+  await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
+
+  // Blocked from another device (they were never friends: no unfriend to hear of). Their reply
+  // leaves at once, before the replies are read again.
+  const reads = await holdAnswers(page, `${BOARD}/ListReplies`);
+  await rpc(request, "tokuly.social.v1.FriendService/BlockUser", { userId: member.userId }, me);
   await expect(theirs).toHaveCount(0);
   await reads.release();
   await expect(replies.filter({ hasText: "のこるへんじ" })).toBeVisible();

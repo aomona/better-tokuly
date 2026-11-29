@@ -21,15 +21,14 @@ jest.mock("#/lib/realtime", () => ({
   }),
 }));
 
-/** The server says a friendship with `userId` ended (an unfriend or a block, by either side). */
-const friendRemoved = (userId: string) =>
+const push = (event: social.SocialEvent["event"]) =>
   act(async () => {
     for (const listener of mockListeners)
-      listener({
-        topic: "",
-        body: { case: "social", value: { event: { case: "friendRemovedUserId", value: userId } } },
-      });
+      listener({ topic: "", body: { case: "social", value: { event } } });
   });
+
+/** The server says a friendship with `userId` ended (an unfriend or a block, by either side). */
+const friendRemoved = (userId: string) => push({ case: "friendRemovedUserId", value: userId });
 
 const friends = (...ids: string[]) =>
   create(social.ListFriendsResponseSchema, {
@@ -86,5 +85,14 @@ describe("a friendship the other side ended", () => {
     await friendRemoved("aoi");
     expect(queryClient.getQueryData(feed)).toBeUndefined();
     expect(queryClient.getQueriesData({ queryKey: shortKeys.all })).toEqual([[feed, undefined]]);
+  });
+});
+
+describe("a block the viewer made on another device", () => {
+  it("takes the person out as an unfriend does, also when they were not friends", async () => {
+    const queryClient = await phone();
+    await push({ case: "blockedUserId", value: "aoi" });
+    const map = queryClient.getQueryData<moments.ListMapMomentsResponse>(momentKeys.map);
+    expect(map?.moments.map((moment) => moment.id)).toEqual(["m2"]);
   });
 });

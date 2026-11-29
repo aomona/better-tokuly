@@ -93,7 +93,10 @@ export function useFriendsSync(): void {
     const off = client.onFrame((frame) => {
       if (frame.topic || frame.body.case !== "social") return;
       const event = frame.body.value.event;
-      if (event.case === "friendRemovedUserId") forgetUser(queryClient, event.value);
+      // The phone has no block of its own yet: a block from the viewer's other devices takes the
+      // person out as an unfriend does (what only a block hides goes once it has one).
+      if (event.case === "friendRemovedUserId" || event.case === "blockedUserId")
+        forgetUser(queryClient, event.value);
       else if (FRIEND_PUSHES.has(event.case ?? "")) void reread(queryClient, [friendKeys.all]);
     });
     client.start();

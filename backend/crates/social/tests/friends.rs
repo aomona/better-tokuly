@@ -195,6 +195,37 @@ async fn friendship_details_need_a_friendship() {
 }
 
 #[tokio::test]
+async fn a_block_reaches_the_blockers_own_sessions_alone() {
+    let ctx = start().await;
+    let (alice, bob, carol) = (ctx.app.user("alice").await, ctx.app.user("bob").await, ctx.app.user("carol").await);
+    ctx.befriend(&alice, &bob).await;
+    let block = |user_id: String| {
+        let ctx = &ctx;
+        let alice = alice.clone();
+        async move {
+            ctx.friends::<_, BlockUserResponse>("BlockUser", &alice, &BlockUserRequest { user_id, ..Default::default() })
+                .await
+                .unwrap()
+        }
+    };
+    // Every session of Alice's hears of the block, after the friendship ended; Bob hears an unfriend only.
+    let (mut alice_devices, mut bob_devices) = (ctx.app.listen_user(alice.id).await, ctx.app.listen_user(bob.id).await);
+    block(user_ref(&bob)).await;
+    assert_eq!(
+        pushes(&mut alice_devices, QUIET).await,
+        vec![Push::FriendRemovedUserId(bob.id.to_string()), Push::BlockedUserId(bob.id.to_string())]
+    );
+    assert_eq!(pushes(&mut bob_devices, QUIET).await, vec![Push::FriendRemovedUserId(alice.id.to_string())]);
+
+    // A stranger blocked is told nothing; a block repeated tells no one again.
+    let mut carol_devices = ctx.app.listen_user(carol.id).await;
+    block(user_ref(&carol)).await;
+    block(user_ref(&carol)).await;
+    assert_eq!(pushes(&mut alice_devices, QUIET).await, vec![Push::BlockedUserId(carol.id.to_string())]);
+    assert!(pushes(&mut carol_devices, QUIET).await.is_empty());
+}
+
+#[tokio::test]
 async fn blocking_is_silent_total_and_reversible() {
     let ctx = start().await;
     let (alice, bob, carol) = (ctx.app.user("alice").await, ctx.app.user("bob").await, ctx.app.user("carol").await);

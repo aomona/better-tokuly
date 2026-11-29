@@ -7,7 +7,10 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use tokuly_core::{events, prelude::*};
-use tokuly_proto::common::{PageInfo, UserSummary};
+use tokuly_proto::{
+    common::{PageInfo, UserSummary},
+    social::social_event::Event as Push,
+};
 
 use crate::{
     Social,
@@ -72,8 +75,12 @@ impl Social {
         follows.finish(self).await;
         if were_friends {
             // To the blocked user this is indistinguishable from being
-            // unfriended. Without a friendship nothing is pushed at all.
+            // unfriended. Without a friendship nothing is pushed to them at all.
             self.after_friendship_ended(user_id, target).await;
+        }
+        if newly_blocked {
+            // The blocker's other tabs and devices forget what only a block hides, as the one that blocked does.
+            self.push(user_id, Push::BlockedUserId(target.to_string())).await;
         }
         Ok(())
     }

@@ -30,8 +30,9 @@ at most once. This page is the client's half, and where the apps stand on it
    name them (studying friends, leaderboards) drop them at once. The
    viewer's own block also runs `forget-blocked-user.ts` for what only a
    block hides (community posts, comments, search, likers, people in a
-   room); the push never does: to the blocked person a block looks like an
-   unfriend.
+   room), and so does the `blockedUserId` push on the blocker's other tabs
+   and devices; `friendRemovedUserId` never does: to the blocked person a
+   block looks like an unfriend, and only the blocker hears of a block.
 4. **Versions only where order is lost.** Frames on one connection are in
    order, so rules 1–2 need nothing from the server. A version is needed where
    frames may be dropped or overtake each other, or one value has several
