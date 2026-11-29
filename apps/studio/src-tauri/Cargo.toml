@@ -9,8 +9,6 @@ publish = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
-# The release's content security policy goes into the configuration as JSON (`build.rs`).
-serde_json = "1"
 
 [dependencies]
 # Minor versions pinned to the JavaScript side (`@tauri-apps/api`, `@tauri-apps/plugin-opener`).

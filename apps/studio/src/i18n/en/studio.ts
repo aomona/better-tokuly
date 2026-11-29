@@ -27,6 +27,22 @@ export default {
       "This computer's keychain is not available, so you will need to sign in again next time.",
     safety: "Never share the code. Only your own browser signs you in.",
   },
+  server: {
+    title: "Which server?",
+    lead: "Anyone can run a Tokuly server. Enter the address of yours (for example tokuly.example).",
+    label: "Server address",
+    submit: "Connect to this server",
+    checking: "Checking the server…",
+    change: "Change server",
+    back: "Back",
+    invalid:
+      "That doesn't look like an address. Enter it like tokuly.example or https://tokuly.example.",
+    insecure: "Only https servers can be used. Check that the address starts with https://.",
+    unreachable:
+      "Couldn't reach the server. Check that the address is a Tokuly server's and that you're online.",
+    notTokuly: "This doesn't seem to be a Tokuly server. Check the address.",
+    notKept: "Couldn't save the server. Restart the app and try again.",
+  },
   account: {
     signOut: "Sign out",
     signedInAs: "Signed in as {{name}}",

@@ -37,5 +37,6 @@ export * as stamp from "./gen/tokuly/stamp/v1/stamp_pb.js";
 export * as video from "./gen/tokuly/video/v1/video_pb.js";
 export * as wallet from "./gen/tokuly/wallet/v1/wallet_pb.js";
 export * from "./rules.js";
+export * from "./server-check.js";
 export * from "./session.js";
 export * from "./time.js";

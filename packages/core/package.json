@@ -51,7 +51,8 @@
     "./tokens": "./src/tokens/index.ts",
     "./wallet": "./src/wallet/index.ts",
     "./*/keys": "./src/*/keys.ts",
-    "./*/forget": "./src/*/forget.ts"
+    "./*/forget": "./src/*/forget.ts",
+    "./server": "./src/server/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -71,6 +72,7 @@
     "culori": "^4.0.2",
     "date-fns": "4.4.0",
     "i18next": "catalog:",
+    "ipaddr.js": "2.5.0",
     "linkifyjs": "4.4.0",
     "pretty-bytes": "7.2.0",
     "supercluster": "9.1.0",

@@ -1,11 +1,11 @@
 import { common } from "@tokuly/api";
-import { Copy, ExternalLink, LogIn, Radio } from "lucide-react";
+import { Copy, ExternalLink, LogIn, Radio, Server } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "#/components/button";
 import { api, authClient } from "#/lib/api";
-import { APP_VERSION } from "#/lib/config";
+import { APP_VERSION, SERVER_URL } from "#/lib/config";
 import { copyText, deviceId, deviceName, openInBrowser } from "#/lib/desktop";
 import { type DeviceCode, deviceLogin } from "./device-login";
 
@@ -17,9 +17,9 @@ type Phase =
 /**
  * Signing in: the studio shows a code, the person's browser (where they are
  * signed in already) approves it, and the session arrives here. No password
- * is ever typed into the studio.
+ * is ever typed into the studio. The server it signs in to can be changed here.
  */
-export function SignInScreen() {
+export function SignInScreen({ onChangeServer }: { onChangeServer(): void }) {
   const { t } = useTranslation("studio");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const attempt = useRef<AbortController | null>(null);
@@ -92,6 +92,15 @@ export function SignInScreen() {
               onClick={() => void start()}
             >
               {phase.kind === "starting" ? t("signIn.starting") : t("signIn.start")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Server />}
+              onClick={onChangeServer}
+              data-testid="change-server"
+            >
+              {t("server.change")} · {new URL(SERVER_URL).host}
             </Button>
           </>
         )}

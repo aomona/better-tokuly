@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { Toaster } from "sonner";
 import { App } from "./app";
 import { api } from "./lib/api";
+import { SERVER_URL } from "./lib/config";
 import { followSystemTheme, themeCss } from "./lib/theme";
 import "./styles.css";
 
@@ -19,7 +20,8 @@ const queryClient = new QueryClient({
 
 // Another account (or a sign-out elsewhere) makes everything held here stale: start over.
 api.session.onAccountChange(() => window.location.reload());
-void api.session.restore();
+// No server chosen yet: the app asks for one first (`App`).
+if (SERVER_URL) void api.session.restore();
 
 const root = document.getElementById("root");
 if (root)

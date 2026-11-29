@@ -8,12 +8,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/button";
 import { followOwnStreams } from "#/features/chat/room";
+import { ServerScreen } from "#/features/server/server-screen";
 import { SignInScreen } from "#/features/session/sign-in-screen";
 import { CreateStreamDialog } from "#/features/streams/create-dialog";
 import { useMyChannels } from "#/features/streams/queries";
 import { NoChannel, StreamList } from "#/features/streams/stream-list";
 import { StreamView } from "#/features/streams/stream-view";
 import { api } from "#/lib/api";
+import { SERVER_URL } from "#/lib/config";
 import { realtime } from "#/lib/realtime";
 
 /** The session as it is now; the app shows sign-in, the studio, or nothing yet. */
@@ -25,9 +27,19 @@ function useSession(): SessionState {
 }
 
 export function App() {
+  return SERVER_URL ? <OnServer /> : <ServerScreen />;
+}
+
+function OnServer() {
   const session = useSession();
+  const [changingServer, setChangingServer] = useState(false);
   if (session.status === "unknown") return <div className="h-full" data-testid="starting" />;
-  if (session.status === "signedOut") return <SignInScreen />;
+  if (session.status === "signedOut")
+    return changingServer ? (
+      <ServerScreen onBack={() => setChangingServer(false)} />
+    ) : (
+      <SignInScreen onChangeServer={() => setChangingServer(true)} />
+    );
   return <Studio name={session.me.user?.displayName ?? ""} />;
 }
 

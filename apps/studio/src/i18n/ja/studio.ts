@@ -23,6 +23,22 @@ export default {
       "このパソコンの鍵束（キーチェーン）が使えないので、次に起動したときはもう一度ログインしてね。",
     safety: "コードは他の人に教えないでね。ログインに使うのはあなたのブラウザだけです。",
   },
+  server: {
+    title: "どのサーバーにつなぐ？",
+    lead: "Tokuly はだれでもサーバーを立てられます。使っているサーバーのアドレスを入れてね（例: tokuly.example）。",
+    label: "サーバーのアドレス",
+    submit: "このサーバーにつなぐ",
+    checking: "サーバーを確認中…",
+    change: "サーバーを変える",
+    back: "もどる",
+    invalid:
+      "アドレスの形がちがうみたい。tokuly.example や https://tokuly.example のように入れてね。",
+    insecure: "https のサーバーにだけつなげます。アドレスが https:// ではじまるか確認してね。",
+    unreachable:
+      "サーバーにつながりませんでした。アドレスが Tokuly のサーバーのものか、ネットワークがつながっているか確認してね。",
+    notTokuly: "ここは Tokuly のサーバーではないみたい。アドレスを確認してね。",
+    notKept: "サーバーを保存できませんでした。アプリを再起動して、もう一度ためしてね。",
+  },
   account: {
     signOut: "ログアウト",
     signedInAs: "{{name}} でログイン中",

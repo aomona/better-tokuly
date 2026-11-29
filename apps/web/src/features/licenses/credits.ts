@@ -158,6 +158,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
           "MIT",
         ),
         library("i18next", "i18next", "https://www.i18next.com/", "MIT"),
+        library("ipaddr.js", "ipaddr.js", "https://github.com/whitequark/ipaddr.js", "MIT"),
         library(
           "dotLottie Web",
           "@lottiefiles/dotlottie-web",

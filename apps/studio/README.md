@@ -15,16 +15,17 @@ pnpm --filter @tokuly/studio e2e                       # the front end in Chrome
 Linux needs the webview's development packages (`webkit2gtk-4.1`, `libsoup-3.0`,
 `librsvg`, `libayatana-appindicator3`; `tools/agent/machine/provision.sh` installs them).
 
-**The server.** `VITE_TOKULY_URL` (read at build time) is the one origin the
-app talks to, as for the phone app: the API under `/api`, the realtime
-endpoints, the web app. The default, `http://localhost:3000`, is the web dev
-server, which forwards `/api` to the dev API. A server in production lists the
-studio's origins (`tauri://localhost`, `http://tauri.localhost`) in
+**The server.** The person chooses it on first launch (`src/features/server/`),
+as in Misskey and Mastodon clients, and can change it from the sign-in screen:
+one origin for the API under `/api`, the realtime endpoints and the web app.
+It is checked to be a Tokuly server before it is kept, and each server keeps
+its own sign-in. A release takes `https` only; its content security policy
+lets it connect to any server over TLS. `VITE_TOKULY_URL` (read at build time)
+is only the address offered. A development build talks to it, or to the web dev
+server at `http://localhost:3000`, without asking. A server in production lists
+the studio's origins (`tauri://localhost`, `http://tauri.localhost`) in
 `TOKULY_CORS_ORIGINS` and `TOKULY_RT_ALLOWED_ORIGINS`; development servers
-allow them already. A release connects to that origin only (its content
-security policy is made for it at build time, `src-tauri/src/csp.rs`), so the
-realtime WebSocket must be on it too (`wss://<origin>/rt/ws`); a server on this
-machine may use any local port.
+allow them already.
 
 ## Signing in
 
@@ -45,6 +46,7 @@ reading anything, and so does not sign back in.
 ## Layout
 
 ```
+src/features/server/    choosing the server
 src/features/session/   device login, the sign-in screen
 src/features/streams/   the channel's streams, a new stream, the stream key, the stats bar
 src/features/chat/      the chat with its moderation, the realtime room of a stream

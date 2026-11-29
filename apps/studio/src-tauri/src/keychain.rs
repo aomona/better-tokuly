@@ -5,8 +5,8 @@
 /// The keychain service every entry of the studio is filed under.
 const SERVICE: &str = "jp.tokuly.studio";
 
-/// The entry for `server` (`VITE_TOKULY_URL`), so that a development server
-/// and the real one keep separate sessions.
+/// The entry for `server` (the origin the person chose), so that each server
+/// keeps its own session and switching back finds it.
 fn entry(server: &str) -> Result<keyring::Entry, String> {
     if !(server.starts_with("https://") || server.starts_with("http://")) || server.len() > 200 {
         return Err("not a server origin".to_owned());
