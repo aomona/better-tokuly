@@ -60,7 +60,7 @@ jobs:
           esac
       # A stable release freezes every migration it ships (docs/agents/process.md, "Releasing"):
       # the table lists exactly them, and none changed since the stable release before.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.version.outputs.prerelease == 'false'
         with:
           fetch-depth: 0
@@ -105,13 +105,13 @@ jobs:
       # The release key's certificate (docs/agents/machine.md): a release APK is signed by it.
       RELEASE_CERT_SHA256: cec266b1fd5f32ed7f8d2bb18b59f2522fccd8cf39f2018bff1d4c8965bc40b0
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-js
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       # A release signs with the release key; a dry run with a key made here, so an APK built from
       # a branch is never one a phone takes as an update of the released app.
       - name: The signing key
@@ -171,7 +171,7 @@ jobs:
             [ "$signer" != "$RELEASE_CERT_SHA256" ] || { echo "::error::A dry run must not carry the release key"; exit 1; }
           fi
           rm "$RUNNER_TEMP/release.p12"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-android
           path: ${{ runner.temp }}/app/*.apk
@@ -200,7 +200,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The webview's development packages
         if: runner.os == 'Linux'
         run: |
@@ -216,7 +216,7 @@ jobs:
         with:
           toolchain: ${{ steps.rust.outputs.toolchain }}
           targets: ${{ matrix.targets }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: apps/studio/src-tauri
           shared-key: studio
@@ -252,12 +252,12 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       PRERELEASE: ${{ needs.version.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: tokuly-*
           path: binaries
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: app-*
           merge-multiple: true
