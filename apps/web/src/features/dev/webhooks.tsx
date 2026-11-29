@@ -1,13 +1,14 @@
+import { useStore } from "@tanstack/react-form";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Plus, RefreshCw, RotateCw, Send, Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Card, Chip } from "#/components/ui/card";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Dialog } from "#/components/ui/dialog";
-import { TextField } from "#/components/ui/field";
+import { refuseFields, useAppForm, useFieldContext, withForm } from "#/components/ui/form";
 import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState, ListRow, Page, Skeleton } from "#/components/ui/page";
 import { SwitchRow } from "#/components/ui/switch";
@@ -35,89 +36,108 @@ import {
   When,
 } from "./parts";
 import { CodeBlock } from "./reference/code-block";
+import {
+  eventTypesRule,
+  WEBHOOK_DESCRIPTION_MAX,
+  WEBHOOK_URL_MAX,
+  webhookDescriptionRule,
+  webhookUrlRule,
+} from "./rules";
 
 /** The event sent by "send a test": nobody subscribes to it. */
 const PING = "ping";
 
-interface WebhookDraft {
-  url: string;
-  description: string;
-  eventTypes: string[];
-}
+const emptyWebhook = { url: "", description: "", eventTypes: [] as string[] };
 
-const draftReady = (draft: WebhookDraft) => draft.url.trim() !== "" && draft.eventTypes.length > 0;
+/** Which field a refusal of the server belongs under. */
+const FIELD_OF_REASON = {
+  WEBHOOK_URL_INVALID: "url",
+  DESCRIPTION_TOO_LONG: "description",
+  EVENT_TYPES_REQUIRED: "eventTypes",
+  EVENT_TYPE_UNKNOWN: "eventTypes",
+} as const;
 
 /** URL, description and the events to receive. */
-function WebhookFields({
-  draft,
-  onChange,
-}: {
-  draft: WebhookDraft;
-  onChange(draft: WebhookDraft): void;
-}) {
-  const { t } = useTranslation("dev");
+const WebhookFields = withForm({
+  defaultValues: emptyWebhook,
+  render: function WebhookFieldsRender({ form }) {
+    const { t } = useTranslation("dev");
+    return (
+      <>
+        <form.AppField name="url" validators={{ onChange: webhookUrlRule }}>
+          {(field) => (
+            <field.TextField
+              namespace="dev"
+              label={t("webhooks.url")}
+              hint={t("webhooks.urlHint")}
+              placeholder="https://example.com/tokuly/webhook"
+              inputMode="url"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={WEBHOOK_URL_MAX}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="description" validators={{ onChange: webhookDescriptionRule }}>
+          {(field) => (
+            <field.TextField
+              live
+              namespace="dev"
+              label={t("webhooks.description")}
+              maxLength={WEBHOOK_DESCRIPTION_MAX}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="eventTypes" validators={{ onChange: eventTypesRule }}>
+          {(field) => (
+            <fieldset>
+              <legend className="mb-1.5 px-1 text-sm font-bold text-ink-soft">
+                {t("webhooks.events")}
+              </legend>
+              <EventTypeChoices />
+              <field.Errors namespace="dev" />
+            </fieldset>
+          )}
+        </form.AppField>
+      </>
+    );
+  },
+});
+
+/** The events a webhook can receive, as check boxes of the `eventTypes` field in context. */
+function EventTypeChoices() {
+  const field = useFieldContext<string[]>();
+  const chosen = useStore(field.store, (state) => state.value);
   const catalogue = useQuery(eventTypesQuery);
+  if (catalogue.isPending) return <Skeleton className="h-48" />;
+  if (catalogue.isError)
+    return <Notice tone="danger">{errorMessage(catalogue.error, { namespace: "dev" })}</Notice>;
   const toggle = (type: string, on: boolean) =>
-    onChange({
-      ...draft,
-      eventTypes: on
-        ? [...draft.eventTypes, type]
-        : draft.eventTypes.filter((other) => other !== type),
-    });
+    field.handleChange(on ? [...chosen, type] : chosen.filter((other) => other !== type));
   return (
-    <>
-      <TextField
-        label={t("webhooks.url")}
-        hint={t("webhooks.urlHint")}
-        value={draft.url}
-        onChange={(event) => onChange({ ...draft, url: event.target.value })}
-        placeholder="https://example.com/tokuly/webhook"
-        inputMode="url"
-        autoCapitalize="none"
-        spellCheck={false}
-        maxLength={2000}
-        required
-      />
-      <TextField
-        label={t("webhooks.description")}
-        value={draft.description}
-        onChange={(event) => onChange({ ...draft, description: event.target.value })}
-        maxLength={200}
-      />
-      <fieldset>
-        <legend className="mb-1.5 px-1 text-sm font-bold text-ink-soft">
-          {t("webhooks.events")}
-        </legend>
-        {catalogue.isPending ? (
-          <Skeleton className="h-48" />
-        ) : catalogue.isError ? (
-          <Notice tone="danger">{errorMessage(catalogue.error, { namespace: "dev" })}</Notice>
-        ) : (
-          <ul className="divide-y-2 divide-line rounded-2xl border-2 border-line">
-            {catalogue.data
-              .filter((event) => event.type !== PING)
-              .map((event) => (
-                <li key={event.type}>
-                  <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-surface-2">
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 accent-brand"
-                      checked={draft.eventTypes.includes(event.type)}
-                      onChange={(change) => toggle(event.type, change.target.checked)}
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-mono text-sm font-bold">{event.type}</span>
-                      <span className="block text-xs leading-relaxed text-ink-soft">
-                        {localized(event.description)}
-                      </span>
-                    </span>
-                  </label>
-                </li>
-              ))}
-          </ul>
-        )}
-      </fieldset>
-    </>
+    <ul className="divide-y-2 divide-line rounded-2xl border-2 border-line">
+      {catalogue.data
+        .filter((event) => event.type !== PING)
+        .map((event) => (
+          <li key={event.type}>
+            <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-surface-2">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 accent-brand"
+                checked={chosen.includes(event.type)}
+                onChange={(change) => toggle(event.type, change.target.checked)}
+                onBlur={field.handleBlur}
+              />
+              <span className="min-w-0">
+                <span className="block font-mono text-sm font-bold">{event.type}</span>
+                <span className="block text-xs leading-relaxed text-ink-soft">
+                  {localized(event.description)}
+                </span>
+              </span>
+            </label>
+          </li>
+        ))}
+    </ul>
   );
 }
 
@@ -155,7 +175,7 @@ export function WebhooksScreen({ botId }: { botId: string }) {
   const { t } = useTranslation("dev");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<WebhookDraft | null>(null);
+  const [creating, setCreating] = useState(false);
   const [revealed, setRevealed] = useState<RevealedSecret | null>(null);
   const [createdId, setCreatedId] = useState<string>();
 
@@ -166,24 +186,34 @@ export function WebhooksScreen({ botId }: { botId: string }) {
   const open = (webhookId: string) =>
     navigate({ to: "/developers/webhooks/$webhookId", params: { webhookId } });
 
-  const create = useSecretAction(
-    (form: WebhookDraft) => webhookClient().createWebhook({ ...form, url: form.url.trim(), botId }),
-    (response) => {
-      setDraft(null);
-      setCreatedId(response.webhook?.id);
-      setRevealed({
-        title: t("webhooks.secretTitle"),
-        lead: t("webhooks.secretLead"),
-        secret: response.secret,
-      });
-      void queryClient.invalidateQueries({ queryKey: keys.webhooks(botId) });
+  const form = useAppForm({
+    defaultValues: emptyWebhook,
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        const response = await webhookClient().createWebhook({
+          ...value,
+          url: value.url.trim(),
+          botId,
+        });
+        setCreating(false);
+        formApi.reset();
+        setCreatedId(response.webhook?.id);
+        setRevealed({
+          title: t("webhooks.secretTitle"),
+          lead: t("webhooks.secretLead"),
+          secret: response.secret,
+        });
+        void queryClient.invalidateQueries({ queryKey: keys.webhooks(botId) });
+      } catch (error) {
+        const text = refuseFields(formApi, error, FIELD_OF_REASON, "dev");
+        if (text) toast.error(text);
+      }
     },
-  );
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (draft && draftReady(draft)) void create.run(draft);
+  });
+  const start = () => {
+    form.reset();
+    setCreating(true);
   };
-  const start = () => setDraft({ url: "", description: "", eventTypes: [] });
 
   return (
     <Page
@@ -234,27 +264,20 @@ export function WebhooksScreen({ botId }: { botId: string }) {
         </Card>
       )}
 
-      <Dialog
-        open={draft !== null}
-        onOpenChange={(next) => !next && setDraft(null)}
-        title={t("webhooks.newTitle")}
-        footer={
-          <Button
-            type="submit"
-            form="dev-webhook-form"
-            loading={create.busy}
-            disabled={!draft || !draftReady(draft)}
-          >
-            {t("webhooks.create")}
-          </Button>
-        }
-      >
-        {draft && (
-          <form id="dev-webhook-form" onSubmit={submit} className="flex flex-col gap-4">
-            <WebhookFields draft={draft} onChange={setDraft} />
-          </form>
-        )}
-      </Dialog>
+      <form.AppForm>
+        <Dialog
+          open={creating}
+          onOpenChange={setCreating}
+          title={t("webhooks.newTitle")}
+          footer={
+            <form.SubmitButton form="dev-webhook-form">{t("webhooks.create")}</form.SubmitButton>
+          }
+        >
+          <form.Form id="dev-webhook-form" className="flex flex-col gap-4">
+            <WebhookFields form={form} />
+          </form.Form>
+        </Dialog>
+      </form.AppForm>
       <SecretDialog
         revealed={revealed}
         onClose={() => {
@@ -290,11 +313,6 @@ function WebhookDetail({ webhook }: { webhook: dev.Webhook }) {
   const { t } = useTranslation("dev");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<WebhookDraft>({
-    url: webhook.url,
-    description: webhook.description,
-    eventTypes: webhook.eventTypes,
-  });
   const [rotating, setRotating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [revealed, setRevealed] = useState<RevealedSecret | null>(null);
@@ -311,7 +329,7 @@ function WebhookDetail({ webhook }: { webhook: dev.Webhook }) {
 
   // The update replaces every field: what is not being changed is sent as it is saved.
   const update = useMutation({
-    mutationFn: (change: Partial<WebhookDraft> & { paused: boolean }) =>
+    mutationFn: (change: { paused: boolean }) =>
       webhookClient().updateWebhook({
         webhookId: webhook.id,
         url: webhook.url,
@@ -321,6 +339,29 @@ function WebhookDetail({ webhook }: { webhook: dev.Webhook }) {
       }),
     onSuccess: (response) => store(response.webhook),
     onError,
+  });
+
+  const form = useAppForm({
+    defaultValues: {
+      url: webhook.url,
+      description: webhook.description,
+      eventTypes: webhook.eventTypes,
+    },
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        const response = await webhookClient().updateWebhook({
+          webhookId: webhook.id,
+          ...value,
+          url: value.url.trim(),
+          paused: !active,
+        });
+        store(response.webhook);
+        toast.success(t("webhooks.saved"));
+      } catch (error) {
+        const text = refuseFields(formApi, error, FIELD_OF_REASON, "dev");
+        if (text) toast.error(text);
+      }
+    },
   });
 
   const ping = useMutation({
@@ -452,22 +493,12 @@ function WebhookDetail({ webhook }: { webhook: dev.Webhook }) {
 
       <Section title={t("webhooks.settings")}>
         <Card className="p-4">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!draftReady(draft)) return;
-              update.mutate(
-                { ...draft, url: draft.url.trim(), paused: !active },
-                { onSuccess: () => toast.success(t("webhooks.saved")) },
-              );
-            }}
-            className="flex flex-col gap-4"
-          >
-            <WebhookFields draft={draft} onChange={setDraft} />
-            <Button type="submit" loading={update.isPending} disabled={!draftReady(draft)}>
-              {t("webhooks.save")}
-            </Button>
-          </form>
+          <form.AppForm>
+            <form.Form className="flex flex-col gap-4">
+              <WebhookFields form={form} />
+              <form.SubmitButton>{t("webhooks.save")}</form.SubmitButton>
+            </form.Form>
+          </form.AppForm>
         </Card>
       </Section>
 

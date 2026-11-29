@@ -254,6 +254,29 @@ test("an OAuth app is registered and the PKCE flow leads through the consent scr
   expect((await callWithToken(request, `${TOKENS}/GetCurrentToken`, accessToken)).status).toBe(401);
 });
 
+test("the app form says what is wrong before sending, a native app's scheme only for a client on the device", async ({
+  page,
+  me: _me,
+}) => {
+  await page.goto("/developers/apps");
+  await page.getByRole("button", { name: "登録する", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  const invalid = dialog.getByText("使えないリダイレクトURIがあります");
+
+  // Nothing filled in: each rule speaks under its field.
+  await dialog.getByRole("button", { name: "登録する" }).click();
+  await expect(dialog.getByText("アプリ名は1〜60文字で入力してね")).toBeVisible();
+  await expect(dialog.getByText("リダイレクトURIを1つ以上入力してね")).toBeVisible();
+  await expect(dialog.getByText("できることを1つ以上えらんでね")).toBeVisible();
+
+  // A server-side app may not use an app's own scheme; one on the device may.
+  await dialog.getByLabel("リダイレクトURI").fill("com.example.odekake:/callback");
+  await expect(invalid).toBeVisible();
+  await dialog.getByRole("combobox", { name: "アプリの種類" }).click();
+  await page.getByRole("option", { name: /端末で動くアプリ/ }).click();
+  await expect(invalid).toBeHidden();
+});
+
 test("the consent page never approves by itself and only leaves when a button is pressed", async ({
   page,
   request,

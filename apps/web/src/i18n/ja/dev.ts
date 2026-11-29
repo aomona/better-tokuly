@@ -189,6 +189,7 @@ export default {
     emptyBody: "はじめてのBotをつくってみよう!",
     handle: "ハンドル",
     handleHint: "3〜24文字の a-z、0-9、_、-",
+    handleAvailable: "このハンドルは使えます！",
     handleChangeHint: "ハンドルを変えられるのは週に数回までです",
     displayName: "なまえ",
     bio: "自己紹介",

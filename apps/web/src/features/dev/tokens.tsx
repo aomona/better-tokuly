@@ -1,12 +1,12 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, KeyRound, Plus, Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Card, Chip } from "#/components/ui/card";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Dialog } from "#/components/ui/dialog";
-import { TextField } from "#/components/ui/field";
+import { useAppForm } from "#/components/ui/form";
 import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
@@ -23,6 +23,7 @@ import {
   useSecretAction,
   When,
 } from "./parts";
+import { scopesRule, TOKEN_NAME_MAX, tokenNameRule } from "./rules";
 import { ScopePicker } from "./scope-picker";
 import { UsagePanel } from "./usage";
 
@@ -46,7 +47,6 @@ export function TokenFormDialog({
   open,
   onOpenChange,
   title,
-  busy,
   onSubmit,
   offered,
   lead,
@@ -55,60 +55,79 @@ export function TokenFormDialog({
   onOpenChange(open: boolean): void;
   title: string;
   lead?: string;
-  busy: boolean;
-  onSubmit(draft: TokenDraft): void;
+  /** Creates the token; the form stays busy until it settles. */
+  onSubmit(draft: TokenDraft): Promise<void>;
   /** Leaves scopes out of the choice. */
   offered?(scope: dev.ScopeInfo): boolean;
 }) {
   const { t } = useTranslation("dev");
-  const [name, setName] = useState("");
-  const [scopes, setScopes] = useState<string[]>([]);
-  const [expiry, setExpiry] = useState<dev.TokenExpiry>(dev.TokenExpiry.TOKEN_EXPIRY_30_DAYS);
-  const ready = name.trim().length > 0 && scopes.length > 0;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (ready) onSubmit({ name: name.trim(), scopes, expiry });
-  };
+  const form = useAppForm({
+    defaultValues: {
+      name: "",
+      scopes: [] as string[],
+      expiry: dev.TokenExpiry.TOKEN_EXPIRY_30_DAYS,
+    } satisfies TokenDraft,
+    onSubmit: ({ value }) => onSubmit({ ...value, name: value.name.trim() }),
+  });
   return (
-    <Dialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      description={lead}
-      footer={
-        <Button type="submit" form="dev-token-form" loading={busy} disabled={!ready}>
-          {t("tokens.create")}
-        </Button>
-      }
-    >
-      <form id="dev-token-form" onSubmit={submit} className="flex flex-col gap-4">
-        <TextField
-          label={t("tokens.name")}
-          hint={t("tokens.nameHint")}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={60}
-          autoComplete="off"
-          required
-        />
-        <SelectField
-          label={t("tokens.expiry")}
-          value={String(expiry)}
-          onChange={(next) => setExpiry(Number(next) as dev.TokenExpiry)}
-          options={EXPIRIES.map((value) => ({
-            value: String(value),
-            label: t(`tokens.expiries.${value}`),
-          }))}
-        />
-        {expiry === dev.TokenExpiry.TOKEN_EXPIRY_NEVER && (
-          <Notice tone="warning">{t("tokens.neverWarning")}</Notice>
-        )}
-        <div>
-          <p className="mb-1.5 px-1 text-sm font-bold text-ink-soft">{t("tokens.scopes")}</p>
-          <ScopePicker value={scopes} onChange={setScopes} offered={offered} />
-        </div>
-      </form>
-    </Dialog>
+    <form.AppForm>
+      <Dialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        description={lead}
+        footer={<form.SubmitButton form="dev-token-form">{t("tokens.create")}</form.SubmitButton>}
+      >
+        <form.Form id="dev-token-form" className="flex flex-col gap-4">
+          <form.AppField name="name" validators={{ onChange: tokenNameRule }}>
+            {(field) => (
+              <field.TextField
+                namespace="dev"
+                label={t("tokens.name")}
+                hint={t("tokens.nameHint")}
+                maxLength={TOKEN_NAME_MAX}
+                autoComplete="off"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="expiry">
+            {(field) => (
+              <field.Control>
+                {(expiry: dev.TokenExpiry, change) => (
+                  <>
+                    <SelectField
+                      label={t("tokens.expiry")}
+                      value={String(expiry)}
+                      onChange={(next) => change(Number(next) as dev.TokenExpiry)}
+                      options={EXPIRIES.map((value) => ({
+                        value: String(value),
+                        label: t(`tokens.expiries.${value}`),
+                      }))}
+                    />
+                    {expiry === dev.TokenExpiry.TOKEN_EXPIRY_NEVER && (
+                      <Notice tone="warning">{t("tokens.neverWarning")}</Notice>
+                    )}
+                  </>
+                )}
+              </field.Control>
+            )}
+          </form.AppField>
+          <form.AppField name="scopes" validators={{ onChange: scopesRule }}>
+            {(field) => (
+              <div>
+                <p className="mb-1.5 px-1 text-sm font-bold text-ink-soft">{t("tokens.scopes")}</p>
+                <field.Control>
+                  {(scopes: string[], change) => (
+                    <ScopePicker value={scopes} onChange={change} offered={offered} />
+                  )}
+                </field.Control>
+                <field.Errors namespace="dev" />
+              </div>
+            )}
+          </form.AppField>
+        </form.Form>
+      </Dialog>
+    </form.AppForm>
   );
 }
 
@@ -300,7 +319,6 @@ export function TokensScreen() {
           open
           onOpenChange={setCreating}
           title={t("tokens.newTitle")}
-          busy={create.busy}
           onSubmit={create.run}
         />
       )}

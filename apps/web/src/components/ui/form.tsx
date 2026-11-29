@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-form";
 import { errorReason } from "@tokuly/api";
 import type { FormEvent, ReactNode } from "react";
+import * as v from "valibot";
 import { errorMessage, reasonText } from "#/lib/errors";
 import { Button, type ButtonProps } from "./button";
 import { TextArea, type TextAreaProps, TextField, type TextFieldProps } from "./field";
@@ -150,11 +151,49 @@ function FormCheckbox({ children, namespace }: Namespaced & { children: ReactNod
 }
 
 /**
+ * Any other control bound to the field in context (a switch, a picker):
+ * `children` gets the value and the setter, and is drawn again whenever the
+ * field changes.
+ */
+function FormControl<Value>({
+  children,
+}: {
+  children: (value: Value, change: (value: Value) => void) => ReactNode;
+}) {
+  const field = useFieldContext<Value>();
+  const value = useStore(field.store, (state) => state.value);
+  return children(value, field.handleChange);
+}
+
+/**
+ * The error of a field drawn by the feature itself (a list of check boxes),
+ * for under it.
+ */
+function FormErrors({ namespace }: Namespaced) {
+  const error = useFieldError(false, namespace);
+  if (!error) return null;
+  return (
+    <p role="alert" className="mt-1.5 px-1 text-sm font-normal text-danger">
+      {error}
+    </p>
+  );
+}
+
+/**
  * The `<form>` element: submitting runs the rules and then `onSubmit`. The
  * browser's own checks are off (`noValidate`): the rules say what is wrong,
- * in the app's words.
+ * in the app's words. `id` lets a submit button outside it (a dialog's
+ * footer, `form={id}`) send it.
  */
-function Form({ className, children }: { className?: string; children: ReactNode }) {
+function Form({
+  id,
+  className,
+  children,
+}: {
+  id?: string;
+  className?: string;
+  children: ReactNode;
+}) {
   const form = useFormContext();
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -162,7 +201,7 @@ function Form({ className, children }: { className?: string; children: ReactNode
     void form.handleSubmit();
   };
   return (
-    <form onSubmit={submit} noValidate className={className}>
+    <form id={id} onSubmit={submit} noValidate className={className}>
       {children}
     </form>
   );
@@ -199,11 +238,25 @@ function FormError({ error }: { error: string | null | undefined }) {
 export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField: FormTextField, TextArea: FormTextArea, Checkbox: FormCheckbox },
+  fieldComponents: {
+    TextField: FormTextField,
+    TextArea: FormTextArea,
+    Checkbox: FormCheckbox,
+    Errors: FormErrors,
+    Control: FormControl,
+  },
   formComponents: { Form, SubmitButton },
 });
 
 export { FormError, FormTextField, useFieldContext };
+
+/**
+ * The reason a rule refuses `value` with, for a validator that picks its
+ * rule from another field (`onChangeListenTo`).
+ */
+export function reasonOf(rule: v.GenericSchema, value: unknown): string | undefined {
+  return v.safeParse(rule, value).issues?.[0]?.message;
+}
 
 /** A form whose fields can be marked refused (`refuseFields`). */
 interface RefusableForm<Name extends string> {

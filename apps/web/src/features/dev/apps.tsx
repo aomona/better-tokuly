@@ -1,15 +1,16 @@
+import { useStore } from "@tanstack/react-form";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { media } from "@tokuly/api";
 import { ChevronRight, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Card, Chip } from "#/components/ui/card";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Dialog } from "#/components/ui/dialog";
-import { TextArea, TextField } from "#/components/ui/field";
+import { reasonOf, refuseFields, useAppForm, withForm } from "#/components/ui/form";
 import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState, ListRow, Page, Skeleton } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
@@ -34,11 +35,21 @@ import {
   When,
 } from "./parts";
 import { CodeBlock } from "./reference/code-block";
+import {
+  APP_DESCRIPTION_MAX,
+  APP_NAME_MAX,
+  appDescriptionRule,
+  appNameRule,
+  linesOf,
+  pageUrlRule,
+  redirectUrisRule,
+  scopesRule,
+} from "./rules";
 import { ScopePicker } from "./scope-picker";
 import { UsagePanel } from "./usage";
 
 /** The editable fields of an application as the form holds them. */
-interface AppDraft {
+interface AppValues {
   name: string;
   description: string;
   homepageUrl: string;
@@ -52,7 +63,7 @@ interface AppDraft {
   iconAssetId: string | undefined;
 }
 
-const EMPTY_DRAFT: AppDraft = {
+const EMPTY_APP: AppValues = {
   name: "",
   description: "",
   homepageUrl: "",
@@ -64,7 +75,7 @@ const EMPTY_DRAFT: AppDraft = {
   iconAssetId: undefined,
 };
 
-const draftOf = (app: dev.App): AppDraft => ({
+const valuesOf = (app: dev.App): AppValues => ({
   name: app.name,
   description: app.description,
   homepageUrl: app.homepageUrl,
@@ -76,109 +87,181 @@ const draftOf = (app: dev.App): AppDraft => ({
   iconAssetId: undefined,
 });
 
-const linesOf = (text: string) =>
-  text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+/** What the server takes from the form: trimmed, the redirect URIs as a list. */
+const requestOf = (value: AppValues) => ({
+  ...value,
+  name: value.name.trim(),
+  description: value.description.trim(),
+  homepageUrl: value.homepageUrl.trim(),
+  privacyPolicyUrl: value.privacyPolicyUrl.trim(),
+  redirectUris: linesOf(value.redirectUris),
+});
+
+/** Which field a refusal of the server belongs under. */
+const FIELD_OF_REASON = {
+  APP_NAME_INVALID: "name",
+  DESCRIPTION_TOO_LONG: "description",
+  REDIRECT_URI_REQUIRED: "redirectUris",
+  REDIRECT_URI_INVALID: "redirectUris",
+  TOO_MANY_REDIRECT_URIS: "redirectUris",
+  SCOPES_REQUIRED: "scopes",
+  SCOPE_UNKNOWN: "scopes",
+} as const;
 
 /** The fields of an application, for registering one and for editing it. */
-function AppFields({
-  draft,
-  onChange,
-  current,
-}: {
-  draft: AppDraft;
-  onChange(draft: AppDraft): void;
-  /** The saved application when editing: its client type is fixed. */
-  current?: dev.App;
-}) {
-  const { t } = useTranslation("dev");
-  const set = <K extends keyof AppDraft>(key: K, value: AppDraft[K]) =>
-    onChange({ ...draft, [key]: value });
-  return (
-    <>
-      <ImageField
-        label={t("apps.icon")}
-        name={draft.name}
-        current={current?.icon}
-        purpose={media.AssetPurpose.CHANNEL_ICON}
-        value={draft.iconAssetId}
-        onChange={(assetId) => set("iconAssetId", assetId)}
-      />
-      <TextField
-        label={t("apps.name")}
-        hint={t("apps.nameHint")}
-        value={draft.name}
-        onChange={(event) => set("name", event.target.value)}
-        maxLength={60}
-        autoComplete="off"
-        required
-      />
-      <TextArea
-        label={t("apps.description")}
-        hint={t("apps.descriptionHint")}
-        value={draft.description}
-        onChange={(event) => set("description", event.target.value)}
-        maxLength={500}
-      />
-      {!current && (
-        <SelectField
-          label={t("apps.clientType")}
-          value={String(draft.clientType)}
-          onChange={(next) => set("clientType", Number(next) as dev.AppClientType)}
-          options={[dev.AppClientType.CONFIDENTIAL, dev.AppClientType.PUBLIC].map((type) => ({
-            value: String(type),
-            label: t(`apps.clientTypes.${type}.label`),
-            hint: t(`apps.clientTypes.${type}.hint`),
-          }))}
-        />
-      )}
-      <TextArea
-        label={t("apps.redirectUris")}
-        hint={t("apps.redirectUrisHint")}
-        value={draft.redirectUris}
-        onChange={(event) => set("redirectUris", event.target.value)}
-        placeholder="https://example.com/callback"
-        spellCheck={false}
-        autoCapitalize="none"
-        required
-      />
-      <TextField
-        label={t("apps.homepageUrl")}
-        value={draft.homepageUrl}
-        onChange={(event) => set("homepageUrl", event.target.value)}
-        placeholder="https://"
-        inputMode="url"
-        autoCapitalize="none"
-      />
-      <TextField
-        label={t("apps.privacyPolicyUrl")}
-        value={draft.privacyPolicyUrl}
-        onChange={(event) => set("privacyPolicyUrl", event.target.value)}
-        placeholder="https://"
-        inputMode="url"
-        autoCapitalize="none"
-      />
-      <div className="rounded-2xl border-2 border-line">
-        <SwitchRow
-          label={t("apps.deviceFlow")}
-          hint={t("apps.deviceFlowHint")}
-          checked={draft.deviceFlow}
-          onChange={(checked) => set("deviceFlow", checked)}
-        />
-      </div>
-      <div>
-        <p className="mb-1.5 px-1 text-sm font-bold text-ink-soft">{t("apps.scopes")}</p>
-        <p className="mb-2 px-1 text-xs leading-relaxed text-ink-faint">{t("apps.scopesHint")}</p>
-        <ScopePicker value={draft.scopes} onChange={(scopes) => set("scopes", scopes)} />
-      </div>
-    </>
-  );
-}
-
-const draftReady = (draft: AppDraft) =>
-  draft.name.trim().length > 0 && linesOf(draft.redirectUris).length > 0 && draft.scopes.length > 0;
+const AppFields = withForm({
+  defaultValues: EMPTY_APP,
+  props: {
+    /** The saved application when editing: its client type is fixed. */
+    current: undefined as dev.App | undefined,
+  },
+  render: function AppFieldsRender({ form, current }) {
+    const { t } = useTranslation("dev");
+    const name = useStore(form.store, (state) => state.values.name);
+    return (
+      <>
+        <form.AppField name="iconAssetId">
+          {(field) => (
+            <field.Control>
+              {(value: string | undefined, change) => (
+                <ImageField
+                  label={t("apps.icon")}
+                  name={name}
+                  current={current?.icon}
+                  purpose={media.AssetPurpose.CHANNEL_ICON}
+                  value={value}
+                  onChange={change}
+                />
+              )}
+            </field.Control>
+          )}
+        </form.AppField>
+        <form.AppField name="name" validators={{ onChange: appNameRule }}>
+          {(field) => (
+            <field.TextField
+              live
+              namespace="dev"
+              label={t("apps.name")}
+              hint={t("apps.nameHint")}
+              maxLength={APP_NAME_MAX}
+              autoComplete="off"
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="description" validators={{ onChange: appDescriptionRule }}>
+          {(field) => (
+            <field.TextArea
+              live
+              namespace="dev"
+              label={t("apps.description")}
+              hint={t("apps.descriptionHint")}
+              maxLength={APP_DESCRIPTION_MAX}
+            />
+          )}
+        </form.AppField>
+        {!current && (
+          <form.AppField name="clientType">
+            {(field) => (
+              <field.Control>
+                {(value: dev.AppClientType, change) => (
+                  <SelectField
+                    label={t("apps.clientType")}
+                    value={String(value)}
+                    onChange={(next) => change(Number(next) as dev.AppClientType)}
+                    options={[dev.AppClientType.CONFIDENTIAL, dev.AppClientType.PUBLIC].map(
+                      (type) => ({
+                        value: String(type),
+                        label: t(`apps.clientTypes.${type}.label`),
+                        hint: t(`apps.clientTypes.${type}.hint`),
+                      }),
+                    )}
+                  />
+                )}
+              </field.Control>
+            )}
+          </form.AppField>
+        )}
+        <form.AppField
+          name="redirectUris"
+          validators={{
+            // A native app's own scheme is for public clients only.
+            onChangeListenTo: ["clientType"],
+            onChange: ({ value, fieldApi }) =>
+              reasonOf(
+                redirectUrisRule(
+                  fieldApi.form.getFieldValue("clientType") === dev.AppClientType.CONFIDENTIAL,
+                ),
+                value,
+              ),
+          }}
+        >
+          {(field) => (
+            <field.TextArea
+              namespace="dev"
+              label={t("apps.redirectUris")}
+              hint={t("apps.redirectUrisHint")}
+              placeholder="https://example.com/callback"
+              spellCheck={false}
+              autoCapitalize="none"
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="homepageUrl" validators={{ onChange: pageUrlRule }}>
+          {(field) => (
+            <field.TextField
+              namespace="dev"
+              label={t("apps.homepageUrl")}
+              placeholder="https://"
+              inputMode="url"
+              autoCapitalize="none"
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="privacyPolicyUrl" validators={{ onChange: pageUrlRule }}>
+          {(field) => (
+            <field.TextField
+              namespace="dev"
+              label={t("apps.privacyPolicyUrl")}
+              placeholder="https://"
+              inputMode="url"
+              autoCapitalize="none"
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="deviceFlow">
+          {(field) => (
+            <div className="rounded-2xl border-2 border-line">
+              <field.Control>
+                {(value: boolean, change) => (
+                  <SwitchRow
+                    label={t("apps.deviceFlow")}
+                    hint={t("apps.deviceFlowHint")}
+                    checked={value}
+                    onChange={change}
+                  />
+                )}
+              </field.Control>
+            </div>
+          )}
+        </form.AppField>
+        <form.AppField name="scopes" validators={{ onChange: scopesRule }}>
+          {(field) => (
+            <div>
+              <p className="mb-1.5 px-1 text-sm font-bold text-ink-soft">{t("apps.scopes")}</p>
+              <p className="mb-2 px-1 text-xs leading-relaxed text-ink-faint">
+                {t("apps.scopesHint")}
+              </p>
+              <field.Control>
+                {(value: string[], change) => <ScopePicker value={value} onChange={change} />}
+              </field.Control>
+              <field.Errors namespace="dev" />
+            </div>
+          )}
+        </form.AppField>
+      </>
+    );
+  },
+});
 
 function StatusChip({ app }: { app: dev.App }) {
   const { t } = useTranslation("dev");
@@ -192,7 +275,7 @@ export function AppsScreen() {
   const { t } = useTranslation("dev");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<AppDraft | null>(null);
+  const [creating, setCreating] = useState(false);
   const [revealed, setRevealed] = useState<RevealedSecret | null>(null);
   // Where to go once the secret of a new application has been put away.
   const [createdId, setCreatedId] = useState<string>();
@@ -206,31 +289,34 @@ export function AppsScreen() {
   });
 
   const open = (appId: string) => navigate({ to: "/developers/apps/$appId", params: { appId } });
-  const create = useSecretAction(
-    (form: AppDraft) =>
-      appClient().createApp({
-        ...form,
-        name: form.name.trim(),
-        redirectUris: linesOf(form.redirectUris),
-        iconAssetId: form.iconAssetId ?? "",
-      }),
-    (response) => {
-      setDraft(null);
-      void queryClient.invalidateQueries({ queryKey: keys.apps });
-      const appId = response.app?.id ?? "";
-      if (!response.clientSecret) return void open(appId);
-      setCreatedId(appId);
-      setRevealed({
-        title: t("apps.secretTitle"),
-        lead: t("apps.secretLead"),
-        secret: response.clientSecret,
-      });
+  const form = useAppForm({
+    defaultValues: EMPTY_APP,
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        const response = await appClient().createApp({
+          ...requestOf(value),
+          iconAssetId: value.iconAssetId ?? "",
+        });
+        setCreating(false);
+        formApi.reset();
+        void queryClient.invalidateQueries({ queryKey: keys.apps });
+        const appId = response.app?.id ?? "";
+        if (!response.clientSecret) return void open(appId);
+        setCreatedId(appId);
+        setRevealed({
+          title: t("apps.secretTitle"),
+          lead: t("apps.secretLead"),
+          secret: response.clientSecret,
+        });
+      } catch (error) {
+        const text = refuseFields(formApi, error, FIELD_OF_REASON, "dev");
+        if (text) toast.error(text);
+      }
     },
-  );
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (draft && draftReady(draft)) void create.run(draft);
+  });
+  const start = () => {
+    form.reset();
+    setCreating(true);
   };
 
   const rows = apps.data?.pages.flatMap((page) => page.apps) ?? [];
@@ -239,7 +325,7 @@ export function AppsScreen() {
       title={t("apps.title")}
       back="/developers"
       actions={
-        <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setDraft(EMPTY_DRAFT)}>
+        <Button size="sm" icon={<Plus className="size-4" />} onClick={start}>
           {t("apps.new")}
         </Button>
       }
@@ -254,7 +340,7 @@ export function AppsScreen() {
           emoji="🧩"
           title={t("apps.empty")}
           body={t("apps.emptyBody")}
-          action={<Button onClick={() => setDraft(EMPTY_DRAFT)}>{t("apps.new")}</Button>}
+          action={<Button onClick={start}>{t("apps.new")}</Button>}
         />
       ) : (
         <Card className="p-2">
@@ -282,27 +368,18 @@ export function AppsScreen() {
         </Card>
       )}
 
-      <Dialog
-        open={draft !== null}
-        onOpenChange={(next) => !next && setDraft(null)}
-        title={t("apps.newTitle")}
-        footer={
-          <Button
-            type="submit"
-            form="dev-app-form"
-            loading={create.busy}
-            disabled={!draft || !draftReady(draft)}
-          >
-            {t("apps.register")}
-          </Button>
-        }
-      >
-        {draft && (
-          <form id="dev-app-form" onSubmit={submit} className="flex flex-col gap-4">
-            <AppFields draft={draft} onChange={setDraft} />
-          </form>
-        )}
-      </Dialog>
+      <form.AppForm>
+        <Dialog
+          open={creating}
+          onOpenChange={setCreating}
+          title={t("apps.newTitle")}
+          footer={<form.SubmitButton form="dev-app-form">{t("apps.register")}</form.SubmitButton>}
+        >
+          <form.Form id="dev-app-form" className="flex flex-col gap-4">
+            <AppFields form={form} current={undefined} />
+          </form.Form>
+        </Dialog>
+      </form.AppForm>
       <SecretDialog
         revealed={revealed}
         onClose={() => {
@@ -338,7 +415,6 @@ function AppDetail({ app }: { app: dev.App }) {
   const { t } = useTranslation("dev");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState(() => draftOf(app));
   const [rotating, setRotating] = useState(false);
   const [revokePrevious, setRevokePrevious] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -351,23 +427,21 @@ function AppDetail({ app }: { app: dev.App }) {
     void queryClient.invalidateQueries({ queryKey: keys.apps });
   };
 
-  const save = useMutation({
-    mutationFn: () => {
+  const form = useAppForm({
+    defaultValues: valuesOf(app),
+    onSubmit: async ({ value, formApi }) => {
       // The client type is fixed when the application is registered.
-      const { clientType: _fixed, ...editable } = draft;
-      return appClient().updateApp({
-        appId: app.id,
-        ...editable,
-        name: draft.name.trim(),
-        redirectUris: linesOf(draft.redirectUris),
-      });
+      const { clientType: _fixed, ...editable } = requestOf(value);
+      try {
+        const response = await appClient().updateApp({ appId: app.id, ...editable });
+        store(response.app);
+        if (response.app) formApi.reset(valuesOf(response.app));
+        toast.success(t("apps.saved"));
+      } catch (error) {
+        const text = refuseFields(formApi, error, FIELD_OF_REASON, "dev");
+        if (text) toast.error(text);
+      }
     },
-    onSuccess: (response) => {
-      store(response.app);
-      if (response.app) setDraft(draftOf(response.app));
-      toast.success(t("apps.saved"));
-    },
-    onError: (error) => toast.error(errorMessage(error, { namespace: "dev" })),
   });
 
   const rotate = useSecretAction(
@@ -486,18 +560,12 @@ function AppDetail({ app }: { app: dev.App }) {
 
       <Section title={t("apps.settings")}>
         <Card className="p-4">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (draftReady(draft)) save.mutate();
-            }}
-            className="flex flex-col gap-4"
-          >
-            <AppFields draft={draft} onChange={setDraft} current={app} />
-            <Button type="submit" loading={save.isPending} disabled={!draftReady(draft)}>
-              {t("apps.save")}
-            </Button>
-          </form>
+          <form.AppForm>
+            <form.Form className="flex flex-col gap-4">
+              <AppFields form={form} current={app} />
+              <form.SubmitButton>{t("apps.save")}</form.SubmitButton>
+            </form.Form>
+          </form.AppForm>
         </Card>
       </Section>
 

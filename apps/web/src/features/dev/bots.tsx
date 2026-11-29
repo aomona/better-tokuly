@@ -1,18 +1,21 @@
+import { useStore } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { media } from "@tokuly/api";
+import { bioRule, DISPLAY_NAME_MAX, displayNameRule } from "@tokuly/core/profile/rules";
 import { ChevronRight, Plus, Trash2, Webhook } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Card, Chip } from "#/components/ui/card";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Dialog } from "#/components/ui/dialog";
-import { TextArea, TextField } from "#/components/ui/field";
+import { refuseFields, useAppForm, withForm } from "#/components/ui/form";
 import { EmptyState, ListRow, Page, Skeleton } from "#/components/ui/page";
 import { SwitchRow } from "#/components/ui/switch";
 import { EmojiText } from "#/features/emoji";
+import { HandleField, useHandleValidators } from "#/features/settings/profile/handle-field";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { botClient, type dev, keys } from "./api";
@@ -37,35 +40,66 @@ function BotChips({ bot }: { bot: dev.Bot }) {
   );
 }
 
+/** Which field a refusal of the server belongs under. */
+const FIELD_OF_REASON = {
+  DISPLAY_NAME_INVALID: "displayName",
+  HANDLE_INVALID: "handle",
+  HANDLE_RESERVED: "handle",
+  HANDLE_TAKEN: "handle",
+  BIO_TOO_LONG: "bio",
+} as const;
+
+/** A bot's name and bio, the rules of a person's profile. */
+const BotProfileFields = withForm({
+  defaultValues: { handle: "", displayName: "", bio: "" },
+  render: function BotProfileFieldsRender({ form }) {
+    const { t } = useTranslation("dev");
+    return (
+      <>
+        <form.AppField name="displayName" validators={{ onChange: displayNameRule }}>
+          {(field) => (
+            <field.TextField
+              live
+              label={t("bots.displayName")}
+              autoComplete="off"
+              maxLength={DISPLAY_NAME_MAX}
+            />
+          )}
+        </form.AppField>
+        <form.AppField name="bio" validators={{ onChange: bioRule }}>
+          {(field) => <field.TextArea live label={t("bots.bio")} />}
+        </form.AppField>
+      </>
+    );
+  },
+});
+
 /** `/developers/bots`: the caller's bots. */
 export function BotsScreen() {
   const { t } = useTranslation("dev");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
-  const [handle, setHandle] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [bio, setBio] = useState("");
+  const handle = useHandleValidators();
 
   const bots = useQuery({ queryKey: keys.bots, queryFn: () => botClient().listBots({}) });
 
-  const create = useMutation({
-    mutationFn: () => botClient().createBot({ handle: handle.trim(), displayName, bio }),
-    onSuccess: async (response) => {
-      setCreating(false);
-      setHandle("");
-      setDisplayName("");
-      setBio("");
-      await queryClient.invalidateQueries({ queryKey: keys.bots });
-      const botId = response.bot?.user?.id;
-      if (botId) await navigate({ to: "/developers/bots/$botId", params: { botId } });
+  const form = useAppForm({
+    defaultValues: { handle: "", displayName: "", bio: "" },
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        const response = await botClient().createBot(value);
+        setCreating(false);
+        formApi.reset();
+        await queryClient.invalidateQueries({ queryKey: keys.bots });
+        const botId = response.bot?.user?.id;
+        if (botId) await navigate({ to: "/developers/bots/$botId", params: { botId } });
+      } catch (error) {
+        const text = refuseFields(formApi, error, FIELD_OF_REASON, "dev");
+        if (text) toast.error(text);
+      }
     },
-    onError: (error) => toast.error(errorMessage(error, { namespace: "dev" })),
   });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    create.mutate();
-  };
 
   const rows = bots.data?.bots ?? [];
   const full = bots.data !== undefined && rows.length >= bots.data.maxBots;
@@ -129,50 +163,30 @@ export function BotsScreen() {
         </>
       )}
 
-      <Dialog
-        open={creating}
-        onOpenChange={setCreating}
-        title={t("bots.newTitle")}
-        description={t("bots.newLead")}
-        footer={
-          <Button
-            type="submit"
-            form="dev-bot-form"
-            loading={create.isPending}
-            disabled={!handle.trim() || !displayName.trim()}
-          >
-            {t("bots.create")}
-          </Button>
-        }
-      >
-        <form id="dev-bot-form" onSubmit={submit} className="flex flex-col gap-4">
-          <TextField
-            label={t("bots.handle")}
-            hint={t("bots.handleHint")}
-            value={handle}
-            onChange={(event) => setHandle(event.target.value.toLowerCase())}
-            maxLength={24}
-            autoCapitalize="none"
-            autoComplete="off"
-            spellCheck={false}
-            required
-          />
-          <TextField
-            label={t("bots.displayName")}
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-            maxLength={40}
-            autoComplete="off"
-            required
-          />
-          <TextArea
-            label={t("bots.bio")}
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-            maxLength={300}
-          />
-        </form>
-      </Dialog>
+      <form.AppForm>
+        <Dialog
+          open={creating}
+          onOpenChange={setCreating}
+          title={t("bots.newTitle")}
+          description={t("bots.newLead")}
+          footer={<form.SubmitButton form="dev-bot-form">{t("bots.create")}</form.SubmitButton>}
+        >
+          <form.Form id="dev-bot-form" className="flex flex-col gap-4">
+            <form.AppField name="handle" validators={handle.validators}>
+              {() => (
+                <HandleField
+                  label={t("bots.handle")}
+                  hint={t("bots.handleHint")}
+                  availableHint={t("bots.handleAvailable")}
+                  available={handle.available}
+                  autoComplete="off"
+                />
+              )}
+            </form.AppField>
+            <BotProfileFields form={form} />
+          </form.Form>
+        </Dialog>
+      </form.AppForm>
     </Page>
   );
 }
@@ -202,9 +216,7 @@ function BotDetail({ bot }: { bot: dev.Bot }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const botId = bot.user?.id ?? "";
-  const [displayName, setDisplayName] = useState(bot.user?.displayName ?? "");
-  const [handle, setHandle] = useState(bot.user?.handle ?? "");
-  const [bio, setBio] = useState(bot.bio);
+  const handle = useHandleValidators(bot.user?.handle);
   const [avatar, setAvatar] = useState<string>();
   const [deleting, setDeleting] = useState(false);
 
@@ -214,23 +226,32 @@ function BotDetail({ bot }: { bot: dev.Bot }) {
   };
   const onError = (error: unknown) => toast.error(errorMessage(error, { namespace: "dev" }));
 
-  const save = useMutation({
-    mutationFn: () =>
-      botClient().updateBot({
-        botId,
-        displayName,
-        bio,
-        // A handle can only be changed a few times a week: send it when it changed.
-        handle: handle.trim() === bot.user?.handle ? undefined : handle.trim(),
-        avatarAssetId: avatar,
-      }),
-    onSuccess: (response) => {
-      store(response.bot);
-      setAvatar(undefined);
-      toast.success(t("bots.saved"));
+  const form = useAppForm({
+    defaultValues: {
+      displayName: bot.user?.displayName ?? "",
+      handle: bot.user?.handle ?? "",
+      bio: bot.bio,
     },
-    onError,
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        const response = await botClient().updateBot({
+          botId,
+          displayName: value.displayName,
+          bio: value.bio,
+          // A handle can only be changed a few times a week: send it when it changed.
+          handle: value.handle === bot.user?.handle ? undefined : value.handle,
+          avatarAssetId: avatar,
+        });
+        store(response.bot);
+        setAvatar(undefined);
+        toast.success(t("bots.saved"));
+      } catch (error) {
+        const text = refuseFields(formApi, error, FIELD_OF_REASON, "dev");
+        if (text) toast.error(text);
+      }
+    },
   });
+  const displayName = useStore(form.store, (state) => state.values.displayName);
 
   const toggle = useMutation({
     mutationFn: (disabled: boolean) => botClient().setBotDisabled({ botId, disabled }),
@@ -303,48 +324,31 @@ function BotDetail({ bot }: { bot: dev.Bot }) {
 
       <Section title={t("bots.profile")}>
         <Card className="p-4">
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              save.mutate();
-            }}
-            className="flex flex-col gap-4"
-          >
-            <ImageField
-              label={t("bots.avatar")}
-              name={displayName}
-              current={bot.user?.avatar}
-              purpose={media.AssetPurpose.AVATAR}
-              value={avatar}
-              onChange={setAvatar}
-            />
-            <TextField
-              label={t("bots.displayName")}
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              maxLength={40}
-              required
-            />
-            <TextField
-              label={t("bots.handle")}
-              hint={t("bots.handleChangeHint")}
-              value={handle}
-              onChange={(event) => setHandle(event.target.value.toLowerCase())}
-              maxLength={24}
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-            />
-            <TextArea
-              label={t("bots.bio")}
-              value={bio}
-              onChange={(event) => setBio(event.target.value)}
-              maxLength={300}
-            />
-            <Button type="submit" loading={save.isPending}>
-              {t("bots.save")}
-            </Button>
-          </form>
+          <form.AppForm>
+            <form.Form className="flex flex-col gap-4">
+              <ImageField
+                label={t("bots.avatar")}
+                name={displayName}
+                current={bot.user?.avatar}
+                purpose={media.AssetPurpose.AVATAR}
+                value={avatar}
+                onChange={setAvatar}
+              />
+              <form.AppField name="handle" validators={handle.validators}>
+                {() => (
+                  <HandleField
+                    label={t("bots.handle")}
+                    hint={t("bots.handleChangeHint")}
+                    availableHint={t("bots.handleAvailable")}
+                    available={handle.available}
+                    autoComplete="off"
+                  />
+                )}
+              </form.AppField>
+              <BotProfileFields form={form} />
+              <form.SubmitButton>{t("bots.save")}</form.SubmitButton>
+            </form.Form>
+          </form.AppForm>
         </Card>
       </Section>
 
@@ -461,7 +465,6 @@ function BotTokens({ botId }: { botId: string }) {
           onOpenChange={setCreating}
           title={t("bots.newTokenTitle")}
           lead={t("bots.newTokenLead")}
-          busy={create.busy}
           onSubmit={create.run}
           offered={allowedForBots}
         />

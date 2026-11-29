@@ -190,6 +190,7 @@ export default {
     emptyBody: "Make your first bot!",
     handle: "Handle",
     handleHint: "3-24 characters: a-z, 0-9, _ and -",
+    handleAvailable: "This handle is free!",
     handleChangeHint: "A handle can only be changed a few times a week",
     displayName: "Name",
     bio: "Bio",
