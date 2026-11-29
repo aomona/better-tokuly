@@ -2,6 +2,8 @@ import { fromBinary, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { create, identity, notify } from "@tokuly/api";
+import { listOf } from "@tokuly/core/stored";
+import * as v from "valibot";
 import { settleDeparted, signOut, switchAccount } from "#/features/session/session";
 import { useSessionStore } from "#/features/session/store";
 import { parkedTokens } from "#/features/session/vault";
@@ -277,13 +279,15 @@ describe("push registration", () => {
     // The registration hangs past the leave hook's 3 s: the switch goes on without it.
     refreshFails = true; // (and the next start cannot settle it as the parked session yet)
     await act(() => switchAccount("s-alt"));
-    expect(await readJson(UNREGISTER_OWED_KEY, [])).toEqual(["s-main"]);
+    expect(await readJson(UNREGISTER_OWED_KEY, listOf(v.string()), [])).toEqual(["s-main"]);
 
     // When it is answered at last, the removal still goes out as the account that left.
     release();
     await waitFor(() => expect(calls).toContain("unregister as main"));
     expect(calls).not.toContain("unregister as alt");
-    await waitFor(async () => expect(await readJson(UNREGISTER_OWED_KEY, [])).toEqual([]));
+    await waitFor(async () =>
+      expect(await readJson(UNREGISTER_OWED_KEY, listOf(v.string()), [])).toEqual([]),
+    );
     await hook.unmount();
   }, 15_000);
 

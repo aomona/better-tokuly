@@ -1,6 +1,7 @@
 import { ConnectError, common, media, notes, shorts } from "@tokuly/api";
 import { AssetFailedError, TransferError } from "@tokuly/core/errors";
 import { randomUUID } from "expo-crypto";
+import * as v from "valibot";
 import { create } from "zustand";
 import {
   type Account,
@@ -90,6 +91,24 @@ export interface Post {
   resultId?: string;
   createdAt: number;
 }
+
+/**
+ * A post read back from the queue file: the fields the queue goes by are
+ * checked, its drafts and upload states (this app's own writing) are kept
+ * as they were written.
+ */
+const StoredPost = v.pipe(
+  v.looseObject({
+    id: v.string(),
+    sessionId: v.string(),
+    kind: v.picklist(["story", "short"]),
+    media: v.array(v.looseObject({ kind: v.picklist(["image", "video"]), upload: v.unknown() })),
+    status: v.picklist(["uploading", "posting", "paused", "interrupted", "failed", "done"]),
+    progress: v.fallback(v.number(), 0),
+    createdAt: v.number(),
+  }),
+  v.transform((post) => post as unknown as Post),
+);
 
 export const usePosts = create<{ posts: Post[] }>(() => ({ posts: [] }));
 
@@ -318,7 +337,8 @@ export async function pauseRunning(): Promise<void> {
  * deletes their unused uploads by itself.
  */
 export async function resumePosts(onDevice: ReadonlySet<string>): Promise<void> {
-  if (usePosts.getState().posts.length === 0) usePosts.setState({ posts: await readQueue<Post>() });
+  if (usePosts.getState().posts.length === 0)
+    usePosts.setState({ posts: await readQueue(StoredPost) });
   const { posts } = usePosts.getState();
   const kept = posts.filter((post) => onDevice.has(post.sessionId) && post.status !== "done");
   if (kept.length !== posts.length) {

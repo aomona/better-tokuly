@@ -1,5 +1,7 @@
-import type { common } from "@tokuly/api";
+import { common } from "@tokuly/api";
 import type { Audience } from "@tokuly/core/notes";
+import { readStorage, recordOf } from "@tokuly/core/stored";
+import * as v from "valibot";
 import type { ComposeContext } from "./compose-store";
 
 /** What is kept of a note that was started and not posted. Uploads are not kept: they would be gone by the time the draft is opened again. */
@@ -25,13 +27,30 @@ export function draftKey(context: ComposeContext): string {
   return "new";
 }
 
+const VisibilitySchema = v.custom<common.Visibility>(
+  (value) => typeof value === "number" && value in common.Visibility,
+);
+
+const DraftSchema: v.GenericSchema<unknown, Draft> = v.object({
+  text: v.string(),
+  visibility: v.fallback(v.optional(VisibilitySchema), undefined),
+  audience: v.fallback(
+    v.optional(
+      v.object({
+        visibility: VisibilitySchema,
+        circleId: v.optional(v.string()),
+        directUserIds: v.optional(v.array(v.string())),
+        direct: v.optional(v.boolean()),
+      }),
+    ),
+    undefined,
+  ),
+  contentWarning: v.fallback(v.optional(v.boolean()), undefined),
+  savedAt: v.fallback(v.number(), 0),
+});
+
 function readAll(userId: string): Record<string, Draft> {
-  try {
-    const stored: unknown = JSON.parse(window.localStorage.getItem(storageKey(userId)) ?? "{}");
-    return stored && typeof stored === "object" ? (stored as Record<string, Draft>) : {};
-  } catch {
-    return {};
-  }
+  return readStorage(() => window.localStorage, storageKey(userId), recordOf(DraftSchema)) ?? {};
 }
 
 function writeAll(userId: string, drafts: Record<string, Draft>): void {
@@ -44,8 +63,7 @@ function writeAll(userId: string, drafts: Record<string, Draft>): void {
 }
 
 export function loadDraft(userId: string, key: string): Draft | undefined {
-  const draft = readAll(userId)[key];
-  return draft && typeof draft.text === "string" ? draft : undefined;
+  return readAll(userId)[key];
 }
 
 /** Keeps a draft, or forgets it when there is nothing worth keeping. */

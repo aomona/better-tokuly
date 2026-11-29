@@ -12,8 +12,8 @@ import {
   type ThemeName,
   TOKEN_GROUPS,
   themeColors,
-  themeFile,
 } from "@tokuly/core/theme";
+import { themeFile } from "@tokuly/core/theme/file";
 import type { ColorName } from "@tokuly/core/tokens";
 import { CircleCheck, Download, RotateCcw, TriangleAlert, Upload } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";

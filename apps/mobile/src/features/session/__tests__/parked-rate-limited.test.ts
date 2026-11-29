@@ -62,7 +62,7 @@ describe("work as a parked session while the API is rate-limited", () => {
     await expect(owed).rejects.toThrow("could not be resumed");
     await expect(switching).resolves.toBe("switched");
     expect(refreshes).toEqual(["rt-x"]);
-    const { readJson } = jest.requireActual("#/platform/secure-storage");
-    expect((await readJson("tokuly.session.parked"))["s-x"]).toBe("rt-x");
+    const { parkedTokens } = jest.requireActual("#/features/session/vault");
+    expect((await parkedTokens())["s-x"]).toBe("rt-x");
   });
 });

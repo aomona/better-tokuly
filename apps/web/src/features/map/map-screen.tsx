@@ -11,6 +11,7 @@ import {
   pinState,
   seeEachOther,
 } from "@tokuly/core/map";
+import { readStorage } from "@tokuly/core/stored";
 import {
   BellRing,
   Compass,
@@ -25,6 +26,7 @@ import {
   Users,
 } from "lucide-react";
 import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import * as v from "valibot";
 import { onDemand } from "#/components/on-demand";
 import { Avatar } from "#/components/ui/avatar";
 import { Menu } from "#/components/ui/menu";
@@ -95,17 +97,16 @@ interface SavedView {
 }
 
 function loadSavedView(): SavedView {
-  try {
-    const saved = JSON.parse(
-      window.localStorage.getItem(LAST_VIEW_KEY) ?? "null",
-    ) as SavedView | null;
-    if (saved && Array.isArray(saved.center) && typeof saved.zoom === "number")
-      return { ...saved, remembered: true };
-  } catch {
-    // Fall through to the default view.
-  }
-  return { center: DEFAULT_CENTER, zoom: 11, remembered: false };
+  const saved = readStorage(() => window.localStorage, LAST_VIEW_KEY, SavedViewSchema);
+  return saved
+    ? { ...saved, remembered: true }
+    : { center: DEFAULT_CENTER, zoom: 11, remembered: false };
 }
+
+const SavedViewSchema = v.object({
+  center: v.tuple([v.number(), v.number()]),
+  zoom: v.number(),
+});
 
 /**
  * The home screen: the live friend map with its floating chrome.

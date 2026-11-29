@@ -1,3 +1,6 @@
+import { parseJson } from "@tokuly/core/stored";
+import * as v from "valibot";
+
 /**
  * Someone who arrives on a public question box without an account writes
  * their question first and signs up second. What they wrote is kept for a
@@ -29,18 +32,19 @@ export function rememberPendingAsk(pending: PendingAsk, now: number = Date.now()
 
 /** Reads what `rememberPendingAsk` stored (when it is still fresh). */
 export function parsePendingAsk(raw: string | null, now: number): PendingAsk | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(raw) as Partial<PendingAsk & { at: number }>;
-    if (typeof value.handle !== "string" || !/^[A-Za-z0-9_.-]{1,64}$/.test(value.handle))
-      return null;
-    if (typeof value.text !== "string" || !value.text.trim()) return null;
-    if (typeof value.at !== "number" || now - value.at > LIFETIME_MS || now < value.at) return null;
-    return { handle: value.handle, text: value.text };
-  } catch {
-    return null;
-  }
+  const pending = parseJson(StoredAsk, raw);
+  if (!pending || now - pending.at > LIFETIME_MS || now < pending.at) return null;
+  return { handle: pending.handle, text: pending.text };
 }
+
+const StoredAsk = v.object({
+  handle: v.pipe(v.string(), v.regex(/^[A-Za-z0-9_.-]{1,64}$/)),
+  text: v.pipe(
+    v.string(),
+    v.check((text) => text.trim() !== ""),
+  ),
+  at: v.number(),
+});
 
 /** Takes the pending question out of storage: it is acted on once. */
 export function takePendingAsk(now: number = Date.now()): PendingAsk | null {

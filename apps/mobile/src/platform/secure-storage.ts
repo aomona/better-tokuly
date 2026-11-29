@@ -1,4 +1,6 @@
+import { parseJson } from "@tokuly/core/stored";
 import * as SecureStore from "expo-secure-store";
+import type * as v from "valibot";
 
 /**
  * Small values in the platform's secure storage (Keychain, Keystore). Keys
@@ -19,14 +21,13 @@ export async function writeSecure(key: string, value: string | null): Promise<vo
   else await SecureStore.setItemAsync(key, value, OPTIONS);
 }
 
-export async function readJson<T>(key: string, fallback: T): Promise<T> {
-  const raw = await readSecure(key);
-  if (!raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
+/** A value written with `writeJson`, read back through `schema`; `fallback` when missing or not fitting. */
+export async function readJson<const Schema extends v.GenericSchema>(
+  key: string,
+  schema: Schema,
+  fallback: v.InferOutput<Schema>,
+): Promise<v.InferOutput<Schema>> {
+  return parseJson(schema, await readSecure(key)) ?? fallback;
 }
 
 export function writeJson(key: string, value: unknown): Promise<void> {

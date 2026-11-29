@@ -5,11 +5,10 @@ import {
   contrastProblems,
   contrastRatio,
   NO_CUSTOM_COLORS,
-  parseThemeFile,
   TOKEN_GROUPS,
-  themeFile,
   withoutBrand,
 } from ".";
+import { parseThemeFile, themeFile } from "./file";
 
 describe("custom theme colours", () => {
   it("offers every design token once", () => {
@@ -97,6 +96,24 @@ describe("theme files", () => {
       colors: { light: { ink: "#101010" }, dark: {} },
       skipped: 2,
     });
+  });
+
+  it("takes nothing from a file but #rrggbb colours: no CSS gets in", () => {
+    const text = JSON.stringify({
+      format: "tokuly-theme",
+      version: 1,
+      light: {
+        ink: "#101010;}body{background:url(//evil.example/x)}",
+        bg: "var(--x)",
+        sky: "#fff",
+        line: "#12345678",
+      },
+      dark: ["#101010"],
+    }).replace('"line"', '"__proto__":{"ink":"#000000"},"line"');
+    const read = parseThemeFile(text);
+    // The `__proto__` key is a key like any other: its colour is not the theme's `ink`.
+    expect(read).toEqual({ colors: { light: {}, dark: {} }, skipped: 6 });
+    expect(JSON.stringify(read)).not.toContain("evil");
   });
 
   it("refuses what is not a theme file", () => {

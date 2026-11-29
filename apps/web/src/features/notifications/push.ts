@@ -1,4 +1,6 @@
 import { common, type notify } from "@tokuly/api";
+import { readStorage } from "@tokuly/core/stored";
+import * as v from "valibot";
 import i18n from "#/lib/i18n";
 import { pushClient } from "./api";
 
@@ -167,17 +169,15 @@ interface StoredRegistration extends PushOwner {
 }
 
 function storedRegistration(): StoredRegistration | null {
-  try {
-    const value = JSON.parse(
-      window.localStorage.getItem(REGISTRATION_KEY) ?? "null",
-    ) as StoredRegistration | null;
-    return value && typeof value.userId === "string" && typeof value.endpoint === "string"
-      ? value
-      : null;
-  } catch {
-    return null;
-  }
+  return readStorage(() => window.localStorage, REGISTRATION_KEY, StoredRegistrationSchema) ?? null;
 }
+
+const StoredRegistrationSchema = v.object({
+  userId: v.string(),
+  sessionId: v.fallback(v.string(), ""),
+  endpoint: v.string(),
+  at: v.fallback(v.number(), 0),
+});
 
 /** Hands the subscription to the server for the calling session and remembers who it belongs to. */
 async function register(

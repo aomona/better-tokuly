@@ -1,8 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import type { identity } from "@tokuly/api";
+import { readStorage } from "@tokuly/core/stored";
 import { PackageOpen } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import * as v from "valibot";
 import { Button } from "#/components/ui/button";
 import { accountClient } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
@@ -26,19 +28,13 @@ const REQUEST_PREFIX = "tokuly.exportRequest.";
 const requestKey = (userId: string) => `${REQUEST_PREFIX}${userId}`;
 
 function readRequest(userId: string): ExportRequest | null {
-  try {
-    const parsed = JSON.parse(
-      window.localStorage.getItem(requestKey(userId)) ?? "null",
-    ) as Partial<ExportRequest> | null;
-    if (!parsed || typeof parsed.exportId !== "string" || typeof parsed.requestedAt !== "number")
-      return null;
-    // Older than the link's lifetime: nothing left to wait for.
-    if (Date.now() - parsed.requestedAt > LINK_DAYS * 24 * 3600 * 1000) return null;
-    return { exportId: parsed.exportId, requestedAt: parsed.requestedAt };
-  } catch {
-    return null;
-  }
+  const request = readStorage(() => window.localStorage, requestKey(userId), StoredRequest);
+  // Older than the link's lifetime: nothing left to wait for.
+  if (!request || Date.now() - request.requestedAt > LINK_DAYS * 24 * 3600 * 1000) return null;
+  return request;
 }
+
+const StoredRequest = v.object({ exportId: v.string(), requestedAt: v.number() });
 
 /** Asks for an archive of everything Tokuly holds about the account. */
 export function ExportCard({ me }: { me: identity.Me }) {

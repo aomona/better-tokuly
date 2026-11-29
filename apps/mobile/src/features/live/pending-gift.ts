@@ -1,4 +1,5 @@
-import type { GiftAttempt } from "@tokuly/core/live";
+import { type GiftAttempt, PendingGiftSchema } from "@tokuly/core/live";
+import { recordOf } from "@tokuly/core/stored";
 import { readJson, writeJson, writeSecure } from "#/platform/secure-storage";
 
 /**
@@ -10,21 +11,12 @@ import { readJson, writeJson, writeSecure } from "#/platform/secure-storage";
  * twice. One per account: a different gift sent meanwhile takes its place.
  * All accounts' records are one secure-storage entry (`PENDING_GIFTS_KEY`),
  * which the first launch of a new install forgets with the accounts: the
- * iOS keychain outlives an uninstall.
+ * iOS keychain outlives an uninstall. The record's shape is shared with the
+ * web (`PendingGiftSchema`).
  */
-interface PendingGift {
-  streamId: string;
-  key: string;
-  /** A decimal number: JSON has no bigint. */
-  coins: string;
-  message: string;
-}
-
-/** user ID → that account's unanswered gift. */
 export const PENDING_GIFTS_KEY = "tokuly.live.gifts";
-type PendingGifts = Record<string, PendingGift>;
 
-const readAll = () => readJson<PendingGifts>(PENDING_GIFTS_KEY, {});
+const readAll = () => readJson(PENDING_GIFTS_KEY, recordOf(PendingGiftSchema), {});
 
 /** The gift `userId` sent on a stream that is still unanswered, if any. */
 export async function readPendingGift(

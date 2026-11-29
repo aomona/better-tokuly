@@ -529,6 +529,9 @@ importers:
       tailwindcss:
         specifier: 3.4.19
         version: 3.4.19
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@7.0.2)
       zustand:
         specifier: 'catalog:'
         version: 5.1.0(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
@@ -783,6 +786,9 @@ importers:
       unified:
         specifier: 11.0.5
         version: 11.0.5
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@7.0.2)
       zustand:
         specifier: 'catalog:'
         version: 5.1.0(@types/react@19.3.0)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -890,6 +896,9 @@ importers:
       i18next:
         specifier: 'catalog:'
         version: 27.2.5(typescript@7.0.2)
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@7.0.2)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

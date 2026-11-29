@@ -57,6 +57,7 @@
     "tailwind-merge": "catalog:",
     "thumbhash": "0.1.1",
     "unified": "11.0.5",
+    "valibot": "catalog:",
     "zustand": "catalog:"
   },
   "devDependencies": {

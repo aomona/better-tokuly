@@ -1,5 +1,7 @@
 import { LocalFileError, NetworkError, TransferError } from "@tokuly/core/errors";
+import { listOf, parseJson } from "@tokuly/core/stored";
 import { Directory, File, Paths } from "expo-file-system";
+import type * as v from "valibot";
 
 /**
  * Moving the bytes of an upload: the device side of the media flow. Files to
@@ -74,15 +76,22 @@ export function forgetStrayFiles(queued: ReadonlySet<string>): void {
 
 const QUEUE = "queue.json";
 
-/** The posts on their way, as last written (`[]` when there are none or the file is unreadable). */
-export async function readQueue<T>(): Promise<T[]> {
+/**
+ * The posts on their way, as last written, through `schema`: `[]` when there
+ * are none or the file is unreadable, and a post that does not fit is left out.
+ */
+export async function readQueue<const Post extends v.GenericSchema>(
+  post: Post,
+): Promise<v.InferOutput<Post>[]> {
   const file = new File(ROOT, QUEUE);
   if (!file.exists) return [];
+  let text: string;
   try {
-    return JSON.parse(await file.text()) as T[];
+    text = await file.text();
   } catch {
     return [];
   }
+  return parseJson(listOf(post), text) ?? [];
 }
 
 export function writeQueue<T>(posts: T[]): void {

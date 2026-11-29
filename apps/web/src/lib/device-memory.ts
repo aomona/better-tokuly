@@ -1,3 +1,6 @@
+import { readStorage } from "@tokuly/core/stored";
+import type * as v from "valibot";
+
 /**
  * Small things the app remembers on this device about what a person has
  * already seen or put off (a suggestion dismissed, a level celebrated).
@@ -7,12 +10,11 @@
  * and nothing left behind on sign-out (`#/seams/sign-out`).
  */
 
-export function readDeviceMemory<T>(key: string): T | null {
-  try {
-    return JSON.parse(window.localStorage.getItem(key) ?? "null") as T | null;
-  } catch {
-    return null;
-  }
+export function readDeviceMemory<const Schema extends v.GenericSchema>(
+  key: string,
+  schema: Schema,
+): v.InferOutput<Schema> | undefined {
+  return readStorage(() => window.localStorage, key, schema);
 }
 
 export function writeDeviceMemory(key: string, value: unknown): void {

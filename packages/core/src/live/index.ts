@@ -35,6 +35,8 @@ export {
   mentionOf,
   mergePoll,
   newIdempotencyKey,
+  type PendingGift,
+  PendingGiftSchema,
   POLL_RESULT_SECONDS,
   parseCoins,
   pollShares,

@@ -1,8 +1,10 @@
 import { common, notify } from "@tokuly/api";
+import { listOf } from "@tokuly/core/stored";
 import * as Device from "expo-device";
 import { getLocales } from "expo-localization";
 import { useEffect } from "react";
 import { AppState } from "react-native";
+import * as v from "valibot";
 import { create } from "zustand";
 import { asParked } from "#/features/session/parked";
 import { useMe, useSessionStore } from "#/features/session/store";
@@ -185,7 +187,7 @@ async function unregister(): Promise<boolean> {
 export const UNREGISTER_OWED_KEY = "tokuly.push.unregisterOwed";
 
 async function owed(): Promise<string[]> {
-  return readJson<string[]>(UNREGISTER_OWED_KEY, []);
+  return readJson(UNREGISTER_OWED_KEY, listOf(v.string()), []);
 }
 
 async function setOwed(sessionId: string, isOwed: boolean): Promise<void> {

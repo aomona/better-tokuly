@@ -1,4 +1,5 @@
 import { live, toMillis } from "@tokuly/api";
+import * as v from "valibot";
 import { formatCoins } from "../wallet/format.js";
 
 /**
@@ -86,6 +87,19 @@ export function giftAttempt(
   if (previous && previous.coins === coins && previous.message === message) return previous;
   return { key: newKey(), coins, message };
 }
+
+/**
+ * An unanswered gift as both apps write it down (by account, before it is
+ * sent): the stream and the attempt, its coins as a decimal string because
+ * JSON has no bigint.
+ */
+export const PendingGiftSchema = v.object({
+  streamId: v.string(),
+  key: v.string(),
+  coins: v.pipe(v.string(), v.regex(/^\d{1,30}$/)),
+  message: v.string(),
+});
+export type PendingGift = v.InferOutput<typeof PendingGiftSchema>;
 
 /** Whether the gift the server answered with is the one that was asked for. */
 export function sameGift(attempt: GiftAttempt, gift: { coins: bigint; message: string }): boolean {

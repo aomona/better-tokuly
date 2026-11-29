@@ -1,5 +1,7 @@
 import type { geo } from "@tokuly/api";
 import { withDismissed } from "@tokuly/core/places";
+import { listOf } from "@tokuly/core/stored";
+import * as v from "valibot";
 import { readDeviceMemory, writeDeviceMemory } from "#/lib/device-memory";
 
 /**
@@ -11,10 +13,7 @@ import { readDeviceMemory, writeDeviceMemory } from "#/lib/device-memory";
 const PREFIX = "tokuly.places.dismissed.";
 
 export function readDismissed(userId: string): string[] {
-  const stored = readDeviceMemory<unknown>(PREFIX + userId);
-  return Array.isArray(stored)
-    ? stored.filter((entry): entry is string => typeof entry === "string")
-    : [];
+  return readDeviceMemory(PREFIX + userId, listOf(v.string())) ?? [];
 }
 
 /**

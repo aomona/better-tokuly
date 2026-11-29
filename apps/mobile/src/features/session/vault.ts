@@ -1,4 +1,6 @@
 import type { RefreshTokenStore } from "@tokuly/api";
+import { recordOf } from "@tokuly/core/stored";
+import * as v from "valibot";
 import { readJson, readSecure, writeJson, writeSecure } from "#/platform/secure-storage";
 
 /**
@@ -24,7 +26,7 @@ export const activeTokenStore: RefreshTokenStore = {
 };
 
 export function parkedTokens(): Promise<ParkedTokens> {
-  return readJson<ParkedTokens>(PARKED_KEY, {});
+  return readJson(PARKED_KEY, recordOf(v.string()), {});
 }
 
 /**
@@ -80,10 +82,8 @@ export function parkedTokenStore(sessionId: string): RefreshTokenStore {
 }
 
 /** A session that left this device: its refresh token, and whether all of its account's sessions were to end. */
-export interface Departed {
-  token: string;
-  allSessions: boolean;
-}
+const DepartedSchema = v.object({ token: v.string(), allSessions: v.fallback(v.boolean(), false) });
+export type Departed = v.InferOutput<typeof DepartedSchema>;
 
 /**
  * Accounts signed out of this device whose server may not know yet (signed
@@ -93,7 +93,7 @@ export interface Departed {
  * The app shows nobody signed in for them.
  */
 export function departedTokens(): Promise<Record<string, Departed>> {
-  return readJson<Record<string, Departed>>(DEPARTED_KEY, {});
+  return readJson(DEPARTED_KEY, recordOf(DepartedSchema), {});
 }
 
 export async function addDeparted(sessionId: string, departed: Departed): Promise<void> {

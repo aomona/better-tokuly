@@ -1,4 +1,5 @@
-import { parseThemeFile, type ThemeColors } from "@tokuly/core/theme";
+import type { ThemeColors } from "@tokuly/core/theme";
+import { parseThemeFile } from "@tokuly/core/theme/file";
 import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";

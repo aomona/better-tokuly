@@ -1,4 +1,5 @@
-import type { GiftAttempt } from "@tokuly/core/live";
+import { type GiftAttempt, type PendingGift, PendingGiftSchema } from "@tokuly/core/live";
+import { readStorage } from "@tokuly/core/stored";
 
 /**
  * The gift of an account whose answer has not come (the network went away,
@@ -9,14 +10,6 @@ import type { GiftAttempt } from "@tokuly/core/live";
  * nothing is paid twice. One per account: a different gift sent meanwhile
  * takes its place. (The phone keeps the same record in its secure storage.)
  */
-interface PendingGift {
-  streamId: string;
-  key: string;
-  /** A decimal number: JSON has no bigint. */
-  coins: string;
-  message: string;
-}
-
 /** Where the record lives; `null` where the browser keeps nothing (private mode, a server render). */
 export type GiftStore = Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 
@@ -31,12 +24,7 @@ function browserStore(): GiftStore {
 const storageKey = (userId: string) => `tokuly.live.gift.${userId}`;
 
 function read(store: GiftStore, userId: string): PendingGift | null {
-  try {
-    const text = store?.getItem(storageKey(userId));
-    return text ? (JSON.parse(text) as PendingGift) : null;
-  } catch {
-    return null;
-  }
+  return readStorage(() => store, storageKey(userId), PendingGiftSchema) ?? null;
 }
 
 /** The gift `userId` sent on a stream that is still unanswered, if any. */

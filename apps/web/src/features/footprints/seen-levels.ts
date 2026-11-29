@@ -1,5 +1,7 @@
 import type { SeenLevels } from "@tokuly/core/footprints";
 import { opaqueHash } from "@tokuly/core/places";
+import { recordOf } from "@tokuly/core/stored";
+import * as v from "valibot";
 import { readDeviceMemory, writeDeviceMemory } from "#/lib/device-memory";
 
 /**
@@ -15,14 +17,10 @@ export const regionMark = (userId: string, regionId: string): string =>
   opaqueHash(`${userId}|${regionId}`);
 
 export function readSeenLevels(userId: string): SeenLevels | null {
-  const seen = readDeviceMemory<SeenLevels>(PREFIX + userId);
-  return seen &&
-    typeof seen.explorer === "number" &&
-    seen.regions &&
-    typeof seen.regions === "object"
-    ? seen
-    : null;
+  return readDeviceMemory(PREFIX + userId, SeenLevelsSchema) ?? null;
 }
+
+const SeenLevelsSchema = v.object({ explorer: v.number(), regions: recordOf(v.number()) });
 
 export function writeSeenLevels(userId: string, seen: SeenLevels): void {
   writeDeviceMemory(PREFIX + userId, seen);

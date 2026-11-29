@@ -34,4 +34,18 @@ describe("a pending gift", () => {
     keepPendingGift("u1", "s1", attempt, null);
     expect(readPendingGift("u1", "s1", null)).toBeNull();
   });
+
+  it("is nothing when the entry is not one, instead of a gift of the wrong amount", () => {
+    const store = memoryStore();
+    for (const text of [
+      "{",
+      '{"streamId":"s1","key":"k","coins":"12.5","message":""}',
+      '{"streamId":"s1","key":"k","coins":"1e9","message":""}',
+      '{"streamId":"s1","key":"k","coins":12,"message":""}',
+      '{"streamId":"s1","coins":"12","message":""}',
+    ]) {
+      store.setItem("tokuly.live.gift.u1", text);
+      expect(readPendingGift("u1", "s1", store), text).toBeNull();
+    }
+  });
 });

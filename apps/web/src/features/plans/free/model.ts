@@ -1,5 +1,7 @@
 import { type common, fromDate, plans, toDate, toMillis } from "@tokuly/api";
+import { listOf, readStorage } from "@tokuly/core/stored";
 import type { TFunction } from "i18next";
+import * as v from "valibot";
 import { compactDuration } from "#/lib/format";
 import { formatDay, formatTime, todayYmd, ymd } from "../dates";
 import type { PlanDraft } from "../draft";
@@ -83,29 +85,19 @@ export function draftFromStatus(status: plans.FreeStatus, now: number): PlanDraf
 const AUDIENCE_PREFIX = "tokuly.plans.freeAudience.";
 const audienceKey = (userId: string) => `${AUDIENCE_PREFIX}${userId}`;
 
+/** What is remembered: only the audiences that are not the default. */
+const RememberedAudience = v.object({
+  audience: v.picklist([plans.FreeAudience.BEST_FRIENDS, plans.FreeAudience.CHOSEN]),
+  chosenIds: v.fallback(listOf(v.string()), []),
+});
+
 /** The audience this account chose last time, so setting a status again stays two taps. */
 export function rememberedAudience(userId: string): {
   audience: plans.FreeAudience;
   chosenIds: string[];
 } {
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(audienceKey(userId)) ?? "null") as {
-      audience?: number;
-      chosenIds?: string[];
-    } | null;
-    if (
-      stored &&
-      (stored.audience === plans.FreeAudience.BEST_FRIENDS ||
-        stored.audience === plans.FreeAudience.CHOSEN)
-    ) {
-      return {
-        audience: stored.audience,
-        chosenIds: Array.isArray(stored.chosenIds) ? stored.chosenIds : [],
-      };
-    }
-  } catch {
-    // Unreadable storage is the same as nothing remembered.
-  }
+  const stored = readStorage(() => window.localStorage, audienceKey(userId), RememberedAudience);
+  if (stored) return stored;
   return { audience: plans.FreeAudience.FRIENDS, chosenIds: [] };
 }
 

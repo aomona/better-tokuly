@@ -1,3 +1,5 @@
+import { listOf, parseJson, recordOf } from "@tokuly/core/stored";
+import * as v from "valibot";
 /**
  * The deck's layout: which columns stand side by side, in what order and how
  * wide. Plain values and pure changes; `./deck-store.ts` keeps one per account.
@@ -132,42 +134,29 @@ export function withTitle(layout: DeckLayout, id: string, title: string): DeckLa
   return withColumnChanged(layout, id, (column) => ({ ...column, title }));
 }
 
-const isText = (value: unknown): value is string => typeof value === "string";
+/** A column as stored; its title and width fall back to the defaults, other params than text are left out. */
+const StoredColumn = v.object({
+  id: v.string(),
+  kind: v.string(),
+  params: v.fallback(recordOf(v.string()), {}),
+  title: v.fallback(v.string(), ""),
+  width: v.fallback(v.pipe(v.number(), v.finite(), v.transform(clampWidth)), DEFAULT_WIDTH),
+});
+
+const StoredLayout = v.object({
+  enabled: v.fallback(v.boolean(), false),
+  columns: v.fallback(listOf(StoredColumn), []),
+});
 
 /**
  * A layout read back from storage: whatever is not a valid column is left
  * out, so a hand-edited or older entry never breaks the deck.
  */
 export function parseLayout(stored: string | null): DeckLayout {
-  if (!stored) return EMPTY_LAYOUT;
-  let value: unknown;
-  try {
-    value = JSON.parse(stored);
-  } catch {
-    return EMPTY_LAYOUT;
-  }
-  if (!value || typeof value !== "object") return EMPTY_LAYOUT;
-  const { enabled, columns } = value as { enabled?: unknown; columns?: unknown };
+  const layout = parseJson(StoredLayout, stored);
+  if (!layout) return EMPTY_LAYOUT;
   const seen = new Set<string>();
-  const valid = (Array.isArray(columns) ? columns : []).flatMap((entry): DeckColumn[] => {
-    if (!entry || typeof entry !== "object") return [];
-    const { id, kind, params, title, width } = entry as Record<string, unknown>;
-    if (!isText(id) || !isText(kind) || seen.has(id)) return [];
-    seen.add(id);
-    const cleanParams =
-      params && typeof params === "object"
-        ? Object.fromEntries(Object.entries(params).filter(([, each]) => isText(each)))
-        : {};
-    return [
-      {
-        id,
-        kind,
-        params: cleanParams as Record<string, string>,
-        title: isText(title) ? title : "",
-        width:
-          typeof width === "number" && Number.isFinite(width) ? clampWidth(width) : DEFAULT_WIDTH,
-      },
-    ];
-  });
-  return { enabled: enabled === true, columns: valid.slice(0, MAX_COLUMNS) };
+  // The first column with an ID wins.
+  const columns = layout.columns.filter((column) => !seen.has(column.id) && seen.add(column.id));
+  return { enabled: layout.enabled, columns: columns.slice(0, MAX_COLUMNS) };
 }
