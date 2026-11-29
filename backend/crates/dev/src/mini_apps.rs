@@ -494,6 +494,10 @@ impl MiniAppService for Dev {
                     usable.push((row, app.owner_id));
                 }
             }
+            // Nor does anyone find the mini apps of a developer they blocked or who blocked them.
+            let owners: Vec<Uuid> = usable.iter().map(|(_, owner)| *owner).collect();
+            let hidden = self.identity.hidden_among(user_id, &owners).await?;
+            usable.retain(|(_, owner)| !hidden.contains(owner));
             let owners: Vec<Uuid> = usable.iter().map(|(_, owner)| *owner).collect();
             let developers = tokuly_identity::summaries(&self.core, &owners).await?;
             let mini_apps = usable

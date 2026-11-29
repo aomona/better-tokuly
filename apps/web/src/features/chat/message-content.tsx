@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { type chat, media } from "@tokuly/api";
-import { readMiniAppLink } from "@tokuly/core/miniapps";
+import { miniAppLinkAlone, readMiniAppLink } from "@tokuly/core/miniapps";
 import { CornerUpRight, MapPin, Play } from "lucide-react";
 import { type MouseEvent, Suspense, useState } from "react";
 import { onDemand } from "#/components/on-demand";
@@ -429,6 +429,32 @@ export function LinkPreviewCard({ preview, tone }: { preview: media.LinkPreview;
     return <CommunityLinkCard handle={community} onOpen={open} fallback={link} className="mt-2" />;
   }
   return link;
+}
+
+/**
+ * A text message: its words, and the card of what it links to under them. A
+ * message that is nothing but a mini app's link (sent from the store) is its
+ * card alone; the address shows only when the card cannot (not approved,
+ * taken down).
+ */
+export function TextMessage({ message, tone }: { message: chat.Message; tone: Tone }) {
+  const alone = miniAppLinkAlone(message.text, window.location.origin);
+  if (!alone)
+    return (
+      <>
+        <MessageText message={message} tone={tone} />
+        <MessageLinkCard message={message} tone={tone} />
+      </>
+    );
+  return (
+    <MiniAppLinkCard
+      link={alone}
+      conversationId={message.conversationId}
+      tone={tone}
+      fallback={<MessageText message={message} tone={tone} />}
+      className="mt-0"
+    />
+  );
 }
 
 /**

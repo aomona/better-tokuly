@@ -401,5 +401,7 @@ test.describe("mini apps", () => {
     const card = page.getByTestId("mini-app-card");
     await expect(card).toContainText(name);
     await expect(card).toHaveAttribute("href", new RegExp(`/miniapps/${appId}\\?`));
+    // The message is nothing but the link: its card alone, no address above it.
+    await expect(page.getByText(`/miniapps/${appId}`, { exact: false })).toHaveCount(0);
   });
 });

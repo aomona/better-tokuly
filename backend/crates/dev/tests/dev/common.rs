@@ -395,6 +395,13 @@ impl ImageStore for FakeImages {
 
 // ───────────────────────────── friends ─────────────────────────────
 
+/// `blocker` blocks `blocked` (the social domain's block, as people make it).
+pub async fn block(ctx: &Ctx, blocker: &tokuly_testkit::TestUser, blocked: &tokuly_testkit::TestUser) {
+    let request = tokuly_proto::social::BlockUserRequest { user_id: blocked.id.to_string(), ..Default::default() };
+    let _: tokuly_proto::social::BlockUserResponse =
+        ctx.app.call("tokuly.social.v1.FriendService/BlockUser", Some(blocker), &request).await.expect("block");
+}
+
 /// The social domain's friend list, as the server bridges it.
 pub struct SocialFriends(pub tokuly_core::Core);
 

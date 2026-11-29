@@ -63,6 +63,16 @@ export function miniAppMessage(appId: string, webOrigin: string): string {
   return `${new URL(webOrigin).origin}${miniAppHref(appId)}`;
 }
 
+/**
+ * The mini app a message is nothing but the link of (one sent from the store):
+ * its card then stands for the whole message, with no address above it.
+ */
+export function miniAppLinkAlone(text: string, webOrigin: string): MiniAppLink | undefined {
+  const trimmed = text.trim();
+  if (!trimmed || /\s/.test(trimmed)) return undefined;
+  return readMiniAppLink(trimmed, webOrigin);
+}
+
 /** The message a shared card becomes: its words, then the link that opens it. */
 export function cardMessage(card: Card, webOrigin: string, appId: string): string {
   const link = `${new URL(webOrigin).origin}${miniAppHref(appId, { path: card.path === "/" ? "" : card.path })}`;

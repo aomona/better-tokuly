@@ -544,3 +544,22 @@ async fn the_store_lists_approved_mini_apps_people_can_open_newest_first() {
     let long = "あ".repeat(51);
     assert_eq!(store(&ctx, &eve, &long, 0, "").await.unwrap_err().reason, "QUERY_TOO_LONG");
 }
+
+#[tokio::test]
+async fn the_store_leaves_out_developers_in_a_block_either_way() {
+    let ctx = start().await;
+    let (dana, mod_) = (ctx.app.user("dana").await, ctx.app.user_with_roles("mod", &["moderator"]).await);
+    let (eve, fay, gus) = (ctx.app.user("eve").await, ctx.app.user("fay").await, ctx.app.user("gus").await);
+    let word = format!("w{}", &Uuid::now_v7().simple().to_string()[24..]);
+    let app = approved_named(&ctx, &dana, &mod_, &format!("{word} 割り勘")).await;
+
+    block(&ctx, &eve, &dana).await;
+    block(&ctx, &dana, &fay).await;
+
+    // Neither the one who blocked the developer nor the one the developer blocked finds it.
+    assert!(store(&ctx, &eve, &word, 0, "").await.unwrap().mini_apps.is_empty());
+    assert!(store(&ctx, &fay, &word, 0, "").await.unwrap().mini_apps.is_empty());
+    assert_eq!(ids(&store(&ctx, &gus, &word, 0, "").await.unwrap()), [app.as_str()]);
+    // A card someone already sent still opens: only the store leaves it out.
+    assert!(open(&ctx, &eve, &app).await.is_ok());
+}
