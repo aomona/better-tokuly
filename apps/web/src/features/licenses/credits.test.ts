@@ -8,6 +8,7 @@ const PACKAGES = [
   "packages/api",
   "packages/core",
   "packages/i18n",
+  "packages/miniapp",
   "packages/realtime",
 ];
 const repo = new URL("../../../../../", import.meta.url);

@@ -202,6 +202,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
           "MIT",
         ),
         library("unified", "unified", "https://unifiedjs.com/", "MIT"),
+        library("Valibot", "valibot", "https://valibot.dev/", "MIT"),
         library("Zustand", "zustand", "https://github.com/pmndrs/zustand", "MIT"),
       ],
     },

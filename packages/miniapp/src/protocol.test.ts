@@ -66,6 +66,63 @@ describe("readRequest", () => {
   });
 });
 
+describe("hostile requests", () => {
+  it("keeps only the fields the protocol names", () => {
+    const read = readRequest(
+      JSON.parse(
+        `{"protocol":"${PROTOCOL}","id":"1","call":{"method":"shareCard","__proto__":{"admin":true},"card":{"title":"t","constructor":{"prototype":{"x":1}},"html":"<b>"}}}`,
+      ),
+    );
+    expect(read).toEqual({
+      id: "1",
+      call: { method: "shareCard", card: { title: "t", text: "", path: "/" } },
+    });
+    expect(({} as Record<string, unknown>).admin).toBeUndefined();
+    expect(({} as Record<string, unknown>).x).toBeUndefined();
+  });
+
+  it("refuses fields of the wrong type instead of reading them as something else", () => {
+    const code = (call: unknown) => {
+      const read = readRequest(request(call));
+      return read && "error" in read ? read.error.code : undefined;
+    };
+    for (const call of [
+      [],
+      "hello",
+      { method: ["hello"] },
+      { method: "shareCard", card: [] },
+      { method: "shareCard", card: "title" },
+      { method: "shareCard", card: { title: ["割り勘"] } },
+      { method: "shareCard", card: { title: { toString: "x" } } },
+      { method: "shareCard", card: { title: "ok", text: 5 } },
+      { method: "shareCard", card: { title: "ok", path: ["/"] } },
+      { method: "shareCard", card: { title: "ok", path: "/\u0000x" } },
+      { method: "shareCard", card: { title: "ok\u0007" } },
+      { method: "pickFriends", max: Number.NaN },
+      { method: "pickFriends", max: Number.POSITIVE_INFINITY },
+      { method: "pickFriends", max: -1 },
+    ])
+      expect(code(call), JSON.stringify(call)).toBe("INVALID_REQUEST");
+    for (const method of ["__proto__", "constructor", "toString", "hasOwnProperty"])
+      expect(code({ method }), method).toBe("UNKNOWN_METHOD");
+  });
+
+  it("counts limits in characters, so emoji cannot stretch them", () => {
+    const card = (title: string) => readRequest(request({ method: "shareCard", card: { title } }));
+    expect(card("🍣".repeat(60))).toMatchObject({ call: { card: { title: "🍣".repeat(60) } } });
+    expect(card("🍣".repeat(61))).toMatchObject({ error: { code: "INVALID_REQUEST" } });
+  });
+
+  it("ignores envelopes that are not the protocol's, however they are dressed", () => {
+    for (const data of [
+      [PROTOCOL, "1", { method: "hello" }],
+      { protocol: [PROTOCOL], id: "1", call: { method: "hello" } },
+      { protocol: PROTOCOL, id: ["1"], call: { method: "hello" } },
+    ])
+      expect(readRequest(data)).toBeUndefined();
+  });
+});
+
 describe("scopes and cards", () => {
   it("names the scope a call needs", () => {
     expect(scopeOf({ method: "getProfile" })).toBe("profile");
@@ -101,5 +158,17 @@ describe("readResponse", () => {
     ).toMatchObject({ ok: false, error: { code: "CANCELLED" } });
     expect(readResponse({ protocol: PROTOCOL, id: "1" })).toBeUndefined();
     expect(readResponse({ id: "1", ok: true })).toBeUndefined();
+    expect(readResponse({ protocol: PROTOCOL, id: "1", ok: "true", result: 3 })).toBeUndefined();
+    expect(
+      readResponse({ protocol: PROTOCOL, id: "1", ok: false, error: "CANCELLED" }),
+    ).toBeUndefined();
+    expect(
+      readResponse({
+        protocol: PROTOCOL,
+        id: "1",
+        ok: false,
+        error: { code: "NEW_CODE", message: 7 },
+      }),
+    ).toMatchObject({ ok: false, error: { code: "NEW_CODE", message: "" } });
   });
 });

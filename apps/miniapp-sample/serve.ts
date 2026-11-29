@@ -1,7 +1,8 @@
 /**
  * Serves the sample mini app (割り勘) for development and the browser tests:
  * its page, its script and the SDK, TypeScript with the types stripped, so
- * there is nothing to build. Not for production.
+ * there is nothing to build, and the SDK's one dependency (valibot) as its
+ * published module. Not for production.
  *
  *   pnpm --filter @tokuly/miniapp-sample start        # http://127.0.0.1:5180
  *
@@ -18,6 +19,7 @@ import { join, normalize } from "node:path";
 
 const HERE = import.meta.dirname;
 const SDK = join(HERE, "../../packages/miniapp/src");
+const VALIBOT = join(SDK, "../node_modules/valibot/dist/index.mjs");
 
 export interface SampleServer {
   /** `http://127.0.0.1:<port>`. */
@@ -79,6 +81,12 @@ async function respond(
       body: html.replace("%HOST_ORIGINS%", hosts),
     };
   }
+  if (path === "/vendor/valibot.js")
+    return {
+      status: 200,
+      type: "text/javascript; charset=utf-8",
+      body: await readFile(VALIBOT, "utf8"),
+    };
   // `/app.ts` and the SDK under `/sdk/`, nothing else.
   const file = path === "/app.ts" ? join(HERE, "src/app.ts") : sdkFile(path);
   if (!file) return { status: 404, type: "text/plain", body: "not found" };
