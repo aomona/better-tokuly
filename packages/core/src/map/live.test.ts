@@ -8,6 +8,7 @@ import {
   type LiveLocations,
   withLocation,
   withoutFriend,
+  withPresence,
   withSnapshot,
 } from "./live";
 
@@ -179,5 +180,38 @@ describe("live locations", () => {
     const late = withSnapshot(forgotten, snapshot([location("aoi", true)]), asking.asked);
     expect(late.friends).toEqual({});
     expect(late.appeared).toEqual({});
+  });
+
+  it("keeps who came online or went offline while a snapshot was on its way", () => {
+    const held = answer(
+      EMPTY,
+      snapshot([location("aoi", false, { minute: 1 }), location("ren", true)]),
+    );
+    const asking = askedForSnapshot(held);
+    // Pushed while it was being read: aoi came online, ren went offline.
+    const pushed = withPresence(withPresence(asking, "aoi", true), "ren", false);
+    // The snapshot's pin of aoi is newer, of ren as old as the held one; its online states are older.
+    const live = withSnapshot(
+      pushed,
+      snapshot([location("aoi", false, { minute: 2 }), location("ren", true)]),
+      asking.asked,
+    );
+    expect(live.online).toEqual({ aoi: true });
+    expect(live.friends.aoi?.recordedAt).toEqual(location("aoi", false, { minute: 2 }).recordedAt);
+  });
+
+  it("takes the online state of a snapshot asked for after the push", () => {
+    const pushed = withPresence(answer(EMPTY, snapshot([location("aoi", false)])), "aoi", true);
+    const live = answer(pushed, snapshot([location("aoi", false)]));
+    expect(live.online).toEqual({});
+    expect(live.presence).toEqual({});
+  });
+
+  it("never puts someone on the map for being online", () => {
+    const asking = askedForSnapshot(answer(EMPTY, snapshot([location("aoi", true)])));
+    const pushed = withPresence(asking, "stranger", true);
+    const live = withSnapshot(pushed, snapshot([location("aoi", true)]), asking.asked);
+    expect(Object.keys(live.friends)).toEqual(["aoi"]);
+    expect(live.online).toEqual({ aoi: true });
   });
 });

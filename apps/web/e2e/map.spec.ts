@@ -1,6 +1,6 @@
 import type { APIRequestContext, Browser, Locator, Page } from "@playwright/test";
 import { postMoment, promptReached } from "./moments";
-import { holdAnswers, pushes } from "./races";
+import { droppableConnection, holdAnswers, pushes } from "./races";
 import { type Account, befriend, createAccount, expect, PASSWORD, rpc, test } from "./support";
 
 /** Where the browser is (the Playwright config's geolocation): Shibuya crossing. */
@@ -490,6 +490,50 @@ test("the friend list sorts, searches and opens a friend", async ({ page, me, re
   await expect(
     page.getByTestId("friend-sheet").getByRole("heading", { name: "Aoi", exact: true }),
   ).toBeVisible();
+});
+
+test("a friend who comes online while the map is read again stays online", async ({
+  page,
+  me,
+  request,
+  browser,
+  baseURL,
+}) => {
+  const aoi = await friendAt(request, me, "Aoi", 0.001, 0.001);
+  const connection = await droppableConnection(page);
+  await openMap(page);
+  await page.getByRole("button", { name: "ともだち", exact: true }).click();
+  const row = page.getByTestId("friend-list").getByTestId("friend-row").filter({ hasText: "Aoi" });
+  await expect(row).toBeVisible();
+  await expect(row.getByLabel("online")).toHaveCount(0);
+
+  // The connection drops; the Welcome after it reads friends' pins again. That read is answered
+  // now, while Aoi is offline, and lands only after Aoi came online.
+  const reconnected = await connection.drop();
+  let answered = () => {};
+  const read = new Promise<void>((resolve) => (answered = resolve));
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let landed = () => {};
+  const delivered = new Promise<void>((resolve) => (landed = resolve));
+  await page.route("**/api/tokuly.geo.v1.LocationService/ListFriendLocations", async (route) => {
+    if (!reconnected()) return route.continue();
+    const response = await route.fetch();
+    answered();
+    await released;
+    await route.fulfill({ response }).catch(() => {});
+    landed();
+  });
+  await read;
+  const theirs = await signedInPage(browser, baseURL, aoi, []);
+  await theirs.page.goto("/me");
+  await expect(row.getByLabel("online")).toBeVisible({ timeout: 30_000 });
+
+  release();
+  await delivered;
+  await page.waitForTimeout(1000);
+  await expect(row.getByLabel("online")).toBeVisible();
+  await theirs.context.close();
 });
 
 test("a trip to a friend shows for both sides and can be ended", async ({ page, me, request }) => {

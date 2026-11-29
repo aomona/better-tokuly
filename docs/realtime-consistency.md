@@ -62,7 +62,7 @@ found.
 
 | Area | Ordering today | What goes wrong | Issue |
 |---|---|---|---|
-| Map: friends' pins (W M) | snapshot tickets, `removalSequence`, sample time | presence pushed during a snapshot is lost | #538 |
+| Map: friends' pins (W M) | snapshot tickets, `removalSequence`, sample time; presence marked like removals | — | |
 | Map: gatherings, trips (W) | journal, every `Welcome` | — | |
 | Map: SOS, alerts (W) | invalidate, every `Welcome` | — | |
 | Chat: conversations list (W M) | journal, every `Welcome`, `aheadOf` by `lastSeq` | — | |

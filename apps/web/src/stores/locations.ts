@@ -7,6 +7,7 @@ import {
   type OwnPosition,
   withLocation,
   withoutFriend,
+  withPresence,
   withSnapshot,
 } from "@tokuly/core/map";
 import { create } from "zustand";
@@ -43,8 +44,7 @@ export const useLocations = create<LocationsStore>((set, get) => ({
     set((state) => withLocation(state, location, removalSequence)),
   remove: (userId, removalSequence) =>
     set((state) => withoutFriend(state, userId, removalSequence)),
-  setOnline: (userId, online) =>
-    set((state) => ({ online: { ...state.online, [userId]: online } })),
+  setOnline: (userId, online) => set((state) => withPresence(state, userId, online)),
   clear: () => set((state) => ({ ...cleared(state), own: null, ownError: null })),
   setOwn: (own, error = null) => set({ own, ownError: error }),
 }));

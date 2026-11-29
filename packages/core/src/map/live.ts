@@ -20,6 +20,12 @@ export interface LiveLocations {
   removed: Record<string, Mark>;
   /** Who a numbered pin showed while a snapshot was on its way, marked the same way. */
   appeared: Record<string, Mark>;
+  /**
+   * Who was pushed coming online or going offline, and the last snapshot asked
+   * for before that: a snapshot asked for earlier was read before it and does
+   * not undo it.
+   */
+  presence: Record<string, PresenceMark>;
   /** Snapshots asked for so far; each answer is applied with its ticket. */
   asked: number;
   /** The ticket of the snapshot applied last: older answers are dropped. */
@@ -36,11 +42,18 @@ export interface Mark {
   after: number;
 }
 
+/** A pushed online state held against snapshots that may answer late, as a {@link Mark} is. */
+export interface PresenceMark {
+  online: boolean;
+  after: number;
+}
+
 export const NO_LOCATIONS: LiveLocations = {
   friends: {},
   online: {},
   removed: {},
   appeared: {},
+  presence: {},
   asked: 0,
   applied: 0,
 };
@@ -70,18 +83,23 @@ export function withSnapshot(
   const since = snapshot.removalSequence;
   const removed = pending(live.removed, ticket);
   const appeared = pending(live.appeared, ticket);
+  const presence = pending(live.presence, ticket);
   const after = (marks: Record<string, Mark>, userId: string) =>
     (marks[userId]?.sequence ?? 0n) > since;
+  // Pushed while this snapshot was on its way: newer than what it says.
+  const pushed = (userId: string) => presence[userId]?.online;
   const held = (location: geo.FriendLocation) => ({
     location,
-    online: live.online[location.userId] ?? location.online,
+    online: pushed(location.userId) ?? live.online[location.userId] ?? location.online,
   });
   const kept = [
     ...snapshot.locations
       .filter((location) => !after(removed, location.userId))
       .map((location) => {
         const pin = live.friends[location.userId];
-        return pin && supersedes(pin, location) ? held(pin) : { location, online: location.online };
+        return pin && supersedes(pin, location)
+          ? held(pin)
+          : { location, online: pushed(location.userId) ?? location.online };
       }),
     ...Object.values(live.friends)
       .filter((pin) => !listed.has(pin.userId) && after(appeared, pin.userId))
@@ -94,13 +112,17 @@ export function withSnapshot(
     ),
     removed,
     appeared,
+    presence,
     asked: live.asked,
     applied: ticket,
   };
 }
 
 /** The marks a snapshot asked for with `ticket` may not say yet. */
-function pending(marks: Record<string, Mark>, ticket: number): Record<string, Mark> {
+function pending<M extends { after: number }>(
+  marks: Record<string, M>,
+  ticket: number,
+): Record<string, M> {
   return Object.fromEntries(Object.entries(marks).filter(([, mark]) => mark.after >= ticket));
 }
 
@@ -126,14 +148,25 @@ export function withLocation(
 ): LiveLocations {
   const { [location.userId]: _back, ...removed } = live.removed;
   return {
-    ...live,
+    ...withPresence(live, location.userId, location.online),
     friends: { ...live.friends, [location.userId]: location },
-    online: { ...live.online, [location.userId]: location.online },
     removed,
     appeared:
       removalSequence > 0n
         ? { ...live.appeared, [location.userId]: { sequence: removalSequence, after: live.asked } }
         : live.appeared,
+  };
+}
+
+/**
+ * A friend came online or went offline (a `PresenceEvent`). A snapshot asked
+ * for before it arrived, answering late, does not take it back.
+ */
+export function withPresence(live: LiveLocations, userId: string, online: boolean): LiveLocations {
+  return {
+    ...live,
+    online: { ...live.online, [userId]: online },
+    presence: { ...live.presence, [userId]: { online, after: live.asked } },
   };
 }
 

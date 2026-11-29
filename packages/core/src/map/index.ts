@@ -13,6 +13,7 @@ export {
   NO_LOCATIONS,
   withLocation,
   withoutFriend,
+  withPresence,
   withSnapshot,
 } from "./live";
 export {
