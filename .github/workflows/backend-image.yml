@@ -1,0 +1,87 @@
+# Publishes the backend image End to end tests with (the `ci` cargo profile, amd64) for every
+# backend change on main, as ci-backend:sha-<commit> and ci-backend:main: End to end reuses it
+# for the commits after that do not change the backend, and the shared dev API runs it
+# (tools/agent/machine/dev-api-from-ci.sh). When an image of the same backend is already there
+# (End to end built one for the same commit), it is tagged again instead of rebuilt.
+name: Backend image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    # What infra/docker/backend.Dockerfile builds from.
+    paths:
+      - backend/**
+      - proto/**
+      - buf.yaml
+      - infra/docker/backend.Dockerfile
+      - .github/workflows/backend-image.yml
+      - tools/ci/registry-image.sh
+
+# The running build finishes, so that main always gets an image (the other workflows cancel
+# each other there: #747); of the pushes that arrive meanwhile, the newest is built next.
+concurrency:
+  group: backend-image-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  backend:
+    name: ci-backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PACKAGE: ghcr.io/${{ github.repository }}/ci-backend
+      CACHE: ghcr.io/${{ github.repository }}/ci-cache:backend-main
+      MAIN: ${{ github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Look for an image of this backend
+        id: existing
+        run: |
+          image=$(tools/ci/registry-image.sh ci-backend -- backend proto buf.yaml infra/docker/backend.Dockerfile || true)
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "Existing image: ${image:-none}"
+          tags="$PACKAGE:sha-$GITHUB_SHA"
+          [ "$MAIN" = true ] && tags+=",$PACKAGE:main"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+
+      - name: Tag the existing image
+        if: steps.existing.outputs.image != ''
+        env:
+          SOURCE: ${{ steps.existing.outputs.image }}
+          TAGS: ${{ steps.existing.outputs.tags }}
+        run: |
+          names=()
+          for tag in ${TAGS//,/ }; do names+=(-t "$tag"); done
+          docker buildx imagetools create "${names[@]}" "$SOURCE"
+
+      # The layer cache is main's, shared with End to end; a run elsewhere reads it only.
+      - name: Build
+        if: steps.existing.outputs.image == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: infra/docker/backend.Dockerfile
+          build-args: |
+            PROFILE=ci
+            CARGO_BUILD_JOBS=4
+          tags: ${{ steps.existing.outputs.tags }}
+          push: true
+          # One manifest, no attestation beside it: ci-cleanup removes untagged versions.
+          provenance: false
+          cache-from: type=registry,ref=${{ env.CACHE }}
+          cache-to: ${{ env.MAIN == 'true' && format('type=registry,ref={0},mode=max', env.CACHE) || '' }}

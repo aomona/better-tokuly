@@ -8,11 +8,13 @@
 # The images under test are built once per commit, by the images job, and every
 # test job runs its own stack from them on its own runner. The web image is
 # always built from the commit; the backend, tiles and postgres images only
-# when the change touches them (otherwise `edge`, the newest build of main that
-# passed the Stack workflow, keeps a web-only change fast). They are built with
-# the `ci` cargo profile (no LTO: half the time and memory of a release build)
-# and published to the registry as ci-<image>:sha-<commit>, with a layer cache
-# next to them (see infra/docker/backend.Dockerfile). Pull requests from forks
+# when no image in the registry was built from the same files (tools/ci/registry-image.sh:
+# for the backend usually the one the Backend image workflow published for main's
+# last backend change, else `edge`, the newest build of main that passed the Stack
+# workflow). They are built with the `ci` cargo profile (no LTO: half the time and
+# memory of a release build) and published to the registry as ci-<image>:sha-<commit>,
+# with a layer cache next to them (see infra/docker/backend.Dockerfile) and without
+# attestations (ci-cleanup.yml removes untagged versions). Pull requests from forks
 # cannot push there: their images travel to the test jobs as an artifact.
 # Old ci-* versions are removed by ci-cleanup.yml.
 name: End to end
@@ -32,6 +34,7 @@ on:
       - .github/workflows/e2e.yml
       - .github/actions/**
       - tools/ci/use-images.sh
+      - tools/ci/registry-image.sh
 
 # One run per branch at a time. On main the running one finishes and only the newest push
 # waits (the ones between are dropped): merges come faster than a run takes, and a run that is
@@ -62,7 +65,6 @@ jobs:
     outputs:
       playwright: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
       maestro: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
-      server: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.server == 'true' }}
       shards: ${{ steps.shards.outputs.list }}
       shard-count: ${{ steps.shards.outputs.count }}
       maestro-shards: ${{ steps.shards.outputs.maestro-list }}
@@ -81,6 +83,7 @@ jobs:
               - '.github/workflows/e2e.yml'
               - '.github/actions/**'
               - 'tools/ci/use-images.sh'
+              - 'tools/ci/registry-image.sh'
             mobile:
               - 'apps/mobile/**'
               - 'packages/**'
@@ -89,11 +92,7 @@ jobs:
               - '.github/workflows/e2e.yml'
               - '.github/actions/**'
               - 'tools/ci/use-images.sh'
-            server:
-              - 'backend/**'
-              - 'proto/**'
-              - 'infra/**'
-              - 'compose.yaml'
+              - 'tools/ci/registry-image.sh'
       - id: shards
         run: |
           {
@@ -118,12 +117,15 @@ jobs:
     env:
       # Pull requests from forks cannot write to the registry.
       PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-      SERVER: ${{ needs.changes.outputs.server }}
+      GH_TOKEN: ${{ github.token }}
       TAG: sha-${{ github.sha }}
       # Each pull request keeps a layer cache of its own; every build also reads main's.
       CACHE: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # To tell which images in the registry were built from the same files.
+          fetch-depth: 0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -134,17 +136,22 @@ jobs:
       - name: Choose what to build
         id: plan
         run: |
-          build=web
-          [ "$SERVER" = true ] && build="backend web tiles postgres"
-          images=""
-          for name in backend web tiles postgres; do
-            case " $build " in
-              *" $name "*) images+="$name=$REGISTRY/ci-$name:$TAG " ;;
-              *) images+="$name=$REGISTRY/$name:edge " ;;
-            esac
-          done
+          build=web images="web=$REGISTRY/ci-web:$TAG"
+          # An image, then the paths it is built from: reused when one in the registry has the same.
+          choose() {
+            local name=$1 image
+            shift
+            if image=$(tools/ci/registry-image.sh "ci-$name" "$name" -- "$@"); then
+              images+=" $name=$image"
+            else
+              build+=" $name" images+=" $name=$REGISTRY/ci-$name:$TAG"
+            fi
+          }
+          choose backend backend proto buf.yaml infra/docker/backend.Dockerfile
+          choose tiles infra/tiles
+          choose postgres infra/postgres
           echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "images=${images% }" >> "$GITHUB_OUTPUT"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
           if [ "$PUSH" = true ]; then
             echo "output=type=registry" >> "$GITHUB_OUTPUT"
             echo "artifact=" >> "$GITHUB_OUTPUT"
@@ -154,6 +161,7 @@ jobs:
             echo "artifact=ci-images" >> "$GITHUB_OUTPUT"
           fi
           echo "Building: $build"
+          echo "Images: $images"
 
       # The backend first and alone (in parallel with the web build a release build ran the
       # runner out of memory; the ci profile needs less, but the order costs nothing).
@@ -168,6 +176,7 @@ jobs:
             CARGO_BUILD_JOBS=4
           tags: ${{ env.REGISTRY }}/ci-backend:${{ env.TAG }}
           outputs: ${{ format(steps.plan.outputs.output, 'backend') }}
+          provenance: false
           cache-from: |
             type=registry,ref=${{ env.REGISTRY }}/ci-cache:backend-${{ env.CACHE }}
             type=registry,ref=${{ env.REGISTRY }}/ci-cache:backend-main
@@ -179,6 +188,7 @@ jobs:
           file: infra/docker/web.Dockerfile
           tags: ${{ env.REGISTRY }}/ci-web:${{ env.TAG }}
           outputs: ${{ format(steps.plan.outputs.output, 'web') }}
+          provenance: false
           cache-from: |
             type=registry,ref=${{ env.REGISTRY }}/ci-cache:web-${{ env.CACHE }}
             type=registry,ref=${{ env.REGISTRY }}/ci-cache:web-main
@@ -190,6 +200,7 @@ jobs:
           context: infra/tiles
           tags: ${{ env.REGISTRY }}/ci-tiles:${{ env.TAG }}
           outputs: ${{ format(steps.plan.outputs.output, 'tiles') }}
+          provenance: false
       - name: Postgres
         if: contains(steps.plan.outputs.build, 'postgres')
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -197,6 +208,7 @@ jobs:
           context: infra/postgres
           tags: ${{ env.REGISTRY }}/ci-postgres:${{ env.TAG }}
           outputs: ${{ format(steps.plan.outputs.output, 'postgres') }}
+          provenance: false
 
       - name: Hand the images to the test jobs
         if: steps.plan.outputs.artifact != ''

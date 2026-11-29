@@ -1,7 +1,7 @@
 # Removes what CI leaves behind.
 #
 # In the GitHub Container Registry: the images built for testing one commit
-# (ci-<image>:sha-<commit>, see e2e.yml), the layer caches of pull requests
+# (ci-<image>:sha-<commit>, see e2e.yml and backend-image.yml), the layer caches of pull requests
 # (ci-cache:*-pr-<number>) and the DerivedData of a toolchain no longer in use
 # (ci-cache:ios-derived-data-*, see ghcr-cache), once they are two weeks old, and
 # versions that lost their tag to a newer build. Only packages named ci-* are

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The shared dev API from CI's build instead of a local one: compiling the API crate takes
-# 13 GB and 14 minutes here and loses to the agents' builds for memory. CI publishes
-# ci-backend:sha-<commit> for every main commit it builds; this takes the binary of the newest
-# one that includes main's last backend change, through the Docker VM, and restarts the API.
+# 13 GB and 14 minutes here and loses to the agents' builds for memory. The Backend image
+# workflow (backend-image.yml) publishes ci-backend:sha-<commit> for main's backend changes;
+# this takes the binary of the newest one that includes main's last backend change, through
+# the Docker VM, and restarts the API.
 #   tools/agent/machine/dev-api-from-ci.sh
 set -euo pipefail
 repo=$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplevel)
