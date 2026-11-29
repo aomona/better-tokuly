@@ -1,3 +1,9 @@
+import {
+  type AnyRouter,
+  type NavigateOptions,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { type ComponentType, createContext, useContext, useEffect } from "react";
 import type { OnDemand } from "#/components/on-demand";
 import { namespacesOf } from "#/lib/i18n";
@@ -53,9 +59,33 @@ export interface DeckColumnKind {
 /** What a column shows within its kind (a list's ID, a hashtag), saved with the layout. */
 export type DeckParams = Readonly<Record<string, string>>;
 
-const modules = import.meta.glob<{ default: DeckColumnKind[] }>("../features/*/deck-column.ts", {
-  eager: true,
-});
+/**
+ * A page that opens inside the column it was opened from, TweetDeck-style,
+ * instead of in place of the deck: a note, a profile. The column shows it over
+ * its own view, with a way back. An area lists its own next to its column
+ * kinds, in the same `deck-column.ts`:
+ *
+ *   export const details = [
+ *     {
+ *       route: "/_app/notes/$noteId",
+ *       Body: onDemand(() => import("./deck-details").then((module) => module.NoteDetail), "notice"),
+ *     },
+ *   ] satisfies DeckDetailKind[];
+ *
+ * Links to the page inside a column open there by themselves; code that moves
+ * to it by hand uses `useColumnNavigate()` instead of `useNavigate()`.
+ */
+export interface DeckDetailKind {
+  /** The page's route ID, as the router names it (`"/_app/u/$handle"`). */
+  route: string;
+  /** The page, filling the column and scrolling by itself (with `data-deck-scroll`). */
+  Body: OnDemand<{ params: DeckParams }>;
+}
+
+const modules = import.meta.glob<{ default: DeckColumnKind[]; details?: DeckDetailKind[] }>(
+  "../features/*/deck-column.ts",
+  { eager: true },
+);
 
 /** Every kind of column, in the order "add a column" lists them. */
 export const DECK_COLUMN_KINDS: DeckColumnKind[] = Object.values(modules)
@@ -69,10 +99,54 @@ export function deckColumnKind(kind: string): DeckColumnKind | undefined {
   return DECK_COLUMN_KINDS.find((each) => each.kind === kind);
 }
 
-/** The column around a body: lets it name what it shows. */
-export const DeckColumnContext = createContext<{ retitle(title: string): void }>({
+const DECK_DETAILS = Object.values(modules).flatMap((module) => module.details ?? []);
+
+/** A page a column opens inside itself. */
+export interface DeckDetail {
+  kind: DeckDetailKind;
+  params: DeckParams;
+  /** Its address, as a link would have it. */
+  href: string;
+}
+
+/** The page at `href` if a column can show it inside itself (an address of this app). */
+export function deckDetailAt(router: AnyRouter, href: string): DeckDetail | undefined {
+  const url = new URL(href, window.location.href);
+  if (url.origin !== window.location.origin) return undefined;
+  const [, rawParams, foundRoute] = router.getMatchedRoutes(url.pathname);
+  const kind = foundRoute && DECK_DETAILS.find((each) => each.route === foundRoute.id);
+  return kind && { kind, params: rawParams, href: url.pathname + url.search + url.hash };
+}
+
+/** The column around a body: lets it name what it shows, and open pages inside itself. */
+export const DeckColumnContext = createContext<{
+  retitle(title: string): void;
+  /** Opens `href` inside the column if it can show it there; `false` if not. */
+  open?(href: string): boolean;
+  /** Set while the body is a page opened inside the column: back to what was there before. */
+  back?(): void;
+}>({
   retitle: () => {},
 });
+
+/**
+ * `useNavigate()` for code that opens a page by hand (a card that opens on a
+ * tap): inside a deck column, a page the column can show opens there.
+ */
+export function useColumnNavigate(): (options: NavigateOptions) => void {
+  const router = useRouter();
+  const navigate = useNavigate();
+  const { open } = useContext(DeckColumnContext);
+  return (options) => {
+    if (open?.(router.buildLocation(options).href)) return;
+    void navigate(options);
+  };
+}
+
+/** Whether this is a page opened inside a deck column, whose header has the way back. */
+export function useInDeckColumnDetail(): boolean {
+  return useContext(DeckColumnContext).back !== undefined;
+}
 
 /**
  * Names the column after what its body shows, once that is known and

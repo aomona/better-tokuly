@@ -98,7 +98,7 @@ export function ProfileScreen({ handle }: { handle: string }) {
   const section: ProfileSectionProps = { profile, user, isSelf, isFriend };
 
   return (
-    <div className="h-full overflow-y-auto pb-32 md:pb-10">
+    <div data-deck-scroll="" className="h-full overflow-y-auto pb-32 md:pb-10">
       {/* The banner falls back to the avatar's main colour, like the original app. */}
       <div
         className="h-40 w-full bg-cover bg-center md:h-52"

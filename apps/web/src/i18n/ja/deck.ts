@@ -47,6 +47,7 @@ export default {
     narrower: "幅をせまくする",
     remove: "列をはずす",
     resize: "{{title}}の幅",
+    back: "{{title}}にもどる",
   },
   add: {
     button: "列を追加",

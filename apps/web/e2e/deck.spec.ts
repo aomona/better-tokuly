@@ -132,6 +132,64 @@ test.describe("on a wide screen", () => {
       "400",
     );
   });
+
+  test("a note and a profile open inside the column, and the column goes back to its timeline", async ({
+    page,
+    request,
+    me,
+  }) => {
+    const friend = await friendOf(request, me);
+    await rpc(
+      request,
+      `${NOTES}/CreateNote`,
+      { text: `@${me.handle} 列のなかで開くよ`, visibility: "VISIBILITY_FRIENDS" },
+      friend,
+    );
+    const layout = {
+      enabled: true,
+      columns: [
+        { id: "mentions", kind: "notes-mentions", params: {}, title: "", width: 400 },
+        { id: "home", kind: "notes-home", params: {}, title: "", width: 360 },
+      ],
+    };
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+      `tokuly.deck.${me.userId}`,
+      JSON.stringify(layout),
+    ] as const);
+    await page.goto("/deck");
+    const mentions = column(page, "メンション");
+    const back = mentions.getByRole("button", { name: "メンションにもどる" });
+
+    // The card opens its note inside the column; the deck stays, and the focus is on the column.
+    await mentions.getByText("列のなかで開くよ").click();
+    await expect(mentions.getByRole("heading", { level: 1, name: "ノート" })).toBeVisible();
+    await expect(back).toBeVisible();
+    await expect(mentions).toBeFocused();
+    await expect(page).toHaveURL(/\/deck$/);
+    await expect.poll(() => columnNames(page)).toEqual(["メンション", "ホーム"]);
+
+    // A link inside it (the author) opens there too, on top.
+    // (The timeline stays laid out under it, hidden, so only the visible link counts.)
+    await mentions
+      .locator(`a[href="/u/${friend.handle}"]`)
+      .filter({ visible: true })
+      .first()
+      .click();
+    await expect(
+      mentions.getByText(`@${friend.handle}`).filter({ visible: true }).first(),
+    ).toBeVisible();
+    await expect(mentions.getByRole("heading", { level: 1, name: "ノート" })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/deck$/);
+
+    // Back one page with the header's button, then out with Escape.
+    await back.click();
+    await expect(mentions.getByRole("heading", { level: 1, name: "ノート" })).toBeVisible();
+    await expect(mentions).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(back).toHaveCount(0);
+    await expect(mentions.getByText("列のなかで開くよ")).toBeVisible();
+    await expect(page).toHaveURL(/\/deck$/);
+  });
 });
 
 test.describe("on a phone", () => {

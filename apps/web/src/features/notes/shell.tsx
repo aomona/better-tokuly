@@ -5,6 +5,7 @@ import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
 import { SCREEN_KEYS, useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
+import { useInDeckColumnDetail } from "#/seams/deck";
 import { type ComposeContext, openCompose } from "./compose-store";
 
 /** The scrolling element of a notes page (what a virtualised list measures against) and the name its scroll position is remembered under. */
@@ -132,6 +133,8 @@ export function NotesPage({
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
+  // Opened inside a deck column, whose header has the way back.
+  const inColumn = useInDeckColumnDetail();
   // Things that stick below the header (the "new notes" pill) need to know how tall it is.
   useEffect(() => {
     if (!scroller || !header) return;
@@ -159,12 +162,13 @@ export function NotesPage({
       ref={setScroller}
       data-scroll-restoration-id={scrollId}
       data-testid="notes-scroller"
+      data-deck-scroll=""
       className="relative h-full overflow-y-auto"
     >
       <ScrollerContext.Provider value={{ element: scroller, scrollId }}>
         <header ref={setHeader} className="glass sticky top-0 z-20 border-b-2 border-line">
           <div className={cn("mx-auto flex h-16 items-center gap-2 px-4", column)}>
-            {back && (
+            {back && !inColumn && (
               <button
                 type="button"
                 aria-label={t("shell.back")}

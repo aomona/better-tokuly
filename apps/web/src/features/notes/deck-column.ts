@@ -1,6 +1,6 @@
 import { AtSign, Globe, Hash, House, ListChecks, Radio, Users } from "lucide-react";
 import { onDemand } from "#/components/on-demand";
-import type { DeckColumnKind } from "#/seams/deck";
+import type { DeckColumnKind, DeckDetailKind } from "#/seams/deck";
 
 /** The timelines of notes, as deck columns. */
 export default [
@@ -76,3 +76,11 @@ export default [
     ),
   },
 ] satisfies DeckColumnKind[];
+
+/** A note opened from a column opens inside it. */
+export const details = [
+  {
+    route: "/_app/notes/$noteId",
+    Body: onDemand(() => import("./deck-details").then((module) => module.NoteDetail), "notice"),
+  },
+] satisfies DeckDetailKind[];

@@ -47,6 +47,7 @@ export default {
     narrower: "Make narrower",
     remove: "Remove column",
     resize: "Width of {{title}}",
+    back: "Back to {{title}}",
   },
   add: {
     button: "Add column",

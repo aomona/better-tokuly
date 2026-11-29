@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { common, type media, type notes, toMillis } from "@tokuly/api";
 import { EyeOff, MapPin, Pin, Play, Repeat2 } from "lucide-react";
 import { type MouseEvent, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { StampImage, StampSheet } from "#/features/stamps";
 import { cn } from "#/lib/cn";
 import { linkPreviewImage } from "#/lib/link-preview-image";
 import { useTranslation } from "#/lib/use-translation";
+import { useColumnNavigate } from "#/seams/deck";
 import { useMe } from "#/stores/session";
 import { readCardAgain, useIsDeleted } from "./api";
 import { ChannelChip } from "./channels-chip";
@@ -55,7 +56,8 @@ export function NoteCard({
   className,
 }: NoteCardProps) {
   const { t, i18n } = useTranslation("notes");
-  const navigate = useNavigate();
+  // On the deck, the note opens inside the column the card is in.
+  const navigate = useColumnNavigate();
   const me = useMe();
   const queryClient = useQueryClient();
   const card = useRef<HTMLElement>(null);
@@ -92,7 +94,7 @@ export function NoteCard({
     if (!event.currentTarget.contains(target)) return;
     if (target.closest("a, button, video, iframe, input, textarea, [data-stop-open]")) return;
     if (window.getSelection()?.toString()) return;
-    void navigate({ to: "/notes/$noteId", params: { noteId: note.id } });
+    navigate({ to: "/notes/$noteId", params: { noteId: note.id } });
   };
 
   const names = author && (
@@ -368,7 +370,7 @@ function EmbeddedMedia({ attachments }: { attachments: media.Attachment[] }) {
 /** The note a quote note shows underneath its own text. */
 export function QuoteEmbed({ quote, className }: { quote: notes.QuotedNote; className?: string }) {
   const { t, i18n } = useTranslation("notes");
-  const navigate = useNavigate();
+  const navigate = useColumnNavigate();
   const deleted = useIsDeleted(quote.noteId);
   const note = quote.note;
   if (quote.unavailable || deleted || !note) {
@@ -392,11 +394,11 @@ export function QuoteEmbed({ quote, className }: { quote: notes.QuotedNote; clas
       data-testid="quote"
       onClick={(event) => {
         if ((event.target as HTMLElement).closest("a, button")) return;
-        void navigate({ to: "/notes/$noteId", params: { noteId: note.id } });
+        navigate({ to: "/notes/$noteId", params: { noteId: note.id } });
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" && event.target === event.currentTarget)
-          void navigate({ to: "/notes/$noteId", params: { noteId: note.id } });
+          navigate({ to: "/notes/$noteId", params: { noteId: note.id } });
       }}
       className={cn(
         "cursor-pointer rounded-2xl border-2 border-line bg-surface-2/60 p-3 transition-colors hover:border-ink-faint",
