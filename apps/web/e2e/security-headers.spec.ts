@@ -15,7 +15,11 @@ test.describe("security headers", () => {
       const headers = response.headers();
       const policy = headers["content-security-policy"] ?? "";
       const scripts = directive(policy, "script-src");
-      expect(scripts.filter((source) => !source.startsWith("'nonce-"))).toEqual(["'self'"]);
+      // 'wasm-unsafe-eval' compiles the dotLottie player's WebAssembly (#693); JS eval stays refused.
+      expect(scripts.filter((source) => !source.startsWith("'nonce-"))).toEqual([
+        "'self'",
+        "'wasm-unsafe-eval'",
+      ]);
       expect(scripts.some((source) => source.startsWith("'nonce-"))).toBe(true);
       expect(directive(policy, "object-src")).toEqual(["'none'"]);
       expect(directive(policy, "base-uri")).toEqual(["'self'"]);
