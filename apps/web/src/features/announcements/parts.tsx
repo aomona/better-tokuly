@@ -1,11 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { admin, type common, type Timestamp, toDate } from "@tokuly/api";
 import { CalendarDays, Megaphone, PartyPopper, Pin, Sparkles, Wrench } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { categoryKey } from "./api";
-import { Markdown } from "./markdown-view";
 
 /** What each category looks like: its sticker colour and icon. */
 const CATEGORY_STYLE: Record<
@@ -46,7 +45,7 @@ export function CategoryBadge({
   );
 }
 
-function PinnedBadge() {
+export function PinnedBadge() {
   const { t } = useTranslation("announcements");
   return (
     <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border-2 border-ink bg-brand px-2.5 text-xs font-black whitespace-nowrap text-on-brand">
@@ -56,7 +55,7 @@ function PinnedBadge() {
   );
 }
 
-function PublishedDate({ at }: { at: Timestamp | undefined }) {
+export function PublishedDate({ at }: { at: Timestamp | undefined }) {
   const { i18n } = useTranslation("announcements");
   const date = toDate(at);
   if (!date) return null;
@@ -76,7 +75,7 @@ function PublishedDate({ at }: { at: Timestamp | undefined }) {
 }
 
 /** Smallest stored rendition that still covers `pixels` on a 2x screen. */
-function imageUrl(image: common.Image | undefined, pixels: number): string | undefined {
+export function imageUrl(image: common.Image | undefined, pixels: number): string | undefined {
   if (!image?.url) return undefined;
   const fitting = image.variants
     .filter((variant) => variant.size >= pixels * 2)
@@ -158,39 +157,6 @@ export function AnnouncementCard({
             {announcement.summary}
           </p>
         )}
-      </div>
-    </article>
-  );
-}
-
-/** An announcement in full: header image, labels, title and the Markdown body. */
-export function AnnouncementArticle({
-  announcement,
-  footer,
-}: {
-  announcement: AnnouncementContent;
-  footer?: ReactNode;
-}) {
-  const image = imageUrl(announcement.image, 720);
-  return (
-    <article className="sticker overflow-hidden rounded-card bg-surface">
-      {image && (
-        <div
-          className="aspect-[16/7] w-full border-b-[2.5px] border-ink bg-surface-3"
-          style={{ background: announcement.image?.dominantColor || undefined }}
-        >
-          <img src={image} alt="" className="size-full object-cover" decoding="async" />
-        </div>
-      )}
-      <div className="p-5 sm:p-7">
-        <div className="flex flex-wrap items-center gap-2">
-          {announcement.pinned && <PinnedBadge />}
-          <CategoryBadge category={announcement.category} />
-          <PublishedDate at={announcement.publishedAt} />
-        </div>
-        <h1 className="mt-3 text-2xl leading-snug font-black sm:text-3xl">{announcement.title}</h1>
-        <Markdown source={announcement.body} className="mt-5" />
-        {footer}
       </div>
     </article>
   );

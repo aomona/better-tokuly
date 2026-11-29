@@ -23,6 +23,8 @@
  * rules and the list of chunks it loads, not its screen) is in it, so each new
  * route adds a little. The two mini-app routes (#571) took the root from 255.0
  * to 255.3 kB with no mini-app code in it; the root budget is 255.5 kB since.
+ * Routes and shared chunks added after that (each chunk a route loads is named
+ * in the route tree) took it past 255.5 kB; the budget is 255.6 kB since #669.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

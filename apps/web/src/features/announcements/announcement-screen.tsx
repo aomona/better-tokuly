@@ -5,7 +5,7 @@ import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { announcementClient } from "./api";
-import { AnnouncementArticle } from "./parts";
+import { AnnouncementArticle } from "./article";
 
 /** `/announcements/:announcementId`: one announcement in full. */
 export function AnnouncementScreen({ announcementId }: { announcementId: string }) {
