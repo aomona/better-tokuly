@@ -25,8 +25,10 @@ syntax = "proto3";
 // Product announcements (the update log) live in `tokuly.admin.v1`.
 package tokuly.feed.v1;
 
+import "buf/validate/validate.proto";
 import "google/protobuf/timestamp.proto";
 import "tokuly/common/v1/common.proto";
+import "tokuly/common/v1/options.proto";
 
 // ───────────────────────────── Activity log ─────────────────────────────
 
@@ -314,7 +316,17 @@ message GetMapStoryTrayResponse {
 
 message MarkMapStorySeenRequest {
   // At most 200 activity IDs.
-  repeated string activity_ids = 1;
+  repeated string activity_ids = 1 [
+    (buf.validate.field).repeated = {
+      min_items: 1
+      max_items: 200
+    },
+    (tokuly.common.v1.reason) = "IDS_REQUIRED",
+    (tokuly.common.v1.rule_reasons) = {
+      rule: "repeated.max_items"
+      reason: "TOO_MANY_IDS"
+    }
+  ];
 }
 
 message MarkMapStorySeenResponse {

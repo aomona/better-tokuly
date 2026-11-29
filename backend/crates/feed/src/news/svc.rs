@@ -269,6 +269,7 @@ fn client_key(ctx: &RequestContext) -> String {
     if ip.is_empty() { "unknown".to_owned() } else { ip }
 }
 
+#[protovalidate_buffa::connect_impl]
 impl NewsService for Feed {
     async fn list_news(
         &self,
