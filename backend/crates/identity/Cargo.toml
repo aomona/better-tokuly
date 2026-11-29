@@ -27,6 +27,7 @@ uuid.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 url.workspace = true
+cookie.workspace = true
 clap.workspace = true
 tracing.workspace = true
 parking_lot.workspace = true

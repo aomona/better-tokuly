@@ -345,6 +345,45 @@ mod tests {
         assert!(!value.contains('\r') && !value.contains('\n'));
     }
 
+    /// The file names of Julian Reschke's tc2231 cases (greenbytes.de/tech/tc2231):
+    /// every one must come back unchanged from an independent parser, and the
+    /// plain `filename` fallback must hold nothing a browser could misread.
+    /// (No crate builds this header, so the builder is ours; this holds it to the cases.)
+    #[test]
+    fn dispositions_pass_the_tc2231_cases() {
+        for name in [
+            "foo.html",
+            "foo-ä.html",
+            "foo-Ã¤.html",
+            "€ rates",
+            "foo\"bar.html",
+            "\\foo.html",
+            "foo%20bar.html",
+            "foo%41.html",
+            "Ä-%41.html",
+            "foo bar.html",
+            "foo;bar.html",
+            "foo,bar.html",
+            "foo'bar.html",
+            "attachment",
+            "файл.txt",
+            "写真.png",
+            "a\r\nb.txt",
+        ] {
+            let header = attachment_disposition(name);
+            // The whole header parses, with the fallback as `filename`.
+            let parsed = content_disposition::parse_content_disposition(&header);
+            assert_eq!(parsed.disposition, content_disposition::DispositionType::Attachment, "{header}");
+            let fallback = parsed.filename_full().unwrap();
+            assert!(fallback.chars().all(|c| c.is_ascii_alphanumeric() || " ._-()".contains(c)), "{header}");
+            // `filename*` (which browsers prefer, RFC 6266 §4.3) decodes to the exact name. The parser
+            // is RFC 2231's and keeps the plain `filename` when both are there, so it reads this one alone.
+            let extended = header.split("; ").find(|part| part.starts_with("filename*=")).unwrap();
+            let parsed = content_disposition::parse_content_disposition(&format!("attachment; {extended}"));
+            assert_eq!(parsed.filename_full().as_deref(), Some(name), "{header}");
+        }
+    }
+
     #[test]
     fn keys_are_scoped_to_the_asset() {
         let id = Uuid::nil();

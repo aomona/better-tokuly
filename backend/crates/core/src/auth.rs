@@ -494,7 +494,7 @@ impl Tokens {
         match bearer_token(header) {
             Bearer::Absent => AuthState::Anonymous,
             Bearer::Malformed => AuthState::Invalid("TOKEN_INVALID"),
-            Bearer::Token(token) => self.authenticate(token),
+            Bearer::Token(token) => self.authenticate(&token),
         }
     }
 
@@ -564,21 +564,32 @@ enum Revocation {
 }
 
 /// What an `Authorization` header holds.
-enum Bearer<'a> {
+enum Bearer {
     Absent,
-    /// A header that is not `Bearer <token>`.
+    /// A header that is not `Bearer <token>` (the scheme in any case, RFC 9110 §11.1).
     Malformed,
-    Token(&'a str),
+    Token(String),
 }
 
-fn bearer_token(header: Option<&http::HeaderValue>) -> Bearer<'_> {
-    let Some(value) = header.and_then(|v| v.to_str().ok()) else {
-        return Bearer::Absent;
-    };
-    match value.strip_prefix("Bearer ").or_else(|| value.strip_prefix("bearer ")) {
-        Some(token) => Bearer::Token(token.trim()),
-        None => Bearer::Malformed,
+fn bearer_token(header: Option<&http::HeaderValue>) -> Bearer {
+    use headers::{Authorization, Header as _, authorization};
+    let Some(value) = header else { return Bearer::Absent };
+    match Authorization::<authorization::Bearer>::decode(&mut std::iter::once(value)) {
+        Ok(credentials) => Bearer::Token(credentials.token().trim().to_owned()),
+        Err(_) => Bearer::Malformed,
     }
+}
+
+/// The language an `Accept-Language` header prefers most (RFC 9110 §12.5.4:
+/// by quality, then order), as a valid tag in lowercase (`ja-jp`). Empty when
+/// it names none: no header, only `*`, or only tags that are not languages.
+fn preferred_language(header: &str) -> String {
+    accept_language::parse_with_quality(header)
+        .into_iter()
+        .filter(|(_, quality)| *quality > 0.0)
+        .find_map(|(tag, _)| crate::language::parse_tag(&tag))
+        .map(|tag| tag.to_string().to_ascii_lowercase())
+        .unwrap_or_default()
 }
 
 /// Network-level facts about the caller, stored in request extensions.
@@ -684,25 +695,17 @@ pub async fn auth_middleware(
         user_agent: text("user-agent"),
         is_web: text("x-tokuly-client").eq_ignore_ascii_case("web"),
         cookies: cookie_header(headers),
-        language: text("accept-language")
-            .split(',')
-            .next()
-            .unwrap_or_default()
-            .split(';')
-            .next()
-            .unwrap_or_default()
-            .trim()
-            .to_ascii_lowercase(),
+        language: preferred_language(&text("accept-language")),
     };
     let (state, admitted) = match bearer_token(headers.get(http::header::AUTHORIZATION)) {
         Bearer::Absent => (AuthState::Anonymous, None),
         Bearer::Malformed => (AuthState::Invalid("TOKEN_INVALID"), None),
-        Bearer::Token(token) if api_tokens::is_api_token(token) => match layer.api.admit(token, req.uri().path(), headers, &meta).await {
+        Bearer::Token(token) if api_tokens::is_api_token(&token) => match layer.api.admit(&token, req.uri().path(), headers, &meta).await {
             Ok(admitted) => (AuthState::Authenticated(AuthContext::from_api_token(admitted.token.clone())), Some(admitted)),
             Err(Refusal::Unauthenticated(reason)) => (AuthState::Invalid(reason), None),
             Err(Refusal::Respond(response)) => return response,
         },
-        Bearer::Token(token) => (layer.tokens.authenticate_shared(token).await, None),
+        Bearer::Token(token) => (layer.tokens.authenticate_shared(&token).await, None),
     };
     if let AuthState::Invalid(SESSION_UNVERIFIABLE) = &state {
         // Unavailable rather than unauthenticated: the app keeps the session and tries again.
@@ -888,6 +891,33 @@ mod tests {
         let (token, _) = t.issue(Uuid::now_v7(), session, &[]).unwrap();
         t.revoke_session(session);
         assert_eq!(t.verify(&token).unwrap_err(), "SESSION_REVOKED");
+    }
+
+    #[test]
+    fn the_bearer_scheme_is_read_in_any_case() {
+        let token = |value: &'static str| match bearer_token(Some(&http::HeaderValue::from_static(value))) {
+            Bearer::Token(token) => Some(token),
+            Bearer::Absent | Bearer::Malformed => None,
+        };
+        for value in ["Bearer abc", "bearer abc", "BEARER abc", "bEaReR  abc "] {
+            assert_eq!(token(value).as_deref(), Some("abc"), "{value}");
+        }
+        for value in ["Basic abc", "Bearerabc", "Bearer", "Token abc"] {
+            assert_eq!(token(value), None, "{value}");
+        }
+        assert!(matches!(bearer_token(None), Bearer::Absent));
+    }
+
+    #[test]
+    fn the_preferred_language_is_the_best_valid_tag_by_quality() {
+        assert_eq!(preferred_language("ja-JP,ja;q=0.9,en-US;q=0.8"), "ja-jp");
+        assert_eq!(preferred_language("en;q=0.1, ja;q=0.9"), "ja", "quality decides, not order");
+        assert_eq!(preferred_language("fr, de"), "fr", "equal quality keeps the order");
+        assert_eq!(preferred_language("*, en;q=0.5"), "en", "a wildcard is no language");
+        assert_eq!(preferred_language("ja;q=0, en;q=0.2"), "en", "q=0 means not acceptable");
+        assert_eq!(preferred_language("zh_hant_tw"), "zh-hant-tw");
+        assert_eq!(preferred_language(""), "");
+        assert_eq!(preferred_language("nihongo, *"), "");
     }
 
     #[test]

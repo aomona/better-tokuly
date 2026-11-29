@@ -126,6 +126,10 @@ uuid = { version = "1.29", features = ["v4", "v7", "serde"] }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock", "serde"] }
 chrono-tz = "0.10"
 url = "2.5"
+# HTTP header formats from their RFCs: cookies (6265), credentials (6750, 7617), Accept-Language (9110).
+cookie = "0.18"
+headers = "0.4"
+accept-language = "3.1"
 ipnet = "2.12"
 percent-encoding = "2.3"
 crc32fast = "1.5"

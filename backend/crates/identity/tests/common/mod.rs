@@ -275,26 +275,21 @@ impl Browser {
 
     fn keep(&mut self, cookies: &[String]) {
         for c in cookies {
-            let mut parts = c.split(';').map(str::trim);
-            let first = parts.next().unwrap_or_default();
-            let Some((key, value)) = first.split_once('=') else { continue };
-            if value.is_empty() || c.contains("Max-Age=0") {
+            let Ok(cookie) = cookie::Cookie::parse(c.as_str()) else { continue };
+            let key = cookie.name();
+            if cookie.value().is_empty() || cookie.max_age().is_some_and(|age| age.is_zero()) {
                 self.jar.remove(key);
                 self.paths.remove(key);
                 self.secure.remove(key);
                 continue;
             }
-            self.jar.insert(key.to_owned(), value.to_owned());
-            let mut path = "/".to_owned();
-            self.secure.remove(key);
-            for attribute in parts {
-                if let Some(value) = attribute.strip_prefix("Path=") {
-                    path = value.to_owned();
-                } else if attribute.eq_ignore_ascii_case("Secure") {
-                    self.secure.insert(key.to_owned());
-                }
+            self.jar.insert(key.to_owned(), cookie.value().to_owned());
+            if cookie.secure() == Some(true) {
+                self.secure.insert(key.to_owned());
+            } else {
+                self.secure.remove(key);
             }
-            self.paths.insert(key.to_owned(), path);
+            self.paths.insert(key.to_owned(), cookie.path().unwrap_or("/").to_owned());
         }
     }
 

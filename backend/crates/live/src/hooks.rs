@@ -54,7 +54,7 @@ use std::net::SocketAddr;
 use axum::{
     Extension, Json, Router,
     extract::{ConnectInfo, State},
-    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
+    http::{HeaderMap, StatusCode},
     routing::post,
 };
 use chrono::{DateTime, Duration, Utc};
@@ -126,23 +126,11 @@ fn sessions_key(stream_id: Uuid) -> String {
 /// The secret in an `Authorization` header: the password of `Basic`
 /// credentials, or a `Bearer` token.
 fn presented_secret(headers: &HeaderMap) -> Option<String> {
-    let value = headers.get(AUTHORIZATION)?.to_str().ok()?;
-    if let Some(token) = value.strip_prefix("Bearer ") {
-        return Some(token.trim().to_owned());
+    use headers::{Authorization, HeaderMapExt as _, authorization};
+    if let Some(bearer) = headers.typed_get::<Authorization<authorization::Bearer>>() {
+        return Some(bearer.token().trim().to_owned());
     }
-    let encoded = value.strip_prefix("Basic ")?.trim();
-    // Standard base64, as HTTP uses it, read with the URL-safe decoder.
-    let url_safe: String = encoded
-        .trim_end_matches('=')
-        .chars()
-        .map(|c| match c {
-            '+' => '-',
-            '/' => '_',
-            other => other,
-        })
-        .collect();
-    let decoded = String::from_utf8(tokuly_core::keys::b64url_decode(&url_safe)?).ok()?;
-    decoded.split_once(':').map(|(_, password)| password.to_owned())
+    headers.typed_get::<Authorization<authorization::Basic>>().map(|basic| basic.password().to_owned())
 }
 
 impl Live {
@@ -415,12 +403,14 @@ mod tests {
     fn the_secret_is_read_from_the_authorization_header() {
         let with = |value: &str| {
             let mut headers = HeaderMap::new();
-            headers.insert(AUTHORIZATION, value.parse().unwrap());
+            headers.insert(axum::http::header::AUTHORIZATION, value.parse().unwrap());
             presented_secret(&headers)
         };
         // "mediamtx:s3cret-hook", as MediaMTX sends credentials from its hook URL.
         assert_eq!(with("Basic bWVkaWFtdHg6czNjcmV0LWhvb2s=").as_deref(), Some("s3cret-hook"));
         assert_eq!(with("Bearer abc").as_deref(), Some("abc"));
+        assert_eq!(with("bearer abc").as_deref(), Some("abc"), "the scheme is case-insensitive");
+        assert_eq!(with("basic bWVkaWFtdHg6czNjcmV0LWhvb2s=").as_deref(), Some("s3cret-hook"));
         assert_eq!(with("Basic !!!"), None);
         assert_eq!(with("Digest x"), None);
         assert_eq!(presented_secret(&HeaderMap::new()), None);

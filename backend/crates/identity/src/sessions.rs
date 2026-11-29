@@ -5,6 +5,7 @@
 //! every use. Presenting a token that is neither current nor the one just
 //! replaced means it was stolen and replayed, so the whole session is revoked.
 use chrono::{DateTime, Duration, Utc};
+use cookie::{Cookie, SameSite};
 use tokuly_core::{auth::ClientMeta, keys::random_token, prelude::*};
 use tokuly_proto::identity::{ClientInfo, Session};
 
@@ -512,9 +513,14 @@ impl Identity {
     /// `Set-Cookie` value of an HttpOnly cookie that only the auth service
     /// receives; `max_age` 0 removes it.
     pub(crate) fn cookie(&self, name: &str, value: &str, max_age: i64) -> String {
-        let secure = if self.core.cfg.public_url.starts_with("https://") { "; Secure" } else { "" };
-        let path = self.refresh_cookie_path();
-        format!("{name}={value}; Path={path}; Max-Age={max_age}; HttpOnly; SameSite=Lax{secure}")
+        Cookie::build((name, value))
+            .path(self.refresh_cookie_path())
+            .max_age(cookie::time::Duration::seconds(max_age))
+            .http_only(true)
+            .same_site(SameSite::Lax)
+            .secure(self.core.cfg.public_url.starts_with("https://"))
+            .build()
+            .to_string()
     }
 
     /// `Set-Cookie` value storing the refresh token for web clients.
@@ -530,7 +536,7 @@ impl Identity {
 
 /// Finds a cookie in a raw `Cookie` header.
 pub fn cookie_value<'a>(cookies: &'a str, name: &str) -> Option<&'a str> {
-    cookies.split(';').filter_map(|pair| pair.trim().split_once('=')).find(|(k, _)| *k == name).map(|(_, v)| v)
+    Cookie::split_parse(cookies).flatten().find(|cookie| cookie.name() == name).and_then(|cookie| cookie.value_raw())
 }
 
 fn truncate(value: &str, max_chars: usize) -> String {
@@ -577,6 +583,8 @@ mod tests {
         assert_eq!(cookie_value(header, REFRESH_COOKIE), Some("abc.def"));
         assert_eq!(cookie_value(header, "missing"), None);
         assert_eq!(cookie_value("", REFRESH_COOKIE), None);
+        assert_eq!(cookie_value("tokuly_rt=a=b; x", REFRESH_COOKIE), Some("a=b"), "values may hold `=`");
+        assert_eq!(cookie_value("tokuly_rtx=1;tokuly_rt=2", REFRESH_COOKIE), Some("2"), "names match exactly");
     }
 
     #[test]

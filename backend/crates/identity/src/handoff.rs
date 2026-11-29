@@ -402,8 +402,13 @@ async fn redeem(
     let verifier = headers.get(VERIFIER_HEADER).and_then(|v| v.to_str().ok());
     match identity.redeem_web_handoff(&code, verifier, &meta).await {
         Ok(Redeemed::SignedIn { cookie, path }) => {
-            let secure = if identity.core.cfg.public_url.starts_with("https://") { "; Secure" } else { "" };
-            let hint = format!("{SESSION_HINT_COOKIE}=1; Path=/; Max-Age=120; SameSite=Lax{secure}");
+            let hint = cookie::Cookie::build((SESSION_HINT_COOKIE, "1"))
+                .path("/")
+                .max_age(cookie::time::Duration::seconds(120))
+                .same_site(cookie::SameSite::Lax)
+                .secure(identity.core.cfg.public_url.starts_with("https://"))
+                .build()
+                .to_string();
             redirect(&path, &[&cookie, &hint])
         }
         Ok(Redeemed::Refused) => redirect(SIGN_IN_PATH, &[]),
