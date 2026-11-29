@@ -1,3 +1,4 @@
+import { hex } from "@scure/base";
 import { identity } from "@tokuly/api";
 import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytes } from "expo-crypto";
 import { type Account, ensureActive } from "#/features/session/account";
@@ -17,9 +18,6 @@ export interface WebSession {
   verifier: string;
 }
 
-const hex = (bytes: Uint8Array) =>
-  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-
 /**
  * Asks the server for a one-time code that opens `path` on the web signed in
  * as `account` (`CreateWebHandoff`; 60 seconds, once). The account is
@@ -35,7 +33,8 @@ const hex = (bytes: Uint8Array) =>
  * cannot sign someone else's browser in as this account.
  */
 export async function requestWebSession(account: Account, path: string): Promise<WebSession> {
-  const verifier = hex(getRandomBytes(32));
+  // Lower-case hex (RFC 4648 base16), the verifier the server hashes as sent.
+  const verifier = hex.encode(getRandomBytes(32));
   const verifierHash = await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier);
   const { url } = await account.api
     .service(identity.AuthService)
