@@ -4,15 +4,32 @@
 //! escaped twice. Clients show them as text, and the search index stores
 //! them, so what leaves this module must be text and nothing else:
 //!
-//! - tags and comments are removed, whatever is inside `<script>`, `<style>`
-//!   and similar elements is dropped entirely;
-//! - character references are decoded once, *after* the markup is gone, so
-//!   `&lt;b&gt;` comes out as the four characters `<b>` and not as a tag;
+//! - the markup is parsed as browsers parse it (html5ever, through
+//!   `scraper`), character references included; tags and comments are gone,
+//!   and whatever is inside `<script>`, `<style>` and similar elements is
+//!   dropped entirely;
+//! - references are decoded once, by the parser, so `&lt;b&gt;` comes out as
+//!   the four characters `<b>` and not as a tag;
 //! - control characters are removed and white space collapsed.
 //!
-//! The scanner is deliberately forgiving about broken markup and strict
-//! about the result: anything that might still be inside a tag when the
-//! input ends is dropped rather than leaked as text.
+//! Anything still inside a tag when the input ends is dropped by the parser
+//! rather than leaked as text.
+
+use std::ops::ControlFlow;
+
+use ego_tree::iter::Edge;
+use scraper::{Html, Node};
+
+/// The most of a piece of markup that is parsed; the rest is not read. Titles
+/// and summaries are cut far shorter anyway, and the parsing algorithm takes
+/// time that grows with the square of the nesting depth (html5ever does not
+/// cap it as browsers do): the cap keeps every input cheap.
+pub const MAX_MARKUP_BYTES: usize = 32 * 1024;
+
+/// The first [`MAX_MARKUP_BYTES`] of `input`, parsed as a fragment.
+fn parse(input: &str) -> Html {
+    Html::parse_fragment(&input[..input.floor_char_boundary(MAX_MARKUP_BYTES)])
+}
 
 /// Elements whose content is not text for readers.
 const DROPPED_ELEMENTS: &[&str] =
@@ -50,162 +67,31 @@ const BREAKING_ELEMENTS: &[&str] = &[
     "img",
 ];
 
-/// Whether the text at a `<` starts markup (a tag, a comment, a declaration)
-/// rather than being a stray less-than sign.
-fn starts_markup(rest: &str) -> bool {
-    matches!(rest.as_bytes().get(1), Some(b) if b.is_ascii_alphabetic() || matches!(b, b'/' | b'!' | b'?'))
-}
-
-/// Byte length of the tag starting at the beginning of `rest` (which starts
-/// with `<`), up to and including its closing `>`. Quoted attribute values
-/// may contain `>`. `None` when the tag never ends.
-fn tag_len(rest: &str) -> Option<usize> {
-    if rest.starts_with("<!--") {
-        return rest.find("-->").map(|end| end + 3);
-    }
-    let mut quote: Option<u8> = None;
-    for (index, byte) in rest.bytes().enumerate().skip(1) {
-        match (quote, byte) {
-            (Some(open), b) if b == open => quote = None,
-            (Some(_), _) => {}
-            (None, b'"' | b'\'') => quote = Some(byte),
-            (None, b'>') => return Some(index + 1),
-            (None, _) => {}
-        }
-    }
-    None
-}
-
-/// The lowercased element name of a tag (`<a href>` and `</a>` both give `a`).
-fn element_name(tag: &str) -> String {
-    tag.trim_start_matches('<')
-        .trim_start_matches('/')
-        .chars()
-        .take_while(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_ascii_lowercase()
-}
-
-/// Byte offset just past the closing tag of the dropped element `name`,
-/// searching `rest` case-insensitively. `None` when it is never closed.
-fn skip_element(rest: &str, name: &str) -> Option<usize> {
-    let lower = rest.to_ascii_lowercase();
-    let closing = format!("</{name}");
-    let mut from = 0;
-    while let Some(found) = lower[from..].find(&closing) {
-        let at = from + found;
-        let after = at + closing.len();
-        // `</scripty>` does not close `<script>`.
-        let boundary = lower.as_bytes().get(after).is_none_or(|b| !b.is_ascii_alphanumeric());
-        if boundary {
-            return Some(at + tag_len(&rest[at..])?);
-        }
-        from = after;
-    }
-    None
-}
-
-/// Removes markup, leaving the text between the tags (still with character
-/// references).
-fn strip_tags(input: &str) -> String {
-    let mut text = String::with_capacity(input.len());
-    let mut rest = input;
-    while let Some(open) = rest.find('<') {
-        text.push_str(&rest[..open]);
-        rest = &rest[open..];
-        if !starts_markup(rest) {
-            text.push('<');
-            rest = &rest[1..];
-            continue;
-        }
-        // An unterminated tag swallows the rest: better to lose text than to leak markup.
-        let Some(len) = tag_len(rest) else { return text };
-        let tag = &rest[..len];
-        let name = element_name(tag);
-        rest = &rest[len..];
-        let opening = !tag.starts_with("</") && !tag.ends_with("/>");
-        if opening && DROPPED_ELEMENTS.contains(&name.as_str()) {
-            match skip_element(rest, &name) {
-                Some(skip) => rest = &rest[skip..],
-                None => return text,
-            }
-            text.push(' ');
-        } else if BREAKING_ELEMENTS.contains(&name.as_str()) {
-            text.push(' ');
-        }
-    }
-    text.push_str(rest);
-    text
-}
-
-/// Named character references worth knowing; everything else stays as written.
-const ENTITIES: &[(&str, &str)] = &[
-    ("amp", "&"),
-    ("lt", "<"),
-    ("gt", ">"),
-    ("quot", "\""),
-    ("apos", "'"),
-    ("nbsp", " "),
-    ("ensp", " "),
-    ("emsp", " "),
-    ("thinsp", " "),
-    ("hellip", "…"),
-    ("mdash", "—"),
-    ("ndash", "–"),
-    ("lsquo", "‘"),
-    ("rsquo", "’"),
-    ("ldquo", "“"),
-    ("rdquo", "”"),
-    ("laquo", "«"),
-    ("raquo", "»"),
-    ("middot", "·"),
-    ("bull", "•"),
-    ("copy", "©"),
-    ("reg", "®"),
-    ("trade", "™"),
-    ("yen", "¥"),
-    ("euro", "€"),
-    ("pound", "£"),
-    ("times", "×"),
-    ("deg", "°"),
-];
-
-/// The character a reference body (`amp`, `#12354`, `#x3042`) stands for.
-fn decode_reference(body: &str) -> Option<String> {
-    if let Some(number) = body.strip_prefix('#') {
-        let code = match number.strip_prefix(['x', 'X']) {
-            Some(hex) => u32::from_str_radix(hex, 16).ok()?,
-            None => number.parse::<u32>().ok()?,
+/// The text of a fragment of markup: text nodes outside the dropped
+/// elements, with a space for every breaking element. The tree is walked
+/// without recursion, so deep nesting costs no stack.
+fn markup_text(fragment: &Html) -> String {
+    let mut text = String::new();
+    let mut dropped = 0usize;
+    for edge in fragment.tree.root().traverse() {
+        let (node, opening) = match edge {
+            Edge::Open(node) => (node, true),
+            Edge::Close(node) => (node, false),
         };
-        return char::from_u32(code).filter(|c| *c != '\0').map(String::from);
-    }
-    ENTITIES.iter().find(|(name, _)| *name == body).map(|(_, text)| (*text).to_owned())
-}
-
-/// Decodes character references, once.
-fn decode_entities(input: &str) -> String {
-    let mut text = String::with_capacity(input.len());
-    let mut rest = input;
-    while let Some(amp) = rest.find('&') {
-        text.push_str(&rest[..amp]);
-        rest = &rest[amp..];
-        // A reference is `&`, a short body, `;`.
-        let decoded = rest[1..]
-            .find(';')
-            .filter(|end| *end > 0 && *end <= 10)
-            .and_then(|end| decode_reference(&rest[1..=end]).map(|decoded| (decoded, end + 2)));
-        match decoded {
-            Some((decoded, consumed)) => {
-                text.push_str(&decoded);
-                rest = &rest[consumed..];
+        match node.value() {
+            Node::Element(element) if DROPPED_ELEMENTS.contains(&element.name()) => {
+                if opening {
+                    dropped += 1;
+                } else {
+                    dropped -= 1;
+                    text.push(' ');
+                }
             }
-            None => {
-                text.push('&');
-                rest = &rest[1..];
-            }
+            Node::Element(element) if dropped == 0 && BREAKING_ELEMENTS.contains(&element.name()) => text.push(' '),
+            Node::Text(chunk) if dropped == 0 && opening => text.push_str(chunk),
+            _ => {}
         }
     }
-    text.push_str(rest);
     text
 }
 
@@ -216,23 +102,12 @@ pub fn collapse(input: &str) -> String {
     cleaned.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn looks_like_markup(text: &str) -> bool {
-    let mut rest = text;
-    while let Some(open) = rest.find('<') {
-        rest = &rest[open..];
-        if starts_markup(rest) && tag_len(rest).is_some() {
-            return true;
-        }
-        rest = &rest[1..];
-    }
-    false
-}
-
 /// The plain text of a piece of feed markup.
 pub fn html_to_text(input: &str) -> String {
-    let once = decode_entities(&strip_tags(input));
-    // Feeds that escape their HTML twice leave tags behind after one round.
-    let text = if looks_like_markup(&once) { decode_entities(&strip_tags(&once)) } else { once };
+    let once = markup_text(&parse(input));
+    // Feeds that escape their HTML twice leave tags behind after one round
+    // (even `<html>`, which a fragment parser drops: the tokenizer sees it).
+    let text = if tokuly_core::html::has_markup(&once) { markup_text(&parse(&once)) } else { once };
     collapse(&text)
 }
 
@@ -244,48 +119,16 @@ pub fn truncate(text: &str, max: usize) -> String {
     }
 }
 
-/// The first `<img src>` of a piece of markup, as written.
+/// The first `<img src>` of a piece of markup, as written. The whole body is
+/// read (a tokenizer, no tree: linear whatever the nesting), template
+/// contents left out.
 pub fn first_image(html: &str) -> Option<String> {
-    let mut rest = html;
-    while let Some(open) = rest.find('<') {
-        rest = &rest[open..];
-        if !starts_markup(rest) {
-            rest = &rest[1..];
-            continue;
-        }
-        let len = tag_len(rest)?;
-        let tag = &rest[..len];
-        if element_name(tag) == "img"
-            && let Some(src) = attribute(tag, "src")
-        {
-            return Some(src);
-        }
-        rest = &rest[len..];
-    }
-    None
-}
-
-/// The value of attribute `name` in a tag, with character references decoded.
-fn attribute(tag: &str, name: &str) -> Option<String> {
-    let lower = tag.to_ascii_lowercase();
-    let mut from = 0;
-    while let Some(found) = lower[from..].find(name) {
-        let at = from + found;
-        let after = at + name.len();
-        let starts_word = lower.as_bytes().get(at.wrapping_sub(1)).is_some_and(|b| b.is_ascii_whitespace());
-        let value = tag[after..].trim_start();
-        if starts_word && let Some(value) = value.strip_prefix('=') {
-            let value = value.trim_start();
-            let raw = match value.as_bytes().first() {
-                Some(quote @ (b'"' | b'\'')) => value[1..].split(*quote as char).next().unwrap_or_default(),
-                _ => value.split(|c: char| c.is_whitespace() || c == '>').next().unwrap_or_default(),
-            };
-            let decoded = decode_entities(raw.trim());
-            return (!decoded.is_empty()).then_some(decoded);
-        }
-        from = after;
-    }
-    None
+    let mut src = None;
+    tokuly_core::html::scan(html, "img[src]", None, |img| {
+        src = img.attr("src").map(str::trim).filter(|src| !src.is_empty()).map(str::to_owned);
+        if src.is_some() { ControlFlow::Break(()) } else { ControlFlow::Continue(()) }
+    });
+    src
 }
 
 #[cfg(test)]
@@ -339,7 +182,34 @@ mod tests {
         );
         // An escaped ampersand followed by `lt;` is text, not a second reference.
         assert_eq!(html_to_text("&amp;lt;"), "&lt;");
-        assert_eq!(html_to_text("&#0;&#xD800;&#99999999;"), "&#0;&#xD800;&#99999999;");
+        // References to nothing are replaced, as browsers do.
+        assert_eq!(html_to_text("&#0;&#xD800;&#99999999;"), "\u{FFFD}\u{FFFD}\u{FFFD}");
+        // Every named reference is known, not only a list of common ones.
+        assert_eq!(html_to_text("&frac12; &hearts; &Aring;"), "½ ♥ Å");
+    }
+
+    #[test]
+    fn hostile_markup_leaves_text_only() {
+        assert_eq!(html_to_text("a<svg><script>alert(1)</script><title>t</title></svg>b"), "a b");
+        assert_eq!(html_to_text("a<!--> b"), "a b");
+        assert_eq!(html_to_text("a<noscript><p>x</p></noscript><template><b>y</b></template>b"), "a b");
+        assert_eq!(html_to_text("<p onclick=\"x\">ok</p></p></div></body>"), "ok");
+        // Deep nesting costs no stack; the parser's worst cases stay cheap
+        // because only the first part is read.
+        let deep = "<div><span>".repeat(2_000) + "deep" + &"</span></div>".repeat(2_000);
+        assert_eq!(html_to_text(&deep), "deep");
+        for unit in ["<div>", "<b><i></b></i>", "<table><tr><td>", "<!--", "<<a href='>", "&amp;&#x;"] {
+            let html = unit.repeat(1024 * 1024 / unit.len());
+            let started = std::time::Instant::now();
+            let _ = html_to_text(&html);
+            let _ = first_image(&html);
+            assert!(started.elapsed() < std::time::Duration::from_secs(3), "{unit}: {:?}", started.elapsed());
+        }
+        assert_eq!(html_to_text(&format!("{}<b>late</b>", " ".repeat(MAX_MARKUP_BYTES))), "");
+        // An image is found anywhere in a body, outside templates.
+        let body =
+            format!("<template><img src=inert.png></template>{}<img src=late.png>", "<p>text</p>".repeat(10_000));
+        assert_eq!(first_image(&body).as_deref(), Some("late.png"));
     }
 
     #[test]
@@ -347,6 +217,7 @@ mod tests {
         // What is left after one round still forms markup: the feed escaped
         // its HTML twice, so a second round strips it.
         assert_eq!(html_to_text("&lt;p&gt;Hello&lt;/p&gt;"), "Hello");
+        assert_eq!(html_to_text("&lt;html&gt;hello&lt;/html&gt;"), "hello");
         assert_eq!(html_to_text("&lt;script&gt;alert(1)&lt;/script&gt;after"), "after");
         assert_eq!(html_to_text("&lt;p&gt;Tom &amp;amp; Jerry&lt;/p&gt;"), "Tom & Jerry");
         // No markup after one round: references are not decoded again.

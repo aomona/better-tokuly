@@ -42,6 +42,8 @@ feed-rs = "3.0.0"
 # One extra pass over feed documents for item thumbnails feed-rs drops
 # (the version feed-rs itself uses, so nothing is compiled twice).
 quick-xml = { version = "0.42.0", features = ["encoding"] }
+scraper.workspace = true
+ego-tree.workspace = true
 
 [dev-dependencies]
 # API packages only the tests name.

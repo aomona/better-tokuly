@@ -39,7 +39,6 @@ rand.workspace = true
 reqwest.workspace = true
 unicode-segmentation.workspace = true
 unicode-normalization.workspace = true
-regex.workspace = true
 anyhow.workspace = true
 http.workspace = true
 axum.workspace = true

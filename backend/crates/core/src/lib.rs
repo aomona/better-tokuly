@@ -28,6 +28,7 @@ pub mod events;
 pub mod export;
 pub mod flags;
 pub mod geoindex;
+pub mod html;
 pub mod ids;
 pub mod jobs;
 pub mod keys;

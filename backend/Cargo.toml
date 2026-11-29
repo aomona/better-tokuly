@@ -150,6 +150,8 @@ icu_locale_core = { version = "2.4", features = ["alloc"] }
 # Links in plain text.
 linkify = "0.12"
 html-escape = "0.3"
+# Streaming HTML tokenizer (Cloudflare): start tags and text of whole pages in linear time.
+lol_html = "3"
 # Unicode's emoji list (sequences, skin tones, flags, keycaps).
 emojis = "0.9"
 itertools = "0.15"

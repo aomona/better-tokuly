@@ -1,9 +1,13 @@
 //! Pulling preview metadata out of an HTML page.
 //!
-//! Only `<meta>`, `<link>` and `<title>` matter, so instead of building a
-//! DOM this walks the tags of the document once. It is deliberately
-//! forgiving: real pages have unquoted attributes, stray `<` characters and
-//! mislabelled encodings, and a preview that is slightly wrong beats none.
+//! The page is tokenized as browsers tokenize it (lol_html, through
+//! [`tokuly_core::html`]), whole and in linear time, so unquoted attributes,
+//! stray `<` characters, scripts, templates and named entities come out as a
+//! browser would show them. Only `<meta>`, `<link>` and `<title>` are read.
+//! Mislabelled encodings are common: a preview that is slightly wrong beats
+//! none.
+use std::ops::ControlFlow;
+
 use encoding_rs::{Encoding, UTF_8};
 
 /// Longest title / description kept (characters).
@@ -49,117 +53,6 @@ fn charset_of(text: &str) -> Option<String> {
     (!label.is_empty()).then_some(label)
 }
 
-/// One HTML start tag: its lowercase name and attributes.
-struct Tag<'a> {
-    name: String,
-    attributes: &'a str,
-}
-
-impl Tag<'_> {
-    /// Value of attribute `name` (case-insensitive), entity-decoded.
-    fn attribute(&self, name: &str) -> Option<String> {
-        let mut rest = self.attributes;
-        loop {
-            rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '/');
-            if rest.is_empty() {
-                return None;
-            }
-            let key_end = rest.find(|c: char| c.is_whitespace() || c == '=').unwrap_or(rest.len());
-            let (key, after_key) = rest.split_at(key_end);
-            let after_key = after_key.trim_start();
-            let (value, remainder) = match after_key.strip_prefix('=') {
-                None => ("", after_key), // attribute without a value
-                Some(after_equals) => {
-                    let after_equals = after_equals.trim_start();
-                    match after_equals.chars().next() {
-                        Some(quote @ ('"' | '\'')) => match after_equals[1..].split_once(quote) {
-                            Some((value, remainder)) => (value, remainder),
-                            None => (&after_equals[1..], ""),
-                        },
-                        _ => {
-                            let end = after_equals.find(char::is_whitespace).unwrap_or(after_equals.len());
-                            after_equals.split_at(end)
-                        }
-                    }
-                }
-            };
-            if key.eq_ignore_ascii_case(name) {
-                return Some(decode_entities(value));
-            }
-            if key.is_empty() {
-                return None; // malformed; stop rather than loop
-            }
-            rest = remainder;
-        }
-    }
-}
-
-/// Byte offset just past the `>` that closes a tag starting in `text`,
-/// honouring quoted attribute values.
-fn tag_end(text: &str) -> Option<usize> {
-    let mut quote: Option<u8> = None;
-    for (index, byte) in text.bytes().enumerate() {
-        match (quote, byte) {
-            (Some(open), _) if byte == open => quote = None,
-            (None, b'"' | b'\'') => quote = Some(byte),
-            (None, b'>') => return Some(index + 1),
-            _ => {}
-        }
-    }
-    None
-}
-
-/// Case-insensitive `find` for an ASCII needle.
-fn find_ignore_case(haystack: &str, needle: &str) -> Option<usize> {
-    haystack.as_bytes().windows(needle.len()).position(|window| window.eq_ignore_ascii_case(needle.as_bytes()))
-}
-
-/// Replaces character references (`&amp;`, `&#12354;`, `&#x3042;`) in an
-/// attribute value or text.
-pub fn decode_entities(text: &str) -> String {
-    if !text.contains('&') {
-        return text.to_owned();
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find('&') {
-        out.push_str(&rest[..start]);
-        rest = &rest[start..];
-        let decoded = rest[1..].find(';').filter(|end| *end <= 10).and_then(|end| {
-            let name = &rest[1..1 + end];
-            let character = match name {
-                "amp" => Some('&'),
-                "lt" => Some('<'),
-                "gt" => Some('>'),
-                "quot" => Some('"'),
-                "apos" => Some('\''),
-                "nbsp" => Some(' '),
-                _ => {
-                    let code = name.strip_prefix('#')?;
-                    let value = match code.strip_prefix(['x', 'X']) {
-                        Some(hex) => u32::from_str_radix(hex, 16).ok()?,
-                        None => code.parse().ok()?,
-                    };
-                    char::from_u32(value)
-                }
-            };
-            character.map(|c| (c, end + 2))
-        });
-        match decoded {
-            Some((character, consumed)) => {
-                out.push(character);
-                rest = &rest[consumed..];
-            }
-            None => {
-                out.push('&');
-                rest = &rest[1..];
-            }
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
 /// Collapses whitespace and limits the length (in characters).
 fn tidy(text: &str, max_chars: usize) -> String {
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -196,25 +89,12 @@ fn set_if_empty(slot: &mut String, value: Option<String>) {
 pub fn extract(html: &str) -> PageMeta {
     let (mut og, mut twitter, mut plain) = (PageMeta::default(), PageMeta::default(), PageMeta::default());
     let mut favicon_best = 0u8;
-    let mut rest = html;
-    while let Some(open) = rest.find('<') {
-        rest = &rest[open + 1..];
-        let name_end = rest.find(|c: char| !c.is_ascii_alphanumeric()).unwrap_or(rest.len());
-        let name = rest[..name_end].to_ascii_lowercase();
-        if name.is_empty() {
-            continue; // closing tag, comment, doctype or a stray '<'
-        }
-        let Some(end) = tag_end(rest) else { break };
-        let tag = Tag { name, attributes: &rest[name_end..end - 1] };
-        rest = &rest[end..];
+    let title = tokuly_core::html::scan(html, "meta, link", Some("title"), |tag| {
+        let attribute = |name: &str| tag.attr(name).map(str::to_owned);
         match tag.name.as_str() {
             "meta" => {
-                let key = tag
-                    .attribute("property")
-                    .or_else(|| tag.attribute("name"))
-                    .unwrap_or_default()
-                    .to_ascii_lowercase();
-                let content = tag.attribute("content");
+                let key = tag.attr("property").or_else(|| tag.attr("name")).unwrap_or_default().to_ascii_lowercase();
+                let content = attribute("content");
                 let number = |value: &Option<String>| {
                     value.as_deref().and_then(|v| v.trim().parse::<i32>().ok()).filter(|n| *n > 0).unwrap_or(0)
                 };
@@ -234,28 +114,19 @@ pub fn extract(html: &str) -> PageMeta {
                 }
             }
             "link" => {
-                let rank = tag.attribute("rel").map(|rel| favicon_rank(&rel)).unwrap_or(0);
+                let rank = tag.attr("rel").map(favicon_rank).unwrap_or(0);
                 if rank > favicon_best
-                    && let Some(href) = tag.attribute("href").filter(|href| !href.trim().is_empty())
+                    && let Some(href) = tag.attr("href").filter(|href| !href.trim().is_empty())
                 {
                     plain.favicon = href.trim().to_owned();
                     favicon_best = rank;
                 }
             }
-            "title" if plain.title.is_empty() => {
-                let close = find_ignore_case(rest, "</title").unwrap_or(rest.len());
-                plain.title = decode_entities(&rest[..close]);
-                rest = &rest[close..];
-            }
-            // Their content is not markup; skip it so a "<" in a script
-            // cannot be mistaken for a tag.
-            "script" | "style" => {
-                let close = find_ignore_case(rest, &format!("</{}", tag.name)).unwrap_or(rest.len());
-                rest = &rest[close..];
-            }
             _ => {}
         }
-    }
+        ControlFlow::Continue(())
+    });
+    plain.title = title.unwrap_or_default();
 
     let pick = |values: [&String; 3]| values.into_iter().find(|v| !v.is_empty()).cloned().unwrap_or_default();
     let image = pick([&og.image, &twitter.image, &plain.image]);
@@ -338,11 +209,36 @@ mod tests {
 
     #[test]
     fn entities_are_decoded() {
-        assert_eq!(
-            decode_entities("Tom &amp; Jerry &lt;3 &#12354;&#x3044; &unknown; &#xZZ; &"),
-            "Tom & Jerry <3 あい &unknown; &#xZZ; &"
+        let meta = extract("<title>Tom &amp; Jerry &lt;3 &#12354;&#x3044; &hellip; &mdash; &unknown; &</title>");
+        assert_eq!(meta.title, "Tom & Jerry <3 あい … — &unknown; &");
+        let meta = extract("<meta property=og:title content='&copy; 2026 &quot;Tokuly&quot;'>");
+        assert_eq!(meta.title, "© 2026 \"Tokuly\"");
+    }
+
+    #[test]
+    fn hostile_markup_is_read_as_a_browser_reads_it() {
+        // Comments, templates and attribute tricks do not yield metadata.
+        let meta = extract(
+            r#"<!-- <meta property="og:title" content="in a comment"> -->
+            <textarea><meta property="og:description" content="in a textarea"></textarea>
+            <meta property="og:title" content="real" content="second">
+            <meta name=description content="x" / >"#,
         );
-        assert_eq!(decode_entities("plain"), "plain");
+        assert_eq!(meta.title, "real");
+        assert_eq!(meta.description, "x");
+        // Inert template contents are not metadata.
+        let meta =
+            extract("<template><meta property=og:title content=inert></template><meta property=og:title content=real>");
+        assert_eq!(meta.title, "real");
+        // The whole page is read, in linear time.
+        for unit in ["<div>", "<b><i></b></i>", "<table><tr><td>", "<!--", "<a x=\"", "&amp"] {
+            let html = unit.repeat(1024 * 1024 / unit.len());
+            let started = std::time::Instant::now();
+            assert_eq!(extract(&html), PageMeta::default(), "{unit}");
+            assert!(started.elapsed() < std::time::Duration::from_secs(5), "{unit}: {:?}", started.elapsed());
+        }
+        let late = format!("{}<meta property=og:title content=late>", "<div>".repeat(100_000));
+        assert_eq!(extract(&late).title, "late");
     }
 
     #[test]
