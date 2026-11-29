@@ -562,6 +562,18 @@ test("mentions are suggested while typing and become links; a comment can be edi
   await comment.getByRole("button", { name: "その他" }).click();
   await page.getByRole("menuitem", { name: "編集する" }).click();
   const editing = thread(page).getByTestId("comment").first();
+  // Escape that takes back a Japanese conversion (keyCode 229, as the input method sends it)
+  // leaves the edit open; it belongs to the input method.
+  await editing.getByLabel("編集する").evaluate((field) => {
+    const takeBack = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(takeBack, "keyCode", { value: 229 });
+    field.dispatchEvent(takeBack);
+  });
+  await expect(editing.getByLabel("編集する")).toBeVisible();
   await editing.getByLabel("編集する").fill("やっぱりこっち！");
   await editing.getByRole("button", { name: "保存する" }).click();
   await expect(commentWith(page, "やっぱりこっち！")).toContainText("編集済み");
