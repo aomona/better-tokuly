@@ -33,6 +33,22 @@ export function maxLength(schema: DescMessage, name: string): number | undefined
     : undefined;
 }
 
+/** The fewest characters (code points) a string field takes. */
+export function minLength(schema: DescMessage, name: string): number | undefined {
+  const rules = rulesOf(schema, name)?.type;
+  return rules?.case === "string" && rules.value.minLen !== undefined
+    ? Number(rules.value.minLen)
+    : undefined;
+}
+
+/** The most entries a list field takes. */
+export function maxItems(schema: DescMessage, name: string): number | undefined {
+  const rules = rulesOf(schema, name)?.type;
+  return rules?.case === "repeated" && rules.value.maxItems !== undefined
+    ? Number(rules.value.maxItems)
+    : undefined;
+}
+
 /** `text` cut to `max` code points: what a field with that `maxLength` accepts. */
 export function clip(text: string, max: number | undefined): string {
   if (max === undefined) return text;

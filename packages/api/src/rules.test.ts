@@ -1,7 +1,8 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
+import * as identity from "./gen/tokuly/identity/v1/identity_pb.js";
 import * as notify from "./gen/tokuly/notify/v1/notify_pb.js";
-import { clip, maxLength, requestRules, rulesOf } from "./rules.js";
+import { clip, maxItems, maxLength, minLength, requestRules, rulesOf } from "./rules.js";
 
 describe("rules from the schema", () => {
   it("reads a field's rules by either name", () => {
@@ -9,6 +10,10 @@ describe("rules from the schema", () => {
     expect(maxLength(notify.RegisterDeviceRequestSchema, "deviceName")).toBe(100);
     expect(rulesOf(notify.RegisterDeviceRequestSchema, "locale")).toBeUndefined();
     expect(maxLength(notify.PausePushRequestSchema, "durationSeconds")).toBeUndefined();
+    expect(minLength(identity.SignUpRequestSchema, "password")).toBe(8);
+    expect(maxLength(identity.SignUpRequestSchema, "password")).toBe(256);
+    expect(maxItems(notify.DeleteNotificationsRequestSchema, "notificationIds")).toBe(200);
+    expect(maxItems(notify.RegisterDeviceRequestSchema, "deviceName")).toBeUndefined();
   });
 
   it("clips by code points, as the server counts", () => {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { common, create, identity, media, social } from "@tokuly/api";
+import { common, create, identity, maxItems, media, social } from "@tokuly/api";
 import {
   ArrowDown,
   ArrowUp,
@@ -28,6 +28,11 @@ import { Group, SettingsPage } from "../shell/settings-page";
 
 type VisibilityName = "PUBLIC" | "FOLLOWERS" | "FRIENDS" | "CLOSE_FRIENDS" | "PRIVATE";
 /** The audiences of the social graph, widest first (a locked account's "public" is its followers). */
+// How many of each the API takes (the requests' rules).
+const MAX_CARDS = maxItems(identity.ProfileQaCardListSchema, "items") ?? Infinity;
+const MAX_OSHI = maxItems(identity.OshiListSchema, "items") ?? Infinity;
+const MAX_TAGS = maxItems(identity.ProfileTagListSchema, "items") ?? Infinity;
+const MAX_LINKS = maxItems(identity.ProfileLinkListSchema, "items") ?? Infinity;
 const AUDIENCES: VisibilityName[] = ["PUBLIC", "FOLLOWERS", "FRIENDS", "CLOSE_FRIENDS", "PRIVATE"];
 type Field = keyof Omit<identity.ProfileFieldVisibility, "$typeName" | "$unknown">;
 
@@ -447,7 +452,7 @@ function CardsGroup({ extras }: { extras: identity.ProfileExtras }) {
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
-          disabled={cards.length >= 30}
+          disabled={cards.length >= MAX_CARDS}
           onClick={() => {
             setCards([
               ...cards,
@@ -602,7 +607,7 @@ function OshiGroup({ extras }: { extras: identity.ProfileExtras }) {
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
-          disabled={oshi.length >= 10}
+          disabled={oshi.length >= MAX_OSHI}
           onClick={() => setOshi([...oshi, { id: "", name: "", url: "", emoji: "" }])}
         >
           {t("oshi.add")}
@@ -700,7 +705,7 @@ function TagsGroup({ extras }: { extras: identity.ProfileExtras }) {
           maxLength={24}
           onChange={(e) => setName(e.target.value)}
         />
-        <Button type="submit" variant="secondary" disabled={tags.length >= 30}>
+        <Button type="submit" variant="secondary" disabled={tags.length >= MAX_TAGS}>
           {t("tags.add")}
         </Button>
       </form>
@@ -798,7 +803,7 @@ function LinksGroup({ extras }: { extras: identity.ProfileExtras }) {
         <Button
           variant="secondary"
           icon={<Plus className="size-4" />}
-          disabled={links.length >= 8}
+          disabled={links.length >= MAX_LINKS}
           onClick={() => setLinks([...links, { title: "", url: "" }])}
         >
           {t("links.add")}
