@@ -269,20 +269,24 @@ test.describe("on a wide screen", () => {
       .toBe(0);
     const badge = page.locator('nav[aria-label="main"] a[href="/chat"]').first();
     await expect(badge).not.toContainText(/\d/);
-    // What the app counts by itself as messages arrive: the server's totals stay out of it (asked
-    // a moment before a column has marked its message read, they would count it).
-    for (const call of ["MarkRead", "GetUnreadCounts"]) {
-      await page.route(`**/api/${CONVERSATIONS}/${call}`, () => new Promise<void>(() => {}));
-    }
+    // From here on the chat entry must never show a count, not even for a moment: neither the app's
+    // own count nor the server's totals (asked before a column has marked its message read).
+    await badge.evaluate((link) => {
+      const seen = window as unknown as { countShown?: string };
+      new MutationObserver(() => {
+        if (/\d/.test(link.textContent ?? "")) seen.countShown = link.textContent ?? "";
+      }).observe(link, { subtree: true, childList: true, characterData: true });
+    });
 
     // A message in each column: each column reads its own as it comes.
     await say(request, friends[1] as Account, conversations[1] as string, "右の列にとどいた？");
     await expect(columns.nth(1).getByText("右の列にとどいた？")).toBeVisible();
     await say(request, friends[0] as Account, conversations[0] as string, "左の列にも！");
     await expect(columns.nth(0).getByText("左の列にも！")).toBeVisible();
-    await page.waitForTimeout(500);
-    await expect(badge).not.toContainText(/\d/);
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.waitForTimeout(1_500);
+    expect(
+      await page.evaluate(() => (window as { countShown?: string }).countShown),
+    ).toBeUndefined();
   });
 
   test("a conversation column scrolled out of view reads nothing until it is scrolled back", async ({
