@@ -42,6 +42,7 @@ pub(crate) fn profile_asset_holder(slot: &str, user_id: Uuid) -> String {
     format!("identity:{slot}:{user_id}")
 }
 
+#[protovalidate_buffa::connect_impl]
 impl AccountService for Identity {
     async fn get_me(
         &self,

@@ -297,6 +297,7 @@ impl Identity {
     }
 }
 
+#[protovalidate_buffa::connect_impl]
 impl AuthService for Identity {
     async fn sign_up(
         &self,

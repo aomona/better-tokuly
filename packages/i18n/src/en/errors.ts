@@ -167,6 +167,7 @@ export default {
   CHANNEL_ARCHIVED: "This channel is archived",
   CHANNEL_NOT_FOUND: "Channel not found",
   DESCRIPTION_TOO_LONG: "The description is too long",
+  DECK_LAYOUT_INVALID: "This deck layout can't be saved",
   INVALID_COLOR: "Pick another colour",
   INVALID_NAME: "Check the length of the name",
   NOT_CHANNEL_MODERATOR: "Only the owner and moderators can do that",

@@ -166,6 +166,7 @@ export default {
   CHANNEL_ARCHIVED: "このチャンネルはアーカイブされているよ",
   CHANNEL_NOT_FOUND: "チャンネルが見つからないよ",
   DESCRIPTION_TOO_LONG: "説明が長すぎるよ",
+  DECK_LAYOUT_INVALID: "このデッキの並びは保存できないよ",
   INVALID_COLOR: "色をえらびなおしてね",
   INVALID_NAME: "名前の長さを確認してね",
   NOT_CHANNEL_MODERATOR: "オーナーとモデレーターだけができるよ",

@@ -3,8 +3,10 @@ syntax = "proto3";
 // Accounts, authentication, sessions, profiles and per-account settings.
 package tokuly.identity.v1;
 
+import "buf/validate/validate.proto";
 import "google/protobuf/timestamp.proto";
 import "tokuly/common/v1/common.proto";
+import "tokuly/common/v1/options.proto";
 
 // ───────────────────────────── Auth ─────────────────────────────
 
@@ -658,6 +660,72 @@ message AppearanceSettings {
   // Colours of the theme editor, over the app's own and accent_color. Empty:
   // the app's colours.
   ThemeColors custom_colors = 9;
+  // The web deck (`/deck`, wide screens): the same on every computer the
+  // account signs in on. Unset: never set up (a client may offer its own).
+  DeckLayout deck = 10;
+}
+
+// Columns side by side, like Misskey's deck or TweetDeck. What a column shows
+// is the client's business: the server keeps the layout as it is given.
+message DeckLayout {
+  // A column's ID names it once. Checked only within the column limit
+  // (`max_items` refuses more): the check compares every pair, and a
+  // request may hold a million empty columns.
+  option (buf.validate.message).cel = {
+    id: "DECK_LAYOUT_INVALID"
+    message: "column IDs must be unique"
+    expression: "this.columns.size() > 12 || this.columns.all(c, this.columns.filter(d, d.id == c.id).size() == 1)"
+  };
+
+  // Off until the person turns it on; the columns stay while it is off.
+  bool enabled = 1;
+  // Left to right, at most 12.
+  repeated DeckColumn columns = 2 [
+    (buf.validate.field).repeated.max_items = 12,
+    (tokuly.common.v1.reason) = "DECK_LAYOUT_INVALID"
+  ];
+}
+
+message DeckColumn {
+  // Chosen by the client, unique within the layout.
+  string id = 1 [
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 64
+    },
+    (tokuly.common.v1.reason) = "DECK_LAYOUT_INVALID"
+  ];
+  // What it shows, as the client names it ("notes-home", "chat-conversation").
+  string kind = 2 [
+    (buf.validate.field).string.pattern = "^[a-z][a-z0-9-]{0,63}$",
+    (tokuly.common.v1.reason) = "DECK_LAYOUT_INVALID"
+  ];
+  // What it shows within its kind (a list's ID, a hashtag).
+  map<string, string> params = 3 [
+    (buf.validate.field).map = {
+      max_pairs: 8
+      keys: {
+        string: {pattern: "^[A-Za-z][A-Za-z0-9_]{0,31}$"}
+      }
+      values: {
+        string: {max_len: 256}
+      }
+    },
+    (tokuly.common.v1.reason) = "DECK_LAYOUT_INVALID"
+  ];
+  // The name of what it shows as last seen; empty: the kind's name.
+  string title = 4 [
+    (buf.validate.field).string.max_len = 100,
+    (tokuly.common.v1.reason) = "DECK_LAYOUT_INVALID"
+  ];
+  // In CSS pixels.
+  int32 width = 5 [
+    (buf.validate.field).int32 = {
+      gte: 280
+      lte: 640
+    },
+    (tokuly.common.v1.reason) = "DECK_LAYOUT_INVALID"
+  ];
 }
 
 // Design tokens recoloured, per theme: a token name ("bg", "ink-soft", ...)

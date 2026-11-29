@@ -197,6 +197,7 @@ struct SearchRow {
     verified: bool,
 }
 
+#[protovalidate_buffa::connect_impl]
 impl ProfileService for Identity {
     async fn get_profile(
         &self,
