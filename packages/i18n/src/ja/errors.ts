@@ -1029,6 +1029,8 @@ export default {
   FEDERATION_OFF: "先に連合をオンにしてね",
   FOLLOWER_NOT_FOUND: "このフォロワーはもういないみたい",
   INVALID_HOST: "サーバーはホスト名で書いてね（例: mastodon.example）",
+  PUBLIC_SUFFIX:
+    "そこはいろんな人が使う共通の名前（co.jp など）だよ。サーバーそのものの名前で書いてね",
   HIDDEN_LIMIT_REACHED: "非表示にできるサーバーはここまでだよ",
   REMOTE_SERVER_LIMITED: "このサーバーのアカウントは、いまは新しくフォローできないよ",
   INVALID_ADDRESS: "アドレスは @name@server.example の形で入れてね",

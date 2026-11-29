@@ -155,7 +155,12 @@ Staff (moderators) decide about a whole server, with a reason; every
 decision is kept (`federation_instance_actions`) and listed with who made
 it (`FederationAdminService`, staff console). A decision about a server
 holds for its subdomains and for its name with a trailing dot too (the
-strictest one counts):
+strictest one counts), down to just below its ICANN suffix in the Public
+Suffix List (`psl`): a decision about `b.co.jp` never reaches the rest of
+`co.jp`, and an ICANN suffix itself (`co.jp`, `jp`) cannot be decided about
+(`PUBLIC_SUFFIX`). The list's private entries are services handing out
+names: a decision about `ngrok-free.app` covers every name under it, one
+about `alice.github.io` never `bob.github.io`:
 
 - **silence**: its posts and its accounts' interactions reach only people
   who follow its accounts;
@@ -165,9 +170,11 @@ strictest one counts):
   withdrawal); follows both ways, its accounts' posts and their interactions
   with our notes go at once. Lifting it brings none of that back.
 
-Anyone can hide a server for themselves: its accounts' posts leave their
+Anyone can hide a server for themselves, matched the same way (its
+subdomains too, never an ICANN suffix): its accounts' posts leave their
 following timeline (what was there goes; they still follow the accounts)
-and its interactions are not announced to them.
+and its interactions are not announced to them. Showing a server again
+lifts the hiding of the domains it is under too.
 
 ## Blocks
 

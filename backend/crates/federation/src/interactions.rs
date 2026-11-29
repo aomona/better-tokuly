@@ -23,7 +23,7 @@ use tokuly_core::{
 };
 use tokuly_proto::common::SubjectType;
 
-use crate::{Federation, html, inbox::Answer, remote::RemoteActor};
+use crate::{Federation, html, inbox::Answer, instances::covering_hosts, remote::RemoteActor};
 
 /// Accounts here one post may mention and be heard by.
 pub(crate) const MAX_MENTIONS: usize = 5;
@@ -102,11 +102,11 @@ impl Federation {
             "SELECT EXISTS (SELECT 1 FROM federation_blocked_actors WHERE user_id = $1 AND actor_uri = $2)
                  OR EXISTS (SELECT 1 FROM federation_blocked_by WHERE user_id = $1 AND actor_uri = $2),
                     EXISTS (SELECT 1 FROM federation_following WHERE user_id = $1 AND actor_uri = $2 AND state = 'accepted'),
-                    EXISTS (SELECT 1 FROM federation_hidden_hosts WHERE user_id = $1 AND host = $3)",
+                    EXISTS (SELECT 1 FROM federation_hidden_hosts WHERE user_id = $1 AND host = ANY($3))",
         )
         .bind(user_id)
         .bind(&signer.uri)
-        .bind(&signer.host)
+        .bind(covering_hosts(&signer.host))
         .fetch_one(&self.core.db)
         .await?;
         if blocked {

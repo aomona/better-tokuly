@@ -1029,6 +1029,7 @@ export default {
   FEDERATION_OFF: "Turn federation on first",
   FOLLOWER_NOT_FOUND: "This follower is no longer there",
   INVALID_HOST: "Name the server by its host (e.g. mastodon.example)",
+  PUBLIC_SUFFIX: "That name is shared by unrelated servers (like co.jp); name the server itself",
   HIDDEN_LIMIT_REACHED: "You hide as many servers as you can",
   REMOTE_SERVER_LIMITED: "Accounts of this server can't be followed right now",
   INVALID_ADDRESS: "Enter an address like @name@server.example",
