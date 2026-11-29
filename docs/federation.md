@@ -146,7 +146,8 @@ it back; deleting the note, or the account elsewhere going, drops it.
   when they hide the server, not when the server is silenced and they do
   not follow the account, not when a reply or mention holds one of their
   muted words. A reply or mention is not shown here, only quoted in the
-  notification (100 characters) and linked on its server.
+  notification (100 characters; behind a content warning only the warning
+  is quoted) and linked on its server.
 - Each one kept counts towards the account's cap of posts (below).
 
 ## Servers

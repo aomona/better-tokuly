@@ -109,6 +109,16 @@ fn images_of(attachment: &Value, checked: impl Fn(&str) -> Option<String>) -> (V
     (images, rest)
 }
 
+/// A post's content warning, as Mastodon writes it: the line in `summary`
+/// (plain, at most [`MAX_WARNING_CHARS`]), or `sensitive` without one (an
+/// empty line); `None` without either.
+fn content_warning(object: &Value) -> Option<String> {
+    let line = as2::text(object, "summary")
+        .map(|(line, _)| html::plain(line, MAX_WARNING_CHARS))
+        .filter(|line| !line.is_empty());
+    line.or_else(|| (object["sensitive"].as_bool() == Some(true)).then(String::new))
+}
+
 /// The longest content-warning line kept.
 const MAX_WARNING_CHARS: usize = 100;
 
@@ -261,6 +271,7 @@ impl Federation {
                     user_id: None,
                     url: "",
                     text: "",
+                    warning: None,
                 };
                 self.interacted(signer, incoming).await
             }
@@ -353,6 +364,7 @@ impl Federation {
     /// [`MAX_MENTIONS`], each once, the replied-to author not twice).
     async fn replied_or_mentioned(&self, signer: &RemoteActor, uri: &str, object: &Value) -> AppResult<()> {
         let text = html::read_post(as2::text(object, "content").map_or("", |(text, _)| text), &signer.host).plain;
+        let warning = content_warning(object);
         let url = self.original_url(signer, uri, object);
         let reply_to = id_of(&object["inReplyTo"]).and_then(|parent| self.our_note(parent));
         let mut told = Vec::new();
@@ -364,6 +376,7 @@ impl Federation {
                 user_id: None,
                 url: &url,
                 text: &text,
+                warning: warning.as_deref(),
             };
             self.interacted(signer, incoming).await?;
             let author: Option<Uuid> = sqlx::query_scalar("SELECT author_id FROM federation_notes WHERE note_id = $1")
@@ -397,6 +410,7 @@ impl Federation {
                 user_id: Some(user_id),
                 url: &url,
                 text: &text,
+                warning: warning.as_deref(),
             };
             self.interacted(signer, incoming).await?;
         }
@@ -440,14 +454,7 @@ impl Federation {
     fn post_of(&self, signer: &RemoteActor, uri: &str, object: &Value) -> RemotePost {
         let now = chrono::Utc::now();
         // Mastodon puts the content warning's line in `summary`.
-        let warning = as2::text(object, "summary")
-            .map(|(line, _)| html::plain(line, MAX_WARNING_CHARS))
-            .filter(|line| !line.is_empty());
-        let content_warning = match (warning, object["sensitive"].as_bool() == Some(true)) {
-            (Some(line), _) => Some(line),
-            (None, true) => Some(String::new()),
-            (None, false) => None,
-        };
+        let content_warning = content_warning(object);
         let text = html::read_post(as2::text(object, "content").map_or("", |(text, _)| text), &signer.host);
         let url = self.original_url(signer, uri, object);
         let language = as2::language(object, "content")
