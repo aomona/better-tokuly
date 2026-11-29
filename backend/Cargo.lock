@@ -4448,6 +4448,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "oauth-as"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8704847e09c0cf9f33526b2840f18bb5f395c966a461a1db886ed3ec1c2f2a8"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "hmac 0.12.1",
+ "serde",
+ "sha2 0.10.9",
+ "subtle",
+]
+
+[[package]]
 name = "objc2-core-foundation"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7491,6 +7505,7 @@ dependencies = [
  "hmac 0.13.0",
  "http",
  "http-body-util",
+ "oauth-as",
  "parking_lot 0.13.0",
  "protovalidate-buffa",
  "rand 0.10.4",
