@@ -37,8 +37,9 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
 - A machine-wide setting lives in machine config and is checked by `tools/agent/machine/env-check.sh`;
   state facts about the environment only after checking them (11/26).
 
-- No reinventing the wheel, however thin the feature: if a maintained package or library does it, use it.
-  Before building anything, search first and name what was found in the PR; replace existing hand-written
+- No reinventing the wheel, however thin the feature: if a maintained package or library does it, use it,
+  unless it is genuinely unsuitable (very hard to use, unmaintained, too heavy, wrong licence) — say why in
+  the PR. Before building anything, search first and name what was found; replace existing hand-written
   code that a library does. Within the licence allow-list and the weekly audit (`backend/deny.toml`,
   `pnpm audit`) (11/29).
 

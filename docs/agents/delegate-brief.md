@@ -31,7 +31,8 @@ Copy the first rule into the brief word for word: a link to it is not enough, ag
 - **PR**: Draft with `agent:*` and area labels, `Fixes #n`; screenshots if the UI changed
   (`gh pr create --attach`, later `tools/agent/pr-images.sh`); when local checks pass, `gh pr ready` and `needs-review`.
 - **No reinventing the wheel**, however thin: before writing code, search crates.io / npm for a maintained
-  library that does it and use it; hand-written code only where nothing fits, with the search named in the PR.
+  library that does it and use it; hand-written code only when none exists or it is genuinely unsuitable (very
+  hard to use, unmaintained, too heavy, wrong licence) — name the search and the reason in the PR.
   Licences must pass `backend/deny.toml`.
 - **Fixing a bug**: look for the same pattern elsewhere and fix it there too, or list where. A client state
   built from a fetched snapshot plus realtime pushes follows `docs/realtime-consistency.md` (once it exists);
