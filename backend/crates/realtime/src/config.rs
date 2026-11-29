@@ -288,12 +288,16 @@ impl RealtimeConfig {
 /// Parses `500ms`, `25s`, `2m`, `1h`, `13d` or a bare number of seconds.
 pub fn parse_duration(text: &str) -> Result<Duration, String> {
     let text = text.trim();
-    // A bare number is seconds, as it always was here; humantime wants a unit.
+    // A bare number is seconds, as it always was here; jiff wants a unit.
     if let Ok(seconds) = text.parse::<f64>() {
         return Duration::try_from_secs_f64(seconds).map_err(|e| format!("`{text}` is not a usable duration: {e}"));
     }
-    humantime::parse_duration(text)
-        .map_err(|e| format!("`{text}` is not a duration ({e}; examples: 500ms, 25s, 2m, 1h, 13d)"))
+    // jiff's friendly format; days and weeks are 24 hours and 7 of them.
+    let span: jiff::Span =
+        text.parse().map_err(|e| format!("`{text}` is not a duration ({e}; examples: 500ms, 25s, 2m, 1h, 13d)"))?;
+    span.to_duration(jiff::SpanRelativeTo::days_are_24_hours())
+        .and_then(Duration::try_from)
+        .map_err(|e| format!("`{text}` is not a usable duration: {e}"))
 }
 
 impl RealtimeConfig {
@@ -338,10 +342,12 @@ mod tests {
         assert_eq!(parse_duration("1h").unwrap(), Duration::from_secs(3600));
         assert_eq!(parse_duration("13d").unwrap(), MAX_SELF_SIGNED_VALIDITY);
         assert!(parse_duration("soon").is_err());
-        // humantime's units and combinations work too.
+        // jiff's units and combinations work too.
         assert_eq!(parse_duration("1m 30s").unwrap(), Duration::from_secs(90));
         assert_eq!(parse_duration("2weeks").unwrap(), Duration::from_secs(14 * 86_400));
         assert!(parse_duration("5 fortnights").is_err());
+        assert_eq!(parse_duration("90min").unwrap(), Duration::from_secs(5400));
+        assert!(parse_duration("-5s").is_err());
         assert!(parse_duration("").is_err());
     }
 

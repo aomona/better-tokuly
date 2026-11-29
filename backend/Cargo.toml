@@ -166,7 +166,7 @@ lol_html = "3"
 # Small codecs: base62 numbers, "did you mean" distances, durations, media type extensions.
 base62 = "2.2"
 strsim = "0.11"
-humantime = "2.4"
+jiff = "1"
 mime2ext = "0.1"
 # Unicode's emoji list (sequences, skin tones, flags, keycaps).
 emojis = "0.9"
