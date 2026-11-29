@@ -5,6 +5,11 @@ plugins:
     out: src/gen
     # Also `buf/validate/validate.proto`, whose options the protos use.
     include_imports: true
+    # Without the CEL of its standard rules (`predefined`): every file with rules loads that file's
+    # descriptor at once, and the CEL made it 13 kB gzipped, in the signed-in background since
+    # notify has rules (#781). The checker (`requestRules`) runs them from its own copy.
+    exclude_types:
+      - buf.validate.predefined
     opt:
       - target=ts
       - import_extension=js
