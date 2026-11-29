@@ -41,6 +41,34 @@ import { mayLoad, readBridgeMessage, replyScript } from "./bridge";
 import { AppIcon } from "./parts";
 import { ConsentSheet, FriendsSheet, ShareSheet } from "./sheets";
 
+/** iOS before 27 has no WKWebView geolocation permission delegate. */
+const denyMiniAppGeolocation = `(() => {
+  const error = Object.freeze({ code: 1, message: "User denied Geolocation" });
+  const schedule = globalThis.setTimeout.bind(globalThis);
+  const reportDenied = (onError) => {
+    if (typeof onError === "function") schedule(() => onError(error), 0);
+  };
+  const geolocation = Object.freeze({
+    getCurrentPosition(_onSuccess, onError) { reportDenied(onError); },
+    watchPosition(_onSuccess, onError) { reportDenied(onError); return 0; },
+    clearWatch() {},
+  });
+  const targets = [];
+  if (typeof Navigator !== "undefined") targets.push(Navigator.prototype);
+  if (typeof navigator !== "undefined") targets.push(navigator);
+  for (const target of targets) {
+    try {
+      Object.defineProperty(target, "geolocation", {
+        configurable: false,
+        enumerable: true,
+        value: geolocation,
+        writable: false,
+      });
+    } catch {}
+  }
+})();
+true;`;
+
 /** The web view without extra props (`WebView<undefined>` is `never` to TypeScript 7). */
 const MiniAppWebView = WebView<object>;
 
@@ -420,6 +448,8 @@ function Host({
           onNavigationStateChange={onNavigation}
           onLoadProgress={({ nativeEvent }) => onNavigation(nativeEvent)}
           onMessage={onMessage}
+          injectedJavaScriptBeforeContentLoaded={denyMiniAppGeolocation}
+          injectedJavaScriptBeforeContentLoadedForMainFrameOnly={false}
           incognito
           sharedCookiesEnabled={false}
           thirdPartyCookiesEnabled={false}

@@ -132,17 +132,23 @@ the main frame, only while it shows the approved origin.
   origin loads at once, any other host is refused, without waiting for JS.
   Only URLs without a host go to JS there, and an answer later than 250 ms
   refuses them (`refuseUnansweredLoads`; the library would allow the load).
-  Frames inside it load what it embeds, as
-  on the web; iOS only guesses which requests are frames, so a frame counts
-  as one only inside the mini app's page and never as a new window.
+  Frames inside it may load embedded HTTP(S) pages, plus `about:blank`,
+  `data:`, and `blob:` documents while their parent remains on the approved
+  origin; iOS uses WebKit's target frame to distinguish an embed from a
+  top-level navigation.
+  Off-origin requests without a target frame (`_blank`/`window.open`) and
+  custom URL schemes are refused; same-origin new-window requests stay in
+  the current view.
 - **Who is talking.** Any frame can reach `ReactNativeWebView`. A message
   counts only from the main frame (`isTopFrame`, which the patch adds to
   react-native-webview's messages on Android and iOS) of the approved origin
-  (the sender's origin on Android, its frame's URL on iOS); where the web
+  (the sender's origin on Android, `WKFrameInfo.securityOrigin` on iOS); where the web
   view cannot tell, nothing counts.
-- **Nothing of the app.** No injected script or object, no tokens; incognito,
-  no third-party cookies, no files, no location, no new windows; camera and
-  microphone are refused (`mediaCapturePermissionGrantType="deny"`, which
+- **Nothing of the app.** No tokens; incognito, no third-party cookies, no
+  files, no location, no new windows; location is refused natively on Android
+  and iOS 27+, and a geolocation API shim is injected into every frame on iOS
+  versions before that; camera and microphone are refused
+  (`mediaCapturePermissionGrantType="deny"`, which
   the patch makes work on Android too). Nothing is downloaded: an empty
   `onFileDownload` (iOS cancels the download; on Android the patch keeps the
   URL from the system's download manager, which would save it to public

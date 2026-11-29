@@ -184,7 +184,8 @@ describe("MiniAppScreen", () => {
     // Downloads are the app's to handle, and it handles none.
     expect(props.onFileDownload).toEqual(expect.any(Function));
     expect(props.injectedJavaScript).toBeUndefined();
-    expect(props.injectedJavaScriptBeforeContentLoaded).toBeUndefined();
+    expect(props.injectedJavaScriptBeforeContentLoaded).toContain("User denied Geolocation");
+    expect(props.injectedJavaScriptBeforeContentLoadedForMainFrameOnly).toBe(false);
     expect(props.injectedJavaScriptObject).toBeUndefined();
     const mayStart = props.onShouldStartLoadWithRequest as (request: object) => boolean;
     expect(mayStart({ url: `${ORIGIN}/next`, isTopFrame: true })).toBe(true);
