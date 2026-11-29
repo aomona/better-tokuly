@@ -172,7 +172,7 @@ jobs:
           tar -C "$RUNNER_TEMP/backend" -xf "$RUNNER_TEMP/backend/tokuly.tar"
           tools/ci/native-stack.sh "$RUNNER_TEMP/backend/tokuly"
 
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         timeout-minutes: 5
         with:
           distribution: temurin
