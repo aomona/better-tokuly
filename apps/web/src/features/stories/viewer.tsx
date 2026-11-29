@@ -35,6 +35,7 @@ import { imageUrl, isVideo, useVideoSource } from "#/features/notes";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { compactAge } from "#/lib/format";
+import { type HotkeyOptions, useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { patchStory, removeStory, storyClient, storyKeys } from "./api";
@@ -144,7 +145,7 @@ export function StoryViewer({
     else if (video.current) video.current.currentTime = 0;
   };
 
-  // The latest state for the animation frame loop and the key handler, which outlive a render.
+  // The latest state for the animation frame loop and the timers, which outlive a render.
   const live = useRef({ paused, next, previous, goReel });
   useEffect(() => {
     live.current = { paused, next, previous, goReel };
@@ -152,36 +153,28 @@ export function StoryViewer({
 
   // The keyboard: arrows move, Space holds. It works wherever the focus is inside the viewer (or
   // nowhere at all), and stays out of the way of a sheet, a menu, the emoji picker and text fields.
-  const keys = useRef({ blocked: false, holding });
-  useEffect(() => {
-    keys.current = { blocked: sheet !== undefined || pickerOpen, holding };
-  });
-  useEffect(() => {
-    popup.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
+  // Heard on the way down: the dialog keeps some keys from travelling back up.
+  useEffect(() => popup.current?.focus(), []);
+  const viewerKeys = {
+    eventListenerOptions: { capture: true },
+    enabled: sheet === undefined && !pickerOpen,
+    ignoreEventWhen: (event: KeyboardEvent) => {
       const target = event.target instanceof HTMLElement ? event.target : document.body;
       const inside = target === document.body || Boolean(popup.current?.contains(target));
       // A menu that is open owns the arrows, also in the moment before the focus has moved into it.
-      if (
-        keys.current.blocked ||
-        !inside ||
-        document.querySelector('[role="menu"]') ||
-        target.isContentEditable ||
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
-      )
-        return;
-      if (event.key === "ArrowRight") live.current.next();
-      else if (event.key === "ArrowLeft") live.current.previous();
-      // On a button or a link, Space presses it.
-      else if (event.key === " " && !target.closest("button, a")) {
-        event.preventDefault();
-        setHolding(!keys.current.holding);
-      }
-    };
-    // Heard on the way down: the dialog keeps some keys from travelling back up.
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
+      return !inside || document.querySelector('[role="menu"]') !== null;
+    },
+  } satisfies HotkeyOptions;
+  useHotkeys("right", next, { ...viewerKeys, useKey: true });
+  useHotkeys("left", previous, { ...viewerKeys, useKey: true });
+  useHotkeys("space", () => setHolding(!holding), {
+    ...viewerKeys,
+    preventDefault: true,
+    // On a button or a link, Space presses it.
+    ignoreEventWhen: (event) =>
+      viewerKeys.ignoreEventWhen(event) ||
+      (event.target instanceof Element && event.target.closest("button, a") !== null),
+  });
 
   useEffect(() => {
     const onVisibility = () => setHidden(document.visibilityState !== "visible");

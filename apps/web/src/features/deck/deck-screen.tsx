@@ -7,6 +7,7 @@ import { Dialog } from "#/components/ui/dialog";
 import { EmptyState, Page } from "#/components/ui/page";
 import { Sortable } from "#/components/ui/sortable";
 import { openCompose } from "#/features/notes";
+import { SCREEN_KEYS, useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
 import { type DeckColumnKind, type DeckParams, deckColumnKind } from "#/seams/deck";
 import { AddColumnDialog } from "./add-column-dialog";
@@ -74,25 +75,6 @@ export function DeckScreen({ add, onAdded }: { add?: string; onAdded(): void }) 
       </Page>
     );
   return <Deck layout={layout} change={change} add={add} onAdded={onAdded} />;
-}
-
-/** Another dialog or menu is open, or something is being typed: the deck's keys stay out of the way. */
-function keysBelongElsewhere(event: KeyboardEvent): boolean {
-  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey)
-    return true;
-  const target = event.target;
-  if (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.matches("input, textarea, select, [role='textbox'], [role='combobox']"))
-  )
-    return true;
-  // One on its way out (`data-ending-style`) is already closed.
-  return (
-    document.querySelector(
-      ":is([role='dialog'], [role='alertdialog'], [role='menu']):not([data-ending-style])",
-    ) !== null
-  );
 }
 
 /** The column that has the focus, or holds it. */
@@ -190,44 +172,50 @@ function Deck({
     // Only a new request starts this again.
   }, [add]);
 
-  // The deck's keys (`./shortcuts.tsx`).
-  const onKey = (event: KeyboardEvent) => {
-    if (keysBelongElsewhere(event)) return;
-    const current = focusedColumnId();
-    // The columns as they are on the page right now (a change may not have reached this handler yet).
-    const ids = [...document.querySelectorAll<HTMLElement>("[data-deck-column]")].flatMap(
+  // The deck's keys (`./shortcuts.tsx`), read against the columns as they are on the page right
+  // now (a change may not have reached this render yet).
+  const columnIds = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-deck-column]")].flatMap(
       (element) => element.dataset.deckColumn ?? [],
     );
-    const index = current ? ids.indexOf(current) : -1;
-    const focusAt = (at: number) => {
-      const id = ids[Math.min(ids.length - 1, Math.max(0, at))];
-      if (id) focusColumn(id);
-    };
-    const handled = (() => {
-      if (/^[1-9]$/.test(event.key)) focusAt(Number(event.key) - 1);
-      else if (event.key === "[") focusAt(index < 0 ? ids.length - 1 : index - 1);
-      else if (event.key === "]") focusAt(index + 1);
-      else if ((event.key === "{" || event.key === "}") && current)
-        moveColumn(current, event.key === "{" ? -1 : 1);
-      else if (event.key.toLowerCase() === "m" && current)
-        columnElement(current)?.querySelector<HTMLElement>("[data-deck-menu]")?.click();
-      else if (event.key.toLowerCase() === "a") setAdding("");
-      else if (event.key.toLowerCase() === "n") openCompose();
-      else if (event.key === "?") setHelping(true);
-      else return false;
-      return true;
-    })();
-    if (handled) event.preventDefault();
+  const focusAt = (at: number) => {
+    const ids = columnIds();
+    const id = ids[Math.min(ids.length - 1, Math.max(0, at))];
+    if (id) focusColumn(id);
   };
-  const keys = useRef(onKey);
-  useEffect(() => {
-    keys.current = onKey;
-  });
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => keys.current(event);
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  const focusedIndex = () => {
+    const current = focusedColumnId();
+    return current ? columnIds().indexOf(current) : -1;
+  };
+  useHotkeys("1,2,3,4,5,6,7,8,9", (event) => focusAt(Number(event.key) - 1), SCREEN_KEYS);
+  useHotkeys(
+    "[",
+    () => {
+      const index = focusedIndex();
+      focusAt(index < 0 ? columnIds().length - 1 : index - 1);
+    },
+    SCREEN_KEYS,
+  );
+  useHotkeys("]", () => focusAt(focusedIndex() + 1), SCREEN_KEYS);
+  useHotkeys(
+    "{,}",
+    (event) => {
+      const current = focusedColumnId();
+      if (current) moveColumn(current, event.key === "{" ? -1 : 1);
+    },
+    SCREEN_KEYS,
+  );
+  useHotkeys(
+    "m",
+    () => {
+      const current = focusedColumnId();
+      if (current) columnElement(current)?.querySelector<HTMLElement>("[data-deck-menu]")?.click();
+    },
+    SCREEN_KEYS,
+  );
+  useHotkeys("a", () => setAdding(""), SCREEN_KEYS);
+  useHotkeys("n", () => openCompose(), SCREEN_KEYS);
+  useHotkeys("?", () => setHelping(true), SCREEN_KEYS);
 
   return (
     <div className="flex h-full flex-col">

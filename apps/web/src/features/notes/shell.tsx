@@ -3,6 +3,7 @@ import { ChevronLeft, Feather, RefreshCw } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
+import { SCREEN_KEYS, useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
 import { type ComposeContext, openCompose } from "./compose-store";
 
@@ -250,11 +251,6 @@ export function ScrollScope({ scrollId, children }: { scrollId: string; children
   );
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
-}
-
 /**
  * The floating "write a note" button of notes pages, with its keyboard
  * shortcut: `N` opens the composer whenever nothing is being typed and no
@@ -262,29 +258,7 @@ function isTyping(target: EventTarget | null): boolean {
  */
 export function ComposeButton({ context }: { context?: ComposeContext }) {
   const { t } = useTranslation("notes");
-  const latest = useRef(context);
-  useEffect(() => {
-    latest.current = context;
-  });
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        event.key.toLowerCase() !== "n" ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.isComposing
-      )
-        return;
-      if (isTyping(event.target) || document.querySelector("[role='dialog'], [role='menu']"))
-        return;
-      event.preventDefault();
-      openCompose(latest.current);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useHotkeys("n", () => openCompose(context), SCREEN_KEYS);
 
   return (
     <button

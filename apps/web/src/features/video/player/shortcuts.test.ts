@@ -1,39 +1,47 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { commandForKey, stepRate } from "./shortcuts";
+import { PLAYER_KEYS, PLAYER_POSITION_KEYS, playerIgnoresKey, stepRate } from "./shortcuts";
+
+/** A key press as the player's hotkeys see it. */
+const press = (key: string, init: Partial<KeyboardEvent> & { target?: Element } = {}) =>
+  ({ key, defaultPrevented: false, ...init }) as KeyboardEvent;
 
 describe("player shortcuts", () => {
   it("maps the keys people know from other video sites", () => {
-    expect(commandForKey({ key: " " })).toEqual({ type: "toggle" });
-    expect(commandForKey({ key: "k" })).toEqual({ type: "toggle" });
-    expect(commandForKey({ key: "j" })).toEqual({ type: "seekBy", seconds: -10 });
-    expect(commandForKey({ key: "l" })).toEqual({ type: "seekBy", seconds: 10 });
-    expect(commandForKey({ key: "ArrowLeft" })).toEqual({ type: "seekBy", seconds: -5 });
-    expect(commandForKey({ key: "ArrowRight" })).toEqual({ type: "seekBy", seconds: 5 });
-    expect(commandForKey({ key: "ArrowUp" })).toEqual({ type: "volumeBy", delta: 0.05 });
-    expect(commandForKey({ key: "f" })).toEqual({ type: "fullscreen" });
-    expect(commandForKey({ key: "M" })).toEqual({ type: "mute" });
-    expect(commandForKey({ key: "t" })).toEqual({ type: "theatre" });
-    expect(commandForKey({ key: "c" })).toEqual({ type: "captions" });
-    expect(commandForKey({ key: ">", shiftKey: true })).toEqual({ type: "rateBy", delta: 0.25 });
+    expect(PLAYER_POSITION_KEYS.space).toEqual({ type: "toggle" });
+    expect(PLAYER_KEYS.k).toEqual({ type: "toggle" });
+    expect(PLAYER_KEYS.j).toEqual({ type: "seekBy", seconds: -10 });
+    expect(PLAYER_KEYS.l).toEqual({ type: "seekBy", seconds: 10 });
+    expect(PLAYER_KEYS.left).toEqual({ type: "seekBy", seconds: -5 });
+    expect(PLAYER_KEYS.right).toEqual({ type: "seekBy", seconds: 5 });
+    expect(PLAYER_KEYS.up).toEqual({ type: "volumeBy", delta: 0.05 });
+    expect(PLAYER_KEYS.f).toEqual({ type: "fullscreen" });
+    expect(PLAYER_KEYS.m).toEqual({ type: "mute" });
+    expect(PLAYER_KEYS.t).toEqual({ type: "theatre" });
+    expect(PLAYER_KEYS.c).toEqual({ type: "captions" });
+    expect(PLAYER_KEYS[">"]).toEqual({ type: "rateBy", delta: 0.25 });
   });
 
   it("jumps to tenths of the video with the digits", () => {
-    expect(commandForKey({ key: "0" })).toEqual({ type: "seekToFraction", fraction: 0 });
-    expect(commandForKey({ key: "7" })).toEqual({ type: "seekToFraction", fraction: 0.7 });
-    // A layout that needs Shift for digits still reports the key's position.
-    expect(commandForKey({ key: "è", code: "Digit7" })).toEqual({
-      type: "seekToFraction",
-      fraction: 0.7,
-    });
-    expect(commandForKey({ key: "Home" })).toEqual({ type: "seekToFraction", fraction: 0 });
+    expect(PLAYER_POSITION_KEYS["0"]).toEqual({ type: "seekToFraction", fraction: 0 });
+    expect(PLAYER_POSITION_KEYS["7"]).toEqual({ type: "seekToFraction", fraction: 0.7 });
+    expect(PLAYER_KEYS.home).toEqual({ type: "seekToFraction", fraction: 0 });
   });
 
-  it("leaves browser shortcuts and other keys alone", () => {
-    expect(commandForKey({ key: "f", ctrlKey: true })).toBeNull();
-    expect(commandForKey({ key: "l", metaKey: true })).toBeNull();
-    expect(commandForKey({ key: "ArrowLeft", altKey: true })).toBeNull();
-    expect(commandForKey({ key: "x" })).toBeNull();
-    expect(commandForKey({ key: "Tab" })).toBeNull();
+  it("leaves browser shortcuts and the keys of other widgets alone", () => {
+    expect(playerIgnoresKey(press("f", { ctrlKey: true }))).toBe(true);
+    expect(playerIgnoresKey(press("l", { metaKey: true }))).toBe(true);
+    expect(playerIgnoresKey(press("ArrowLeft", { altKey: true }))).toBe(true);
+    expect(playerIgnoresKey(press("f"))).toBe(false);
+    expect(playerIgnoresKey(press("f", { defaultPrevented: true }))).toBe(true);
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    const item = menu.appendChild(document.createElement("span"));
+    expect(playerIgnoresKey(press("ArrowDown", { target: item }))).toBe(true);
+    // Space and Enter on a focused button press it.
+    const button = document.createElement("button");
+    expect(playerIgnoresKey(press(" ", { target: button }))).toBe(true);
+    expect(playerIgnoresKey(press("k", { target: button }))).toBe(false);
   });
 
   it("steps the speed inside what the menu offers", () => {

@@ -18,6 +18,7 @@ import { Slider } from "#/components/ui/slider";
 import { PaneSpinner } from "#/components/ui/spinner";
 import { SwitchRow } from "#/components/ui/switch";
 import { cn } from "#/lib/cn";
+import { useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
 import {
   addOutline,
@@ -334,15 +335,9 @@ export function CutoutEditor({
     else toast.error(t("editor.exportFailed"));
   };
 
-  // Undo and redo from the keyboard.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
-      event.preventDefault();
-      undo(event.shiftKey);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  // Undo and redo from the keyboard (not in a text field, whose own undo it is).
+  useHotkeys("mod+z, mod+shift+z", (_event, { shift }) => undo(Boolean(shift)), {
+    preventDefault: true,
   });
 
   // Scrolling over the stage zooms (a native listener: React's wheel events cannot stop the page from scrolling).

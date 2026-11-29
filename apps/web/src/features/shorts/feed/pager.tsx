@@ -3,6 +3,7 @@ import { slideLoad } from "@tokuly/core/shorts";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "#/lib/cn";
+import { SCREEN_KEYS, useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
 import type { FeedEntry } from "../lists";
 import { ShortSlide } from "./slide";
@@ -10,13 +11,6 @@ import { setFeedMuted, useFeedSound } from "./use-short-video";
 
 /** How long the wheel is ignored after it turned a page: one flick of a trackpad is one short. */
 const WHEEL_LOCK_MS = 650;
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    target.closest("input, textarea, select, [contenteditable='true']") !== null
-  );
-}
 
 /** Slides kept as boxes behind the one on screen; further back is one spacer. */
 const KEEP_BEHIND = 3;
@@ -103,41 +97,31 @@ export function ShortPager({
     scroller.current
       ?.querySelector<HTMLElement>(`[data-index="${current}"] [data-surface]`)
       ?.click();
-  const goRef = useRef(go);
-  const toggleRef = useRef(togglePlayback);
-  useEffect(() => {
-    goRef.current = go;
-    toggleRef.current = togglePlayback;
+  // The feed's keys. A sheet or a menu that is open has them, and so has a text field.
+  useHotkeys("down,pagedown,j", () => go(1), SCREEN_KEYS);
+  useHotkeys("up,pageup,k", () => go(-1), SCREEN_KEYS);
+  useHotkeys(
+    "m",
+    () => {
+      const sound = useFeedSound.getState();
+      setFeedMuted(!(sound.muted || sound.blocked));
+    },
+    SCREEN_KEYS,
+  );
+  // Space by where it is on the keyboard; on a button, a link or a tab it presses that instead.
+  useHotkeys("space", togglePlayback, {
+    ...SCREEN_KEYS,
+    useKey: false,
+    ignoreEventWhen: (event) =>
+      SCREEN_KEYS.ignoreEventWhen(event) ||
+      (event.target instanceof Element && event.target.closest("button, a, [role='tab']") !== null),
   });
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      // A sheet or a menu is open, or someone is typing: the keys are theirs.
-      if (isTyping(event.target) || document.querySelector("[role='dialog'], [role='menu']"))
-        return;
-      if (event.key === "ArrowDown" || event.key === "PageDown" || event.key === "j") {
-        event.preventDefault();
-        goRef.current(1);
-      } else if (event.key === "ArrowUp" || event.key === "PageUp" || event.key === "k") {
-        event.preventDefault();
-        goRef.current(-1);
-      } else if (
-        event.key === " " &&
-        !(event.target as Element).closest("button, a, [role='tab']")
-      ) {
-        event.preventDefault();
-        toggleRef.current();
-      } else if (event.key === "m") {
-        const sound = useFeedSound.getState();
-        setFeedMuted(!(sound.muted || sound.blocked));
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   // A mouse wheel moves a snapping scroller by a notch and it springs back: turn a page instead.
+  const goRef = useRef(go);
+  useEffect(() => {
+    goRef.current = go;
+  });
   useEffect(() => {
     const element = scroller.current;
     if (!element) return;

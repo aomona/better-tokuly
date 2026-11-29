@@ -54,6 +54,7 @@
     "qrcode": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-hotkeys-hook": "^5.4.0",
     "react-i18next": "catalog:",
     "react-markdown": "10.1.0",
     "remark-breaks": "4.0.0",

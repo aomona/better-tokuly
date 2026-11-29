@@ -12,80 +12,46 @@ export type PlayerCommand =
   | { type: "rateBy"; delta: number }
   | { type: "pip" };
 
-/** The part of a keyboard event the shortcuts look at. */
-export interface KeyPress {
-  key: string;
-  code?: string;
-  ctrlKey?: boolean;
-  metaKey?: boolean;
-  altKey?: boolean;
-  shiftKey?: boolean;
-}
+/**
+ * The player's keys (react-hotkeys-hook names) and what each asks of it, the
+ * way people know them from other video sites: k plays and pauses, j / l ten
+ * seconds, arrows five seconds and volume, f fullscreen, m mute, t theatre,
+ * c captions, i picture-in-picture, `<` / `>` speed. Matched as typed.
+ */
+export const PLAYER_KEYS: Record<string, PlayerCommand> = {
+  k: { type: "toggle" },
+  j: { type: "seekBy", seconds: -10 },
+  l: { type: "seekBy", seconds: 10 },
+  left: { type: "seekBy", seconds: -5 },
+  right: { type: "seekBy", seconds: 5 },
+  up: { type: "volumeBy", delta: 0.05 },
+  down: { type: "volumeBy", delta: -0.05 },
+  home: { type: "seekToFraction", fraction: 0 },
+  end: { type: "seekToFraction", fraction: 1 },
+  f: { type: "fullscreen" },
+  m: { type: "mute" },
+  t: { type: "theatre" },
+  c: { type: "captions" },
+  i: { type: "pip" },
+  "<": { type: "rateBy", delta: -0.25 },
+  ">": { type: "rateBy", delta: 0.25 },
+};
 
 /**
- * The player command for a key, the way people know them from other video
- * sites: space / k play and pause, j / l ten seconds, arrows five seconds and
- * volume, f fullscreen, m mute, t theatre, c captions, i picture-in-picture,
- * digits jump to tenths, `<` / `>` change speed. `null` for anything else —
- * including every combination with Ctrl, Cmd or Alt, which belong to the browser.
+ * Keys matched by where they are on the keyboard: space plays and pauses, and
+ * the digit row and the keypad jump to tenths of the video, also on layouts
+ * where the digits need Shift.
  */
-export function commandForKey(press: KeyPress): PlayerCommand | null {
-  if (press.ctrlKey || press.metaKey || press.altKey) return null;
-  switch (press.key) {
-    case " ":
-    case "k":
-    case "K":
-      return { type: "toggle" };
-    case "j":
-    case "J":
-      return { type: "seekBy", seconds: -10 };
-    case "l":
-    case "L":
-      return { type: "seekBy", seconds: 10 };
-    case "ArrowLeft":
-      return { type: "seekBy", seconds: -5 };
-    case "ArrowRight":
-      return { type: "seekBy", seconds: 5 };
-    case "ArrowUp":
-      return { type: "volumeBy", delta: 0.05 };
-    case "ArrowDown":
-      return { type: "volumeBy", delta: -0.05 };
-    case "Home":
-      return { type: "seekToFraction", fraction: 0 };
-    case "End":
-      return { type: "seekToFraction", fraction: 1 };
-    case "f":
-    case "F":
-      return { type: "fullscreen" };
-    case "m":
-    case "M":
-      return { type: "mute" };
-    case "t":
-    case "T":
-      return { type: "theatre" };
-    case "c":
-    case "C":
-      return { type: "captions" };
-    case "i":
-    case "I":
-      return { type: "pip" };
-    case "<":
-      return { type: "rateBy", delta: -0.25 };
-    case ">":
-      return { type: "rateBy", delta: 0.25 };
-    default:
-      break;
-  }
-  // Digits by key or — on layouts where the digit row needs Shift — by position.
-  const digit = /^[0-9]$/.test(press.key)
-    ? Number(press.key)
-    : !press.shiftKey && /^(Digit|Numpad)[0-9]$/.test(press.code ?? "")
-      ? Number((press.code ?? "").slice(-1))
-      : null;
-  return digit === null ? null : { type: "seekToFraction", fraction: digit / 10 };
-}
+export const PLAYER_POSITION_KEYS: Record<string, PlayerCommand> = {
+  space: { type: "toggle" },
+  ...Object.fromEntries(
+    Array.from({ length: 10 }, (_, digit) => [
+      String(digit),
+      { type: "seekToFraction", fraction: digit / 10 },
+    ]),
+  ),
+};
 
-const EDITABLE = "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 /** Widgets that use the arrow keys, space or letters themselves. */
 const BUSY_WIDGET =
   "[role='dialog'], [role='menu'], [role='listbox'], [role='tablist'], [role='slider']:not([data-player-scrubber]), [role='radiogroup']";
@@ -93,15 +59,17 @@ const ACTIVATABLE =
   "button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='option'], [role='menuitem']";
 
 /**
- * Whether a key pressed with the focus on `target` is the player's to
- * handle: not while typing, not inside a widget with keys of its own, and not
- * the space or Enter that presses a focused button.
+ * Whether a key press is not the player's (form fields and editable text are
+ * left alone by `useHotkeys` itself): a combination with Ctrl, Cmd or Alt
+ * (the browser's), one inside a widget with keys of its own, or the space or
+ * Enter that presses a focused button.
  */
-export function playerOwnsKey(target: Element | null, press: KeyPress): boolean {
-  if (!target) return true;
-  if (target.closest(EDITABLE) || target.closest(BUSY_WIDGET)) return false;
-  if ((press.key === " " || press.key === "Enter") && target.closest(ACTIVATABLE)) return false;
-  return true;
+export function playerIgnoresKey(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return true;
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return false;
+  if (target.closest(BUSY_WIDGET)) return true;
+  return (event.key === " " || event.key === "Enter") && target.closest(ACTIVATABLE) !== null;
 }
 
 /** Playback speeds offered in the menu. */
