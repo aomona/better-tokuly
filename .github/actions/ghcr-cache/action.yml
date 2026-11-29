@@ -21,6 +21,9 @@ outputs:
   hit:
     description: "`true` when the restored cache was saved under the same key."
     value: ${{ steps.cache.outputs.hit }}
+  saved:
+    description: The key the restored cache was saved under; empty when nothing was restored.
+    value: ${{ steps.cache.outputs.saved }}
 runs:
   using: composite
   steps:

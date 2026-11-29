@@ -53,6 +53,25 @@ runs:
         path: |
           ~/Library/Caches/CocoaPods
           apps/mobile/ios/Pods
+    # Xcode's build products, per configuration and toolchain: written by every run on main,
+    # read everywhere. Restored before the pods: `pod install` writes the code generated from
+    # the libraries' specs into the same directory (build/generated/ios), and a cache restored
+    # after it put back what an older run generated (a patched spec never reached the build).
+    - name: DerivedData
+      id: derived-data
+      uses: ./.github/actions/ghcr-cache
+      with:
+        mode: restore
+        name: ios-derived-data-${{ inputs.configuration }}-${{ steps.toolchain.outputs.key }}
+        key: ${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+        path: apps/mobile/ios/build
+    # Precompiled modules name the packages' paths in node_modules, which the lockfile decides
+    # (versions, peers, patches): built under another lockfile, they point at files that are
+    # gone ("malformed or corrupted precompiled file"), so that cache is dropped.
+    - name: Drop DerivedData of other packages
+      if: steps.derived-data.outputs.saved != '' && !startsWith(steps.derived-data.outputs.saved, format('{0}-', hashFiles('pnpm-lock.yaml')))
+      shell: bash
+      run: rm -rf apps/mobile/ios/build
     - name: Install the pods
       shell: bash
       working-directory: apps/mobile/ios
@@ -66,16 +85,6 @@ runs:
         path: |
           ~/Library/Caches/CocoaPods
           apps/mobile/ios/Pods
-
-    # Xcode's build products, per configuration and toolchain: written by every run on main,
-    # read everywhere.
-    - name: DerivedData
-      uses: ./.github/actions/ghcr-cache
-      with:
-        mode: restore
-        name: ios-derived-data-${{ inputs.configuration }}-${{ steps.toolchain.outputs.key }}
-        key: ${{ github.sha }}
-        path: apps/mobile/ios/build
 
     - name: Build for the simulator
       id: build
@@ -115,7 +124,7 @@ runs:
       with:
         mode: save
         name: ios-derived-data-${{ inputs.configuration }}-${{ steps.toolchain.outputs.key }}
-        key: ${{ github.sha }}
+        key: ${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
         path: apps/mobile/ios/build
 
     - name: Keep the build log

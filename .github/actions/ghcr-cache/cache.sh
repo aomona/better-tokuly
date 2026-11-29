@@ -4,7 +4,8 @@
 # each save; the artifact carries the paths as a zstd tarball and the key it was saved
 # under, so a restore can tell an exact hit from an older cache to start from.
 #
-#   cache.sh restore <reference> <key> <path>...   prints hit=true|false (for $GITHUB_OUTPUT)
+#   cache.sh restore <reference> <key> <path>...   prints hit=true|false and saved=<its key>
+#                                                  (for $GITHUB_OUTPUT)
 #   cache.sh save    <reference> <key> <path>...
 #
 # Paths are made absolute; a missing artifact or a failed transfer is a miss, never an error.
@@ -27,6 +28,7 @@ case "$mode" in
     zstd -dc "$dir/cache.tar.zst" | tar -xPf -
     stored="$(cat "$dir/key")"
     echo "ghcr-cache: restored $ref (saved for $stored)" >&2
+    echo "saved=$stored"
     [ "$stored" = "$key" ] && echo "hit=true" || echo "hit=false"
     ;;
   save)
