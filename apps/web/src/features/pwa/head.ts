@@ -1,4 +1,4 @@
-import { SPLASH_SCREENS } from "./splash-screens";
+import { SPLASH_PHONES } from "./splash-screens";
 
 /**
  * What the document's <head> needs to be installable and to look like an app
@@ -30,5 +30,16 @@ export const PWA_LINKS = [
   { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
   { rel: "apple-touch-icon", sizes: "180x180", href: "/icons/apple-touch-icon.png" },
   { rel: "manifest", href: "/manifest.webmanifest" },
-  ...SPLASH_SCREENS.map(({ media, href }) => ({ rel: "apple-touch-startup-image", media, href })),
+  ...splashScreens(),
 ];
+
+/** The launch image iOS shows while the installed app starts: one per iPhone screen and colour scheme, picked by `media`. */
+function splashScreens() {
+  return SPLASH_PHONES.flatMap(([width, height, ratio]) =>
+    (["light", "dark"] as const).map((scheme) => ({
+      rel: "apple-touch-startup-image",
+      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait) and (prefers-color-scheme: ${scheme})`,
+      href: `/splash/iphone-${width * ratio}x${height * ratio}-${scheme}.png`,
+    })),
+  );
+}

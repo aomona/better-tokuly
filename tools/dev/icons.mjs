@@ -291,8 +291,7 @@ magick(...favicons, path.join(publicDir, "favicon.ico"));
 for (const [name, draw] of Object.entries(SHORTCUTS))
   await png(draw(centerOf(pinShape)), 192, path.join(iconsDir, `shortcut-${name}.png`));
 
-// Launch images, and the links that tell iOS which one belongs to which screen.
-const links = [];
+// Launch images, and the list the links that tell iOS which one belongs to which screen are made from.
 for (const phone of IPHONES) {
   for (const [scheme, background] of Object.entries(THEMES)) {
     const name = `iphone-${phone.width * phone.ratio}x${phone.height * phone.ratio}-${scheme}.png`;
@@ -310,11 +309,6 @@ for (const phone of IPHONES) {
       "png:compression-level=9",
       path.join(splashDir, name),
     );
-    links.push({
-      models: phone.models,
-      media: `(device-width: ${phone.width}px) and (device-height: ${phone.height}px) and (-webkit-device-pixel-ratio: ${phone.ratio}) and (orientation: portrait) and (prefers-color-scheme: ${scheme})`,
-      href: `/splash/${name}`,
-    });
   }
 }
 fs.writeFileSync(
@@ -322,11 +316,14 @@ fs.writeFileSync(
   `// Written by tools/dev/icons.mjs together with the images in public/splash. Do not edit by hand.
 
 /**
- * The launch image iOS shows while the installed app starts: one per iPhone
- * screen size and colour scheme, picked by \`media\`.
+ * The iPhone screens there is a launch image for, light and dark: CSS width
+ * and height in portrait and the device pixel ratio. The image of each is
+ * \`/splash/iphone-<width × ratio>x<height × ratio>-<light|dark>.png\`
+ * (\`splashScreens\` in \`head.ts\`). Numbers rather than the finished
+ * \`<link>\`s: every page's script carries this list.
  */
-export const SPLASH_SCREENS: readonly { media: string; href: string }[] = [
-${links.map((link) => `  // iPhone ${link.models}\n  { media: ${JSON.stringify(link.media)}, href: ${JSON.stringify(link.href)} },`).join("\n")}
+export const SPLASH_PHONES: readonly (readonly [width: number, height: number, ratio: number])[] = [
+${IPHONES.map((phone) => `  [${phone.width}, ${phone.height}, ${phone.ratio}], // iPhone ${phone.models}`).join("\n")}
 ];
 `,
 );
