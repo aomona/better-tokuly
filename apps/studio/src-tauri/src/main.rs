@@ -4,6 +4,8 @@
 //! keychain.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(test)]
+mod csp;
 mod keychain;
 
 /// The shell's plugins and commands, on any runtime (the tests use the mock one).
@@ -55,6 +57,15 @@ mod tests {
     /// Asks the shell to open `url` in the browser, as `openInBrowser` does.
     fn open_url(window: &tauri::WebviewWindow<MockRuntime>, url: &str) -> Result<(), serde_json::Value> {
         invoke(window, "plugin:opener|open_url", serde_json::json!({ "url": url }))
+    }
+
+    /// The policy `build.rs` made for the server of this build is the app's.
+    #[test]
+    fn the_release_connects_to_the_server_of_its_build() {
+        let context: tauri::Context<MockRuntime> = tauri::generate_context!();
+        let server = option_env!("VITE_TOKULY_URL").unwrap_or(crate::csp::DEFAULT_SERVER);
+        let csp = context.config().app.security.csp.as_ref().map(ToString::to_string);
+        assert_eq!(csp, Some(crate::csp::release_csp(server).unwrap()));
     }
 
     #[test]

@@ -21,7 +21,10 @@ endpoints, the web app. The default, `http://localhost:3000`, is the web dev
 server, which forwards `/api` to the dev API. A server in production lists the
 studio's origins (`tauri://localhost`, `http://tauri.localhost`) in
 `TOKULY_CORS_ORIGINS` and `TOKULY_RT_ALLOWED_ORIGINS`; development servers
-allow them already.
+allow them already. A release connects to that origin only (its content
+security policy is made for it at build time, `src-tauri/src/csp.rs`), so the
+realtime WebSocket must be on it too (`wss://<origin>/rt/ws`); a server on this
+machine may use any local port.
 
 ## Signing in
 
@@ -35,7 +38,9 @@ The refresh token goes to the OS keychain (Keychain, Credential Manager, the
 Secret Service) through the shell's own commands (`src-tauri/src/keychain.rs`),
 one entry per server; the access token lives in memory. Without a keychain the
 person stays signed in until the app closes. Nothing is written to a file or
-to the webview's storage.
+to the webview's storage, but for a mark when signing out could not delete the
+token (the keychain was out of reach): the next start deletes it before
+reading anything, and so does not sign back in.
 
 ## Layout
 

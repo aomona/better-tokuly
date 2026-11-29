@@ -83,7 +83,8 @@ export function followOwnStreams(queryClient: QueryClient): () => void {
       const summary = event.value;
       patchStream(queryClient, summary.id, (stream) => ({ ...stream, summary }));
       refreshStream(queryClient, summary.id);
-      void queryClient.invalidateQueries({ queryKey: liveKeys.lists });
+      // A list being read may have been answered before the change: it is read again, not joined.
+      void reread(queryClient, [liveKeys.lists]);
     } else if (event.case === "encoderState") {
       const { streamId, connected, protocol } = event.value;
       patchStream(queryClient, streamId, (stream) => ({

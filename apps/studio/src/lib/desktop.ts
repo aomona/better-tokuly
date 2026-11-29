@@ -4,7 +4,7 @@ import type { RefreshTokenStore } from "@tokuly/api";
 import { toast } from "sonner";
 import { SERVER_URL } from "./config";
 import i18n from "./i18n";
-import { keychainWithMemory } from "./token-store";
+import { keychainWithMemory, type Mark } from "./token-store";
 
 /**
  * What the studio needs from the machine it runs on. Inside Tauri: the OS
@@ -21,10 +21,33 @@ const nothingKept: RefreshTokenStore = {
   clear: async () => {},
 };
 
+/** A mark in the webview's storage (one per server, like the keychain's entries); `false` when it cannot be read. */
+function storedMark(name: string): Mark {
+  const key = `tokuly.studio.${name}:${SERVER_URL}`;
+  return {
+    read: () => {
+      try {
+        return window.localStorage.getItem(key) === "1";
+      } catch {
+        return false;
+      }
+    },
+    write: (on) => {
+      try {
+        if (on) window.localStorage.setItem(key, "1");
+        else window.localStorage.removeItem(key);
+      } catch {
+        // Nothing to note it in: the delete is tried this once.
+      }
+    },
+  };
+}
+
 /**
  * The session's refresh token: in the OS keychain under the server's origin,
  * and for this run in memory too (`keychainWithMemory`), so that a machine
- * without a keychain still signs in, only not for the next start.
+ * without a keychain still signs in, only not for the next start. A sign-out
+ * the keychain missed is noted, and finished on the next start.
  */
 export const refreshTokenStore: RefreshTokenStore = inDesktopApp
   ? keychainWithMemory(
@@ -34,8 +57,9 @@ export const refreshTokenStore: RefreshTokenStore = inDesktopApp
         clear: () => invoke("forget_refresh_token", { server: SERVER_URL }),
       },
       () => toast.warning(i18n.t("studio:signIn.notRemembered")),
+      storedMark("forgetSignIn"),
     )
-  : keychainWithMemory(nothingKept, () => {});
+  : keychainWithMemory(nothingKept, () => {}, { read: () => false, write: () => {} });
 
 /**
  * Opens a web page in the person's own browser, where they are signed in.
