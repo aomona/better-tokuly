@@ -1,5 +1,13 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
-import { type Account, expect as baseExpect, befriend, createAccount, rpc, test } from "./support";
+import {
+  type Account,
+  expect as baseExpect,
+  befriend,
+  createAccount,
+  rpc,
+  signInAs,
+  test,
+} from "./support";
 
 // Each step waits for a column's code and its first page: on a busy machine that takes a while.
 test.describe.configure({ timeout: 120_000 });
@@ -332,6 +340,64 @@ test.describe("on a wide screen", () => {
     await chat.scrollIntoViewIfNeeded();
     await expect(chat).toBeInViewport({ ratio: 0.5 });
     await expect.poll(unread).toBe(0);
+  });
+
+  test("the same conversation in two columns stays open for the other person while one scrolls away", async ({
+    page,
+    request,
+    me,
+    browser,
+  }, testInfo) => {
+    const friend = await createAccount(request, "aoi");
+    await befriend(request, me, friend);
+    const { conversation } = await rpc<{ conversation: { id: string } }>(
+      request,
+      `${CONVERSATIONS}/OpenDirect`,
+      { userId: friend.userId },
+      me,
+    );
+    // The conversation twice, then two timelines: scrolled to the last, the first column leaves.
+    const chat = (id: string) => ({
+      id,
+      kind: "chat-conversation",
+      params: { conversationId: conversation.id },
+      title: "",
+      width: 360,
+    });
+    const filler = (kind: string) => ({ id: kind, kind, params: {}, title: "", width: 360 });
+    const layout = {
+      enabled: true,
+      columns: [chat("left"), chat("right"), filler("notes-home"), filler("notes-global")],
+    };
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+      `tokuly.deck.${me.userId}`,
+      JSON.stringify(layout),
+    ] as const);
+    await page.goto("/deck");
+    const left = page.locator('[data-deck-column="left"]');
+    const right = page.locator('[data-deck-column="right"]');
+    await expect(left).toBeInViewport({ ratio: 0.5 });
+    await expect(right).toBeInViewport({ ratio: 0.5 });
+
+    // The other person sees the conversation is open here.
+    const context = await browser.newContext({
+      baseURL: testInfo.project.use.baseURL,
+      locale: "ja-JP",
+      viewport: testInfo.project.use.viewport,
+    });
+    const theirs = await context.newPage();
+    await signInAs(theirs, friend);
+    await theirs.goto(`/chat/${conversation.id}`);
+    const subtitle = theirs.getByTestId("conversation-subtitle");
+    await expect(subtitle).toHaveText("いまトークを見てるよ");
+
+    // One column scrolls away; the other still shows it, so it stays open.
+    await page.locator('[data-deck-column="notes-global"]').scrollIntoViewIfNeeded();
+    await expect(left).not.toBeInViewport({ ratio: 0.5 });
+    await expect(right).toBeInViewport({ ratio: 0.5 });
+    await theirs.waitForTimeout(2_000);
+    await expect(subtitle).toHaveText("いまトークを見てるよ");
+    await context.close();
   });
 });
 
