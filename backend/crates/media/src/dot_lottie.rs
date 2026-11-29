@@ -8,8 +8,16 @@
 //! read the same to every unzipper: local headers that agree with the
 //! central directory, no entries hidden from it or overlapping, no
 //! duplicate names, and no name that points outside the archive (`../`).
-use std::io::{self, Cursor, Read};
+//!
+//! Every image in it, a file or a `data:` URL in an animation's assets, is
+//! a pixel bomb when a few bytes declare a huge canvas: each viewer decodes
+//! it to that size. Their headers are read with the `image` crate's limits
+//! (nothing is decoded) and the declared size is checked.
+use std::io::{Cursor, Read};
 
+use base64::Engine as _;
+use image::{ImageError, ImageFormat, ImageReader, Limits};
+use serde_json::Value;
 use zip::ZipArchive;
 
 /// Most entries an archive may hold (a manifest, a few animations, their images).
@@ -21,6 +29,13 @@ const MAX_ANIMATION_BYTES: u64 = 8 * 1024 * 1024;
 /// Most times larger the unpacked entries may be than the archive. Lottie
 /// JSON packs well, but not by more than this; bombs pack by thousands.
 const MAX_RATIO: u64 = 50;
+
+/// Longest edge of one embedded image: far more than a stamp is shown at.
+const MAX_IMAGE_EDGE: u32 = 4096;
+/// Most pixels of one embedded image, and of all of them together (what a
+/// viewer holds decoded).
+const MAX_IMAGE_PIXELS: u64 = 4096 * 4096;
+const MAX_TOTAL_PIXELS: u64 = 2 * MAX_IMAGE_PIXELS;
 
 /// Why an archive is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,17 +65,19 @@ pub(crate) fn check(bytes: &[u8]) -> Result<(), Refused> {
         return Err(Refused::TooLarge("the archive unpacks to too much"));
     }
     // What the entries really unpack to.
-    let mut unpacked = 0u64;
+    let (mut unpacked, mut pixels) = (0u64, 0u64);
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|_| Refused::NotDotLottie)?;
-        let name = entry.name().map_err(|_| Refused::NotDotLottie)?;
+        let name = entry.name().map_err(|_| Refused::NotDotLottie)?.into_owned();
         if entry.enclosed_name().is_none() || name.starts_with('/') || name.contains('\\') {
             return Err(Refused::NotDotLottie);
         }
         let json = name.ends_with(".json");
         let limit = if json { MAX_ANIMATION_BYTES } else { allowed };
         let cap = limit.min(allowed - unpacked);
-        let size = io::copy(&mut entry.take(cap + 1), &mut io::sink()).map_err(|_| Refused::NotDotLottie)?;
+        let mut content = Vec::new();
+        entry.take(cap + 1).read_to_end(&mut content).map_err(|_| Refused::NotDotLottie)?;
+        let size = content.len() as u64;
         if size > cap {
             return Err(Refused::TooLarge(if size > limit && limit < allowed {
                 "an animation is too large"
@@ -69,8 +86,104 @@ pub(crate) fn check(bytes: &[u8]) -> Result<(), Refused> {
             }));
         }
         unpacked += size;
+        // Fonts and other files are limited by their size; images must be ones we read.
+        pixels += if json {
+            embedded_pixels(&content)?
+        } else if is_image_entry(&name) {
+            image_pixels(&content)?
+        } else {
+            0
+        };
+        if pixels > MAX_TOTAL_PIXELS {
+            return Err(Refused::TooLarge("the images are too large together"));
+        }
     }
     Ok(())
+}
+
+/// The image formats a stamp may carry, as files or `data:` URLs: rasters
+/// this server reads the header of.
+const IMAGE_FORMATS: [(ImageFormat, &str); 4] =
+    [(ImageFormat::Png, "png"), (ImageFormat::Jpeg, "jpeg"), (ImageFormat::WebP, "webp"), (ImageFormat::Gif, "gif")];
+
+/// The directories a dotLottie keeps its images in (`images/`, and `i/`
+/// in version 2), where every file must be one of [`IMAGE_FORMATS`].
+const IMAGE_DIRECTORIES: [&str; 2] = ["images/", "i/"];
+
+fn is_image_entry(name: &str) -> bool {
+    IMAGE_DIRECTORIES.iter().any(|directory| name.starts_with(directory))
+}
+
+/// The pixels of the images an animation's assets point to. Each source
+/// is built the way players build it (`p` when the asset is embedded,
+/// `e: 1`; `u + p` otherwise) and must be a `data:` URL of one of
+/// [`IMAGE_FORMATS`] (checked here) or the plain name of a file in the
+/// archive's image directory (checked as an entry). Anything else, an
+/// address elsewhere above all, is refused.
+fn embedded_pixels(json: &[u8]) -> Result<u64, Refused> {
+    let animation: Value = serde_json::from_slice(json).map_err(|_| Refused::NotDotLottie)?;
+    let mut pixels = 0;
+    for asset in animation["assets"].as_array().into_iter().flatten() {
+        // Precompositions and other assets that load nothing have no `p`.
+        let Some(path) = asset["p"].as_str() else { continue };
+        let directory = asset["u"].as_str().unwrap_or_default();
+        let embedded = asset["e"].as_i64() == Some(1);
+        let source = if embedded { path.to_owned() } else { format!("{directory}{path}") };
+        let source = source.trim();
+        if source.get(..5).is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:")) {
+            pixels += data_url_pixels(source)?;
+        } else if embedded || !is_archive_file(directory, path) {
+            return Err(Refused::NotDotLottie);
+        }
+    }
+    Ok(pixels)
+}
+
+/// The pixels of a `data:image/<png|jpeg|webp|gif>;base64,…` URL; any
+/// other `data:` URL (SVG, not base64, another type) is refused.
+fn data_url_pixels(url: &str) -> Result<u64, Refused> {
+    let (header, data) = url[5..].split_once(',').ok_or(Refused::NotDotLottie)?;
+    let header = header.to_ascii_lowercase();
+    let known = IMAGE_FORMATS.iter().any(|(_, name)| header == format!("image/{name};base64"));
+    if !known {
+        return Err(Refused::NotDotLottie);
+    }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|_| Refused::NotDotLottie)?;
+    image_pixels(&bytes)
+}
+
+/// Whether `directory + path` names a file in the archive's image
+/// directory: no scheme, not absolute, no way up.
+fn is_archive_file(directory: &str, path: &str) -> bool {
+    let directory = directory.trim_start_matches('/');
+    let in_images = directory.is_empty() || IMAGE_DIRECTORIES.contains(&directory);
+    let plain = !path.is_empty() && !path.contains([':', '\\']) && !path.starts_with('/') && !path.contains("..");
+    in_images && plain
+}
+
+/// The pixels an image declares, read from its header within the image
+/// crate's limits. Anything but a readable image of [`IMAGE_FORMATS`] is
+/// refused: what cannot be checked does not pass.
+fn image_pixels(bytes: &[u8]) -> Result<u64, Refused> {
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|_| Refused::NotDotLottie)?;
+    if !reader.format().is_some_and(|format| IMAGE_FORMATS.iter().any(|(known, _)| *known == format)) {
+        return Err(Refused::NotDotLottie);
+    }
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_EDGE);
+    limits.max_image_height = Some(MAX_IMAGE_EDGE);
+    reader.limits(limits);
+    let decoder = match reader.into_decoder() {
+        Ok(decoder) => decoder,
+        Err(ImageError::Limits(_)) => return Err(Refused::TooLarge("an image is too large")),
+        Err(_) => return Err(Refused::NotDotLottie),
+    };
+    let (width, height) = image::ImageDecoder::dimensions(&decoder);
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels > MAX_IMAGE_PIXELS {
+        return Err(Refused::TooLarge("an image is too large"));
+    }
+    Ok(pixels)
 }
 
 #[cfg(test)]
@@ -86,6 +199,45 @@ mod tests {
     const BOMB: &[u8] = include_bytes!("../tests/fixtures/lottie/bomb.lottie");
     /// A 30 MiB entry whose headers say 1 KiB.
     const LYING: &[u8] = include_bytes!("../tests/fixtures/lottie/lying-sizes.lottie");
+    /// A 109 KB PNG of 30,000 × 30,000 pixels (900 megapixels), stored as an
+    /// image file and as a `data:` URL in the animation's assets.
+    const PIXEL_BOMB: &[u8] = include_bytes!("../tests/fixtures/lottie/pixel-bomb.lottie");
+    const PIXEL_BOMB_DATA_URL: &[u8] = include_bytes!("../tests/fixtures/lottie/pixel-bomb-data-url.lottie");
+
+    /// A PNG of that size, black.
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut out = Cursor::new(Vec::new());
+        image::GrayImage::new(width, height).write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    /// A PNG of random pixels: as large packed as unpacked.
+    fn noisy_png(width: u32, height: u32) -> Vec<u8> {
+        let pixels = image::RgbImage::from_raw(width, height, noise((width * height * 3) as usize)).unwrap();
+        let mut out = Cursor::new(Vec::new());
+        pixels.write_to(&mut out, image::ImageFormat::Png).unwrap();
+        out.into_inner()
+    }
+
+    /// The 30,000 × 30,000 PNG of the pixel-bomb fixture.
+    fn bomb_png() -> Vec<u8> {
+        let mut archive = ZipArchive::new(Cursor::new(PIXEL_BOMB)).unwrap();
+        let mut png = Vec::new();
+        archive.by_name("images/bomb.png").unwrap().read_to_end(&mut png).unwrap();
+        png
+    }
+
+    /// An animation whose one asset is `asset`.
+    fn with_asset(asset: serde_json::Value) -> Vec<u8> {
+        serde_json::json!({ "v": "5.7.4", "layers": [], "assets": [asset] }).to_string().into_bytes()
+    }
+
+    fn with_data_url(png: &[u8]) -> Vec<u8> {
+        let url = format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png));
+        serde_json::json!({ "v": "5.7.4", "layers": [], "assets": [{ "id": "image_0", "e": 1, "p": url }] })
+            .to_string()
+            .into_bytes()
+    }
 
     /// Bytes that do not pack (xorshift).
     fn noise(len: usize) -> Vec<u8> {
@@ -101,9 +253,18 @@ mod tests {
     }
 
     fn archive(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        archive_with(entries, SimpleFileOptions::default())
+    }
+
+    /// Entries stored as they are: no packing ratio in the way of other limits.
+    fn stored(entries: &[(&str, Vec<u8>)]) -> Vec<u8> {
+        archive_with(entries, SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored))
+    }
+
+    fn archive_with(entries: &[(&str, Vec<u8>)], options: SimpleFileOptions) -> Vec<u8> {
         let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
         for (name, data) in entries {
-            zip.start_file(*name, SimpleFileOptions::default()).unwrap();
+            zip.start_file(*name, options).unwrap();
             zip.write_all(data).unwrap();
         }
         zip.finish().unwrap().into_inner()
@@ -114,9 +275,11 @@ mod tests {
         assert_eq!(check(WAVE), Ok(()));
         let images = archive(&[
             ("manifest.json", b"{}".to_vec()),
-            ("animations/a.json", br#"{"v":"5.7.4","layers":[]}"#.repeat(200)),
+            ("animations/a.json", format!(r#"{{"v":"5.7.4","nm":"{}","layers":[]}}"#, "x".repeat(5000)).into_bytes()),
             // Image data barely packs.
-            ("images/a.png", noise(100_000)),
+            ("images/a.png", noisy_png(160, 160)),
+            // Files outside the image directory are limited by their size only.
+            ("fonts/a.ttf", noise(10_000)),
         ]);
         assert_eq!(check(&images), Ok(()));
     }
@@ -146,6 +309,79 @@ mod tests {
         assert_eq!(check(BOMB), Err(Refused::TooLarge("the archive unpacks to too much")));
         // Its headers lie, the data does not: the read finds it.
         assert_ne!(check(LYING), Ok(()));
+    }
+
+    #[test]
+    fn pixel_bombs_are_refused() {
+        assert_eq!(check(PIXEL_BOMB), Err(Refused::TooLarge("an image is too large")));
+        assert_eq!(check(PIXEL_BOMB_DATA_URL), Err(Refused::TooLarge("an image is too large")));
+        // An image of a stamp's size passes, as a file and as a data: URL.
+        let manifest = ("manifest.json", b"{}".to_vec());
+        let small = archive(&[manifest.clone(), ("images/a.png", png(256, 256))]);
+        assert_eq!(check(&small), Ok(()));
+        let inline = archive(&[manifest.clone(), ("animations/a.json", with_data_url(&png(256, 256)))]);
+        assert_eq!(check(&inline), Ok(()));
+        // Each of these is allowed alone, not three at once.
+        let edge = MAX_IMAGE_EDGE;
+        let three = stored(&[
+            manifest,
+            ("images/a.png", png(edge, edge)),
+            ("images/b.png", png(edge, edge)),
+            ("animations/a.json", with_data_url(&png(edge, edge))),
+        ]);
+        assert_eq!(check(&three), Err(Refused::TooLarge("the images are too large together")));
+        // A broken image or data: URL is not a dotLottie.
+        let broken = archive(&[("manifest.json", b"{}".to_vec()), ("images/a.png", png(8, 8)[..40].to_vec())]);
+        assert_eq!(check(&broken), Err(Refused::NotDotLottie));
+        let not_json = archive(&[("manifest.json", b"{".to_vec())]);
+        assert_eq!(check(&not_json), Err(Refused::NotDotLottie));
+    }
+
+    #[test]
+    fn what_cannot_be_checked_does_not_pass() {
+        use base64::engine::general_purpose::STANDARD;
+        let bomb = STANDARD.encode(bomb_png());
+        let manifest = ("manifest.json", b"{}".to_vec());
+        let animation = |asset| stored(&[manifest.clone(), ("animations/a.json", with_asset(asset))]);
+        let file = |name, data| stored(&[manifest.clone(), (name, data)]);
+        let too_large = Err(Refused::TooLarge("an image is too large"));
+        // The scheme of a URL has no case.
+        let upper = animation(serde_json::json!({ "e": 1, "p": format!("DATA:image/png;base64,{bomb}") }));
+        assert_eq!(check(&upper), too_large);
+        // Players load `u + p` when the asset is not embedded.
+        let split = animation(serde_json::json!({ "e": 0, "u": format!("data:image/png;base64,{bomb}"), "p": "" }));
+        assert_eq!(check(&split), too_large);
+        // An address elsewhere: nothing to check, and every viewer would be sent there.
+        let elsewhere = animation(serde_json::json!({ "e": 0, "u": "https://elsewhere.example/", "p": "huge.png" }));
+        assert_eq!(check(&elsewhere), Err(Refused::NotDotLottie));
+        // SVG can hold anything, a data URL of a bomb among it.
+        let svg = format!(r#"<svg width="30000" height="30000"><image href="data:image/png;base64,{bomb}"/></svg>"#);
+        assert_eq!(check(&file("images/a.svg", svg.into_bytes())), Err(Refused::NotDotLottie));
+        let inline_svg = animation(
+            serde_json::json!({ "e": 1, "p": format!("data:image/svg+xml;base64,{}", STANDARD.encode("<svg/>")) }),
+        );
+        assert_eq!(check(&inline_svg), Err(Refused::NotDotLottie));
+        // AVIF, which this build does not read.
+        let avif = b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf".to_vec();
+        assert_eq!(check(&file("images/a.avif", avif)), Err(Refused::NotDotLottie));
+        // Bytes that are no image, under an image's name.
+        assert_eq!(check(&file("images/a.png", noise(1000))), Err(Refused::NotDotLottie));
+        // Other ways out of the archive.
+        for path in ["../a.png", "/etc/a.png", "C:a.png", "a\\b.png"] {
+            let outside = animation(serde_json::json!({ "e": 0, "u": "/images/", "p": path }));
+            assert_eq!(check(&outside), Err(Refused::NotDotLottie), "{path}");
+        }
+        let not_embedded = animation(serde_json::json!({ "e": 1, "p": "a.png" }));
+        assert_eq!(check(&not_embedded), Err(Refused::NotDotLottie), "embedded means a data URL");
+        // What players load from the archive passes.
+        for directory in ["", "images/", "/images/", "/i/"] {
+            let named = stored(&[
+                manifest.clone(),
+                ("animations/a.json", with_asset(serde_json::json!({ "e": 0, "u": directory, "p": "a.png" }))),
+                ("images/a.png", png(16, 16)),
+            ]);
+            assert_eq!(check(&named), Ok(()), "{directory:?}");
+        }
     }
 
     #[test]
