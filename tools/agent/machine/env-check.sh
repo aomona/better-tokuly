@@ -17,7 +17,7 @@ grep -q 'REAL=' "$HOME/.cargo/bin/sccache" 2>/dev/null && ok "~/.cargo/bin/sccac
 [ -x "${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/libexec/sccache" ] && ok "real sccache present" || bad "real sccache missing at $TOKULY_DEV_HOME/libexec/sccache"
 [ "$(cat "${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/libexec/sccache.patch" 2>/dev/null)" = "$(sha256sum < "$(dirname "$(readlink -f "$0")")/sccache-rust-basedirs.patch")" ] && ok "real sccache shares its cache across worktrees (sccache-rust-basedirs.patch)" || bad "real sccache is not built with the current sccache-rust-basedirs.patch: run setup-build.sh"
 max=$("$HOME/.cargo/bin/sccache" --show-stats 2>/dev/null | awk '/Max cache size/{print $4,$5}')
-case "$max" in "40 GiB") ok "sccache cache limit $max";; *) bad "sccache cache limit '${max:-unknown}', expected 40 GiB";; esac
+case "$max" in "30 GiB") ok "sccache cache limit $max";; *) bad "sccache cache limit '${max:-unknown}', expected 30 GiB";; esac
 
 # Is it used? Every real compilation (`rustc --crate-name ...`) must run under sccache: its
 # parent is the sccache server (or the gate's flock). Probes from build scripts (`rustc -vV`,

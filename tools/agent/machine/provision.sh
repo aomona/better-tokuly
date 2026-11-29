@@ -33,7 +33,7 @@ sudo ln -sf "$BUF" /usr/local/bin/buf
 # The Rust version of backend/rust-toolchain.toml: RUSTUP_HOME belongs to root here, so cargo
 # cannot install it on first use.
 RUST_VERSION=$(sed -n 's/^channel = "\(.*\)"/\1/p' "$(dirname "$(readlink -f "$0")")/../../../backend/rust-toolchain.toml")
-sudo env RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" "$(command -v rustup)" toolchain install "$RUST_VERSION" \
+sudo env RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" "$(command -v rustup)" toolchain install "$RUST_VERSION" \
   --profile minimal -c clippy -c rustfmt >/dev/null
 
 echo "provisioned: $(/usr/lib/postgresql/18/bin/postgres --version), $(valkey-server --version | cut -d' ' -f1-3), buf $(buf --version), rust $RUST_VERSION, $(qemu-system-x86_64 --version | head -1)"
