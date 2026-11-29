@@ -8,7 +8,8 @@ worktrees. The other agent (`agent:mac`) works through issues and pull requests 
 `tools/agent/watchdog.sh`, then act on what it shows:
 - new issues and comments — check the author first; give each issue an owner label, a priority label and,
   if someone asked something, an answer;
-- pull requests ready for review — review (below), then `tools/agent/merge-pr.sh <pr>`;
+- pull requests ready for review — review (below), then `tools/agent/merge-pr.sh <pr>`; every open pull request
+  has someone on it (a reviewer, or its author fixing), none waits unassigned;
 - failed runs on `main` — one issue per failure, fixed in batches; look at the pass rate of End to end over
   its last finished runs, not only the latest: under half green, finding the causes comes first;
 - stuck agents — every running delegate thread whose last update is over 30 minutes old: read its last
