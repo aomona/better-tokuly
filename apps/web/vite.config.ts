@@ -26,7 +26,22 @@ export default defineConfig({
   worker: { format: "es" },
   // Fonts stay files: inlined into the stylesheet, every page would download
   // the small subsets of every weight before it renders.
-  build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
+  build: {
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
+    // Every dynamic import carried the list of chunks to fetch with it, and the entry the lists of
+    // all routes (and every chunk's name): a third of the root, growing with each route (#696). A
+    // route's chunk now brings only its styles along and loads the scripts it imports as it runs;
+    // the router fetches a route when a link is pointed at (`defaultPreload: "intent"`), the first
+    // page's chunks come from the server's manifest, and the service worker keeps them all. What
+    // every signed-in page loads at once (its background features, the hub's cards and badges)
+    // still fetches its chunks side by side.
+    modulePreload: {
+      resolveDependencies: (file, deps) =>
+        /(^|\/)(background|hub-card|badges)-[^/]*\.js$/.test(file)
+          ? deps
+          : deps.filter((dep) => dep.endsWith(".css")),
+    },
+  },
   plugins: [
     tailwindcss(),
     nitro({

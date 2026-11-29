@@ -23,8 +23,11 @@
  * rules and the list of chunks it loads, not its screen) is in it, so each new
  * route adds a little. The two mini-app routes (#571) took the root from 255.0
  * to 255.3 kB with no mini-app code in it; the root budget is 255.5 kB since.
- * Routes and shared chunks added after that (each chunk a route loads is named
+ * Routes and shared chunks added after that (each chunk a route loads was named
  * in the route tree) took it past 255.5 kB; the budget is 255.6 kB since #669.
+ * Since #696 a route's lazy import names only its stylesheets
+ * (`modulePreload.resolveDependencies` in `vite.config.ts`), which took the
+ * root to 221.7 kB and the background features to 128.8 kB.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
