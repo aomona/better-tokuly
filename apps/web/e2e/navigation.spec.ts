@@ -101,6 +101,31 @@ test("on a phone a conversation takes the tab bar's place, and gives it back", a
   await expect(mainNav(page)).toBeVisible();
 });
 
+test("the tab bar's pages load their code while the phone is idle, before the first tap", async ({
+  page,
+  me: _me,
+}) => {
+  test.skip(!isPhone(page), "the tab bar is the phone's");
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") scripts.push(new URL(request.url()).pathname);
+  });
+  const pageCode = (name: string) =>
+    scripts.filter((path) => new RegExp(`/assets/${name}-[^/]+\\.js$`).test(path));
+
+  await page.goto("/me");
+  await expect(mainNav(page)).toBeVisible();
+  // Nothing pointed at the tabs: their code comes once the page is idle.
+  await expect.poll(() => pageCode("chat\\.index").length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => pageCode("notes\\.index").length).toBe(1);
+
+  // The first tap finds the page's code there: it does not fetch it again.
+  const before = scripts.length;
+  await mainNav(page).getByRole("link", { name: "チャット" }).click();
+  await expect(page).toHaveURL(/\/chat$/);
+  expect(scripts.slice(before).filter((path) => /\/chat\.index-/.test(path))).toEqual([]);
+});
+
 test("on a wide screen the rail opens search and a launcher over the page that is showing", async ({
   page,
   me: _me,

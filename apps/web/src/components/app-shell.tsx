@@ -17,6 +17,7 @@ import { LogoMark } from "#/components/ui/logo";
 import { useDeckOffered } from "#/features/deck";
 import { openQuickSearch } from "#/features/search";
 import { cn } from "#/lib/cn";
+import { usePreloadWhenIdle } from "#/lib/preload-when-idle";
 import { useTranslation } from "#/lib/use-translation";
 import { type PrimaryNav, primaryNavOf } from "#/seams/nav";
 import { useBadge } from "#/stores/badges";
@@ -45,6 +46,8 @@ const PRIMARY: {
   { id: "watch", to: "/watch", icon: Clapperboard },
 ];
 
+const PRIMARY_PATHS = PRIMARY.map((item) => item.to);
+
 /**
  * The signed-in frame: a rail on wide screens, a floating tab bar on phones.
  * Pages render edge to edge inside it; the map page fills the whole viewport
@@ -55,6 +58,8 @@ const PRIMARY: {
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const current = useRouterState({ select: (state) => primaryNavOf(state.location.pathname) });
+  // The tabs are a tap away: their code is there before the first tap.
+  usePreloadWhenIdle(PRIMARY_PATHS);
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-bg">
       <Rail current={current} />
