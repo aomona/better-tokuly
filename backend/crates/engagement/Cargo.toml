@@ -34,7 +34,6 @@ tracing.workspace = true
 anyhow.workspace = true
 parking_lot.workspace = true
 redis.workspace = true
-unicode-segmentation.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]

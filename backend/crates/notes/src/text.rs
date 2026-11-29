@@ -1,6 +1,5 @@
 //! What the server reads out of the text people write: length, hashtags,
-//! `@mentions`, the first link, and whether a reaction is one emoji. Pure
-//! functions, no I/O.
+//! `@mentions` and the first link. Pure functions, no I/O.
 //!
 //! Hashtags and mentions are only recognised outside of links, so the
 //! fragment of `https://example.com/#top` is not a hashtag and the user part
@@ -165,28 +164,6 @@ pub fn normalize_hashtag(input: &str) -> Option<String> {
     valid.then_some(tag)
 }
 
-/// Whether `input` is exactly one emoji (one user-perceived character that
-/// is pictographic: a face, a flag, a keycap, a family joined by ZWJ…).
-pub fn is_single_emoji(input: &str) -> bool {
-    let mut graphemes = input.graphemes(true);
-    let (Some(grapheme), None) = (graphemes.next(), graphemes.next()) else { return false };
-    grapheme.len() <= 64 && grapheme.chars().any(is_pictographic)
-}
-
-fn is_pictographic(c: char) -> bool {
-    matches!(
-        c as u32,
-        0x00A9 | 0x00AE | 0x203C | 0x2049 | 0x2122 | 0x2139 | 0x20E3 | 0x24C2 | 0x3030 | 0x303D | 0x3297 | 0x3299
-            | 0x2190..=0x21FF
-            | 0x2300..=0x23FF
-            | 0x25A0..=0x25FF
-            | 0x2600..=0x27BF
-            | 0x2900..=0x297F
-            | 0x2B00..=0x2BFF
-            | 0x1F000..=0x1FAFF
-    )
-}
-
 /// The language of a note when it can be told from its letters: `ja` when
 /// it has kana, `en` when its letters are (almost) all Latin, else empty.
 /// Kanji alone could be Chinese and are not enough. Used to split trends
@@ -314,16 +291,5 @@ mod tests {
         assert_eq!(parse("HTTPS://Example.com/x, next").first_url.as_deref(), Some("HTTPS://Example.com/x"));
         assert_eq!(parse("xhttps://example.com https:// http://").first_url, None);
         assert_eq!(parse("no link here").first_url, None);
-    }
-
-    #[test]
-    fn reactions_are_one_emoji() {
-        for emoji in ["❤️", "😂", "👍🏽", "🇯🇵", "👨‍👩‍👧‍👦", "1️⃣", "✨", "©️"]
-        {
-            assert!(is_single_emoji(emoji), "{emoji}");
-        }
-        for not_emoji in ["", "a", "1", "😂😂", "ab", " ", "あ", "❤️ ", "<3"] {
-            assert!(!is_single_emoji(not_emoji), "{not_emoji:?}");
-        }
     }
 }

@@ -3,7 +3,6 @@
 //! room is over, and when someone who dropped off counts as gone.
 use chrono::Duration;
 use tokuly_core::prelude::*;
-use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::model::{audience, end, leave, role};
 
@@ -77,21 +76,6 @@ pub fn language(input: &str) -> AppResult<String> {
     Ok(tag.language.as_str().to_owned())
 }
 
-/// Whether a character belongs to an emoji (pictographs, symbols,
-/// regional indicators and the marks that combine them).
-fn is_emoji_char(c: char) -> bool {
-    matches!(
-        c as u32,
-        0x00A9 | 0x00AE            // © ®
-        | 0x200D                   // zero-width joiner
-        | 0x203C..=0x2BFF          // arrows, technical, enclosed, geometric, miscellaneous symbols, dingbats
-        | 0x3030 | 0x303D | 0x3297 | 0x3299
-        | 0xFE0F                   // emoji presentation
-        | 0x1F000..=0x1FAFF        // pictographs, emoticons, transport, flags
-        | 0xE0020..=0xE007F        // tag characters (subdivision flags)
-    )
-}
-
 /// An emoji as people send it: one emoji (a single grapheme, so a flag or
 /// a family counts as one), or a custom emoji as `:shortcode:`.
 pub fn emoji(input: &str) -> AppResult<String> {
@@ -101,12 +85,12 @@ pub fn emoji(input: &str) -> AppResult<String> {
         && emoji.starts_with(':')
         && emoji.ends_with(':')
         && emoji[1..emoji.len() - 1].bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
-    let single = emoji.len() <= 64
-        && emoji.graphemes(true).count() == 1
-        && emoji.chars().any(is_emoji_char)
-        // Keycaps are a digit with marks; everything else is emoji through and through.
-        && emoji.chars().all(|c| is_emoji_char(c) || c.is_ascii_digit() || matches!(c, '#' | '*'));
-    ensure!(custom || single, invalid, "INVALID_EMOJI", "send one emoji, or a custom emoji as :shortcode:");
+    ensure!(
+        custom || tokuly_core::emoji::is_emoji(emoji),
+        invalid,
+        "INVALID_EMOJI",
+        "send one emoji, or a custom emoji as :shortcode:"
+    );
     Ok(emoji.to_owned())
 }
 

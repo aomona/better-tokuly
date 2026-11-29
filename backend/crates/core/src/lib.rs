@@ -22,6 +22,7 @@ pub mod ctx;
 pub mod db;
 pub mod dead_letters;
 pub mod egress;
+pub mod emoji;
 pub mod error;
 pub mod events;
 pub mod export;

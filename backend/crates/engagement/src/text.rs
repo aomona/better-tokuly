@@ -3,7 +3,6 @@
 //! collection names and excerpts for notifications. Pure functions.
 use tokuly_core::{links, prelude::*};
 use unicode_normalization::UnicodeNormalization as _;
-use unicode_segmentation::UnicodeSegmentation as _;
 
 /// Longest comment, in characters.
 pub const MAX_COMMENT_CHARS: usize = 1000;
@@ -158,33 +157,11 @@ fn looks_like_domain(link: &str) -> bool {
         .is_some_and(|(name, tld)| LINK_TLDS.contains(&tld) && name.contains(|c: char| c.is_ascii_alphabetic()))
 }
 
-fn is_pictograph(c: char) -> bool {
-    matches!(c,
-        '\u{00A9}' | '\u{00AE}' | '\u{203C}' | '\u{2049}' | '\u{2122}' | '\u{2139}' | '\u{24C2}' | '\u{3030}' | '\u{303D}'
-        | '\u{3297}' | '\u{3299}'
-        | '\u{2190}'..='\u{21FF}'
-        | '\u{2300}'..='\u{23FF}'
-        | '\u{25A0}'..='\u{27BF}'
-        | '\u{2900}'..='\u{297F}'
-        | '\u{2B00}'..='\u{2BFF}'
-        | '\u{1F000}'..='\u{1FAFF}')
-}
-
-/// Checks that `input` is exactly one emoji (one grapheme cluster: a
-/// pictograph with its modifiers, a flag, a keycap or a ZWJ sequence) and
+/// Checks that `input` is exactly one emoji (see [`tokuly_core::emoji`]) and
 /// returns it.
 pub fn single_emoji(input: &str) -> AppResult<String> {
     let emoji = input.trim();
-    let mut graphemes = emoji.graphemes(true);
-    let single = graphemes.next().is_some() && graphemes.next().is_none();
-    let keycap = emoji.ends_with('\u{20E3}') && emoji.starts_with(|c: char| c.is_ascii_digit() || c == '#' || c == '*');
-    let pictographic = emoji.chars().any(is_pictograph) && !emoji.chars().any(|c| c.is_alphanumeric());
-    ensure!(
-        single && emoji.len() <= 64 && (keycap || pictographic),
-        invalid,
-        "EMOJI_INVALID",
-        "a reaction is a single emoji"
-    );
+    ensure!(tokuly_core::emoji::is_emoji(emoji), invalid, "EMOJI_INVALID", "a reaction is a single emoji");
     Ok(emoji.to_owned())
 }
 

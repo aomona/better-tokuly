@@ -3,7 +3,6 @@
 //! queries and deck items. Pure functions; the limits live here.
 use tokuly_core::prelude::*;
 use unicode_normalization::UnicodeNormalization as _;
-use unicode_segmentation::UnicodeSegmentation as _;
 
 pub const NAME_MIN_CHARS: usize = 2;
 pub const NAME_MAX_CHARS: usize = 32;
@@ -226,44 +225,6 @@ pub fn numbered(base: &str, number: u32) -> String {
     format!("{}{suffix}", &base[..keep])
 }
 
-fn is_emoji_scalar(c: char) -> bool {
-    matches!(
-        c as u32,
-        // Pictographs, emoticons, transport, flags' regional indicators, skin tones.
-        0x1F000..=0x1FAFF
-        // Miscellaneous symbols and dingbats (☀, ✂, ❤…).
-        | 0x2600..=0x27BF
-        // Arrows, technical symbols, geometric shapes, stars and more arrows.
-        | 0x2190..=0x21FF | 0x2300..=0x23FF | 0x25A0..=0x25FF | 0x2900..=0x297F | 0x2B00..=0x2BFF
-        // Singles: ©, ®, ‼, ⁉, ™, ℹ, Ⓜ, 〰, 〽, ㊗, ㊙.
-        | 0x00A9 | 0x00AE | 0x203C | 0x2049 | 0x2122 | 0x2139 | 0x24C2 | 0x3030 | 0x303D | 0x3297 | 0x3299
-    )
-}
-
-/// Characters that only modify or join the emoji around them: zero-width
-/// joiner, variation selectors, and the tag characters of subdivision flags.
-fn is_emoji_modifier(c: char) -> bool {
-    matches!(c as u32, 0x200D | 0xFE0E | 0xFE0F | 0xE0020..=0xE007F)
-}
-
-/// Whether `text` is one Unicode emoji as a person sees it: a single
-/// grapheme (including joined sequences, flags, skin tones and keycaps) made
-/// of emoji characters. This is a plausibility check, not the Unicode emoji
-/// list: it keeps words and markup out of decks.
-pub fn is_unicode_emoji(text: &str) -> bool {
-    if text.is_empty() || text.len() > 64 {
-        return false;
-    }
-    let mut graphemes = text.graphemes(true);
-    let (Some(grapheme), None) = (graphemes.next(), graphemes.next()) else { return false };
-    let chars: Vec<char> = grapheme.chars().collect();
-    // Keycaps: a digit, # or * with the enclosing keycap mark (1️⃣).
-    if chars.last() == Some(&'\u{20E3}') {
-        return matches!(chars[0], '0'..='9' | '#' | '*') && chars[1..chars.len() - 1].iter().all(|c| *c == '\u{FE0F}');
-    }
-    chars.iter().any(|c| is_emoji_scalar(*c)) && chars.iter().all(|c| is_emoji_scalar(*c) || is_emoji_modifier(*c))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,16 +324,5 @@ mod tests {
         assert_eq!(renamed.len(), 32);
         assert!(renamed.ends_with("_10"));
         assert!(is_name(&renamed));
-    }
-
-    #[test]
-    fn unicode_emoji_are_single_graphemes_of_emoji_characters() {
-        for emoji in ["👍", "❤️", "👍🏽", "👨‍👩‍👧", "🇯🇵", "1️⃣", "#️⃣", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "©️", "☺", "🫠"]
-        {
-            assert!(is_unicode_emoji(emoji), "{emoji}");
-        }
-        for other in ["", "a", "1", "ab", "👍👍", "👍 ", ":blobcat:", "猫", "<b>", "#"] {
-            assert!(!is_unicode_emoji(other), "{other:?}");
-        }
     }
 }

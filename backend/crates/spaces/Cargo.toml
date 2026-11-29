@@ -30,7 +30,6 @@ clap.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
 url.workspace = true
-unicode-segmentation.workspace = true
 
 [dev-dependencies]
 # A gateway and a WebSocket client, to see subscriptions end.

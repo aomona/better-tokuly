@@ -9,7 +9,6 @@ use tokuly_social::graph;
 use crate::{
     Chat,
     access::{self, Access, Audience},
-    content,
     model::{MSG, MessageRow, SystemPayload, msg},
     notices,
     send::Draft,
@@ -27,7 +26,7 @@ const REACTION_NOTICE_WINDOW: Duration = Duration::from_secs(24 * 3600);
 const REACTION_PAIR_WINDOW: Duration = Duration::from_secs(300);
 
 fn check_emoji(emoji: &str) -> AppResult<()> {
-    ensure!(content::is_single_emoji(emoji), invalid, "EMOJI_INVALID", "a reaction is exactly one emoji");
+    ensure!(tokuly_core::emoji::is_emoji(emoji), invalid, "EMOJI_INVALID", "a reaction is exactly one emoji");
     Ok(())
 }
 

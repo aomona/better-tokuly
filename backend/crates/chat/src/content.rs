@@ -1,6 +1,6 @@
 //! What a message may contain, free of I/O: text normalisation and limits,
 //! `@mentions`, the first link, emoji recognition and previews.
-use tokuly_core::{language, links, prelude::*};
+use tokuly_core::{emoji, language, links, prelude::*};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 /// Longest message text / media caption, in characters.
@@ -128,61 +128,12 @@ pub fn first_url(text: &str) -> Option<String> {
         .map(|url| url.to_string())
 }
 
-/// Whether `c` belongs to the blocks that hold nothing but emoji and
-/// pictographs (including the regional indicators flags are made of).
-fn is_pictograph(c: char) -> bool {
-    matches!(c as u32, 0x1F000..=0x1FAFF)
-}
-
-/// Symbols and dingbats: emoji whether or not a variation selector follows.
-fn is_symbol(c: char) -> bool {
-    matches!(c as u32, 0x2600..=0x27BF | 0x2B00..=0x2BFF)
-}
-
-/// Characters that are text by default and emoji only with U+FE0F.
-fn is_text_default_emoji(c: char) -> bool {
-    matches!(
-        c as u32,
-        0x00A9 | 0x00AE | 0x203C | 0x2049 | 0x2122 | 0x2139 | 0x2190..=0x21FF | 0x2300..=0x23FF | 0x24C2
-            | 0x25A0..=0x25FF | 0x2900..=0x297F | 0x3030 | 0x303D | 0x3297 | 0x3299
-    )
-}
-
-/// Emoji in the "text default" blocks that are nevertheless drawn as emoji
-/// without a variation selector (⌚, ⏰, ◽…).
-fn is_emoji_presentation(c: char) -> bool {
-    matches!(c as u32, 0x231A | 0x231B | 0x23E9..=0x23EC | 0x23F0 | 0x23F3 | 0x25FD | 0x25FE)
-}
-
-/// Whether one grapheme cluster is an emoji: a pictograph (with any skin
-/// tone, ZWJ sequence or flag), a symbol, or a keycap.
-fn is_emoji_cluster(cluster: &str) -> bool {
-    if cluster.len() > 64 {
-        return false;
-    }
-    let Some(first) = cluster.chars().next() else { return false };
-    let has_selector = cluster.contains('\u{FE0F}');
-    if cluster.ends_with('\u{20E3}') {
-        return first.is_ascii_digit() || first == '#' || first == '*';
-    }
-    is_pictograph(first)
-        || is_symbol(first)
-        || is_emoji_presentation(first)
-        || (has_selector && is_text_default_emoji(first))
-}
-
-/// Whether `text` is exactly one emoji (what a reaction must be).
-pub fn is_single_emoji(text: &str) -> bool {
-    let mut clusters = text.graphemes(true);
-    matches!((clusters.next(), clusters.next()), (Some(cluster), None) if is_emoji_cluster(cluster))
-}
-
 /// 1-3 when `text` consists of nothing but that many emoji (drawn large by
 /// clients), 0 otherwise.
 pub fn big_emoji_count(text: &str) -> i32 {
     let mut count = 0;
     for cluster in text.graphemes(true) {
-        if !is_emoji_cluster(cluster) {
+        if !emoji::is_emoji(cluster) {
             return 0;
         }
         count += 1;
@@ -299,17 +250,6 @@ mod tests {
             "httpsomething",
         ] {
             assert_eq!(first_url(text), None, "{text}");
-        }
-    }
-
-    #[test]
-    fn single_emoji_are_recognised() {
-        for emoji in ["😀", "👍", "👍🏽", "❤️", "❤", "🇯🇵", "👨‍👩‍👧‍👦", "1️⃣", "✨", "⭐", "☀️", "🫶", "🏳️‍🌈", "⌚", "©️"]
-        {
-            assert!(is_single_emoji(emoji), "{emoji} should be an emoji");
-        }
-        for text in ["", "a", "あ", "1", "😀😀", "😀a", ":)", " ", "→", "©", "#"] {
-            assert!(!is_single_emoji(text), "{text:?} should not be an emoji");
         }
     }
 

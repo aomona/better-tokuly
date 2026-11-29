@@ -116,20 +116,13 @@ pub fn stamp_name(input: &str) -> AppResult<String> {
 /// The emoji a stamp stands for: empty, or exactly one emoji.
 pub fn emoji(input: &str) -> AppResult<String> {
     let emoji = input.trim();
-    ensure!(emoji.is_empty() || is_single_emoji(emoji), invalid, "STAMP_EMOJI_INVALID", "at most one emoji");
+    ensure!(
+        emoji.is_empty() || tokuly_core::emoji::is_emoji(emoji),
+        invalid,
+        "STAMP_EMOJI_INVALID",
+        "at most one emoji"
+    );
     Ok(emoji.to_owned())
-}
-
-/// One grapheme cluster that is a symbol rather than text. Letters, digits
-/// and punctuation are not emoji, except as part of a keycap such as `1️⃣`.
-fn is_single_emoji(text: &str) -> bool {
-    const KEYCAP: char = '\u{20E3}';
-    if length(text) != 1 {
-        return false;
-    }
-    let Some(first) = text.chars().next() else { return false };
-    text.contains(KEYCAP)
-        || !(first.is_alphanumeric() || first.is_whitespace() || first.is_control() || first.is_ascii_punctuation())
 }
 
 /// The validated text of a stamp.

@@ -59,7 +59,7 @@ impl Item {
     /// Reads `:name:` (the colons may be missing) or a Unicode emoji.
     pub fn parse(text: &str) -> Option<Self> {
         let text = text.trim();
-        if validate::is_unicode_emoji(text) {
+        if tokuly_core::emoji::is_emoji(text) {
             return Some(Self::Unicode(text.to_owned()));
         }
         validate::normalize_name(text).map(Self::Custom)

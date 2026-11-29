@@ -49,6 +49,7 @@ url.workspace = true
 ipnet.workspace = true
 icu_locale_core.workspace = true
 linkify.workspace = true
+emojis.workspace = true
 thiserror.workspace = true
 anyhow.workspace = true
 clap.workspace = true

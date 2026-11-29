@@ -619,7 +619,7 @@ impl Notes {
             "CANNOT_REACT_TO_OWN_STORY",
             "reactions come from the people watching a story"
         );
-        ensure!(text::is_single_emoji(emoji), invalid, "INVALID_REACTION", "a reaction is exactly one emoji");
+        ensure!(tokuly_core::emoji::is_emoji(emoji), invalid, "INVALID_REACTION", "a reaction is exactly one emoji");
         core.cache
             .rate_limit(&format!("notes:story-react:{user_id}"), REACTIONS_PER_MINUTE, Duration::from_secs(60))
             .await?;
