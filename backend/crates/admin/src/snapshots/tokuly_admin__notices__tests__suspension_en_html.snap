@@ -1,0 +1,5 @@
+---
+source: crates/admin/src/notices.rs
+expression: mail.html
+---
+<p>Thank you for using Tokuly.</p><p>We found activity on your account that breaks the community rules, so the account has been suspended. You cannot sign in while it is suspended.</p><p>Reason: spam<br/>Suspended: permanently</p><p>If you believe this is a mistake, reply to this email and let us know.</p>

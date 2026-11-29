@@ -1,6 +1,7 @@
 //! Transactional emails sent by the identity domain.
 use std::{future::Future, time::Duration};
 
+use askama::Template;
 use tokuly_core::prelude::*;
 
 use crate::Identity;
@@ -25,34 +26,28 @@ fn japanese(locale: &str) -> bool {
     locale.to_ascii_lowercase().starts_with("ja")
 }
 
-fn render(mail: &Mail) -> (String, String) {
-    let text = format!("{}\n\n{}\n\n{}\n\n{}\n", mail.heading, mail.body, mail.url, mail.footer);
-    let html = format!(
-        r#"<!doctype html><html><body style="margin:0;background:#f4f2ff;font-family:-apple-system,'Segoe UI','Hiragino Sans','Noto Sans JP',sans-serif;color:#1b1530">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:24px;padding:32px">
-<tr><td style="font-size:22px;font-weight:800;letter-spacing:-0.02em;color:#7c5cff">Tokuly</td></tr>
-<tr><td style="padding-top:20px;font-size:20px;font-weight:700">{heading}</td></tr>
-<tr><td style="padding-top:12px;font-size:15px;line-height:1.7;color:#4a4560">{body}</td></tr>
-<tr><td style="padding-top:24px"><a href="{url}" style="display:inline-block;background:#7c5cff;color:#ffffff;text-decoration:none;font-weight:700;padding:14px 24px;border-radius:999px">{button}</a></td></tr>
-<tr><td style="padding-top:24px;font-size:12px;line-height:1.6;color:#8a86a0">{footer}</td></tr>
-</table></td></tr></table></body></html>"#,
-        heading = escape(&mail.heading),
-        body = escape(&mail.body),
-        url = escape(&mail.url),
-        button = escape(&mail.button),
-        footer = escape(&mail.footer),
-    );
-    (text, html)
+/// A mail's HTML part: the layout of `templates/mail.html`, every value escaped.
+#[derive(Template)]
+#[template(path = "mail.html")]
+struct HtmlPart<'a> {
+    mail: &'a Mail,
 }
 
-fn escape(input: &str) -> String {
-    input.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+/// A mail's text part, from the same values.
+#[derive(Template)]
+#[template(path = "mail.txt")]
+struct TextPart<'a> {
+    mail: &'a Mail,
+}
+
+/// The text and HTML parts of a mail.
+fn render(mail: &Mail) -> askama::Result<(String, String)> {
+    Ok((TextPart { mail }.render()?, HtmlPart { mail }.render()?))
 }
 
 impl Identity {
     async fn deliver(&self, to: &str, mail: Mail) -> AppResult<()> {
-        let (text, html) = render(&mail);
+        let (text, html) = render(&mail)?;
         self.core.mail.send(to, &mail.subject, &text, &html).await
     }
 
@@ -338,7 +333,8 @@ mod tests {
     #[test]
     fn the_recovery_codes_mail_has_both_languages_and_leads_to_the_two_step_settings() {
         let url = "https://tokuly.test/settings/security".to_owned();
-        let (ja, en) = (recovery_codes_revoked_mail(true, url.clone()), recovery_codes_revoked_mail(false, url.clone()));
+        let (ja, en) =
+            (recovery_codes_revoked_mail(true, url.clone()), recovery_codes_revoked_mail(false, url.clone()));
         assert!(ja.subject.starts_with("【Tokuly】") && ja.body.contains("リカバリーコード"));
         assert!(en.subject.is_ascii() && en.body.contains("recovery codes"));
         assert!(ja.url == url && en.url == url);
@@ -354,9 +350,19 @@ mod tests {
             url: "https://x.test/?a=1&b=\"2\"".into(),
             footer: "f".into(),
         };
-        let (text, html) = render(&mail);
-        assert!(html.contains("&lt;b&gt;hi&lt;/b&gt;") && html.contains("a &amp; b"));
-        assert!(html.contains("https://x.test/?a=1&amp;b=&quot;2&quot;"));
-        assert!(text.contains("https://x.test/?a=1&b=\"2\""));
+        let (text, html) = render(&mail).unwrap();
+        assert!(html.contains("&#60;b&#62;hi&#60;/b&#62;") && html.contains("a &#38; b"));
+        assert!(html.contains("https://x.test/?a=1&#38;b=&#34;2&#34;"));
+        assert_eq!(text, "<b>hi</b>\n\na & b\n\nhttps://x.test/?a=1&b=\"2\"\n\nf\n");
+    }
+
+    #[test]
+    fn mails_render_as_before() {
+        let url = "https://tokuly.test/settings/security".to_owned();
+        for (name, japanese) in [("ja", true), ("en", false)] {
+            let (text, html) = render(&recovery_codes_revoked_mail(japanese, url.clone())).unwrap();
+            insta::assert_snapshot!(format!("recovery_codes_revoked_{name}_text"), text);
+            insta::assert_snapshot!(format!("recovery_codes_revoked_{name}_html"), html);
+        }
     }
 }

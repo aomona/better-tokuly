@@ -1,0 +1,11 @@
+---
+source: crates/identity/src/mailer.rs
+expression: text
+---
+Your recovery codes were invalidated
+
+To keep accounts safe, Tokuly invalidated every two-step verification recovery code it had issued. You did nothing wrong! Codes from your authenticator app still sign you in. Turn two-step verification off and on again to get new recovery codes.
+
+https://tokuly.test/settings/security
+
+The old recovery codes no longer work, so you can throw away any copy you kept.

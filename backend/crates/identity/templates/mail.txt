@@ -1,0 +1,8 @@
+{{ mail.heading }}
+
+{{ mail.body }}
+
+{{ mail.url }}
+
+{{ mail.footer }}
+

@@ -3,6 +3,7 @@
 //!
 //! Suspended users are signed out and cannot read their inbox, so suspensions
 //! (and their lifting) are announced by email instead of a notification.
+use askama::Template;
 use chrono::{DateTime, Utc};
 use tokuly_core::outbound::{Localized, NotificationRequest};
 use uuid::Uuid;
@@ -60,8 +61,13 @@ pub(crate) fn content_removed(user_id: Uuid, subject: (i32, Uuid), title: &str, 
             format!("\"{quoted}\" was removed for breaking the community rules. Reason: {reason}"),
         )
     };
-    let mut request =
-        NotificationRequest::new(user_id, KIND_CONTENT_REMOVED, Localized::new("投稿が削除されました", "Your content was removed"), body, INBOX_PATH);
+    let mut request = NotificationRequest::new(
+        user_id,
+        KIND_CONTENT_REMOVED,
+        Localized::new("投稿が削除されました", "Your content was removed"),
+        body,
+        INBOX_PATH,
+    );
     // Set directly: the type arrives as a number from another domain and may
     // be newer than the enum this crate was built with.
     request.subject = Some(subject);
@@ -81,18 +87,36 @@ pub(crate) fn report_resolved(reporter_id: Uuid, case_id: Uuid, action_taken: bo
             "We reviewed what you reported and found that it does not break our rules this time.",
         )
     };
-    NotificationRequest::new(reporter_id, KIND_REPORT_RESOLVED, Localized::new("通報ありがとうございます!", "Thanks for your report!"), body, INBOX_PATH)
-        .inbox_only()
-        .collapse(format!("report-resolved:{case_id}"))
-        .data(serde_json::json!({ "case_id": case_id, "action_taken": action_taken }))
+    NotificationRequest::new(
+        reporter_id,
+        KIND_REPORT_RESOLVED,
+        Localized::new("通報ありがとうございます!", "Thanks for your report!"),
+        body,
+        INBOX_PATH,
+    )
+    .inbox_only()
+    .collapse(format!("report-resolved:{case_id}"))
+    .data(serde_json::json!({ "case_id": case_id, "action_taken": action_taken }))
 }
 
 /// "There is news" — sent to every active user when an announcement is
 /// published with the notify option.
-pub(crate) fn announcement(user_id: Uuid, announcement_id: Uuid, title: Localized, summary: Localized, image_url: Option<&str>) -> NotificationRequest {
-    let request = NotificationRequest::new(user_id, KIND_ANNOUNCEMENT, title, summary, format!("/announcements/{announcement_id}"))
-        .collapse(format!("announcement:{announcement_id}"))
-        .data(serde_json::json!({ "announcement_id": announcement_id }));
+pub(crate) fn announcement(
+    user_id: Uuid,
+    announcement_id: Uuid,
+    title: Localized,
+    summary: Localized,
+    image_url: Option<&str>,
+) -> NotificationRequest {
+    let request = NotificationRequest::new(
+        user_id,
+        KIND_ANNOUNCEMENT,
+        title,
+        summary,
+        format!("/announcements/{announcement_id}"),
+    )
+    .collapse(format!("announcement:{announcement_id}"))
+    .data(serde_json::json!({ "announcement_id": announcement_id }));
     match image_url {
         Some(url) => request.image(url),
         None => request,
@@ -107,15 +131,27 @@ pub(crate) struct Mail {
     pub html: String,
 }
 
-impl Mail {
-    fn from_paragraphs(subject: &str, paragraphs: &[String]) -> Self {
-        let html = paragraphs.iter().map(|p| format!("<p>{}</p>", escape_html(p).replace('\n', "<br>"))).collect::<String>();
-        Self { subject: subject.to_owned(), text: paragraphs.join("\n\n"), html }
-    }
+/// A notice mail's HTML part: one paragraph each, line breaks kept, escaped.
+#[derive(Template)]
+#[template(path = "notice.html")]
+struct HtmlPart<'a> {
+    paragraphs: &'a [String],
 }
 
-fn escape_html(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+/// A notice mail's text part, from the same paragraphs.
+#[derive(Template)]
+#[template(path = "notice.txt")]
+struct TextPart<'a> {
+    paragraphs: &'a [String],
+}
+
+impl Mail {
+    fn from_paragraphs(subject: &str, paragraphs: &[String]) -> Self {
+        // Rendering fails only when a value's `Display` does, and a `String`'s never does.
+        let text = TextPart { paragraphs }.render().expect("strings render");
+        let html = HtmlPart { paragraphs }.render().expect("strings render");
+        Self { subject: subject.to_owned(), text, html }
+    }
 }
 
 fn is_japanese(locale: &str) -> bool {
@@ -232,7 +268,13 @@ mod tests {
     #[test]
     fn announcement_links_to_the_news_page() {
         let id = Uuid::now_v7();
-        let n = announcement(Uuid::now_v7(), id, Localized::new("新機能!", "New!"), Localized::same("s"), Some("https://x/i.webp"));
+        let n = announcement(
+            Uuid::now_v7(),
+            id,
+            Localized::new("新機能!", "New!"),
+            Localized::same("s"),
+            Some("https://x/i.webp"),
+        );
         assert_eq!(n.path, format!("/announcements/{id}"));
         assert_eq!(n.image_url.as_deref(), Some("https://x/i.webp"));
         assert_eq!(n.collapse_key.as_deref(), Some(format!("announcement:{id}").as_str()));
@@ -244,7 +286,7 @@ mod tests {
         let ja = suspension_mail("ja-JP", "Asia/Tokyo", "<b>スパム</b>", Some(until));
         assert!(ja.subject.contains("停止"));
         assert!(ja.text.contains("2026-12-01 09:00 (Asia/Tokyo)"), "{}", ja.text);
-        assert!(ja.html.contains("&lt;b&gt;スパム&lt;/b&gt;") && !ja.html.contains("<b>"));
+        assert!(ja.html.contains("&#60;b&#62;スパム&#60;/b&#62;") && !ja.html.contains("<b>"));
 
         let en = suspension_mail("en", "Nowhere/Invalid", "spam", None);
         assert!(en.subject.contains("suspended") && en.text.contains("permanently"));
@@ -253,5 +295,18 @@ mod tests {
 
         assert!(suspension_lifted_mail("ja").subject.contains("解除"));
         assert!(suspension_lifted_mail("fr").subject.contains("active again"));
+    }
+
+    #[test]
+    fn mails_render_as_before() {
+        let until = DateTime::parse_from_rfc3339("2026-12-01T00:00:00Z").unwrap().with_timezone(&Utc);
+        for (name, mail) in [
+            ("suspension_ja", suspension_mail("ja", "Asia/Tokyo", "スパム & <宣伝>", Some(until))),
+            ("suspension_en", suspension_mail("en", "UTC", "spam", None)),
+            ("suspension_lifted_ja", suspension_lifted_mail("ja")),
+        ] {
+            insta::assert_snapshot!(format!("{name}_text"), mail.text);
+            insta::assert_snapshot!(format!("{name}_html"), mail.html);
+        }
     }
 }

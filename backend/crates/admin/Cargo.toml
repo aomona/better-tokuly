@@ -29,7 +29,9 @@ url.workspace = true
 clap.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
+askama.workspace = true
 
 [dev-dependencies]
+insta.workspace = true
 tokuly-testkit.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
