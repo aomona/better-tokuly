@@ -21,6 +21,12 @@ on:
     paths: [.github/workflows/release.yml]
 
 # Read only, but for the jobs that publish: the images (packages) and the Release (contents).
+# A newer push to a pull request replaces its dry run; a tag's release always runs to the end
+# (each tag is a group of its own).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read # check out the source
 

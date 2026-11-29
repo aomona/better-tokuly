@@ -6,7 +6,5 @@ rules:
     disable: true
   superfluous-actions:
     disable: true
-  concurrency-limits:
-    disable: true
   cache-poisoning:
     disable: true
