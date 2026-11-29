@@ -35,3 +35,17 @@ Map tiles for the web: `pmtiles serve $TOKULY_DEV_HOME/data/tiles --port 58090 -
   `./gradlew assembleRelease -PreactNativeArchitectures=x86_64`.
 - Docker: a Debian VM with Docker Engine: `tools/agent/machine/vm/create-vm.sh` once, then `$TOKULY_DEV_HOME/vm/start-vm.sh` and `ssh-vm.sh '<cmd>'`.
 - iOS needs macOS: that is the Mac agent's side (`agent:mac`).
+
+## The Android release key
+
+Every released APK is signed with one key, and must stay so: a phone installs an update only over the same
+key. Keep it for every later release; a lost key means every user uninstalls and reinstalls.
+
+- On the machine: `$TOKULY_DEV_HOME/secrets/android-release.p12` (PKCS12, alias `tokuly`) and
+  `android-release.env` (its password), mode 600. Off the machine: encrypted in the repository,
+  [`secrets/README.md`](../../secrets/README.md).
+- On GitHub: the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`, read by `release.yml`.
+- Its certificate's SHA-256, for checking an APK (`apksigner verify --print-certs`):
+  `CE:C2:66:B1:FD:5F:32:ED:7F:8D:2B:B1:8B:59:F2:52:2F:CC:D8:CF:39:F2:01:8B:FF:1D:4C:89:65:BC:40:B0`.
+  `release.yml` pins it (`RELEASE_CERT_SHA256`): a release APK signed by any other key fails. Dry runs sign
+  with a key made for the run, never this one.

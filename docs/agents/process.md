@@ -46,8 +46,13 @@ squash merge, move the feature onto main with `git rebase --onto origin/main <ol
 
 ## Releasing
 
-Tag only when CI, Stack and End to end are green on the commit (`gh workflow run e2e.yml --ref main` when a
-backend-only change skipped it); `release.yml` publishes images and archives.
+The lead cuts a tag when main has user-visible changes since the last tag and CI, Stack and End to end are
+green on the commit (`gh workflow run e2e.yml --ref main` when a backend-only change skipped it). The tag is
+annotated, and its message is a short Japanese summary of what changed for users (`git tag -a vX.Y.Z -m
+"…"`): it opens the release notes, above GitHub's generated ones. `release.yml` publishes the images, the
+archives and the apps (Android APK, studio for Linux, Windows and macOS); the repository variable
+`APP_SERVER_URL`, when set, is the server they offer at first launch. `gh workflow run release.yml --ref
+<branch>` is a dry run: it builds and signs the apps only, as workflow artifacts.
 Before a stable tag (`vX.Y.Z`), freeze the migrations it ships: `cd backend/migrations && sha384sum
 [0-9]*.sql > frozen.sha384`, commit; `release.yml` refuses a stable tag whose table is out of date or that
 does not upgrade from the stable release before it. From the first stable tag on, schema changes follow

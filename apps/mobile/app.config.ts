@@ -26,6 +26,14 @@ const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
 const apnsMode = process.env.EXPO_PUBLIC_APNS_ENV === "production" ? "production" : "development";
 
 /**
+ * A release names its version (`TOKULY_APP_VERSION`, the tag's) and, on
+ * Android, a version code that grows with every release (`TOKULY_ANDROID_VERSION_CODE`):
+ * a phone installs an update only over a smaller code.
+ */
+const appVersion = process.env.TOKULY_APP_VERSION ?? "0.1.0";
+const versionCode = Number(process.env.TOKULY_ANDROID_VERSION_CODE ?? 1);
+
+/**
  * Bluetooth headsets before Android 12 need the old BLUETOOTH permission;
  * from 12 on, BLUETOOTH_CONNECT (asked when a room opens) replaces it.
  * LiveKit's libraries declare BLUETOOTH for every version, and Expo's build
@@ -55,7 +63,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     name: "Tokuly",
     slug: "tokuly",
     scheme: "tokuly",
-    version: "0.1.0",
+    version: appVersion,
     orientation: "portrait",
     userInterfaceStyle: "automatic",
     backgroundColor: "#f4f1ff",
@@ -69,6 +77,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     },
     android: {
       package: "app.tokuly.mobile",
+      versionCode,
       permissions: [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
