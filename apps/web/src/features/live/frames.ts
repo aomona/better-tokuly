@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { live } from "@tokuly/api";
+import { reread } from "@tokuly/core/query";
 import type { TFunction } from "i18next";
 import { toast } from "sonner";
 import { liveKeys, patchStream } from "./api";
@@ -28,6 +29,7 @@ export function applyOwnLiveEvent(
   } else if (event.case === "streamUpdated") {
     const summary = event.value;
     patchStream(queryClient, summary.id, (stream) => ({ ...stream, summary }));
-    void queryClient.invalidateQueries({ queryKey: liveKeys.lists });
+    // A list being read may have been answered before the change: it is read again, not joined.
+    void reread(queryClient, [liveKeys.lists]);
   }
 }
