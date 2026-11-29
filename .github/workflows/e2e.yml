@@ -3,7 +3,7 @@
 # each against the real Compose stack.
 #
 #   changes ─▶ images ───────────┬─▶ playwright (one job per shard) ─▶ playwright-report
-#          └─▶ android-app ──────┴─▶ maestro
+#          └─▶ android-app ──────┴─▶ maestro (one job per shard) ────▶ maestro-report
 #
 # The images under test are built once per commit, by the images job, and every
 # test job runs its own stack from them on its own runner. The web image is
@@ -46,8 +46,10 @@ permissions:
   packages: read
 
 env:
-  # How many jobs the browser tests are split across, each with its own stack.
+  # How many jobs the browser tests and the phone flows are split across, each with its own
+  # stack (and, for the flows, its own emulator).
   PLAYWRIGHT_SHARDS: 12
+  MAESTRO_SHARDS: 4
   REGISTRY: ghcr.io/${{ github.repository }}
 
 jobs:
@@ -63,6 +65,8 @@ jobs:
       server: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.server == 'true' }}
       shards: ${{ steps.shards.outputs.list }}
       shard-count: ${{ steps.shards.outputs.count }}
+      maestro-shards: ${{ steps.shards.outputs.maestro-list }}
+      maestro-shard-count: ${{ steps.shards.outputs.maestro-count }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
@@ -92,8 +96,12 @@ jobs:
               - 'compose.yaml'
       - id: shards
         run: |
-          echo "count=$PLAYWRIGHT_SHARDS" >> "$GITHUB_OUTPUT"
-          echo "list=[$(seq -s , 1 "$PLAYWRIGHT_SHARDS")]" >> "$GITHUB_OUTPUT"
+          {
+            echo "count=$PLAYWRIGHT_SHARDS"
+            echo "list=[$(seq -s , 1 "$PLAYWRIGHT_SHARDS")]"
+            echo "maestro-count=$MAESTRO_SHARDS"
+            echo "maestro-list=[$(seq -s , 1 "$MAESTRO_SHARDS")]"
+          } >> "$GITHUB_OUTPUT"
 
   images:
     name: Images under test
@@ -302,7 +310,8 @@ jobs:
     timeout-minutes: 60
     env:
       # The app on the emulator and Maestro's scripts (which arrange accounts, on the runner
-      # itself) both reach the edge as http://localhost:8080: see the maestro job.
+      # itself) both reach the edge as http://localhost:8080: see the maestro job. Built once,
+      # every shard of the maestro job installs this APK.
       SERVER: http://localhost:8080
     steps:
       - uses: actions/checkout@v7
@@ -347,12 +356,18 @@ jobs:
           path: ${{ runner.temp }}/apk/tokuly.apk
           retention-days: 3
 
+  # The flows are split across emulator jobs by how long each took on CI
+  # (tools/ci/maestro-durations.txt): every shard runs the same steps on its own share.
   maestro:
-    name: Maestro on an Android emulator
+    name: Maestro ${{ matrix.shard }}/${{ needs.changes.outputs.maestro-shard-count }}
     needs: [changes, images, android-app]
     if: needs.changes.outputs.maestro == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.maestro-shards) }}
     env:
       TOKULY_IMAGES: local/tokuly
       TOKULY_VERSION: ci
@@ -363,6 +378,7 @@ jobs:
       # privileged port). Not 10.0.2.2 as the public URL: an IP address cannot be the passkey
       # (WebAuthn) relying party, and the backend refuses to start with one.
       SERVER: http://localhost:8080
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -394,8 +410,13 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
-      # Three flows today, one emulator. When there are many, `--shard-split` and a matrix
-      # like the Playwright one spread them over several.
+      # The suite's config names this shard's flows instead of all of them; subflows, scripts
+      # and fixtures stay where the flows find them.
+      - name: Choose this shard's flows
+        run: |
+          flows="$(tools/ci/maestro-shards.py plan "$MAESTRO_SHARDS" "$SHARD" | sed 's/^/  - /')"
+          FLOWS="$flows" perl -0pi -e 's|^  - flows/\*\.yaml\n|$ENV{FLOWS}\n|m or die' apps/mobile/maestro/config.yaml
+          cat apps/mobile/maestro/config.yaml
       - name: Maestro flows
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
@@ -426,7 +447,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: maestro
+          name: maestro-${{ matrix.shard }}
           # With the flows' own folders: each one's commands, logs and, on failure, the
           # screen and its view hierarchy.
           path: |
@@ -436,17 +457,46 @@ jobs:
           retention-days: 7
       # The main screens as the flows reach them (takeScreenshot), for reviewing the UI. Maestro
       # only writes them inside the run's own output folder: <run>/<flow>/takeScreenshot/<name>.png.
+      # The report puts every shard's into one artifact.
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: mobile-screenshots
+          name: mobile-screenshots-${{ matrix.shard }}
           path: ${{ runner.temp }}/mobile-screenshots/**/takeScreenshot/*.png
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 1
       - name: Diagnostics
         if: failure()
         run: |
           free -m
           docker compose ps -a
           docker compose logs --tail 200 migrate api worker realtime edge
+
+  maestro-report:
+    name: Maestro report
+    needs: [changes, maestro]
+    if: ${{ !cancelled() && needs.changes.outputs.maestro == 'true' && needs.maestro.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # One folder per shard: maestro-<n>/maestro.xml.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: maestro-*
+          path: ${{ runner.temp }}/shards
+      # Every flow of every shard in the run's summary, the failed ones first.
+      - name: Combine the shards' results
+        run: tools/ci/maestro-shards.py report "$RUNNER_TEMP"/shards/maestro-*/maestro.xml >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mobile-screenshots-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/mobile-screenshots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mobile-screenshots
+          path: ${{ runner.temp }}/mobile-screenshots
+          if-no-files-found: warn
+          retention-days: 14

@@ -14,7 +14,9 @@ The shared flows in `apps/mobile/maestro/flows`, one file per area, run
 against a real stack on Android and iOS.
 
 - `.github/workflows/e2e.yml` runs the web Playwright flows and these Maestro
-  flows in an Android emulator against the Compose stack.
+  flows in Android emulators against the Compose stack: four jobs, balanced by
+  each flow's time on CI (`tools/ci/maestro-durations.txt`, refreshed with
+  `tools/ci/maestro-shards.py durations`).
 - `.github/workflows/ios-e2e.yml` runs the same Maestro flows on an iPhone
   simulator against a native stack on a macOS runner. It runs nightly and by
   manual dispatch; it is not a required check, so it does not hold up a PR.
@@ -62,7 +64,7 @@ layout also runs its flows on the smallest phone the app is laid out for,
 
 The flows screenshot each main screen into the run's `--test-output-dir`
 (`<run>/<flow>/takeScreenshot/<name>.png`): `apps/mobile/maestro/screenshots`
-with `pnpm e2e`, the `mobile-screenshots` artifact in CI.
+with `pnpm e2e`, the `mobile-screenshots` artifact in CI (every shard's together).
 
 What the flows cannot do is covered by component tests: the emulator has no
 camera (the pictures are put in its library; the camera screen has a

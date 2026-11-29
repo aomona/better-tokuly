@@ -1,0 +1,27 @@
+# Seconds each Maestro flow took on CI, for balancing the shards (maestro-shards.py).
+# Refresh: maestro-shards.py durations <the maestro.xml of a few runs>
+    189 accounts.yaml
+     90 ask.yaml
+     62 chat-and-inbox.yaml
+    110 community.yaml
+     89 emoji.yaml
+     54 footprints.yaml
+    107 friends-and-map.yaml
+    100 history.yaml
+     69 live.yaml
+     79 notes.yaml
+     97 places.yaml
+    125 plans.yaml
+    101 quest.yaml
+     79 school.yaml
+     75 search.yaml
+    172 settings.yaml
+    176 shorts.yaml
+    131 sign-in.yaml
+    104 spaces.yaml
+    109 stamps.yaml
+    119 stories.yaml
+     66 study-timer.yaml
+     85 video.yaml
+     79 wallet.yaml
+     54 web-screens.yaml
