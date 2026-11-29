@@ -259,16 +259,25 @@ export function settleDeparted(): Promise<void> {
  * the account in use leaves as on a switch (its features stop sending for it)
  * and is parked in this server's vault, where it is found again on coming
  * back. The app then starts over on the other server, with that server's
- * own accounts. Nothing changes when the account cannot be parked.
+ * own accounts. Nothing changes when the account cannot be parked. When the
+ * move fails after that (the phone refuses to write which server is chosen),
+ * the app stays on this server signed out, with the account among those to
+ * continue as: never signed in with no token behind it.
  */
 export async function switchServer(origin: string): Promise<void> {
-  await withParkedTokens(async () => {
+  const parked = await withParkedTokens(async () => {
     const current = activeSessionId();
-    if (!current) return;
+    if (!current) return false;
     await leave();
     await park(current);
+    return true;
   });
-  await rememberServer(origin);
-  await writeSecure(CHOSEN_SERVER_KEY, origin);
-  await reloadAppAsync("The server changed");
+  try {
+    await rememberServer(origin);
+    await writeSecure(CHOSEN_SERVER_KEY, origin);
+    await reloadAppAsync("The server changed");
+  } catch (error) {
+    if (parked) await startOver(null);
+    throw error;
+  }
 }
