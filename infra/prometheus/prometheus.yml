@@ -1,0 +1,41 @@
+# Prometheus of the `monitoring` Compose profile (docs/monitoring.md).
+#
+# Two ways in:
+# - OTLP pushed to /api/v1/otlp/v1/metrics: the backend (TOKULY_OTLP_METRICS_ENDPOINT)
+#   and the storage service (TOKULY_STORAGE_METRICS_ENDPOINT). The pushing service's
+#   `service.name` becomes the `job` label.
+# - Scraping, below: the services' own endpoints and the exporters next to them.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+# Resource attributes kept as labels on every OTLP series, beside `job` and `instance`.
+otlp:
+  promote_resource_attributes:
+    - service.version
+    - deployment.environment.name
+
+storage:
+  tsdb:
+    # OTLP senders batch their points: a sample may arrive a little late.
+    out_of_order_time_window: 30m
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+  - job_name: valkey
+    static_configs:
+      - targets: ["valkey-exporter:9121"]
+  - job_name: nats
+    static_configs:
+      - targets: ["nats-exporter:7777"]
+  - job_name: clickhouse
+    static_configs:
+      - targets: ["clickhouse:9363"]
+  - job_name: livekit
+    static_configs:
+      - targets: ["livekit:6789"]

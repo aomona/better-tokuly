@@ -9,3 +9,7 @@ Tokuly 自身のコードは MIT のままですが、イメージを再配布�
 時間帯の境界（`tokuly-geo` が `tzf-dist` として組み込み）は
 [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder) のデータで、
 © OpenStreetMap contributors、[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) です。
+
+`monitoring` プロファイルの Grafana に入れている PostgreSQL・Valkey・NATS のダッシュボードは、それぞれの
+エクスポーターのプロジェクトのもの（Apache-2.0 または MIT）です。出典とライセンスは
+[`infra/grafana/dashboards/Infrastructure/NOTICE.md`](../infra/grafana/dashboards/Infrastructure/NOTICE.md) にあります。

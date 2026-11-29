@@ -19,6 +19,7 @@
 - `docker compose run --rm api config show` で、何がどこで決まっているかを確かめられます。
 
 設定を追加する側のルールは [`backend/settings.md`](backend/settings.md) にあります。
+メトリクスとダッシュボード（`monitoring` プロファイル）の設定は [`monitoring.md`](monitoring.md) にあります。
 
 ## `TOKULY_SECRET` を入れ替える
 

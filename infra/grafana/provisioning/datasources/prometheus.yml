@@ -1,0 +1,15 @@
+# The one data source: the Prometheus of the monitoring profile.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      # What pushes OTLP does so every 60 s (the OpenTelemetry default): rates
+      # look at least 4 minutes back so that they always span two samples.
+      timeInterval: 60s
+      httpMethod: POST

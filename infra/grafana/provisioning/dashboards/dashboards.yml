@@ -1,0 +1,12 @@
+# Every dashboard comes from infra/grafana/dashboards: one Grafana folder per
+# directory (Tokuly, Infrastructure). Edits in the UI are not kept: change the files.
+apiVersion: 1
+providers:
+  - name: tokuly
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: true

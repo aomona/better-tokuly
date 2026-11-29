@@ -39,6 +39,8 @@ WORKER_MEM_LIMIT=1536m
   `maxmemory` に達すると書き込みが断られ、サーバーのログに出ます。ふつうは 10 MB 程度です。
 - PostgreSQL の接続は api・realtime・worker が 20 ずつ（`TOKULY_DATABASE_MAX_CONNECTIONS`）、残りは
   `docker compose run` とバックアップの分です。
-- `observability` プロファイル（Grafana など、上限 1 GB）は 4 GB の予算に入っていません。
+- `observability` プロファイル（Grafana など、上限 1 GB）と `monitoring` プロファイル（Prometheus と Grafana、
+  合わせて上限約 1.1 GB。デモの負荷で測ると Grafana が約 380 MB、Prometheus が約 100 MB）は 4 GB の予算に
+  入っていません。
 - 落ちて再起動したサービスは `docker inspect --format '{{.State.OOMKilled}} {{.RestartCount}}' tokuly-<サービス>-1` で分かります。
   何度も落ちるなら、そのサービスの上限を `.env` で上げます（変数名は [`compose.yaml`](../compose.yaml)）。

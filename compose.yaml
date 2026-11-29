@@ -27,6 +27,7 @@
 # points at a real mail server.
 #
 # Optional parts are Compose profiles (set COMPOSE_PROFILES in .env):
+#   monitoring     Prometheus + Grafana with Tokuly's dashboards at http://localhost:3002 (docs/monitoring.md)
 #   observability  Grafana + OpenTelemetry collector + Loki/Tempo/Prometheus at http://localhost:3001
 #   demo           the demo simulator: bots that walk around the map, chat and post, for a first
 #                  look at the app (tools/demo-env.sh adds what it needs to .env)
@@ -297,6 +298,10 @@ services:
       RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-tokuly}
       RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY:?run tools/init-env.sh first}
       RUSTFS_CONSOLE_ENABLE: "false"
+      # Its metrics go to Prometheus when the monitoring profile runs (docs/monitoring.md).
+      RUSTFS_OBS_METRIC_ENDPOINT: ${TOKULY_STORAGE_METRICS_ENDPOINT:-}
+      RUSTFS_OBS_TRACES_EXPORT_ENABLED: "false"
+      RUSTFS_OBS_LOGS_EXPORT_ENABLED: "false"
     mem_limit: 384m
     ports:
       - "${TOKULY_STORAGE_PORT:-9000}:9000"
@@ -325,6 +330,8 @@ services:
       - clickhouse-data:/var/lib/clickhouse
       - ./infra/clickhouse/memory.xml:/etc/clickhouse-server/config.d/memory.xml:ro
       - ./infra/clickhouse/users.xml:/etc/clickhouse-server/users.d/memory.xml:ro
+      # Prometheus format on :9363, inside the stack only (the monitoring profile reads it).
+      - ./infra/clickhouse/prometheus.xml:/etc/clickhouse-server/config.d/prometheus.xml:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8123/ping"]
       interval: 5s
@@ -465,6 +472,91 @@ services:
       api:
         condition: service_healthy
 
+  # Metrics and dashboards (docs/monitoring.md): Prometheus collects the
+  # services' own exporters and receives what pushes OTLP (the backend, the
+  # storage service); Grafana shows it at http://localhost:3002 without a login.
+  prometheus:
+    logging: *logging
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${TOKULY_METRICS_RETENTION:-15d}
+      # OTLP/HTTP at /api/v1/otlp/v1/metrics, for the containers of the stack
+      # (the port is not published).
+      - --web.enable-otlp-receiver
+    mem_limit: 384m
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+
+  grafana:
+    logging: *logging
+    profiles: ["monitoring"]
+    image: grafana/grafana:13.2.7
+    restart: unless-stopped
+    # About 380 MB in use while the dashboards refresh with live data.
+    mem_limit: 512m
+    environment:
+      # Read-only and without a login: everything shown is provisioned from
+      # infra/grafana, and the port is on this machine only.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # No plugins are downloaded at start: the dashboards use built-in panels only.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/Tokuly/overview.json
+    ports:
+      - "127.0.0.1:${TOKULY_MONITORING_PORT:-3002}:3000"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+  # The exporters of the services that have no Prometheus endpoint of their own.
+  postgres-exporter:
+    logging: *logging
+    profiles: ["monitoring"]
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      DATA_SOURCE_URI: postgres:5432/tokuly?sslmode=disable
+      DATA_SOURCE_USER: tokuly
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?run tools/init-env.sh first}
+
+  valkey-exporter:
+    logging: *logging
+    profiles: ["monitoring"]
+    image: oliver006/redis_exporter:v1.99.0-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      REDIS_ADDR: redis://valkey:6379
+
+  nats-exporter:
+    logging: *logging
+    profiles: ["monitoring"]
+    image: natsio/prometheus-nats-exporter:0.20.3
+    restart: unless-stopped
+    mem_limit: 64m
+    command: ["-varz", "-connz", "-jsz=all", "-healthz", "http://nats:8222"]
+
   # Traces, logs and metrics. Also set TOKULY_OTLP_ENDPOINT=http://observability:4317.
   observability:
     logging: *logging
@@ -491,4 +583,5 @@ volumes:
   edge-data:
   edge-config:
   observability-data:
+  prometheus-data:
   demo-data:
