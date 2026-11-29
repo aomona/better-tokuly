@@ -128,6 +128,29 @@ test("the hub leads to communities, and an empty list points at the directory", 
   await expect(page.getByPlaceholder("なまえ、キーワードでさがす")).toBeVisible();
 });
 
+test("the community form says what is wrong before sending: a tag with a symbol, a rule without a title", async ({
+  page,
+  me: _me,
+}) => {
+  await page.goto("/communities/new");
+  await page.getByLabel("なまえ", { exact: true }).fill("放課後ねこ部");
+  await page.getByLabel("ハンドル").fill(`e2e_${unique()}`);
+  await expect(page.getByText("このハンドル、使えるよ！")).toBeVisible();
+  await page.getByLabel("タグ", { exact: true }).fill("#ねこ! 写真");
+  await page.getByRole("button", { name: "ルールを追加" }).click();
+  await page.getByRole("button", { name: "コミュニティをつくる！" }).click();
+
+  await expect(page.getByText("使えないタグがあるよ（1つ30文字まで）")).toBeVisible();
+  await expect(page.getByText("ルールのタイトルは1〜80文字、説明は500文字までだよ")).toBeVisible();
+  await expect(page).toHaveURL(/\/communities\/new$/);
+
+  // Fixed, the errors go: the tag without its symbol, the empty rule removed.
+  await page.getByLabel("タグ", { exact: true }).fill("#ねこ 写真");
+  await page.getByRole("button", { name: "ルール1を消す" }).click();
+  await expect(page.getByText("使えないタグがあるよ（1つ30文字まで）")).toBeHidden();
+  await expect(page.getByRole("button", { name: "コミュニティをつくる！" })).toBeEnabled();
+});
+
 test("create a community, post a thread with a poll; a friend joins by invite code, votes and replies", async ({
   page,
   me,

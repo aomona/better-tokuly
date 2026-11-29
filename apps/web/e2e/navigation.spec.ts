@@ -251,6 +251,10 @@ test("sign-up says what is wrong under each field, and puts the server's refusal
   await submit.click();
   const taken = page.getByText("このメールアドレスはすでに登録されています");
   await expect(taken).toBeVisible();
+  // Only changing the address takes it away: leaving the field as it is keeps it.
+  await page.getByLabel("メールアドレス").focus();
+  await page.getByLabel("メールアドレス").blur();
+  await expect(taken).toBeVisible();
 
   // Changing the address takes the refusal away; a free one signs up.
   await page.getByLabel("メールアドレス").fill(`${handle}@e2e.tokuly.test`);
