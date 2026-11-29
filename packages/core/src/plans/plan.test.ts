@@ -65,8 +65,10 @@ describe("the plan form", () => {
       formProblem(form({ when: "time", date, time, hasEnd: true, endTime }), zone);
     expect(at("18:00", "18:00")).toBe("end");
     expect(at("18:00", "18:05")).toBeNull();
-    // 02:00 and 02:30 are skipped in Los Angeles that night: both are 03:00.
-    expect(at("02:00", "02:30", "2026-03-08", "America/Los_Angeles")).toBe("end");
+    // 02:00 and 02:30 are skipped in Los Angeles that night: read with the offset before the
+    // jump (RFC 5545), they are 03:00 and 03:30, half an hour apart.
+    expect(at("02:00", "02:30", "2026-03-08", "America/Los_Angeles")).toBeNull();
+    expect(at("02:30", "03:00", "2026-03-08", "America/Los_Angeles")).toBe("end");
     expect(
       formProblem(
         form({

@@ -51,15 +51,20 @@ describe("the account's calendar on a device in another time zone", () => {
     expect(zonedMoment("2026-11-01", 12 * 60, DEVICE_ZONE)).toBe(Date.UTC(2026, 10, 1, 20, 0));
   });
 
-  it("puts a time a daylight-saving jump skips at the jump, never before it", () => {
-    // Los Angeles goes from 01:59 PST straight to 03:00 PDT (10:00 UTC) on 2026-03-08.
-    const jump = Date.UTC(2026, 2, 8, 10, 0);
+  it("reads a time a daylight-saving jump skips with the offset before it (RFC 5545)", () => {
+    // Los Angeles goes from 01:59 PST straight to 03:00 PDT (10:00 UTC) on 2026-03-08: 02:30
+    // does not exist and is read as 02:30 PST, which is 03:30 PDT. Never before the jump.
     expect(zonedMoment("2026-03-08", 1 * 60 + 55, DEVICE_ZONE)).toBe(Date.UTC(2026, 2, 8, 9, 55));
-    expect(zonedMoment("2026-03-08", 2 * 60, DEVICE_ZONE)).toBe(jump);
-    expect(zonedMoment("2026-03-08", 2 * 60 + 30, DEVICE_ZONE)).toBe(jump);
-    expect(zonedMoment("2026-03-08", 3 * 60, DEVICE_ZONE)).toBe(jump);
-    // Santiago skips its midnight (00:00 -04 to 01:00 -03) on 2026-09-06.
+    expect(zonedMoment("2026-03-08", 2 * 60, DEVICE_ZONE)).toBe(Date.UTC(2026, 2, 8, 10, 0));
+    expect(zonedMoment("2026-03-08", 2 * 60 + 30, DEVICE_ZONE)).toBe(Date.UTC(2026, 2, 8, 10, 30));
+    expect(zonedMoment("2026-03-08", 3 * 60, DEVICE_ZONE)).toBe(Date.UTC(2026, 2, 8, 10, 0));
+    // Santiago skips its midnight (00:00 -04 to 01:00 -03) on 2026-09-06: the day starts at 01:00.
     expect(zonedMoment("2026-09-06", 0, "America/Santiago")).toBe(Date.UTC(2026, 8, 6, 4, 0));
+    // Lord Howe Island moves its clocks by half an hour, at 02:00 (15:30 UTC) on 2026-10-04:
+    // 02:10 is read at +10:30, which is 02:40 at +11.
+    expect(zonedMoment("2026-10-04", 2 * 60 + 10, "Australia/Lord_Howe")).toBe(
+      Date.UTC(2026, 9, 3, 15, 40),
+    );
     // A time shown twice when the clocks go back is its first showing.
     expect(zonedMoment("2026-11-01", 1 * 60 + 30, DEVICE_ZONE)).toBe(Date.UTC(2026, 10, 1, 8, 30));
   });

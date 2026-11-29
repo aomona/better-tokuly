@@ -1,4 +1,6 @@
+import { addMonths, eachDayOfInterval, endOfMonth, getDay, getMonth, getYear } from "date-fns";
 import { shiftDate, zonedMoment } from "../format";
+import { formatDay, parseDay } from "../format/days";
 
 /**
  * Calendar days of the history, as `YYYY-MM-DD` strings on the account's
@@ -7,32 +9,7 @@ import { shiftDate, zonedMoment } from "../format";
  * Each app passes the account's zone.
  */
 
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** Midnight at the start of a `YYYY-MM-DD` day, or `null` for anything that is not a real date. */
-export function parseDay(date: string): Date | null {
-  const match = DATE_PATTERN.exec(date);
-  if (!match) return null;
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const parsed = new Date(year, month - 1, day);
-  return parsed.getFullYear() === year &&
-    parsed.getMonth() === month - 1 &&
-    parsed.getDate() === day
-    ? parsed
-    : null;
-}
-
-export function formatDay(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-/** The day `days` after (or before) `date`. */
-export function shiftDay(date: string, days: number): string {
-  const parsed = parseDay(date);
-  if (!parsed) return date;
-  parsed.setDate(parsed.getDate() + days);
-  return formatDay(parsed);
-}
+export { formatDay, parseDay, shiftDay } from "../format/days";
 
 /** The moments a day begins and ends (the start of the next day) in `zone`, the account's. */
 export function dayRange(date: string, zone: string): { from: Date; to: Date } | null {
@@ -55,14 +32,13 @@ export interface Month {
   month: number;
 }
 
-export function shiftMonth({ year, month }: Month, by: number): Month {
-  const index = year * 12 + (month - 1) + by;
-  return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+export function shiftMonth(month: Month, by: number): Month {
+  return monthOf(addMonths(new Date(month.year, month.month - 1, 1), by));
 }
 
 export const monthOf = (date: Date): Month => ({
-  year: date.getFullYear(),
-  month: date.getMonth() + 1,
+  year: getYear(date),
+  month: getMonth(date) + 1,
 });
 
 /**
@@ -71,11 +47,15 @@ export const monthOf = (date: Date): Month => ({
  */
 export function monthGrid({ year, month }: Month): (string | null)[][] {
   const first = new Date(year, month - 1, 1);
-  const days = new Date(year, month, 0).getDate();
-  const cells: (string | null)[] = Array.from({ length: first.getDay() }, () => null);
-  for (let day = 1; day <= days; day++) cells.push(formatDay(new Date(year, month - 1, day)));
+  const cells: (string | null)[] = [
+    ...Array.from({ length: getDay(first) }, () => null),
+    ...eachDayOfInterval({ start: first, end: endOfMonth(first) }).map(formatDay),
+  ];
   while (cells.length % 7 !== 0) cells.push(null);
-  const weeks: (string | null)[][] = [];
-  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
-  return weeks;
+  return chunk(cells, 7);
 }
+
+const chunk = <T>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, index * size + size),
+  );
