@@ -172,6 +172,50 @@ test("a reaction counted while the note's numbers were being read is not lost to
   await expect(chip).toContainText("1");
 });
 
+test("a reaction pushed while my own was on its way is not undone by its answer", async ({
+  page,
+  me,
+  request,
+}) => {
+  const text = `e2e こたえを待つリアクション ${tag()}`;
+  const { friend, noteId } = await friendWithNote(request, me, text);
+  await page.goto(`/notes/${noteId}`);
+  const note = card(page, text);
+  await expect(note).toBeVisible();
+  // The card follows the note's topic a moment after it shows: react until the push arrives.
+  const party = note.getByRole("button", { name: /^🎊/ });
+  await expect(async () => {
+    await rpc(request, `${REACTIONS}/RemoveReaction`, { subject: subject(noteId) }, friend);
+    await rpc(
+      request,
+      `${REACTIONS}/SetReaction`,
+      { subject: subject(noteId), reaction: { kind: "REACTION_KIND_EMOJI", emoji: "🎊" } },
+      friend,
+    );
+    await expect(party).toContainText("1", { timeout: 4_000 });
+  }).toPass({ timeout: 30_000 });
+
+  // I join the 🎊; its answer is held back, made before the friend switches to 🔥.
+  const mine = await holdAnswers(page, `${REACTIONS}/SetReaction`);
+  await party.click();
+  await expect(party).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(mine.answered, { timeout: 20_000 }).toBe(true);
+  await rpc(
+    request,
+    `${REACTIONS}/SetReaction`,
+    { subject: subject(noteId), reaction: { kind: "REACTION_KIND_EMOJI", emoji: "🔥" } },
+    friend,
+  );
+  // Its counts are on the card before my answer lands.
+  const fire = note.getByRole("button", { name: /^🔥/ });
+  await expect(fire).toContainText("1");
+
+  await mine.release();
+  await expect(party).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(1000);
+  await expect(fire).toContainText("1");
+});
+
 test("a note is saved, found under bookmarks, filed into a collection and unsaved", async ({
   page,
   me,

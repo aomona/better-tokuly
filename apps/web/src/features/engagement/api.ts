@@ -6,10 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { common, engagement } from "@tokuly/api";
 import {
+  answerReaction,
   type Engagement,
   engagementKeys,
   type ReactionChange,
-  reactionFields,
   type Subject,
   subjectKey,
   toEngagement,
@@ -168,7 +168,8 @@ const asRequest = (reaction: ViewerReaction) => ({ kind: reaction.kind, emoji: r
  * Changes the caller's reactions to a subject: adds one (under the subject's
  * rules a new one may replace the old), takes one back, or takes all back.
  * The controls show the result at once; the server's totals replace the
- * guess when they arrive, and a refusal puts things back with a toast.
+ * guess when they arrive, and a refusal puts things back with a toast. Counts
+ * pushed meanwhile stay on top of either (`answerReaction`).
  */
 export function useReactionChange(subject: Subject): (change: ReactionChange) => Promise<void> {
   const queryClient = useQueryClient();
@@ -181,23 +182,22 @@ export function useReactionChange(subject: Subject): (change: ReactionChange) =>
     // Realtime names the subject by UUID; a short ID is resolved through the cached engagement.
     if ("add" in change) noteOwnReaction(subject.type, before?.subjectId || subject.id, change.add);
     try {
-      const response =
+      await answerReaction(
+        queryClient,
+        subject,
+        before,
         "add" in change
-          ? await reactionClient().setReaction({ subject, reaction: asRequest(change.add) })
-          : await reactionClient().removeReaction({
+          ? reactionClient().setReaction({ subject, reaction: asRequest(change.add) })
+          : reactionClient().removeReaction({
               subject,
               reaction: "remove" in change ? asRequest(change.remove) : undefined,
-            });
-      patch(queryClient, subject, (current) => ({
-        ...current,
-        ...reactionFields(response.reactions),
-      }));
+            }),
+      );
       void queryClient.invalidateQueries({
         queryKey: ["engagement", "reactors", subject.type, subject.id],
       });
       void queryClient.invalidateQueries({ queryKey: engagementKeys.myReactions });
     } catch (error) {
-      queryClient.setQueryData(key, before);
       void queryClient.invalidateQueries({ queryKey: key, exact: true });
       toast.error(errorMessage(error, { namespace: "engagement" }));
     }
