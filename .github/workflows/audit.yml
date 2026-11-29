@@ -4,6 +4,8 @@
 #
 # - Rust: `cargo deny check` (backend/deny.toml: advisories, licenses, sources;
 #   duplicate versions only warn).
+# - Rust: the third-party notices (`tools/ci/third-party-notices.sh`, cargo-about), so a
+#   crate whose licence cannot be read or is not accepted fails before a release does.
 # - JavaScript: `pnpm audit --prod` (what ships, not the dev tooling).
 name: Dependency audit
 
@@ -14,6 +16,10 @@ on:
   pull_request:
     paths:
       - 'backend/deny.toml'
+      - 'backend/Cargo.lock'
+      - 'backend/about.toml'
+      - 'backend/about.hbs'
+      - 'tools/ci/third-party-notices.sh'
       - '.github/workflows/audit.yml'
 
 concurrency:
@@ -37,6 +43,20 @@ jobs:
           manifest-path: backend/Cargo.toml
           command: check
           arguments: --all-features
+
+  third-party-notices:
+    name: "Rust: third-party notices"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/ci/third-party-notices.sh THIRD-PARTY-NOTICES.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: third-party-notices
+          path: THIRD-PARTY-NOTICES.html
 
   pnpm-audit:
     name: "JavaScript: pnpm audit"
