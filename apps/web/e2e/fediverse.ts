@@ -1,17 +1,21 @@
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
 /**
  * A server of the fediverse on this machine, as the federation tests need
  * one: WebFinger, an actor with its own key, an inbox that keeps what
- * arrives, and signed posts to the app's inboxes (draft-cavage HTTP
- * Signatures, RSA-SHA256, as Mastodon and Misskey sign).
+ * arrives, pictures (an avatar, a photo), and signed posts to the app's
+ * inboxes (draft-cavage HTTP Signatures, RSA-SHA256, as Mastodon and
+ * Misskey sign).
  *
  * The API reaches it on loopback, so it only works against an API on this
  * machine started with `TOKULY_FEDERATION_ENABLED=true` and
  * `TOKULY_FEDERATION_ALLOW_LOOPBACK=true`; `TOKULY_E2E_API_URL` is where it
- * posts (the API itself: the web dev server does not forward `/ap`).
+ * posts (the API itself: the web dev server does not forward `/ap`). Its
+ * pictures are handed out through the API's image proxy, which never
+ * fetches from loopback, so they do not show.
  */
 export interface Fediverse {
   host: string;
@@ -25,6 +29,10 @@ export interface Fediverse {
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const PUBLIC_PEM = publicKey.export({ type: "spki", format: "pem" }).toString();
+const PICTURES: Record<string, Buffer> = {
+  "/avatar.jpg": readFileSync(new URL("./fixtures/remote-avatar.jpg", import.meta.url)),
+  "/photo.jpg": readFileSync(new URL("./fixtures/remote-photo.jpg", import.meta.url)),
+};
 
 export async function startFediverse(apiUrl: string, appHost: string): Promise<Fediverse> {
   const received: Record<string, unknown>[] = [];
@@ -51,6 +59,11 @@ export async function startFediverse(apiUrl: string, appHost: string): Promise<F
           "application/jrd+json",
         );
       }
+      const picture = PICTURES[url.pathname];
+      if (picture) {
+        outgoing.setHeader("content-type", "image/jpeg");
+        return outgoing.end(picture);
+      }
       const name = url.pathname.match(/^\/users\/([^/]+)(\/inbox)?$/);
       if (name && incoming.method === "POST") {
         received.push(JSON.parse(raw || "{}") as Record<string, unknown>);
@@ -67,6 +80,7 @@ export async function startFediverse(apiUrl: string, appHost: string): Promise<F
           summary: "<p>ほかのサーバーから<script>alert(1)</script>こんにちは</p>",
           inbox: `${actor(name[1])}/inbox`,
           url: `${base}/@${name[1]}`,
+          icon: { type: "Image", mediaType: "image/jpeg", url: `${base}/avatar.jpg` },
           publicKey: {
             id: `${actor(name[1])}#main-key`,
             owner: actor(name[1]),
@@ -137,6 +151,18 @@ export function publicNote(fediverse: Fediverse, name: string, content: string) 
     url: `http://${fediverse.host}/@${name}/${id}`,
     to: ["https://www.w3.org/ns/activitystreams#Public"],
     cc: [`${fediverse.actor(name)}/followers`],
+  };
+}
+
+/** The stand-in's photo as a post's attachment, described by `alt`. */
+export function photo(fediverse: Fediverse, alt: string) {
+  return {
+    type: "Document",
+    mediaType: "image/jpeg",
+    url: `http://${fediverse.host}/photo.jpg`,
+    name: alt,
+    width: 960,
+    height: 640,
   };
 }
 

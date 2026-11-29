@@ -18,8 +18,9 @@ use axum::http::StatusCode;
 use serde_json::Value;
 use sqlx::PgConnection;
 use tokuly_core::prelude::*;
+use tokuly_media::link_preview::image_proxy::{self, Kind};
 use tokuly_proto::{
-    common::PageInfo,
+    common::{Image, PageInfo},
     federation::{RemoteAccount, RemoteFollowState},
 };
 
@@ -35,8 +36,13 @@ const LOOKUPS_PER_MINUTE: u32 = 30;
 const FOLLOW_CHANGES_PER_HOUR: u32 = 60;
 
 /// An account elsewhere as the owner of `user_id` sees it.
-fn account_view(actor: &RemoteActor, state: Option<&str>, blocked: bool) -> RemoteAccount {
+fn account_view(core: &Core, actor: &RemoteActor, state: Option<&str>, blocked: bool) -> RemoteAccount {
     RemoteAccount {
+        id: actor.id.to_string(),
+        // Through the image proxy: the other server never learns who looks.
+        avatar: (!actor.avatar_url.is_empty())
+            .then(|| Image { url: image_proxy::proxy_url(core, Kind::Icon, &actor.avatar_url), ..Default::default() })
+            .into(),
         actor_url: actor.uri.clone(),
         address: actor.address(),
         display_name: actor.display_name.clone(),
@@ -96,7 +102,7 @@ impl Federation {
         .bind(&actor.host)
         .fetch_one(&self.core.db)
         .await?;
-        Ok(RemoteAccount { server_hidden: hidden, ..account_view(actor, state.as_deref(), blocked) })
+        Ok(RemoteAccount { server_hidden: hidden, ..account_view(&self.core, actor, state.as_deref(), blocked) })
     }
 
     /// `LookUpRemoteAccount`: the account at an address or actor URL.
@@ -322,7 +328,7 @@ impl Federation {
         .await?;
         let info = page.finish(&mut rows, |row| row.id);
         // A blocked account is followed by nobody who blocked it.
-        Ok((rows.iter().map(|row| account_view(&row.actor, Some(&row.state), false)).collect(), info))
+        Ok((rows.iter().map(|row| account_view(&self.core, &row.actor, Some(&row.state), false)).collect(), info))
     }
 
     /// `Accept` or `Reject` (`accepted`) of a Follow sent from here.

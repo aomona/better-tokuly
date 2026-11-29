@@ -93,6 +93,7 @@ fn remote_author(author: &RemoteAuthor) -> tokuly_notes::remote::RemoteAuthor {
         address: author.address.clone(),
         display_name: author.display_name.clone(),
         profile_url: author.profile_url.clone(),
+        avatar_url: author.avatar_url.clone(),
     }
 }
 
@@ -120,6 +121,16 @@ fn remote_post(post: &RemotePost) -> tokuly_notes::remote::RemotePost {
         content_warning: post.content_warning.clone(),
         language: post.language.clone(),
         has_media: post.has_media,
+        images: post
+            .images
+            .iter()
+            .map(|image| tokuly_notes::remote::RemoteImage {
+                url: image.url.clone(),
+                alt: image.alt.clone(),
+                width: image.width,
+                height: image.height,
+            })
+            .collect(),
         published_at: post.published_at,
         edited_at: post.edited_at,
     }

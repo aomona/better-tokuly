@@ -487,13 +487,15 @@ the rest of the fediverse ([`federation.md`](federation.md)).
 - People elsewhere follow it (accepted at once); the owner sees them and can
   remove or block them.
 - It follows accounts elsewhere, found by address: their public posts reach
-  its following timeline as text, marked as remote and read-only, reportable.
-  Blocks hold both ways.
+  its following timeline as text with their pictures and avatars (through
+  this server's image proxy), marked as remote and read-only, reportable.
+  Accounts elsewhere can be reported too; a moderator's removal suspends
+  them here. Blocks hold both ways. NodeInfo says what software this is.
 - Likes, boosts, public replies and mentions from elsewhere count on our
   notes and are notified. Staff silence, limit or suspend whole servers;
   anyone can hide a server for themselves.
-- Later: replies and boosts in the timelines, media, profile fields,
-  Misskey's extensions.
+- Later: replies and boosts in the timelines, videos and audio, profile
+  fields, Misskey's extensions.
 
 ## Planned extensions of existing domains
 

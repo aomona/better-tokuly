@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type Api, federation } from "@tokuly/api";
+import { type Api, common, engagement, federation } from "@tokuly/api";
 import { federationKeys, followStateText, hostOfAddress } from "@tokuly/core/federation";
 import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
+import { ActionSheet } from "#/components/action-sheet";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { currentAccount, isActive } from "#/features/session/account";
@@ -12,16 +13,33 @@ import { errorMessage } from "#/lib/errors";
 
 const service = (from: Api) => from.service(federation.FederationService);
 
+const { ReportCategory } = engagement;
+/** The categories offered for an account elsewhere; their names are `federation:report.categories.<key>`. */
+const REPORT_CATEGORIES = [
+  ["SPAM", ReportCategory.SPAM],
+  ["HARASSMENT", ReportCategory.HARASSMENT],
+  ["HATE", ReportCategory.HATE],
+  ["SEXUAL", ReportCategory.SEXUAL],
+  ["VIOLENCE", ReportCategory.VIOLENCE],
+  ["ILLEGAL", ReportCategory.ILLEGAL],
+  ["OTHER", ReportCategory.OTHER],
+] as const;
+
 /** The profile of an account elsewhere (`/fediverse/<address>`). */
 export const openRemoteProfile = (address: string) =>
   router.push(`/fediverse/${encodeURIComponent(address)}`);
 
-/** What an account elsewhere looks like next to ours: a letter, no picture is fetched. */
+/**
+ * What an account elsewhere looks like next to ours: its avatar as this
+ * server serves it (the image proxy, never loaded from the other server),
+ * or its initial when it has none.
+ */
 const asUser = (account: federation.RemoteAccount) => ({
   id: account.actorUrl,
   handle: account.address.replace(/^@/, ""),
   displayName: account.displayName || account.address,
   deleted: false,
+  avatar: account.avatar,
 });
 
 /**
@@ -110,6 +128,22 @@ export function RemoteAccountView({
       },
       t("servers.shown", { host }),
     );
+  const [reporting, setReporting] = useState(false);
+  /** Reports the account to the moderation team, as the account that pressed. */
+  const report = async (category: engagement.ReportCategory) => {
+    const signedIn = currentAccount();
+    if (!signedIn) return;
+    try {
+      await signedIn.api.service(engagement.ReportService).createReport({
+        subject: { type: common.SubjectType.REMOTE_ACCOUNT, id: account.id },
+        category,
+        text: "",
+      });
+      if (isActive(signedIn)) Alert.alert(t("report.sent"));
+    } catch (error) {
+      if (isActive(signedIn)) Alert.alert(errorMessage(error, { namespace: "federation" }));
+    }
+  };
   const block = () =>
     Alert.alert(t("account.blockTitle", { address: account.address }), t("account.blockBody"), [
       { text: t("common:actions.cancel"), style: "cancel" },
@@ -193,6 +227,26 @@ export function RemoteAccountView({
           </Button>
         )}
       </View>
+      {account.id ? (
+        <Pressable
+          testID="remote-report"
+          accessibilityRole="button"
+          onPress={() => setReporting(true)}
+          className="self-start"
+        >
+          <Text className="text-sm font-bold text-ink-faint">⚑ {t("account.report")}</Text>
+        </Pressable>
+      ) : null}
+      <ActionSheet
+        visible={reporting}
+        title={t("report.title")}
+        onClose={() => setReporting(false)}
+        actions={REPORT_CATEGORIES.map(([key, category]) => ({
+          key,
+          label: t(`report.categories.${key}`),
+          onPress: () => void report(category),
+        }))}
+      />
       {account.profileUrl ? (
         <Pressable
           accessibilityRole="link"

@@ -76,6 +76,7 @@ export default {
     follow: "フォローする",
     pending: "承認待ち",
     following: "フォロー中",
+    report: "通報する",
     unfollow: "フォローをやめる",
     block: "ブロック",
     unblock: "ブロックを解除",
@@ -95,7 +96,7 @@ export default {
   remote: {
     badge: "ほかのサーバー",
     open: "元の投稿を開く",
-    media: "画像や動画は元の投稿で見てね",
+    media: "動画や音声は元の投稿で見てね",
     report: "通報する",
     reportLabel: "{{address}} の投稿",
     sensitive: "センシティブな内容",

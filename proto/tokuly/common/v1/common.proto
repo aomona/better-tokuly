@@ -175,6 +175,9 @@ enum SubjectType {
   SUBJECT_TYPE_MOMENT = 27;
   // A reaction to a moment: a RealMoji selfie or a stamp.
   SUBJECT_TYPE_MOMENT_REACTION = 28;
+  // An account on another server (tokuly.federation.v1.RemoteAccount.id):
+  // reportable; a moderator's removal suspends it here.
+  SUBJECT_TYPE_REMOTE_ACCOUNT = 29;
 }
 
 // Polymorphic reference to a subject.

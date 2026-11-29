@@ -257,8 +257,8 @@ message Note {
   // following timeline because the caller follows its author there. Such a
   // note is read-only: it cannot be liked, renoted, quoted or answered here, only
   // read, opened on its server and reported. `author` then has an empty
-  // `id` and the account's address (`name@host`) as `handle`; `visibility`
-  // is PUBLIC and the counters are zero.
+  // `id`, the account's address (`name@host`) as `handle` and its avatar
+  // served by this server; `visibility` is PUBLIC and the counters are zero.
   RemoteOrigin remote = 28;
 }
 
@@ -270,9 +270,20 @@ message RemoteOrigin {
   string address = 2;
   // The post on its own server.
   string url = 3;
-  // The post has pictures or videos, which are not shown here: clients
-  // link to `url` instead.
+  // The post has videos or audio (or pictures beyond `images`), which are
+  // not shown here: clients link to `url` instead.
   bool has_media = 4;
+  // Its pictures (at most 4), served by this server: fetched from the other
+  // server through the egress guard, re-encoded, cached for a day. Shown
+  // behind the content warning like the text.
+  repeated RemoteImage images = 5;
+}
+
+// A picture of a post from another server.
+message RemoteImage {
+  tokuly.common.v1.Image image = 1;
+  // Its description, as plain text (at most 1500 characters).
+  string alt = 2;
 }
 
 // The alt text and sensitive mark of one attachment of a note.

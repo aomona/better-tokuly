@@ -314,8 +314,9 @@ impl Federation {
 
     /// Drops settled deliveries after a week, accounts that were turned off
     /// once nothing is left to tell their followers' servers, and what was
-    /// kept of other servers' accounts that follow nobody here.
-    pub(crate) async fn purge(&self) -> AppResult<()> {
+    /// kept of other servers' accounts that follow nobody here (unless a
+    /// moderator suspended them). The hourly janitor (`workers`).
+    pub async fn purge(&self) -> AppResult<()> {
         sqlx::query(
             "DELETE FROM federation_deliveries WHERE next_attempt_at IS NULL AND status NOT IN ('pending', 'retrying')
              AND created_at < now() - interval '7 days'",
@@ -332,8 +333,11 @@ impl Federation {
         // Accounts elsewhere that follow nobody here, nobody here follows, did
         // nothing to our notes that is kept (their likes would go uncounted
         // and could not be undone), and have not been heard of for a week.
+        // A suspended account is kept: its row is the suspension, and nothing
+        // refreshes it (its deliveries are dropped, lookups refused).
         sqlx::query(
             "DELETE FROM federation_remote_actors a WHERE a.fetched_at < now() - interval '7 days'
+             AND a.suspended_at IS NULL
              AND NOT EXISTS (SELECT 1 FROM federation_followers f WHERE f.actor_uri = a.uri)
              AND NOT EXISTS (SELECT 1 FROM federation_following f WHERE f.actor_uri = a.uri)
              AND NOT EXISTS (SELECT 1 FROM federation_interactions x WHERE x.actor_uri = a.uri)",

@@ -53,6 +53,7 @@ const TYPE_KEYS: Partial<Record<common.SubjectType, string>> = {
   [common.SubjectType.STAMP]: "stamp",
   [common.SubjectType.PLACE]: "place",
   [common.SubjectType.NEWS_ARTICLE]: "news",
+  [common.SubjectType.REMOTE_ACCOUNT]: "user",
 };
 
 export function subjectTypeKey(type: common.SubjectType | undefined): string {

@@ -67,6 +67,18 @@ pub struct RemoteAuthor {
     pub address: String,
     pub display_name: String,
     pub profile_url: String,
+    /// Its avatar's address on its server; empty for none.
+    pub avatar_url: String,
+}
+
+/// A picture of a post from another server: its address there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteImage {
+    pub url: String,
+    /// Its description, plain.
+    pub alt: String,
+    pub width: u32,
+    pub height: u32,
 }
 
 /// A public post from another server, its text sanitised ([`crate::html`]).
@@ -82,8 +94,10 @@ pub struct RemotePost {
     /// The content warning's line when it is folded behind one (may be empty).
     pub content_warning: Option<String>,
     pub language: String,
-    /// It has pictures or videos (not fetched: clients link to `url`).
+    /// It has videos or audio, or more pictures than are taken (linked, not shown).
     pub has_media: bool,
+    /// Its pictures, at most [`crate::inbox::MAX_IMAGES`].
+    pub images: Vec<RemoteImage>,
     pub published_at: Time,
     pub edited_at: Option<Time>,
 }

@@ -3,6 +3,7 @@ import { type notes, toMillis } from "@tokuly/api";
 import { hostOf } from "@tokuly/core/federation";
 import { ExternalLink, EyeOff, Flag, Globe, ImageIcon } from "lucide-react";
 import { useState } from "react";
+import { Avatar } from "#/components/ui/avatar";
 import { ReportDialog } from "#/features/engagement";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
@@ -13,8 +14,9 @@ import { noteAge, noteDateTime, useClock } from "./time";
 /**
  * A post from another server in the following timeline: who wrote it there and
  * when, its text, and the ways out — to its own server, to its author's
- * profile here, a report. Read-only: no likes, renotes or replies, and no
- * pictures (they stay on its server: a link says there are some).
+ * profile here, a report. Read-only: no likes, renotes or replies. Its
+ * pictures come through this server; videos and audio stay on its server
+ * (a link says there are some).
  */
 export function RemoteNoteCard({ note, className }: { note: notes.Note; className?: string }) {
   const { t, i18n } = useTranslation("federation");
@@ -36,12 +38,7 @@ export function RemoteNoteCard({ note, className }: { note: notes.Note; classNam
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
         <Link to="/fediverse/$address" params={{ address: origin.address }} aria-label={name}>
-          <span
-            aria-hidden
-            className="grid size-10 place-items-center rounded-full bg-sky font-black text-[#17122b]"
-          >
-            {name.replace(/^@/, "").slice(0, 1).toUpperCase()}
-          </span>
+          <Avatar user={note.author} size="md" />
         </Link>
         <div className="min-w-0">
           <header className="flex items-baseline gap-1.5">
@@ -89,6 +86,7 @@ export function RemoteNoteCard({ note, className }: { note: notes.Note; classNam
           ) : (
             <>
               <NoteRichText note={note} className="mt-1 text-[15px] leading-relaxed" />
+              {origin.images.length > 0 && <RemoteImages images={origin.images} />}
               {origin.hasMedia && (
                 <a
                   href={origin.url}
@@ -107,17 +105,17 @@ export function RemoteNoteCard({ note, className }: { note: notes.Note; classNam
               href={origin.url}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-ink-soft hover:bg-surface-2 hover:text-ink"
+              className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full px-2 text-sm font-bold whitespace-nowrap text-ink-soft hover:bg-surface-2 hover:text-ink"
             >
-              <ExternalLink className="size-4" aria-hidden />
+              <ExternalLink className="size-4 shrink-0" aria-hidden />
               {t("remote.open")}
-              <span className="font-normal text-ink-faint">{hostOf(origin.url)}</span>
+              <span className="truncate font-normal text-ink-faint">{hostOf(origin.url)}</span>
             </a>
             <span className="flex-1" />
             <button
               type="button"
               onClick={() => setReporting(true)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-ink-faint hover:bg-surface-2 hover:text-danger"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-bold whitespace-nowrap text-ink-faint hover:bg-surface-2 hover:text-danger"
             >
               <Flag className="size-4" aria-hidden />
               {t("remote.report")}
@@ -132,5 +130,81 @@ export function RemoteNoteCard({ note, className }: { note: notes.Note; classNam
         label={t("remote.reportLabel", { address: origin.address })}
       />
     </article>
+  );
+}
+
+/**
+ * A post's pictures, as this server serves them (fetched from the other
+ * server and re-encoded by the image proxy, never loaded from there), with
+ * their descriptions. A tap opens one full size in a new tab.
+ */
+function RemoteImages({ images }: { images: notes.RemoteImage[] }) {
+  return (
+    <div
+      data-testid="remote-images"
+      className={cn(
+        "mt-2 grid gap-1.5 overflow-hidden rounded-2xl",
+        images.length > 1 && "grid-cols-2",
+      )}
+    >
+      {images.map((picture, index) =>
+        picture.image?.url ? (
+          <RemotePicture
+            key={`${picture.image.url}-${index}`}
+            picture={picture}
+            index={index}
+            count={images.length}
+          />
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+/**
+ * One picture, named by its description or, without one, like the pictures
+ * of our own notes; one that does not load (its server is down) leaves its
+ * description.
+ */
+function RemotePicture({
+  picture,
+  index,
+  count,
+}: {
+  picture: notes.RemoteImage;
+  index: number;
+  count: number;
+}) {
+  const { t } = useTranslation("federation");
+  const [failed, setFailed] = useState(false);
+  const image = picture.image;
+  if (!image) return null;
+  const square = count > 1;
+  const label = picture.alt || t("notes:media.open", { index: index + 1, count });
+  if (failed)
+    return (
+      <div
+        className={cn(
+          "flex items-center justify-center gap-2 bg-surface-2 p-3 text-sm text-ink-faint",
+          square ? "aspect-square" : "h-24",
+        )}
+      >
+        <ImageIcon className="size-4 shrink-0" aria-hidden />
+        <span className="line-clamp-3">{picture.alt}</span>
+      </div>
+    );
+  return (
+    <a href={image.url} target="_blank" rel="noopener noreferrer" aria-label={label}>
+      <img
+        src={image.url}
+        alt={label}
+        title={picture.alt || undefined}
+        loading="lazy"
+        width={image.width || undefined}
+        height={image.height || undefined}
+        onError={() => setFailed(true)}
+        className={cn("w-full bg-surface-2 object-cover", square ? "aspect-square" : "max-h-96")}
+      />
+    </a>
   );
 }

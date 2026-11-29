@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use serde_json::{Value, json};
 use tokuly_core::{events::Event, prelude::*};
-use tokuly_notes::remote::{self, RemoteAuthor, RemoteInline, RemotePost};
+use tokuly_notes::remote::{self, RemoteAuthor, RemoteImage, RemoteInline, RemotePost};
 use tokuly_proto::common::SubjectType;
 use tokuly_testkit::TestUser;
 
@@ -20,6 +20,7 @@ fn author(name: &str) -> RemoteAuthor {
         address: format!("@{name}@m.example"),
         display_name: format!("{name} (remote)"),
         profile_url: format!("https://m.example/@{name}"),
+        avatar_url: format!("https://files.m.example/avatars/{name}.png"),
     }
 }
 
@@ -37,6 +38,7 @@ fn post(name: &str, text: &str) -> RemotePost {
         content_warning: None,
         language: "ja".into(),
         has_media: false,
+        images: Vec::new(),
         published_at: chrono::Utc::now(),
         edited_at: None,
     }
@@ -303,4 +305,31 @@ async fn counts_from_other_servers_add_to_a_notes_own() {
         .unwrap();
     assert!(remote::mutes_words(&ctx.app.core, me.id, "これはネタバレです").await.unwrap());
     assert!(!remote::mutes_words(&ctx.app.core, me.id, "ふつう").await.unwrap());
+}
+
+#[tokio::test]
+async fn pictures_and_avatars_reach_clients_only_through_the_proxy() {
+    let ctx = start().await;
+    let me = ctx.member("me").await;
+    let name = unique("bob");
+    reads(&ctx, &me, &name).await;
+    let mut with_pictures = post(&name, "写真");
+    with_pictures.images = vec![RemoteImage {
+        url: "https://files.m.example/media/1.jpg".into(),
+        alt: "海の写真".into(),
+        width: 1200,
+        height: 800,
+    }];
+    store(&ctx, &with_pictures, false).await;
+    let page = timeline(&ctx, &me, 10, "").await;
+    let note = &page["entries"][0]["note"];
+    let avatar = note["author"]["avatar"]["url"].as_str().unwrap();
+    let image = &note["remote"]["images"][0];
+    let picture = image["image"]["url"].as_str().unwrap();
+    for url in [avatar, picture] {
+        assert!(url.contains("/media/link-image/"), "{url}");
+        assert!(!url.contains("files.m.example"), "the other server's address is not handed out: {url}");
+    }
+    assert_eq!(image["alt"], "海の写真");
+    assert_eq!((&image["image"]["width"], &image["image"]["height"]), (&json!(1200), &json!(800)));
 }

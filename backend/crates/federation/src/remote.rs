@@ -72,6 +72,8 @@ impl std::fmt::Display for FetchError {
 /// An account on another server, as its actor document said.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct RemoteActor {
+    /// What reports name it by (`federation_remote_actors.id`).
+    pub id: Uuid,
     pub uri: String,
     pub host: String,
     pub inbox: String,
@@ -85,11 +87,14 @@ pub struct RemoteActor {
     pub summary: String,
     /// `Service` or `Application`: automated.
     pub bot: bool,
+    /// Its avatar's address (any host, checked as every URL from outside);
+    /// empty for none. Clients get it only through the image proxy.
+    pub avatar_url: String,
     pub fetched_at: Time,
 }
 
-pub(crate) const ACTOR_COLUMNS: &str = "uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name, \
-     profile_url, summary, bot, fetched_at";
+pub(crate) const ACTOR_COLUMNS: &str = "id, uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name, \
+     profile_url, summary, bot, avatar_url, fetched_at";
 
 /// [`ACTOR_COLUMNS`] of the table aliased `alias`.
 pub(crate) fn prefixed_actor_columns(alias: &str) -> String {
@@ -114,6 +119,7 @@ impl RemoteActor {
             address: self.address(),
             display_name: self.display_name.clone(),
             profile_url: self.profile_url.clone(),
+            avatar_url: self.avatar_url.clone(),
         }
     }
 }
@@ -208,16 +214,23 @@ fn capped(grapheme: &str) -> &str {
     }
 }
 
-/// A display name safe to show next to ours: control and invisible
-/// characters dropped, combining marks at most [`MAX_MARKS`] in a row and
-/// every shown character made of a few characters at most (any script),
-/// every run of whitespace one space, at most [`MAX_DISPLAY_NAME_CHARS`].
-/// A name with nothing to see (only joiners and marks) is empty.
+/// A display name safe to show next to ours (see [`clean_text`]), at most
+/// [`MAX_DISPLAY_NAME_CHARS`].
 pub fn clean_display_name(value: &Value) -> String {
+    clean_text(value.as_str().unwrap_or_default(), MAX_DISPLAY_NAME_CHARS)
+}
+
+/// Another server's plain text as one line safe to show next to ours:
+/// control and invisible characters (direction overrides included) dropped,
+/// combining marks at most [`MAX_MARKS`] in a row and every shown character
+/// made of a few characters at most (any script), every run of whitespace
+/// one space, at most `max` characters. Text with nothing to see (only
+/// joiners and marks) is empty.
+pub fn clean_text(text: &str, max: usize) -> String {
     let mut out = String::new();
     let mut marks = 0;
     let mut space = false;
-    for c in value.as_str().unwrap_or_default().chars() {
+    for c in text.chars() {
         if c.is_whitespace() || matches!(c, '\u{2028}' | '\u{2029}') {
             space = !out.is_empty();
             continue;
@@ -239,8 +252,7 @@ pub fn clean_display_name(value: &Value) -> String {
         }
         out.push(c);
     }
-    let out: String =
-        out.graphemes(true).map(capped).collect::<String>().chars().take(MAX_DISPLAY_NAME_CHARS).collect();
+    let out: String = out.graphemes(true).map(capped).collect::<String>().chars().take(max).collect();
     let visible = out.chars().any(|c| !c.is_whitespace() && c != '\u{200D}' && !is_combining(c));
     if visible { out } else { String::new() }
 }
@@ -377,8 +389,8 @@ impl Federation {
             actor
         };
         let remote = self.actor_from_document(&actor, &host, Some(key_id))?;
-        self.store_actor(&remote).await.map_err(|e| FetchError::Failed(e.to_string()))?;
-        Ok(remote)
+        let id = self.store_actor(&remote).await.map_err(|e| FetchError::Failed(e.to_string()))?;
+        Ok(RemoteActor { id, ..remote })
     }
 
     /// The account whose actor is `uri`: from the cache while it is fresh,
@@ -386,6 +398,10 @@ impl Federation {
     pub async fn actor_at(&self, uri: &str, requester: Option<&str>) -> Result<RemoteActor, FetchError> {
         let url = self.check_remote_url(uri)?;
         self.not_suspended(&url).await?;
+        // An account a moderator suspended is neither looked up nor followed.
+        if self.actor_suspended(url.as_str()).await.map_err(|e| FetchError::Failed(e.to_string()))? {
+            return Err(FetchError::Refused("the account is suspended".into()));
+        }
         let cached: Option<RemoteActor> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT {ACTOR_COLUMNS} FROM federation_remote_actors WHERE uri = $1 AND fetched_at > $2"
         )))
@@ -403,8 +419,8 @@ impl Federation {
             return Err(FetchError::Invalid("the actor is not the one its URL names"));
         }
         let remote = self.actor_from_document(&document, &host, None)?;
-        self.store_actor(&remote).await.map_err(|e| FetchError::Failed(e.to_string()))?;
-        Ok(remote)
+        let id = self.store_actor(&remote).await.map_err(|e| FetchError::Failed(e.to_string()))?;
+        Ok(RemoteActor { id, ..remote })
     }
 
     /// The actor of the account `@name@host`, found through WebFinger on its
@@ -486,7 +502,15 @@ impl Federation {
             .map(|url| url.to_string())
             .unwrap_or_default();
         let name = Value::from(as2::text(actor, "name").map_or("", |(name, _)| name));
+        // `icon` is an Image (its URLs as AS2 writes them), or its URL; the first one.
+        let avatar_url = as2::values(&actor["icon"])
+            .first()
+            .and_then(|icon| icon.as_str().or_else(|| as2::urls(icon).first().copied()))
+            .and_then(|url| self.check_remote_url(url).ok())
+            .map(|url| url.to_string())
+            .unwrap_or_default();
         Ok(RemoteActor {
+            id: Uuid::nil(),
             uri,
             host: host.to_owned(),
             inbox,
@@ -499,18 +523,22 @@ impl Federation {
             profile_url,
             summary: html::plain(as2::text(actor, "summary").map_or("", |(summary, _)| summary), MAX_SUMMARY_CHARS),
             bot: as2::type_among(actor, &["Service", "Application"]).is_some(),
+            avatar_url,
             fetched_at: chrono::Utc::now(),
         })
     }
 
-    async fn store_actor(&self, actor: &RemoteActor) -> AppResult<()> {
+    /// Keeps what an actor document said; its ID.
+    async fn store_actor(&self, actor: &RemoteActor) -> AppResult<Uuid> {
         self.seen(&actor.host).await?;
-        sqlx::query(
+        Ok(sqlx::query_scalar(
             "INSERT INTO federation_remote_actors (uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name,
-                                                   profile_url, summary, bot, fetched_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                                                   profile_url, summary, bot, fetched_at, avatar_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              ON CONFLICT (uri) DO UPDATE SET host = $2, inbox = $3, shared_inbox = $4, key_id = $5, public_key_pem = $6,
-                 username = $7, display_name = $8, profile_url = $9, summary = $10, bot = $11, fetched_at = $12",
+                 username = $7, display_name = $8, profile_url = $9, summary = $10, bot = $11, fetched_at = $12,
+                 avatar_url = $13
+             RETURNING id",
         )
         .bind(&actor.uri)
         .bind(&actor.host)
@@ -524,9 +552,9 @@ impl Federation {
         .bind(&actor.summary)
         .bind(actor.bot)
         .bind(actor.fetched_at)
-        .execute(&self.core.db)
-        .await?;
-        Ok(())
+        .bind(&actor.avatar_url)
+        .fetch_one(&self.core.db)
+        .await?)
     }
 }
 

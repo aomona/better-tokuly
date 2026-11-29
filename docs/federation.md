@@ -85,9 +85,21 @@ them, and only:
   counted. Links say where they go: a label that reads like another site's
   address (or borrows one before an `@`) becomes the real one, and a link
   off the author's server, or to an internationalised name, is followed by
-  its host as it is spelt (`xn--…`). Pictures and videos are not fetched: the post says
-  it has some and links to its original, which must be on the author's
-  server (its object ID otherwise).
+  its host as it is spelt (`xn--…`). Its original, linked from it, must be
+  on the author's server (its object ID otherwise);
+- with up to four of its pictures (attachments whose media type is an
+  image, any `https` host the egress guard admits), their descriptions
+  cleaned like display names (1500 characters) and their sizes as given.
+  Videos, audio and more pictures stay on the original: the post says it
+  has some.
+
+Pictures, and avatars of accounts elsewhere, never reach clients from the
+other server: clients get a URL of this server's image proxy (the media
+domain's `link_preview::image_proxy`, signed per URL), which fetches through
+the egress guard, takes only what the `image` crate recognises as a picture
+by its bytes, within its size and pixel caps, re-encodes it (metadata such
+as EXIF goes) and caches it a day. The original addresses stay in the rows
+of the post or actor and go with them.
 
 They are the notes domain's to keep (`tokuly_notes::remote`, handed over
 through a bridge in the same transaction), shown in the followers'
@@ -95,13 +107,24 @@ following timelines (not among friends' notes) marked as remote and
 read-only, under the readers' muted words, never to a reader who is a minor
 today, and kept `TOKULY_NOTES_REMOTE_RETENTION_DAYS` (90) after they arrived.
 Anyone signed in can report one (`SUBJECT_TYPE_NOTE`, no owner); a
-moderator's takedown hides it for good. The author's `Update` replaces it,
+moderator's takedown hides it for good. The account itself can be reported
+too (below). The author's `Update` replaces it,
 its `Delete` removes it, the account's `Delete` removes all of them.
 
 Of an account elsewhere, a lookup (WebFinger on the address's host, through
 `webfinger-rs`, then its actor) keeps what its actor says (below), its
-profile text as plain text (500 characters) and whether it is automated;
-no avatar is fetched.
+profile text as plain text (500 characters), its avatar (`icon`, served
+through the proxy as above) and whether it is automated.
+
+## Reporting an account elsewhere
+
+Anyone signed in can report an account elsewhere this server knows
+(`SUBJECT_TYPE_REMOTE_ACCOUNT`, by an ID of its own here, owned by nobody)
+through the same path as every report (engagement, then the admin domain's
+cases). A moderator's removal (`admin.content.removed`) suspends it here:
+follows both ways and its posts go at once, what it sends is acknowledged
+and dropped before anything is fetched for it, and it can no longer be
+looked up, followed or reported. Nothing is sent to its server.
 
 ## Likes, boosts, replies and mentions
 
@@ -198,6 +221,15 @@ and key are kept; actors that follow nobody here, nobody here follows and that
 have no like, boost, reply or mention kept here go after a week.
 `TOKULY_FEDERATION_ALLOW_LOOPBACK` (development and tests only, refused in
 production) admits loopback addresses; private ranges stay refused.
+
+## NodeInfo
+
+`/.well-known/nodeinfo` and `/nodeinfo/2.1` (built with `actpub-nodeinfo`,
+which follows the published schemas) say only what federation shows
+anyway: the software and its version, ActivityPub, closed registrations,
+how many accounts federate now and how many notes they published. No
+activity figures, nothing of accounts that do not federate; 404 while the
+server does not federate.
 
 ## Abuse limits
 

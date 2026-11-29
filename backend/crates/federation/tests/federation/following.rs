@@ -215,7 +215,7 @@ async fn only_public_posts_of_followed_accounts_by_their_author_are_taken() {
     send("bob", remote.activity("bob", "Update", &remote.note("bob", "<p>知らない</p>"))).await;
     assert!(ctx.timeline(&yui).await.is_empty());
 
-    // Unlisted (cc public) is public; a content warning and pictures come along as marks.
+    // Unlisted (cc public) is public; a content warning comes along, a picture is shown.
     let mut unlisted = remote.note("bob", "<p>見てね</p>");
     unlisted["to"] = json!([format!("{}/followers", remote.actor("bob"))]);
     unlisted["cc"] = json!(["https://www.w3.org/ns/activitystreams#Public"]);
@@ -227,7 +227,8 @@ async fn only_public_posts_of_followed_accounts_by_their_author_are_taken() {
     assert_eq!(home.len(), 1);
     assert_eq!(home[0]["contentWarning"], true);
     assert_eq!(home[0]["contentWarningText"], "ネタバレ");
-    assert_eq!(home[0]["remote"]["hasMedia"], true);
+    assert_eq!(home[0]["remote"]["images"].as_array().unwrap().len(), 1);
+    assert!(home[0]["remote"]["hasMedia"].is_null(), "nothing left only its server shows");
     assert!(home[0]["attachments"].is_null());
 
     // Unfollowed: its posts leave the timeline and new ones are not taken.

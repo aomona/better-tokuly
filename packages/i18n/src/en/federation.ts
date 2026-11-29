@@ -77,6 +77,7 @@ export default {
     follow: "Follow",
     pending: "Pending",
     following: "Following",
+    report: "Report",
     unfollow: "Unfollow",
     block: "Block",
     unblock: "Unblock",
@@ -96,7 +97,7 @@ export default {
   remote: {
     badge: "Other server",
     open: "Open the original",
-    media: "Pictures and videos are on the original post",
+    media: "Videos and audio are on the original post",
     report: "Report",
     reportLabel: "a post by {{address}}",
     sensitive: "Sensitive content",

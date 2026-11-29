@@ -35,13 +35,13 @@ use serde_json::Value;
 use tokuly_core::prelude::*;
 
 use crate::{
-    Federation, RemotePost,
+    Federation, RemoteImage, RemotePost,
     as2::{self, id_of, ids_of, is_public, time_of},
     delivery::{self, Outgoing},
     documents, html,
     instances::Policy,
     interactions::{Incoming, Kind, MAX_MENTIONS, MENTIONS_READ},
-    remote::{FetchError, RemoteActor, authority},
+    remote::{self, FetchError, RemoteActor, authority},
     signatures::{SignedRequest, Verified},
 };
 
@@ -74,6 +74,40 @@ pub(crate) struct Delivered<'a> {
 const ACTIVITIES: &[&str] =
     &["Follow", "Undo", "Like", "Announce", "Accept", "Reject", "Block", "Create", "Update", "Delete"];
 const ACTORS: &[&str] = &["Person", "Service", "Application", "Group", "Organization"];
+
+/// The most pictures of one post that are shown; the rest stay a link.
+pub(crate) const MAX_IMAGES: usize = 4;
+/// The longest description of a picture kept.
+const MAX_ALT_CHARS: usize = 1500;
+/// The largest width or height believed of a picture (the proxy decides anyway).
+const MAX_SIDE: u64 = 16_384;
+
+/// A post's attachments as pictures to show (at most [`MAX_IMAGES`], each
+/// an image by its media type, its URL one `checked` accepts) and whether
+/// anything else is left that only its server shows (videos, audio, more).
+fn images_of(attachment: &Value, checked: impl Fn(&str) -> Option<String>) -> (Vec<RemoteImage>, bool) {
+    let mut images = Vec::new();
+    let mut rest = false;
+    for item in as2::values(attachment) {
+        let media_type = item["mediaType"].as_str().unwrap_or_default();
+        let is_image = media_type.starts_with("image/") || (media_type.is_empty() && as2::has_type(item, "Image"));
+        // An attachment by IRI alone is something only its server shows.
+        let url = as2::urls(item).into_iter().find_map(&checked);
+        match url {
+            Some(url) if is_image && images.len() < MAX_IMAGES => {
+                let side = |value: &Value| value.as_u64().filter(|side| *side <= MAX_SIDE).unwrap_or(0) as u32;
+                images.push(RemoteImage {
+                    url,
+                    alt: remote::clean_text(as2::text(item, "name").map_or("", |(name, _)| name), MAX_ALT_CHARS),
+                    width: side(&item["width"]),
+                    height: side(&item["height"]),
+                });
+            }
+            _ => rest = true,
+        }
+    }
+    (images, rest)
+}
 
 /// The longest content-warning line kept.
 const MAX_WARNING_CHARS: usize = 100;
@@ -116,11 +150,17 @@ impl Federation {
         let actor_uri = activity["actor"].as_str().ok_or((StatusCode::BAD_REQUEST, "no actor"))?.to_owned();
         let actor_url = self.check_remote_url(&actor_uri).map_err(|_| (StatusCode::BAD_REQUEST, "actor"))?;
         let host = authority(&actor_url).ok_or((StatusCode::BAD_REQUEST, "actor"))?;
-        // A suspended server is not listened to: acknowledged (so it stops
-        // sending) and dropped before anything is fetched for it.
+        // A suspended server, or an account a moderator suspended, is not
+        // listened to: acknowledged (so it stops sending) and dropped before
+        // anything is fetched for it.
         match self.policy_of(&host).await {
             Ok(Policy::Suspend) => return Ok((StatusCode::ACCEPTED, "suspended")),
             Ok(_) => {}
+            Err(_) => return Err((StatusCode::SERVICE_UNAVAILABLE, "try again")),
+        }
+        match self.actor_suspended(&actor_uri).await {
+            Ok(true) => return Ok((StatusCode::ACCEPTED, "suspended")),
+            Ok(false) => {}
             Err(_) => return Err((StatusCode::SERVICE_UNAVAILABLE, "try again")),
         }
         // The key must be on the actor's server before anything is fetched for it.
@@ -414,6 +454,8 @@ impl Federation {
             .map(|language| language.split('-').next().unwrap_or_default().to_ascii_lowercase())
             .filter(|language| language.len() == 2 && language.chars().all(|c| c.is_ascii_lowercase()))
             .unwrap_or_default();
+        let (images, has_media) =
+            images_of(&object["attachment"], |url| self.check_remote_url(url).ok().map(|url| url.to_string()));
         RemotePost {
             author: signer.author(),
             uri: uri.to_owned(),
@@ -422,8 +464,8 @@ impl Federation {
             text: text.plain,
             content_warning,
             language,
-            has_media: object["attachment"].as_array().is_some_and(|items| !items.is_empty())
-                || object["attachment"].is_object(),
+            has_media,
+            images,
             // A server's clock is not ours: never in the future.
             published_at: time_of(&object["published"]).map_or(now, |time| time.min(now)),
             edited_at: time_of(&object["updated"]).map(|time| time.min(now)),
@@ -570,5 +612,79 @@ impl Federation {
         tx.commit().await?;
         self.dispatch(&queued).await;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn https(url: &str) -> Option<String> {
+        url.starts_with("https://").then(|| url.to_owned())
+    }
+
+    #[test]
+    fn pictures_are_taken_by_media_type_and_the_rest_stays_a_link() {
+        let picture = |n: usize| json!({ "type": "Document", "mediaType": "image/webp", "url": format!("https://m.example/{n}.webp") });
+        let (images, rest) = images_of(&json!([picture(1), picture(2), picture(3), picture(4)]), https);
+        assert_eq!(images.len(), 4);
+        assert!(!rest);
+        let (images, rest) = images_of(&json!([picture(1), picture(2), picture(3), picture(4), picture(5)]), https);
+        assert_eq!((images.len(), rest), (4, true), "a fifth picture is left to its server");
+
+        let (images, rest) = images_of(
+            &json!([
+                { "type": "Document", "mediaType": "video/mp4", "url": "https://m.example/v.mp4" },
+                { "type": "Audio", "url": "https://m.example/a.ogg" },
+            ]),
+            https,
+        );
+        assert!(images.is_empty() && rest);
+    }
+
+    #[test]
+    fn picture_forms_of_other_servers_are_read() {
+        // One object, a link object, a list of links, a type without a media type.
+        let (images, _) = images_of(&json!({ "type": "Image", "url": { "href": "https://m.example/a.png" } }), https);
+        assert_eq!(images[0].url, "https://m.example/a.png");
+        let (images, _) = images_of(
+            &json!([{ "mediaType": "image/png", "url": [{ "type": "Link", "href": "https://m.example/b.png" }] }]),
+            https,
+        );
+        assert_eq!(images[0].url, "https://m.example/b.png");
+        // A URL the check refuses is not a picture.
+        let (images, rest) = images_of(&json!([{ "type": "Image", "url": "http://10.0.0.1/c.png" }]), https);
+        assert!(images.is_empty() && rest);
+        assert_eq!(images_of(&Value::Null, https), (Vec::new(), false));
+        // An attachment by IRI alone stays on its server.
+        assert_eq!(images_of(&json!("https://m.example/x"), https), (Vec::new(), true));
+        // A description written as a language map reads the same.
+        let (images, _) = images_of(
+            &json!([{ "type": "Image", "url": "https://m.example/f.png", "nameMap": { "ja": "海" } }]),
+            https,
+        );
+        assert_eq!(images[0].alt, "海");
+    }
+
+    #[test]
+    fn descriptions_and_sizes_are_kept_safe() {
+        let (images, _) = images_of(
+            &json!([{
+                "mediaType": "image/jpeg",
+                "url": "https://m.example/d.jpg",
+                "name": "海の\u{202E}写真\u{0007}\n  です",
+                "width": 1600,
+                "height": 99_999_999,
+            }]),
+            https,
+        );
+        assert_eq!(images[0].alt, "海の写真 です");
+        assert_eq!((images[0].width, images[0].height), (1600, 0), "an impossible side is unknown");
+        let long = "あ".repeat(MAX_ALT_CHARS + 10);
+        let (images, _) =
+            images_of(&json!([{ "type": "Image", "url": "https://m.example/e.png", "name": long }]), https);
+        assert_eq!(images[0].alt.chars().count(), MAX_ALT_CHARS);
     }
 }

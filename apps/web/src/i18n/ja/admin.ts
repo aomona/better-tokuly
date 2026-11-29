@@ -831,6 +831,7 @@ export default {
       STAMP: "スタンプ",
       PLACE: "スポット",
       NEWS_ARTICLE: "ニュース記事",
+      REMOTE_ACCOUNT: "他のサーバーのアカウント",
     },
     accountState: {
       UNSPECIFIED: "不明",

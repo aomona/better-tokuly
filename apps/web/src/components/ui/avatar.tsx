@@ -1,4 +1,5 @@
 import type { common } from "@tokuly/api";
+import { useState } from "react";
 import { cn } from "#/lib/cn";
 
 const SIZES = {
@@ -48,11 +49,14 @@ export interface AvatarProps {
 
 /**
  * A person's face: a rounded square, like the original Tokuly map marker.
- * Falls back to their initial on a colour derived from their ID.
+ * Falls back to their initial on a colour derived from their ID, also when
+ * the picture does not load.
  */
 export function Avatar({ user, size = "md", outlined, online, className }: AvatarProps) {
   const name = user?.displayName || user?.handle || "?";
-  const url = user?.deleted ? undefined : pickUrl(user?.avatar, PIXELS[size]);
+  const [failed, setFailed] = useState<string>();
+  const picked = user?.deleted ? undefined : pickUrl(user?.avatar, PIXELS[size]);
+  const url = picked === failed ? undefined : picked;
   return (
     <span className={cn("relative inline-block shrink-0", className)}>
       <span
@@ -74,6 +78,7 @@ export function Avatar({ user, size = "md", outlined, online, className }: Avata
             loading="lazy"
             decoding="async"
             draggable={false}
+            onError={() => setFailed(url)}
           />
         ) : (
           <span aria-hidden>{user?.deleted ? "?" : Array.from(name)[0]?.toUpperCase()}</span>

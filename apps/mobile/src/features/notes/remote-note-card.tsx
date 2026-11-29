@@ -1,5 +1,6 @@
 import { engagement, type notes, toMillis } from "@tokuly/api";
 import { hostOf } from "@tokuly/core/federation";
+import { Image } from "expo-image";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
@@ -97,6 +98,7 @@ export const RemoteNoteCard = memo(function RemoteNoteCard({ note }: { note: not
           ) : (
             <>
               <NoteRichText note={note} />
+              {origin.images.length > 0 && <RemoteImages images={origin.images} onOpen={open} />}
               {origin.hasMedia && (
                 <Pressable
                   accessibilityRole="link"
@@ -140,3 +142,35 @@ export const RemoteNoteCard = memo(function RemoteNoteCard({ note }: { note: not
     </View>
   );
 });
+
+/**
+ * A post's pictures, as this server serves them (re-encoded by the image
+ * proxy, never loaded from the other server). A tap opens the original post.
+ */
+function RemoteImages({ images, onOpen }: { images: notes.RemoteImage[]; onOpen(): void }) {
+  const { t } = useTranslation("federation");
+  const shown = images.filter((picture) => picture.image?.url);
+  return (
+    <View testID="remote-images" className="flex-row flex-wrap gap-1.5 overflow-hidden rounded-2xl">
+      {shown.map((picture, index) => (
+        <Pressable
+          key={`${picture.image?.url}-${index}`}
+          accessibilityRole="imagebutton"
+          // Without a description, named like the pictures of our own notes.
+          accessibilityLabel={
+            picture.alt || t("notes:media.open", { index: index + 1, count: shown.length })
+          }
+          onPress={onOpen}
+          style={{ width: shown.length > 1 ? "48.5%" : "100%" }}
+        >
+          <Image
+            source={picture.image?.url}
+            contentFit="cover"
+            accessibilityIgnoresInvertColors
+            style={{ width: "100%", aspectRatio: shown.length > 1 ? 1 : 4 / 3, borderRadius: 12 }}
+          />
+        </Pressable>
+      ))}
+    </View>
+  );
+}

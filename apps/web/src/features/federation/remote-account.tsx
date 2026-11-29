@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { federation } from "@tokuly/api";
+import { common, federation } from "@tokuly/api";
 import { followStateText, hostOfAddress } from "@tokuly/core/federation";
 import { Bot, ExternalLink, EyeOff, Globe } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
+import { ReportDialog } from "#/features/engagement";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { federationClient, federationKeys } from "./data";
@@ -16,9 +17,21 @@ export function RemoteInitial({
   account,
   large,
 }: {
-  account: { displayName: string; address: string };
+  account: { displayName: string; address: string; avatar?: { url: string } };
   large?: boolean;
 }) {
+  const size = large ? "size-16" : "size-10";
+  const [failed, setFailed] = useState(false);
+  // Served by this server (the image proxy), never loaded from the other one.
+  if (account.avatar?.url && !failed)
+    return (
+      <img
+        src={account.avatar.url}
+        alt=""
+        onError={() => setFailed(true)}
+        className={`${size} shrink-0 rounded-full bg-surface-2 object-cover`}
+      />
+    );
   const letter = (account.displayName || account.address.replace(/^@/, ""))
     .slice(0, 1)
     .toUpperCase();
@@ -123,6 +136,7 @@ export function RemoteAccountCard({
   const actions = useAccountActions(account);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [confirmHide, setConfirmHide] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const state = account.followState;
   const following = state !== federation.RemoteFollowState.UNSPECIFIED;
   const busy = Object.values(actions).some((action) => action.isPending);
@@ -201,6 +215,11 @@ export function RemoteAccountCard({
         {account.blocked && (
           <span className="text-sm font-bold text-danger">{t("account.blocked")}</span>
         )}
+        {account.id && (
+          <Button variant="ghost" size="sm" onClick={() => setReporting(true)}>
+            {t("account.report")}
+          </Button>
+        )}
         <span className="flex-1" />
         {account.profileUrl && (
           <a
@@ -243,6 +262,12 @@ export function RemoteAccountCard({
         onConfirm={() =>
           actions.hideServer.mutate(true, { onSettled: () => setConfirmHide(false) })
         }
+      />
+      <ReportDialog
+        subject={{ type: common.SubjectType.REMOTE_ACCOUNT, id: account.id }}
+        open={reporting}
+        onOpenChange={setReporting}
+        label={account.address}
       />
       <ConfirmDialog
         open={confirmBlock}

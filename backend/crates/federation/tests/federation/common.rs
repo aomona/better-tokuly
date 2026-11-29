@@ -78,6 +78,7 @@ fn author(author: &RemoteAuthor) -> tokuly_notes::remote::RemoteAuthor {
         address: author.address.clone(),
         display_name: author.display_name.clone(),
         profile_url: author.profile_url.clone(),
+        avatar_url: author.avatar_url.clone(),
     }
 }
 
@@ -104,6 +105,16 @@ fn remote_post(post: &RemotePost) -> tokuly_notes::remote::RemotePost {
         content_warning: post.content_warning.clone(),
         language: post.language.clone(),
         has_media: post.has_media,
+        images: post
+            .images
+            .iter()
+            .map(|image| tokuly_notes::remote::RemoteImage {
+                url: image.url.clone(),
+                alt: image.alt.clone(),
+                width: image.width,
+                height: image.height,
+            })
+            .collect(),
         published_at: post.published_at,
         edited_at: post.edited_at,
     }
@@ -552,6 +563,7 @@ fn actor_document(remote: &Remote, name: &str, key: &SigningKey) -> impl IntoRes
             "inbox": format!("{actor}/inbox"),
             "endpoints": { "sharedInbox": format!("{}/inbox", remote.state.base) },
             "url": format!("{}/@{name}", remote.state.base),
+            "icon": { "type": "Image", "mediaType": "image/png", "url": format!("{}/avatars/{name}.png", remote.state.base) },
             "summary": "<p>Hello from <a href=\"https://example.org/\">elsewhere</a><script>alert(1)</script></p>",
             "publicKey": { "id": remote.key_id(name), "owner": actor, "publicKeyPem": key.public_key_pem().unwrap() },
         })

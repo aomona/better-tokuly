@@ -834,6 +834,7 @@ export default {
       STAMP: "Stamp",
       PLACE: "Place",
       NEWS_ARTICLE: "News article",
+      REMOTE_ACCOUNT: "Account on another server",
     },
     accountState: {
       UNSPECIFIED: "Unknown",

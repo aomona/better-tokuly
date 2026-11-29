@@ -185,8 +185,8 @@ enum RemoteFollowState {
 }
 
 // An account on another server, as its server describes it. Every text
-// comes from that server and is shown as plain text; no pictures are
-// fetched from it.
+// comes from that server and is shown as plain text; its avatar is served
+// by this server, never loaded from there.
 message RemoteAccount {
   // Its ActivityPub actor: what the other RPCs take.
   string actor_url = 1;
@@ -204,6 +204,11 @@ message RemoteAccount {
   bool blocked = 8;
   // The caller hides its server (HideRemoteServer).
   bool server_hidden = 9;
+  // What reports name it by (SUBJECT_TYPE_REMOTE_ACCOUNT).
+  string id = 10;
+  // Its avatar, served by this server (fetched from its server, re-encoded,
+  // cached); unset when it has none.
+  tokuly.common.v1.Image avatar = 11;
 }
 
 message LookUpRemoteAccountRequest {

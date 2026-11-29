@@ -12,16 +12,21 @@
 //!
 //! The text arrives sanitised into paragraphs of plain text and links
 //! ([`RemoteInline`]) and is stored as the same [`RichText`] tree local
-//! notes have, so clients render both alike. A post is read-only here: no
+//! notes have, so clients render both alike. Pictures (up to 4) and the
+//! author's avatar keep their addresses on the other server and reach
+//! clients only through the media domain's image proxy
+//! (`tokuly_media::link_preview::image_proxy`): fetched through the egress
+//! guard, re-encoded, cached for a day — never hot-linked. A post is read-only here: no
 //! likes, renotes, replies or quotes; it can be reported (SUBJECT_TYPE_NOTE,
 //! see `subjects`) and taken down by a moderator.
 use sqlx::PgConnection;
 use tokuly_core::prelude::*;
+use tokuly_media::link_preview::image_proxy::{self, Kind};
 use tokuly_proto::{
-    common::{UserSummary, Visibility},
+    common::{Image, UserSummary, Visibility},
     notes::{
-        Note, RemoteOrigin, RichText, TextBlock, TextInline, TextLink, TextParagraph, text_block::Block,
-        text_inline::Inline,
+        Note, RemoteImage as ProtoRemoteImage, RemoteOrigin, RichText, TextBlock, TextInline, TextLink, TextParagraph,
+        text_block::Block, text_inline::Inline,
     },
 };
 
@@ -39,6 +44,26 @@ pub struct RemoteAuthor {
     pub address: String,
     pub display_name: String,
     pub profile_url: String,
+    /// Its avatar's address on its server; empty for none.
+    pub avatar_url: String,
+}
+
+/// A picture of a post from another server: its address there, never shown
+/// as it is ([`proxied`]).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RemoteImage {
+    pub url: String,
+    /// Its description, plain.
+    pub alt: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// A picture of another server as clients get it: through the media
+/// domain's image proxy (fetched through the egress guard, re-encoded,
+/// cached), never from that server itself.
+fn proxied(core: &Core, url: &str, kind: Kind) -> Option<Image> {
+    (!url.is_empty()).then(|| Image { url: image_proxy::proxy_url(core, kind, url), ..Default::default() })
 }
 
 /// One piece of a paragraph: plain text, or an `http(s)` link.
@@ -66,7 +91,10 @@ pub struct RemotePost {
     /// The content warning's line when it is folded behind one (may be empty).
     pub content_warning: Option<String>,
     pub language: String,
+    /// Videos or audio (or pictures beyond `images`), linked, not shown.
     pub has_media: bool,
+    /// Its pictures, at most 4.
+    pub images: Vec<RemoteImage>,
     pub published_at: Time,
     pub edited_at: Option<Time>,
 }
@@ -106,14 +134,15 @@ fn rich_text(paragraphs: &[Vec<RemoteInline>]) -> RichText {
 /// The author's row, made or brought up to date.
 async fn author_id(tx: &mut PgConnection, author: &RemoteAuthor) -> AppResult<Uuid> {
     Ok(sqlx::query_scalar(
-        "INSERT INTO note_remote_authors (actor_uri, address, display_name, profile_url) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (actor_uri) DO UPDATE SET address = $2, display_name = $3, profile_url = $4
+        "INSERT INTO note_remote_authors (actor_uri, address, display_name, profile_url, avatar_url) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (actor_uri) DO UPDATE SET address = $2, display_name = $3, profile_url = $4, avatar_url = $5
          RETURNING id",
     )
     .bind(&author.actor_uri)
     .bind(&author.address)
     .bind(&author.display_name)
     .bind(&author.profile_url)
+    .bind(&author.avatar_url)
     .fetch_one(&mut *tx)
     .await?)
 }
@@ -186,14 +215,14 @@ pub async fn store(tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppR
     let stored = if edit {
         sqlx::query(
             "UPDATE note_remote_notes SET url = $3, text = $4, body = $5, content_warning = $6, content_warning_text = $7,
-                    language = $8, has_media = $9, edited_at = $10
+                    language = $8, has_media = $9, edited_at = $10, images = $12
              WHERE uri = $1 AND author_id = $2 AND removed_at IS NULL",
         )
     } else {
         sqlx::query(
             "INSERT INTO note_remote_notes (uri, author_id, url, text, body, content_warning, content_warning_text,
-                                            language, has_media, edited_at, published_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                                            language, has_media, edited_at, published_at, images)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              ON CONFLICT (author_id, uri) DO NOTHING",
         )
     }
@@ -208,6 +237,7 @@ pub async fn store(tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppR
     .bind(post.has_media)
     .bind(post.edited_at)
     .bind(post.published_at)
+    .bind(to_json(&post.images)?)
     .execute(&mut *tx)
     .await?;
     Ok(stored.rows_affected() > 0)
@@ -261,15 +291,17 @@ pub(crate) struct RemoteRow {
     pub content_warning_text: String,
     pub language: String,
     pub has_media: bool,
+    pub images: serde_json::Value,
     pub published_at: Time,
     pub edited_at: Option<Time>,
     pub actor_uri: String,
     pub address: String,
     pub display_name: String,
+    pub avatar_url: String,
 }
 
 const REMOTE_COLUMNS: &str = "n.id, n.url, n.text, n.body, n.content_warning, n.content_warning_text, n.language, \
-     n.has_media, n.published_at, n.edited_at, a.actor_uri, a.address, a.display_name";
+     n.has_media, n.images, n.published_at, n.edited_at, a.actor_uri, a.address, a.display_name, a.avatar_url";
 
 impl RemoteRow {
     pub(crate) fn title(&self) -> String {
@@ -277,12 +309,16 @@ impl RemoteRow {
         if line.is_empty() { "ノート".to_owned() } else { line }
     }
 
-    pub(crate) fn to_note(&self) -> Note {
+    /// The post as a note for clients; its pictures and its author's
+    /// avatar through the image proxy.
+    pub(crate) fn to_note(&self, core: &Core) -> Note {
+        let images: Vec<RemoteImage> = serde_json::from_value(self.images.clone()).unwrap_or_default();
         Note {
             id: self.id.to_string(),
             author: UserSummary {
                 handle: self.address.trim_start_matches('@').to_owned(),
                 display_name: self.display_name.clone(),
+                avatar: proxied(core, &self.avatar_url, Kind::Icon).into(),
                 ..Default::default()
             }
             .into(),
@@ -299,6 +335,15 @@ impl RemoteRow {
                 address: self.address.clone(),
                 url: self.url.clone(),
                 has_media: self.has_media,
+                images: images
+                    .iter()
+                    .filter_map(|image| {
+                        let mut shown = proxied(core, &image.url, Kind::Image)?;
+                        shown.width = image.width as i32;
+                        shown.height = image.height as i32;
+                        Some(ProtoRemoteImage { image: shown.into(), alt: image.alt.clone(), ..Default::default() })
+                    })
+                    .collect(),
                 ..Default::default()
             }
             .into(),

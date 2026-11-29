@@ -155,6 +155,8 @@ actpub-httpsig = "0.2"
 httpdate = "1"
 # WebFinger (RFC 7033) for federation; MIT OR Apache-2.0.
 webfinger-rs = { version = "0.1", features = ["axum"] }
+# NodeInfo 2.x documents (schema and discovery types only, no HTTP client).
+actpub-nodeinfo = { version = "0.2", default-features = false }
 unicode-normalization = "0.1"
 # BCP 47 language tags (ICU4X); already in the tree through url.
 icu_locale_core = { version = "2.4", features = ["alloc"] }

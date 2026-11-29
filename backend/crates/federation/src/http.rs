@@ -6,6 +6,7 @@
 //! - `POST /ap/inbox` — the shared inbox
 //! - `GET /ap/notes/<id>` — a published note, or a Tombstone (410)
 //! - `GET /ap/actor` — the server's actor, whose key signs fetches
+//! - `GET /.well-known/nodeinfo`, `GET /nodeinfo/2.1` — NodeInfo (`nodeinfo`)
 //!
 //! While the server does not federate, all of them answer 404; so does
 //! everything of an account that does not federate (off, suspended, deleted,
@@ -37,6 +38,8 @@ const READS_PER_ADDRESS_PER_MINUTE: u32 = 300;
 pub(crate) fn routes(federation: Federation) -> Router {
     Router::new()
         .route("/.well-known/webfinger", get(webfinger))
+        .route("/.well-known/nodeinfo", get(nodeinfo_discovery))
+        .route("/nodeinfo/2.1", get(nodeinfo))
         .route("/ap/actor", get(instance_actor))
         .route("/ap/users/{id}", get(actor))
         .route("/ap/users/{id}/outbox", get(outbox))
@@ -121,6 +124,34 @@ async fn webfinger(
             documents::webfinger(&federation.urls, &account.handle, account.actor_id, &request.rels).into_response()
         }
         Ok(None) => not_found(),
+        Err(e) => failed(e),
+    }
+}
+
+async fn nodeinfo_discovery(State(federation): State<Federation>, client: Option<Extension<ClientMeta>>) -> Response {
+    if let Err(response) = admit(&federation, &client).await {
+        return response;
+    }
+    match federation
+        .nodeinfo_discovery()
+        .and_then(|discovery| serde_json::to_value(discovery).map_err(|e| AppError::internal(anyhow::anyhow!("{e}"))))
+    {
+        Ok(body) => document(StatusCode::OK, "application/json; charset=utf-8", &body),
+        Err(e) => failed(e),
+    }
+}
+
+async fn nodeinfo(State(federation): State<Federation>, client: Option<Extension<ClientMeta>>) -> Response {
+    if let Err(response) = admit(&federation, &client).await {
+        return response;
+    }
+    let profile = r#"application/json; profile="http://nodeinfo.diaspora.software/ns/schema/2.1#"; charset=utf-8"#;
+    match federation
+        .nodeinfo()
+        .await
+        .and_then(|info| serde_json::to_value(info).map_err(|e| AppError::internal(anyhow::anyhow!("{e}"))))
+    {
+        Ok(body) => document(StatusCode::OK, profile, &body),
         Err(e) => failed(e),
     }
 }

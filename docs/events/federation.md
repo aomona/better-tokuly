@@ -2,8 +2,10 @@
 
 Crate `tokuly-federation`, migration `2600_federation.sql`, API
 `tokuly.federation.v1` (`FederationService`), plain HTTP endpoints for other
-servers (`/.well-known/webfinger`, `/ap/*`; the edge forwards both to the API
-unchanged). Depends on `identity` only; the notes it publishes come through
+servers (`/.well-known/webfinger`, `/.well-known/nodeinfo`, `/nodeinfo/*`,
+`/ap/*`; the edge forwards them to the API unchanged). Depends on `identity`
+and on `media` for its image proxy (pictures and avatars of accounts
+elsewhere reach clients only through it); the notes it publishes come through
 `PublicNotes`, which the server bridges to `tokuly_notes::listed`, and the
 posts of accounts elsewhere that people here follow go out through
 `RemoteTimeline`, bridged to `tokuly_notes::remote`. The security model is
@@ -20,6 +22,8 @@ posts of accounts elsewhere that people here follow go out through
 | `POST /ap/users/<actor id>/inbox`, `POST /ap/inbox` | activities from other servers |
 | `GET /ap/notes/<id>` | a note everyone may see, or a Tombstone (410) once withdrawn |
 | `GET /ap/actor` | the server's actor, whose key signs fetches |
+| `GET /.well-known/nodeinfo` | where the NodeInfo document is |
+| `GET /nodeinfo/2.1` | NodeInfo 2.1: software, protocol, accounts that federate, their published notes |
 
 ## Events emitted
 
@@ -43,7 +47,8 @@ server hidden.
 
 ## Events consumed
 
-Durable consumers `federation-notes` and `federation-accounts`. Every
+Durable consumers `federation-notes`, `federation-accounts` and
+`federation-moderation`. Every
 handler reads the note or account as it is now, so a repeated or late event
 changes nothing. Withdrawals are handled while the server's switch is off
 too; publications are not.
@@ -56,6 +61,7 @@ too; publications are not.
 | `notes.note.deleted` | A published note is withdrawn for good; what accounts elsewhere did to it goes. |
 | `identity.user.deleted` | The account is taken off the fediverse like one turned off (`Delete(Person)`); its blocks, hidden servers and interactions go now, its key, publications and deliveries once nothing is left to deliver. |
 | `identity.user.banned` | The same farewell; the account stays off after the suspension is lifted until its owner turns it on. |
+| `admin.content.removed` | `SUBJECT_TYPE_REMOTE_ACCOUNT` only: the account elsewhere is suspended here (follows both ways and its posts go; it is no longer heard, looked up or followed). |
 
 ## Metrics
 

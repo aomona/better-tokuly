@@ -96,6 +96,11 @@ impl Urls {
         format!("{}/ap/inbox", self.base)
     }
 
+    /// The NodeInfo 2.1 document.
+    pub fn nodeinfo(&self) -> String {
+        format!("{}/nodeinfo/2.1", self.base)
+    }
+
     /// The server's own actor, which signs fetches.
     pub fn instance_actor(&self) -> String {
         format!("{}/ap/actor", self.base)

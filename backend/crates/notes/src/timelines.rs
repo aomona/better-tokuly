@@ -214,7 +214,7 @@ impl Notes {
             entries.push(if take_local {
                 local.next().unwrap().1
             } else {
-                TimelineEntry { note: remote.next().unwrap().to_note().into(), ..Default::default() }
+                TimelineEntry { note: remote.next().unwrap().to_note(&self.core).into(), ..Default::default() }
             });
         }
         Ok((entries, info))

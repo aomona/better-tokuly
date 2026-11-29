@@ -670,7 +670,9 @@ mod tests {
     fn the_envelope_has_id_type_time_and_data() {
         let id = Uuid::now_v7();
         let body = envelope(id, "friend.added", Utc::now(), serde_json::json!({ "user_id": "u" }));
-        let keys: Vec<&str> = body.as_object().unwrap().keys().map(String::as_str).collect();
+        // In any order: serde_json keeps insertion order when a dependency asks for it.
+        let mut keys: Vec<&str> = body.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
         assert_eq!(keys, ["data", "id", "time", "type"]);
         assert_eq!(body["id"], id.to_string());
         assert!(chrono::DateTime::parse_from_rfc3339(body["time"].as_str().unwrap()).is_ok());

@@ -80,7 +80,7 @@ pub(crate) fn withheld_title(kind: SubjectType) -> &'static str {
     match kind {
         SubjectType::SUBJECT_TYPE_COMMENT => "コメント",
         SubjectType::SUBJECT_TYPE_CHAT_MESSAGE => "メッセージ",
-        SubjectType::SUBJECT_TYPE_USER => "アカウント",
+        SubjectType::SUBJECT_TYPE_USER | SubjectType::SUBJECT_TYPE_REMOTE_ACCOUNT => "アカウント",
         _ => "投稿",
     }
 }

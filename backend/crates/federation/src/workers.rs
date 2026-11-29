@@ -9,7 +9,7 @@ use tokuly_core::{
 use crate::{
     Federation, cleanup,
     delivery::{DELIVER_JOB, DeliverJob},
-    publishing,
+    publishing, reports,
 };
 
 /// How often deliveries whose retry is due are queued.
@@ -51,6 +51,23 @@ impl Federation {
                 move |event| {
                     let federation = federation.clone();
                     async move { federation.on_account_event(&event).await }
+                },
+            )
+            .await;
+        });
+
+        let federation = self.clone();
+        let (bus, cancel) = (core.bus.clone(), core.shutdown.clone());
+        tokio::spawn(async move {
+            events::consume(
+                bus,
+                "federation-moderation",
+                reports::MODERATION_TOPICS,
+                ConsumeOptions::default(),
+                cancel,
+                move |event| {
+                    let federation = federation.clone();
+                    async move { federation.on_moderation_event(&event).await }
                 },
             )
             .await;
