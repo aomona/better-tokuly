@@ -4,7 +4,10 @@
 //! verbatim. The only thing the gateway needs to know about them is whether
 //! losing one is acceptable; [`delivery_of`] finds that out by reading a few
 //! tag bytes instead of decoding the whole message.
-use buffa::{Message as _, MessageName as _};
+use buffa::{
+    Message as _, MessageName as _,
+    encoding::{Tag, WireType, decode_varint, skip_field},
+};
 use bytes::Bytes;
 use tokuly_core::time::{now, ts};
 use tokuly_proto::{
@@ -117,10 +120,6 @@ const SERVER_FRAME_EVENT: u32 = 9;
 const EVENT_TYPE: u32 = 1;
 const EVENT_PAYLOAD: u32 = 2;
 const GEO_EVENT_LOCATION: u32 = 1;
-const WIRE_VARINT: u8 = 0;
-const WIRE_FIXED64: u8 = 1;
-const WIRE_LEN: u8 = 2;
-const WIRE_FIXED32: u8 = 5;
 
 /// Decides how an encoded `ServerFrame` may be delivered. Only a friend's
 /// position (a `GeoEvent` with `location`) is droppable; anything unreadable
@@ -144,59 +143,18 @@ fn geo_event(frame: &[u8]) -> Option<&[u8]> {
 /// The first length-delimited field `number` of an encoded message.
 fn len_field(mut message: &[u8], number: u32) -> Option<&[u8]> {
     while !message.is_empty() {
-        let (field, wire) = read_tag(&mut message)?;
-        if field == number && wire == WIRE_LEN {
-            return read_len_delimited(&mut message);
+        let tag = Tag::decode(&mut message).ok()?;
+        if tag.field_number() == number && tag.wire_type() == WireType::LengthDelimited {
+            let len = usize::try_from(decode_varint(&mut message).ok()?).ok()?;
+            return message.get(..len);
         }
-        skip_value(&mut message, wire)?;
+        skip_field(tag, &mut message).ok()?;
     }
     None
 }
 
 fn first_field_number(mut message: &[u8]) -> Option<u32> {
-    read_tag(&mut message).map(|(field, _)| field)
-}
-
-fn read_varint(buf: &mut &[u8]) -> Option<u64> {
-    let mut value = 0u64;
-    for index in 0..10 {
-        let byte = *buf.get(index)?;
-        value |= u64::from(byte & 0x7f) << (7 * index);
-        if byte & 0x80 == 0 {
-            *buf = &buf[index + 1..];
-            return Some(value);
-        }
-    }
-    None
-}
-
-fn read_tag(buf: &mut &[u8]) -> Option<(u32, u8)> {
-    let tag = read_varint(buf)?;
-    Some((u32::try_from(tag >> 3).ok()?, (tag & 0x7) as u8))
-}
-
-fn read_len_delimited<'a>(buf: &mut &'a [u8]) -> Option<&'a [u8]> {
-    let len = usize::try_from(read_varint(buf)?).ok()?;
-    let current: &'a [u8] = buf;
-    let value = current.get(..len)?;
-    *buf = &current[len..];
-    Some(value)
-}
-
-fn skip_value(buf: &mut &[u8], wire: u8) -> Option<()> {
-    match wire {
-        WIRE_VARINT => read_varint(buf).map(drop),
-        WIRE_LEN => read_len_delimited(buf).map(drop),
-        WIRE_FIXED64 => skip_bytes(buf, 8),
-        WIRE_FIXED32 => skip_bytes(buf, 4),
-        _ => None,
-    }
-}
-
-fn skip_bytes(buf: &mut &[u8], count: usize) -> Option<()> {
-    let current: &[u8] = buf;
-    *buf = current.get(count..)?;
-    Some(())
+    Tag::decode(&mut message).ok().map(|tag| tag.field_number())
 }
 
 #[cfg(test)]

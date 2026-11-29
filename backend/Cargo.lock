@@ -6339,6 +6339,7 @@ dependencies = [
  "clap",
  "clickhouse",
  "connectrpc",
+ "crc32fast",
  "futures",
  "hex",
  "hmac",
@@ -6630,6 +6631,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-segmentation",
+ "url",
  "uuid",
 ]
 
@@ -6654,6 +6656,7 @@ dependencies = [
  "image",
  "infer",
  "moxcms 0.9.2",
+ "percent-encoding",
  "png",
  "reqwest 0.13.5",
  "serde",

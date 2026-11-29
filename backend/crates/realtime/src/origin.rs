@@ -4,7 +4,7 @@
 //! with cookies, so a foreign page cannot act as a signed-in user. The
 //! origin check is still worth having: it keeps other sites from using the
 //! gateway as their own anonymous event stream.
-use url::Url;
+use url::{Origin, Url};
 
 /// Schemes that browsers, WebSocket clients and the proxy may use for what
 /// is one and the same origin.
@@ -17,13 +17,17 @@ fn web_scheme(scheme: &str) -> &str {
 }
 
 /// `scheme://host[:port]` of a URL, in the form browsers send as `Origin`.
+/// A custom scheme (`tauri://localhost`) has an opaque origin in the URL
+/// standard, but Tauri sends it as `scheme://host`, so it is kept that way.
 fn origin_of(url: &str) -> Option<String> {
-    let url = Url::parse(url.trim()).ok()?;
-    let host = url.host_str()?;
-    let scheme = web_scheme(url.scheme());
-    Some(match url.port() {
-        Some(port) => format!("{scheme}://{host}:{port}"),
-        None => format!("{scheme}://{host}"),
+    let mut url = Url::parse(url.trim()).ok()?;
+    url.host_str()?;
+    let scheme = web_scheme(url.scheme()).to_owned();
+    // ws → http and wss → https stay special schemes, which `set_scheme` allows.
+    let _ = url.set_scheme(&scheme);
+    Some(match url.origin() {
+        origin @ Origin::Tuple(..) => origin.ascii_serialization(),
+        Origin::Opaque(_) => format!("{scheme}://{}", authority_of(&url)),
     })
 }
 
