@@ -45,6 +45,7 @@ jobs:
       studio-shell: ${{ steps.filter.outputs.studio-shell }}
       packages-js: ${{ steps.filter.outputs.packages }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      images: ${{ steps.filter.outputs.images }}
       test-parts: ${{ steps.parts.outputs.list }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,6 +137,26 @@ jobs:
               - '.github/actions/setup-js/**'
             workflows:
               - '.github/**'
+            # What the images are built from beyond the source the other jobs already build:
+            # the Dockerfiles and their contexts, the toolchain, the lock files, what only an image copies.
+            images:
+              - 'infra/docker/**'
+              - 'infra/tiles/**'
+              - 'infra/postgres/**'
+              - '.dockerignore'
+              - 'backend/rust-toolchain.toml'
+              - 'backend/Cargo.lock'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'patches/**'
+              - 'tsconfig.base.json'
+              - 'buf.yaml'
+              - 'buf.lock'
+              - 'tools/ci/third-party-notices.sh'
+              - 'docs/third-party.md'
+              - 'LICENSE'
+              - '.github/workflows/ci.yml'
       - name: Choose the crates to build and test
         id: packages
         env:
@@ -149,6 +170,46 @@ jobs:
           echo "touched=$touched" >> "$GITHUB_OUTPUT"
       - id: parts
         run: echo "list=[$(seq -s , 1 "$BACKEND_TEST_PARTS")]" >> "$GITHUB_OUTPUT"
+
+  # ── Images ──────────────────────────────────────────────────────────────────
+  # The images are otherwise built only on main (stack.yml, e2e.yml): a pull request that changes
+  # what they are built from builds them here, for amd64, as the Stack workflow does. Nothing is
+  # pushed, and the layer caches main saved are only read.
+  images-build:
+    name: "Images: build (amd64)"
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.images == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      REGISTRY: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The backend first and alone, as in images.yml (next to the web build it ran out of memory).
+      - name: Backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: infra/docker/backend.Dockerfile
+          build-args: CARGO_BUILD_JOBS=4
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/ci-cache:backend-release-amd64
+      - name: Web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: infra/docker/web.Dockerfile
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/ci-cache:web-main
+      - name: Tiles
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: infra/tiles
+      - name: Postgres
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: infra/postgres
 
   # ── Workflows ───────────────────────────────────────────────────────────────
   # zizmor over every workflow and action (.github/zizmor.yml says which audits run). Among
