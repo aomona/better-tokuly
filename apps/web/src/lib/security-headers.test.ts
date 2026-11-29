@@ -1,3 +1,4 @@
+import { parseDictionary, Token } from "structured-headers";
 import { describe, expect, it } from "vitest";
 import {
   contentSecurityPolicy,
@@ -164,6 +165,30 @@ describe("miniAppFrameOrigin", () => {
   });
 });
 
+describe("origins from the deployment's variables", () => {
+  it("never split the policy: a host with a `;`, `,` or quote is left out", () => {
+    for (const media of [
+      "https://x;frame-ancestors",
+      "https://x%3Bframe-ancestors",
+      "https://a,b.example",
+      'https://a"b.example',
+      "https://a'b.example",
+    ]) {
+      const deployment = deploymentFrom({ TOKULY_MEDIA_URL: media });
+      expect(deployment.files, media).toEqual([]);
+      const policy = contentSecurityPolicy(deployment, "n");
+      expect(policy.match(/frame-ancestors/g), media).toHaveLength(1);
+      expect(policy, media).not.toMatch(/[,"]|'[a-z]+'b/);
+    }
+    expect(deploymentFrom({ TOKULY_MEDIA_URL: "https://cdn.example:8443/m" }).files).toEqual([
+      "https://cdn.example:8443",
+    ]);
+    expect(deploymentFrom({ TOKULY_MEDIA_URL: "http://[::1]:9000/m" }).files).toEqual([
+      "http://[::1]:9000",
+    ]);
+  });
+});
+
 describe("permissionsPolicy", () => {
   it("allows what the app uses to itself, and the players what they need", () => {
     const policy = permissionsPolicy();
@@ -179,5 +204,16 @@ describe("permissionsPolicy", () => {
     const policy = permissionsPolicy({ embeddable: true });
     expect(policy).toContain("geolocation=()");
     expect(policy).not.toContain("self");
+  });
+
+  it("is a Structured Fields dictionary a browser reads back as written", () => {
+    const read = parseDictionary(permissionsPolicy());
+    const [allowed] = read.get("fullscreen") as [[unknown, unknown][], unknown];
+    expect(allowed.map(([value]) => value)).toEqual([
+      new Token("self"),
+      "https://www.youtube-nocookie.com",
+      "https://open.spotify.com",
+    ]);
+    expect((read.get("payment") as [unknown[], unknown])[0]).toEqual([]);
   });
 });

@@ -9,7 +9,19 @@
  * object store, a CDN in front of the media); those addresses are read from the same `TOKULY_*` variables
  * the backend hands them out from, so the two always agree. The only other
  * sites are the players of the link previews (YouTube, Spotify).
+ *
+ * The policies are data here; packages write them out: the CSP by
+ * `content-security-policy-builder`, the Permissions-Policy as a Structured
+ * Fields dictionary (RFC 9651) by `structured-headers`, which checks every
+ * name and value as it encodes them (`self` a token, an origin a string).
+ * The CSP builder refuses a directive named twice but checks no source, and
+ * `URL` keeps a `;`, `,` or quote in a host (`https://x;frame-ancestors`): an
+ * origin from the deployment's variables is kept only when it is a plain
+ * `scheme://host[:port]` (`origins`), and the mini-app origin only when its
+ * host is (`miniAppFrameOrigin`), so none can split the header.
  */
+import buildContentSecurityPolicy from "content-security-policy-builder";
+import { type InnerList, serializeDictionary, Token } from "structured-headers";
 
 /** The players a link preview opens in place (`frame-src`). */
 export const EMBED_ORIGINS = ["https://www.youtube-nocookie.com", "https://open.spotify.com"];
@@ -133,9 +145,7 @@ export function contentSecurityPolicy(
     // A page with buttons inside a hostile frame can be clicked through a decoy.
     "frame-ancestors": embeddable ? ["*"] : ["'none'"],
   };
-  return Object.entries(directives)
-    .map(([name, sources]) => `${name} ${sources.join(" ")}`)
-    .join("; ");
+  return buildContentSecurityPolicy({ directives });
 }
 
 /** What the app uses, and the embedded players with it where they need it. */
@@ -186,14 +196,24 @@ const UNUSED = [
  * only shows things: every feature is off.
  */
 export function permissionsPolicy({ embeddable = false } = {}): string {
-  const used = Object.entries(USED).map(([feature, others]) =>
-    embeddable ? `${feature}=()` : `${feature}=(${["self", ...others.map(quote)].join(" ")})`,
+  /** A feature allowed to this origin and `others` (`feature=(self "https://…")`), or to none. */
+  const allowList = (others: string[] | null): InnerList => [
+    others === null
+      ? []
+      : [
+          [new Token("self"), new Map()],
+          ...others.map((origin): InnerList[0][number] => [origin, new Map()]),
+        ],
+    new Map(),
+  ];
+  return serializeDictionary(
+    new Map([
+      ...Object.entries(USED).map(
+        ([feature, others]) => [feature, allowList(embeddable ? null : others)] as const,
+      ),
+      ...UNUSED.map((feature) => [feature, allowList(null)] as const),
+    ]),
   );
-  return [...used, ...UNUSED.map((feature) => `${feature}=()`)].join(", ");
-}
-
-function quote(origin: string): string {
-  return `"${origin}"`;
 }
 
 function parsed(url: string): URL | undefined {
@@ -205,8 +225,19 @@ function parsed(url: string): URL | undefined {
   }
 }
 
+/**
+ * An origin as a CSP source names it: `scheme://host[:port]`, the host letters,
+ * digits, dots and hyphens or a bracketed IPv6 address. `URL` also lets
+ * through `;`, `,` and quotes, which would end a directive or a source.
+ */
+const PLAIN_ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d+)?$/;
+
 function origins(urls: string[]): string[] {
   return [
-    ...new Set(urls.map((url) => parsed(url)?.origin).filter((value) => value !== undefined)),
+    ...new Set(
+      urls
+        .map((url) => parsed(url)?.origin)
+        .filter((value): value is string => value !== undefined && PLAIN_ORIGIN.test(value)),
+    ),
   ];
 }
