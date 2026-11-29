@@ -283,3 +283,72 @@ async fn an_authorization_moved_by_the_migration_is_a_consent_the_library_reads(
     assert_eq!(granted_at_ns, granted.duration_since(SystemTime::UNIX_EPOCH).unwrap().as_nanos() as i64);
     assert!(consent.resource.is_empty() && consent.authentication.is_none());
 }
+
+/// A consent record of `client_id` and `subject`, as the library keeps one.
+fn consent(consent_id: &str, client_id: &str, subject: &str) -> oauth_as::consent::ConsentRecord {
+    serde_json::from_value(serde_json::json!({
+        "consent_id": consent_id,
+        "client_id": client_id,
+        "subject": subject,
+        "scope": "chat:read",
+        "resource": [],
+        "granted_at": { "secs_since_epoch": 1_795_000_000u64, "nanos_since_epoch": 0 },
+        "authentication": null,
+    }))
+    .expect("a consent record")
+}
+
+#[tokio::test]
+async fn a_pair_taken_while_comparing_is_a_lost_race_not_an_error() {
+    let Ctx { app, .. } = start().await;
+    let store = OAuthStore::new(app.core.db.clone(), app.core.keys.clone());
+    let (client_id, subject) = (uuid::Uuid::now_v7().to_string(), uuid::Uuid::now_v7().to_string());
+    let theirs = consent("theirs", &client_id, &subject);
+
+    // A writer outside the store's lock creates the pair's record and has not
+    // committed yet: the store does not see it, and its insert waits on it at
+    // the one-per-pair index.
+    let mut other = app.core.db.begin().await.unwrap();
+    sqlx::query(
+        "INSERT INTO dev_oauth_consents (consent_id, client_id, subject, granted_at_ns, record) VALUES ($1, $2, $3, 0, $4)",
+    )
+    .bind("theirs")
+    .bind(&client_id)
+    .bind(&subject)
+    .bind(serde_json::to_value(&theirs).unwrap())
+    .execute(&mut *other)
+    .await
+    .unwrap();
+    let racing = {
+        let (store, ours) = (store, consent("ours", &client_id, &subject));
+        tokio::spawn(async move { store.compare_and_swap_consent(None, ours).await })
+    };
+    tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let waiting: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM pg_stat_activity
+                 WHERE wait_event_type = 'Lock' AND query LIKE 'INSERT INTO dev_oauth_consents%'",
+            )
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
+            if waiting > 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the store's insert waits on the other writer's record");
+    other.commit().await.unwrap();
+
+    assert_eq!(racing.await.unwrap().map_err(|e| e.to_string()), Ok(false), "lost, not failed");
+    let held: Vec<String> =
+        sqlx::query_scalar("SELECT consent_id FROM dev_oauth_consents WHERE client_id = $1 AND subject = $2")
+            .bind(&client_id)
+            .bind(&subject)
+            .fetch_all(&app.core.db)
+            .await
+            .unwrap();
+    assert_eq!(held, ["theirs"]);
+}
