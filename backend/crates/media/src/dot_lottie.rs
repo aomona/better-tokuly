@@ -140,6 +140,7 @@ fn is_image_entry(name: &str) -> bool {
 /// each is checked as an image, wherever it is.
 fn embedded_pixels(json: &[u8]) -> Result<(u64, Vec<String>), Refused> {
     let animation: Value = serde_json::from_slice(json).map_err(|_| Refused::NotDotLottie)?;
+    check_fonts(&animation)?;
     let (mut pixels, mut names) = (0, Vec::new());
     for asset in animation["assets"].as_array().into_iter().flatten() {
         // Precompositions and other assets that load nothing have no `p`.
@@ -157,6 +158,33 @@ fn embedded_pixels(json: &[u8]) -> Result<(u64, Vec<String>), Refused> {
         }
     }
     Ok((pixels, names))
+}
+
+/// Refuses fonts an animation would load from elsewhere
+/// (`"fonts": {"list": [{"fPath": "https://…"}]}`): a player that fetches
+/// them tells the stamp's author who viewed it, from where and when. A font
+/// is the archive's (a path without a scheme) or the player's own (no path).
+fn check_fonts(animation: &Value) -> Result<(), Refused> {
+    let fonts = match &animation["fonts"]["list"] {
+        Value::Null => return Ok(()),
+        Value::Array(fonts) => fonts,
+        // A list that is not one may be read as one by a lenient player.
+        _ => return Err(Refused::NotDotLottie),
+    };
+    for font in fonts {
+        let path = match &font["fPath"] {
+            Value::Null => continue,
+            Value::String(path) => path.trim(),
+            // Present but not text (an object, an array, a number): a player
+            // may still turn it into an address.
+            _ => return Err(Refused::NotDotLottie),
+        };
+        let elsewhere = path.starts_with("//") || path.contains(':') || path.contains("..") || path.contains('\\');
+        if elsewhere {
+            return Err(Refused::NotDotLottie);
+        }
+    }
+    Ok(())
 }
 
 /// The pixels of a `data:image/<png|jpeg|webp|gif>;base64,…` URL; any
@@ -421,6 +449,52 @@ mod tests {
         // Files no asset names stay limited by their size.
         let font = stored(&[manifest, asset("", "a.png"), ("a.png", png(16, 16)), ("fonts/a.ttf", noise(1000))]);
         assert_eq!(check(&font), Ok(()));
+    }
+
+    #[test]
+    fn fonts_from_elsewhere_are_refused() {
+        let with_font = |path: &str| {
+            let animation = serde_json::json!({
+                "v": "5.7.4",
+                "layers": [],
+                "fonts": { "list": [{ "fName": "Sans", "fFamily": "Sans", "fStyle": "Regular", "origin": 1, "fPath": path }] },
+            });
+            check(&stored(&[
+                ("manifest.json", b"{}".to_vec()),
+                ("animations/a.json", animation.to_string().into_bytes()),
+            ]))
+        };
+        for path in [
+            "https://fonts.example/a.css",
+            "HTTP://fonts.example/a.ttf",
+            "//fonts.example/a.ttf",
+            "data:font/ttf;base64,AA",
+            "../a.ttf",
+        ] {
+            assert_eq!(with_font(path), Err(Refused::NotDotLottie), "{path}");
+        }
+        // A path that is not text, or a list that is not one, is refused too.
+        let animation_with = |fonts: serde_json::Value| {
+            let animation = serde_json::json!({ "v": "5.7.4", "layers": [], "fonts": fonts });
+            check(&stored(&[
+                ("manifest.json", b"{}".to_vec()),
+                ("animations/a.json", animation.to_string().into_bytes()),
+            ]))
+        };
+        for fonts in [
+            serde_json::json!({ "list": [{ "fName": "Sans", "fPath": { "href": "https://fonts.example/a.ttf" } }] }),
+            serde_json::json!({ "list": [{ "fName": "Sans", "fPath": ["https://fonts.example/a.ttf"] }] }),
+            serde_json::json!({ "list": [{ "fName": "Sans", "fPath": 1 }] }),
+            serde_json::json!({ "list": { "0": { "fName": "Sans", "fPath": "https://fonts.example/a.ttf" } } }),
+        ] {
+            assert_eq!(animation_with(fonts.clone()), Err(Refused::NotDotLottie), "{fonts}");
+        }
+        assert_eq!(animation_with(serde_json::json!({ "list": [{ "fName": "Sans", "fPath": null }] })), Ok(()));
+        assert_eq!(animation_with(serde_json::json!({ "list": [{ "fName": "Sans" }] })), Ok(()));
+        // The archive's own fonts, and the player's.
+        for path in ["", "/f/a.ttf", "fonts/a.ttf"] {
+            assert_eq!(with_font(path), Ok(()), "{path:?}");
+        }
     }
 
     #[test]
