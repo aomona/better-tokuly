@@ -4,6 +4,7 @@
 //! Hashtags and mentions are only recognised outside of links, so the
 //! fragment of `https://example.com/#top` is not a hashtag and the user part
 //! of `https://example.com/@someone` is not a mention.
+use tokuly_core::links;
 use unicode_normalization::UnicodeNormalization as _;
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -75,8 +76,10 @@ pub fn parse(text: &str) -> Parsed {
     let mut i = 0;
     while i < chars.len() {
         let previous = i.checked_sub(1).map(|p| chars[p]);
-        if let Some(end) = link_end(&chars, i, previous) {
-            i = end;
+        if previous.is_none_or(|p| !p.is_ascii_alphanumeric())
+            && let Some(length) = links::http_link_at(&chars[i..])
+        {
+            i += length;
             continue;
         }
         let c = chars[i];
@@ -134,24 +137,6 @@ fn run_end(chars: &[char], from: usize, accept: impl Fn(char) -> bool) -> usize 
         end += 1;
     }
     end
-}
-
-/// If an http(s) link starts at `start`, the index just past it. A link
-/// runs to the first character that cannot be part of one; Japanese text
-/// usually follows a link without a space, so any non-ASCII character ends it.
-fn link_end(chars: &[char], start: usize, previous: Option<char>) -> Option<usize> {
-    if previous.is_some_and(|p| p.is_ascii_alphanumeric()) {
-        return None;
-    }
-    let scheme_len = ["https://", "http://"].into_iter().find_map(|scheme| {
-        let matches = chars.len() - start >= scheme.len()
-            && chars[start..].iter().zip(scheme.chars()).all(|(a, b)| a.eq_ignore_ascii_case(&b));
-        matches.then_some(scheme.len())
-    })?;
-    let end = run_end(chars, start + scheme_len, |c| {
-        c.is_ascii_graphic() && !matches!(c, '<' | '>' | '"' | '`' | '{' | '}' | '|' | '\\' | '^')
-    });
-    (end > start + scheme_len).then_some(end)
 }
 
 /// A hashtag as stored and compared: without `#`, compatibility forms

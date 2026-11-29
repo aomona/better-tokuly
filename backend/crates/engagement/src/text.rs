@@ -1,7 +1,7 @@
 //! Everything this domain decides by looking at text: comment bodies,
 //! `@mentions`, the owner's word and link filters, emoji reactions,
 //! collection names and excerpts for notifications. Pure functions.
-use tokuly_core::prelude::*;
+use tokuly_core::{links, prelude::*};
 use unicode_normalization::UnicodeNormalization as _;
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -140,26 +140,22 @@ const LINK_TLDS: &[&str] = &[
     "site", "online", "club", "top", "cc", "be", "to", "fm",
 ];
 
-fn looks_like_domain(token: &str) -> bool {
-    let token = token.trim_matches(|c| c == '.' || c == '-');
-    match token.rsplit_once('.') {
-        Some((host, tld)) => {
-            LINK_TLDS.contains(&tld)
-                && host.split('.').all(|label| !label.is_empty())
-                && host.chars().any(|c| c.is_ascii_alphabetic())
-        }
-        None => false,
-    }
-}
-
 /// Whether a text contains a link: a URL, or a bare domain such as
 /// `example.com` (also when typed in full-width characters).
 pub fn contains_link(text: &str) -> bool {
     let folded = fold(text);
-    folded.contains("http://")
-        || folded.contains("https://")
-        || folded.contains("www.")
-        || folded.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-')).any(looks_like_domain)
+    links::links_and_domains(&folded).any(|link| {
+        let link = &folded[link];
+        link.contains("://") || link.starts_with("www.") || looks_like_domain(link)
+    })
+}
+
+/// Whether the host of a link without a scheme ends in one of [`LINK_TLDS`]
+/// and has a letter (`3.com` is not a link).
+fn looks_like_domain(link: &str) -> bool {
+    let host = link.split(['/', '?', '#', ':']).next().unwrap_or_default().trim_end_matches('.');
+    host.rsplit_once('.')
+        .is_some_and(|(name, tld)| LINK_TLDS.contains(&tld) && name.contains(|c: char| c.is_ascii_alphabetic()))
 }
 
 fn is_pictograph(c: char) -> bool {

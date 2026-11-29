@@ -1,6 +1,6 @@
 //! What a message may contain, free of I/O: text normalisation and limits,
 //! `@mentions`, the first link, emoji recognition and previews.
-use tokuly_core::{language, prelude::*};
+use tokuly_core::{language, links, prelude::*};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 /// Longest message text / media caption, in characters.
@@ -120,63 +120,12 @@ pub fn parse_mentions(text: &str) -> Mentions {
     found
 }
 
-/// The first http(s) link in a text, normalised, or `None`.
-///
-/// A link ends at whitespace, at a character that is not ASCII (Japanese
-/// text is written without spaces around links) or at an angle bracket or
-/// quote; punctuation that merely ends the sentence is not part of it.
+/// The first http(s) link in a text, normalised, or `None`
+/// (see [`tokuly_core::links`] for where a link ends).
 pub fn first_url(text: &str) -> Option<String> {
-    let lower = text.to_ascii_lowercase();
-    let mut from = 0;
-    while let Some(offset) = lower[from..].find("http") {
-        let start = from + offset;
-        let rest = &lower[start..];
-        let scheme = if rest.starts_with("https://") {
-            8
-        } else if rest.starts_with("http://") {
-            7
-        } else {
-            from = start + 4;
-            continue;
-        };
-        from = start + scheme;
-        if text[..start].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric()) {
-            continue;
-        }
-        let candidate = &text[start..];
-        let end = candidate
-            .find(|c: char| {
-                !c.is_ascii() || c.is_ascii_whitespace() || c.is_ascii_control() || matches!(c, '<' | '>' | '"' | '`')
-            })
-            .unwrap_or(candidate.len());
-        let mut url = &candidate[..end];
-        loop {
-            let trimmed = url.trim_end_matches(['.', ',', '!', '?', ':', ';', '\'', '*', '~']);
-            // A closing bracket belongs to the link only when it closes one opened inside it.
-            let trimmed = match trimmed.chars().next_back() {
-                Some(')') if trimmed.matches(')').count() > trimmed.matches('(').count() => {
-                    &trimmed[..trimmed.len() - 1]
-                }
-                Some(']') if trimmed.matches(']').count() > trimmed.matches('[').count() => {
-                    &trimmed[..trimmed.len() - 1]
-                }
-                Some('}') if trimmed.matches('}').count() > trimmed.matches('{').count() => {
-                    &trimmed[..trimmed.len() - 1]
-                }
-                _ => trimmed,
-            };
-            if trimmed.len() == url.len() {
-                break;
-            }
-            url = trimmed;
-        }
-        if url.len() > scheme {
-            if let Ok(normalized) = tokuly_media::link_preview::normalize_url(url) {
-                return Some(normalized.to_string());
-            }
-        }
-    }
-    None
+    links::http_links(text)
+        .find_map(|link| tokuly_media::link_preview::normalize_url(&text[link]).ok())
+        .map(|url| url.to_string())
 }
 
 /// Whether `c` belongs to the blocks that hold nothing but emoji and

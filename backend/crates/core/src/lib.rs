@@ -31,6 +31,7 @@ pub mod ids;
 pub mod jobs;
 pub mod keys;
 pub mod language;
+pub mod links;
 pub mod livekit;
 pub mod mail;
 pub mod outbound;

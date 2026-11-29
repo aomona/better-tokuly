@@ -5,6 +5,7 @@
 //! Hashtags and mentions are only recognised outside of links, so the
 //! fragment of `https://example.com/#top` is not a hashtag and the user part
 //! of `https://example.com/@someone` is not a mention.
+use tokuly_core::links;
 use unicode_normalization::UnicodeNormalization as _;
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -140,36 +141,13 @@ pub(crate) fn run_end(chars: &[char], from: usize, accept: fn(char) -> bool) -> 
     end
 }
 
-/// If a link starts at `start`, the index just past it.
-///
-/// A link runs to the first character that cannot be part of one. Japanese
-/// text usually follows a link without a space, so any non-ASCII character
-/// ends it. Sentence punctuation right after the link is not part of it.
+/// If an http(s) link starts at `start`, the index just past it (see
+/// [`tokuly_core::links`] for where a link ends).
 pub(crate) fn url_end(chars: &[char], start: usize, previous: Option<char>) -> Option<usize> {
     if previous.is_some_and(|p| p.is_ascii_alphanumeric()) {
         return None;
     }
-    let scheme_len = ["https://", "http://"].into_iter().find_map(|scheme| {
-        let matches = chars[start..].iter().zip(scheme.chars()).filter(|(a, b)| a.eq_ignore_ascii_case(b)).count()
-            == scheme.len();
-        matches.then_some(scheme.len())
-    })?;
-    let mut end = run_end(chars, start + scheme_len, |c| {
-        c.is_ascii_graphic() && !matches!(c, '<' | '>' | '"' | '`' | '{' | '}' | '|' | '\\' | '^')
-    });
-    while end > start + scheme_len {
-        let last = chars[end - 1];
-        let unbalanced_close = last == ')' && {
-            let inside = &chars[start..end];
-            inside.iter().filter(|c| **c == ')').count() > inside.iter().filter(|c| **c == '(').count()
-        };
-        if matches!(last, '.' | ',' | '!' | '?' | ':' | ';' | '\'' | ']') || unbalanced_close {
-            end -= 1;
-        } else {
-            break;
-        }
-    }
-    (end > start + scheme_len).then_some(end)
+    links::http_link_at(&chars[start..]).map(|length| start + length)
 }
 
 /// A hashtag as stored and compared: without `#`, compatibility forms

@@ -2601,6 +2601,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "html-escape"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
+
+[[package]]
 name = "html5ever"
 version = "0.40.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3327,6 +3333,15 @@ checksum = "54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733"
 dependencies = [
  "cc",
  "glob",
+]
+
+[[package]]
+name = "linkify"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19ddb16a872aaef460efdefe77da5f20e12226d220580952710c4a9d60e1aa7c"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -6287,6 +6302,7 @@ dependencies = [
  "ipnet",
  "jsonwebtoken 12.0.0",
  "lettre",
+ "linkify",
  "meilisearch-sdk",
  "moka",
  "opentelemetry",
@@ -6461,6 +6477,7 @@ dependencies = [
  "connectrpc",
  "ego-tree",
  "futures",
+ "html-escape",
  "http-body-util",
  "opentelemetry",
  "parking_lot 0.13.0",
