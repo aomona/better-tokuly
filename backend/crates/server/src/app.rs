@@ -8,7 +8,7 @@ use tokuly_admin::{Admin, AdminConfig};
 use tokuly_ask::{Ask, AskConfig};
 use tokuly_chat::{Chat, ChatConfig};
 use tokuly_community::{Community, CommunityConfig};
-use tokuly_core::{Core, analytics, auth::auth_middleware, events};
+use tokuly_core::{Core, analytics, auth::auth_middleware, events, validation::ValidationReasons};
 use tokuly_dev::{Dev, DevConfig};
 use tokuly_emoji::{Emoji, EmojiConfig};
 use tokuly_engagement::{Engagement, EngagementConfig};
@@ -420,7 +420,12 @@ pub fn api_router(core: Core, domains: &Domains, api: &ApiConfig) -> axum::Route
         .merge(domains.identity.http_routes())
         // ActivityPub: WebFinger and `/ap/*`, for other servers (off unless federation is on).
         .merge(domains.federation.http_routes())
-        .fallback_service(connect.into_axum_service().with_deadline_policy(api.deadlines()))
+        .fallback_service(
+            connect
+                .into_axum_service()
+                .with_interceptor(ValidationReasons::from_descriptors(tokuly_proto::FILE_DESCRIPTOR_SET))
+                .with_deadline_policy(api.deadlines()),
+        )
         .layer(axum::middleware::from_fn_with_state(core.auth_layer.clone(), auth_middleware))
         // Our own infrastructure calling in. Both prove who they are in
         // `Authorization` with something that is not a token of ours, so they

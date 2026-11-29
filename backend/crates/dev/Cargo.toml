@@ -24,6 +24,8 @@ buffa.workspace = true
 # The descriptor.proto types, to read the API's own descriptor set (same
 # version as buffa; already in the tree through the code generator).
 buffa-descriptor = "0.9.2"
+# The `buf.validate` rules in their JSON form, for the API reference.
+protovalidate-buffa = { workspace = true, features = ["json"] }
 sqlx.workspace = true
 redis.workspace = true
 reqwest.workspace = true

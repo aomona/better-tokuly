@@ -190,6 +190,12 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
           "Apache-2.0",
           "BSD-3-Clause",
         ),
+        library(
+          "protovalidate-es",
+          "@bufbuild/protovalidate",
+          "https://github.com/bufbuild/protovalidate-es",
+          "Apache-2.0",
+        ),
         library("node-qrcode", "qrcode", "https://github.com/soldair/node-qrcode", "MIT"),
         library("p-retry", "p-retry", "https://github.com/sindresorhus/p-retry", "MIT"),
         library(

@@ -55,11 +55,13 @@ jobs:
             proto:
               - 'proto/**'
               - 'buf.yaml'
+              - 'buf.lock'
             backend:
               - 'backend/**'
               - 'tokuly.example.toml'
               - 'proto/**'
               - 'buf.yaml'
+              - 'buf.lock'
               - 'compose.dev.yaml'
               - 'tools/ci/backend-packages.sh'
               - 'tools/ci/test-archive.sh'

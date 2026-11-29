@@ -21,7 +21,7 @@ COPY packages/miniapp/package.json packages/miniapp/
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @tokuly/web...
-COPY buf.yaml tsconfig.base.json ./
+COPY buf.yaml buf.lock tsconfig.base.json ./
 COPY proto ./proto
 COPY packages ./packages
 COPY apps/web ./apps/web

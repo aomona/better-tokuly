@@ -14,6 +14,7 @@ on:
       - backend/**
       - proto/**
       - buf.yaml
+      - buf.lock
       - infra/docker/backend.Dockerfile
       - .github/workflows/backend-image.yml
       - tools/ci/registry-image.sh
@@ -52,7 +53,7 @@ jobs:
       - name: Look for an image of this backend
         id: existing
         run: |
-          image=$(tools/ci/registry-image.sh ci-backend -- backend proto buf.yaml infra/docker/backend.Dockerfile || true)
+          image=$(tools/ci/registry-image.sh ci-backend -- backend proto buf.yaml buf.lock infra/docker/backend.Dockerfile || true)
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "Existing image: ${image:-none}"
           tags="$PACKAGE:sha-$GITHUB_SHA"

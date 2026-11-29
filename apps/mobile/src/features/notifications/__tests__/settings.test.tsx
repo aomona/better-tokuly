@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { create, notify } from "@tokuly/api";
+import { create, notify, requestRules } from "@tokuly/api";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { currentAccount } from "#/features/session/account";
 import { api } from "#/lib/api";
@@ -59,6 +59,13 @@ async function open() {
 }
 
 describe("notification settings", () => {
+  // The rule checker is big: loaded and run once (on a cold cache, transformed) before any test's
+  // clock runs, as the app has it ready long before anyone picks a time.
+  beforeAll(async () => {
+    const rules = await requestRules();
+    rules.refusal(notify.QuietHoursSchema, create(notify.QuietHoursSchema));
+  }, 60_000);
+
   it("choose what a push shows on the lock screen", async () => {
     const main = await open();
     await fireEvent.press(screen.getByTestId("push-preview-senderOnly"));
@@ -81,9 +88,10 @@ describe("notification settings", () => {
     expect(main.updates[1]).toEqual({
       quietHours: { enabled: true, startMinute: 22 * 60, endMinute: 8 * 60 },
     });
-    // The start is never offered as the end: the window needs two different times.
+    // The start is never offered as the end: the rules of `QuietHours` need two different
+    // times (once they have loaded).
     await fireEvent.press(screen.getByTestId("quiet-end"));
-    expect(screen.queryByTestId(`quiet-end-${22 * 60}`)).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId(`quiet-end-${22 * 60}`)).toBeNull());
   });
 
   it("switch a category's push off and keep it in the inbox", async () => {

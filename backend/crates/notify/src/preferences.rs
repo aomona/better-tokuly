@@ -11,7 +11,6 @@ use tokuly_proto::notify::{CategoryPreference, Preferences, PushPause, PushPrevi
 
 use crate::categories::{self, CATEGORIES};
 
-pub const MINUTES_PER_DAY: i32 = 24 * 60;
 /// Time zone assumed when an account's zone cannot be parsed (it is the
 /// column's default too).
 const FALLBACK_TIME_ZONE: chrono_tz::Tz = chrono_tz::Asia::Tokyo;
@@ -95,25 +94,6 @@ pub fn in_quiet_hours(time_zone: &str, start_minute: i16, end_minute: i16, now: 
 /// window wraps past midnight (22:00-07:00).
 pub fn window_contains(start: i32, end: i32, minute: i32) -> bool {
     if start < end { (start..end).contains(&minute) } else { minute >= start || minute < end }
-}
-
-/// Validates quiet hours sent by a client.
-pub fn validate_quiet_hours(quiet: &QuietHours) -> AppResult<()> {
-    let in_day = |minute: i32| (0..MINUTES_PER_DAY).contains(&minute);
-    ensure!(
-        in_day(quiet.start_minute) && in_day(quiet.end_minute),
-        invalid,
-        "QUIET_HOURS_INVALID",
-        "quiet hours are minutes after midnight (0-1439)"
-    );
-    // An empty window would silently do nothing; a whole day is what the pause is for.
-    ensure!(
-        quiet.start_minute != quiet.end_minute,
-        invalid,
-        "QUIET_HOURS_INVALID",
-        "quiet hours must start and end at different times"
-    );
-    Ok(())
 }
 
 /// The stored preview setting (`notify_settings.push_preview`); a value
@@ -360,16 +340,5 @@ mod tests {
         assert!(is_paused(true, None, now), "no end: until resumed");
         assert!(is_paused(true, Some(utc(13, 0)), now));
         assert!(!is_paused(true, Some(utc(11, 0)), now), "the pause ran out");
-    }
-
-    #[test]
-    fn quiet_hours_validation() {
-        let quiet =
-            |start_minute, end_minute| QuietHours { enabled: true, start_minute, end_minute, ..Default::default() };
-        assert!(validate_quiet_hours(&quiet(1320, 420)).is_ok());
-        assert!(validate_quiet_hours(&quiet(0, 1439)).is_ok());
-        for bad in [quiet(-1, 10), quiet(10, 1440), quiet(600, 600)] {
-            assert_eq!(validate_quiet_hours(&bad).unwrap_err().reason, "QUIET_HOURS_INVALID");
-        }
     }
 }

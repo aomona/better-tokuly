@@ -1,21 +1,24 @@
 //! The API reference, read from the descriptor set the server embeds
 //! (`tokuly_proto::FILE_DESCRIPTOR_SET`): services and methods with the
 //! comments of the proto files, what a token needs to call each, and JSON
-//! Schemas of requests and responses in their JSON form.
+//! Schemas of requests and responses in their JSON form, with the
+//! `buf.validate` rules a request must meet and the reason it is refused with
+//! otherwise (`docs/validation.md`).
 use std::collections::{BTreeMap, HashMap};
 
-use buffa::Message as _;
+use buffa::{ExtensionSet as _, Message as _};
 use buffa_descriptor::generated::descriptor::{
     DescriptorProto, EnumDescriptorProto, FieldDescriptorProto, FileDescriptorProto, FileDescriptorSet,
     field_descriptor_proto::{Label, Type},
 };
 use connectrpc::{RequestContext, ServiceRequest, ServiceResult};
+use protovalidate_buffa::proto::__buffa::ext as validate;
 use serde_json::{Value, json};
 use tokuly_core::{
     api_tokens::{Access, access_for},
     prelude::*,
 };
-use tokuly_proto::dev::*;
+use tokuly_proto::{common::__buffa::ext as options, dev::*};
 
 use crate::Dev;
 
@@ -51,6 +54,10 @@ struct FieldDoc {
     repeated: bool,
     /// The oneof the field belongs to.
     oneof: Option<String>,
+    /// Its `(buf.validate.field)` rules in their JSON form.
+    rules: Option<Value>,
+    /// `(tokuly.common.v1.reason)` and `rule_reasons`.
+    reasons: Option<Value>,
 }
 
 struct MessageDoc {
@@ -58,6 +65,8 @@ struct MessageDoc {
     fields: Vec<FieldDoc>,
     /// A synthetic `map<K, V>` entry.
     map_entry: bool,
+    /// Its `(buf.validate.message)` CEL rules in their JSON form.
+    rules: Vec<Value>,
 }
 
 struct EnumDoc {
@@ -256,11 +265,23 @@ impl Reference {
                 .filter(|_| !field.proto3_optional.unwrap_or(false))
                 .and_then(|i| message.oneof_decl.get(i as usize))
                 .and_then(|oneof| oneof.name.clone()),
+            rules: field
+                .options
+                .as_option()
+                .and_then(|o| o.extension(&validate::FIELD))
+                .and_then(|rules| serde_json::to_value(&rules).ok()),
+            reasons: field.options.as_option().and_then(reasons),
         };
         let doc = MessageDoc {
             description: comments.at(path),
             fields: message.field.iter().enumerate().map(field).collect(),
             map_entry: message.options.as_option().and_then(|options| options.map_entry).unwrap_or(false),
+            rules: message
+                .options
+                .as_option()
+                .and_then(|o| o.extension(&validate::MESSAGE))
+                .map(|rules| rules.cel.iter().filter_map(|rule| serde_json::to_value(rule).ok()).collect())
+                .unwrap_or_default(),
         };
         self.messages.insert(name, doc);
     }
@@ -298,6 +319,13 @@ impl Reference {
         if field.repeated {
             schema = json!({ "type": "array", "items": schema });
         }
+        if let Some(rules) = &field.rules {
+            constrain(&mut schema, rules);
+            schema["x-rules"] = rules.clone();
+        }
+        if let Some(reasons) = &field.reasons {
+            schema["x-reasons"] = reasons.clone();
+        }
         describe(schema, &field.description)
     }
 
@@ -329,6 +357,9 @@ impl Reference {
         let mut schema = json!({ "type": "object", "properties": properties });
         if !oneofs.is_empty() {
             schema["x-oneofs"] = json!(oneofs);
+        }
+        if !message.rules.is_empty() {
+            schema["x-rules"] = json!(message.rules);
         }
         describe(schema, &message.description)
     }
@@ -392,6 +423,72 @@ impl Reference {
         let service = self.services.iter().find(|s| s.name == service)?;
         let method = service.methods.iter().find(|m| m.name == method)?;
         Some(self.method_proto(service, method, true))
+    }
+}
+
+/// `(tokuly.common.v1.reason)` and `rule_reasons` as
+/// `{ "reason": "…", "rules": { "repeated.max_items": "…" } }`.
+fn reasons(field: &buffa_descriptor::generated::descriptor::FieldOptions) -> Option<Value> {
+    let reason = field.extension(&options::REASON);
+    let rules: BTreeMap<String, String> =
+        field.extension(&options::RULE_REASONS).into_iter().map(|r| (r.rule, r.reason)).collect();
+    if reason.is_none() && rules.is_empty() {
+        return None;
+    }
+    let mut out = json!({ "reason": reason });
+    if !rules.is_empty() {
+        out["rules"] = json!(rules);
+    }
+    Some(out)
+}
+
+/// The JSON Schema keywords that say the same as `buf.validate` rules (in
+/// their JSON form), for readers and tools that know JSON Schema only.
+/// The rules themselves stay next to them in `x-rules`.
+fn constrain(schema: &mut Value, rules: &Value) {
+    let Some(rules) = rules.as_object() else { return };
+    // 64-bit lengths and bounds are strings in proto3 JSON.
+    let number = |value: &Value| match value {
+        Value::String(text) => text.parse::<f64>().ok().map(Value::from),
+        other => other.is_number().then(|| other.clone()),
+    };
+    for (kind, kind_rules) in rules {
+        let Some(kind_rules) = kind_rules.as_object() else { continue };
+        if kind == "repeated" {
+            for (rule, keyword) in [("minItems", "minItems"), ("maxItems", "maxItems")] {
+                if let Some(value) = kind_rules.get(rule).and_then(number) {
+                    schema[keyword] = value;
+                }
+            }
+            if kind_rules.get("unique") == Some(&Value::Bool(true)) {
+                schema["uniqueItems"] = Value::Bool(true);
+            }
+            if let (Some(items), Some(item_schema)) = (kind_rules.get("items"), schema.get_mut("items")) {
+                constrain(item_schema, items);
+            }
+            continue;
+        }
+        let keywords: &[(&str, &str)] = if kind == "string" {
+            &[("minLen", "minLength"), ("maxLen", "maxLength")]
+        } else {
+            &[("gte", "minimum"), ("gt", "exclusiveMinimum"), ("lte", "maximum"), ("lt", "exclusiveMaximum")]
+        };
+        for (rule, keyword) in keywords {
+            if let Some(value) = kind_rules.get(*rule).and_then(number) {
+                schema[*keyword] = value;
+            }
+        }
+        if let Some(pattern) = kind_rules.get("pattern") {
+            schema["pattern"] = pattern.clone();
+        }
+        for format in ["uuid", "email", "uri", "hostname", "ipv4", "ipv6"] {
+            if kind_rules.get(format) == Some(&Value::Bool(true)) {
+                schema["format"] = json!(format);
+            }
+        }
+        if let Some(values) = kind_rules.get("in") {
+            schema["enum"] = values.clone();
+        }
     }
 }
 
@@ -572,6 +669,27 @@ mod tests {
         assert!(
             reference.method("/tokuly.dev.v1.TokenService/Nope").is_none() && reference.method("nonsense").is_none()
         );
+    }
+
+    #[test]
+    fn request_rules_and_their_reasons_are_part_of_the_schema() {
+        let reference = reference();
+        let delete = reference.schema("tokuly.notify.v1.DeleteNotificationsRequest");
+        let ids = &delete["$defs"]["tokuly.notify.v1.DeleteNotificationsRequest"]["properties"]["notificationIds"];
+        assert_eq!((ids["minItems"].as_f64(), ids["maxItems"].as_f64()), (Some(1.0), Some(200.0)));
+        assert_eq!(ids["items"]["format"], "uuid");
+        assert_eq!(ids["x-reasons"]["reason"], "IDS_REQUIRED");
+        assert_eq!(ids["x-reasons"]["rules"]["repeated.max_items"], "TOO_MANY_IDS");
+
+        let pause = reference.schema("tokuly.notify.v1.PausePushRequest");
+        let seconds = &pause["$defs"]["tokuly.notify.v1.PausePushRequest"]["properties"]["durationSeconds"];
+        assert_eq!((seconds["minimum"].as_f64(), seconds["maximum"].as_f64()), (Some(0.0), Some(2_592_000.0)));
+        assert_eq!(seconds["x-rules"]["int32"]["lte"], 2_592_000);
+
+        let preferences = reference.schema("tokuly.notify.v1.UpdatePreferencesRequest");
+        let quiet = &preferences["$defs"]["tokuly.notify.v1.QuietHours"];
+        assert_eq!(quiet["properties"]["startMinute"]["exclusiveMaximum"].as_f64(), Some(1440.0));
+        assert_eq!(quiet["x-rules"][0]["id"], "QUIET_HOURS_INVALID");
     }
 
     #[test]

@@ -4,15 +4,25 @@
 //! same name. `buf build` produces a descriptor set of the enabled packages
 //! (so buf.yaml stays the single source of truth for the module layout) and
 //! `connectrpc-build` turns it into buffa message types plus Connect RPC
-//! service traits and, behind the `client` feature, clients.
+//! service traits and, behind the `client` feature, clients. The same
+//! descriptor set gives `protovalidate-buffa` the `buf.validate` rules, which
+//! it turns into `Validate` impls (docs/validation.md).
 //!
 //! Only the enabled packages are inputs of the build: editing a `.proto` of
 //! a package nobody in a build uses recompiles nothing in that build.
 use std::{
+    collections::{BTreeMap, HashSet},
     env,
     path::{Path, PathBuf},
     process::Command,
 };
+
+use buffa::Message as _;
+use buffa_codegen::generated::{
+    compiler::CodeGeneratorRequest,
+    descriptor::{DescriptorProto, FileDescriptorProto, FileDescriptorSet},
+};
+use protoc_gen_protovalidate_buffa::{emit, scan};
 
 /// Features of this crate that are not proto packages.
 const OTHER_FEATURES: &[&str] = &["client"];
@@ -59,17 +69,16 @@ fn imports(file: &Path) -> Vec<String> {
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     // TOKULY_PROTO_ROOT lets container builds point at a copied proto tree.
-    let repo_root = env::var("TOKULY_PROTO_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| manifest_dir.join("../../.."));
+    let repo_root = env::var("TOKULY_PROTO_ROOT").map(PathBuf::from).unwrap_or_else(|_| manifest_dir.join("../../.."));
     let proto_dir = repo_root.join("proto");
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
     let descriptor = out_dir.join("tokuly.binpb");
 
-    // What this script reads: buf.yaml, the directories of the enabled
+    // What this script reads: buf.yaml and buf.lock, the directories of the enabled
     // packages (below) and a few variables. Nothing else may be declared: see
     // `emit_rerun_directives` at the end.
     println!("cargo:rerun-if-changed={}", repo_root.join("buf.yaml").display());
+    println!("cargo:rerun-if-changed={}", repo_root.join("buf.lock").display());
     println!("cargo:rerun-if-env-changed=TOKULY_PROTO_ROOT");
     println!("cargo:rerun-if-env-changed=BUF");
     // The generator's limit on descriptor size (for very large schemas).
@@ -99,6 +108,7 @@ fn main() {
         // Nothing asked for: `lib.rs` still includes these two.
         std::fs::write(out_dir.join("_tokuly.rs"), "").expect("cannot write to OUT_DIR");
         std::fs::write(out_dir.join("tokuly_descriptor.bin"), "").expect("cannot write to OUT_DIR");
+        std::fs::write(out_dir.join("_validate.rs"), "").expect("cannot write to OUT_DIR");
         return;
     }
 
@@ -109,7 +119,8 @@ fn main() {
         // Limits the build to these packages and whatever they import.
         build.arg("--path").arg(format!("proto/tokuly/{package}"));
     }
-    let status = build.status().unwrap_or_else(|e| panic!("failed to run `{buf}` (install buf: https://buf.build): {e}"));
+    let status =
+        build.status().unwrap_or_else(|e| panic!("failed to run `{buf}` (install buf: https://buf.build): {e}"));
     assert!(status.success(), "`buf build` failed");
 
     connectrpc_build::Config::new()
@@ -127,4 +138,79 @@ fn main() {
         .gate_client_feature(true)
         .compile()
         .expect("protobuf code generation failed");
+
+    validators(&descriptor, &files, &out_dir);
+}
+
+/// Writes `Validate` impls for every message an RPC of these files takes,
+/// directly or inside another message (responses are never validated), one
+/// `<package>.validate.rs` per package, and `_validate.rs`, which puts each
+/// of them next to its package's messages.
+fn validators(descriptor: &Path, files: &[String], out_dir: &Path) {
+    let bytes = std::fs::read(descriptor).expect("cannot read the descriptor set");
+    let set = FileDescriptorSet::decode_from_slice(&bytes).expect("invalid descriptor set");
+    let inputs = request_messages(&set.file, files);
+    let request = CodeGeneratorRequest { file_to_generate: files.to_vec(), proto_file: set.file, ..Default::default() };
+    let mut messages = scan::gather(&request).expect("cannot read the buf.validate rules");
+    messages.retain(|message| inputs.contains(&message.proto_name));
+    let options = emit::Options { packaging: false, file_per_package: true, ..Default::default() };
+    let generated = emit::render_with_options(&messages, &options).expect("validator generation failed");
+
+    // package (`tokuly.notify.v1`) -> its file
+    let mut packages = BTreeMap::new();
+    for file in generated {
+        let (Some(name), Some(content)) = (file.name, file.content) else { continue };
+        std::fs::write(out_dir.join(&name), content).expect("cannot write to OUT_DIR");
+        let package = name.strip_suffix(".validate.rs").expect("a validator file").to_owned();
+        packages.insert(package, name);
+    }
+    let modules: String = packages
+        .iter()
+        .map(|(package, file)| {
+            let path = package.replace('.', "::");
+            format!(
+                "#[allow(unused_imports)]\npub mod {module} {{\n    use crate::{{tokuly, {path}::*}};\n    include!(concat!(env!(\"OUT_DIR\"), \"/{file}\"));\n}}\n",
+                module = package.replace('.', "_"),
+            )
+        })
+        .collect();
+    std::fs::write(out_dir.join("_validate.rs"), modules).expect("cannot write to OUT_DIR");
+}
+
+/// Full names (`tokuly.notify.v1.MarkReadRequest`) of the RPC inputs of
+/// `files` and of every message reachable from their fields.
+fn request_messages(all: &[FileDescriptorProto], files: &[String]) -> HashSet<String> {
+    let mut messages: BTreeMap<String, &DescriptorProto> = BTreeMap::new();
+    fn collect<'a>(prefix: &str, list: &'a [DescriptorProto], into: &mut BTreeMap<String, &'a DescriptorProto>) {
+        for message in list {
+            let name = format!("{prefix}.{}", message.name.as_deref().unwrap_or_default());
+            collect(&name, &message.nested_type, into);
+            into.insert(name, message);
+        }
+    }
+    for file in all {
+        collect(file.package.as_deref().unwrap_or_default(), &file.message_type, &mut messages);
+    }
+
+    let mut pending: Vec<String> = all
+        .iter()
+        .filter(|file| files.iter().any(|name| file.name.as_deref() == Some(name.as_str())))
+        .flat_map(|file| &file.service)
+        .flat_map(|service| &service.method)
+        .filter_map(|method| method.input_type.as_deref())
+        .map(|name| name.trim_start_matches('.').to_owned())
+        .collect();
+    let mut reachable = HashSet::new();
+    while let Some(name) = pending.pop() {
+        if !reachable.insert(name.clone()) {
+            continue;
+        }
+        let Some(message) = messages.get(&name) else { continue };
+        for field in &message.field {
+            if let Some(type_name) = field.type_name.as_deref() {
+                pending.push(type_name.trim_start_matches('.').to_owned());
+            }
+        }
+    }
+    reachable
 }

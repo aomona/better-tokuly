@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "catalog:",
+    "@bufbuild/protovalidate": "catalog:",
     "@connectrpc/connect": "catalog:",
     "@connectrpc/connect-web": "catalog:"
   },

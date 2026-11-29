@@ -60,9 +60,28 @@ function raisedReasons(): Set<string> {
   return reasons;
 }
 
+/**
+ * The reasons a request is refused with by its `buf.validate` rules
+ * (`docs/validation.md`): `(tokuly.common.v1.reason)`, `rule_reasons` and
+ * the ids of CEL rules, which are reasons.
+ */
+function ruleReasons(): Set<string> {
+  const reasons = new Set<string>();
+  for (const file of files(join(repo, "proto"), ".proto")) {
+    const text = readFileSync(file, "utf8");
+    for (const [, reason] of text.matchAll(
+      /(?:\(tokuly\.common\.v1\.reason\)\s*=|\breason:|\bid:)\s*"([A-Z][A-Z0-9_]*)"/g,
+    ))
+      reasons.add(reason ?? "");
+  }
+  return reasons;
+}
+
 // The app shows any of them wherever it happens, whatever strings it has loaded (`@tokuly/core/errors`).
 it("has a text for every reason the API can return, in both languages", () => {
-  const reasons = [...new Set([...documentedReasons(), ...raisedReasons()])].sort();
+  const reasons = [
+    ...new Set([...documentedReasons(), ...raisedReasons(), ...ruleReasons()]),
+  ].sort();
   expect(reasons.length).toBeGreaterThan(900);
   expect(reasons.filter((reason) => !(reason in ja))).toEqual([]);
   expect(reasons.filter((reason) => !(reason in en))).toEqual([]);

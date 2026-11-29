@@ -12,7 +12,6 @@ use crate::{
     preferences,
 };
 
-const MAX_PAUSE_SECONDS: i32 = 30 * 24 * 3600;
 const MAX_MUTES_PAGE_SIZE: i64 = 100;
 
 /// Mutes or unmutes `muted_user_id` for `user_id` as of `at`. Used by the
@@ -68,6 +67,7 @@ impl Notify {
     }
 }
 
+#[protovalidate_buffa::connect_impl]
 impl PreferencesService for Notify {
     async fn get_preferences(
         &self,
@@ -104,13 +104,10 @@ impl PreferencesService for Notify {
                 );
             }
             let quiet_hours = request.quiet_hours.as_option();
-            if let Some(quiet) = quiet_hours {
-                preferences::validate_quiet_hours(quiet)?;
-            }
+            // UNSPECIFIED keeps the setting; the request's rules let no unknown value in.
             let push_preview = match request.push_preview.as_known() {
-                Some(PushPreview::PUSH_PREVIEW_UNSPECIFIED) => None,
+                Some(PushPreview::PUSH_PREVIEW_UNSPECIFIED) | None => None,
                 Some(preview) => Some(preview as i16),
-                None => bail!(invalid, "PUSH_PREVIEW_INVALID", "unknown push preview setting"),
             };
 
             let mut tx = self.core.db.begin().await?;
@@ -174,7 +171,6 @@ impl PreferencesService for Notify {
         handle(async {
             let user_id = ctx.user_id()?;
             let seconds = request.duration_seconds;
-            ensure!((0..=MAX_PAUSE_SECONDS).contains(&seconds), invalid, "PAUSE_DURATION_INVALID", "a pause lasts at most 30 days (0 = until resumed)");
             let until = (seconds > 0).then(|| now() + chrono::Duration::seconds(seconds as i64));
             sqlx::query(
                 "INSERT INTO notify_settings (user_id, push_paused, push_paused_until) VALUES ($1, true, $2)

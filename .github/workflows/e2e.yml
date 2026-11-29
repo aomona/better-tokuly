@@ -147,7 +147,7 @@ jobs:
               build+=" $name" images+=" $name=$REGISTRY/ci-$name:$TAG"
             fi
           }
-          choose backend backend proto buf.yaml infra/docker/backend.Dockerfile
+          choose backend backend proto buf.yaml buf.lock infra/docker/backend.Dockerfile
           choose tiles infra/tiles
           choose postgres infra/postgres
           echo "build=$build" >> "$GITHUB_OUTPUT"

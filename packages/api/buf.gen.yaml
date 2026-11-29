@@ -3,6 +3,8 @@ clean: true
 plugins:
   - local: protoc-gen-es
     out: src/gen
+    # Also `buf/validate/validate.proto`, whose options the protos use.
+    include_imports: true
     opt:
       - target=ts
       - import_extension=js

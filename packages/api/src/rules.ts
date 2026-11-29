@@ -1,0 +1,93 @@
+import {
+  type DescField,
+  type DescMessage,
+  getOption,
+  hasOption,
+  type MessageShape,
+} from "@bufbuild/protobuf";
+import type { Validator } from "@bufbuild/protovalidate";
+import { type FieldRules, field as fieldRules } from "./gen/buf/validate/validate_pb.js";
+import { reason, rule_reasons } from "./gen/tokuly/common/v1/options_pb.js";
+
+/**
+ * The request rules of the protos (`buf.validate`, docs/validation.md), for
+ * forms: the same rules the server refuses a request by, with the same
+ * reasons, so a form can say what is wrong before anything is sent.
+ */
+
+function fieldOf(schema: DescMessage, name: string): DescField | undefined {
+  return schema.fields.find((field) => field.name === name || field.localName === name);
+}
+
+/** The `buf.validate` rules of a field (by its proto or TypeScript name). */
+export function rulesOf(schema: DescMessage, name: string): FieldRules | undefined {
+  const field = fieldOf(schema, name);
+  return field && hasOption(field, fieldRules) ? getOption(field, fieldRules) : undefined;
+}
+
+/** The most characters (code points, as the server counts) a string field takes. */
+export function maxLength(schema: DescMessage, name: string): number | undefined {
+  const rules = rulesOf(schema, name)?.type;
+  return rules?.case === "string" && rules.value.maxLen !== undefined
+    ? Number(rules.value.maxLen)
+    : undefined;
+}
+
+/** `text` cut to `max` code points: what a field with that `maxLength` accepts. */
+export function clip(text: string, max: number | undefined): string {
+  if (max === undefined) return text;
+  const chars = Array.from(text);
+  return chars.length > max ? chars.slice(0, max).join("") : text;
+}
+
+/** CEL rules carry their reason as their id (`QUIET_HOURS_INVALID`). */
+const REASON = /^[A-Z][A-Z0-9_]*$/;
+
+/** Checks requests against their rules; see {@link requestRules}. */
+export interface RequestRules {
+  /**
+   * The reason the server would refuse this request with (the `errors`
+   * texts), or `undefined` when it meets its rules (or they cannot be run here).
+   */
+  refusal<Desc extends DescMessage>(schema: Desc, message: MessageShape<Desc>): string | undefined;
+}
+
+let loading: Promise<RequestRules> | undefined;
+
+/**
+ * The rule checker. It brings a CEL and an RE2 engine (about 100 kB), so it
+ * is loaded on first use, by the forms that need it.
+ */
+export function requestRules(): Promise<RequestRules> {
+  loading ??= import("@bufbuild/protovalidate").then(
+    ({ createValidator }) => checker(createValidator()),
+    (error: unknown) => {
+      // A failed load (the connection dropped) is tried again next time.
+      loading = undefined;
+      throw error;
+    },
+  );
+  return loading;
+}
+
+function checker(validator: Validator): RequestRules {
+  return {
+    refusal(schema, message) {
+      const result = validator.validate(schema, message);
+      if (result.kind === "valid") return undefined;
+      // The checker itself failed (a rule it cannot run here): the server decides, as before
+      // it has loaded. Refusing would turn every value down.
+      if (result.kind === "error") return undefined;
+      const [first] = result.error.violations;
+      if (!first) return undefined;
+      if (REASON.test(first.ruleId)) return first.ruleId;
+      const field = first.field.findLast((item): item is DescField => item.kind === "field");
+      if (!field) return "INVALID_ARGUMENT";
+      // An empty value breaks a format rule as `<rule>_empty` (`string.uuid_empty`): the
+      // rule's own reason covers both.
+      const rule = first.ruleId.replace(/_empty$/, "");
+      const own = getOption(field, rule_reasons).find((r) => r.rule === rule);
+      return own?.reason || getOption(field, reason) || "INVALID_ARGUMENT";
+    },
+  };
+}

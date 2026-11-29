@@ -233,7 +233,14 @@ async fn registrations_are_validated() {
     // With credentials, native tokens are checked for shape.
     let ctx = start_with(all_channels()).await;
     let alice = ctx.app.user("alice").await;
-    for request in [fcm_token("has spaces in it"), apns_token("abc", false), apns_token(&"zz".repeat(32), false)] {
+    for request in [
+        fcm_token("has spaces in it"),
+        fcm_token(""),
+        fcm_token(&"a".repeat(4097)),
+        apns_token("abc", false),
+        apns_token(&"zz".repeat(32), false),
+        apns_token(&"a".repeat(65), false),
+    ] {
         assert_eq!(try_register(&ctx, &alice, &request).await.unwrap_err().reason, "TOKEN_INVALID");
     }
 }

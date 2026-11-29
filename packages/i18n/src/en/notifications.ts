@@ -120,7 +120,6 @@ export default {
     start: "From",
     end: "Until",
     nextDay: "Until this time the next day",
-    sameTime: "Pick two different times",
     zone: "Time zone: {{zone}}",
     zoneDiffers: "This device seems to be in {{zone}}",
     zoneAdopt: "Use it",
@@ -182,4 +181,7 @@ export default {
     },
   },
   settings: { title: "Notification settings" },
+  errors: {
+    QUIET_HOURS_INVALID: "Pick two different times",
+  },
 } as const;

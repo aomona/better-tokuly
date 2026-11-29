@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { identity, type notify } from "@tokuly/api";
+import { create, identity, notify } from "@tokuly/api";
 import { Globe, Moon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,7 +8,8 @@ import { Card, Chip } from "#/components/ui/card";
 import { TextField } from "#/components/ui/field";
 import { api } from "#/lib/api";
 import { cn } from "#/lib/cn";
-import { errorMessage } from "#/lib/errors";
+import { errorMessage, reasonText } from "#/lib/errors";
+import { useRequestRules } from "#/lib/request-rules";
 import { useTranslation } from "#/lib/use-translation";
 import { notifyKeys } from "../api";
 import { type QuietHoursValue, usePreferenceActions } from "../preferences";
@@ -28,7 +29,16 @@ export function QuietHoursCard({ preferences }: { preferences: notify.Preference
   const [draft, setDraft] = useState<{ start?: string; end?: string }>({});
   const start = draft.start ?? minutesToTime(quiet.startMinute);
   const end = draft.end ?? minutesToTime(quiet.endMinute);
-  const sameTime = timeToMinutes(start) !== null && timeToMinutes(start) === timeToMinutes(end);
+  // What the server would say about these times (the rules of `QuietHours`).
+  const rules = useRequestRules();
+  const refusal = (startMinute: number | null, endMinute: number | null) =>
+    startMinute === null || endMinute === null
+      ? undefined
+      : rules?.refusal(
+          notify.QuietHoursSchema,
+          create(notify.QuietHoursSchema, { enabled: quiet.enabled, startMinute, endMinute }),
+        );
+  const refused = refusal(timeToMinutes(start), timeToMinutes(end));
 
   // Flipping the switch and then typing a time can both happen before the next render.
   const latest = () => actions.latestQuietHours() ?? quiet;
@@ -42,8 +52,8 @@ export function QuietHoursCard({ preferences }: { preferences: notify.Preference
     };
     const startMinute = timeToMinutes(next.start);
     const endMinute = timeToMinutes(next.end);
-    // The window needs two different, complete times; until then nothing is sent.
-    if (startMinute === null || endMinute === null || startMinute === endMinute) {
+    // Nothing is sent until both times are complete and the rules allow them.
+    if (startMinute === null || endMinute === null || refusal(startMinute, endMinute)) {
       setDraft((current) => ({ ...current, [edge]: value }));
       return;
     }
@@ -94,7 +104,7 @@ export function QuietHoursCard({ preferences }: { preferences: notify.Preference
           value={end}
           onChange={(event) => change("end", event.target.value)}
           hint={quiet.endMinute < quiet.startMinute ? t("quiet.nextDay") : undefined}
-          error={sameTime ? t("quiet.sameTime") : undefined}
+          error={refused && reasonText(refused, { namespace: "notifications" })}
         />
       </div>
 

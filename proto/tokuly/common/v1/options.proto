@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+// Options the API's own tooling reads from the descriptors (docs/validation.md).
+package tokuly.common.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// The error reason one rule of a field answers with.
+message RuleReason {
+  // The rule as protovalidate names it: `repeated.max_items`, `string.uuid`.
+  string rule = 1;
+  // SCREAMING_SNAKE, as in the `x-tokuly-error` header.
+  string reason = 2;
+}
+
+extend google.protobuf.FieldOptions {
+  // The reason a request is refused with when this field breaks one of its
+  // `buf.validate` rules. Every field with rules has one; a CEL rule's `id`
+  // is its reason instead.
+  string reason = 50000;
+  // A different reason for single rules of the field.
+  repeated RuleReason rule_reasons = 50001;
+}

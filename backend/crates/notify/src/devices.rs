@@ -22,9 +22,6 @@ use crate::{
     },
 };
 
-const MAX_TOKEN_LEN: usize = 4096;
-const MAX_DEVICE_NAME_CHARS: usize = 100;
-
 /// A validated registration request.
 #[derive(Debug)]
 pub struct NewDevice {
@@ -38,7 +35,8 @@ pub struct NewDevice {
     pub device_name: String,
 }
 
-/// Checks a registration request and normalizes its token.
+/// Checks a registration request and normalizes its token. Lengths and
+/// token shapes are the request's `buf.validate` rules (`notify.proto`).
 pub fn validate(policy: &EndpointPolicy, request: RegisterDeviceRequest) -> AppResult<NewDevice> {
     let locale = if request.locale.trim().is_empty() {
         String::new()
@@ -46,12 +44,6 @@ pub fn validate(policy: &EndpointPolicy, request: RegisterDeviceRequest) -> AppR
         tokuly_identity::users::validate_locale(&request.locale)?
     };
     let device_name = request.device_name.trim().to_owned();
-    ensure!(
-        device_name.chars().count() <= MAX_DEVICE_NAME_CHARS,
-        invalid,
-        "DEVICE_NAME_TOO_LONG",
-        "device names have at most {MAX_DEVICE_NAME_CHARS} characters"
-    );
     let platform = request.platform.as_known().unwrap_or(Platform::PLATFORM_UNSPECIFIED);
     let or_default = |default: Platform| {
         if platform == Platform::PLATFORM_UNSPECIFIED { default } else { platform }
@@ -92,13 +84,6 @@ pub fn validate(policy: &EndpointPolicy, request: RegisterDeviceRequest) -> AppR
         }
         Token::FcmToken(token) => {
             let token = token.trim().to_owned();
-            let printable = token.bytes().all(|b| b.is_ascii_graphic());
-            ensure!(
-                !token.is_empty() && token.len() <= MAX_TOKEN_LEN && printable,
-                invalid,
-                "TOKEN_INVALID",
-                "not an FCM registration token"
-            );
             NewDevice {
                 channel: PushChannelKind::PUSH_CHANNEL_KIND_FCM,
                 platform: or_default(Platform::PLATFORM_ANDROID),
@@ -112,12 +97,6 @@ pub fn validate(policy: &EndpointPolicy, request: RegisterDeviceRequest) -> AppR
         }
         Token::Apns(apns) => {
             let token = apns.token.trim().to_ascii_lowercase();
-            // 32 bytes today; Apple reserves the right to make tokens longer.
-            let hex = token.len() >= 64
-                && token.len() <= 400
-                && token.len() % 2 == 0
-                && token.bytes().all(|b| b.is_ascii_hexdigit());
-            ensure!(hex, invalid, "TOKEN_INVALID", "an APNs device token is at least 32 bytes as hex");
             NewDevice {
                 channel: PushChannelKind::PUSH_CHANNEL_KIND_APNS,
                 platform: or_default(Platform::PLATFORM_IOS),
@@ -380,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn native_tokens_are_validated_and_normalized() {
+    fn native_tokens_are_normalized() {
         let fcm =
             |token: &str| RegisterDeviceRequest { token: Some(Token::FcmToken(token.into())), ..Default::default() };
         let device = validate(&policy(), fcm(" cXyz:APA91b-token_123 ")).unwrap();
@@ -388,9 +367,6 @@ mod tests {
             (device.channel, device.platform, device.token.as_str()),
             (PushChannelKind::PUSH_CHANNEL_KIND_FCM, Platform::PLATFORM_ANDROID, "cXyz:APA91b-token_123")
         );
-        assert_eq!(reason(fcm("")), "TOKEN_INVALID");
-        assert_eq!(reason(fcm("has space")), "TOKEN_INVALID");
-        assert_eq!(reason(fcm(&"a".repeat(MAX_TOKEN_LEN + 1))), "TOKEN_INVALID");
 
         let apns = |token: &str, sandbox: bool| RegisterDeviceRequest {
             token: Some(Token::from(ApnsToken { token: token.into(), sandbox, ..Default::default() })),
@@ -401,8 +377,6 @@ mod tests {
             (device.platform, device.token, device.apns_sandbox),
             (Platform::PLATFORM_IOS, "ab".repeat(32), true)
         );
-        assert_eq!(reason(apns("abcd", false)), "TOKEN_INVALID");
-        assert_eq!(reason(apns(&"zz".repeat(32), false)), "TOKEN_INVALID");
     }
 
     #[test]
@@ -411,7 +385,6 @@ mod tests {
         let base = || web_push("https://fcm.googleapis.com/fcm/send/abc", &p256dh, &auth);
         assert_eq!(reason(RegisterDeviceRequest::default()), "TOKEN_REQUIRED");
         assert_eq!(reason(RegisterDeviceRequest { locale: "not a locale!".into(), ..base() }), "LOCALE_INVALID");
-        assert_eq!(reason(RegisterDeviceRequest { device_name: "x".repeat(101), ..base() }), "DEVICE_NAME_TOO_LONG");
         let device = validate(
             &policy(),
             RegisterDeviceRequest {

@@ -1,4 +1,4 @@
-import { common, notify } from "@tokuly/api";
+import { clip, common, maxLength, notify } from "@tokuly/api";
 import { listOf } from "@tokuly/core/stored";
 import * as Device from "expo-device";
 import { getLocales } from "expo-localization";
@@ -100,7 +100,11 @@ async function sendRegistration(userId: string): Promise<void> {
           : { case: "fcmToken", value: token },
       platform,
       locale: getLocales()[0]?.languageTag ?? "",
-      deviceName: Device.deviceName ?? Device.modelName ?? "",
+      // A phone's name is the owner's to choose, and may be longer than the API takes.
+      deviceName: clip(
+        Device.deviceName ?? Device.modelName ?? "",
+        maxLength(notify.RegisterDeviceRequestSchema, "deviceName"),
+      ),
     });
     if (usePush.getState().userId === userId) usePush.setState({ failed: false });
   } catch {

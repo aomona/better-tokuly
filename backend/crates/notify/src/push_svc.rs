@@ -10,6 +10,7 @@ use crate::{Notify, categories, delivery::PushJob, devices, inbox};
 /// Kind of the notification `SendTestPush` sends.
 pub const TEST_KIND: &str = "system.test";
 
+#[protovalidate_buffa::connect_impl]
 impl PushService for Notify {
     async fn get_push_config(
         &self,

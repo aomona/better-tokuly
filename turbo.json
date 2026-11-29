@@ -3,7 +3,12 @@
   "ui": "stream",
   "tasks": {
     "generate": {
-      "inputs": ["$TURBO_ROOT$/proto/**", "$TURBO_ROOT$/buf.yaml", "buf.gen.yaml"],
+      "inputs": [
+        "$TURBO_ROOT$/proto/**",
+        "$TURBO_ROOT$/buf.yaml",
+        "$TURBO_ROOT$/buf.lock",
+        "buf.gen.yaml"
+      ],
       "outputs": ["src/gen/**"]
     },
     "build": {

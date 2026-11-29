@@ -51,11 +51,11 @@ COPY --from=planner /recipe.json /recipe.json
 RUN cargo chef cook --profile "$PROFILE" --locked -p tokuly-server --recipe-path /recipe.json
 
 COPY --from=planner /manifests/ ./
-COPY buf.yaml /src/
+COPY buf.yaml buf.lock /src/
 COPY proto /src/proto
 COPY backend/crates/proto ./crates/proto
 # Newer than the stub that cargo-chef compiled in its place.
-RUN find crates/proto /src/proto /src/buf.yaml -exec touch {} + \
+RUN find crates/proto /src/proto /src/buf.yaml /src/buf.lock -exec touch {} + \
  && cargo build --profile "$PROFILE" --locked -p tokuly-server
 
 COPY backend ./
@@ -63,7 +63,7 @@ COPY backend ./
 # are the ones layer 2 was built from (or it would not have been reused), so
 # they are dated back before that build; every other crate of ours is still a
 # stub in the target directory and is dated forward, so it is rebuilt.
-RUN find crates/proto /src/proto /src/buf.yaml -exec touch -d @0 {} + \
+RUN find crates/proto /src/proto /src/buf.yaml /src/buf.lock -exec touch -d @0 {} + \
  && find . -path ./target -prune -o -path ./crates/proto -prune -o -type f -exec touch {} + \
  && cargo build --profile "$PROFILE" --locked -p tokuly-server \
  && install -m 0755 "target/$PROFILE/tokuly" /usr/local/bin/tokuly

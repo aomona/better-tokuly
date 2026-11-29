@@ -120,7 +120,6 @@ export default {
     start: "はじまり",
     end: "おわり",
     nextDay: "翌日のこの時間まで",
-    sameTime: "はじまりとおわりは別の時間にしてね",
     zone: "タイムゾーン: {{zone}}",
     zoneDiffers: "このデバイスは {{zone}} にいるみたい",
     zoneAdopt: "合わせる",
@@ -182,4 +181,7 @@ export default {
     },
   },
   settings: { title: "通知設定" },
+  errors: {
+    QUIET_HOURS_INVALID: "はじまりとおわりは別の時間にしてね",
+  },
 } as const;

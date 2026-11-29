@@ -18,6 +18,7 @@ on:
       - packages/**
       - proto/**
       - buf.yaml
+      - buf.lock
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml

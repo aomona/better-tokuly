@@ -13,8 +13,10 @@ syntax = "proto3";
 // before the first dot selects the preference category.
 package tokuly.notify.v1;
 
+import "buf/validate/validate.proto";
 import "google/protobuf/timestamp.proto";
 import "tokuly/common/v1/common.proto";
+import "tokuly/common/v1/options.proto";
 
 // ───────────────────────────── Inbox ─────────────────────────────
 
@@ -108,8 +110,25 @@ message GetUnreadCountResponse {
 }
 
 message NotificationIds {
-  // At most 200.
-  repeated string ids = 1;
+  // 1 to 200 IDs.
+  repeated string ids = 1 [
+    (buf.validate.field).repeated = {
+      min_items: 1
+      max_items: 200
+      items: {
+        string: {uuid: true}
+      }
+    },
+    (tokuly.common.v1.reason) = "TARGET_REQUIRED",
+    (tokuly.common.v1.rule_reasons) = {
+      rule: "repeated.max_items"
+      reason: "TOO_MANY_IDS"
+    },
+    (tokuly.common.v1.rule_reasons) = {
+      rule: "string.uuid"
+      reason: "INVALID_ID"
+    }
+  ];
 }
 
 message MarkReadRequest {
@@ -118,7 +137,10 @@ message MarkReadRequest {
     NotificationIds ids = 1;
     // This entry and everything older: what the user saw when they opened the
     // inbox, without touching entries that arrived since.
-    string up_to_id = 2;
+    string up_to_id = 2 [
+      (buf.validate.field).string.uuid = true,
+      (tokuly.common.v1.reason) = "INVALID_ID"
+    ];
     // Everything.
     bool all = 3;
   }
@@ -134,7 +156,24 @@ message MarkReadResponse {
 
 message DeleteNotificationsRequest {
   // 1 to 200 IDs.
-  repeated string notification_ids = 1;
+  repeated string notification_ids = 1 [
+    (buf.validate.field).repeated = {
+      min_items: 1
+      max_items: 200
+      items: {
+        string: {uuid: true}
+      }
+    },
+    (tokuly.common.v1.reason) = "IDS_REQUIRED",
+    (tokuly.common.v1.rule_reasons) = {
+      rule: "repeated.max_items"
+      reason: "TOO_MANY_IDS"
+    },
+    (tokuly.common.v1.rule_reasons) = {
+      rule: "string.uuid"
+      reason: "INVALID_ID"
+    }
+  ];
 }
 
 message DeleteNotificationsResponse {
@@ -237,11 +276,31 @@ message CategoryPreference {
 // domain marks urgent (incoming calls, SOS) are pushed regardless, unless
 // their category's push toggle is off or the person behind them is muted.
 message QuietHours {
+  // An empty window would silently do nothing; a whole day is what the pause
+  // is for.
+  option (buf.validate.message).cel = {
+    id: "QUIET_HOURS_INVALID"
+    message: "quiet hours must start and end at different times"
+    expression: "this.start_minute != this.end_minute"
+  };
+
   bool enabled = 1;
   // Minutes after local midnight (0-1439). When the end is before the start
   // the window wraps past midnight: 22:00-07:00 is 1320 and 420.
-  int32 start_minute = 2;
-  int32 end_minute = 3;
+  int32 start_minute = 2 [
+    (buf.validate.field).int32 = {
+      gte: 0
+      lt: 1440
+    },
+    (tokuly.common.v1.reason) = "QUIET_HOURS_INVALID"
+  ];
+  int32 end_minute = 3 [
+    (buf.validate.field).int32 = {
+      gte: 0
+      lt: 1440
+    },
+    (tokuly.common.v1.reason) = "QUIET_HOURS_INVALID"
+  ];
 }
 
 // The global pause. Like quiet hours, it does not hold back urgent
@@ -271,7 +330,10 @@ message UpdatePreferencesRequest {
   // the user can switch it back on.
   QuietHours quiet_hours = 2;
   // Changes what pushes show; UNSPECIFIED keeps it.
-  PushPreview push_preview = 3;
+  PushPreview push_preview = 3 [
+    (buf.validate.field).enum.defined_only = true,
+    (tokuly.common.v1.reason) = "PUSH_PREVIEW_INVALID"
+  ];
 }
 
 message UpdatePreferencesResponse {
@@ -280,7 +342,13 @@ message UpdatePreferencesResponse {
 
 message PausePushRequest {
   // How long to pause, up to 30 days. 0 = until `ResumePush`.
-  int32 duration_seconds = 1;
+  int32 duration_seconds = 1 [
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 2592000
+    },
+    (tokuly.common.v1.reason) = "PAUSE_DURATION_INVALID"
+  ];
 }
 
 message PausePushResponse {
@@ -294,13 +362,19 @@ message ResumePushResponse {
 }
 
 message MuteUserRequest {
-  string user_id = 1;
+  string user_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (tokuly.common.v1.reason) = "INVALID_ID"
+  ];
 }
 
 message MuteUserResponse {}
 
 message UnmuteUserRequest {
-  string user_id = 1;
+  string user_id = 1 [
+    (buf.validate.field).string.uuid = true,
+    (tokuly.common.v1.reason) = "INVALID_ID"
+  ];
 }
 
 message UnmuteUserResponse {}
@@ -381,8 +455,11 @@ message WebPushSubscription {
 }
 
 message ApnsToken {
-  // Device token as hex.
-  string token = 1;
+  // Device token as hex: 32 bytes today, Apple may make them longer.
+  string token = 1 [
+    (buf.validate.field).string.pattern = "^\\s*(?:[0-9a-fA-F]{2}){32,200}\\s*$",
+    (tokuly.common.v1.reason) = "TOKEN_INVALID"
+  ];
   // The token comes from a development build (APNs sandbox environment).
   bool sandbox = 2;
 }
@@ -391,7 +468,13 @@ message RegisterDeviceRequest {
   oneof token {
     WebPushSubscription web_push = 1;
     // Firebase Cloud Messaging registration token.
-    string fcm_token = 2;
+    string fcm_token = 2 [
+      (buf.validate.field).string = {
+        max_len: 4096
+        pattern: "^\\s*[!-~]+\\s*$"
+      },
+      (tokuly.common.v1.reason) = "TOKEN_INVALID"
+    ];
     ApnsToken apns = 3;
   }
   tokuly.common.v1.Platform platform = 4;
@@ -400,7 +483,10 @@ message RegisterDeviceRequest {
   string locale = 5;
   // Shown in the device list, e.g. "Pixel 10" or "Chrome on macOS".
   // Empty = the name of the session's device.
-  string device_name = 6;
+  string device_name = 6 [
+    (buf.validate.field).string.max_len = 100,
+    (tokuly.common.v1.reason) = "DEVICE_NAME_TOO_LONG"
+  ];
 }
 
 message RegisterDeviceResponse {
@@ -423,7 +509,11 @@ message PushDevice {
 
 message UnregisterDeviceRequest {
   // Empty = every registration of the calling session.
-  string device_id = 1;
+  string device_id = 1 [
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (buf.validate.field).string.uuid = true,
+    (tokuly.common.v1.reason) = "INVALID_ID"
+  ];
 }
 
 message UnregisterDeviceResponse {}

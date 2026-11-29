@@ -110,6 +110,9 @@ cargo test -p tokuly-<domain>         # needs the infrastructure and the env abo
   event message is registered in three places (see "Talking to other domains").
 - Errors: Connect code plus a SCREAMING_SNAKE reason in the `x-tokuly-error`
   header. Document the reasons an RPC can return in its proto comment.
+- Rules about one request field (lengths, ranges, formats, list sizes, IDs)
+  are `buf.validate` annotations with a `(tokuly.common.v1.reason)`, not
+  handler code ([`docs/validation.md`](../docs/validation.md)).
 
 ## Writing a domain
 
@@ -167,6 +170,7 @@ token needs to call it; a test in `tokuly-dev` fails without it).
 use connectrpc::{RequestContext, ServiceRequest, ServiceResult};
 use tokuly_core::prelude::*;        // Core, AppError, AppResult, handle, ok, bail!, ensure!, parse_id, ts, opt_ts, Page, Uuid, CtxExt...
 
+#[protovalidate_buffa::connect_impl]     // checks the request's buf.validate rules first
 impl ChatService for Chat {
     async fn get_thing(&self, ctx: RequestContext, request: ServiceRequest<'_, GetThingRequest>) -> ServiceResult<GetThingResponse> {
         handle(async {
@@ -180,6 +184,11 @@ impl ChatService for Chat {
 }
 ```
 
+- A service of a package with `buf.validate` rules carries
+  `#[protovalidate_buffa::connect_impl]` (the crate depends on
+  `protovalidate-buffa`; `tokuly-proto`'s tests check both the attribute and
+  that every rule has a reason). Its handlers then see only requests that
+  meet them.
 - Always wrap the body in `handle(async { ... }).await` and end with `ok(...)`:
   inside it `?` works on `sqlx`, cache, bus and any other error.
 - `request` derefs to a zero-copy view (`&str`, `Option<&str>`,

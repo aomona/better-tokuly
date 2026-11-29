@@ -92,6 +92,7 @@
     "zustand": "catalog:"
   },
   "devDependencies": {
+    "@babel/plugin-transform-dynamic-import": "7.29.7",
     "@biomejs/biome": "catalog:",
     "@testing-library/react-native": "14.1.0",
     "@types/geojson": "7946.0.16",

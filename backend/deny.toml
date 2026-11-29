@@ -27,10 +27,12 @@ allow = [
   "MPL-2.0",
   "Unicode-3.0",
 ]
-# Outside the list, each kept for a reason. Zlib, 0BSD, CC0-1.0 and BSL-1.0 are permissive
+# Outside the list, each kept for a reason. Zlib, 0BSD, MIT-0, CC0-1.0 and BSL-1.0 are permissive
 # like the list (no attribution in binaries required).
 exceptions = [
   { crate = "foldhash", allow = ["Zlib"] },
+  # URI parsing of protovalidate-buffa's `string.uri` rules (fluent-uri).
+  { crate = "borrow-or-share", allow = ["MIT-0"] },
   { crate = "zlib-rs", allow = ["Zlib"] },
   { crate = "quoted_printable", allow = ["0BSD"] },
   { crate = "tiny-keccak", allow = ["CC0-1.0"] },

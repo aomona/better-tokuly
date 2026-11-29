@@ -9,7 +9,8 @@ use crate::{
 };
 
 const MAX_PAGE_SIZE: i64 = 100;
-/// IDs accepted by one request, and listed in one realtime event.
+/// IDs listed in one realtime event: as many as one request may name
+/// (`NotificationIds` in `notify.proto`).
 const MAX_IDS: usize = 200;
 
 /// An optional category filter: empty means "all".
@@ -21,11 +22,6 @@ fn category_filter(category: &str) -> AppResult<Option<&'static str>> {
         Some(category) => Ok(Some(category.id)),
         None => bail!(invalid, "CATEGORY_UNKNOWN", "unknown notification category {category:?}"),
     }
-}
-
-fn check_id_count(count: usize) -> AppResult<()> {
-    ensure!(count <= MAX_IDS, invalid, "TOO_MANY_IDS", "at most {MAX_IDS} notifications per request");
-    Ok(())
 }
 
 /// The IDs to list in a realtime event, or "too many, refetch".
@@ -65,6 +61,7 @@ impl Notify {
     }
 }
 
+#[protovalidate_buffa::connect_impl]
 impl InboxService for Notify {
     async fn list_notifications(
         &self,
@@ -135,8 +132,6 @@ impl InboxService for Notify {
             let db = &self.core.db;
             let marked: Vec<Uuid> = match request.target {
                 Some(Target::Ids(ids)) => {
-                    ensure!(!ids.ids.is_empty(), invalid, "TARGET_REQUIRED", "say which notifications to mark as read");
-                    check_id_count(ids.ids.len())?;
                     sqlx::query_scalar("UPDATE notifications SET read_at = now() WHERE user_id = $1 AND id = ANY($2) AND read_at IS NULL RETURNING id")
                         .bind(user_id)
                         .bind(parse_ids(&ids.ids)?)
@@ -184,8 +179,6 @@ impl InboxService for Notify {
         handle(async {
             let user_id = ctx.user_id()?;
             let request = request.to_owned_message();
-            ensure!(!request.notification_ids.is_empty(), invalid, "IDS_REQUIRED", "say which notifications to delete");
-            check_id_count(request.notification_ids.len())?;
             // Scoped to the caller: someone else's IDs simply match nothing.
             let deleted: Vec<Uuid> =
                 sqlx::query_scalar("DELETE FROM notifications WHERE user_id = $1 AND id = ANY($2) RETURNING id")

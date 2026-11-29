@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { identity, notify, toMillis } from "@tokuly/api";
+import { create, identity, notify, toMillis } from "@tokuly/api";
 import { minutesToTime, notifyKeys } from "@tokuly/core/notifications";
 import { getCalendars } from "expo-localization";
 import { router } from "expo-router";
@@ -13,6 +13,7 @@ import { Page, Row, Section, Spinner } from "#/components/page";
 import { currentAccount, isActive } from "#/features/session/account";
 import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
+import { useRequestRules } from "#/lib/request-rules";
 import { useTheme } from "#/lib/theme";
 import { quietHoursOf, usePreferenceActions, usePreferences } from "./preferences";
 import { PushCard } from "./push-card";
@@ -183,10 +184,18 @@ function QuietHoursSection({ preferences }: { preferences: notify.Preferences })
   const { t } = useTranslation("notifications");
   const actions = usePreferenceActions();
   const quiet = quietHoursOf(preferences);
-  // The other edge is not offered: the window needs two different times.
-  const times = (other: number, own: number) =>
+  // Only times the rules of `QuietHours` allow with the other edge are offered.
+  const rules = useRequestRules();
+  const allowed = (startMinute: number, endMinute: number) =>
+    !rules?.refusal(
+      notify.QuietHoursSchema,
+      create(notify.QuietHoursSchema, { enabled: quiet.enabled, startMinute, endMinute }),
+    );
+  const times = (edge: "start" | "end", own: number) =>
     [...new Set([...HALF_HOURS, own])]
-      .filter((minute) => minute !== other)
+      .filter((minute) =>
+        edge === "start" ? allowed(minute, quiet.endMinute) : allowed(quiet.startMinute, minute),
+      )
       .sort((a, b) => a - b)
       .map((minute) => ({ value: String(minute), label: minutesToTime(minute) }));
   return (
@@ -201,7 +210,7 @@ function QuietHoursSection({ preferences }: { preferences: notify.Preferences })
         testID="quiet-start"
         label={t("quiet.start")}
         value={String(quiet.startMinute)}
-        choices={times(quiet.endMinute, quiet.startMinute)}
+        choices={times("start", quiet.startMinute)}
         onChange={(minute) => void actions.setQuietHours({ startMinute: Number(minute) })}
       />
       <ChoiceRow
@@ -209,7 +218,7 @@ function QuietHoursSection({ preferences }: { preferences: notify.Preferences })
         label={t("quiet.end")}
         hint={quiet.endMinute < quiet.startMinute ? t("quiet.nextDay") : undefined}
         value={String(quiet.endMinute)}
-        choices={times(quiet.startMinute, quiet.endMinute)}
+        choices={times("end", quiet.endMinute)}
         onChange={(minute) => void actions.setQuietHours({ endMinute: Number(minute) })}
       />
       <TimeZone accountZone={preferences.timeZone} />
