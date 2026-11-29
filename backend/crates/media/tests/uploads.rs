@@ -627,13 +627,17 @@ async fn subtitles_and_lottie_stamps() {
     assert_eq!(reason(h.complete(&alice, &upload.upload_id).await), "UNSUPPORTED_CONTENT");
 
     // A dotLottie stamp (a ZIP with a manifest) is published as it is.
-    let mut lottie = b"PK\x03\x04\x14\0\0\0\0\0".to_vec();
-    lottie.extend_from_slice(b"\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x0d\0\0\0manifest.json{\"animations\":[]}");
+    let lottie = include_bytes!("fixtures/lottie/wave.lottie").to_vec();
     let stamp = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_STAMP, "wink.lottie", "", lottie.clone()).await;
     assert_eq!((stamp.status, stamp.kind), (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_FILE.into()));
     assert_eq!(stamp.content_type, "application/zip+dotlottie");
     assert_eq!(h.media_object(&stamp.url).await.expect("published"), lottie);
     assert!(stamp.url.ends_with(".lottie"));
+    // A zip bomb (200 MiB of animation in 200 KB) is not: every viewer would unpack it.
+    let bomb = include_bytes!("fixtures/lottie/bomb.lottie").to_vec();
+    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_STAMP, "bomb.lottie", "", &bomb).await;
+    assert!(h.put(&upload, bomb).await.status().is_success());
+    assert_eq!(reason(h.complete(&alice, &upload.upload_id).await), "ANIMATION_TOO_LARGE");
     // Any other ZIP is not a stamp.
     let zip = b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x09\0\0\0hello.txthello".to_vec();
     let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_STAMP, "x.zip", "application/zip", &zip).await;

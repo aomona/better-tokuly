@@ -34,6 +34,7 @@ use tokuly_core::{
 
 pub mod assets;
 pub mod config;
+mod dot_lottie;
 pub mod events;
 mod holders;
 mod ingest;

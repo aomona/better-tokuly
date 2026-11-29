@@ -34,7 +34,7 @@ unicode-normalization.workspace = true
 # Emoji packs are ZIP archives (Misskey's export format). Deflate is the only
 # compression such packs use; zopfli (the slow, smaller encoder that the
 # crate's `deflate` feature adds) is not needed.
-zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip.workspace = true
 mime2ext.workspace = true
 
 [dev-dependencies]

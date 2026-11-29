@@ -345,12 +345,6 @@ fn sniff_subtitle(prefix: &[u8]) -> Option<&'static str> {
     is_cue.then_some("application/x-subrip")
 }
 
-/// A dotLottie file is a ZIP archive with a `manifest.json` entry. The whole
-/// file is checked: entry names of a ZIP are stored uncompressed.
-pub fn is_dot_lottie(bytes: &[u8]) -> bool {
-    bytes.starts_with(b"PK\x03\x04") && bytes.windows(13).any(|w| w == b"manifest.json")
-}
-
 /// Lowercase extension of a file name, limited to short alphanumeric ones
 /// (it becomes part of an object key).
 pub fn extension_of(file_name: &str) -> String {
@@ -540,10 +534,4 @@ mod tests {
         assert_eq!(extension_of("noext"), "");
     }
 
-    #[test]
-    fn dot_lottie_needs_a_manifest() {
-        assert!(is_dot_lottie(b"PK\x03\x04....manifest.json...."));
-        assert!(!is_dot_lottie(b"PK\x03\x04....other.json...."));
-        assert!(!is_dot_lottie(b"manifest.json"));
-    }
 }
