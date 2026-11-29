@@ -125,6 +125,11 @@ export const DeckColumnContext = createContext<{
   open?(href: string): boolean;
   /** Set while the body is a page opened inside the column: back to what was there before. */
   back?(): void;
+  /**
+   * `false` while the column is not being looked at: scrolled sideways out
+   * of the deck's view, or under a page opened over it.
+   */
+  onScreen?: boolean;
 }>({
   retitle: () => {},
 });
@@ -141,6 +146,14 @@ export function useColumnNavigate(): (options: NavigateOptions) => void {
     if (open?.(router.buildLocation(options).href)) return;
     void navigate(options);
   };
+}
+
+/**
+ * Whether what is shown here can be looked at as far as the deck goes: `false`
+ * in a deck column scrolled out of view, `true` anywhere else.
+ */
+export function useOnScreenInDeck(): boolean {
+  return useContext(DeckColumnContext).onScreen !== false;
 }
 
 /** Whether this is a page opened inside a deck column, whose header has the way back. */

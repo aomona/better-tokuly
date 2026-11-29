@@ -20,6 +20,7 @@ import { StampSheet } from "#/features/stamps";
 import { cn } from "#/lib/cn";
 import { realtime } from "#/lib/realtime";
 import { useTranslation } from "#/lib/use-translation";
+import { useOnScreenInDeck } from "#/seams/deck";
 import { useMe } from "#/stores/session";
 import { useHideTabBar } from "#/stores/shell";
 import { messageClient, useCapabilities } from "./api";
@@ -152,7 +153,9 @@ function OpenConversation({
   const navigate = useNavigate();
   const capabilities = useCapabilities();
   const actions = useMessageActions();
-  const visible = useVisible();
+  // Looked at: the page is in front, and on the deck the column is in view.
+  const pageVisible = useVisible();
+  const visible = useOnScreenInDeck() && pageVisible;
   const conversationId = conversation.id;
   const timeline = useTimeline(conversationId, openAtMessageId);
   const outgoing = useOutgoing(conversationId);

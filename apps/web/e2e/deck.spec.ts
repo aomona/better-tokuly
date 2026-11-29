@@ -276,6 +276,63 @@ test.describe("on a wide screen", () => {
     await expect(badge).not.toContainText(/\d/);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
+
+  test("a conversation column scrolled out of view reads nothing until it is scrolled back", async ({
+    page,
+    request,
+    me,
+  }) => {
+    const friend = await createAccount(request, "aoi");
+    await befriend(request, me, friend);
+    const { conversation } = await rpc<{ conversation: { id: string } }>(
+      request,
+      `${CONVERSATIONS}/OpenDirect`,
+      { userId: friend.userId },
+      me,
+    );
+    const unread = async () =>
+      (
+        await rpc<{ unread?: { badge?: number } }>(
+          request,
+          `${CONVERSATIONS}/GetUnreadCounts`,
+          {},
+          me,
+        )
+      ).unread?.badge ?? 0;
+    // Four timelines fill the window; the conversation stands to their right, out of view.
+    const fillers = ["notes-home", "notes-global", "notes-mentions", "notifications"];
+    const layout = {
+      enabled: true,
+      columns: [
+        ...fillers.map((kind) => ({ id: kind, kind, params: {}, title: "", width: 360 })),
+        {
+          id: "chat",
+          kind: "chat-conversation",
+          params: { conversationId: conversation.id },
+          title: "",
+          width: 360,
+        },
+      ],
+    };
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+      `tokuly.deck.${me.userId}`,
+      JSON.stringify(layout),
+    ] as const);
+    await page.goto("/deck");
+    const chat = page.locator('[data-deck-column="chat"]');
+    await expect(chat).toBeAttached();
+    await expect(chat).not.toBeInViewport({ ratio: 0.5 });
+
+    await say(request, friend, conversation.id, "見えてないよね？");
+    await expect(chat.getByText("見えてないよね？")).toBeAttached();
+    await page.waitForTimeout(1_500);
+    expect(await unread()).toBe(1);
+
+    // In view, it is read.
+    await chat.scrollIntoViewIfNeeded();
+    await expect(chat).toBeInViewport({ ratio: 0.5 });
+    await expect.poll(unread).toBe(0);
+  });
 });
 
 test.describe("on a phone", () => {

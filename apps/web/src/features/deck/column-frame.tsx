@@ -15,6 +15,7 @@ import {
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
   Suspense,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -66,6 +67,10 @@ const MAX_DETAILS = 20;
  * A note or a profile opened from the column opens inside it, over its view
  * (which stays as it was, scrolled where it was): the header's back button,
  * or Escape, goes back. These pages are not kept with the layout.
+ *
+ * What the column shows knows whether it is on screen (`onScreen`): a column
+ * the deck has scrolled sideways out of view (less than half of it showing),
+ * or a view under a page opened over it, is not being looked at.
  */
 export function ColumnFrame({
   column,
@@ -88,6 +93,7 @@ export function ColumnFrame({
   const [details, setDetails] = useState<DeckDetail[]>([]);
   const detail = details.at(-1);
   const frame = useRef<HTMLElement>(null);
+  const onScreen = useHalfInView(frame);
   /** What had the focus when each page was opened, to give it back on the way back. */
   const openers = useRef<(Element | null)[]>([]);
 
@@ -226,7 +232,9 @@ export function ColumnFrame({
         <div className="relative min-h-0 flex-1" onClickCapture={openLinksHere}>
           {/* Hidden, not taken out of the layout: it keeps its scroll position for the way back. */}
           <div inert={detail !== undefined} className={cn("h-full", detail && "invisible")}>
-            <DeckColumnContext.Provider value={{ retitle: onRetitle, open }}>
+            <DeckColumnContext.Provider
+              value={{ retitle: onRetitle, open, onScreen: onScreen && !detail }}
+            >
               <Suspense fallback={<PaneSpinner />}>
                 {kind ? (
                   <kind.Body params={column.params} columnId={column.id} />
@@ -238,7 +246,7 @@ export function ColumnFrame({
           </div>
           {detail && (
             <div className="absolute inset-0">
-              <DeckColumnContext.Provider value={{ retitle: () => {}, open, back }}>
+              <DeckColumnContext.Provider value={{ retitle: () => {}, open, back, onScreen }}>
                 <Suspense fallback={<PaneSpinner />}>
                   <detail.kind.Body
                     key={`${details.length}:${detail.href}`}
@@ -261,6 +269,23 @@ export function ColumnFrame({
       />
     </div>
   );
+}
+
+/** Whether at least half of `element` is in the window (the deck's sideways scroll included). */
+function useHalfInView(element: { current: HTMLElement | null }): boolean {
+  // Not on screen until the browser has said so: nothing is read in a column that only might be.
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const target = element.current;
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView((entry?.intersectionRatio ?? 0) >= 0.5),
+      { threshold: [0, 0.5, 1] },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [element]);
+  return inView;
 }
 
 /**
