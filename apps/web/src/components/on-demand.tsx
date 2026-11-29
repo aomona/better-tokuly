@@ -61,14 +61,18 @@ export function onDemand<P extends object>(
     return loading;
   };
   const settled = () => {
-    waiting ??= fetchPart().catch(() => undefined);
+    waiting ??= readAtOnce(fetchPart().catch(() => undefined));
     return waiting;
   };
 
   function Part(props: P) {
-    const [attempt, setAttempt] = useState(() => (loaded ? undefined : settled()));
+    // A part that suspended on a load must `use` it in every render after (React warns
+    // otherwise), also in the one that mounts it again from scratch once the load settled and
+    // `loaded` is there: that load stays `waiting` until a failed one is on screen.
+    const [attempt, setAttempt] = useState(() => waiting ?? (loaded ? undefined : settled()));
     const [retried, setRetried] = useState<ComponentType<P>>();
-    const Component = retried ?? (attempt ? use(attempt) : loaded);
+    const attempted = attempt ? use(attempt) : undefined;
+    const Component = retried ?? attempted ?? loaded;
     const retry = () => setAttempt(settled());
 
     useEffect(() => {
@@ -95,6 +99,15 @@ export function onDemand<P extends object>(
   }
 
   return Object.assign(Part, { preload: settled });
+}
+
+/**
+ * Marks `promise` once it settled the way React marks the promises `use` saw, so `use` reads it
+ * without suspending even if React never saw it (a load `preload` started).
+ */
+function readAtOnce<T>(promise: Promise<T>): Promise<T> {
+  promise.then((value) => Object.assign(promise, { status: "fulfilled", value }));
+  return promise;
 }
 
 /** In place of a part that did not load. */
