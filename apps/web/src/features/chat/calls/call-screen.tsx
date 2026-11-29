@@ -1,3 +1,4 @@
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { chat, type common, toMillis } from "@tokuly/api";
 import type { Participant, Track } from "livekit-client";
 import {
@@ -355,111 +356,116 @@ export function CallScreen({ active }: { active: ActiveCall }) {
   const grid = view === "grid" && tiles.length > 2;
 
   return (
-    <div
-      role="dialog"
-      aria-label={t("call.title", { name: title })}
-      className="fixed inset-0 z-[60] flex flex-col bg-[#17122b] bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_srgb,var(--brand)_55%,transparent),transparent)] text-white"
-      data-testid="call-screen"
-    >
-      <header className="flex shrink-0 items-center gap-3 px-4 pt-safe pb-2">
-        <button
-          type="button"
-          onClick={() => setMinimized(true)}
-          aria-label={t("call.minimize")}
-          title={t("call.minimize")}
-          className="grid size-10 place-items-center rounded-full bg-white/15"
+    // A full-screen dialog (Base UI): the focus stays in the call, and Escape makes it small
+    // again (the call goes on in the pill).
+    <BaseDialog.Root open onOpenChange={(open) => !open && setMinimized(true)}>
+      <BaseDialog.Portal>
+        <BaseDialog.Popup
+          aria-label={t("call.title", { name: title })}
+          className="fixed inset-0 z-[60] flex flex-col bg-[#17122b] bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_srgb,var(--brand)_55%,transparent),transparent)] text-white outline-none"
+          data-testid="call-screen"
         >
-          <Minimize2 className="size-5" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-black">{title}</p>
-          <p className="text-sm font-bold text-white/75 tabular-nums" data-testid="call-status">
-            {status}
-          </p>
-        </div>
-        {tiles.length > 2 && (
-          <button
-            type="button"
-            onClick={() => setView(grid ? "speaker" : "grid")}
-            aria-label={grid ? t("call.speakerView") : t("call.gridView")}
-            title={grid ? t("call.speakerView") : t("call.gridView")}
-            className="grid size-10 place-items-center rounded-full bg-white/15"
-          >
-            {grid ? <RectangleHorizontal className="size-5" /> : <Grid2x2 className="size-5" />}
-          </button>
-        )}
-      </header>
-
-      <div className="relative min-h-0 flex-1 p-3">
-        {grid ? (
-          <div
-            className={cn(
-              "grid size-full auto-rows-fr gap-2",
-              tiles.length <= 4 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-3",
+          <header className="flex shrink-0 items-center gap-3 px-4 pt-safe pb-2">
+            <button
+              type="button"
+              onClick={() => setMinimized(true)}
+              aria-label={t("call.minimize")}
+              title={t("call.minimize")}
+              className="grid size-10 place-items-center rounded-full bg-white/15"
+            >
+              <Minimize2 className="size-5" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-black">{title}</p>
+              <p className="text-sm font-bold text-white/75 tabular-nums" data-testid="call-status">
+                {status}
+              </p>
+            </div>
+            {tiles.length > 2 && (
+              <button
+                type="button"
+                onClick={() => setView(grid ? "speaker" : "grid")}
+                aria-label={grid ? t("call.speakerView") : t("call.gridView")}
+                title={grid ? t("call.speakerView") : t("call.gridView")}
+                className="grid size-10 place-items-center rounded-full bg-white/15"
+              >
+                {grid ? <RectangleHorizontal className="size-5" /> : <Grid2x2 className="size-5" />}
+              </button>
             )}
-          >
-            {tiles.map((tile) => (
-              <TileView key={tile.key} tile={tile} />
-            ))}
-          </div>
-        ) : (
-          <>
-            <TileView tile={main} className="size-full" />
-            {strip.length > 0 && (
-              <div className="scrollbar-none absolute right-5 bottom-5 flex max-w-[calc(100%-2.5rem)] gap-2 overflow-x-auto">
-                {strip.map((tile) => (
-                  <TileView
-                    key={tile.key}
-                    tile={tile}
-                    small
-                    className="h-36 w-24 shrink-0 rounded-2xl border-2 border-white/30 bg-[#2d274c] md:h-40 md:w-28"
-                  />
+          </header>
+
+          <div className="relative min-h-0 flex-1 p-3">
+            {grid ? (
+              <div
+                className={cn(
+                  "grid size-full auto-rows-fr gap-2",
+                  tiles.length <= 4 ? "grid-cols-2" : "grid-cols-2 md:grid-cols-3",
+                )}
+              >
+                {tiles.map((tile) => (
+                  <TileView key={tile.key} tile={tile} />
                 ))}
               </div>
+            ) : (
+              <>
+                <TileView tile={main} className="size-full" />
+                {strip.length > 0 && (
+                  <div className="scrollbar-none absolute right-5 bottom-5 flex max-w-[calc(100%-2.5rem)] gap-2 overflow-x-auto">
+                    {strip.map((tile) => (
+                      <TileView
+                        key={tile.key}
+                        tile={tile}
+                        small
+                        className="h-36 w-24 shrink-0 rounded-2xl border-2 border-white/30 bg-[#2d274c] md:h-40 md:w-28"
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
-          </>
-        )}
-        {active.audioBlocked && (
-          <button
-            type="button"
-            onClick={() => void unblockAudio()}
-            className="sticker absolute top-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-sun px-4 py-2 text-sm font-black text-[#17122b]"
-          >
-            <Volume2 className="size-4" />
-            {t("call.enableSound")}
-          </button>
-        )}
-      </div>
+            {active.audioBlocked && (
+              <button
+                type="button"
+                onClick={() => void unblockAudio()}
+                className="sticker absolute top-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-sun px-4 py-2 text-sm font-black text-[#17122b]"
+              >
+                <Volume2 className="size-4" />
+                {t("call.enableSound")}
+              </button>
+            )}
+          </div>
 
-      <footer className="flex shrink-0 items-center justify-center gap-3 px-4 pt-2 pb-safe">
-        <RoundButton
-          label={active.micOn ? t("call.mute") : t("call.unmute")}
-          active={!active.micOn}
-          onClick={() => void toggleMicrophone()}
-        >
-          {active.micOn ? <Mic /> : <MicOff />}
-        </RoundButton>
-        <RoundButton
-          label={active.cameraOn ? t("call.cameraOff") : t("call.cameraOn")}
-          active={!active.cameraOn}
-          onClick={() => void toggleCamera()}
-        >
-          {active.cameraOn ? <Video /> : <VideoOff />}
-        </RoundButton>
-        {canShareScreen() && (
-          <RoundButton
-            label={active.screenOn ? t("call.stopSharing") : t("call.shareScreen")}
-            active={active.screenOn}
-            onClick={() => void toggleScreenShare()}
-          >
-            <MonitorUp />
-          </RoundButton>
-        )}
-        <RoundButton label={t("call.leave")} danger onClick={() => void hangUp()}>
-          <PhoneOff />
-        </RoundButton>
-      </footer>
-      <RemoteAudio />
-    </div>
+          <footer className="flex shrink-0 items-center justify-center gap-3 px-4 pt-2 pb-safe">
+            <RoundButton
+              label={active.micOn ? t("call.mute") : t("call.unmute")}
+              active={!active.micOn}
+              onClick={() => void toggleMicrophone()}
+            >
+              {active.micOn ? <Mic /> : <MicOff />}
+            </RoundButton>
+            <RoundButton
+              label={active.cameraOn ? t("call.cameraOff") : t("call.cameraOn")}
+              active={!active.cameraOn}
+              onClick={() => void toggleCamera()}
+            >
+              {active.cameraOn ? <Video /> : <VideoOff />}
+            </RoundButton>
+            {canShareScreen() && (
+              <RoundButton
+                label={active.screenOn ? t("call.stopSharing") : t("call.shareScreen")}
+                active={active.screenOn}
+                onClick={() => void toggleScreenShare()}
+              >
+                <MonitorUp />
+              </RoundButton>
+            )}
+            <RoundButton label={t("call.leave")} danger onClick={() => void hangUp()}>
+              <PhoneOff />
+            </RoundButton>
+          </footer>
+          <RemoteAudio />
+        </BaseDialog.Popup>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
   );
 }

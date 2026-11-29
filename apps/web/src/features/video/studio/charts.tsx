@@ -1,4 +1,5 @@
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useState } from "react";
+import { type PointerEvent, type ReactNode, useState } from "react";
+import { ReadoutSlider } from "#/components/ui/readout-slider";
 import { cn } from "#/lib/cn";
 
 /** One position along a chart's horizontal axis. */
@@ -16,21 +17,6 @@ export function niceCeiling(value: number): number {
   const magnitude = 10 ** Math.floor(Math.log10(value));
   const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * magnitude >= value) ?? 10;
   return step * magnitude;
-}
-
-/** Walks a chart's positions with the arrow keys, Home and End. */
-function stepIndex(event: KeyboardEvent, index: number, count: number): number | null {
-  const next =
-    event.key === "ArrowLeft" || event.key === "ArrowDown"
-      ? index - 1
-      : event.key === "ArrowRight" || event.key === "ArrowUp"
-        ? index + 1
-        : event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? count - 1
-            : null;
-  return next === null ? null : Math.min(count - 1, Math.max(0, next));
 }
 
 function indexUnder(event: PointerEvent<HTMLElement>, count: number): number {
@@ -203,22 +189,14 @@ export function TrendChart({
       <div className="flex gap-2">
         <ValueAxis top={top} format={format} />
         <div className="min-w-0 flex-1">
-          <div
-            role="slider"
-            tabIndex={0}
-            aria-label={keyboardLabel}
-            aria-valuemin={0}
-            aria-valuemax={Math.max(0, count - 1)}
-            aria-valuenow={shown}
-            aria-valuetext={point ? `${point.longLabel}: ${format(point.value)}` : undefined}
+          <ReadoutSlider
+            count={count}
+            index={shown}
+            onIndexChange={setActive}
+            label={keyboardLabel}
+            valueText={point ? `${point.longLabel}: ${format(point.value)}` : undefined}
             data-testid="trend-chart"
-            className="relative h-44 touch-pan-y rounded-lg"
-            onKeyDown={(event) => {
-              const next = stepIndex(event, shown, count);
-              if (next === null) return;
-              event.preventDefault();
-              setActive(next);
-            }}
+            className="relative h-44 touch-pan-y"
             onBlur={() => setActive(null)}
             onPointerMove={(event) => setActive(indexUnder(event, count))}
             onPointerDown={(event) => setActive(indexUnder(event, count))}
@@ -285,7 +263,7 @@ export function TrendChart({
                 </p>
               </div>
             )}
-          </div>
+          </ReadoutSlider>
           <PositionLabels points={points} />
         </div>
       </div>
@@ -343,22 +321,14 @@ export function ColumnChart({
           </>
         )}
       </p>
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={keyboardLabel}
-        aria-valuemin={0}
-        aria-valuemax={Math.max(0, points.length - 1)}
-        aria-valuenow={shown}
-        aria-valuetext={point ? `${point.longLabel}: ${format(point.value)}` : undefined}
+      <ReadoutSlider
+        count={points.length}
+        index={shown}
+        onIndexChange={setActive}
+        label={keyboardLabel}
+        valueText={point ? `${point.longLabel}: ${format(point.value)}` : undefined}
         data-testid="column-chart"
         className={cn("relative flex items-stretch rounded-lg", compact ? "h-20" : "h-32")}
-        onKeyDown={(event) => {
-          const next = stepIndex(event, shown, points.length);
-          if (next === null) return;
-          event.preventDefault();
-          setActive(next);
-        }}
         onBlur={() => setActive(null)}
         onPointerLeave={(event) => event.pointerType === "mouse" && setActive(null)}
       >
@@ -389,7 +359,7 @@ export function ColumnChart({
             />
           </span>
         ))}
-      </div>
+      </ReadoutSlider>
       <PositionLabels points={points} />
       <DataTable
         caption={title}

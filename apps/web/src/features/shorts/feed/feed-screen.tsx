@@ -1,3 +1,4 @@
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import type { shorts } from "@tokuly/api";
@@ -16,7 +17,6 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Menu } from "#/components/ui/menu";
 import { Spinner } from "#/components/ui/spinner";
-import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useHideTabBar } from "#/stores/shell";
@@ -94,26 +94,26 @@ export function FeedScreen({
           <Link to="/watch" className={barButton} aria-label={t("bar.back")}>
             <ChevronLeft className="size-6" />
           </Link>
-          <div role="tablist" className="pointer-events-auto flex min-w-0 flex-1 justify-center">
-            {FEED_TABS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={tab === value}
-                onClick={() => onSearchChange(value === "forYou" ? {} : { tab: value })}
-                className={cn(
-                  "relative h-10 shrink-0 px-2 text-[15px] font-black outline-none [text-shadow:0_1px_3px_rgb(0_0_0/0.7)] focus-visible:underline",
-                  tab === value ? "text-white" : "text-white/65",
-                )}
-              >
-                {t(`tabs.${value}`)}
-                {tab === value && (
-                  <span className="absolute inset-x-3 bottom-1 h-[3px] rounded-full bg-white" />
-                )}
-              </button>
-            ))}
-          </div>
+          <BaseTabs.Root
+            value={tab}
+            onValueChange={(next, details) =>
+              details.reason === "none" && onSearchChange(next === "forYou" ? {} : { tab: next })
+            }
+            className="contents"
+          >
+            <BaseTabs.List className="pointer-events-auto flex min-w-0 flex-1 justify-center">
+              {FEED_TABS.map((value) => (
+                <BaseTabs.Tab
+                  key={value}
+                  value={value}
+                  className="group relative h-10 shrink-0 px-2 text-[15px] font-black text-white/65 outline-none [text-shadow:0_1px_3px_rgb(0_0_0/0.7)] focus-visible:underline data-[active]:text-white"
+                >
+                  {t(`tabs.${value}`)}
+                  <span className="absolute inset-x-3 bottom-1 hidden h-[3px] rounded-full bg-white group-data-[active]:block" />
+                </BaseTabs.Tab>
+              ))}
+            </BaseTabs.List>
+          </BaseTabs.Root>
           <Menu
             trigger={
               <button type="button" className={barButton} aria-label={t("bar.more")}>

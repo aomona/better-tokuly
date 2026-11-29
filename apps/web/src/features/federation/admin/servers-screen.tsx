@@ -10,6 +10,7 @@ import { Dialog } from "#/components/ui/dialog";
 import { TextArea, TextField } from "#/components/ui/field";
 import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState, Skeleton } from "#/components/ui/page";
+import { Tabs } from "#/components/ui/tabs";
 import { useStaffAccess } from "#/features/admin";
 import { api } from "#/lib/api";
 import { cn } from "#/lib/cn";
@@ -96,23 +97,11 @@ function Servers() {
     <div className="flex max-w-4xl flex-col gap-4">
       <p className="text-sm text-ink-soft">{t("staff.lead")}</p>
       <div className="flex flex-wrap items-end gap-2">
-        <div className="flex gap-1 rounded-full bg-surface-2 p-1" role="tablist">
-          {FILTERS.map((name) => (
-            <button
-              key={name}
-              type="button"
-              role="tab"
-              aria-selected={filter === name}
-              onClick={() => setFilter(name)}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-sm font-black",
-                filter === name ? "sticker-sm bg-surface" : "text-ink-soft",
-              )}
-            >
-              {t(`staff.filters.${name}`)}
-            </button>
-          ))}
-        </div>
+        <Tabs<Filter>
+          value={filter}
+          onChange={setFilter}
+          items={FILTERS.map((name) => ({ value: name, label: t(`staff.filters.${name}`) }))}
+        />
         <TextField
           className="min-w-48 flex-1"
           aria-label={t("staff.search")}

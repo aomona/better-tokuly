@@ -1,3 +1,4 @@
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
 import { type notify, toMillis } from "@tokuly/api";
@@ -155,35 +156,33 @@ export function InboxScreen({
             badge: entry.unread,
           }))}
         />
-        <div
-          role="tablist"
-          aria-orientation="vertical"
-          aria-label={t("tabs.label")}
-          className="sticky top-20 hidden flex-col gap-1 lg:flex"
+        <BaseTabs.Root
+          value={tab}
+          onValueChange={(next, details) => details.reason === "none" && onTabChange(next)}
+          orientation="vertical"
+          className="contents"
         >
-          {tabs.map((entry) => {
-            const active = entry.value === tab;
-            return (
-              <button
+          <BaseTabs.List
+            aria-label={t("tabs.label")}
+            className="sticky top-20 hidden flex-col gap-1 lg:flex"
+          >
+            {tabs.map((entry) => (
+              <BaseTabs.Tab
                 key={entry.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => onTabChange(entry.value)}
+                value={entry.value}
                 className={cn(
-                  "flex h-11 items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-bold transition-colors",
-                  active
-                    ? "sticker-sm bg-surface text-ink"
-                    : "text-ink-soft hover:bg-surface-2 hover:text-ink",
+                  "flex h-11 items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-bold text-ink-soft transition-colors outline-none hover:bg-surface-2 hover:text-ink",
+                  "focus-visible:ring-[3px] focus-visible:ring-brand/40",
+                  "data-[active]:sticker-sm data-[active]:bg-surface data-[active]:text-ink data-[active]:hover:bg-surface",
                 )}
               >
                 <span className="grid size-8 shrink-0 place-items-center">{entry.icon}</span>
                 <span className="min-w-0 flex-1 truncate">{entry.label}</span>
                 <CountBadge count={entry.unread} className="border-0" />
-              </button>
-            );
-          })}
-        </div>
+              </BaseTabs.Tab>
+            ))}
+          </BaseTabs.List>
+        </BaseTabs.Root>
 
         <div className="min-w-0 lg:max-w-3xl">
           <InboxEntries tab={tab} categoryLabel={categoryLabel} />

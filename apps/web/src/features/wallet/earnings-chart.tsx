@@ -2,6 +2,7 @@ import { toDate, type wallet } from "@tokuly/api";
 import { formatCoins } from "@tokuly/core/wallet";
 import { useState } from "react";
 import { Card } from "#/components/ui/card";
+import { ReadoutSlider } from "#/components/ui/readout-slider";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { niceCeiling } from "./format";
@@ -92,16 +93,12 @@ export function EarningsChart({
                 <span className="bg-surface px-2">{t("earnings.chart.empty")}</span>
               </p>
             )}
-            <div
-              // For the keyboard the plot is a slider over its buckets: one tab stop, the
-              // arrow keys walk the columns, and each stop is announced as "date: coins".
-              role="slider"
-              tabIndex={0}
-              aria-label={t("earnings.chart.keyboard")}
-              aria-valuemin={0}
-              aria-valuemax={Math.max(0, series.length - 1)}
-              aria-valuenow={shownIndex}
-              aria-valuetext={
+            <ReadoutSlider
+              count={series.length}
+              index={shownIndex}
+              onIndexChange={setActive}
+              label={t("earnings.chart.keyboard")}
+              valueText={
                 shown
                   ? t("earnings.chart.point", {
                       date: longDate(toDate(shown.periodStart)),
@@ -109,18 +106,7 @@ export function EarningsChart({
                     })
                   : undefined
               }
-              className="absolute inset-0 flex items-stretch rounded-lg"
-              onKeyDown={(event) => {
-                const step =
-                  event.key === "ArrowLeft" || event.key === "ArrowDown"
-                    ? -1
-                    : event.key === "ArrowRight" || event.key === "ArrowUp"
-                      ? 1
-                      : 0;
-                if (step === 0) return;
-                event.preventDefault();
-                setActive(Math.min(series.length - 1, Math.max(0, shownIndex + step)));
-              }}
+              className="absolute inset-0 flex items-stretch"
               onBlur={() => setActive(null)}
               // A finger leaves the plot as soon as it lifts: keep what was tapped.
               onPointerLeave={(event) => event.pointerType === "mouse" && setActive(null)}
@@ -146,7 +132,7 @@ export function EarningsChart({
                   />
                 </span>
               ))}
-            </div>
+            </ReadoutSlider>
           </div>
           <div className="mt-1.5 flex text-[10px] leading-none font-bold text-ink-faint">
             {series.map((point, index) => (

@@ -4,6 +4,7 @@ import { contextKey, stampKeys } from "@tokuly/core/stamps";
 import { type ReactNode, useState } from "react";
 import { Coins } from "#/components/ui/coins";
 import { Skeleton } from "#/components/ui/page";
+import { ReadoutSlider } from "#/components/ui/readout-slider";
 import { Tabs } from "#/components/ui/tabs";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
@@ -262,32 +263,17 @@ function DailyChart({ daily, metric }: { daily: stamp.DailyPackStats[]; metric: 
                 <span className="bg-bg px-2">{t("stats.chartEmpty")}</span>
               </p>
             )}
-            <div
-              // For the keyboard the plot is a slider over its days: one tab stop, the arrow
-              // keys walk the columns, and each stop is announced as "date: value".
-              role="slider"
-              tabIndex={0}
-              aria-label={t("stats.chartKeyboard")}
-              aria-valuemin={0}
-              aria-valuemax={Math.max(0, daily.length - 1)}
-              aria-valuenow={active ?? Math.max(0, daily.length - 1)}
-              aria-valuetext={
+            <ReadoutSlider
+              count={daily.length}
+              index={active ?? Math.max(0, daily.length - 1)}
+              onIndexChange={setActive}
+              label={t("stats.chartKeyboard")}
+              valueText={
                 spoken
                   ? `${long(spoken)}: ${metricValue(spoken, metric).toLocaleString("en-US")}`
                   : undefined
               }
-              className="absolute inset-0 flex items-stretch rounded-lg"
-              onKeyDown={(event) => {
-                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                event.preventDefault();
-                const from = active ?? daily.length - 1;
-                setActive(
-                  Math.min(
-                    daily.length - 1,
-                    Math.max(0, from + (event.key === "ArrowLeft" ? -1 : 1)),
-                  ),
-                );
-              }}
+              className="absolute inset-0 flex items-stretch"
               onBlur={() => setActive(null)}
               // A finger leaves the plot as soon as it lifts: keep what was tapped.
               onPointerLeave={(event) => event.pointerType === "mouse" && setActive(null)}
@@ -313,7 +299,7 @@ function DailyChart({ daily, metric }: { daily: stamp.DailyPackStats[]; metric: 
                   />
                 </span>
               ))}
-            </div>
+            </ReadoutSlider>
           </div>
           <div className="mt-1.5 flex h-3 text-[10px] leading-none font-bold text-ink-faint">
             {daily.map((day, index) => (

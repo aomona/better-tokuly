@@ -1,3 +1,4 @@
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Heart, Megaphone, RotateCw, Rss, SlidersHorizontal, X } from "lucide-react";
@@ -177,32 +178,37 @@ function Filters({
   return (
     <div className="mb-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="tablist"
-          aria-label={t("order.label")}
-          className="inline-flex gap-1 rounded-full bg-surface-2 p-1"
-        >
-          {(["recommended", "latest"] as const).map((order) => {
-            const active = (order === "recommended") === recommended;
-            return (
-              <Link
+        <BaseTabs.Root value={recommended ? "recommended" : "latest"} className="contents">
+          <BaseTabs.List
+            aria-label={t("order.label")}
+            className="inline-flex gap-1 rounded-full bg-surface-2 p-1"
+          >
+            {(["recommended", "latest"] as const).map((order) => (
+              <BaseTabs.Tab
                 key={order}
-                to="/news"
-                // Choosing an order starts over from the whole list: filtered lists only come newest first.
-                search={order === "latest" ? { ...params, order: "latest" } : { lang: params.lang }}
-                activeOptions={{ exact: true }}
-                role="tab"
-                aria-selected={active}
+                value={order}
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/news"
+                    // Choosing an order starts over from the whole list: filtered lists only come newest first.
+                    search={
+                      order === "latest" ? { ...params, order: "latest" } : { lang: params.lang }
+                    }
+                    activeOptions={{ exact: true }}
+                  />
+                }
                 className={cn(
-                  "flex h-9 items-center rounded-full px-4 text-sm font-bold transition-colors",
-                  active ? "sticker-sm bg-surface text-ink" : "text-ink-soft hover:text-ink",
+                  "flex h-9 items-center rounded-full px-4 text-sm font-bold text-ink-soft transition-colors outline-none hover:text-ink",
+                  "focus-visible:ring-[3px] focus-visible:ring-brand/40",
+                  "data-[active]:sticker-sm data-[active]:bg-surface data-[active]:text-ink",
                 )}
               >
                 {t(`order.${order}`)}
-              </Link>
-            );
-          })}
-        </div>
+              </BaseTabs.Tab>
+            ))}
+          </BaseTabs.List>
+        </BaseTabs.Root>
         {source && (
           <span className={cn(chip, chipOn, "pr-1")}>
             <SourceIcon source={source} />

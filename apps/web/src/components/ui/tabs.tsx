@@ -1,3 +1,4 @@
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { cn } from "#/lib/cn";
 
 export interface TabItem<T extends string> {
@@ -7,7 +8,11 @@ export interface TabItem<T extends string> {
   badge?: number;
 }
 
-/** A pill-shaped segmented control for switching views within a page. */
+/**
+ * A pill-shaped segmented control for switching views within a page: Base UI
+ * `Tabs` (WAI-ARIA tabs: the arrow keys move between them, Enter or Space
+ * chooses). The view each tab shows is the page's own, not a tab panel.
+ */
 export function Tabs<T extends string>({
   items,
   value,
@@ -20,25 +25,27 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div
-      role="tablist"
-      className={cn(
-        "scrollbar-none inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface-2 p-1",
-        className,
-      )}
+    <BaseTabs.Root
+      value={value}
+      // Only a person's choice: Base UI also reports the tab it falls back to by itself.
+      onValueChange={(next, details) => details.reason === "none" && onChange(next as T)}
+      // No box of its own: the list lays out in the page as the tablist always has.
+      className="contents"
     >
-      {items.map((item) => {
-        const active = item.value === value;
-        return (
-          <button
+      <BaseTabs.List
+        className={cn(
+          "scrollbar-none inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-surface-2 p-1",
+          className,
+        )}
+      >
+        {items.map((item) => (
+          <BaseTabs.Tab
             key={item.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(item.value)}
+            value={item.value}
             className={cn(
-              "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors",
-              active ? "sticker-sm bg-surface text-ink" : "text-ink-soft hover:text-ink",
+              "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold text-ink-soft transition-colors outline-none hover:text-ink",
+              "focus-visible:ring-[3px] focus-visible:ring-brand/40",
+              "data-[active]:sticker-sm data-[active]:bg-surface data-[active]:text-ink",
             )}
           >
             {item.label}
@@ -47,9 +54,9 @@ export function Tabs<T extends string>({
                 {item.badge}
               </span>
             ) : null}
-          </button>
-        );
-      })}
-    </div>
+          </BaseTabs.Tab>
+        ))}
+      </BaseTabs.List>
+    </BaseTabs.Root>
   );
 }

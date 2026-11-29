@@ -1,5 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { common, stamp } from "@tokuly/api";
@@ -179,43 +180,31 @@ function PickerPanel({
       </div>
 
       {!query && (
-        <div
-          role="tablist"
-          aria-label={t("picker.tabs")}
-          className="scrollbar-none flex shrink-0 gap-1 overflow-x-auto border-b-2 border-line px-3 py-2"
+        <BaseTabs.Root
+          value={tab}
+          onValueChange={(next, details) => details.reason === "none" && setChosen(next)}
+          className="contents"
         >
-          <ShelfTab
-            active={tab === "recents"}
-            label={t("picker.recents")}
-            onSelect={() => setChosen("recents")}
+          <BaseTabs.List
+            aria-label={t("picker.tabs")}
+            className="scrollbar-none flex shrink-0 gap-1 overflow-x-auto border-b-2 border-line px-3 py-2"
           >
-            <Clock className="size-5" />
-          </ShelfTab>
-          <ShelfTab
-            active={tab === "favorites"}
-            label={t("picker.favorites")}
-            onSelect={() => setChosen("favorites")}
-          >
-            <Heart className="size-5" />
-          </ShelfTab>
-          <ShelfTab
-            active={tab === "personal"}
-            label={t("picker.personal")}
-            onSelect={() => setChosen("personal")}
-          >
-            <Scissors className="size-5" />
-          </ShelfTab>
-          {packs.map((pack) => (
-            <ShelfTab
-              key={pack.id}
-              active={tab === pack.id}
-              label={pack.name}
-              onSelect={() => setChosen(pack.id)}
-            >
-              <PackCover pack={pack} className="size-8 rounded-lg" />
+            <ShelfTab value="recents" label={t("picker.recents")}>
+              <Clock className="size-5" />
             </ShelfTab>
-          ))}
-        </div>
+            <ShelfTab value="favorites" label={t("picker.favorites")}>
+              <Heart className="size-5" />
+            </ShelfTab>
+            <ShelfTab value="personal" label={t("picker.personal")}>
+              <Scissors className="size-5" />
+            </ShelfTab>
+            {packs.map((pack) => (
+              <ShelfTab key={pack.id} value={pack.id} label={pack.name}>
+                <PackCover pack={pack} className="size-8 rounded-lg" />
+              </ShelfTab>
+            ))}
+          </BaseTabs.List>
+        </BaseTabs.Root>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
@@ -288,31 +277,27 @@ function useInstalledPacks(library: stamp.GetLibraryResponse | undefined): stamp
 }
 
 function ShelfTab({
-  active,
+  value,
   label,
-  onSelect,
   children,
 }: {
-  active: boolean;
+  value: string;
   label: string;
-  onSelect(): void;
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
+    <BaseTabs.Tab
+      value={value}
       aria-label={label}
       title={label}
-      onClick={onSelect}
       className={cn(
-        "grid size-11 shrink-0 place-items-center rounded-2xl transition-colors",
-        active ? "sticker-sm bg-brand-soft text-brand" : "text-ink-soft hover:bg-surface-2",
+        "grid size-11 shrink-0 place-items-center rounded-2xl text-ink-soft transition-colors outline-none hover:bg-surface-2",
+        "focus-visible:ring-[3px] focus-visible:ring-brand/40",
+        "data-[active]:sticker-sm data-[active]:bg-brand-soft data-[active]:text-brand",
       )}
     >
       {children}
-    </button>
+    </BaseTabs.Tab>
   );
 }
 

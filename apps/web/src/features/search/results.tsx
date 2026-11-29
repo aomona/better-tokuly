@@ -1,3 +1,4 @@
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { search } from "@tokuly/api";
@@ -153,44 +154,47 @@ function KindTabs({
 }) {
   const { t } = useTranslation("search");
   const kinds = KINDS.filter((candidate) => counts.has(candidate) || candidate === kind);
-  const tab = (value: search.SearchKind, label: string, count?: number) => {
-    const active = value === kind;
-    return (
-      <Link
-        key={value}
-        to="/search"
-        search={{ ...params, kind: value === ALL ? undefined : kindSlug(value as Kind) }}
-        // Only the tab that is this very address counts as the current page.
-        activeOptions={{ exact: true }}
-        role="tab"
-        aria-selected={active}
-        className={cn(
-          "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold whitespace-nowrap transition-colors",
-          active ? "sticker-sm bg-surface text-ink" : "text-ink-soft hover:text-ink",
-        )}
-      >
-        {label}
-        {count !== undefined && (
-          <span className={cn("text-xs tabular-nums", active ? "text-ink-soft" : "text-ink-faint")}>
-            {formatCount(count)}
-          </span>
-        )}
-      </Link>
-    );
-  };
-  return (
-    <div
-      role="tablist"
-      aria-label={t("results.tabs")}
-      className="scrollbar-none -mx-4 mb-3 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0"
+  const tab = (value: search.SearchKind, label: string, count?: number) => (
+    <BaseTabs.Tab
+      key={value}
+      value={value}
+      nativeButton={false}
+      render={
+        <Link
+          to="/search"
+          search={{ ...params, kind: value === ALL ? undefined : kindSlug(value as Kind) }}
+          // Only the tab that is this very address counts as the current page.
+          activeOptions={{ exact: true }}
+        />
+      }
+      className={cn(
+        "group flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold whitespace-nowrap text-ink-soft transition-colors outline-none hover:text-ink",
+        "focus-visible:ring-[3px] focus-visible:ring-brand/40",
+        "data-[active]:sticker-sm data-[active]:bg-surface data-[active]:text-ink",
+      )}
     >
-      <div className="flex gap-1 rounded-full bg-surface-2 p-1">
-        {tab(ALL, t("kinds.all"))}
-        {kinds.map((candidate) =>
-          tab(candidate, t(`kinds.${kindSlug(candidate)}`), counts.get(candidate)),
-        )}
+      {label}
+      {count !== undefined && (
+        <span className="text-xs text-ink-faint tabular-nums group-data-[active]:text-ink-soft">
+          {formatCount(count)}
+        </span>
+      )}
+    </BaseTabs.Tab>
+  );
+  return (
+    <BaseTabs.Root value={kind} className="contents">
+      <div className="scrollbar-none -mx-4 mb-3 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+        <BaseTabs.List
+          aria-label={t("results.tabs")}
+          className="flex gap-1 rounded-full bg-surface-2 p-1"
+        >
+          {tab(ALL, t("kinds.all"))}
+          {kinds.map((candidate) =>
+            tab(candidate, t(`kinds.${kindSlug(candidate)}`), counts.get(candidate)),
+          )}
+        </BaseTabs.List>
       </div>
-    </div>
+    </BaseTabs.Root>
   );
 }
 

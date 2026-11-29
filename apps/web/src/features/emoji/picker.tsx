@@ -1,5 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
+import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import type { emoji as emojiApi } from "@tokuly/api";
 import {
   type Catalog,
@@ -369,47 +370,45 @@ function PickerPanel({
       </div>
 
       {!query && !only && (
-        <div
-          role="tablist"
-          aria-label={t("picker.title")}
-          className="scrollbar-none flex shrink-0 gap-0.5 overflow-x-auto px-2 pt-2"
+        <BaseTabs.Root
+          value={tab}
+          onValueChange={(next, details) => details.reason === "none" && setTab(next)}
+          className="contents"
         >
-          <TabButton id={HOME} current={tab} onSelect={setTab} label={t("picker.home")}>
-            <Star className="size-[18px]" />
-          </TabButton>
-          {customTabs.map((entry) => (
-            <TabButton
-              key={entry.id}
-              id={entry.id}
-              current={tab}
-              onSelect={setTab}
-              label={entry.label}
-            >
-              {/* The tab shows an emoji of the category that everyone may see as it is. */}
-              <EmojiImage
-                emoji={
-                  entry.emojis.find((item) => !item.sensitive) ?? (entry.emojis[0] as CatalogEmoji)
-                }
-                size={22}
-                still
-                className="size-[22px]"
-              />
+          <BaseTabs.List
+            aria-label={t("picker.title")}
+            className="scrollbar-none flex shrink-0 gap-0.5 overflow-x-auto px-2 pt-2"
+          >
+            <TabButton id={HOME} label={t("picker.home")}>
+              <Star className="size-[18px]" />
             </TabButton>
-          ))}
-          {unicode?.groups.map((group) => (
-            <TabButton
-              key={group.id}
-              id={`unicode:${group.id}`}
-              current={tab}
-              onSelect={setTab}
-              label={t(`picker.groups.${group.id}`)}
-            >
-              <span aria-hidden className="text-lg leading-none">
-                {group.icon}
-              </span>
-            </TabButton>
-          ))}
-        </div>
+            {customTabs.map((entry) => (
+              <TabButton key={entry.id} id={entry.id} label={entry.label}>
+                {/* The tab shows an emoji of the category that everyone may see as it is. */}
+                <EmojiImage
+                  emoji={
+                    entry.emojis.find((item) => !item.sensitive) ??
+                    (entry.emojis[0] as CatalogEmoji)
+                  }
+                  size={22}
+                  still
+                  className="size-[22px]"
+                />
+              </TabButton>
+            ))}
+            {unicode?.groups.map((group) => (
+              <TabButton
+                key={group.id}
+                id={`unicode:${group.id}`}
+                label={t(`picker.groups.${group.id}`)}
+              >
+                <span aria-hidden className="text-lg leading-none">
+                  {group.icon}
+                </span>
+              </TabButton>
+            ))}
+          </BaseTabs.List>
+        </BaseTabs.Root>
       )}
 
       {/* The key handler moves focus between the emoji buttons inside. */}
@@ -493,37 +492,20 @@ function PickerPanel({
   );
 }
 
-function TabButton({
-  id,
-  current,
-  onSelect,
-  label,
-  children,
-}: {
-  id: string;
-  current: string;
-  onSelect(id: string): void;
-  label: string;
-  children: ReactNode;
-}) {
-  const active = id === current;
+function TabButton({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
+    <BaseTabs.Tab
+      value={id}
       aria-label={label}
       title={label}
-      onClick={() => onSelect(id)}
       className={cn(
-        "grid h-9 min-w-10 flex-1 shrink-0 place-items-center rounded-xl transition-colors",
-        active
-          ? "bg-brand-soft text-brand"
-          : "text-ink-soft opacity-70 hover:bg-surface-2 hover:opacity-100",
+        "grid h-9 min-w-10 flex-1 shrink-0 place-items-center rounded-xl text-ink-soft opacity-70 transition-colors outline-none hover:bg-surface-2 hover:opacity-100",
+        "focus-visible:ring-[3px] focus-visible:ring-brand/40",
+        "data-[active]:bg-brand-soft data-[active]:text-brand data-[active]:opacity-100",
       )}
     >
       {children}
-    </button>
+    </BaseTabs.Tab>
   );
 }
 

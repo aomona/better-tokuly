@@ -1,3 +1,4 @@
+import { Slider as BaseSlider } from "@base-ui/react/slider";
 import { type common, media } from "@tokuly/api";
 import { waveformBars } from "@tokuly/core/chat";
 import { byteSize } from "@tokuly/core/format/bytes";
@@ -187,41 +188,49 @@ export function VoicePlayer({
         )}
       </button>
       <div className="min-w-0 flex-1">
-        <div
-          role="slider"
-          tabIndex={0}
-          aria-label={t("media.seek")}
-          aria-valuemin={0}
-          aria-valuemax={Math.round(duration)}
-          aria-valuenow={Math.round(position)}
-          onClick={(event) => seek(event.clientX, event.currentTarget)}
-          onKeyDown={(event) => {
+        {/* WAI-ARIA slider (Base UI): the arrow keys move two seconds; a click seeks to where it landed. */}
+        <BaseSlider.Root
+          value={position}
+          onValueChange={(next) => {
             const element = audio.current;
-            if (!element || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-            element.currentTime = Math.min(
-              duration,
-              Math.max(0, element.currentTime + (event.key === "ArrowRight" ? 2 : -2)),
-            );
+            if (!element) return;
+            element.currentTime = Array.isArray(next) ? (next[0] ?? 0) : next;
+            setPosition(element.currentTime);
           }}
-          className="flex h-8 cursor-pointer items-center gap-[2px]"
+          min={0}
+          max={Math.max(duration, 0.01)}
+          step={2}
+          disabled={!duration}
+          className="contents"
         >
-          {bars.map((height, index) => (
-            <span
-              key={index}
-              className={cn(
-                "min-w-0 flex-1 rounded-full",
-                index / bars.length < progress
-                  ? own
-                    ? "bg-on-brand"
-                    : "bg-brand"
-                  : own
-                    ? "bg-on-brand/40"
-                    : "bg-ink-faint/50",
-              )}
-              style={{ height: `${Math.round(height * 100)}%` }}
+          <BaseSlider.Control
+            onPointerDown={(event) => event.preventBaseUIHandler()}
+            onClick={(event) => seek(event.clientX, event.currentTarget)}
+            className="flex h-8 cursor-pointer items-center gap-[2px] rounded-md outline-none has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-brand/40"
+          >
+            {bars.map((height, index) => (
+              <span
+                key={index}
+                className={cn(
+                  "min-w-0 flex-1 rounded-full",
+                  index / bars.length < progress
+                    ? own
+                      ? "bg-on-brand"
+                      : "bg-brand"
+                    : own
+                      ? "bg-on-brand/40"
+                      : "bg-ink-faint/50",
+                )}
+                style={{ height: `${Math.round(height * 100)}%` }}
+              />
+            ))}
+            <BaseSlider.Thumb
+              aria-label={t("media.seek")}
+              getAriaValueText={() => playTime(position)}
+              className="sr-only"
             />
-          ))}
-        </div>
+          </BaseSlider.Control>
+        </BaseSlider.Root>
         <p
           className={cn(
             "text-[11px] font-bold tabular-nums",

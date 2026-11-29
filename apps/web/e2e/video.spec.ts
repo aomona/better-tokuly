@@ -1005,9 +1005,10 @@ test("studio analytics show a channel's and a video's numbers", async ({ page, m
   await expect(page.getByRole("tab", { name: "過去7日" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("trend-chart")).toBeVisible();
   // The chart can be read with the keyboard: its value text names a day and a number.
-  await page.getByTestId("trend-chart").focus();
+  const readout = page.getByTestId("trend-chart").getByRole("slider");
+  await readout.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByTestId("trend-chart")).toHaveAttribute("aria-valuetext", /.+: .+/);
+  await expect(readout).toHaveAttribute("aria-valuetext", /.+: .+/);
 
   // One video: the same report plus audience retention.
   await page.goto(`/studio/videos/${video.shortId}?tab=analytics`);
