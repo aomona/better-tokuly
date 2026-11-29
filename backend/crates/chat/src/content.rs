@@ -1,6 +1,6 @@
 //! What a message may contain, free of I/O: text normalisation and limits,
 //! `@mentions`, the first link, emoji recognition and previews.
-use tokuly_core::prelude::*;
+use tokuly_core::{language, prelude::*};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 /// Longest message text / media caption, in characters.
@@ -270,35 +270,9 @@ pub fn search_pattern(query: &str) -> AppResult<String> {
 /// Validates a BCP 47 language tag ("ja", "en-US", "zh-Hant") and returns it
 /// in its conventional casing.
 pub fn normalize_language_tag(tag: &str) -> AppResult<String> {
-    let invalid =
-        || AppError::invalid("LANGUAGE_INVALID", "the language must be a BCP 47 tag such as \"ja\" or \"en-US\"");
-    let tag = tag.trim();
-    if tag.is_empty() || tag.len() > 35 {
-        return Err(invalid());
-    }
-    let mut parts = Vec::new();
-    for (index, part) in tag.split('-').enumerate() {
-        let alphanumeric = !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric());
-        let valid = if index == 0 {
-            (2..=3).contains(&part.len()) && part.bytes().all(|b| b.is_ascii_alphabetic())
-        } else {
-            alphanumeric && (2..=8).contains(&part.len())
-        };
-        if !valid {
-            return Err(invalid());
-        }
-        parts.push(match (index, part.len()) {
-            (0, _) => part.to_ascii_lowercase(),
-            // Region subtags are upper case, script subtags title case.
-            (_, 2) => part.to_ascii_uppercase(),
-            (_, 4) => {
-                let lower = part.to_ascii_lowercase();
-                format!("{}{}", lower[..1].to_ascii_uppercase(), &lower[1..])
-            }
-            _ => part.to_ascii_lowercase(),
-        });
-    }
-    Ok(parts.join("-"))
+    language::parse_tag(tag).map(|tag| tag.to_string()).ok_or_else(|| {
+        AppError::invalid("LANGUAGE_INVALID", "the language must be a BCP 47 tag such as \"ja\" or \"en-US\"")
+    })
 }
 
 #[cfg(test)]
@@ -413,7 +387,8 @@ mod tests {
         assert_eq!(normalize_language_tag("JA").unwrap(), "ja");
         assert_eq!(normalize_language_tag("en-us").unwrap(), "en-US");
         assert_eq!(normalize_language_tag("zh-hant-tw").unwrap(), "zh-Hant-TW");
-        for bad in ["", "j", "japanese", "en_US", "en-", "-en", "en-!!", "e1"] {
+        assert_eq!(normalize_language_tag("en_US").unwrap(), "en-US");
+        for bad in ["", "j", "japanese", "en-", "-en", "en-!!", "e1"] {
             assert_eq!(normalize_language_tag(bad).unwrap_err().reason, "LANGUAGE_INVALID", "{bad}");
         }
     }

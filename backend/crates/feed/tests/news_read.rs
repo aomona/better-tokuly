@@ -342,7 +342,8 @@ async fn the_share_of_random_picks_is_configurable() {
     for (percent, expected_random) in [(0, 0), (50, 5), (100, 10)] {
         let ctx = start_with(FeedConfig { news_random_share_percent: percent, ..test_config() }).await;
         let (admin, reader) = (ctx.admin().await, ctx.app.user("reader").await);
-        let name = format!("{t}-{percent}");
+        // Also the variant of a language tag (`zz-<name>`): five to eight letters and digits.
+        let name = format!("{}{percent}", &t[..5]);
         let (_, language) = publish(&ctx, &server, &admin, &name, &items(&name, 12, |_| format!("tag-{name}"))).await;
         let response = ctx
             .list_news(Some(&reader), ListNewsRequest { language, page: page(10, "").into(), ..Default::default() })

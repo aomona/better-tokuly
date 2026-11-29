@@ -9,7 +9,7 @@ use connectrpc::{RequestContext, ServiceRequest, ServiceResult};
 use sqlx::{Postgres, Transaction};
 use tokuly_core::{
     egress::{Policy, check_url},
-    outbound,
+    language, outbound,
     prelude::*,
 };
 use tokuly_media::link_preview::image_proxy::Kind;
@@ -169,25 +169,16 @@ pub fn validate_site_url(raw: &str) -> AppResult<String> {
     Ok(raw.to_owned())
 }
 
-/// A BCP 47 language tag, lowercased; empty means Japanese.
+/// A BCP 47 language tag, lowercased (the language filter matches by prefix);
+/// empty means Japanese.
 pub fn validate_language(raw: &str) -> AppResult<String> {
-    let language = raw.trim().to_ascii_lowercase();
-    if language.is_empty() {
+    if raw.trim().is_empty() {
         return Ok(DEFAULT_LANGUAGE.to_owned());
     }
-    let mut subtags = language.split('-');
-    let primary_ok = subtags
-        .next()
-        .is_some_and(|primary| (2..=3).contains(&primary.len()) && primary.bytes().all(|b| b.is_ascii_lowercase()));
-    let rest_ok =
-        subtags.all(|subtag| (1..=8).contains(&subtag.len()) && subtag.bytes().all(|b| b.is_ascii_alphanumeric()));
-    ensure!(
-        primary_ok && rest_ok && language.len() <= 16,
-        invalid,
-        "INVALID_LANGUAGE",
-        "the language must be a BCP 47 tag such as `ja` or `en-us`"
-    );
-    Ok(language)
+    let Some(tag) = language::parse_tag(raw) else {
+        bail!(invalid, "INVALID_LANGUAGE", "the language must be a BCP 47 tag such as `ja` or `en-us`");
+    };
+    Ok(tag.to_string().to_ascii_lowercase())
 }
 
 /// Default tags of a source, normalized and de-duplicated.
@@ -620,7 +611,8 @@ mod tests {
         assert_eq!(validate_language("").unwrap(), "ja");
         assert_eq!(validate_language(" EN-US ").unwrap(), "en-us");
         assert_eq!(validate_language("zh-Hant-TW").unwrap(), "zh-hant-tw");
-        for raw in ["j", "japanese", "ja_JP", "ja-", "日本語", "en-us-with-a-very-long-tail"] {
+        assert_eq!(validate_language("ja_JP").unwrap(), "ja-jp");
+        for raw in ["j", "japanese", "ja-", "日本語", "en-us-with-a-very-long-tail"] {
             assert_eq!(validate_language(raw).unwrap_err().reason, "INVALID_LANGUAGE", "{raw}");
         }
     }

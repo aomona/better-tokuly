@@ -1,7 +1,7 @@
 //! Validation of everything users type: names, titles, tags, chapters,
 //! links, language tags. Pure functions; lengths are counted in grapheme
 //! clusters, the way people count characters.
-use tokuly_core::prelude::*;
+use tokuly_core::{language, prelude::*};
 use tokuly_proto::{
     common::Visibility,
     video::{ChannelLink, Chapter, VideoCategory},
@@ -248,34 +248,9 @@ pub fn playlist_description(input: &str) -> AppResult<String> {
 /// `<track srclang>`: language lowercase, script title case, region upper
 /// case (`ja`, `zh-Hant`, `pt-BR`).
 pub fn subtitle_language(input: &str) -> AppResult<String> {
-    let bad = || AppError::invalid("SUBTITLE_LANGUAGE_INVALID", "use a language tag such as ja, en or pt-BR");
-    let input = input.trim().replace('_', "-");
-    let mut parts = input.split('-');
-    let language = parts.next().unwrap_or_default();
-    if !(2..=3).contains(&language.len()) || !language.bytes().all(|b| b.is_ascii_alphabetic()) {
-        return Err(bad());
-    }
-    let mut tag = language.to_ascii_lowercase();
-    for part in parts {
-        if !(2..=8).contains(&part.len()) || !part.bytes().all(|b| b.is_ascii_alphanumeric()) {
-            return Err(bad());
-        }
-        let alphabetic = part.bytes().all(|b| b.is_ascii_alphabetic());
-        let part = match part.len() {
-            2 if alphabetic => part.to_ascii_uppercase(),
-            4 if alphabetic => {
-                let lower = part.to_ascii_lowercase();
-                format!("{}{}", lower[..1].to_ascii_uppercase(), &lower[1..])
-            }
-            _ => part.to_ascii_lowercase(),
-        };
-        tag.push('-');
-        tag.push_str(&part);
-    }
-    if tag.len() > 35 {
-        return Err(bad());
-    }
-    Ok(tag)
+    language::parse_tag(input)
+        .map(|tag| tag.to_string())
+        .ok_or_else(|| AppError::invalid("SUBTITLE_LANGUAGE_INVALID", "use a language tag such as ja, en or pt-BR"))
 }
 
 /// A track label; empty means "use the language tag".

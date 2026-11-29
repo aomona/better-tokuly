@@ -96,12 +96,11 @@ pub fn visibility(value: EnumValue<CommunityVisibility>) -> AppResult<i32> {
     }
 }
 
-/// A locale tag such as `ja` or `en-US`.
+/// A BCP 47 tag such as `ja` or `en-US`, in its conventional casing.
 pub fn language(input: &str) -> AppResult<String> {
-    let language = input.trim();
-    let ok = (2..=16).contains(&language.len()) && language.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-    ensure!(ok, invalid, "LANGUAGE_INVALID", "the language is a locale tag such as ja or en");
-    Ok(language.to_owned())
+    tokuly_core::language::parse_tag(input)
+        .map(|tag| tag.to_string())
+        .ok_or_else(|| AppError::invalid("LANGUAGE_INVALID", "the language is a locale tag such as ja or en"))
 }
 
 /// Tags as stored: normalized, each once, in the order given.
@@ -407,6 +406,15 @@ mod tests {
 
     fn reason_of<T: std::fmt::Debug>(result: AppResult<T>) -> String {
         result.unwrap_err().reason.into_owned()
+    }
+
+    #[test]
+    fn languages_are_bcp_47_tags() {
+        assert_eq!(language(" ja ").unwrap(), "ja");
+        assert_eq!(language("en-us").unwrap(), "en-US");
+        for bad in ["", "j", "japanese", "en-", "12-34", "日本語"] {
+            assert_eq!(reason_of(language(bad)), "LANGUAGE_INVALID", "{bad}");
+        }
     }
 
     #[test]

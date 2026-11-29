@@ -131,6 +131,8 @@ ego-tree = "0.11"
 unicode-properties = "0.1"
 pem = "4"
 unicode-normalization = "0.1"
+# BCP 47 language tags (ICU4X); already in the tree through url.
+icu_locale_core = { version = "2.4", features = ["alloc"] }
 itertools = "0.15"
 
 # ── geo ──

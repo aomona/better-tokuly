@@ -68,18 +68,13 @@ pub fn tags(input: &[String]) -> AppResult<Vec<String>> {
 /// The language a room is held in: the primary subtag of a BCP 47 tag
 /// (`ja`, `en-US` → `en`), or empty when the host did not say.
 pub fn language(input: &str) -> AppResult<String> {
-    let input = input.trim();
-    if input.is_empty() {
+    if input.trim().is_empty() {
         return Ok(String::new());
     }
-    let primary = input.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
-    ensure!(
-        (2..=3).contains(&primary.len()) && primary.bytes().all(|b| b.is_ascii_lowercase()),
-        invalid,
-        "INVALID_LANGUAGE",
-        "a language is a BCP 47 tag such as \"ja\" or \"en\""
-    );
-    Ok(primary)
+    let Some(tag) = tokuly_core::language::parse_tag(input) else {
+        bail!(invalid, "INVALID_LANGUAGE", "a language is a BCP 47 tag such as \"ja\" or \"en\"");
+    };
+    Ok(tag.language.as_str().to_owned())
 }
 
 /// Whether a character belongs to an emoji (pictographs, symbols,
