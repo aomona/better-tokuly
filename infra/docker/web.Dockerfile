@@ -11,10 +11,13 @@ RUN npm install --global pnpm@${PNPM_VERSION}
 WORKDIR /src
 # Manifests first, so dependency installation is cached until they change.
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+# pnpm-workspace.yaml's patchedDependencies: install refuses to run without them.
+COPY patches ./patches
 COPY packages/api/package.json packages/api/
 COPY packages/realtime/package.json packages/realtime/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/core/package.json packages/core/
+COPY packages/miniapp/package.json packages/miniapp/
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --filter @tokuly/web...
