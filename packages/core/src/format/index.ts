@@ -1,6 +1,7 @@
 import type { i18n as I18n } from "i18next";
 
-export { minuteClock } from "./clock";
+export { durationClock, minuteClock } from "./clock";
+export { formatDay, parseDay, shiftDay } from "./days";
 
 const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
 

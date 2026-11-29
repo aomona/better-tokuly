@@ -1,4 +1,5 @@
 import { type Month, monthGrid, monthOf, monthOfDay, shiftMonth } from "@tokuly/core/history";
+import { momentDayLabel } from "@tokuly/core/moments";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
@@ -12,13 +13,6 @@ import { mediaUrl } from "#/lib/config";
 import { errorMessage } from "#/lib/errors";
 import { sticker, useTheme } from "#/lib/theme";
 import { useMomentCalendar, useMomentToday } from "./data";
-
-function dateLabel(date: string, language: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(
-    new Date(Date.UTC(year ?? 2000, (month ?? 1) - 1, day ?? 1)),
-  );
-}
 
 export function MomentCalendarScreen() {
   const { t, i18n } = useTranslation("moments");
@@ -133,7 +127,7 @@ export function MomentCalendarScreen() {
               if (!date) return <View key={column} className="aspect-square flex-1" />;
               const entry = days.get(date);
               const momentId = entry?.momentId || undefined;
-              const labelDate = dateLabel(date, i18n.language);
+              const labelDate = momentDayLabel(date, i18n.language);
               const late = Number(entry?.lateSeconds ?? 0) > 0;
               const imageUrl = entry?.back?.url ? mediaUrl(entry.back.url) : undefined;
               const accessibilityLabel = momentId

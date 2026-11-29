@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testI18n } from "../testing/i18n";
-import { countdownText, latenessText } from "./text";
+import { countdownText, latenessText, momentDayLabel } from "./text";
 
 describe("latenessText", () => {
   const ja = testI18n("ja");
@@ -20,5 +20,13 @@ describe("countdownText", () => {
     expect(countdownText(59_001)).toBe("1:00");
     expect(countdownText(9_000)).toBe("0:09");
     expect(countdownText(-5)).toBe("0:00");
+  });
+});
+
+describe("momentDayLabel", () => {
+  it("says the moment's day itself, in either language, whatever the device's zone", () => {
+    expect(momentDayLabel("2026-11-23", "ja")).toBe("2026年11月23日");
+    expect(momentDayLabel("2026-11-23", "en")).toBe("November 23, 2026");
+    expect(momentDayLabel("not a day", "ja")).toBe("not a day");
   });
 });

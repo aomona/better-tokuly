@@ -1,4 +1,5 @@
 import type { i18n as I18n } from "i18next";
+import { durationClock } from "../format";
 import { findLinks } from "../links";
 
 /** Text and time formatting for chat. The times speak the language of the i18next instance given. */
@@ -147,9 +148,5 @@ export function chatTimes(i18n: I18n) {
 
 /** A length of time as a player shows it: 0:07, 3:25, 1:02:03. */
 export function playTime(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const rest = String(total % 60).padStart(2, "0");
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+  return durationClock(Math.round(seconds));
 }

@@ -1,4 +1,5 @@
 import { type Timestamp, toMillis } from "@tokuly/api";
+import { durationClock } from "@tokuly/core/format";
 import { compactAge } from "#/lib/format";
 import i18n from "#/lib/i18n";
 
@@ -21,11 +22,7 @@ export function ageLabel(timestamp: Timestamp | undefined, nowMs = Date.now()): 
 
 /** A playing time: "0:42", "12:05", "1:02:03". */
 export function formatDuration(totalSeconds: number): string {
-  const seconds = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const rest = String(seconds % 60).padStart(2, "0");
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+  return durationClock(Math.floor(totalSeconds));
 }
 
 /** 1,284 → "1284", 12,900 → "1.3万" / "12.9K": counters next to results. */

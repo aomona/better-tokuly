@@ -26,4 +26,4 @@ export {
   reactionBlocker,
   realmojiGlyph,
 } from "./rules";
-export { countdownText, latenessText } from "./text";
+export { countdownText, latenessText, momentDayLabel } from "./text";

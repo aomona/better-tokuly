@@ -1,4 +1,5 @@
 import { quest, toMillis } from "@tokuly/api";
+import { parseDay } from "../format/days";
 import { untilNextDay } from "../format/zoned";
 
 /** The key of a difficulty's name in the strings (`missions.difficulty.<key>`); `undefined` when not set. */
@@ -175,15 +176,15 @@ export function remaining(untilMs: number, nowMs: number): Remaining {
   return { unit: "minutes", count: minutes };
 }
 
-/** A `YYYY-MM-DD` date of the API in words ("11月23日", "Nov 23"), without going through the device's zone. */
+/** A `YYYY-MM-DD` date of the API in words ("11月23日", "Nov 23"): the calendar day itself, in no zone. */
 export function formatDay(date: string, language: string, withYear = false): string {
-  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
+  const day = parseDay(date);
+  if (!day) return date;
   return new Intl.DateTimeFormat(language, {
     month: "short",
     day: "numeric",
     year: withYear ? "numeric" : undefined,
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
+  }).format(day);
 }
 
 /** The missions of a response that can be claimed right now: today's, this week's and older ones still waiting. */

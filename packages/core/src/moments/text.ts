@@ -1,4 +1,6 @@
 import type { i18n as I18n } from "i18next";
+import { durationClock } from "../format";
+import { parseDay } from "../format/days";
 
 /**
  * How late a moment was posted: 「時間内!」 within the window, otherwise
@@ -15,6 +17,11 @@ export function latenessText(i18n: I18n, lateSeconds: number | bigint): string {
 
 /** What is left of the window as `m:ss`, the second rounded up (`0:00` only once it is over). */
 export function countdownText(leftMs: number): string {
-  const seconds = Math.max(0, Math.ceil(leftMs / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return durationClock(Math.ceil(leftMs / 1000));
+}
+
+/** A moment's `YYYY-MM-DD` day in words ("2026年11月23日", "November 23, 2026"); the text itself when it is not a day. */
+export function momentDayLabel(date: string, language: string): string {
+  const day = parseDay(date);
+  return day ? new Intl.DateTimeFormat(language, { dateStyle: "long" }).format(day) : date;
 }

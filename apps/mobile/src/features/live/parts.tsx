@@ -1,5 +1,6 @@
 import { type common, live, toMillis } from "@tokuly/api";
 import { compactCount } from "@tokuly/core/engagement";
+import { durationClock } from "@tokuly/core/format";
 import { countdownParts } from "@tokuly/core/live";
 import { imageUrl } from "@tokuly/core/shorts";
 import { Image } from "expo-image";
@@ -25,12 +26,7 @@ export function useNow(intervalMs = 1000): number {
 
 /** `m:ss`, or `h:mm:ss` past an hour. */
 export function clock(totalSeconds: number): string {
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = String(totalSeconds % 60).padStart(2, "0");
-  return hours > 0
-    ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
-    : `${minutes}:${seconds}`;
+  return durationClock(totalSeconds);
 }
 
 /** A moment as people read it, on the phone's clock: `11/23(月) 21:00`. */

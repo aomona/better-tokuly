@@ -4,6 +4,7 @@ import {
   compactAge,
   compactDuration,
   distanceMeters,
+  durationClock,
   formatDistance,
   kmh,
   minuteClock,
@@ -61,5 +62,20 @@ describe("format", () => {
     expect(d).toBeGreaterThan(6200);
     expect(d).toBeLessThan(6600);
     expect(distanceMeters(tokyo, tokyo)).toBe(0);
+  });
+});
+
+describe("durationClock", () => {
+  it("shows minutes and seconds, and hours once there are any", () => {
+    expect(durationClock(7)).toBe("0:07");
+    expect(durationClock(754)).toBe("12:34");
+    expect(durationClock(3723)).toBe("1:02:03");
+    expect(durationClock(90_061)).toBe("25:01:01");
+  });
+
+  it("pads the minutes for a running timer, and keeps nonsense at zero", () => {
+    expect(durationClock(247, { padMinutes: true })).toBe("04:07");
+    expect(durationClock(-5)).toBe("0:00");
+    expect(durationClock(Number.NaN)).toBe("0:00");
   });
 });

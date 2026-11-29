@@ -1,5 +1,6 @@
 import type { common } from "@tokuly/api";
 import * as shared from "@tokuly/core/ask";
+import { durationClock } from "@tokuly/core/format";
 
 /** Limits of the API, for counters and `maxLength` (the question's and the answer's are `@tokuly/core/ask`). */
 export const BOX_PROMPT_MAX = 80;
@@ -49,12 +50,7 @@ export function signature(input: {
 
 /** A countdown as a clock: "59:07", or "1:02:03" from an hour up. Never negative. */
 export function countdownClock(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  const two = (value: number) => String(value).padStart(2, "0");
-  return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds)}` : `${two(minutes)}:${two(seconds)}`;
+  return durationClock(Math.ceil(ms / 1000), { padMinutes: true });
 }
 
 /**

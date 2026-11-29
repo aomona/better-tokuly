@@ -8,7 +8,7 @@ import {
   parseISO,
   startOfISOWeek,
 } from "date-fns";
-import { minuteClock } from "../format/clock";
+import { durationClock, minuteClock } from "../format/clock";
 import { zonedMoment, zonedTime } from "../format/zoned";
 
 /**
@@ -71,11 +71,7 @@ export function clockInput(minute: number): string {
 
 /** A running clock: "04:07", "1:02:03". */
 export function timerText(totalSeconds: number): string {
-  const seconds = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(seconds / 3600);
-  const two = (value: number) => String(value).padStart(2, "0");
-  const rest = `${two(Math.floor((seconds % 3600) / 60))}:${two(seconds % 60)}`;
-  return hours > 0 ? `${hours}:${rest}` : rest;
+  return durationClock(Math.floor(totalSeconds), { padMinutes: true });
 }
 
 /** Study time for people: "45分", "1時間20分", "2時間" (ja); "45m", "1h 20m", "2h" (en). Under a minute is "1分未満" / "<1m". */

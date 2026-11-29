@@ -1,4 +1,5 @@
 import { common, shorts } from "@tokuly/api";
+import { durationClock } from "../format";
 import type { FeedContext } from "./search";
 
 const { PlaybackSource } = shorts;
@@ -135,8 +136,7 @@ export function slideLoad(index: number, current: number): SlideLoad {
 
 /** 83 → "1:23". */
 export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+  return durationClock(Math.round(seconds));
 }
 
 /** The smallest stored rendition of a picture that still covers `pixels` on a 2x screen. */

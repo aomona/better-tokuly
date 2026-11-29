@@ -4,6 +4,7 @@ import {
   CAPTION_MAX,
   cleanCaption,
   countdownText,
+  momentDayLabel,
   momentKeys,
   momentPhase,
   rememberPostedMoment,
@@ -43,13 +44,6 @@ interface CapturedPhoto {
 type Photos = Partial<Record<Side, CapturedPhoto>>;
 
 const photoPurpose = media.AssetPurpose.MOMENT;
-
-function momentDate(date: string, language: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(
-    new Date(Date.UTC(year ?? 2000, (month ?? 1) - 1, day ?? 1)),
-  );
-}
 
 function promptKey(day: moments.MomentDay | undefined): string | undefined {
   if (!day) return undefined;
@@ -405,7 +399,9 @@ export function MomentComposerScreen() {
     <>
       <Page testID="moment-composer">
         <View className="gap-1 rounded-card bg-surface p-4">
-          <Text className="text-xl font-black text-ink">{momentDate(day.date, i18n.language)}</Text>
+          <Text className="text-xl font-black text-ink">
+            {momentDayLabel(day.date, i18n.language)}
+          </Text>
           {deadlineLabel && <Text className="text-sm text-ink-soft">{deadlineLabel}</Text>}
         </View>
 
