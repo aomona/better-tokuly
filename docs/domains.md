@@ -486,9 +486,11 @@ the rest of the fediverse ([`federation.md`](federation.md)).
   Turning it off removes the account from those servers.
 - People elsewhere follow it (accepted at once); the owner sees them and can
   remove or block them.
-- Later: following accounts elsewhere from Tokuly, replies, likes and boosts
-  coming in, moderation of other servers, media, profile fields, Misskey's
-  extensions.
+- It follows accounts elsewhere, found by address: their public posts reach
+  its following timeline as text, marked as remote and read-only, reportable.
+  Blocks hold both ways.
+- Later: replies, likes and boosts coming in, moderation of other servers,
+  media, profile fields, Misskey's extensions.
 
 ## Planned extensions of existing domains
 

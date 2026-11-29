@@ -53,14 +53,14 @@ async fn minors_cannot_turn_it_on() {
     );
     // Turning it on as an adult, then the birthdate moved under 18 (an admin fix): no longer served.
     let adult = ctx.federating("adult").await;
-    assert_eq!(ctx.get(&format!("/ap/users/{}", adult.id)).await.status, 200);
+    assert_eq!(ctx.get(&ctx.actor_path(&adult).await).await.status, 200);
     sqlx::query("UPDATE users SET birthdate = $2 WHERE id = $1")
         .bind(adult.id)
         .bind(born)
         .execute(&ctx.app.core.db)
         .await
         .unwrap();
-    assert_eq!(ctx.get(&format!("/ap/users/{}", adult.id)).await.status, 404);
+    assert_eq!(ctx.get(&ctx.actor_path(&adult).await).await.status, 404);
     let settings = ctx.rpc("GetFederationSettings", Some(&adult), json!({})).await.unwrap();
     assert_eq!(settings["settings"]["enabled"], serde_json::Value::Null);
 }
@@ -74,9 +74,9 @@ async fn turning_it_on_gives_an_address_and_a_key() {
         ctx.rpc("UpdateFederationSettings", Some(&yui), json!({ "enabled": true })).await.unwrap()["settings"].clone();
     assert_eq!(settings["enabled"], true);
     assert_eq!(settings["address"], format!("@{}@localhost:8080", yui.handle));
-    assert_eq!(settings["actorUrl"], ctx.actor_url(&yui));
+    assert_eq!(settings["actorUrl"], ctx.actor_url(&yui).await);
     assert!(settings["keyCreatedAt"].is_string());
-    let first = ctx.get(&format!("/ap/users/{}", yui.id)).await.body["publicKey"]["publicKeyPem"].clone();
+    let first = ctx.get(&ctx.actor_path(&yui).await).await.body["publicKey"]["publicKeyPem"].clone();
     assert!(first.as_str().unwrap().starts_with("-----BEGIN PUBLIC KEY-----"));
     // The private key is stored sealed, never as it is.
     let stored: Vec<u8> = sqlx::query_scalar("SELECT private_key FROM federation_accounts WHERE user_id = $1")
@@ -88,15 +88,15 @@ async fn turning_it_on_gives_an_address_and_a_key() {
 
     // A new key.
     ctx.rpc("RotateFederationKey", Some(&yui), json!({})).await.unwrap();
-    let second = ctx.get(&format!("/ap/users/{}", yui.id)).await.body["publicKey"]["publicKeyPem"].clone();
+    let second = ctx.get(&ctx.actor_path(&yui).await).await.body["publicKey"]["publicKeyPem"].clone();
     assert_ne!(first, second);
 
     // Off and on again: the same account, no farewell left to send.
     ctx.rpc("UpdateFederationSettings", Some(&yui), json!({ "enabled": false })).await.unwrap();
-    assert_eq!(ctx.get(&format!("/ap/users/{}", yui.id)).await.status, 404);
+    assert_eq!(ctx.get(&ctx.actor_path(&yui).await).await.status, 404);
     assert_eq!(ctx.rpc("RotateFederationKey", Some(&yui), json!({})).await.unwrap_err(), "FEDERATION_OFF");
     ctx.rpc("UpdateFederationSettings", Some(&yui), json!({ "enabled": true })).await.unwrap();
-    assert_eq!(ctx.get(&format!("/ap/users/{}", yui.id)).await.status, 200);
+    assert_eq!(ctx.get(&ctx.actor_path(&yui).await).await.status, 200);
     assert!(ctx.pending(&yui).await.iter().all(|(_, kind, _)| kind != "delete_actor"));
 }
 

@@ -21,6 +21,7 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { freshPage, useDeletedNotes, useTimeline } from "./api";
 import { NoteCard } from "./note-card";
+import { RemoteNoteCard } from "./remote-note-card";
 import { useScroller } from "./shell";
 import { onTimelineHint } from "./timeline-hints";
 
@@ -309,7 +310,11 @@ function VirtualRows({ entries, storeKey }: { entries: notes.TimelineEntry[]; st
             className="absolute top-0 left-0 w-full"
             style={{ transform: `translateY(${item.start - virtualizer.options.scrollMargin}px)` }}
           >
-            <NoteCard note={entry.note} renote={entry.renote} />
+            {entry.note.remote ? (
+              <RemoteNoteCard note={entry.note} />
+            ) : (
+              <NoteCard note={entry.note} renote={entry.renote} />
+            )}
           </div>
         );
       })}

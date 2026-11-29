@@ -20,7 +20,8 @@ impl Notes {
     /// domain — its notes and stories with everything on them, its likes,
     /// renotes, story views and reactions (the counters they added go down
     /// again), its place in other people's mentions and close-friends
-    /// audiences, its highlights and its agreement to the rules.
+    /// audiences, its highlights, its agreement to the rules and whom it
+    /// read on other servers.
     ///
     /// Replies other people wrote to the erased notes stay; they show what
     /// they answered as unavailable.
@@ -135,6 +136,7 @@ impl Notes {
         }
         tx.commit().await?;
         self.erase_lists_and_antennas(user_id).await?;
+        self.forget_remote_reader(user_id).await?;
         Ok(())
     }
 
@@ -146,6 +148,10 @@ impl Notes {
         let note = SubjectType::SUBJECT_TYPE_NOTE as i32;
         let story = SubjectType::SUBJECT_TYPE_STORY as i32;
         if removal.subject_type == note {
+            // A post from another server is hidden for good instead.
+            if self.remove_remote(removal.subject_id).await? {
+                return Ok(());
+            }
             let mut tx = self.core.db.begin().await?;
             let removed = self
                 .delete_notes(&mut tx, &[removal.subject_id], RemovalReason::Moderation, removal.moderator_id)

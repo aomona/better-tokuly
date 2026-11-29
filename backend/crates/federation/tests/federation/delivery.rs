@@ -7,7 +7,7 @@ use crate::common::*;
 /// `yui` federating with one follower, `alice` on the remote server (Accept already sent).
 async fn followed(ctx: &Ctx, remote: &Remote) -> TestUser {
     let yui = ctx.federating("yui").await;
-    let follow = remote.follow("alice", &ctx.actor_url(&yui));
+    let follow = remote.follow("alice", &ctx.actor_url(&yui).await);
     assert_eq!(ctx.send(remote.signed("alice", "/ap/inbox", &follow)).await.status, 202);
     assert_eq!(ctx.deliver_all(&yui).await, ["accept"]);
     yui
@@ -37,13 +37,12 @@ async fn public_notes_go_out_and_nothing_else_does() {
     let create = received.last().unwrap();
     // To alice's server's shared inbox, signed by yui.
     assert_eq!(create.path, "/inbox");
-    let pem =
-        ctx.get(&format!("/ap/users/{}", yui.id)).await.body["publicKey"]["publicKeyPem"].as_str().unwrap().to_owned();
+    let pem = ctx.get(&ctx.actor_path(&yui).await).await.body["publicKey"]["publicKeyPem"].as_str().unwrap().to_owned();
     assert!(create.signed_by(&pem));
     let activity = create.activity();
     assert_eq!(activity["type"], "Create");
     assert_eq!(activity["object"]["content"], "<p>おはよう!</p>");
-    assert_eq!(activity["object"]["attributedTo"], ctx.actor_url(&yui));
+    assert_eq!(activity["object"]["attributedTo"], ctx.actor_url(&yui).await);
     assert!(
         !remote.activities().iter().any(|a| a.to_string().contains("ないしょ") || a.to_string().contains("べつのひと"))
     );
@@ -172,7 +171,7 @@ async fn a_suspension_says_goodbye_and_stays_off() {
         .unwrap();
     let settings = ctx.rpc("GetFederationSettings", Some(&yui), json!({})).await.unwrap();
     assert_eq!(settings["settings"]["enabled"], serde_json::Value::Null);
-    assert_eq!(ctx.get(&format!("/ap/users/{}", yui.id)).await.status, 404);
+    assert_eq!(ctx.get(&ctx.actor_path(&yui).await).await.status, 404);
 }
 
 #[tokio::test]
@@ -250,7 +249,7 @@ async fn turning_off_says_goodbye_once() {
     let farewell = remote.activities().last().unwrap().clone();
     assert_eq!(
         (farewell["type"].as_str(), farewell["object"].as_str()),
-        (Some("Delete"), Some(ctx.actor_url(&yui).as_str()))
+        (Some("Delete"), Some(ctx.actor_url(&yui).await.as_str()))
     );
     // New notes go nowhere.
     let later = ctx.post(&yui, "もういない", "VISIBILITY_PUBLIC").await;

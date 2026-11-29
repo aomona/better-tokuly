@@ -1,0 +1,375 @@
+//! Posts from other servers: what the federation domain hands over, and
+//! how they reach their readers' following timelines.
+//!
+//! The federation domain decides what is taken (signed by its author,
+//! public, of an account someone here follows) and calls the functions
+//! here, in its own transaction, through a bridge in the server. This
+//! domain keeps its own copy of who reads whom (`note_remote_readers`) and
+//! never takes a post of an author nobody reads; an author nobody reads
+//! any more goes, with its posts.
+//!
+//! The text arrives sanitised into paragraphs of plain text and links
+//! ([`RemoteInline`]) and is stored as the same [`RichText`] tree local
+//! notes have, so clients render both alike. A post is read-only here: no
+//! likes, renotes, replies or quotes; it can be reported (SUBJECT_TYPE_NOTE,
+//! see `subjects`) and taken down by a moderator.
+use sqlx::PgConnection;
+use tokuly_core::prelude::*;
+use tokuly_proto::{
+    common::{UserSummary, Visibility},
+    notes::{
+        Note, RemoteOrigin, RichText, TextBlock, TextInline, TextLink, TextParagraph, text_block::Block,
+        text_inline::Inline,
+    },
+};
+
+use crate::{Notes, model::to_json, mutes::TimelineFilter, text};
+
+/// An account on another server, as the federation domain knows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteAuthor {
+    /// Its ActivityPub actor.
+    pub actor_uri: String,
+    /// `@name@host`.
+    pub address: String,
+    pub display_name: String,
+    pub profile_url: String,
+}
+
+/// One piece of a paragraph: plain text, or an `http(s)` link.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RemoteInline {
+    /// Plain text; `\n` is a line break.
+    Text(String),
+    Link {
+        url: String,
+        label: String,
+    },
+}
+
+/// A post from another server, sanitised.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RemotePost {
+    pub author: RemoteAuthor,
+    /// Its ActivityPub object ID.
+    pub uri: String,
+    /// The post on its own server.
+    pub url: String,
+    pub paragraphs: Vec<Vec<RemoteInline>>,
+    /// The same text, plain (mutes, reports).
+    pub text: String,
+    /// The content warning's line when it is folded behind one (may be empty).
+    pub content_warning: Option<String>,
+    pub language: String,
+    pub has_media: bool,
+    pub published_at: Time,
+    pub edited_at: Option<Time>,
+}
+
+/// The paragraphs as the text tree local notes have.
+fn rich_text(paragraphs: &[Vec<RemoteInline>]) -> RichText {
+    let inline = |piece: &RemoteInline| TextInline {
+        inline: Some(match piece {
+            RemoteInline::Text(text) => Inline::Text(text.clone()),
+            RemoteInline::Link { url, label } => Inline::Link(Box::new(TextLink {
+                url: url.clone(),
+                label: if label.is_empty() || label == url {
+                    Vec::new()
+                } else {
+                    vec![TextInline { inline: Some(Inline::Text(label.clone())), ..Default::default() }]
+                },
+                ..Default::default()
+            })),
+        }),
+        ..Default::default()
+    };
+    RichText {
+        blocks: paragraphs
+            .iter()
+            .map(|paragraph| TextBlock {
+                block: Some(Block::Paragraph(Box::new(TextParagraph {
+                    inlines: paragraph.iter().map(inline).collect(),
+                    ..Default::default()
+                }))),
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+/// The author's row, made or brought up to date.
+async fn author_id(tx: &mut PgConnection, author: &RemoteAuthor) -> AppResult<Uuid> {
+    Ok(sqlx::query_scalar(
+        "INSERT INTO note_remote_authors (actor_uri, address, display_name, profile_url) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (actor_uri) DO UPDATE SET address = $2, display_name = $3, profile_url = $4
+         RETURNING id",
+    )
+    .bind(&author.actor_uri)
+    .bind(&author.address)
+    .bind(&author.display_name)
+    .bind(&author.profile_url)
+    .fetch_one(&mut *tx)
+    .await?)
+}
+
+/// `user_id` reads `author` from now on (their follow was accepted).
+pub async fn add_reader(tx: &mut PgConnection, user_id: Uuid, author: &RemoteAuthor) -> AppResult<()> {
+    let author_id = author_id(tx, author).await?;
+    sqlx::query("INSERT INTO note_remote_readers (user_id, author_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
+        .bind(user_id)
+        .bind(author_id)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
+}
+
+/// Authors nobody reads any more go, with their posts.
+async fn drop_unread(tx: &mut PgConnection, author_ids: &[Uuid]) -> AppResult<()> {
+    sqlx::query(
+        "DELETE FROM note_remote_authors a WHERE a.id = ANY($1)
+         AND NOT EXISTS (SELECT 1 FROM note_remote_readers r WHERE r.author_id = a.id)",
+    )
+    .bind(author_ids)
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
+}
+
+/// `user_id` no longer reads the author of `actor_uri` (`None`: anyone).
+pub async fn remove_reader(tx: &mut PgConnection, user_id: Uuid, actor_uri: Option<&str>) -> AppResult<()> {
+    let gone: Vec<Uuid> = sqlx::query_scalar(
+        "DELETE FROM note_remote_readers r USING note_remote_authors a
+         WHERE r.author_id = a.id AND r.user_id = $1 AND ($2::text IS NULL OR a.actor_uri = $2)
+         RETURNING r.author_id",
+    )
+    .bind(user_id)
+    .bind(actor_uri)
+    .fetch_all(&mut *tx)
+    .await?;
+    drop_unread(tx, &gone).await
+}
+
+/// The author is gone on its server: so are its posts here, for everyone.
+pub async fn forget_author(tx: &mut PgConnection, actor_uri: &str) -> AppResult<()> {
+    sqlx::query("DELETE FROM note_remote_authors WHERE actor_uri = $1").bind(actor_uri).execute(&mut *tx).await?;
+    Ok(())
+}
+
+/// Takes a new post (`edit` false) or a new version of one already taken
+/// (`edit` true). Nothing happens when nobody reads its author, when an
+/// edit names a post not taken, or when a moderator took it down. Whether
+/// it was stored.
+pub async fn store(tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppResult<bool> {
+    let read: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM note_remote_readers r JOIN note_remote_authors a ON a.id = r.author_id
+                        WHERE a.actor_uri = $1)",
+    )
+    .bind(&post.author.actor_uri)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !read {
+        return Ok(false);
+    }
+    let author_id = author_id(tx, &post.author).await?;
+    let body = to_json(&rich_text(&post.paragraphs))?;
+    let (warned, warning) = match &post.content_warning {
+        Some(line) => (true, line.as_str()),
+        None => (false, ""),
+    };
+    // A post is its author's: an edit under another author's name changes nothing.
+    let stored = if edit {
+        sqlx::query(
+            "UPDATE note_remote_notes SET url = $3, text = $4, body = $5, content_warning = $6, content_warning_text = $7,
+                    language = $8, has_media = $9, edited_at = $10
+             WHERE uri = $1 AND author_id = $2 AND removed_at IS NULL",
+        )
+    } else {
+        sqlx::query(
+            "INSERT INTO note_remote_notes (uri, author_id, url, text, body, content_warning, content_warning_text,
+                                            language, has_media, edited_at, published_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+             ON CONFLICT (uri) DO NOTHING",
+        )
+    }
+    .bind(&post.uri)
+    .bind(author_id)
+    .bind(&post.url)
+    .bind(&post.text)
+    .bind(body)
+    .bind(warned)
+    .bind(warning)
+    .bind(&post.language)
+    .bind(post.has_media)
+    .bind(post.edited_at)
+    .bind(post.published_at)
+    .execute(&mut *tx)
+    .await?;
+    Ok(stored.rows_affected() > 0)
+}
+
+/// The author deleted the post. Whether there was one.
+pub async fn delete(tx: &mut PgConnection, actor_uri: &str, uri: &str) -> AppResult<bool> {
+    let deleted = sqlx::query(
+        "DELETE FROM note_remote_notes n USING note_remote_authors a
+         WHERE n.author_id = a.id AND a.actor_uri = $1 AND n.uri = $2",
+    )
+    .bind(actor_uri)
+    .bind(uri)
+    .execute(&mut *tx)
+    .await?;
+    Ok(deleted.rows_affected() > 0)
+}
+
+/// A post as one timeline row.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub(crate) struct RemoteRow {
+    pub id: Uuid,
+    pub url: String,
+    pub text: String,
+    pub body: serde_json::Value,
+    pub content_warning: bool,
+    pub content_warning_text: String,
+    pub language: String,
+    pub has_media: bool,
+    pub published_at: Time,
+    pub edited_at: Option<Time>,
+    pub actor_uri: String,
+    pub address: String,
+    pub display_name: String,
+}
+
+const REMOTE_COLUMNS: &str = "n.id, n.url, n.text, n.body, n.content_warning, n.content_warning_text, n.language, \
+     n.has_media, n.published_at, n.edited_at, a.actor_uri, a.address, a.display_name";
+
+impl RemoteRow {
+    pub(crate) fn title(&self) -> String {
+        let line = text::excerpt(&self.text, 60);
+        if line.is_empty() { "ノート".to_owned() } else { line }
+    }
+
+    pub(crate) fn to_note(&self) -> Note {
+        Note {
+            id: self.id.to_string(),
+            author: UserSummary {
+                handle: self.address.trim_start_matches('@').to_owned(),
+                display_name: self.display_name.clone(),
+                ..Default::default()
+            }
+            .into(),
+            text: self.text.clone(),
+            body: serde_json::from_value::<RichText>(self.body.clone()).unwrap_or_default().into(),
+            visibility: Visibility::VISIBILITY_PUBLIC.into(),
+            content_warning: self.content_warning,
+            content_warning_text: self.content_warning_text.clone(),
+            language: self.language.clone(),
+            created_at: ts(self.published_at),
+            edited_at: opt_ts(self.edited_at),
+            remote: RemoteOrigin {
+                actor_url: self.actor_uri.clone(),
+                address: self.address.clone(),
+                url: self.url.clone(),
+                has_media: self.has_media,
+                ..Default::default()
+            }
+            .into(),
+            ..Default::default()
+        }
+    }
+}
+
+impl Notes {
+    /// The posts of the authors `user_id` reads, newest first: up to
+    /// `limit` older than `before`, without what the viewer's muted words hide.
+    pub(crate) async fn remote_page(
+        &self,
+        user_id: Uuid,
+        before: Option<Uuid>,
+        limit: i64,
+    ) -> AppResult<Vec<RemoteRow>> {
+        let sql = format!(
+            "SELECT {REMOTE_COLUMNS} FROM note_remote_notes n JOIN note_remote_authors a ON a.id = n.author_id
+             WHERE n.author_id IN (SELECT author_id FROM note_remote_readers WHERE user_id = $1)
+               AND n.removed_at IS NULL AND ($2::uuid IS NULL OR n.id < $2)
+             ORDER BY n.id DESC LIMIT $3"
+        );
+        Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(user_id)
+            .bind(before)
+            .bind(limit)
+            .fetch_all(&self.core.db)
+            .await?)
+    }
+
+    /// A post `viewer` may see: one of an author they read (`for_report`:
+    /// any post that was not taken down — they are public on their server).
+    pub(crate) async fn find_remote(
+        &self,
+        viewer: Option<Uuid>,
+        id: Uuid,
+        for_report: bool,
+    ) -> AppResult<Option<RemoteRow>> {
+        let Some(viewer) = viewer else { return Ok(None) };
+        let sql = format!(
+            "SELECT {REMOTE_COLUMNS} FROM note_remote_notes n JOIN note_remote_authors a ON a.id = n.author_id
+             WHERE n.id = $1 AND n.removed_at IS NULL
+               AND ($3 OR EXISTS (SELECT 1 FROM note_remote_readers r WHERE r.author_id = n.author_id AND r.user_id = $2))"
+        );
+        Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(id)
+            .bind(viewer)
+            .bind(for_report)
+            .fetch_optional(&self.core.db)
+            .await?)
+    }
+
+    /// A moderator took the post down: it is hidden from everyone, its
+    /// texts are emptied, and it is never taken again. Whether there was one.
+    pub(crate) async fn remove_remote(&self, id: Uuid) -> AppResult<bool> {
+        let removed = sqlx::query(
+            "UPDATE note_remote_notes SET removed_at = now(), text = '', body = '{}', content_warning_text = ''
+             WHERE id = $1 AND removed_at IS NULL",
+        )
+        .bind(id)
+        .execute(&self.core.db)
+        .await?;
+        Ok(removed.rows_affected() > 0)
+    }
+
+    /// `identity.user.deleted`: the account reads nobody elsewhere any more.
+    pub(crate) async fn forget_remote_reader(&self, user_id: Uuid) -> AppResult<()> {
+        let mut tx = self.core.db.begin().await?;
+        remove_reader(&mut tx, user_id, None).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+}
+
+/// Keeps the posts the viewer's muted words do not hide.
+pub(crate) fn unmuted(filter: &TimelineFilter, rows: Vec<RemoteRow>) -> Vec<RemoteRow> {
+    rows.into_iter().filter(|row| !filter.mutes_text(&row.content_warning_text, &row.text)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paragraphs_become_the_text_tree() {
+        let body = rich_text(&[
+            vec![
+                RemoteInline::Text("見て\n".into()),
+                RemoteInline::Link { url: "https://a.example/".into(), label: "https://a.example/".into() },
+            ],
+            vec![RemoteInline::Link { url: "https://b.example/x".into(), label: "#tag".into() }],
+        ]);
+        assert_eq!(body.blocks.len(), 2);
+        let Some(Block::Paragraph(first)) = &body.blocks[0].block else { panic!("a paragraph") };
+        let Some(Inline::Link(bare)) = &first.inlines[1].inline else { panic!("a link") };
+        // A label that is the URL itself is a bare link.
+        assert!(bare.label.is_empty());
+        let Some(Block::Paragraph(second)) = &body.blocks[1].block else { panic!("a paragraph") };
+        let Some(Inline::Link(labelled)) = &second.inlines[0].inline else { panic!("a link") };
+        assert_eq!(labelled.label.len(), 1);
+    }
+}

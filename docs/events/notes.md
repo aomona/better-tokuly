@@ -50,6 +50,13 @@ federation domain (through a server bridge) as an anonymous viewer sees
 them, and federation follows the events below to withdraw what stops being
 listed ([`docs/federation.md`](../federation.md)).
 
+**Posts from other servers** come the other way: the federation domain
+hands them over through `tokuly_notes::remote` (a server bridge, in its own
+transaction) for the people who follow their authors there
+(`note_remote_readers`). They are kept apart from notes
+(`note_remote_notes`), shown only in their readers' following timelines as
+`Note.remote`, read-only, and go when nobody reads their author.
+
 Web paths used in notifications, activity entries, search documents and
 reports: `/notes/<note_id>`, `/notes/tags/<tag>`, `/stories/<story_id>`.
 
@@ -100,8 +107,8 @@ is idempotent.
 
 | Topic | Reaction |
 |---|---|
-| `identity.user.deleted` `{ user_id }` | Deletes the user's notes and stories with everything on them (uploads released, search documents removed, hashtag counts put right, `notes.note.deleted` / `notes.story.deleted` with reason `account_deleted`), their likes, renotes, story views and reactions (the counters they added go down again), their highlights and rules agreement, and takes them out of other people's mentions, delivery records (`note_recipients`) and close-friends audiences. Replies other people wrote to the erased notes stay and show what they answered as unavailable. |
-| `admin.content.removed` `{ subject_type, subject_id, reason, moderator_id }` | `SUBJECT_TYPE_NOTE` / `SUBJECT_TYPE_STORY`: the content is deleted like its author would delete it (reason `moderation`, actor = the moderator). Nobody is notified here: the admin domain tells the owner. Unknown or already removed subjects and other subject types are ignored. |
+| `identity.user.deleted` `{ user_id }` | Deletes the user's notes and stories with everything on them (uploads released, search documents removed, hashtag counts put right, `notes.note.deleted` / `notes.story.deleted` with reason `account_deleted`), their likes, renotes, story views and reactions (the counters they added go down again), their highlights and rules agreement, and takes them out of other people's mentions, delivery records (`note_recipients`) and close-friends audiences, and of the readers of posts from other servers. Replies other people wrote to the erased notes stay and show what they answered as unavailable. |
+| `admin.content.removed` `{ subject_type, subject_id, reason, moderator_id }` | `SUBJECT_TYPE_NOTE` / `SUBJECT_TYPE_STORY`: the content is deleted like its author would delete it (reason `moderation`, actor = the moderator); a post from another server is hidden for good and its texts emptied. Nobody is notified here: the admin domain tells the owner. Unknown or already removed subjects and other subject types are ignored. |
 | `media.asset.deleted` `{ asset_id, … }` | Safety net for forced deletions (notes and stories hold their uploads, so owners cannot delete those and the janitor leaves them alone). The picture or video is taken out of the notes and stories that show it; a note left with nothing (no text, no stamp, no other media) and a story left without items are deleted (reason `media_deleted`). Public notes get a fresh search document. |
 | `social.follow.settings_changed` `{ user_id, locked }` | Re-reads whether the account is locked (late or repeated events give the same result) and re-lists its public notes: out of (or back into) search, hashtag counts and the global timeline, with one `notes.note.visibility_changed` per note that changed. |
 | `social.user.blocked` `{ user_id, blocked_id }` | Nothing has to be hidden (every read asks the social domain who is blocked). The handler removes the one standing grant between the two: being among the chosen friends of the other's close-friends stories. |
@@ -185,6 +192,9 @@ only people mentioned for the first time.
   Notes: `interactions_enabled = true` (likes and replies are native; the
   generic domains add emoji reactions, bookmarks, shares and reports).
   Stories: `false` (own reactions; replies are DMs), still reportable.
+  Posts from other servers resolve as notes with no owner and
+  `interactions_enabled = false`: for their readers, and for a report by
+  anyone signed in (they are public on their server), until taken down.
   `counter_changed` is not implemented: every counter of a note is this
   domain's own.
 - `ProfileExtension`: fills `ProfileStats.note_count` with the owner's notes

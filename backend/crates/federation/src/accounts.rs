@@ -28,13 +28,14 @@ const ROTATIONS_PER_DAY: u32 = 3;
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub(crate) struct AccountRow {
     pub user_id: Uuid,
+    pub actor_id: Uuid,
     pub enabled: bool,
     pub private_key: Vec<u8>,
     pub public_key_pem: String,
     pub key_created_at: Time,
 }
 
-const ACCOUNT_COLUMNS: &str = "user_id, enabled, private_key, public_key_pem, key_created_at";
+const ACCOUNT_COLUMNS: &str = "user_id, actor_id, enabled, private_key, public_key_pem, key_created_at";
 
 /// The public face of an account in good standing.
 #[derive(Debug, sqlx::FromRow)]
@@ -83,6 +84,7 @@ impl Federation {
         let avatar_url = summary.avatar.as_option().map(|image| image.url.clone()).filter(|url| !url.is_empty());
         Ok(Some(LocalActor {
             id: user_id,
+            actor_id: account.actor_id,
             handle: user.handle,
             display_name: user.display_name,
             bot: user.bot,
@@ -101,6 +103,22 @@ impl Federation {
             Some(id) => self.federating(id).await,
             None => Ok(None),
         }
+    }
+
+    /// The account other servers know by `actor_id`, if it federates now.
+    pub(crate) async fn federating_actor(&self, actor_id: Uuid) -> AppResult<Option<LocalActor>> {
+        match self.account_of_actor(actor_id).await? {
+            Some(user_id) => self.federating(user_id).await,
+            None => Ok(None),
+        }
+    }
+
+    /// The account other servers know by `actor_id`, whether it federates or not.
+    pub(crate) async fn account_of_actor(&self, actor_id: Uuid) -> AppResult<Option<Uuid>> {
+        Ok(sqlx::query_scalar("SELECT user_id FROM federation_accounts WHERE actor_id = $1")
+            .bind(actor_id)
+            .fetch_optional(&self.core.db)
+            .await?)
     }
 
     /// The account's private key, unsealed.
@@ -170,21 +188,29 @@ impl Federation {
             .await?;
         let enabled =
             account.is_some() && reason == FederationUnavailableReason::FEDERATION_UNAVAILABLE_REASON_UNSPECIFIED;
-        let followers: i64 = if enabled {
-            sqlx::query_scalar("SELECT count(*) FROM federation_followers WHERE user_id = $1")
-                .bind(user_id)
-                .fetch_one(&self.core.db)
-                .await?
+        let (followers, following): (i64, i64) = if enabled {
+            sqlx::query_as(
+                "SELECT (SELECT count(*) FROM federation_followers WHERE user_id = $1),
+                        (SELECT count(*) FROM federation_following WHERE user_id = $1)",
+            )
+            .bind(user_id)
+            .fetch_one(&self.core.db)
+            .await?
         } else {
-            0
+            (0, 0)
         };
         Ok(FederationSettings {
             enabled,
             unavailable_reason: reason.into(),
             address: self.urls.address(&handle),
-            actor_url: if enabled { self.urls.actor(user_id) } else { String::new() },
+            actor_url: account
+                .as_ref()
+                .filter(|_| enabled)
+                .map(|account| self.urls.actor(account.actor_id))
+                .unwrap_or_default(),
             key_created_at: opt_ts(account.filter(|_| enabled).map(|account| account.key_created_at)),
             remote_follower_count: followers.min(i32::MAX as i64) as i32,
+            remote_following_count: following.min(i32::MAX as i64) as i32,
             ..Default::default()
         })
     }
@@ -237,26 +263,26 @@ impl Federation {
     }
 
     /// Takes the account off the fediverse: its followers' servers are told
-    /// it is gone, its followers and publications here are dropped. Does
-    /// nothing for an account that does not federate.
+    /// it is gone, the servers of the accounts it follows that it stops
+    /// following them; its followers, follows and publications here are
+    /// dropped. Does nothing for an account that does not federate.
     pub(crate) async fn withdraw(&self, user_id: Uuid) -> AppResult<()> {
         let mut tx = self.core.db.begin().await?;
-        let enabled: Option<bool> =
-            sqlx::query_scalar("SELECT enabled FROM federation_accounts WHERE user_id = $1 FOR UPDATE")
+        let account: Option<(bool, Uuid)> =
+            sqlx::query_as("SELECT enabled, actor_id FROM federation_accounts WHERE user_id = $1 FOR UPDATE")
                 .bind(user_id)
                 .fetch_optional(&mut *tx)
                 .await?;
-        if enabled != Some(true) {
-            return Ok(());
-        }
+        let Some((true, actor_id)) = account else { return Ok(()) };
         let inboxes = delivery::follower_inboxes(&mut tx, user_id).await?;
-        let farewell = documents::delete_actor(&self.urls, user_id, new_id());
-        let queued = delivery::queue(
+        let farewell = documents::delete_actor(&self.urls, actor_id, new_id());
+        let mut queued = delivery::queue(
             &mut tx,
             &Outgoing { user_id, kind: "delete_actor", activity: &farewell, note: None },
             &inboxes,
         )
         .await?;
+        queued.extend(self.unfollow_all(&mut tx, user_id, actor_id).await?);
         sqlx::query("UPDATE federation_accounts SET enabled = false, disabled_at = now() WHERE user_id = $1")
             .bind(user_id)
             .execute(&mut *tx)

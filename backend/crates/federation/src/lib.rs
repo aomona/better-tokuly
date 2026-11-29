@@ -6,13 +6,15 @@
 //! (never a minor). An account that federates is an actor others can find
 //! by WebFinger and follow; its notes that everyone may see go to its
 //! followers' servers as signed deliveries, and nothing else leaves the
-//! server. `docs/federation.md` is the security model.
+//! server. It can follow accounts on other servers too: their public posts
+//! then reach its following timeline. `docs/federation.md` is the security model.
 //!
 //! # For other domains
 //!
 //! Nothing calls in. The notes it publishes come through [`PublicNotes`],
-//! which the server bridges to the notes domain; it follows the
-//! `notes.note.*` events and `identity.user.deleted`.
+//! and the posts of accounts elsewhere that people here follow go out
+//! through [`RemoteTimeline`]; the server bridges both to the notes domain.
+//! It follows the `notes.note.*` events and `identity.user.deleted`.
 //!
 //! # Map of the crate
 //!
@@ -21,10 +23,12 @@
 //! | [`keys`] | RSA keys: making, sealing, signing, verifying |
 //! | [`signatures`] | HTTP Signatures on requests going out and coming in |
 //! | [`documents`] | the URLs and the ActivityPub documents (actors, notes, activities, collections) |
-//! | [`notes`] | the bridge to the notes domain |
+//! | [`notes`] | the bridges to the notes domain |
+//! | [`html`] | other servers' HTML as plain text and links |
 //! | `accounts` | who federates, their keys, the settings, turning it on and off |
 //! | [`remote`] | other servers: fetching their documents through the egress guard, their actors |
-//! | `inbox` | activities other servers post: Follow, Undo, Delete |
+//! | `inbox` | activities other servers post: follows, posts, blocks, deletions |
+//! | `following` | following accounts on other servers: lookup, Follow, Undo, blocks |
 //! | `publishing` | notes events → Create, Update and Delete for the followers |
 //! | `delivery` | the deliveries: signing, sending, retries |
 //! | `http` | the plain HTTP endpoints (WebFinger, actors, outbox, inboxes, notes) |
@@ -41,6 +45,8 @@ mod cleanup;
 pub mod config;
 pub mod delivery;
 pub mod documents;
+mod following;
+pub mod html;
 mod http;
 mod inbox;
 pub mod keys;
@@ -53,7 +59,7 @@ mod workers;
 
 pub use config::FederationConfig;
 pub use delivery::DELIVER_JOB;
-pub use notes::{PublicNote, PublicNotes};
+pub use notes::{PublicNote, PublicNotes, RemoteAuthor, RemotePost, RemoteTimeline};
 
 /// The columns this domain seals with the server secret (`tokuly rekey`).
 pub const SEALED: &[tokuly_core::rekey::Sealed] = &[
@@ -70,8 +76,11 @@ pub struct FederationInner {
     /// no redirects, no proxy, a time limit.
     http: reqwest::Client,
     notes: RwLock<Arc<dyn PublicNotes>>,
+    timeline: RwLock<Arc<dyn RemoteTimeline>>,
     /// The server's own key, once loaded (see `accounts`).
     instance_key: tokio::sync::OnceCell<Arc<keys::SigningKey>>,
+    /// `tokuly.federation.posts_dropped`: posts over an account's cap (`inbox`).
+    dropped_posts: opentelemetry::metrics::Counter<u64>,
 }
 
 /// The federation domain. Cheap to clone.
@@ -98,7 +107,14 @@ impl Federation {
             urls: documents::Urls::new(core.cfg.public_url()),
             http,
             notes: RwLock::new(Arc::new(notes::NoNotes)),
+            timeline: RwLock::new(Arc::new(notes::NoTimeline)),
             instance_key: tokio::sync::OnceCell::new(),
+            dropped_posts: opentelemetry::global::meter("tokuly")
+                .u64_counter("tokuly.federation.posts_dropped")
+                .with_description(
+                    "Posts from other servers dropped over their account's cap (attribute `cap`: minute, day)",
+                )
+                .build(),
             core,
             identity,
             cfg,
@@ -114,6 +130,16 @@ impl Federation {
 
     pub(crate) fn notes(&self) -> Arc<dyn PublicNotes> {
         self.notes.read().clone()
+    }
+
+    /// Connects the following timelines. Until this is called no post from
+    /// another server is taken.
+    pub fn set_remote_timeline(&self, timeline: Arc<dyn RemoteTimeline>) {
+        *self.timeline.write() = timeline;
+    }
+
+    pub(crate) fn timeline(&self) -> Arc<dyn RemoteTimeline> {
+        self.timeline.read().clone()
     }
 
     /// Registers `FederationService` on the Connect router.

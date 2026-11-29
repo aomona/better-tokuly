@@ -114,7 +114,7 @@ async fn webfinger(
         federation.federating_by_handle(handle).await
     } else {
         match federation.urls.actor_id(&resource) {
-            Some(id) => federation.federating(id).await,
+            Some(id) => federation.federating_actor(id).await,
             None => return not_found(),
         }
     };
@@ -122,7 +122,7 @@ async fn webfinger(
         Ok(Some(account)) => document(
             StatusCode::OK,
             "application/jrd+json; charset=utf-8",
-            &documents::webfinger(&federation.urls, &account.handle, account.id),
+            &documents::webfinger(&federation.urls, &account.handle, account.actor_id),
         ),
         Ok(None) => not_found(),
         Err(e) => failed(e),
@@ -139,10 +139,10 @@ async fn instance_actor(State(federation): State<Federation>, client: Option<Ext
     }
 }
 
-/// The account behind `/ap/users/<id>`, if it federates.
+/// The account behind `/ap/users/<actor id>`, if it federates.
 async fn account(federation: &Federation, id: &str) -> Result<documents::LocalActor, Response> {
     let Ok(id) = id.parse::<Uuid>() else { return Err(not_found()) };
-    match federation.federating(id).await {
+    match federation.federating_actor(id).await {
         Ok(Some(account)) => Ok(account),
         Ok(None) => Err(not_found()),
         Err(e) => Err(failed(e)),
@@ -182,11 +182,11 @@ async fn outbox(
         Ok(account) => account,
         Err(response) => return response,
     };
-    let user_id = account.id;
+    let (user_id, actor) = (account.id, account.actor_id);
     let notes = federation.notes();
     if query.page.is_none() {
         return match notes.count_by(user_id).await {
-            Ok(total) => activity_json(&documents::outbox(&federation.urls, user_id, total)),
+            Ok(total) => activity_json(&documents::outbox(&federation.urls, actor, total)),
             Err(e) => failed(e),
         };
     }
@@ -210,11 +210,11 @@ async fn outbox(
             None => Some((note, 1)),
         })
         .collect();
-    let mut page_id = format!("{}?page=true", federation.urls.outbox(user_id));
+    let mut page_id = format!("{}?page=true", federation.urls.outbox(actor));
     if let Some(before) = query.before {
         page_id.push_str(&format!("&before={before}"));
     }
-    activity_json(&documents::outbox_page(&federation.urls, user_id, &page_id, &items, next))
+    activity_json(&documents::outbox_page(&federation.urls, actor, &page_id, &items, next))
 }
 
 async fn followers(
@@ -234,7 +234,7 @@ async fn followers(
         .fetch_one(&federation.core.db)
         .await;
     match count {
-        Ok(count) => activity_json(&documents::counted_collection(federation.urls.followers(account.id), count)),
+        Ok(count) => activity_json(&documents::counted_collection(federation.urls.followers(account.actor_id), count)),
         Err(e) => failed(e.into()),
     }
 }
@@ -247,10 +247,18 @@ async fn following(
     if let Err(response) = admit(&federation, &client).await {
         return response;
     }
-    match account(&federation, &id).await {
-        // Following accounts elsewhere is a later step: nobody yet.
-        Ok(account) => activity_json(&documents::counted_collection(federation.urls.following(account.id), 0)),
-        Err(response) => response,
+    let account = match account(&federation, &id).await {
+        Ok(account) => account,
+        Err(response) => return response,
+    };
+    let count: Result<i64, _> =
+        sqlx::query_scalar("SELECT count(*) FROM federation_following WHERE user_id = $1 AND state = 'accepted'")
+            .bind(account.id)
+            .fetch_one(&federation.core.db)
+            .await;
+    match count {
+        Ok(count) => activity_json(&documents::counted_collection(federation.urls.following(account.actor_id), count)),
+        Err(e) => failed(e.into()),
     }
 }
 
@@ -288,7 +296,7 @@ async fn note(
     };
     // Everyone may see it: served while its author federates.
     match federation.federating(public.author_id).await {
-        Ok(Some(_)) => activity_json(&documents::note(&federation.urls, &public)),
+        Ok(Some(account)) => activity_json(&documents::note(&federation.urls, account.actor_id, &public)),
         Ok(None) => not_found(),
         Err(e) => failed(e),
     }
@@ -335,8 +343,8 @@ async fn personal_inbox(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let Ok(user_id) = id.parse::<Uuid>() else { return not_found() };
-    inbox(federation, Some(user_id), client, method, uri, headers, body).await
+    let Ok(actor_id) = id.parse::<Uuid>() else { return not_found() };
+    inbox(federation, Some(actor_id), client, method, uri, headers, body).await
 }
 
 async fn shared_inbox(

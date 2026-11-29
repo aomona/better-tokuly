@@ -433,6 +433,13 @@ const TABLE: &[(&str, &[(&str, Rule)])] = &[
         ("RotateFederationKey", Session),
         ("ListRemoteFollowers", Read),
         ("RemoveRemoteFollower", Write),
+        // Following elsewhere is as following here: an application may do it.
+        ("LookUpRemoteAccount", Read),
+        ("FollowRemoteAccount", Write),
+        ("UnfollowRemoteAccount", Write),
+        ("ListRemoteFollowing", Read),
+        ("BlockRemoteAccount", Write),
+        ("UnblockRemoteAccount", Write),
     ]),
     ("tokuly.feed.v1.ActivityService", &[
         ("ListMyActivity", With(&["feed:read", "geo:read"])),

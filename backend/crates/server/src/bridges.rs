@@ -17,7 +17,7 @@ use tokuly_core::{outbound::Localized, prelude::*, subject::SubjectInfo};
 use tokuly_chat::Chat;
 use tokuly_dev::{ConversationNotices, Friendships, ImageStore};
 use tokuly_engagement::{ChannelDirectory, Engagement};
-use tokuly_federation::{PublicNote, PublicNotes};
+use tokuly_federation::{PublicNote, PublicNotes, RemoteAuthor, RemotePost, RemoteTimeline};
 use tokuly_media::assets;
 use tokuly_proto::{
     common::{ChannelSummary, StampRef, SubjectType},
@@ -44,6 +44,7 @@ pub fn connect(core: &Core, domains: &Domains) {
     domains.admin.set_reported_subjects(Arc::new(ReportedForModerators { engagement: domains.engagement.clone() }));
     domains.shorts.set_clip_directory(Arc::new(ClipsForShorts { core: core.clone() }));
     domains.federation.set_public_notes(Arc::new(NotesForFederation { notes: domains.notes.clone() }));
+    domains.federation.set_remote_timeline(Arc::new(PostsFromOtherServers));
 }
 
 /// Publishing notes on other servers: federation asks, the notes domain
@@ -77,6 +78,71 @@ impl PublicNotes for NotesForFederation {
 
     async fn count_by(&self, author_id: Uuid) -> AppResult<i64> {
         self.notes.listed_note_count(author_id).await
+    }
+}
+
+/// Posts from other servers: federation decides what is taken, the notes
+/// domain keeps it for the following timelines (`tokuly_notes::remote`).
+struct PostsFromOtherServers;
+
+fn remote_author(author: &RemoteAuthor) -> tokuly_notes::remote::RemoteAuthor {
+    tokuly_notes::remote::RemoteAuthor {
+        actor_uri: author.actor_uri.clone(),
+        address: author.address.clone(),
+        display_name: author.display_name.clone(),
+        profile_url: author.profile_url.clone(),
+    }
+}
+
+fn remote_post(post: &RemotePost) -> tokuly_notes::remote::RemotePost {
+    use tokuly_federation::html::Inline;
+    use tokuly_notes::remote::RemoteInline;
+    tokuly_notes::remote::RemotePost {
+        author: remote_author(&post.author),
+        uri: post.uri.clone(),
+        url: post.url.clone(),
+        paragraphs: post
+            .paragraphs
+            .iter()
+            .map(|paragraph| {
+                paragraph
+                    .iter()
+                    .map(|piece| match piece {
+                        Inline::Text(text) => RemoteInline::Text(text.clone()),
+                        Inline::Link { url, label } => RemoteInline::Link { url: url.clone(), label: label.clone() },
+                    })
+                    .collect()
+            })
+            .collect(),
+        text: post.text.clone(),
+        content_warning: post.content_warning.clone(),
+        language: post.language.clone(),
+        has_media: post.has_media,
+        published_at: post.published_at,
+        edited_at: post.edited_at,
+    }
+}
+
+#[async_trait]
+impl RemoteTimeline for PostsFromOtherServers {
+    async fn add_reader(&self, tx: &mut PgConnection, user_id: Uuid, author: &RemoteAuthor) -> AppResult<()> {
+        tokuly_notes::remote::add_reader(tx, user_id, &remote_author(author)).await
+    }
+
+    async fn remove_reader(&self, tx: &mut PgConnection, user_id: Uuid, actor_uri: Option<&str>) -> AppResult<()> {
+        tokuly_notes::remote::remove_reader(tx, user_id, actor_uri).await
+    }
+
+    async fn store(&self, tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppResult<bool> {
+        tokuly_notes::remote::store(tx, &remote_post(post), edit).await
+    }
+
+    async fn delete(&self, tx: &mut PgConnection, actor_uri: &str, uri: &str) -> AppResult<()> {
+        tokuly_notes::remote::delete(tx, actor_uri, uri).await.map(|_| ())
+    }
+
+    async fn forget_author(&self, tx: &mut PgConnection, actor_uri: &str) -> AppResult<()> {
+        tokuly_notes::remote::forget_author(tx, actor_uri).await
     }
 }
 

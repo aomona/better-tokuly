@@ -1,17 +1,20 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type federation, toDate } from "@tokuly/api";
-import { Check, Copy, Globe, KeyRound } from "lucide-react";
+import { isRemoteAddress, normalizeAddress } from "@tokuly/core/federation";
+import { Check, Copy, Globe, KeyRound, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
+import { TextField } from "#/components/ui/field";
 import { LoadMore } from "#/components/ui/load-more";
 import { Skeleton } from "#/components/ui/page";
 import { SwitchRow } from "#/components/ui/switch";
 import { Group, SettingsPage } from "#/features/settings/shell/settings-page";
-import { errorMessage } from "#/lib/errors";
+import { errorMessage, reasonText } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { federationClient, federationKeys, federationQueries, unavailableText } from "./data";
+import { RemoteAccountCard } from "./remote-account";
 
 /** A follower about to be removed, and whether for good. */
 type Removal = { follower: federation.RemoteFollower; block: boolean };
@@ -92,6 +95,7 @@ export function FederationScreen() {
           <Group title={t("address.label")}>
             <AddressRow address={current.address} />
           </Group>
+          <Following />
           <Followers />
           <Group title={t("key.title")}>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -156,6 +160,86 @@ function AddressRow({ address }: { address: string }) {
         {t("address.copy")}
       </Button>
     </div>
+  );
+}
+
+/** Finding accounts elsewhere by address, and the ones the caller follows. */
+function Following() {
+  const { t } = useTranslation("federation");
+  const [text, setText] = useState("");
+  const [address, setAddress] = useState("");
+  const found = useQuery({
+    ...federationQueries.account(federationClient, address),
+    enabled: !!address,
+  });
+  const following = useInfiniteQuery(federationQueries.following(federationClient));
+  const rows = following.data?.pages.flatMap((page) => page.accounts) ?? [];
+  const find = () => {
+    const typed = text.trim();
+    if (isRemoteAddress(typed)) setAddress(normalizeAddress(typed));
+    else if (/^https?:\/\//.test(typed)) setAddress(typed);
+    else toast.error(reasonText("INVALID_ADDRESS", { namespace: "federation" }));
+  };
+
+  return (
+    <>
+      <Group title={t("following.search")} lead={t("following.searchHint")}>
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            find();
+          }}
+        >
+          <TextField
+            className="min-w-0 flex-1"
+            aria-label={t("following.search")}
+            placeholder={t("following.placeholder")}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <Button
+            type="submit"
+            icon={<Search className="size-4" />}
+            disabled={!text.trim() || found.isFetching}
+          >
+            {t("following.find")}
+          </Button>
+        </form>
+        {address && (
+          <div className="mt-4">
+            {found.isFetching ? (
+              <Skeleton className="h-28" />
+            ) : found.data?.account ? (
+              <RemoteAccountCard account={found.data.account} />
+            ) : found.error ? (
+              <p className="text-sm font-bold text-danger">
+                {errorMessage(found.error, { namespace: "federation" })}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </Group>
+      <Group title={t("following.title")} flush>
+        {following.isPending ? (
+          <Skeleton className="h-14" />
+        ) : rows.length === 0 ? (
+          <p className="px-3 py-3 text-sm text-ink-soft">{t("following.empty")}</p>
+        ) : (
+          <ul>
+            {rows.map((account) => (
+              <li key={account.actorUrl}>
+                <RemoteAccountCard account={account} compact />
+              </li>
+            ))}
+          </ul>
+        )}
+        <LoadMore query={following} />
+      </Group>
+    </>
   );
 }
 

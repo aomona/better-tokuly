@@ -4,18 +4,20 @@ Crate `tokuly-federation`, migration `2600_federation.sql`, API
 `tokuly.federation.v1` (`FederationService`), plain HTTP endpoints for other
 servers (`/.well-known/webfinger`, `/ap/*`; the edge forwards both to the API
 unchanged). Depends on `identity` only; the notes it publishes come through
-`PublicNotes`, which the server bridges to `tokuly_notes::listed`. The
-security model is [`docs/federation.md`](../federation.md).
+`PublicNotes`, which the server bridges to `tokuly_notes::listed`, and the
+posts of accounts elsewhere that people here follow go out through
+`RemoteTimeline`, bridged to `tokuly_notes::remote`. The security model is
+[`docs/federation.md`](../federation.md).
 
 ## Endpoints
 
 | Path | What |
 |---|---|
 | `GET /.well-known/webfinger?resource=acct:<handle>@<host>` | the actor of an account that federates |
-| `GET /ap/users/<id>` | the actor (`Person`, `Service` for bots), with its public key |
-| `GET /ap/users/<id>/outbox` | `Create(Note)` for the notes everyone may see; `?page=true[&before=<note>]` |
-| `GET /ap/users/<id>/followers`, `/following` | counts only |
-| `POST /ap/users/<id>/inbox`, `POST /ap/inbox` | activities from other servers |
+| `GET /ap/users/<actor id>` | the actor (`Person`, `Service` for bots), with its public key |
+| `GET /ap/users/<actor id>/outbox` | `Create(Note)` for the notes everyone may see; `?page=true[&before=<note>]` |
+| `GET /ap/users/<actor id>/followers`, `/following` | counts only |
+| `POST /ap/users/<actor id>/inbox`, `POST /ap/inbox` | activities from other servers |
 | `GET /ap/notes/<id>` | a note everyone may see, or a Tombstone (410) once withdrawn |
 | `GET /ap/actor` | the server's actor, whose key signs fetches |
 
@@ -39,13 +41,17 @@ too; publications are not.
 | `identity.user.deleted` | The account is taken off the fediverse like one turned off (`Delete(Person)`); its blocks go now, its key, publications and deliveries once nothing is left to deliver. |
 | `identity.user.banned` | The same farewell; the account stays off after the suspension is lifted until its owner turns it on. |
 
+## Metrics
+
+`tokuly.federation.posts_dropped` (counter, attribute `cap`: `minute`, `day`): posts over an account's cap.
+
 ## Jobs and timers
 
 | Name | What |
 |---|---|
-| `federation.deliver` `{ delivery_id }` | One attempt at one delivery (`federation_deliveries`): asks whether it may still go, signs it with the account's current key, sends it. |
+| `federation.deliver` `{ delivery_id }` | One attempt at one delivery (`federation_deliveries`: a note's Create, Update or Delete, an Accept or Reject, a Follow or its Undo, the account's Update or Delete): asks whether it may still go, signs it with the account's current key, sends it. |
 | timer, 15 s | Queues deliveries whose retry is due (the safety net for lost jobs). |
-| timer, 1 h | Drops settled deliveries after a week, turned-off accounts (their keys) a day after nothing is left to deliver, and remote actors that follow nobody here after a week. |
+| timer, 1 h | Drops settled deliveries after a week, turned-off accounts (their keys) a day after nothing is left to deliver, and remote actors that follow nobody here and nobody here follows after a week. |
 
 ## Configuration
 
@@ -56,7 +62,10 @@ too; publications are not.
 | `TOKULY_FEDERATION_MAX_ATTEMPTS` | 8 | Attempts at one delivery. |
 | `TOKULY_FEDERATION_RETRY_SECONDS` | 60 | First retry; each later one waits four times longer (at most a day). |
 | `TOKULY_FEDERATION_MAX_FOLLOWERS` | 10 000 | Followers elsewhere per account. |
+| `TOKULY_FEDERATION_MAX_FOLLOWING` | 1 000 | Accounts elsewhere one account follows. |
 | `TOKULY_FEDERATION_INBOX_PER_HOST_PER_MINUTE` | 300 | Activities one server may post. |
+| `TOKULY_FEDERATION_POSTS_PER_ACTOR_PER_MINUTE` | 30 | Posts (Create, Update) one account elsewhere may send; more are dropped. |
+| `TOKULY_FEDERATION_POSTS_PER_ACTOR_PER_DAY` | 1 000 | The same per day. |
 | `TOKULY_FEDERATION_ALLOW_LOOPBACK` | `false` | Development and tests only; refused in production. |
 
 The private keys (`federation_accounts.private_key`,

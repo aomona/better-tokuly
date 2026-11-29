@@ -9,18 +9,27 @@
 //! with the server's own key, answers are read up to [`MAX_DOCUMENT_BYTES`],
 //! and one host is asked at most [`FETCHES_PER_HOST_PER_MINUTE`] times a
 //! minute on behalf of one requester (the address whose request made the
-//! fetch necessary): nobody can use up the share of the host's own server.
-use std::time::Duration;
+//! fetch necessary, an IPv6 /64 counting as one): nobody can use up the
+//! share of the host's own server. Over all requesters one host is asked
+//! at most [`FETCHES_PER_HOST_TOTAL`] times a minute, so no sender with
+//! many addresses can make this server hammer a third one.
+use std::{net::IpAddr, time::Duration};
 
 use axum::http::Method;
 use serde_json::Value;
-use tokuly_core::{egress, prelude::*};
+use tokuly_core::{egress, prelude::*, proxies};
+use unicode_segmentation::UnicodeSegmentation;
 
-use crate::{Federation, documents, keys, signatures};
+use crate::{Federation, documents, html, keys, signatures};
 
 /// The most read of another server's answer.
 const MAX_DOCUMENT_BYTES: usize = 256 * 1024;
 const FETCHES_PER_HOST_PER_MINUTE: u32 = 60;
+const FETCHES_PER_HOST_TOTAL: u32 = 600;
+/// Longest profile text kept from another server.
+const MAX_SUMMARY_CHARS: usize = 500;
+/// What WebFinger requests ask for.
+const JRD: &str = "application/jrd+json, application/json";
 /// A cached actor is used for this long before it is fetched again.
 const ACTOR_FRESH_FOR: chrono::Duration = chrono::Duration::days(1);
 /// Longest username and display name kept from another server.
@@ -64,11 +73,15 @@ pub struct RemoteActor {
     pub username: String,
     pub display_name: String,
     pub profile_url: String,
+    /// Its profile text, plain.
+    pub summary: String,
+    /// `Service` or `Application`: automated.
+    pub bot: bool,
     pub fetched_at: Time,
 }
 
-pub(crate) const ACTOR_COLUMNS: &str =
-    "uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name, profile_url, fetched_at";
+pub(crate) const ACTOR_COLUMNS: &str = "uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name, \
+     profile_url, summary, bot, fetched_at";
 
 impl RemoteActor {
     /// Where deliveries for this account go: its server's shared inbox if it has one.
@@ -80,6 +93,39 @@ impl RemoteActor {
     pub fn address(&self) -> String {
         format!("@{}@{}", self.username, self.host)
     }
+
+    /// How its posts are shown.
+    pub fn author(&self) -> crate::RemoteAuthor {
+        crate::RemoteAuthor {
+            actor_uri: self.uri.clone(),
+            address: self.address(),
+            display_name: self.display_name.clone(),
+            profile_url: self.profile_url.clone(),
+        }
+    }
+}
+
+/// Who a fetch is counted against: an IPv4 address, or the /64 of an IPv6 one.
+fn requester_key(requester: Option<&str>) -> String {
+    match requester.and_then(|text| text.parse::<IpAddr>().ok()).map(|address| address.to_canonical()) {
+        Some(address @ IpAddr::V4(_)) => address.to_string(),
+        Some(address) => format!("{}/64", proxies::masked(address, 64)),
+        None => requester.unwrap_or("-").to_owned(),
+    }
+}
+
+/// An address as people write it (`@name@host`, the first `@` optional):
+/// the name and the host, lowercase. `None` for anything else.
+pub fn parse_address(address: &str) -> Option<(String, String)> {
+    let (name, host) = address.trim().strip_prefix('@').unwrap_or(address.trim()).split_once('@')?;
+    let name = clean_username(&Value::from(name))?;
+    let host = host.to_ascii_lowercase();
+    let valid_host = !host.is_empty()
+        && host.len() <= 253
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'))
+        && url::Url::parse(&format!("https://{host}/"))
+            .is_ok_and(|url| authority(&url).as_deref() == Some(host.as_str()));
+    valid_host.then_some((name, host))
 }
 
 /// The host of a URL, with its port when it has one (`host[:port]`).
@@ -122,9 +168,38 @@ fn is_combining(c: char) -> bool {
 }
 const MAX_MARKS: usize = 2;
 
+/// Characters an emoji is made of besides its pictures: the joiner,
+/// variation selectors, skin tones.
+fn is_emoji_glue(c: char) -> bool {
+    matches!(c, '\u{200D}' | '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}' | '\u{1F3FB}'..='\u{1F3FF}')
+}
+
+/// Pictographs, of which emoji sequences are made.
+fn is_pictograph(c: char) -> bool {
+    // Arrows to symbols (with ☀ to ➿), and the emoji planes (with flags).
+    matches!(c, '\u{2190}'..='\u{2BFF}' | '\u{1F000}'..='\u{1FAFF}') || is_emoji_glue(c)
+}
+
+/// The most characters one shown character (a grapheme) may be made of:
+/// an emoji sequence (a family, a flag) more, anything else — a letter with
+/// its marks, in any script — fewer, so no stack of marks covers the line.
+const MAX_EMOJI_CHARS: usize = 10;
+const MAX_GRAPHEME_CHARS: usize = 4;
+
+/// The grapheme, cut to what one shown character may be made of.
+fn capped(grapheme: &str) -> &str {
+    let max = if grapheme.chars().all(is_pictograph) { MAX_EMOJI_CHARS } else { MAX_GRAPHEME_CHARS };
+    match grapheme.char_indices().nth(max) {
+        Some((end, _)) => &grapheme[..end],
+        None => grapheme,
+    }
+}
+
 /// A display name safe to show next to ours: control and invisible
-/// characters dropped, combining marks at most [`MAX_MARKS`] in a row, every
-/// run of whitespace one space, at most [`MAX_DISPLAY_NAME_CHARS`].
+/// characters dropped, combining marks at most [`MAX_MARKS`] in a row and
+/// every shown character made of a few characters at most (any script),
+/// every run of whitespace one space, at most [`MAX_DISPLAY_NAME_CHARS`].
+/// A name with nothing to see (only joiners and marks) is empty.
 pub fn clean_display_name(value: &Value) -> String {
     let mut out = String::new();
     let mut marks = 0;
@@ -151,7 +226,10 @@ pub fn clean_display_name(value: &Value) -> String {
         }
         out.push(c);
     }
-    out.chars().take(MAX_DISPLAY_NAME_CHARS).collect()
+    let out: String =
+        out.graphemes(true).map(capped).collect::<String>().chars().take(MAX_DISPLAY_NAME_CHARS).collect();
+    let visible = out.chars().any(|c| !c.is_whitespace() && !is_emoji_glue(c) && !is_combining(c));
+    if visible { out } else { String::new() }
 }
 
 impl Federation {
@@ -174,20 +252,22 @@ impl Federation {
         Ok(url)
     }
 
-    /// GETs a document of another server, signed with the server's key.
-    /// `requester` is the address whose request needs it (`None`: this server).
+    /// GETs an ActivityPub document of another server, signed with the
+    /// server's key. `requester` is the address whose request needs it
+    /// (`None`: this server).
     pub async fn fetch_document(&self, text: &str, requester: Option<&str>) -> Result<Value, FetchError> {
+        self.fetch_json(text, documents::ACCEPT, requester).await
+    }
+
+    async fn fetch_json(&self, text: &str, accept: &'static str, requester: Option<&str>) -> Result<Value, FetchError> {
         let url = self.check_remote_url(text)?;
         let host = authority(&url).ok_or(FetchError::Invalid("no host"))?;
-        self.core
-            .cache
-            .rate_limit(
-                &format!("federation:fetch:{host}:{}", requester.unwrap_or("-")),
-                FETCHES_PER_HOST_PER_MINUTE,
-                Duration::from_secs(60),
-            )
-            .await
-            .map_err(|_| FetchError::Limited)?;
+        for (key, limit) in [
+            (format!("federation:fetch:{host}:{}", requester_key(requester)), FETCHES_PER_HOST_PER_MINUTE),
+            (format!("federation:fetch:{host}"), FETCHES_PER_HOST_TOTAL),
+        ] {
+            self.core.cache.rate_limit(&key, limit, Duration::from_secs(60)).await.map_err(|_| FetchError::Limited)?;
+        }
         let key = self.instance_key().await.map_err(|e| FetchError::Failed(e.to_string()))?;
         let headers = signatures::sign_request(
             &key,
@@ -195,11 +275,11 @@ impl Federation {
             &Method::GET,
             &url,
             None,
-            documents::ACCEPT,
+            accept,
             chrono::Utc::now(),
         )
         .map_err(|e| FetchError::Failed(e.to_string()))?;
-        let mut request = self.http.get(url.clone()).header("accept", documents::ACCEPT);
+        let mut request = self.http.get(url.clone()).header("accept", accept);
         for (name, value) in headers.into_iter().filter(|(name, _)| *name != "host") {
             request = request.header(name, value);
         }
@@ -272,6 +352,71 @@ impl Federation {
             }
             actor
         };
+        let remote = self.actor_from_document(&actor, &host, Some(key_id))?;
+        self.store_actor(&remote).await.map_err(|e| FetchError::Failed(e.to_string()))?;
+        Ok(remote)
+    }
+
+    /// The account whose actor is `uri`: from the cache while it is fresh,
+    /// fetched otherwise (the document must be the one its URL names).
+    pub async fn actor_at(&self, uri: &str, requester: Option<&str>) -> Result<RemoteActor, FetchError> {
+        let url = self.check_remote_url(uri)?;
+        let cached: Option<RemoteActor> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {ACTOR_COLUMNS} FROM federation_remote_actors WHERE uri = $1 AND fetched_at > $2"
+        )))
+        .bind(url.as_str())
+        .bind(chrono::Utc::now() - ACTOR_FRESH_FOR)
+        .fetch_optional(&self.core.db)
+        .await
+        .map_err(|e| FetchError::Failed(e.to_string()))?;
+        if let Some(actor) = cached {
+            return Ok(actor);
+        }
+        let host = authority(&url).ok_or(FetchError::Invalid("no host"))?;
+        let document = self.fetch_document(url.as_str(), requester).await?;
+        if document["id"].as_str() != Some(url.as_str()) {
+            return Err(FetchError::Invalid("the actor is not the one its URL names"));
+        }
+        let remote = self.actor_from_document(&document, &host, None)?;
+        self.store_actor(&remote).await.map_err(|e| FetchError::Failed(e.to_string()))?;
+        Ok(remote)
+    }
+
+    /// The actor of the account `@name@host`, found through WebFinger on its
+    /// host. The actor may live on another host than the address names
+    /// (servers that serve WebFinger on their web domain).
+    pub async fn actor_by_address(
+        &self,
+        name: &str,
+        host: &str,
+        requester: Option<&str>,
+    ) -> Result<RemoteActor, FetchError> {
+        // `http` only for loopback in development, as every URL here.
+        let loopback = host.starts_with("127.") || host.starts_with("localhost") || host.starts_with("[::1]");
+        let scheme = if self.cfg.allow_loopback && loopback { "http" } else { "https" };
+        let mut url = url::Url::parse(&format!("{scheme}://{host}/.well-known/webfinger"))
+            .map_err(|_| FetchError::Invalid("not a host"))?;
+        url.query_pairs_mut().append_pair("resource", &format!("acct:{name}@{host}"));
+        let finger = self.fetch_json(url.as_str(), JRD, requester).await?;
+        let actor = finger["links"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|link| {
+                link["rel"] == "self"
+                    && link["type"].as_str().is_some_and(|kind| {
+                        kind.starts_with("application/activity+json") || kind.starts_with("application/ld+json")
+                    })
+            })
+            .and_then(|link| link["href"].as_str())
+            .ok_or(FetchError::Invalid("WebFinger names no actor"))?
+            .to_owned();
+        self.actor_at(&actor, requester).await
+    }
+
+    /// What an actor document of `host` says, checked: a key (`key_id`, or
+    /// its own), inboxes on its host, a username an address can hold.
+    fn actor_from_document(&self, actor: &Value, host: &str, key_id: Option<&str>) -> Result<RemoteActor, FetchError> {
         let uri = actor["id"].as_str().unwrap_or_default().to_owned();
         let keys: Vec<&Value> = match &actor["publicKey"] {
             Value::Array(keys) => keys.iter().collect(),
@@ -280,10 +425,18 @@ impl Federation {
         };
         let key = keys
             .into_iter()
-            .find(|key| key["id"].as_str() == Some(key_id))
+            .find(|key| match key_id {
+                Some(key_id) => key["id"].as_str() == Some(key_id),
+                None => key["owner"].as_str().is_none_or(|owner| owner == uri) && key["id"].is_string(),
+            })
             .ok_or(FetchError::Invalid("the actor does not list that key"))?;
         if key["owner"].as_str().is_some_and(|owner| owner != uri) {
             return Err(FetchError::Invalid("the key belongs to someone else"));
+        }
+        let key_id = key["id"].as_str().unwrap_or_default();
+        let key_host = url::Url::parse(key_id).ok().and_then(|url| authority(&url));
+        if key_host.as_deref() != Some(host) {
+            return Err(FetchError::Invalid("the key lives elsewhere"));
         }
         let pem = key["publicKeyPem"].as_str().unwrap_or_default();
         if !keys::is_usable_public_key(pem) {
@@ -292,7 +445,7 @@ impl Federation {
         let on_host = |field: &Value| -> Result<Option<String>, FetchError> {
             let Some(text) = field.as_str() else { return Ok(None) };
             let url = self.check_remote_url(text)?;
-            if authority(&url).as_deref() != Some(host.as_str()) {
+            if authority(&url).as_deref() != Some(host) {
                 return Err(FetchError::Invalid("an inbox lives elsewhere"));
             }
             Ok(Some(url.to_string()))
@@ -304,9 +457,9 @@ impl Federation {
             .and_then(|url| self.check_remote_url(url).ok())
             .map(|url| url.to_string())
             .unwrap_or_default();
-        let remote = RemoteActor {
+        Ok(RemoteActor {
             uri,
-            host,
+            host: host.to_owned(),
             inbox,
             shared_inbox,
             key_id: key_id.to_owned(),
@@ -315,18 +468,19 @@ impl Federation {
                 .ok_or(FetchError::Invalid("the username is not one an address can hold"))?,
             display_name: clean_display_name(&actor["name"]),
             profile_url,
+            summary: html::plain(actor["summary"].as_str().unwrap_or_default(), MAX_SUMMARY_CHARS),
+            bot: matches!(actor["type"].as_str(), Some("Service" | "Application")),
             fetched_at: chrono::Utc::now(),
-        };
-        self.store_actor(&remote).await.map_err(|e| FetchError::Failed(e.to_string()))?;
-        Ok(remote)
+        })
     }
 
     async fn store_actor(&self, actor: &RemoteActor) -> AppResult<()> {
         sqlx::query(
-            "INSERT INTO federation_remote_actors (uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name, profile_url, fetched_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            "INSERT INTO federation_remote_actors (uri, host, inbox, shared_inbox, key_id, public_key_pem, username, display_name,
+                                                   profile_url, summary, bot, fetched_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              ON CONFLICT (uri) DO UPDATE SET host = $2, inbox = $3, shared_inbox = $4, key_id = $5, public_key_pem = $6,
-                 username = $7, display_name = $8, profile_url = $9, fetched_at = $10",
+                 username = $7, display_name = $8, profile_url = $9, summary = $10, bot = $11, fetched_at = $12",
         )
         .bind(&actor.uri)
         .bind(&actor.host)
@@ -337,6 +491,8 @@ impl Federation {
         .bind(&actor.username)
         .bind(&actor.display_name)
         .bind(&actor.profile_url)
+        .bind(&actor.summary)
+        .bind(actor.bot)
         .bind(actor.fetched_at)
         .execute(&self.core.db)
         .await?;
@@ -380,5 +536,36 @@ mod tests {
         assert_eq!(clean_display_name(&json!(null)), "");
         // Emoji keep their variation selectors and joiners.
         assert_eq!(clean_display_name(&json!("❤\u{FE0F}👩\u{200D}💻")), "❤\u{FE0F}👩\u{200D}💻");
+        let family = "👨\u{200D}👩\u{200D}👧\u{200D}👦";
+        assert_eq!(clean_display_name(&json!(family)), family);
+        // Marks stack in no script: Thai, Arabic, Devanagari are cut to a few per character.
+        let thai = format!("ก{}", "\u{0E34}\u{0E48}".repeat(20));
+        assert_eq!(clean_display_name(&json!(thai)).chars().count(), MAX_GRAPHEME_CHARS);
+        assert_eq!(clean_display_name(&json!("กี่ไก่")), "กี่ไก่");
+        let arabic = format!("ب{}", "\u{064B}".repeat(30));
+        assert_eq!(clean_display_name(&json!(arabic)).chars().count(), MAX_GRAPHEME_CHARS);
+        assert_eq!(clean_display_name(&json!("नमस्ते")), "नमस्ते");
+        // Nothing to see is nothing.
+        assert_eq!(clean_display_name(&json!("\u{200D}\u{200D}\u{FE0F}")), "");
+        assert_eq!(clean_display_name(&json!("\u{0301}\u{0301}")), "");
+    }
+
+    #[test]
+    fn fetches_count_an_ipv6_64_as_one_requester() {
+        assert_eq!(requester_key(Some("2001:db8:1:2:aaaa::1")), requester_key(Some("2001:db8:1:2:bbbb::9")));
+        assert_ne!(requester_key(Some("2001:db8:1:2::1")), requester_key(Some("2001:db8:1:3::1")));
+        assert_eq!(requester_key(Some("::ffff:192.0.2.7")), "192.0.2.7");
+        assert_eq!(requester_key(Some("192.0.2.7")), "192.0.2.7");
+        assert_eq!(requester_key(None), "-");
+    }
+
+    #[test]
+    fn addresses_are_name_and_host() {
+        assert_eq!(parse_address("@bob@m.example"), Some(("bob".into(), "m.example".into())));
+        assert_eq!(parse_address(" Bob@M.Example:8443 "), Some(("Bob".into(), "m.example:8443".into())));
+        for bad in ["bob", "@bob@", "@@m.example", "@b ob@m.example", "@bob@m.example/x", "@bob@m example", "@bob@x@y"]
+        {
+            assert_eq!(parse_address(bad), None, "{bad}");
+        }
     }
 }

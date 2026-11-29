@@ -1,0 +1,218 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { federation } from "@tokuly/api";
+import { followStateText } from "@tokuly/core/federation";
+import { Bot, ExternalLink, Globe } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "#/components/ui/button";
+import { ConfirmDialog } from "#/components/ui/confirm";
+import { errorMessage } from "#/lib/errors";
+import { useTranslation } from "#/lib/use-translation";
+import { federationClient, federationKeys } from "./data";
+
+/** The first letter of an account elsewhere, where a picture would be (none is fetched). */
+export function RemoteInitial({
+  account,
+  large,
+}: {
+  account: { displayName: string; address: string };
+  large?: boolean;
+}) {
+  const letter = (account.displayName || account.address.replace(/^@/, ""))
+    .slice(0, 1)
+    .toUpperCase();
+  return (
+    <span
+      aria-hidden
+      className={
+        large
+          ? "grid size-16 shrink-0 place-items-center rounded-full bg-sky text-2xl font-black text-[#17122b]"
+          : "grid size-10 shrink-0 place-items-center rounded-full bg-sky font-black text-[#17122b]"
+      }
+    >
+      {letter}
+    </span>
+  );
+}
+
+/** Follow, unfollow, block and unblock an account elsewhere; the cache follows each answer. */
+function useAccountActions(account: federation.RemoteAccount) {
+  const { t } = useTranslation("federation");
+  const queryClient = useQueryClient();
+  const settle = (next: Partial<federation.RemoteAccount>) => {
+    // Both the lookup by address and by actor URL show the same account.
+    for (const key of [
+      federationKeys.account(account.address),
+      federationKeys.account(account.actorUrl),
+    ]) {
+      queryClient.setQueryData(key, (old: federation.LookUpRemoteAccountResponse | undefined) =>
+        old?.account ? { ...old, account: { ...old.account, ...next } } : old,
+      );
+    }
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: federationKeys.following }),
+      queryClient.invalidateQueries({ queryKey: federationKeys.followers }),
+      queryClient.invalidateQueries({ queryKey: federationKeys.settings }),
+    ]);
+  };
+  const failed = (error: unknown) => toast.error(errorMessage(error, { namespace: "federation" }));
+  const actorUrl = account.actorUrl;
+  return {
+    follow: useMutation({
+      mutationFn: () => federationClient().followRemoteAccount({ actorUrl }),
+      onSuccess: (response) => {
+        toast.success(t("account.followed"));
+        return settle({ followState: response.account?.followState });
+      },
+      onError: failed,
+    }),
+    unfollow: useMutation({
+      mutationFn: () => federationClient().unfollowRemoteAccount({ actorUrl }),
+      onSuccess: () => {
+        toast.success(t("account.unfollowed"));
+        return settle({ followState: federation.RemoteFollowState.UNSPECIFIED });
+      },
+      onError: failed,
+    }),
+    block: useMutation({
+      mutationFn: () => federationClient().blockRemoteAccount({ actorUrl }),
+      onSuccess: () => {
+        toast.success(t("account.blockedToast"));
+        return settle({ blocked: true, followState: federation.RemoteFollowState.UNSPECIFIED });
+      },
+      onError: failed,
+    }),
+    unblock: useMutation({
+      mutationFn: () => federationClient().unblockRemoteAccount({ actorUrl }),
+      onSuccess: () => {
+        toast.success(t("account.unblockedToast"));
+        return settle({ blocked: false });
+      },
+      onError: failed,
+    }),
+  };
+}
+
+/**
+ * An account on another server: its name, address and profile text as
+ * plain text, a link to its own page, and the caller's follow and block.
+ * `compact`: a row of a list, the name linking to the full profile.
+ */
+export function RemoteAccountCard({
+  account,
+  compact,
+}: {
+  account: federation.RemoteAccount;
+  compact?: boolean;
+}) {
+  const { t } = useTranslation("federation");
+  const actions = useAccountActions(account);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const state = account.followState;
+  const following = state !== federation.RemoteFollowState.UNSPECIFIED;
+  const busy = Object.values(actions).some((action) => action.isPending);
+
+  const followButton = account.blocked ? (
+    <Button variant="secondary" size="sm" disabled={busy} onClick={() => actions.unblock.mutate()}>
+      {t("account.unblock")}
+    </Button>
+  ) : following ? (
+    <Button
+      variant="secondary"
+      size="sm"
+      disabled={busy}
+      onClick={() => actions.unfollow.mutate()}
+      title={t("account.unfollow")}
+    >
+      {t(followStateText(state))}
+    </Button>
+  ) : (
+    <Button size="sm" disabled={busy} onClick={() => actions.follow.mutate()}>
+      {t("account.follow")}
+    </Button>
+  );
+
+  const name = (
+    <span className="block truncate font-black">
+      {account.displayName || account.address}
+      {account.bot && (
+        <span className="ml-1.5 inline-flex items-center gap-0.5 align-middle text-xs font-bold text-ink-soft">
+          <Bot className="size-3.5" aria-hidden />
+          {t("account.bot")}
+        </span>
+      )}
+    </span>
+  );
+
+  if (compact) {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl px-3 py-2" data-testid="remote-account">
+        <RemoteInitial account={account} />
+        <Link
+          to="/fediverse/$address"
+          params={{ address: account.address }}
+          className="min-w-0 flex-1 hover:underline"
+        >
+          {name}
+          <span className="block truncate text-sm text-ink-soft">{account.address}</span>
+        </Link>
+        {followButton}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="remote-account">
+      <div className="flex items-center gap-3">
+        <RemoteInitial account={account} large />
+        <div className="min-w-0 flex-1">
+          {name}
+          <span className="flex items-center gap-1 truncate text-sm text-ink-soft">
+            <Globe className="size-3.5 shrink-0" aria-hidden />
+            {account.address}
+          </span>
+        </div>
+      </div>
+      {account.summary && (
+        <p className="text-sm leading-relaxed whitespace-pre-line">{account.summary}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {followButton}
+        {!account.blocked && (
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmBlock(true)}>
+            {t("account.block")}
+          </Button>
+        )}
+        {account.blocked && (
+          <span className="text-sm font-bold text-danger">{t("account.blocked")}</span>
+        )}
+        <span className="flex-1" />
+        {account.profileUrl && (
+          <a
+            href={account.profileUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex items-center gap-1 text-sm font-bold text-brand hover:underline"
+          >
+            {t("account.openOnServer")}
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        )}
+      </div>
+      {!account.blocked && <p className="text-xs text-ink-soft">{t("account.postsHint")}</p>}
+      <ConfirmDialog
+        open={confirmBlock}
+        onOpenChange={setConfirmBlock}
+        title={t("account.blockTitle", { address: account.address })}
+        description={t("account.blockBody")}
+        confirmLabel={t("account.block")}
+        danger
+        loading={actions.block.isPending}
+        onConfirm={() =>
+          actions.block.mutate(undefined, { onSettled: () => setConfirmBlock(false) })
+        }
+      />
+    </div>
+  );
+}

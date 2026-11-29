@@ -1,4 +1,4 @@
-//! `FederationService`: the owner's side, thin handlers over `accounts` and `inbox`.
+//! `FederationService`: the owner's side, thin handlers over `accounts`, `inbox` and `following`.
 use std::time::Duration;
 
 use connectrpc::{RequestContext, ServiceRequest, ServiceResult};
@@ -129,6 +129,88 @@ impl FederationService for Federation {
                 .await?;
             self.remove_follower(user_id, follower_id, request.block).await?;
             ok(RemoveRemoteFollowerResponse::default())
+        })
+        .await
+    }
+
+    async fn look_up_remote_account(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, LookUpRemoteAccountRequest>,
+    ) -> ServiceResult<LookUpRemoteAccountResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            let requester = ctx.client().ip;
+            let account = self.look_up(user_id, request.address, Some(&requester)).await?;
+            ok(LookUpRemoteAccountResponse { account: account.into(), ..Default::default() })
+        })
+        .await
+    }
+
+    async fn follow_remote_account(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, FollowRemoteAccountRequest>,
+    ) -> ServiceResult<FollowRemoteAccountResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            let requester = ctx.client().ip;
+            let account = self.follow_remote(user_id, request.actor_url, Some(&requester)).await?;
+            ok(FollowRemoteAccountResponse { account: account.into(), ..Default::default() })
+        })
+        .await
+    }
+
+    async fn unfollow_remote_account(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, UnfollowRemoteAccountRequest>,
+    ) -> ServiceResult<UnfollowRemoteAccountResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            self.unfollow_remote(user_id, request.actor_url).await?;
+            ok(UnfollowRemoteAccountResponse::default())
+        })
+        .await
+    }
+
+    async fn list_remote_following(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListRemoteFollowingRequest>,
+    ) -> ServiceResult<ListRemoteFollowingResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            self.limit_reads(user_id).await?;
+            let page = Page::from_view(request.page.as_option(), 100);
+            let (accounts, info) = self.list_following(user_id, &page).await?;
+            ok(ListRemoteFollowingResponse { accounts, page: info.into(), ..Default::default() })
+        })
+        .await
+    }
+
+    async fn block_remote_account(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, BlockRemoteAccountRequest>,
+    ) -> ServiceResult<BlockRemoteAccountResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            self.block_remote(user_id, request.actor_url).await?;
+            ok(BlockRemoteAccountResponse::default())
+        })
+        .await
+    }
+
+    async fn unblock_remote_account(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, UnblockRemoteAccountRequest>,
+    ) -> ServiceResult<UnblockRemoteAccountResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            self.unblock_remote(user_id, request.actor_url).await?;
+            ok(UnblockRemoteAccountResponse::default())
         })
         .await
     }

@@ -161,7 +161,8 @@ service NoteService {
   rpc GetHomeTimeline(GetHomeTimelineRequest) returns (GetHomeTimelineResponse);
   // The caller's following timeline: the same for the caller and the
   // accounts they follow, leaving out the ones they muted
-  // (tokuly.social.v1 follow mutes).
+  // (tokuly.social.v1 follow mutes), and the public posts of the accounts
+  // on other servers the caller follows (`Note.remote`).
   rpc GetFollowingTimeline(GetFollowingTimelineRequest) returns (GetFollowingTimelineResponse);
   // Every note that is not a reply and that everyone may see (PUBLIC, author
   // not locked). Works anonymously.
@@ -252,6 +253,26 @@ message Note {
   int32 edit_count = 26;
   // Language of the text when it can be told (`ja`, `en`), else empty.
   string language = 27;
+  // Set for a post from another server (federation) that reached the
+  // following timeline because the caller follows its author there. Such a
+  // note is read-only: it cannot be liked, renoted, quoted or answered here, only
+  // read, opened on its server and reported. `author` then has an empty
+  // `id` and the account's address (`name@host`) as `handle`; `visibility`
+  // is PUBLIC and the counters are zero.
+  RemoteOrigin remote = 28;
+}
+
+// Where a note from another server comes from.
+message RemoteOrigin {
+  // The author's ActivityPub actor (what tokuly.federation.v1 takes).
+  string actor_url = 1;
+  // `@name@host`.
+  string address = 2;
+  // The post on its own server.
+  string url = 3;
+  // The post has pictures or videos, which are not shown here: clients
+  // link to `url` instead.
+  bool has_media = 4;
 }
 
 // The alt text and sensitive mark of one attachment of a note.

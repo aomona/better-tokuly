@@ -53,9 +53,7 @@ impl Federation {
 
     /// A new note: published if the author federates and everyone may see it.
     pub async fn note_posted(&self, note_id: Uuid, author_id: Uuid) -> AppResult<()> {
-        if self.federating(author_id).await?.is_none() {
-            return Ok(());
-        }
+        let Some(actor) = self.federating(author_id).await? else { return Ok(()) };
         let Some(note) = self.notes().note(note_id).await?.filter(|note| note.author_id == author_id) else {
             return Ok(());
         };
@@ -69,7 +67,7 @@ impl Federation {
         .fetch_optional(&mut *tx)
         .await?;
         let Some(generation) = published else { return Ok(()) };
-        let create = documents::create(&self.urls, &note, generation);
+        let create = documents::create(&self.urls, actor.actor_id, &note, generation);
         let queued =
             self.queue_for_followers(&mut tx, author_id, "create", &create, Some((note_id, generation))).await?;
         tx.commit().await?;
@@ -84,9 +82,7 @@ impl Federation {
         match note {
             None => self.withdraw_note(note_id, author_id, false).await,
             Some(note) => {
-                if self.federating(author_id).await?.is_none() {
-                    return Ok(());
-                }
+                let Some(actor) = self.federating(author_id).await? else { return Ok(()) };
                 let mut tx = self.core.db.begin().await?;
                 let republished: Option<i32> = sqlx::query_scalar(
                     "UPDATE federation_notes SET state = 'published', generation = generation + 1
@@ -99,7 +95,7 @@ impl Federation {
                 .fetch_optional(&mut *tx)
                 .await?;
                 let Some(generation) = republished else { return Ok(()) };
-                let create = documents::create(&self.urls, &note, generation);
+                let create = documents::create(&self.urls, actor.actor_id, &note, generation);
                 let queued = self
                     .queue_for_followers(&mut tx, author_id, "create", &create, Some((note_id, generation)))
                     .await?;
@@ -112,9 +108,7 @@ impl Federation {
 
     /// An edit of a published note goes out as an Update.
     pub async fn note_edited(&self, note_id: Uuid, author_id: Uuid, version: Option<i32>) -> AppResult<()> {
-        if self.federating(author_id).await?.is_none() {
-            return Ok(());
-        }
+        let Some(actor) = self.federating(author_id).await? else { return Ok(()) };
         let Some(note) = self.notes().note(note_id).await?.filter(|note| note.author_id == author_id) else {
             return Ok(());
         };
@@ -129,7 +123,7 @@ impl Federation {
         let Some(generation) = generation else { return Ok(()) };
         // One Update per edit and publication, however often the event comes.
         let stamp = format!("{generation}.{}", version.unwrap_or_default());
-        let update = documents::update(&self.urls, &note, stamp);
+        let update = documents::update(&self.urls, actor.actor_id, &note, stamp);
         let queued =
             self.queue_for_followers(&mut tx, author_id, "update", &update, Some((note_id, generation))).await?;
         tx.commit().await?;
@@ -165,12 +159,13 @@ impl Federation {
             tx.commit().await?;
             return Ok(());
         };
-        let enabled: Option<bool> = sqlx::query_scalar("SELECT enabled FROM federation_accounts WHERE user_id = $1")
-            .bind(author_id)
-            .fetch_optional(&mut *tx)
-            .await?;
-        let queued = if enabled == Some(true) {
-            let delete = documents::delete(&self.urls, author_id, note_id, generation);
+        let account: Option<(bool, Uuid)> =
+            sqlx::query_as("SELECT enabled, actor_id FROM federation_accounts WHERE user_id = $1")
+                .bind(author_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        let queued = if let Some((true, actor_id)) = account {
+            let delete = documents::delete(&self.urls, actor_id, note_id, generation);
             self.queue_for_followers(&mut tx, author_id, "delete", &delete, None).await?
         } else {
             Vec::new()

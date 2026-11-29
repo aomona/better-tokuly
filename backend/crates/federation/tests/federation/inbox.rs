@@ -8,8 +8,8 @@ async fn a_signed_follow_is_accepted_and_undone() {
     let ctx = start().await;
     let remote = Remote::start().await;
     let yui = ctx.federating("yui").await;
-    let inbox = format!("/ap/users/{}/inbox", yui.id);
-    let follow = remote.follow("alice", &ctx.actor_url(&yui));
+    let inbox = format!("{}/inbox", ctx.actor_path(&yui).await);
+    let follow = remote.follow("alice", &ctx.actor_url(&yui).await);
     assert_eq!(ctx.send(remote.signed("alice", &inbox, &follow)).await.status, 202);
     assert_eq!(ctx.follower_count(&yui).await, 1);
 
@@ -31,12 +31,11 @@ async fn a_signed_follow_is_accepted_and_undone() {
     let accept = received[0].activity();
     assert_eq!(accept["type"], "Accept");
     assert_eq!(accept["object"]["id"], follow["id"]);
-    let pem =
-        ctx.get(&format!("/ap/users/{}", yui.id)).await.body["publicKey"]["publicKeyPem"].as_str().unwrap().to_owned();
+    let pem = ctx.get(&ctx.actor_path(&yui).await).await.body["publicKey"]["publicKeyPem"].as_str().unwrap().to_owned();
     assert!(received[0].signed_by(&pem));
 
     // The followers count is public, the list is not.
-    assert_eq!(ctx.get(&format!("/ap/users/{}/followers", yui.id)).await.body["totalItems"], 1);
+    assert_eq!(ctx.get(&format!("{}/followers", ctx.actor_path(&yui).await)).await.body["totalItems"], 1);
 
     // Undo, through the shared inbox.
     let undo = json!({
@@ -54,8 +53,8 @@ async fn forged_signatures_change_nothing() {
     let ctx = start().await;
     let remote = Remote::start().await;
     let yui = ctx.federating("yui").await;
-    let inbox = format!("/ap/users/{}/inbox", yui.id);
-    let follow = remote.follow("mallory", &ctx.actor_url(&yui));
+    let inbox = format!("{}/inbox", ctx.actor_path(&yui).await);
+    let follow = remote.follow("mallory", &ctx.actor_url(&yui).await);
 
     // Unsigned.
     let unsigned = axum::http::Request::post(&inbox)
@@ -104,7 +103,7 @@ async fn forged_signatures_change_nothing() {
 
     // The actor's document shows another key than the one that signed.
     remote.impersonate("eve");
-    let follow_eve = remote.follow("eve", &ctx.actor_url(&yui));
+    let follow_eve = remote.follow("eve", &ctx.actor_url(&yui).await);
     assert_eq!(ctx.send(remote.signed("eve", &inbox, &follow_eve)).await.status, 401);
 
     assert_eq!(ctx.follower_count(&yui).await, 0);
@@ -122,14 +121,21 @@ fn with(value: &Value, key: &str, new: Value) -> Value {
 async fn follows_of_accounts_that_do_not_federate_are_refused() {
     let ctx = start().await;
     let remote = Remote::start().await;
-    let quiet = ctx.member("quiet").await;
-    let follow = remote.follow("alice", &ctx.actor_url(&quiet));
-    assert_eq!(ctx.send(remote.signed("alice", "/ap/inbox", &follow)).await.status, 404);
+    // Turned off again, and an actor that never was.
+    let quiet = ctx.federating("quiet").await;
+    ctx.rpc("UpdateFederationSettings", Some(&quiet), json!({ "enabled": false })).await.unwrap();
+    for actor in [ctx.actor_url(&quiet).await, format!("{HERE}/ap/users/{}", uuid::Uuid::now_v7())] {
+        let follow = remote.follow("alice", &actor);
+        assert_eq!(ctx.send(remote.signed("alice", "/ap/inbox", &follow)).await.status, 404);
+    }
     assert_eq!(ctx.follower_count(&quiet).await, 0);
     // A follow of one account through another's inbox.
     let yui = ctx.federating("yui").await;
-    let follow = remote.follow("alice", &ctx.actor_url(&quiet));
-    assert_eq!(ctx.send(remote.signed("alice", &format!("/ap/users/{}/inbox", yui.id), &follow)).await.status, 400);
+    let follow = remote.follow("alice", &ctx.actor_url(&quiet).await);
+    assert_eq!(
+        ctx.send(remote.signed("alice", &format!("{}/inbox", ctx.actor_path(&yui).await), &follow)).await.status,
+        400
+    );
 }
 
 #[tokio::test]
@@ -137,7 +143,7 @@ async fn a_removed_and_blocked_follower_cannot_come_back() {
     let ctx = start().await;
     let remote = Remote::start().await;
     let yui = ctx.federating("yui").await;
-    let follow = remote.follow("alice", &ctx.actor_url(&yui));
+    let follow = remote.follow("alice", &ctx.actor_url(&yui).await);
     ctx.send(remote.signed("alice", "/ap/inbox", &follow)).await;
     ctx.deliver_all(&yui).await;
     let list = ctx.rpc("ListRemoteFollowers", Some(&yui), json!({})).await.unwrap();
@@ -155,7 +161,7 @@ async fn a_removed_and_blocked_follower_cannot_come_back() {
     assert_eq!(remote.activities().last().unwrap()["type"], "Reject");
 
     // Following again is rejected, not stored.
-    let again = remote.follow("alice", &ctx.actor_url(&yui));
+    let again = remote.follow("alice", &ctx.actor_url(&yui).await);
     assert_eq!(ctx.send(remote.signed("alice", "/ap/inbox", &again)).await.status, 202);
     assert_eq!(ctx.follower_count(&yui).await, 0);
     assert_eq!(ctx.deliver_all(&yui).await, ["reject"]);
@@ -166,14 +172,15 @@ async fn concurrent_follows_respect_the_limit() {
     let ctx = start_with(tokuly_federation::FederationConfig { max_followers: 2, ..config() }).await;
     let remote = Remote::start().await;
     let yui = ctx.federating("yui").await;
-    let inbox = format!("/ap/users/{}/inbox", yui.id);
+    let inbox = format!("{}/inbox", ctx.actor_path(&yui).await);
+    let actor_url = ctx.actor_url(&yui).await;
     let names: Vec<String> = (0..5).map(|n| format!("fan{n}")).collect();
     // Keys and actors first, so the follows really race.
     for name in &names {
         remote.key(name);
     }
     let requests: Vec<_> =
-        names.iter().map(|name| remote.signed(name, &inbox, &remote.follow(name, &ctx.actor_url(&yui)))).collect();
+        names.iter().map(|name| remote.signed(name, &inbox, &remote.follow(name, &actor_url))).collect();
     let answers = futures::future::join_all(requests.into_iter().map(|request| ctx.send(request))).await;
     assert!(answers.iter().all(|answer| answer.status == 202));
     assert_eq!(ctx.follower_count(&yui).await, 2);
@@ -187,7 +194,7 @@ async fn a_deleted_remote_account_takes_its_follows_along() {
     let ctx = start().await;
     let remote = Remote::start().await;
     let yui = ctx.federating("yui").await;
-    ctx.send(remote.signed("alice", "/ap/inbox", &remote.follow("alice", &ctx.actor_url(&yui)))).await;
+    ctx.send(remote.signed("alice", "/ap/inbox", &remote.follow("alice", &ctx.actor_url(&yui).await))).await;
     assert_eq!(ctx.follower_count(&yui).await, 1);
     let delete = json!({
         "id": format!("{}#delete", remote.actor("alice")),
@@ -204,7 +211,7 @@ async fn a_signed_request_is_taken_once() {
     let ctx = start().await;
     let remote = Remote::start().await;
     let yui = ctx.federating("yui").await;
-    let follow = remote.follow("alice", &ctx.actor_url(&yui));
+    let follow = remote.follow("alice", &ctx.actor_url(&yui).await);
     let at = chrono::Utc::now();
     assert_eq!(ctx.send(remote.signed_at("alice", "/ap/inbox", &follow, at)).await.status, 202);
     let undo = json!({ "id": format!("{}/undo/2", remote.actor("alice")), "type": "Undo", "actor": remote.actor("alice"), "object": follow });
@@ -225,13 +232,14 @@ async fn remote_names_are_stored_safe() {
     let remote = Remote::start().await;
     let yui = ctx.federating("yui").await;
     remote.rename("tricky", json!("tricky"), json!("ad\u{202E}nim\u{200B}  \n\t ほげ\u{E0041}"));
-    ctx.send(remote.signed("tricky", "/ap/inbox", &remote.follow("tricky", &ctx.actor_url(&yui)))).await;
+    ctx.send(remote.signed("tricky", "/ap/inbox", &remote.follow("tricky", &ctx.actor_url(&yui).await))).await;
     let list = ctx.rpc("ListRemoteFollowers", Some(&yui), json!({})).await.unwrap();
     assert_eq!(list["followers"][0]["displayName"], "adnim ほげ");
     assert_eq!(list["followers"][0]["address"], format!("@tricky@{}", remote.host()));
     // A username no address can hold: the account is not taken at all.
     remote.rename("spoof", json!("admin@tokuly.example "), json!("Admin"));
-    let answer = ctx.send(remote.signed("spoof", "/ap/inbox", &remote.follow("spoof", &ctx.actor_url(&yui)))).await;
+    let answer =
+        ctx.send(remote.signed("spoof", "/ap/inbox", &remote.follow("spoof", &ctx.actor_url(&yui).await))).await;
     assert_eq!(answer.status, 401);
     assert_eq!(ctx.follower_count(&yui).await, 1);
 }

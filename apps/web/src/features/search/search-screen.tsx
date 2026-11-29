@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { isRemoteAddress, normalizeAddress } from "@tokuly/core/federation";
 import { kindFromSlug } from "@tokuly/core/search";
+import { Globe } from "lucide-react";
 import { Page } from "#/components/ui/page";
 import { useTranslation } from "#/lib/use-translation";
 import { submitSearch } from "./api";
@@ -43,6 +45,7 @@ export function SearchScreen({ params }: { params: SearchParams }) {
         <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_19rem] xl:gap-8">
           <div className="min-w-0">
             {box}
+            {isRemoteAddress(query) && <RemoteAddressLink address={normalizeAddress(query)} />}
             <Results
               params={{ ...params, q: query }}
               onChange={(next) => void navigate({ to: "/search", search: next })}
@@ -60,5 +63,21 @@ export function SearchScreen({ params }: { params: SearchParams }) {
         </>
       )}
     </Page>
+  );
+}
+
+/** A query that is an address of the fediverse leads to that account on its server. */
+function RemoteAddressLink({ address }: { address: string }) {
+  const { t } = useTranslation("federation");
+  return (
+    <Link
+      to="/fediverse/$address"
+      params={{ address }}
+      data-testid="remote-address-link"
+      className="sticker mb-5 flex items-center gap-3 rounded-card bg-surface px-4 py-3 font-bold hover:bg-surface-2"
+    >
+      <Globe className="size-5 shrink-0 text-brand" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{t("following.openAddress", { address })}</span>
+    </Link>
   );
 }

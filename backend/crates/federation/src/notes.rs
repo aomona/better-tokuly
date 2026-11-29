@@ -1,10 +1,18 @@
 //! What this domain needs from the notes domain, which it does not depend
-//! on: the notes everyone may see. The server bridges it to
-//! `tokuly_notes::listed` (`crates/server/src/bridges.rs`); whatever the
-//! notes domain would not show someone who is not signed in, this domain
-//! never learns of.
+//! on, both ways (the server bridges both, `crates/server/src/bridges.rs`):
+//!
+//! - [`PublicNotes`]: the notes everyone may see, to publish them
+//!   (`tokuly_notes::listed`). Whatever the notes domain would not show
+//!   someone who is not signed in, this domain never learns of.
+//! - [`RemoteTimeline`]: posts from other servers, to hand them over to
+//!   the following timelines of the people who follow their authors
+//!   (`tokuly_notes::remote`). The notes domain writes its own tables, in
+//!   the transaction this domain decides in.
 use async_trait::async_trait;
+use sqlx::PgConnection;
 use tokuly_core::prelude::*;
+
+use crate::html::Inline;
 
 /// A note everyone may see.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,5 +55,76 @@ impl PublicNotes for NoNotes {
 
     async fn count_by(&self, _: Uuid) -> AppResult<i64> {
         Ok(0)
+    }
+}
+
+/// An account on another server, as posts from it are shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteAuthor {
+    pub actor_uri: String,
+    /// `@name@host`.
+    pub address: String,
+    pub display_name: String,
+    pub profile_url: String,
+}
+
+/// A public post from another server, its text sanitised ([`crate::html`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RemotePost {
+    pub author: RemoteAuthor,
+    /// Its ActivityPub object ID.
+    pub uri: String,
+    /// The post on its own server.
+    pub url: String,
+    pub paragraphs: Vec<Vec<Inline>>,
+    pub text: String,
+    /// The content warning's line when it is folded behind one (may be empty).
+    pub content_warning: Option<String>,
+    pub language: String,
+    /// It has pictures or videos (not fetched: clients link to `url`).
+    pub has_media: bool,
+    pub published_at: Time,
+    pub edited_at: Option<Time>,
+}
+
+/// Where posts from other servers go. Every method writes in `tx`.
+#[async_trait]
+pub trait RemoteTimeline: Send + Sync + 'static {
+    /// `user_id` reads `author` from now on.
+    async fn add_reader(&self, tx: &mut PgConnection, user_id: Uuid, author: &RemoteAuthor) -> AppResult<()>;
+    /// `user_id` no longer reads the author of `actor_uri` (`None`: anyone).
+    async fn remove_reader(&self, tx: &mut PgConnection, user_id: Uuid, actor_uri: Option<&str>) -> AppResult<()>;
+    /// A new post (`edit` false) or a new version of one (`edit` true).
+    /// Whether it was taken.
+    async fn store(&self, tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppResult<bool>;
+    /// The author deleted the post.
+    async fn delete(&self, tx: &mut PgConnection, actor_uri: &str, uri: &str) -> AppResult<()>;
+    /// The author is gone, with its posts.
+    async fn forget_author(&self, tx: &mut PgConnection, actor_uri: &str) -> AppResult<()>;
+}
+
+/// Until the server connects the notes domain: posts go nowhere.
+pub(crate) struct NoTimeline;
+
+#[async_trait]
+impl RemoteTimeline for NoTimeline {
+    async fn add_reader(&self, _: &mut PgConnection, _: Uuid, _: &RemoteAuthor) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn remove_reader(&self, _: &mut PgConnection, _: Uuid, _: Option<&str>) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn store(&self, _: &mut PgConnection, _: &RemotePost, _: bool) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn delete(&self, _: &mut PgConnection, _: &str, _: &str) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn forget_author(&self, _: &mut PgConnection, _: &str) -> AppResult<()> {
+        Ok(())
     }
 }

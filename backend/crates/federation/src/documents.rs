@@ -2,8 +2,9 @@
 //! live ([`Urls`]) and what they say. Pure functions, no I/O.
 //!
 //! Everything lives under `<public url>/ap/`, next to WebFinger at
-//! `<public url>/.well-known/webfinger`; actors are named by account ID, so
-//! a new handle keeps the followers. What an actor shows is the account's
+//! `<public url>/.well-known/webfinger`; actors are named by the account's
+//! actor ID — never its account ID, which no other server learns — so a new
+//! handle keeps the followers. Functions that take an `actor` take that ID. What an actor shows is the account's
 //! public face (handle, name, avatar); notes carry their text, content
 //! warning, language and the note they answer, nothing else.
 use serde_json::{Value, json};
@@ -59,28 +60,28 @@ impl Urls {
             || host.strip_suffix(default_port).is_some_and(|name| name.eq_ignore_ascii_case(&self.host))
     }
 
-    pub fn actor(&self, user_id: Uuid) -> String {
-        format!("{}/ap/users/{user_id}", self.base)
+    pub fn actor(&self, actor: Uuid) -> String {
+        format!("{}/ap/users/{actor}", self.base)
     }
 
-    pub fn key_id(&self, user_id: Uuid) -> String {
-        format!("{}#main-key", self.actor(user_id))
+    pub fn key_id(&self, actor: Uuid) -> String {
+        format!("{}#main-key", self.actor(actor))
     }
 
-    pub fn inbox(&self, user_id: Uuid) -> String {
-        format!("{}/inbox", self.actor(user_id))
+    pub fn inbox(&self, actor: Uuid) -> String {
+        format!("{}/inbox", self.actor(actor))
     }
 
-    pub fn outbox(&self, user_id: Uuid) -> String {
-        format!("{}/outbox", self.actor(user_id))
+    pub fn outbox(&self, actor: Uuid) -> String {
+        format!("{}/outbox", self.actor(actor))
     }
 
-    pub fn followers(&self, user_id: Uuid) -> String {
-        format!("{}/followers", self.actor(user_id))
+    pub fn followers(&self, actor: Uuid) -> String {
+        format!("{}/followers", self.actor(actor))
     }
 
-    pub fn following(&self, user_id: Uuid) -> String {
-        format!("{}/following", self.actor(user_id))
+    pub fn following(&self, actor: Uuid) -> String {
+        format!("{}/following", self.actor(actor))
     }
 
     pub fn shared_inbox(&self) -> String {
@@ -101,8 +102,8 @@ impl Urls {
     }
 
     /// An activity of the account's (`kind-<suffix>`), e.g. a Create.
-    pub fn activity(&self, user_id: Uuid, kind: &str, suffix: impl std::fmt::Display) -> String {
-        format!("{}/activities/{kind}-{suffix}", self.actor(user_id))
+    pub fn activity(&self, actor: Uuid, kind: &str, suffix: impl std::fmt::Display) -> String {
+        format!("{}/activities/{kind}-{suffix}", self.actor(actor))
     }
 
     /// The web pages people open.
@@ -119,7 +120,7 @@ impl Urls {
         format!("@{handle}@{}", self.host)
     }
 
-    /// The account an actor URL of this server names.
+    /// The actor ID an actor URL of this server names.
     pub fn actor_id(&self, url: &str) -> Option<Uuid> {
         url.strip_prefix(&format!("{}/ap/users/", self.base))?.parse().ok()
     }
@@ -128,7 +129,10 @@ impl Urls {
 /// An account here, as its actor shows it.
 #[derive(Debug, Clone)]
 pub struct LocalActor {
+    /// The account.
     pub id: Uuid,
+    /// What other servers know it by.
+    pub actor_id: Uuid,
     pub handle: String,
     pub display_name: String,
     pub bot: bool,
@@ -137,7 +141,8 @@ pub struct LocalActor {
 }
 
 pub fn actor(urls: &Urls, account: &LocalActor) -> Value {
-    let id = urls.actor(account.id);
+    let actor = account.actor_id;
+    let id = urls.actor(actor);
     let mut actor = json!({
         "@context": [ACTIVITY_STREAMS, SECURITY],
         "id": id,
@@ -146,16 +151,16 @@ pub fn actor(urls: &Urls, account: &LocalActor) -> Value {
         "name": account.display_name,
         "summary": "",
         "url": urls.profile_page(&account.handle),
-        "inbox": urls.inbox(account.id),
-        "outbox": urls.outbox(account.id),
-        "followers": urls.followers(account.id),
-        "following": urls.following(account.id),
+        "inbox": urls.inbox(actor),
+        "outbox": urls.outbox(actor),
+        "followers": urls.followers(actor),
+        "following": urls.following(actor),
         "endpoints": { "sharedInbox": urls.shared_inbox() },
         "manuallyApprovesFollowers": false,
         // Not in other servers' directories and searches: following is by address.
         "discoverable": false,
         "indexable": false,
-        "publicKey": { "id": urls.key_id(account.id), "owner": id, "publicKeyPem": account.public_key_pem },
+        "publicKey": { "id": urls.key_id(actor), "owner": id, "publicKeyPem": account.public_key_pem },
     });
     if let Some(url) = &account.avatar_url {
         actor["icon"] = json!({ "type": "Image", "url": url });
@@ -177,8 +182,8 @@ pub fn instance_actor(urls: &Urls, public_key_pem: &str) -> Value {
     })
 }
 
-pub fn webfinger(urls: &Urls, handle: &str, user_id: Uuid) -> Value {
-    let actor = urls.actor(user_id);
+pub fn webfinger(urls: &Urls, handle: &str, actor: Uuid) -> Value {
+    let actor = urls.actor(actor);
     json!({
         "subject": format!("acct:{handle}@{}", urls.host()),
         "aliases": [actor, urls.profile_page(handle)],
@@ -193,18 +198,18 @@ fn rfc3339(time: Time) -> String {
     time.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
-/// A note as other servers store it. Always public, cc the followers.
-pub fn note(urls: &Urls, note: &PublicNote) -> Value {
+/// A note of `actor`'s as other servers store it. Always public, cc the followers.
+pub fn note(urls: &Urls, actor: Uuid, note: &PublicNote) -> Value {
     let html = content_html(&note.text);
     let mut object = json!({
         "id": urls.note(note.id),
         "type": "Note",
-        "attributedTo": urls.actor(note.author_id),
+        "attributedTo": urls.actor(actor),
         "content": html,
         "published": rfc3339(note.created_at),
         "url": urls.note_page(note.id),
         "to": [PUBLIC],
-        "cc": [urls.followers(note.author_id)],
+        "cc": [urls.followers(actor)],
         "sensitive": note.content_warning.is_some(),
         "summary": note.content_warning.as_deref().filter(|line| !line.is_empty()),
         "inReplyTo": note.reply_to_id.map(|id| urls.note(id)),
@@ -231,26 +236,26 @@ fn activity(urls: &Urls, id: String, kind: &str, actor: Uuid, object: Value) -> 
 }
 
 /// `Create(Note)`, the `generation`-th publication of the note.
-pub fn create(urls: &Urls, public: &PublicNote, generation: i32) -> Value {
+pub fn create(urls: &Urls, actor: Uuid, public: &PublicNote, generation: i32) -> Value {
     let mut create = activity(
         urls,
-        urls.activity(public.author_id, &format!("create-{}", public.id), generation),
+        urls.activity(actor, &format!("create-{}", public.id), generation),
         "Create",
-        public.author_id,
-        note(urls, public),
+        actor,
+        note(urls, actor, public),
     );
     create["published"] = json!(rfc3339(public.created_at));
     create
 }
 
 /// `Update(Note)` after an edit (`stamp` tells edits apart).
-pub fn update(urls: &Urls, public: &PublicNote, stamp: impl std::fmt::Display) -> Value {
+pub fn update(urls: &Urls, actor: Uuid, public: &PublicNote, stamp: impl std::fmt::Display) -> Value {
     activity(
         urls,
-        urls.activity(public.author_id, &format!("update-{}", public.id), stamp),
+        urls.activity(actor, &format!("update-{}", public.id), stamp),
         "Update",
-        public.author_id,
-        note(urls, public),
+        actor,
+        note(urls, actor, public),
     )
 }
 
@@ -259,48 +264,76 @@ pub fn tombstone(urls: &Urls, note_id: Uuid) -> Value {
 }
 
 /// `Delete(Tombstone)`, withdrawing the `generation`-th publication.
-pub fn delete(urls: &Urls, author_id: Uuid, note_id: Uuid, generation: i32) -> Value {
+pub fn delete(urls: &Urls, actor: Uuid, note_id: Uuid, generation: i32) -> Value {
     activity(
         urls,
-        urls.activity(author_id, &format!("delete-{note_id}"), generation),
+        urls.activity(actor, &format!("delete-{note_id}"), generation),
         "Delete",
-        author_id,
+        actor,
         json!({ "id": urls.note(note_id), "type": "Tombstone" }),
     )
 }
 
 /// The `Follow` someone on another server sent, as Accept and Reject quote it.
-pub fn follow(urls: &Urls, follow_id: &str, follower: &str, user_id: Uuid) -> Value {
-    json!({ "id": follow_id, "type": "Follow", "actor": follower, "object": urls.actor(user_id) })
+pub fn follow(urls: &Urls, follow_id: &str, follower: &str, actor: Uuid) -> Value {
+    json!({ "id": follow_id, "type": "Follow", "actor": follower, "object": urls.actor(actor) })
 }
 
 /// `Accept(Follow)` or `Reject(Follow)` (`kind`), addressed to the follower only.
-pub fn answer(urls: &Urls, kind: &str, user_id: Uuid, follow_id: &str, follower: &str, suffix: Uuid) -> Value {
+pub fn answer(urls: &Urls, kind: &str, actor: Uuid, follow_id: &str, follower: &str, suffix: Uuid) -> Value {
     json!({
         "@context": ACTIVITY_STREAMS,
-        "id": urls.activity(user_id, &kind.to_ascii_lowercase(), suffix),
+        "id": urls.activity(actor, &kind.to_ascii_lowercase(), suffix),
         "type": kind,
-        "actor": urls.actor(user_id),
+        "actor": urls.actor(actor),
         "to": [follower],
-        "object": follow(urls, follow_id, follower, user_id),
+        "object": follow(urls, follow_id, follower, actor),
+    })
+}
+
+/// The `Follow` of an account elsewhere (`target`) that `actor` sends.
+pub fn follow_out(urls: &Urls, actor: Uuid, follow_id: &str, target: &str) -> Value {
+    json!({
+        "@context": ACTIVITY_STREAMS,
+        "id": follow_id,
+        "type": "Follow",
+        "actor": urls.actor(actor),
+        "object": target,
+    })
+}
+
+/// The ID of a new `Follow` of `actor`'s.
+pub fn new_follow_id(urls: &Urls, actor: Uuid) -> String {
+    urls.activity(actor, "follow", new_id())
+}
+
+/// `Undo(Follow)`: `actor` stops following `target`.
+pub fn undo_follow(urls: &Urls, actor: Uuid, follow_id: &str, target: &str, suffix: Uuid) -> Value {
+    json!({
+        "@context": ACTIVITY_STREAMS,
+        "id": urls.activity(actor, "undo-follow", suffix),
+        "type": "Undo",
+        "actor": urls.actor(actor),
+        "to": [target],
+        "object": { "id": follow_id, "type": "Follow", "actor": urls.actor(actor), "object": target },
     })
 }
 
 /// `Update(Person)`: the actor changed (a new key).
 pub fn update_actor(urls: &Urls, account: &LocalActor, suffix: Uuid) -> Value {
-    let mut update =
-        activity(urls, urls.activity(account.id, "update-actor", suffix), "Update", account.id, actor(urls, account));
+    let id = account.actor_id;
+    let mut update = activity(urls, urls.activity(id, "update-actor", suffix), "Update", id, actor(urls, account));
     update["@context"] = json!([ACTIVITY_STREAMS, SECURITY]);
     update
 }
 
 /// `Delete(Person)`: the account left the fediverse, with its notes.
-pub fn delete_actor(urls: &Urls, user_id: Uuid, suffix: Uuid) -> Value {
-    activity(urls, urls.activity(user_id, "delete-actor", suffix), "Delete", user_id, json!(urls.actor(user_id)))
+pub fn delete_actor(urls: &Urls, actor: Uuid, suffix: Uuid) -> Value {
+    activity(urls, urls.activity(actor, "delete-actor", suffix), "Delete", actor, json!(urls.actor(actor)))
 }
 
-pub fn outbox(urls: &Urls, user_id: Uuid, total: i64) -> Value {
-    let id = urls.outbox(user_id);
+pub fn outbox(urls: &Urls, actor: Uuid, total: i64) -> Value {
+    let id = urls.outbox(actor);
     json!({
         "@context": ACTIVITY_STREAMS,
         "id": id,
@@ -311,20 +344,14 @@ pub fn outbox(urls: &Urls, user_id: Uuid, total: i64) -> Value {
 }
 
 /// A page of the outbox: `Create(Note)` for each note, newest first.
-pub fn outbox_page(
-    urls: &Urls,
-    user_id: Uuid,
-    page_id: &str,
-    notes: &[(PublicNote, i32)],
-    next: Option<Uuid>,
-) -> Value {
-    let outbox = urls.outbox(user_id);
+pub fn outbox_page(urls: &Urls, actor: Uuid, page_id: &str, notes: &[(PublicNote, i32)], next: Option<Uuid>) -> Value {
+    let outbox = urls.outbox(actor);
     let mut page = json!({
         "@context": ACTIVITY_STREAMS,
         "id": page_id,
         "type": "OrderedCollectionPage",
         "partOf": outbox,
-        "orderedItems": notes.iter().map(|(note, generation)| create(urls, note, *generation)).collect::<Vec<_>>(),
+        "orderedItems": notes.iter().map(|(note, generation)| create(urls, actor, note, *generation)).collect::<Vec<_>>(),
     });
     if let Some(before) = next {
         page["next"] = json!(format!("{outbox}?page=true&before={before}"));
@@ -434,7 +461,7 @@ mod tests {
             created_at: chrono::Utc::now(),
             edited_at: None,
         };
-        let create = create(&urls, &public, 1);
+        let create = create(&urls, Uuid::nil(), &public, 1);
         assert_eq!(create["type"], "Create");
         assert_eq!(create["to"][0], PUBLIC);
         assert_eq!(create["object"]["id"], urls.note(note_id));
@@ -443,6 +470,6 @@ mod tests {
         assert_eq!(create["object"]["sensitive"], true);
         assert_eq!(create["object"]["contentMap"]["ja"], "<p>こんにちは</p>");
         // Every publication has an ID of its own.
-        assert_ne!(create["id"], super::create(&urls, &public, 2)["id"]);
+        assert_ne!(create["id"], super::create(&urls, Uuid::nil(), &public, 2)["id"]);
     }
 }

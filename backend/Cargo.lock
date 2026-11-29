@@ -6221,6 +6221,7 @@ dependencies = [
  "connectrpc",
  "futures",
  "http-body-util",
+ "opentelemetry",
  "parking_lot 0.13.0",
  "reqwest 0.13.5",
  "serde",
@@ -6236,6 +6237,7 @@ dependencies = [
  "tokuly-testkit",
  "tower",
  "tracing",
+ "unicode-segmentation",
  "url",
  "uuid",
 ]

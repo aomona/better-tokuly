@@ -16,6 +16,7 @@ use tokuly_proto::{common::SubjectType, identity::Profile};
 use crate::{
     Notes,
     model::{NOTE_COLUMNS, NoteRow, STORY_COLUMNS, StoryRow, note_path, story_path},
+    remote::RemoteRow,
     visibility::{Viewer, sees_note},
 };
 
@@ -38,9 +39,11 @@ impl SubjectResolver for NoteSubjects {
     async fn resolve(&self, id: &str, viewer: Option<Uuid>) -> AppResult<Option<SubjectInfo>> {
         // A malformed ID names no note; that is "not found", not a client error.
         let Ok(note_id) = Uuid::parse_str(id) else { return Ok(None) };
-        let viewer = Viewer::load(&self.0.core, viewer).await?;
-        let Some(note) = self.0.find_note(&viewer, note_id).await? else { return Ok(None) };
-        Ok(Some(note_info(&note)))
+        let loaded = Viewer::load(&self.0.core, viewer).await?;
+        match self.0.find_note(&loaded, note_id).await? {
+            Some(note) => Ok(Some(note_info(&note))),
+            None => Ok(self.0.find_remote(viewer, note_id, false).await?.as_ref().map(remote_info)),
+        }
     }
 
     /// A note stays reportable by someone it reached after it was hidden
@@ -55,6 +58,10 @@ impl SubjectResolver for NoteSubjects {
             return Ok(Some(info));
         }
         let (Ok(note_id), Some(viewer)) = (Uuid::parse_str(id), viewer) else { return Ok(None) };
+        // A post from another server is public there: anyone signed in may report it.
+        if let Some(post) = self.0.find_remote(Some(viewer), note_id, true).await? {
+            return Ok(Some(remote_info(&post)));
+        }
         let sql = format!(
             "SELECT {NOTE_COLUMNS} FROM notes n WHERE n.id = $1 AND n.author_id <> $2 AND (
                  (n.listed
@@ -69,6 +76,18 @@ impl SubjectResolver for NoteSubjects {
     }
     // No `counter_changed`: a note's own counters (replies, likes, renotes,
     // quotes, views) are all kept by this domain.
+}
+
+/// A post from another server has no owner here, and takes no comments or reactions.
+fn remote_info(post: &RemoteRow) -> SubjectInfo {
+    SubjectInfo {
+        id: post.id,
+        owner_id: Uuid::nil(),
+        title: post.title(),
+        path: post.url.clone(),
+        image_url: None,
+        interactions_enabled: false,
+    }
 }
 
 fn note_info(note: &NoteRow) -> SubjectInfo {

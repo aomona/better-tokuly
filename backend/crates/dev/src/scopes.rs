@@ -276,12 +276,12 @@ const DOMAINS: &[Domain] = &[
         name: "federation",
         sensitive: false,
         read: (
-            "他のサーバー（Misskey・Mastodonなど）との連合の設定と、他のサーバーのフォロワーを見る",
-            "See your federation settings (Misskey, Mastodon and other servers) and your followers there",
+            "他のサーバー（Misskey・Mastodonなど）との連合の設定、他のサーバーのフォロワーとフォロー中のアカウントを見る・探す",
+            "See your federation settings (Misskey, Mastodon and other servers), your followers and the accounts you follow there, and look accounts up",
         ),
         write: Some((
-            "他のサーバーのフォロワーを外す・ブロックする（連合のオン・オフと鍵の更新はできません）",
-            "Remove or block your followers on other servers (never turns federation on or off, never renews its key)",
+            "他のサーバーのアカウントをフォロー・フォロー解除・ブロックする、フォロワーを外す（連合のオン・オフと鍵の更新はできません）",
+            "Follow, unfollow and block accounts on other servers, remove followers (never turns federation on or off, never renews its key)",
         )),
     },
     Domain {

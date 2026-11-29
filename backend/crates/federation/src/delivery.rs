@@ -9,9 +9,9 @@
 //! and 429) fails it for good, as does running out of attempts.
 //!
 //! Every attempt asks again whether it may still go: a note's Create or
-//! Update only while that publication of the note stands, an account's
-//! activities only while it federates (its farewell only while it does
-//! not). It is signed then, with the account's key as it is then, and sent
+//! Update only while that publication of the note stands, a Follow only
+//! while that follow stands, an account's activities only while it
+//! federates (its farewell only while it does not). It is signed then, with the account's key as it is then, and sent
 //! through the egress guard like every request to another server.
 use std::time::Duration;
 
@@ -37,7 +37,8 @@ pub struct DeliverJob {
 pub(crate) struct Outgoing<'a> {
     /// Whose key signs it.
     pub user_id: Uuid,
-    /// `create`, `update`, `delete`, `accept`, `reject`, `update_actor`, `delete_actor`.
+    /// `create`, `update`, `delete`, `accept`, `reject`, `update_actor`,
+    /// `delete_actor`, `follow`, `undo_follow`.
     pub kind: &'static str,
     pub activity: &'a Value,
     /// For `create` and `update`: the note and its generation.
@@ -147,7 +148,7 @@ impl Federation {
         // was decided before is still owed to the other servers.
         match delivery.kind.as_str() {
             "delete_actor" => return Ok((enabled == Some(true)).then_some("the account federates again")),
-            "delete" => return Ok(enabled.is_none().then_some("the account is gone")),
+            "delete" | "undo_follow" => return Ok(enabled.is_none().then_some("the account is gone")),
             _ => {}
         }
         if !self.cfg.enabled {
@@ -155,6 +156,16 @@ impl Federation {
         }
         if self.federating(delivery.user_id).await?.is_none() {
             return Ok(Some("the account does not federate"));
+        }
+        if delivery.kind == "follow" {
+            let standing: bool =
+                sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM federation_following WHERE follow_id = $1)")
+                    .bind(delivery.activity["id"].as_str().unwrap_or_default())
+                    .fetch_one(&self.core.db)
+                    .await?;
+            if !standing {
+                return Ok(Some("the follow was withdrawn"));
+            }
         }
         if let (Some(note_id), Some(generation)) = (delivery.note_id, delivery.generation) {
             let standing: Option<bool> = sqlx::query_scalar(
@@ -184,7 +195,7 @@ impl Federation {
         let body = delivery.activity.to_string().into_bytes();
         let headers = signatures::sign_request(
             &key,
-            &self.urls.key_id(delivery.user_id),
+            &self.urls.key_id(account.actor_id),
             &Method::POST,
             &url,
             Some(&body),
@@ -295,10 +306,11 @@ impl Federation {
         )
         .fetch_all(&self.core.db)
         .await?;
-        // Accounts elsewhere that follow nobody here and have not been heard of for a week.
+        // Accounts elsewhere that follow nobody here, nobody here follows, and have not been heard of for a week.
         sqlx::query(
             "DELETE FROM federation_remote_actors a WHERE a.fetched_at < now() - interval '7 days'
-             AND NOT EXISTS (SELECT 1 FROM federation_followers f WHERE f.actor_uri = a.uri)",
+             AND NOT EXISTS (SELECT 1 FROM federation_followers f WHERE f.actor_uri = a.uri)
+             AND NOT EXISTS (SELECT 1 FROM federation_following f WHERE f.actor_uri = a.uri)",
         )
         .execute(&self.core.db)
         .await?;

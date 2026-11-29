@@ -29,7 +29,7 @@ async fn loopback_and_plain_http_only_in_development() {
     assert!(matches!(ctx.fed.fetch_document(&remote.actor("alice"), None).await, Err(FetchError::Refused(_))));
     let yui = ctx.federating("yui").await;
     // A follow from there: its key is never fetched, nothing is stored.
-    let follow = remote.follow("alice", &ctx.actor_url(&yui));
+    let follow = remote.follow("alice", &ctx.actor_url(&yui).await);
     let answer = ctx.send(remote.signed("alice", "/ap/inbox", &follow)).await;
     assert!(answer.status.is_client_error(), "{}", answer.status);
     assert_eq!(ctx.follower_count(&yui).await, 0);
@@ -46,7 +46,7 @@ async fn a_key_on_a_private_address_is_not_fetched() {
         "id": "http://10.1.2.3/follows/1",
         "type": "Follow",
         "actor": "http://10.1.2.3/users/x",
-        "object": ctx.actor_url(&yui),
+        "object": ctx.actor_url(&yui).await,
     });
     let mut request = remote.signed("alice", "/ap/inbox", &follow);
     let signature = request.headers()["signature"]
@@ -56,7 +56,7 @@ async fn a_key_on_a_private_address_is_not_fetched() {
     request.headers_mut().insert("signature", signature.parse().unwrap());
     assert!(ctx.send(request).await.status.is_client_error());
     // An actor here but a key on a private address: refused before any fetch.
-    let follow = remote.follow("alice", &ctx.actor_url(&yui));
+    let follow = remote.follow("alice", &ctx.actor_url(&yui).await);
     let mut request = remote.signed("alice", "/ap/inbox", &follow);
     let signature = request.headers()["signature"]
         .to_str()

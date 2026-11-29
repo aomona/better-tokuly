@@ -1,0 +1,182 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { type Api, federation } from "@tokuly/api";
+import { federationKeys, followStateText } from "@tokuly/core/federation";
+import { router } from "expo-router";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Alert, Linking, Pressable, Text, View } from "react-native";
+import { Avatar } from "#/components/avatar";
+import { Button } from "#/components/button";
+import { currentAccount, isActive } from "#/features/session/account";
+import { errorMessage } from "#/lib/errors";
+
+const service = (from: Api) => from.service(federation.FederationService);
+
+/** The profile of an account elsewhere (`/fediverse/<address>`). */
+export const openRemoteProfile = (address: string) =>
+  router.push(`/fediverse/${encodeURIComponent(address)}`);
+
+/** What an account elsewhere looks like next to ours: a letter, no picture is fetched. */
+const asUser = (account: federation.RemoteAccount) => ({
+  id: account.actorUrl,
+  handle: account.address.replace(/^@/, ""),
+  displayName: account.displayName || account.address,
+  deleted: false,
+});
+
+/**
+ * An account on another server: its name, address and profile text, the
+ * caller's follow and block. `compact`: a row of a list that opens the
+ * profile. Every change is sent as the account that pressed.
+ */
+export function RemoteAccountView({
+  account,
+  compact,
+}: {
+  account: federation.RemoteAccount;
+  compact?: boolean;
+}) {
+  const { t } = useTranslation("federation");
+  const query = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const following = account.followState !== federation.RemoteFollowState.UNSPECIFIED;
+
+  /** Sends one change as the account that pressed; `send` says what changed. */
+  const act = async (
+    send: (client: ReturnType<typeof service>) => Promise<Partial<federation.RemoteAccount>>,
+    done: string,
+  ) => {
+    const signedIn = currentAccount();
+    if (!signedIn) return;
+    setBusy(true);
+    try {
+      const next = await send(service(signedIn.api));
+      if (!isActive(signedIn)) return;
+      for (const key of [
+        federationKeys.account(account.address),
+        federationKeys.account(account.actorUrl),
+      ])
+        query.setQueryData(key, (old: federation.LookUpRemoteAccountResponse | undefined) =>
+          old?.account ? { ...old, account: { ...old.account, ...next } } : old,
+        );
+      void query.invalidateQueries({ queryKey: federationKeys.following });
+      void query.invalidateQueries({ queryKey: federationKeys.settings });
+      Alert.alert(done);
+    } catch (error) {
+      if (isActive(signedIn)) Alert.alert(errorMessage(error, { namespace: "federation" }));
+    } finally {
+      if (isActive(signedIn)) setBusy(false);
+    }
+  };
+  const actorUrl = account.actorUrl;
+  const none = federation.RemoteFollowState.UNSPECIFIED;
+  const follow = () =>
+    act(async (client) => {
+      const answer = await client.followRemoteAccount({ actorUrl });
+      return { followState: answer.account?.followState };
+    }, t("account.followed"));
+  const unfollow = () =>
+    act(async (client) => {
+      await client.unfollowRemoteAccount({ actorUrl });
+      return { followState: none };
+    }, t("account.unfollowed"));
+  const unblock = () =>
+    act(async (client) => {
+      await client.unblockRemoteAccount({ actorUrl });
+      return { blocked: false };
+    }, t("account.unblockedToast"));
+  const block = () =>
+    Alert.alert(t("account.blockTitle", { address: account.address }), t("account.blockBody"), [
+      { text: t("common:actions.cancel"), style: "cancel" },
+      {
+        text: t("account.block"),
+        style: "destructive",
+        onPress: () =>
+          void act(async (client) => {
+            await client.blockRemoteAccount({ actorUrl });
+            return { blocked: true, followState: none };
+          }, t("account.blockedToast")),
+      },
+    ]);
+
+  const followButton = account.blocked ? (
+    <Button
+      testID="remote-unblock"
+      variant="secondary"
+      size="sm"
+      disabled={busy}
+      onPress={() => void unblock()}
+    >
+      {t("account.unblock")}
+    </Button>
+  ) : following ? (
+    <Button
+      testID="remote-unfollow"
+      variant="secondary"
+      size="sm"
+      disabled={busy}
+      onPress={() => void unfollow()}
+      accessibilityLabel={t("account.unfollow")}
+    >
+      {t(followStateText(account.followState))}
+    </Button>
+  ) : (
+    <Button testID="remote-follow" size="sm" disabled={busy} onPress={() => void follow()}>
+      {t("account.follow")}
+    </Button>
+  );
+  const names = (
+    <View className="min-w-0 flex-1">
+      <Text className="font-black text-ink" numberOfLines={1}>
+        {account.displayName || account.address}
+        {account.bot ? `  🤖 ${t("account.bot")}` : ""}
+      </Text>
+      <Text className="text-sm text-ink-soft" numberOfLines={1}>
+        🌐 {account.address}
+      </Text>
+    </View>
+  );
+
+  if (compact)
+    return (
+      <Pressable
+        testID="remote-account"
+        accessibilityRole="link"
+        onPress={() => openRemoteProfile(account.address)}
+        className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-2"
+      >
+        <Avatar user={asUser(account)} size="md" />
+        {names}
+        {followButton}
+      </Pressable>
+    );
+
+  return (
+    <View testID="remote-account" className="gap-3 p-4">
+      <View className="flex-row items-center gap-3">
+        <Avatar user={asUser(account)} size="lg" />
+        {names}
+      </View>
+      {account.summary ? <Text className="text-sm text-ink">{account.summary}</Text> : null}
+      <View className="flex-row flex-wrap items-center gap-2">
+        {followButton}
+        {account.blocked ? (
+          <Text className="text-sm font-bold text-danger">{t("account.blocked")}</Text>
+        ) : (
+          <Button testID="remote-block" variant="ghost" size="sm" disabled={busy} onPress={block}>
+            {t("account.block")}
+          </Button>
+        )}
+      </View>
+      {account.profileUrl ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(account.profileUrl)}
+        >
+          <Text className="text-sm font-bold text-brand">{t("account.openOnServer")} ↗</Text>
+        </Pressable>
+      ) : null}
+      {!account.blocked && <Text className="text-xs text-ink-soft">{t("account.postsHint")}</Text>}
+    </View>
+  );
+}

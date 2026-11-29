@@ -121,10 +121,15 @@ impl TimelineFilter {
 
     /// Whether the note's words contain a muted word.
     pub fn mutes_words_of(&self, note: &NoteRow) -> bool {
-        if self.words.is_empty() || Some(note.author_id) == self.viewer {
+        Some(note.author_id) != self.viewer && self.mutes_text(&note.content_warning_text, &note.text)
+    }
+
+    /// Whether a text (with its content warning's line) contains a muted word.
+    pub fn mutes_text(&self, content_warning: &str, text: &str) -> bool {
+        if self.words.is_empty() {
             return false;
         }
-        let haystack = fold(&format!("{}\n{}", note.content_warning_text, note.text));
+        let haystack = fold(&format!("{content_warning}\n{text}"));
         self.words.iter().any(|word| match word {
             Matcher::Plain(plain) => haystack.contains(plain.as_str()),
             Matcher::Pattern(pattern) => pattern.is_match(&haystack),

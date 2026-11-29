@@ -17,7 +17,7 @@ impl Federation {
     /// the fediverse like one turned off (its followers' servers are told,
     /// and drop its notes). A suspended account stays off when the
     /// suspension is lifted, until its owner turns it on again. Of an erased
-    /// account, what this domain keeps goes: its blocks now, its key,
+    /// account, what this domain keeps goes: its blocks (both ways) now, its key,
     /// publications and deliveries once the farewell is out
     /// (`delivery::purge`). Idempotent.
     pub async fn on_account_event(&self, event: &Event) -> AppResult<()> {
@@ -26,10 +26,12 @@ impl Federation {
         if event.topic != "identity.user.deleted" {
             return Ok(());
         }
-        sqlx::query("DELETE FROM federation_blocked_actors WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&self.core.db)
-            .await?;
+        for sql in [
+            "DELETE FROM federation_blocked_actors WHERE user_id = $1",
+            "DELETE FROM federation_blocked_by WHERE user_id = $1",
+        ] {
+            sqlx::query(sql).bind(user_id).execute(&self.core.db).await?;
+        }
         Ok(())
     }
 }
@@ -55,6 +57,10 @@ impl DataExporter for FederationExporter {
                 "SELECT jsonb_build_object('enabled', enabled, 'public_key_pem', public_key_pem, 'key_created_at', key_created_at,
                         'created_at', created_at, 'disabled_at', disabled_at)
                  FROM federation_accounts WHERE user_id = $1"
+            ).await?,
+            "remote_following": section(
+                "SELECT jsonb_build_object('actor', actor_uri, 'state', state, 'followed_at', created_at)
+                 FROM federation_following WHERE user_id = $1 ORDER BY created_at"
             ).await?,
             "remote_followers": section(
                 "SELECT jsonb_build_object('actor', actor_uri, 'followed_at', created_at)

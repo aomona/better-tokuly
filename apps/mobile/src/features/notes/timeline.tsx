@@ -12,6 +12,7 @@ import { errorMessage } from "#/lib/errors";
 import { freshPage, useDeletedNotes, useTimeline } from "./data";
 import { onTimelineHint } from "./live";
 import { NoteCard } from "./note-card";
+import { RemoteNoteCard } from "./remote-note-card";
 import { shouldScrollToNewOwnEntry } from "./timeline-scroll";
 import { reportViewed, VIEWABILITY } from "./views";
 
@@ -210,6 +211,8 @@ export function Timeline({ source, empty, header, testID }: TimelineProps) {
         renderItem={({ item }) =>
           item.kind === "pinned" ? (
             <NoteCard note={item.note} pinned />
+          ) : item.entry.note.remote ? (
+            <RemoteNoteCard note={item.entry.note} />
           ) : (
             <NoteCard note={item.entry.note} renote={item.entry.renote} />
           )

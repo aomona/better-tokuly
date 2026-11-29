@@ -19,9 +19,11 @@ use axum::{
 };
 use http_body_util::BodyExt as _;
 use serde_json::{Value, json};
+use sqlx::PgConnection;
 use tokuly_core::prelude::*;
 use tokuly_federation::{
-    Federation, FederationConfig, PublicNote, PublicNotes,
+    Federation, FederationConfig, PublicNote, PublicNotes, RemoteAuthor, RemotePost, RemoteTimeline,
+    html::Inline,
     keys::SigningKey,
     signatures::{self, SignedRequest},
 };
@@ -65,10 +67,75 @@ impl PublicNotes for NotesBridge {
     }
 }
 
+/// The other bridge the server gives this domain: posts from other servers.
+struct TimelineBridge;
+
+fn author(author: &RemoteAuthor) -> tokuly_notes::remote::RemoteAuthor {
+    tokuly_notes::remote::RemoteAuthor {
+        actor_uri: author.actor_uri.clone(),
+        address: author.address.clone(),
+        display_name: author.display_name.clone(),
+        profile_url: author.profile_url.clone(),
+    }
+}
+
+fn remote_post(post: &RemotePost) -> tokuly_notes::remote::RemotePost {
+    use tokuly_notes::remote::RemoteInline;
+    tokuly_notes::remote::RemotePost {
+        author: author(&post.author),
+        uri: post.uri.clone(),
+        url: post.url.clone(),
+        paragraphs: post
+            .paragraphs
+            .iter()
+            .map(|paragraph| {
+                paragraph
+                    .iter()
+                    .map(|piece| match piece {
+                        Inline::Text(text) => RemoteInline::Text(text.clone()),
+                        Inline::Link { url, label } => RemoteInline::Link { url: url.clone(), label: label.clone() },
+                    })
+                    .collect()
+            })
+            .collect(),
+        text: post.text.clone(),
+        content_warning: post.content_warning.clone(),
+        language: post.language.clone(),
+        has_media: post.has_media,
+        published_at: post.published_at,
+        edited_at: post.edited_at,
+    }
+}
+
+#[async_trait]
+impl RemoteTimeline for TimelineBridge {
+    async fn add_reader(&self, tx: &mut PgConnection, user_id: Uuid, remote: &RemoteAuthor) -> AppResult<()> {
+        tokuly_notes::remote::add_reader(tx, user_id, &author(remote)).await
+    }
+
+    async fn remove_reader(&self, tx: &mut PgConnection, user_id: Uuid, actor_uri: Option<&str>) -> AppResult<()> {
+        tokuly_notes::remote::remove_reader(tx, user_id, actor_uri).await
+    }
+
+    async fn store(&self, tx: &mut PgConnection, remote: &RemotePost, edit: bool) -> AppResult<bool> {
+        tokuly_notes::remote::store(tx, &remote_post(remote), edit).await
+    }
+
+    async fn delete(&self, tx: &mut PgConnection, actor_uri: &str, uri: &str) -> AppResult<()> {
+        tokuly_notes::remote::delete(tx, actor_uri, uri).await.map(|_| ())
+    }
+
+    async fn forget_author(&self, tx: &mut PgConnection, actor_uri: &str) -> AppResult<()> {
+        tokuly_notes::remote::forget_author(tx, actor_uri).await
+    }
+}
+
 pub struct Ctx {
     pub app: TestApp,
     pub fed: Federation,
     pub routes: Router,
+    /// Whose following timeline `timeline_len` counts.
+    reader: Mutex<Option<TestUser>>,
 }
 
 /// Federation on, loopback allowed (the fake server lives there).
@@ -87,6 +154,7 @@ pub async fn start_with(cfg: FederationConfig) -> Ctx {
         let notes = Notes::new(core.clone(), identity.clone(), NotesConfig::default()).expect("notes");
         let fed = Federation::new(core.clone(), identity.clone(), cfg).expect("federation");
         fed.set_public_notes(Arc::new(NotesBridge(notes.clone())));
+        fed.set_remote_timeline(Arc::new(TimelineBridge));
         let router = fed.register(notes.register(social.register(identity.register(router))));
         domain = Some(fed);
         router
@@ -94,7 +162,7 @@ pub async fn start_with(cfg: FederationConfig) -> Ctx {
     .await;
     let fed = domain.expect("register ran");
     let routes = fed.http_routes();
-    Ctx { app, fed, routes }
+    Ctx { app, fed, routes, reader: Mutex::default() }
 }
 
 /// An HTTP answer of the federation endpoints.
@@ -150,8 +218,21 @@ impl Ctx {
         Answer { status, headers, body: serde_json::from_slice(&bytes).unwrap_or(Value::Null) }
     }
 
-    pub fn actor_url(&self, user: &TestUser) -> String {
-        format!("{HERE}/ap/users/{}", user.id)
+    /// What other servers know the account by (it federates or did).
+    pub async fn actor_id(&self, user: &TestUser) -> Uuid {
+        sqlx::query_scalar("SELECT actor_id FROM federation_accounts WHERE user_id = $1")
+            .bind(user.id)
+            .fetch_one(&self.app.core.db)
+            .await
+            .unwrap()
+    }
+
+    pub async fn actor_path(&self, user: &TestUser) -> String {
+        format!("/ap/users/{}", self.actor_id(user).await)
+    }
+
+    pub async fn actor_url(&self, user: &TestUser) -> String {
+        format!("{HERE}{}", self.actor_path(user).await)
     }
 
     /// The deliveries of `user` not settled yet, oldest first: (id, kind, inbox).
@@ -173,6 +254,34 @@ impl Ctx {
             kinds.push(kind);
         }
         kinds
+    }
+
+    /// The notes of `user`'s following timeline, newest first.
+    pub async fn timeline(&self, user: &TestUser) -> Vec<Value> {
+        let page = self.notes("GetFollowingTimeline", user, json!({})).await;
+        page["entries"].as_array().cloned().unwrap_or_default().into_iter().map(|entry| entry["note"].clone()).collect()
+    }
+
+    /// Makes `timeline_len` count `user`'s following timeline.
+    pub fn set_reader(&self, user: &TestUser) {
+        *self.reader.lock().unwrap() = Some(user.clone());
+    }
+
+    /// How many notes the reader's following timeline holds (first 100).
+    pub async fn timeline_len(&self) -> usize {
+        let reader = self.reader.lock().unwrap().clone().expect("set_reader first");
+        let page = self.notes("GetFollowingTimeline", &reader, json!({ "page": { "limit": 100 } })).await;
+        page["entries"].as_array().map_or(0, Vec::len)
+    }
+
+    /// `user` follows `name` of `remote`, and its server accepts.
+    pub async fn follow_accepted(&self, user: &TestUser, remote: &Remote, name: &str) {
+        let account =
+            self.rpc("FollowRemoteAccount", Some(user), json!({ "actorUrl": remote.actor(name) })).await.unwrap();
+        assert_eq!(account["account"]["followState"], "REMOTE_FOLLOW_STATE_PENDING");
+        self.deliver_all(user).await;
+        let follow = remote.last_of("Follow");
+        assert_eq!(self.send(remote.signed(name, "/ap/inbox", &remote.accept(name, &follow))).await.status, 202);
     }
 
     pub async fn follower_count(&self, user: &TestUser) -> i64 {
@@ -234,6 +343,7 @@ impl Remote {
         });
         let router = Router::new()
             .route("/users/{name}", get(remote_actor))
+            .route("/.well-known/webfinger", get(remote_webfinger))
             .route("/users/{name}/inbox", post(remote_inbox))
             .route("/inbox", post(remote_inbox_shared))
             .with_state(state.clone());
@@ -312,6 +422,47 @@ impl Remote {
         request.body(Body::from(body)).unwrap()
     }
 
+    /// The last activity of that type the server received.
+    pub fn last_of(&self, kind: &str) -> Value {
+        self.activities().into_iter().rev().find(|activity| activity["type"] == kind).expect("received")
+    }
+
+    /// `name` accepts a Follow it received.
+    pub fn accept(&self, name: &str, follow: &Value) -> Value {
+        json!({
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": format!("{}/accepts/{}", self.actor(name), Uuid::now_v7()),
+            "type": "Accept",
+            "actor": self.actor(name),
+            "object": follow,
+        })
+    }
+
+    /// A public post of `name`'s (`content` is its HTML).
+    pub fn note(&self, name: &str, content: &str) -> Value {
+        json!({
+            "id": format!("{}/statuses/{}", self.actor(name), Uuid::now_v7()),
+            "type": "Note",
+            "attributedTo": self.actor(name),
+            "content": content,
+            "published": "2026-11-28T10:00:00Z",
+            "url": format!("{}/@{name}/1", self.state.base),
+            "to": ["https://www.w3.org/ns/activitystreams#Public"],
+            "cc": [format!("{}/followers", self.actor(name))],
+        })
+    }
+
+    /// `kind` (`Create`, `Update`, `Delete`…) of `object` by `name`.
+    pub fn activity(&self, name: &str, kind: &str, object: &Value) -> Value {
+        json!({
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": format!("{}/activities/{}", self.actor(name), Uuid::now_v7()),
+            "type": kind,
+            "actor": self.actor(name),
+            "object": object,
+        })
+    }
+
     pub fn follow(&self, name: &str, target: &str) -> Value {
         json!({
             "@context": "https://www.w3.org/ns/activitystreams",
@@ -354,10 +505,40 @@ fn actor_document(remote: &Remote, name: &str, key: &SigningKey) -> impl IntoRes
             "inbox": format!("{actor}/inbox"),
             "endpoints": { "sharedInbox": format!("{}/inbox", remote.state.base) },
             "url": format!("{}/@{name}", remote.state.base),
+            "summary": "<p>Hello from <a href=\"https://example.org/\">elsewhere</a><script>alert(1)</script></p>",
             "publicKey": { "id": remote.key_id(name), "owner": actor, "publicKeyPem": key.public_key_pem().unwrap() },
         })
         .to_string(),
     )
+}
+
+#[derive(serde::Deserialize)]
+struct Finger {
+    resource: String,
+}
+
+async fn remote_webfinger(
+    State(state): State<Arc<RemoteState>>,
+    axum::extract::Query(finger): axum::extract::Query<Finger>,
+) -> impl IntoResponse {
+    let remote = Remote { state: state.clone() };
+    let host = remote.host();
+    let Some(name) = finger.resource.strip_prefix("acct:").and_then(|acct| acct.strip_suffix(&format!("@{host}")))
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if name == "nobody" {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    (
+        [("content-type", "application/jrd+json")],
+        json!({
+            "subject": finger.resource,
+            "links": [{ "rel": "self", "type": "application/activity+json", "href": remote.actor(name) }],
+        })
+        .to_string(),
+    )
+        .into_response()
 }
 
 async fn remote_inbox(

@@ -26,6 +26,7 @@ use crate::{
     hydrate::EntryRow,
     model::{NOTE_COLUMNS, NoteRow},
     mutes::TimelineFilter,
+    remote::{self, RemoteRow},
     text,
     visibility::{Viewer, listed, sees_note},
 };
@@ -68,6 +69,12 @@ pub(crate) fn with_renotes(filter: &str, renoters: &str) -> String {
          JOIN notes n ON n.id = e.note_id
          ORDER BY e.entry_id DESC LIMIT $9"
     )
+}
+
+/// A row of a timeline that merges in posts from other servers, before hydration.
+enum MergedRow {
+    Local(EntryRow),
+    Remote(RemoteRow),
 }
 
 impl Notes {
@@ -144,9 +151,79 @@ impl Notes {
         self.entries(viewer, page, sql, viewer.me_and_friends()).await
     }
 
+    /// A page of `local` rows (fetched for `page`) together with the posts
+    /// from other servers of the accounts the viewer follows there
+    /// ([`crate::remote`]): both newest first, muted words applied to both.
+    async fn with_remote(
+        &self,
+        viewer: &Viewer,
+        page: &Page,
+        local: Vec<EntryRow>,
+    ) -> AppResult<(Vec<TimelineEntry>, PageInfo)> {
+        let remote = match viewer.id {
+            Some(user_id) => self.remote_page(user_id, page.decode()?, page.fetch()).await?,
+            None => Vec::new(),
+        };
+        if remote.is_empty() {
+            return self.page_of(viewer, page, local).await;
+        }
+        // Both are newest first on time-ordered IDs: the page is the newest of the two together.
+        let mut rows: Vec<MergedRow> = Vec::with_capacity(local.len() + remote.len());
+        let (mut local, mut remote) = (local.into_iter().peekable(), remote.into_iter().peekable());
+        loop {
+            let take_local = match (local.peek(), remote.peek()) {
+                (Some(here), Some(there)) => here.entry_id > there.id,
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+                (None, None) => break,
+            };
+            rows.push(if take_local {
+                MergedRow::Local(local.next().unwrap())
+            } else {
+                MergedRow::Remote(remote.next().unwrap())
+            });
+        }
+        let info = page.finish(&mut rows, |row| match row {
+            MergedRow::Local(row) => row.entry_id,
+            MergedRow::Remote(row) => row.id,
+        });
+        let (mut local, mut remote) = (Vec::new(), Vec::new());
+        for row in rows {
+            match row {
+                MergedRow::Local(row) => local.push(row),
+                MergedRow::Remote(row) => remote.push(row),
+            }
+        }
+        viewer.drop_newly_locked(&self.core, &mut local, |row| &row.note).await?;
+        let filter = TimelineFilter::load(&self.core, viewer).await?;
+        filter.apply(&mut local);
+        let remote = remote::unmuted(&filter, remote);
+        let keys: Vec<Uuid> = local.iter().map(|row| row.entry_id).collect();
+        let local = self.hydrate_entries(viewer, local).await?;
+        // The two again in one order.
+        let mut entries = Vec::with_capacity(local.len() + remote.len());
+        let mut local = keys.into_iter().zip(local).peekable();
+        let mut remote = remote.into_iter().peekable();
+        loop {
+            let take_local = match (local.peek(), remote.peek()) {
+                (Some((key, _)), Some(there)) => *key > there.id,
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+                (None, None) => break,
+            };
+            entries.push(if take_local {
+                local.next().unwrap().1
+            } else {
+                TimelineEntry { note: remote.next().unwrap().to_note().into(), ..Default::default() }
+            });
+        }
+        Ok((entries, info))
+    }
+
     /// Notes, quotes and renotes by the viewer and the accounts they follow
     /// (leaving out those they muted), plus the replies those people wrote
-    /// to each other.
+    /// to each other, and the posts of the accounts they follow on other
+    /// servers.
     pub(crate) async fn following_timeline(
         &self,
         viewer: &Viewer,
@@ -164,7 +241,8 @@ impl Notes {
             channels::outside_unfollowed_channels("n"),
         );
         let sql = with_renotes(&filter, "= ANY($7)");
-        self.entries(viewer, page, sql, people).await
+        let local = self.fetch_entries(viewer, page, sql, people).await?;
+        self.with_remote(viewer, page, local).await
     }
 
     /// Every note that is not a reply and that everyone may see.

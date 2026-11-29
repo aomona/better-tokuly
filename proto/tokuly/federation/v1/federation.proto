@@ -12,6 +12,9 @@ syntax = "proto3";
 //   location and everything else never do (docs/federation.md).
 // - People on other servers can follow it (accepted automatically). They
 //   are listed here and can be removed or blocked.
+// - It can follow accounts on other servers, found by their address; their
+//   public posts then arrive in its following timeline (NoteService), marked as
+//   remote and read-only.
 package tokuly.federation.v1;
 
 import "google/protobuf/timestamp.proto";
@@ -39,6 +42,31 @@ service FederationService {
   // Removes one of them (their server is told). With `block`, that account
   // cannot follow again. Errors: FOLLOWER_NOT_FOUND, RATE_LIMITED.
   rpc RemoveRemoteFollower(RemoveRemoteFollowerRequest) returns (RemoveRemoteFollowerResponse);
+
+  // Finds an account on another server by its address (`@name@host`, the
+  // first `@` optional) through WebFinger, or by its actor URL, and says
+  // where the caller stands with it. The caller must federate. Errors:
+  // FEDERATION_OFF, INVALID_ADDRESS, REMOTE_ACCOUNT_NOT_FOUND (no such
+  // account, or its server gave no usable answer), RATE_LIMITED.
+  rpc LookUpRemoteAccount(LookUpRemoteAccountRequest) returns (LookUpRemoteAccountResponse);
+  // Follows an account on another server (`actor_url` of a lookup). A
+  // signed Follow goes to its server; the follow is pending until that
+  // server accepts it, and from then on the account's public posts arrive
+  // in the caller's following timeline. Following again is not an error. Errors:
+  // FEDERATION_OFF, REMOTE_ACCOUNT_NOT_FOUND, REMOTE_ACCOUNT_BLOCKED (one
+  // of the two blocked the other), FOLLOWING_LIMIT_REACHED, RATE_LIMITED.
+  rpc FollowRemoteAccount(FollowRemoteAccountRequest) returns (FollowRemoteAccountResponse);
+  // Stops following it (its server is told); its posts leave the home
+  // timeline. Not following it is not an error. Errors: RATE_LIMITED.
+  rpc UnfollowRemoteAccount(UnfollowRemoteAccountRequest) returns (UnfollowRemoteAccountResponse);
+  // The accounts on other servers the caller follows or asked to follow, newest first.
+  rpc ListRemoteFollowing(ListRemoteFollowingRequest) returns (ListRemoteFollowingResponse);
+  // Blocks an account on another server: each stops following the other
+  // (its server is told), its follows are refused and its posts no longer
+  // arrive. Errors: REMOTE_ACCOUNT_NOT_FOUND, RATE_LIMITED.
+  rpc BlockRemoteAccount(BlockRemoteAccountRequest) returns (BlockRemoteAccountResponse);
+  // Lifts the caller's block. Not blocking it is not an error. Errors: RATE_LIMITED.
+  rpc UnblockRemoteAccount(UnblockRemoteAccountRequest) returns (UnblockRemoteAccountResponse);
 }
 
 // Why the caller cannot turn federation on.
@@ -63,6 +91,8 @@ message FederationSettings {
   // When the current key was made; unset while it does not federate.
   google.protobuf.Timestamp key_created_at = 5;
   int32 remote_follower_count = 6;
+  // Accounts on other servers the caller follows (accepted or pending).
+  int32 remote_following_count = 7;
 }
 
 message GetFederationSettingsRequest {}
@@ -115,3 +145,76 @@ message RemoveRemoteFollowerRequest {
 }
 
 message RemoveRemoteFollowerResponse {}
+
+// Where the caller stands with an account on another server.
+enum RemoteFollowState {
+  // Not following it.
+  REMOTE_FOLLOW_STATE_UNSPECIFIED = 0;
+  // Asked; its server has not accepted yet.
+  REMOTE_FOLLOW_STATE_PENDING = 1;
+  REMOTE_FOLLOW_STATE_FOLLOWING = 2;
+}
+
+// An account on another server, as its server describes it. Every text
+// comes from that server and is shown as plain text; no pictures are
+// fetched from it.
+message RemoteAccount {
+  // Its ActivityPub actor: what the other RPCs take.
+  string actor_url = 1;
+  // `@name@host`.
+  string address = 2;
+  string display_name = 3;
+  // Its profile text, as plain text (markup removed), at most 500 characters.
+  string summary = 4;
+  // Its profile page on its own server, when it gave one.
+  string profile_url = 5;
+  // An automated account (`Service` or `Application`).
+  bool bot = 6;
+  RemoteFollowState follow_state = 7;
+  // The caller blocked it.
+  bool blocked = 8;
+}
+
+message LookUpRemoteAccountRequest {
+  // `@name@host`, or an actor URL.
+  string address = 1;
+}
+
+message LookUpRemoteAccountResponse {
+  RemoteAccount account = 1;
+}
+
+message FollowRemoteAccountRequest {
+  string actor_url = 1;
+}
+
+message FollowRemoteAccountResponse {
+  RemoteAccount account = 1;
+}
+
+message UnfollowRemoteAccountRequest {
+  string actor_url = 1;
+}
+
+message UnfollowRemoteAccountResponse {}
+
+message ListRemoteFollowingRequest {
+  tokuly.common.v1.PageRequest page = 1;
+}
+
+message ListRemoteFollowingResponse {
+  repeated RemoteAccount accounts = 1;
+  tokuly.common.v1.PageInfo page = 2;
+}
+
+message BlockRemoteAccountRequest {
+  string actor_url = 1;
+}
+
+message BlockRemoteAccountResponse {}
+
+message UnblockRemoteAccountRequest {
+  string actor_url = 1;
+}
+
+message UnblockRemoteAccountResponse {}

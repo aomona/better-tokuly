@@ -10,11 +10,23 @@
 //! activities a minute, counted once its signature holds. A signed request
 //! is taken once: the same key, inbox, date and body again is refused.
 //!
-//! Understood: `Follow` of an account that federates (accepted at once,
-//! unless that account blocked the follower or has as many followers as
-//! allowed: then rejected), `Undo` of such a Follow, and `Delete` of the
-//! actor itself (its follows go). Everything else is acknowledged and
-//! ignored for now.
+//! Understood:
+//!
+//! - `Follow` of an account that federates (accepted at once, unless that
+//!   account blocked the follower or has as many followers as allowed: then
+//!   rejected), and `Undo` of it;
+//! - `Accept` and `Reject` of a Follow sent from here (`following`);
+//! - `Create` and `Update` of a public post (a `Note` or a poll) by the
+//!   signer itself, taken only while someone here has an accepted follow of
+//!   it and only up to `posts_per_actor_per_minute` and `_per_day` of that
+//!   account (more are acknowledged, dropped and counted in
+//!   `tokuly.federation.posts_dropped`), and `Delete` of such a post, always
+//!   honoured;
+//! - `Block` of an account here, and its `Undo` (`following`);
+//! - `Delete` of the actor itself (its follows and posts go).
+//!
+//! Everything else — replies, boosts, likes, followers-only and direct
+//! posts — is acknowledged and ignored for now.
 use std::time::Duration;
 
 use axum::http::{HeaderMap, Method, StatusCode};
@@ -22,9 +34,10 @@ use serde_json::Value;
 use tokuly_core::prelude::*;
 
 use crate::{
-    Federation,
+    Federation, RemotePost,
     delivery::{self, Outgoing},
-    documents,
+    documents::{self, PUBLIC},
+    html,
     remote::{FetchError, RemoteActor, authority},
     signatures::SignedRequest,
 };
@@ -44,7 +57,7 @@ pub(crate) type Answer = (StatusCode, &'static str);
 
 /// An inbox request as it arrived.
 pub(crate) struct Delivered<'a> {
-    /// The account whose inbox it is; `None` for the shared inbox.
+    /// The actor ID whose inbox it is; `None` for the shared inbox.
     pub inbox_of: Option<Uuid>,
     pub method: &'a Method,
     pub path_and_query: &'a str,
@@ -58,6 +71,30 @@ pub(crate) struct Delivered<'a> {
 fn id_of(value: &Value) -> Option<&str> {
     value.as_str().or_else(|| value["id"].as_str())
 }
+
+/// The IDs an addressing field (`to`, `cc`) names.
+fn addressed(value: &Value) -> Vec<&str> {
+    match value {
+        Value::Array(items) => items.iter().filter_map(id_of).collect(),
+        other => id_of(other).into_iter().collect(),
+    }
+}
+
+/// Whether a post is addressed to everyone (to or cc the public collection).
+fn is_public(object: &Value) -> bool {
+    [&object["to"], &object["cc"]]
+        .into_iter()
+        .flat_map(addressed)
+        .any(|id| matches!(id, PUBLIC | "as:Public" | "Public"))
+}
+
+/// A time another server gave, if it is one.
+fn time_of(value: &Value) -> Option<Time> {
+    chrono::DateTime::parse_from_rfc3339(value.as_str()?).ok().map(|time| time.with_timezone(&chrono::Utc))
+}
+
+/// The longest content-warning line kept.
+const MAX_WARNING_CHARS: usize = 100;
 
 impl Federation {
     /// Handles one posted activity; the status (and a word for logs) to answer with.
@@ -157,44 +194,166 @@ impl Federation {
     }
 
     async fn act(&self, inbox_of: Option<Uuid>, signer: &RemoteActor, activity: &Value) -> AppResult<Answer> {
+        let object = &activity["object"];
         match activity["type"].as_str() {
             Some("Follow") => self.followed(inbox_of, signer, activity).await,
-            Some("Undo") if activity["object"]["type"] == "Follow" || activity["object"].is_string() => {
-                self.unfollowed(signer, activity).await
+            Some("Undo") if object["type"] == "Block" => self.blocked_by(signer, id_of(&object["object"]), false).await,
+            Some("Undo") if object["type"] == "Follow" || object.is_string() => self.unfollowed(signer, activity).await,
+            Some("Accept") => self.follow_answered(signer, activity, true).await,
+            Some("Reject") => self.follow_answered(signer, activity, false).await,
+            Some("Block") => self.blocked_by(signer, id_of(object), true).await,
+            Some("Create") => self.posted(signer, object, false).await,
+            Some("Update") if object["type"] != "Person" && object["type"] != "Service" => {
+                self.posted(signer, object, true).await
             }
-            Some("Delete") if id_of(&activity["object"]) == Some(signer.uri.as_str()) => {
-                // The account is gone on its server: so are its follows.
+            Some("Delete") if id_of(object) == Some(signer.uri.as_str()) => {
+                // The account is gone on its server: so are its follows and posts.
+                let mut tx = self.core.db.begin().await?;
+                self.timeline().forget_author(&mut tx, &signer.uri).await?;
                 sqlx::query("DELETE FROM federation_remote_actors WHERE uri = $1")
                     .bind(&signer.uri)
-                    .execute(&self.core.db)
+                    .execute(&mut *tx)
                     .await?;
+                tx.commit().await?;
+                Ok((StatusCode::ACCEPTED, "deleted"))
+            }
+            Some("Delete") => {
+                let Some(uri) = id_of(object) else { return Ok((StatusCode::BAD_REQUEST, "no object")) };
+                // Whoever deletes a post deletes only their own.
+                let mut tx = self.core.db.begin().await?;
+                self.timeline().delete(&mut tx, &signer.uri, uri).await?;
+                tx.commit().await?;
                 Ok((StatusCode::ACCEPTED, "deleted"))
             }
             _ => Ok((StatusCode::ACCEPTED, "ignored")),
         }
     }
 
+    /// `Create` (or, `edit`, `Update`) of a post: taken when it is the
+    /// signer's own, public, not a reply, and someone here follows the signer.
+    async fn posted(&self, signer: &RemoteActor, object: &Value, edit: bool) -> AppResult<Answer> {
+        if !matches!(object["type"].as_str(), Some("Note" | "Question")) {
+            return Ok((StatusCode::ACCEPTED, "ignored"));
+        }
+        let Some(uri) = object["id"].as_str().filter(|uri| uri.len() <= 2048) else {
+            return Ok((StatusCode::BAD_REQUEST, "no object ID"));
+        };
+        let on_host =
+            self.check_remote_url(uri).ok().and_then(|url| authority(&url)).as_deref() == Some(signer.host.as_str());
+        let by_signer = match &object["attributedTo"] {
+            Value::Array(items) => items.iter().filter_map(id_of).any(|id| id == signer.uri),
+            other => id_of(other) == Some(signer.uri.as_str()),
+        };
+        if !on_host || !by_signer {
+            return Ok((StatusCode::BAD_REQUEST, "not the signer's post"));
+        }
+        // Replies come with a later step; followers-only and direct posts are not public.
+        if !object["inReplyTo"].is_null() || !is_public(object) {
+            return Ok((StatusCode::ACCEPTED, "ignored"));
+        }
+        let followed: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM federation_following WHERE actor_uri = $1 AND state = 'accepted')",
+        )
+        .bind(&signer.uri)
+        .fetch_one(&self.core.db)
+        .await?;
+        if !followed {
+            return Ok((StatusCode::ACCEPTED, "nobody follows"));
+        }
+        if let Some(cap) = self.over_post_cap(&signer.uri).await? {
+            // Taken as delivered, so its server does not send it again.
+            self.dropped_posts.add(1, &[opentelemetry::KeyValue::new("cap", cap)]);
+            tracing::info!(actor = %signer.uri, cap, "federation: post over the account's cap dropped");
+            return Ok((StatusCode::ACCEPTED, "dropped"));
+        }
+        let post = self.post_of(signer, uri, object);
+        let mut tx = self.core.db.begin().await?;
+        let taken = self.timeline().store(&mut tx, &post, edit).await?;
+        tx.commit().await?;
+        Ok((StatusCode::ACCEPTED, if taken { "taken" } else { "ignored" }))
+    }
+
+    /// Which cap a post of `actor_uri` is over, if any: posts per minute or
+    /// per day of that one account, apart from its server's inbox share.
+    async fn over_post_cap(&self, actor_uri: &str) -> AppResult<Option<&'static str>> {
+        for (cap, max, window) in [
+            ("minute", self.cfg.posts_per_actor_per_minute, Duration::from_secs(60)),
+            ("day", self.cfg.posts_per_actor_per_day, Duration::from_secs(24 * 3600)),
+        ] {
+            match self.core.cache.rate_limit(&format!("federation:posts:{cap}:{actor_uri}"), max, window).await {
+                Ok(()) => {}
+                Err(e) if e.reason == "RATE_LIMITED" => return Ok(Some(cap)),
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(None)
+    }
+
+    /// A post as the following timelines show it.
+    fn post_of(&self, signer: &RemoteActor, uri: &str, object: &Value) -> RemotePost {
+        let now = chrono::Utc::now();
+        // Mastodon puts the content warning's line in `summary`.
+        let warning =
+            object["summary"].as_str().map(|line| html::plain(line, MAX_WARNING_CHARS)).filter(|line| !line.is_empty());
+        let content_warning = match (warning, object["sensitive"].as_bool() == Some(true)) {
+            (Some(line), _) => Some(line),
+            (None, true) => Some(String::new()),
+            (None, false) => None,
+        };
+        let text = html::read(object["content"].as_str().unwrap_or_default());
+        let url = match &object["url"] {
+            Value::Array(items) => items.iter().find_map(|item| item.as_str().or_else(|| item["href"].as_str())),
+            other => other.as_str().or_else(|| other["href"].as_str()),
+        }
+        .and_then(|url| self.check_remote_url(url).ok())
+        .map(|url| url.to_string())
+        .unwrap_or_else(|| uri.to_owned());
+        let language = object["contentMap"]
+            .as_object()
+            .and_then(|languages| languages.keys().next())
+            .map(|language| language.split('-').next().unwrap_or_default().to_ascii_lowercase())
+            .filter(|language| language.len() == 2 && language.chars().all(|c| c.is_ascii_lowercase()))
+            .unwrap_or_default();
+        RemotePost {
+            author: signer.author(),
+            uri: uri.to_owned(),
+            url,
+            paragraphs: text.paragraphs,
+            text: text.plain,
+            content_warning,
+            language,
+            has_media: object["attachment"].as_array().is_some_and(|items| !items.is_empty())
+                || object["attachment"].is_object(),
+            // A server's clock is not ours: never in the future.
+            published_at: time_of(&object["published"]).map_or(now, |time| time.min(now)),
+            edited_at: time_of(&object["updated"]).map(|time| time.min(now)),
+        }
+    }
+
     async fn followed(&self, inbox_of: Option<Uuid>, signer: &RemoteActor, activity: &Value) -> AppResult<Answer> {
         let follow_id = activity["id"].as_str().filter(|id| !id.is_empty() && id.len() <= 2048);
         let target = id_of(&activity["object"]).and_then(|object| self.urls.actor_id(object));
-        let (Some(follow_id), Some(user_id)) = (follow_id, target) else {
+        let (Some(follow_id), Some(actor_id)) = (follow_id, target) else {
             return Ok((StatusCode::BAD_REQUEST, "not a follow of an account here"));
         };
-        if inbox_of.is_some_and(|inbox| inbox != user_id) {
+        if inbox_of.is_some_and(|inbox| inbox != actor_id) {
             return Ok((StatusCode::BAD_REQUEST, "not this inbox's account"));
         }
         // An account that does not federate does not exist out there.
-        if self.federating(user_id).await?.is_none() {
+        let Some(account) = self.federating_actor(actor_id).await? else {
             return Ok((StatusCode::NOT_FOUND, "no such account"));
-        }
+        };
+        let user_id = account.id;
         let mut tx = self.core.db.begin().await?;
         // Follows of one account are counted and stored one at a time.
         sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('federation-followers:' || $1::text, 0))")
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
+        // Blocked either way: no follow.
         let blocked: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM federation_blocked_actors WHERE user_id = $1 AND actor_uri = $2)",
+            "SELECT EXISTS (SELECT 1 FROM federation_blocked_actors WHERE user_id = $1 AND actor_uri = $2)
+                 OR EXISTS (SELECT 1 FROM federation_blocked_by WHERE user_id = $1 AND actor_uri = $2)",
         )
         .bind(user_id)
         .bind(&signer.uri)
@@ -220,11 +379,11 @@ impl Federation {
             .await?;
         }
         let kind = if accepted { "Accept" } else { "Reject" };
-        let answer = documents::answer(&self.urls, kind, user_id, follow_id, &signer.uri, new_id());
+        let answer = documents::answer(&self.urls, kind, actor_id, follow_id, &signer.uri, new_id());
         let queued = delivery::queue(
             &mut tx,
             &Outgoing { user_id, kind: if accepted { "accept" } else { "reject" }, activity: &answer, note: None },
-            &[signer.inbox.clone()],
+            std::slice::from_ref(&signer.inbox),
         )
         .await?;
         tx.commit().await?;
@@ -247,7 +406,11 @@ impl Federation {
                 if object["actor"].as_str().is_some_and(|actor| actor != signer.uri) {
                     return Ok((StatusCode::BAD_REQUEST, "someone else's follow"));
                 }
-                let Some(user_id) = id_of(&object["object"]).and_then(|target| self.urls.actor_id(target)) else {
+                let actor_id = id_of(&object["object"]).and_then(|target| self.urls.actor_id(target));
+                let Some(user_id) = (match actor_id {
+                    Some(actor_id) => self.account_of_actor(actor_id).await?,
+                    None => None,
+                }) else {
                     return Ok((StatusCode::ACCEPTED, "ignored"));
                 };
                 sqlx::query("DELETE FROM federation_followers WHERE user_id = $1 AND actor_uri = $2")
@@ -263,6 +426,10 @@ impl Federation {
     /// Removes a follower (`block`: for good) and tells their server.
     pub(crate) async fn remove_follower(&self, user_id: Uuid, follower_id: Uuid, block: bool) -> AppResult<()> {
         let mut tx = self.core.db.begin().await?;
+        let actor_id: Option<Uuid> = sqlx::query_scalar("SELECT actor_id FROM federation_accounts WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_optional(&mut *tx)
+            .await?;
         let removed: Option<(String, String)> = sqlx::query_as(
             "DELETE FROM federation_followers WHERE id = $1 AND user_id = $2 RETURNING actor_uri, follow_id",
         )
@@ -271,6 +438,9 @@ impl Federation {
         .fetch_optional(&mut *tx)
         .await?;
         let (actor_uri, follow_id) = removed.or_not_found("FOLLOWER_NOT_FOUND", "no such follower")?;
+        // Followers exist only for accounts that have an actor.
+        let actor_id = actor_id.or_not_found("FOLLOWER_NOT_FOUND", "no such follower")?;
+        let mut queued = Vec::new();
         if block {
             sqlx::query(
                 "INSERT INTO federation_blocked_actors (user_id, actor_uri) VALUES ($1, $2) ON CONFLICT DO NOTHING",
@@ -279,18 +449,22 @@ impl Federation {
             .bind(&actor_uri)
             .execute(&mut *tx)
             .await?;
+            // A block goes both ways: following them ends too.
+            queued.extend(self.end_follow(&mut tx, user_id, actor_id, &actor_uri).await?);
         }
         let inbox: Option<String> = sqlx::query_scalar("SELECT inbox FROM federation_remote_actors WHERE uri = $1")
             .bind(&actor_uri)
             .fetch_optional(&mut *tx)
             .await?;
-        let reject = documents::answer(&self.urls, "Reject", user_id, &follow_id, &actor_uri, new_id());
-        let queued = delivery::queue(
-            &mut tx,
-            &Outgoing { user_id, kind: "reject", activity: &reject, note: None },
-            &inbox.into_iter().collect::<Vec<_>>(),
-        )
-        .await?;
+        let reject = documents::answer(&self.urls, "Reject", actor_id, &follow_id, &actor_uri, new_id());
+        queued.extend(
+            delivery::queue(
+                &mut tx,
+                &Outgoing { user_id, kind: "reject", activity: &reject, note: None },
+                &inbox.into_iter().collect::<Vec<_>>(),
+            )
+            .await?,
+        );
         tx.commit().await?;
         self.dispatch(&queued).await;
         Ok(())

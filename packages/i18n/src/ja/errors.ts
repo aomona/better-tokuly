@@ -1028,6 +1028,10 @@ export default {
   MINORS_CANNOT_FEDERATE: "他のサーバーとの連合は18歳から使えるよ",
   FEDERATION_OFF: "先に連合をオンにしてね",
   FOLLOWER_NOT_FOUND: "このフォロワーはもういないみたい",
+  INVALID_ADDRESS: "アドレスは @name@server.example の形で入れてね",
+  REMOTE_ACCOUNT_NOT_FOUND: "そのアカウントは見つからなかったよ",
+  REMOTE_ACCOUNT_BLOCKED: "ブロックしているか、されているからフォローできないよ",
+  FOLLOWING_LIMIT_REACHED: "ほかのサーバーでフォローできるのはここまでだよ",
   // reasons no screen had a text for yet
   ACCOUNT_CLOSED: "相手のアカウントはもう削除されているよ",
   ACCOUNT_EXISTS: "このメールアドレスのアカウントはもうあるよ",
