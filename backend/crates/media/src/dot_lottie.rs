@@ -13,7 +13,10 @@
 //! a pixel bomb when a few bytes declare a huge canvas: each viewer decodes
 //! it to that size. Their headers are read with the `image` crate's limits
 //! (nothing is decoded) and the declared size is checked.
-use std::io::{Cursor, Read};
+use std::{
+    collections::HashMap,
+    io::{Cursor, Read},
+};
 
 use base64::Engine as _;
 use image::{ImageError, ImageFormat, ImageReader, Limits};
@@ -66,6 +69,8 @@ pub(crate) fn check(bytes: &[u8]) -> Result<(), Refused> {
     }
     // What the entries really unpack to.
     let (mut unpacked, mut pixels) = (0u64, 0u64);
+    // Files outside the image directories, and the files the assets name.
+    let (mut others, mut referenced) = (HashMap::new(), Vec::new());
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(|_| Refused::NotDotLottie)?;
         let name = entry.name().map_err(|_| Refused::NotDotLottie)?.into_owned();
@@ -86,16 +91,28 @@ pub(crate) fn check(bytes: &[u8]) -> Result<(), Refused> {
             }));
         }
         unpacked += size;
-        // Fonts and other files are limited by their size; images must be ones we read.
-        pixels += if json {
-            embedded_pixels(&content)?
+        // Images must be ones we read; other files (fonts) wait to see
+        // whether an asset points to them.
+        if json {
+            let (inline, names) = embedded_pixels(&content)?;
+            pixels += inline;
+            referenced.extend(names);
         } else if is_image_entry(&name) {
-            image_pixels(&content)?
+            pixels += image_pixels(&content)?;
         } else {
-            0
-        };
+            others.insert(name, content);
+        }
         if pixels > MAX_TOTAL_PIXELS {
             return Err(Refused::TooLarge("the images are too large together"));
+        }
+    }
+    // A file outside the image directories that an asset points to is an image too.
+    for name in &referenced {
+        if let Some(content) = others.get(name) {
+            pixels += image_pixels(content)?;
+            if pixels > MAX_TOTAL_PIXELS {
+                return Err(Refused::TooLarge("the images are too large together"));
+            }
         }
     }
     Ok(())
@@ -118,11 +135,12 @@ fn is_image_entry(name: &str) -> bool {
 /// is built the way players build it (`p` when the asset is embedded,
 /// `e: 1`; `u + p` otherwise) and must be a `data:` URL of one of
 /// [`IMAGE_FORMATS`] (checked here) or the plain name of a file in the
-/// archive's image directory (checked as an entry). Anything else, an
-/// address elsewhere above all, is refused.
-fn embedded_pixels(json: &[u8]) -> Result<u64, Refused> {
+/// archive's root or image directory. Anything else, an address elsewhere
+/// above all, is refused. Also returns the archive files the assets name:
+/// each is checked as an image, wherever it is.
+fn embedded_pixels(json: &[u8]) -> Result<(u64, Vec<String>), Refused> {
     let animation: Value = serde_json::from_slice(json).map_err(|_| Refused::NotDotLottie)?;
-    let mut pixels = 0;
+    let (mut pixels, mut names) = (0, Vec::new());
     for asset in animation["assets"].as_array().into_iter().flatten() {
         // Precompositions and other assets that load nothing have no `p`.
         let Some(path) = asset["p"].as_str() else { continue };
@@ -134,9 +152,11 @@ fn embedded_pixels(json: &[u8]) -> Result<u64, Refused> {
             pixels += data_url_pixels(source)?;
         } else if embedded || !is_archive_file(directory, path) {
             return Err(Refused::NotDotLottie);
+        } else {
+            names.push(format!("{}{path}", directory.trim_start_matches('/')));
         }
     }
-    Ok(pixels)
+    Ok((pixels, names))
 }
 
 /// The pixels of a `data:image/<png|jpeg|webp|gif>;base64,…` URL; any
@@ -152,12 +172,13 @@ fn data_url_pixels(url: &str) -> Result<u64, Refused> {
     image_pixels(&bytes)
 }
 
-/// Whether `directory + path` names a file in the archive's image
-/// directory: no scheme, not absolute, no way up.
+/// Whether `directory + path` names a file in the archive: `directory` is
+/// the root or an image directory and `path` a plain file name (no
+/// scheme, no directory of its own, no way up).
 fn is_archive_file(directory: &str, path: &str) -> bool {
     let directory = directory.trim_start_matches('/');
     let in_images = directory.is_empty() || IMAGE_DIRECTORIES.contains(&directory);
-    let plain = !path.is_empty() && !path.contains([':', '\\']) && !path.starts_with('/') && !path.contains("..");
+    let plain = !path.is_empty() && !path.contains([':', '/', '\\']) && path != "..";
     in_images && plain
 }
 
@@ -382,6 +403,24 @@ mod tests {
             ]);
             assert_eq!(check(&named), Ok(()), "{directory:?}");
         }
+    }
+
+    #[test]
+    fn every_file_an_asset_names_is_checked_as_an_image() {
+        let manifest = ("manifest.json", b"{}".to_vec());
+        let asset = |u: &str, p: &str| ("animations/a.json", with_asset(serde_json::json!({ "e": 0, "u": u, "p": p })));
+        // A directory in `p` is refused, with or without `u`.
+        for (u, p) in [("", "fonts/bomb.png"), ("/images/", "sub/a.png")] {
+            assert_eq!(check(&stored(&[manifest.clone(), asset(u, p)])), Err(Refused::NotDotLottie), "{u}{p}");
+        }
+        // A file at the root that an asset names is an image like those in `images/`.
+        let rooted = stored(&[manifest.clone(), asset("", "bomb.png"), ("bomb.png", bomb_png())]);
+        assert_eq!(check(&rooted), Err(Refused::TooLarge("an image is too large")));
+        let not_an_image = stored(&[manifest.clone(), ("a.png", noise(1000)), asset("", "a.png")]);
+        assert_eq!(check(&not_an_image), Err(Refused::NotDotLottie), "named before the animation is read");
+        // Files no asset names stay limited by their size.
+        let font = stored(&[manifest, asset("", "a.png"), ("a.png", png(16, 16)), ("fonts/a.ttf", noise(1000))]);
+        assert_eq!(check(&font), Ok(()));
     }
 
     #[test]
