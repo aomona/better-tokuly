@@ -28,6 +28,15 @@ export function useMoment(momentId: string) {
   });
 }
 
+export function useMomentReactions(momentId: string, enabled = true) {
+  return useInfiniteQuery({
+    ...momentQueries.reactions(reactionClient, momentId),
+    enabled: enabled && Boolean(momentId),
+    // Recheck visibility and the daily unlock whenever the sheet is reopened.
+    staleTime: 0,
+  });
+}
+
 export function useMomentCalendar(month: Month, enabled = true) {
   return useQuery({
     ...momentQueries.calendar(momentClient, month.year, month.month),
