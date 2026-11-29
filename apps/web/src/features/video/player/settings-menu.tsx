@@ -66,7 +66,8 @@ export function SettingsMenu({
       role="dialog"
       aria-label={t("player.settings")}
       data-testid="player-settings"
-      className="absolute right-2 bottom-16 z-10 flex max-h-[calc(100%-5rem)] w-60 max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl bg-black/90 p-1.5 text-sm font-bold backdrop-blur"
+      // media-chrome leaves a slotted dialog without pointer events: this one takes them.
+      className="pointer-events-auto absolute right-2 bottom-16 z-10 flex max-h-[calc(100%-5rem)] w-60 max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl bg-black/90 p-1.5 text-sm font-bold backdrop-blur"
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();

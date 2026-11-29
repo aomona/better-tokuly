@@ -120,6 +120,8 @@ export default {
     fullscreenOff: "全画面を終了",
     failed: "動画を再生できませんでした",
     retry: "もう一度ためす",
+    timeOf: "{{total}}中 {{current}}",
+    timeUnknown: "まだ読み込んでいます",
   },
   watch: {
     notFound: "この動画は見られません",

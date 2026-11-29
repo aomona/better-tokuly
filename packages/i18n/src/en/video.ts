@@ -121,6 +121,8 @@ export default {
     fullscreenOff: "Leave fullscreen",
     failed: "The video could not be played",
     retry: "Try again",
+    timeOf: "{{current}} of {{total}}",
+    timeUnknown: "Not loaded yet",
   },
   watch: {
     notFound: "This video is not available",

@@ -18,6 +18,20 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import type { MediaController as MediaControllerElement } from "media-chrome";
+import {
+  MediaController,
+  MediaFullscreenButton,
+  MediaMuteButton,
+  MediaPipButton,
+  MediaPlayButton,
+  MediaPreviewChapterDisplay,
+  MediaPreviewThumbnail,
+  MediaPreviewTimeDisplay,
+  MediaTimeDisplay,
+  MediaTimeRange,
+  MediaVolumeRange,
+} from "media-chrome/react";
 import {
   type MouseEvent,
   type ReactNode,
@@ -33,10 +47,9 @@ import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
 import { useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
-import { formatClock } from "../format";
+import { speakAppLanguage } from "./chrome-language";
 import { useMediaEngine } from "./engine";
 import { scriptUrl } from "./media-url";
-import { Scrubber } from "./scrubber";
 import { SettingsMenu } from "./settings-menu";
 import {
   PLAYER_KEYS,
@@ -98,6 +111,9 @@ export interface VideoPlayerProps {
   className?: string;
 }
 
+/** media-chrome's buttons, drawn like ours: round, white, a soft highlight. */
+const CHROME_BUTTON = "grid size-10 shrink-0 place-items-center rounded-full p-0";
+
 const CAPTIONS_KEY = "tokuly.player.captions";
 /** Controls fade this long after the last movement while playing. */
 const IDLE_MS = 2800;
@@ -147,8 +163,9 @@ export function VideoPlayer({
   endScreen,
   className,
 }: VideoPlayerProps) {
-  const { t } = useTranslation("video");
-  const container = useRef<HTMLDivElement>(null);
+  const { t, i18n } = useTranslation("video");
+  speakAppLanguage(i18n.language);
+  const container = useRef<MediaControllerElement>(null);
   const element = useRef<HTMLVideoElement>(null);
   const [state, controls] = useMediaEngine(element, source, { startAt, autoPlay });
   const locked = Boolean(lockedReason);
@@ -157,7 +174,6 @@ export function VideoPlayer({
   const [scrubbing, setScrubbing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const [pip, setPip] = useState(false);
   const [trackId, setTrackId] = useState<string | null>(() => initialTrack(subtitles));
   const [flash, setFlash] = useState<{ id: number; text: string; side?: "left" | "right" } | null>(
     null,
@@ -200,18 +216,21 @@ export function VideoPlayer({
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
+  // Chapters as the video's chapters track: media-chrome marks them on the seek bar and names
+  // the one under the pointer. A track cannot be removed, so an old one is switched off.
   useEffect(() => {
     const media = element.current;
-    if (!media) return;
-    const enter = () => setPip(true);
-    const leave = () => setPip(false);
-    media.addEventListener("enterpictureinpicture", enter);
-    media.addEventListener("leavepictureinpicture", leave);
+    if (!media || chapters.length === 0) return;
+    const track = media.addTextTrack("chapters", "chapters");
+    chapters.forEach((entry, index) => {
+      const end = chapters[index + 1]?.startSeconds ?? source.durationSeconds;
+      if (end > entry.startSeconds) track.addCue(new VTTCue(entry.startSeconds, end, entry.title));
+    });
+    track.mode = "hidden";
     return () => {
-      media.removeEventListener("enterpictureinpicture", enter);
-      media.removeEventListener("leavepictureinpicture", leave);
+      track.mode = "disabled";
     };
-  }, []);
+  }, [chapters, source.durationSeconds]);
 
   const toggleFullscreen = () => {
     const box = container.current;
@@ -377,13 +396,15 @@ export function VideoPlayer({
 
   const chapter = chapterAt(chapters, state.time);
   const track = subtitles.find((candidate) => candidate.id === trackId);
-  const VolumeIcon =
-    state.muted || state.volume === 0 ? VolumeX : state.volume < 0.5 ? Volume1 : Volume2;
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: a region grouping the video with its custom controls.
-    <div
+    // media-chrome's controller: the controls below read and drive the video through it. Our own
+    // keys, taps and autohide stay in charge (`noHotkeys`, `gesturesDisabled`, `autohide="-1"`).
+    <MediaController
       ref={container}
+      noHotkeys
+      gesturesDisabled
+      autohide="-1"
       role="group"
       aria-label={title ? t("player.labelFor", { title }) : t("player.label")}
       data-testid="video-player"
@@ -399,7 +420,7 @@ export function VideoPlayer({
                 : "playing"
       }
       className={cn(
-        "@container relative isolate overflow-hidden bg-black text-white select-none",
+        "@container relative isolate block overflow-hidden bg-black text-white select-none [--media-background-color:black] [--media-control-background:transparent] [--media-control-hover-background:rgb(255_255_255/0.15)] [--media-primary-color:white] [--media-range-bar-color:var(--color-brand)] [--media-range-track-height:4px] [--media-preview-thumbnail-border:2px_solid_white] [--media-preview-thumbnail-border-radius:8px] [--media-font-family:inherit]",
         fullscreen ? "h-full w-full" : "aspect-video w-full",
         !visible && "cursor-none",
         className,
@@ -408,6 +429,7 @@ export function VideoPlayer({
       onFocus={wake}
     >
       <video
+        slot="media"
         ref={element}
         playsInline
         preload="metadata"
@@ -420,7 +442,12 @@ export function VideoPlayer({
         onRateChange={(event) => onRateChange?.(event.currentTarget.playbackRate)}
         onWaiting={() => onWaiting?.(true)}
         onPlaying={() => onWaiting?.(false)}
-      />
+      >
+        {/* Frame previews over the seek bar: media-chrome reads `sprite#xywh=…` cues of this track. */}
+        {source.storyboardUrl && (
+          <track kind="metadata" label="thumbnails" src={scriptUrl(source.storyboardUrl)} default />
+        )}
+      </video>
 
       {/* The surface under the controls: click or tap the picture itself. */}
       <div
@@ -547,54 +574,37 @@ export function VideoPlayer({
           visible ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       >
-        <Scrubber
-          media={element}
-          time={state.time}
-          duration={state.duration}
-          bufferedEnd={state.bufferedEnd}
-          chapters={chapters}
-          storyboardUrl={source.storyboardUrl}
-          label={t("player.seek")}
-          disabled={locked}
-          onSeek={controls.seek}
-          onScrubbing={setScrubbing}
-        />
+        <MediaTimeRange
+          // `disabled` is an attribute of media-chrome's ranges that its React types leave out.
+          {...{ disabled: locked, "data-player-scrubber": "" }}
+          className="block h-6 w-full px-1"
+          onPointerDown={() => setScrubbing(true)}
+          onPointerUp={() => setScrubbing(false)}
+          onPointerCancel={() => setScrubbing(false)}
+        >
+          <MediaPreviewThumbnail slot="preview" />
+          <MediaPreviewChapterDisplay slot="preview" className="text-xs font-bold" />
+          <MediaPreviewTimeDisplay slot="preview" className="text-xs font-bold" />
+        </MediaTimeRange>
         <div className="flex h-11 items-center gap-0.5">
-          <ControlButton
-            label={
-              state.ended ? t("player.replay") : state.paused ? t("player.play") : t("player.pause")
-            }
-            disabled={locked}
-            onClick={() => run({ type: "toggle" })}
-          >
+          <MediaPlayButton disabled={locked} className={CHROME_BUTTON}>
             {state.ended ? (
-              <RotateCcw className="size-5" />
-            ) : state.paused ? (
-              <Play className="size-5 fill-current" />
+              <RotateCcw slot="play" className="size-5" />
             ) : (
-              <Pause className="size-5 fill-current" />
+              <Play slot="play" className="size-5 fill-current" />
             )}
-          </ControlButton>
-          <ControlButton
-            label={state.muted ? t("player.unmute") : t("player.mute")}
-            onClick={() => controls.setMuted(!state.muted)}
-          >
-            <VolumeIcon className="size-5" />
-          </ControlButton>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={state.muted ? 0 : state.volume}
-            aria-label={t("player.volume")}
-            className="mr-1 h-1 w-20 cursor-pointer accent-white @max-xl:hidden"
-            onChange={(event) => controls.setVolume(Number(event.target.value))}
-          />
-          <p className="min-w-0 truncate px-1.5 text-xs font-bold tabular-nums sm:text-sm">
-            <span data-testid="player-time">{formatClock(state.time)}</span>
-            <span className="text-white/70"> / {formatClock(state.duration)}</span>
-            {chapter && <span className="text-white/85"> ・ {chapter.title}</span>}
+            <Pause slot="pause" className="size-5 fill-current" />
+          </MediaPlayButton>
+          <MediaMuteButton className={CHROME_BUTTON}>
+            <VolumeX slot="off" className="size-5" />
+            <Volume1 slot="low" className="size-5" />
+            <Volume1 slot="medium" className="size-5" />
+            <Volume2 slot="high" className="size-5" />
+          </MediaMuteButton>
+          <MediaVolumeRange className="mr-1 h-6 w-20 [--media-range-track-height:3px] @max-xl:hidden" />
+          <p className="flex min-w-0 items-center truncate px-1.5 text-xs font-bold tabular-nums sm:text-sm">
+            <MediaTimeDisplay showDuration className="p-0 [--media-control-padding:0]" />
+            {chapter && <span className="truncate text-white/85"> ・ {chapter.title}</span>}
           </p>
           <span className="flex-1" />
           {subtitles.length > 0 && (
@@ -614,14 +624,10 @@ export function VideoPlayer({
             <Settings className={cn("size-5 transition-transform", menuOpen && "rotate-45")} />
           </ControlButton>
           {pipSupported && (
-            <ControlButton
-              label={t("player.pip")}
-              pressed={pip}
-              className="@max-md:hidden"
-              onClick={togglePip}
-            >
-              <PictureInPicture2 className="size-5" />
-            </ControlButton>
+            <MediaPipButton className={cn(CHROME_BUTTON, "@max-md:hidden")}>
+              <PictureInPicture2 slot="enter" className="size-5" />
+              <PictureInPicture2 slot="exit" className="size-5" />
+            </MediaPipButton>
           )}
           {onTheatreChange && !fullscreen && (
             <ControlButton
@@ -633,15 +639,13 @@ export function VideoPlayer({
               <RectangleHorizontal className="size-5" />
             </ControlButton>
           )}
-          <ControlButton
-            label={fullscreen ? t("player.fullscreenOff") : t("player.fullscreenOn")}
-            onClick={toggleFullscreen}
-          >
-            {fullscreen ? <Minimize className="size-5" /> : <Maximize className="size-5" />}
-          </ControlButton>
+          <MediaFullscreenButton className={CHROME_BUTTON}>
+            <Maximize slot="enter" className="size-5" />
+            <Minimize slot="exit" className="size-5" />
+          </MediaFullscreenButton>
         </div>
       </div>
-    </div>
+    </MediaController>
   );
 }
 

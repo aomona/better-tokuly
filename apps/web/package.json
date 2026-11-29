@@ -51,6 +51,7 @@
     "lucide-react": "catalog:",
     "maplibre-gl": "catalog:",
     "mdast-util-to-string": "4.0.0",
+    "media-chrome": "4.19.5",
     "motion": "catalog:",
     "nitro": "3.0.261103-rc",
     "p-retry": "catalog:",
