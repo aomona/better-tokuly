@@ -29,10 +29,19 @@ async fn webfinger_finds_only_accounts_that_federate() {
     let shouted = format!("/.well-known/webfinger?resource=acct:{}@localhost:8080", yui.handle.to_uppercase());
     assert_eq!(ctx.get(&shouted).await.status, 200);
     assert_eq!(ctx.get(&format!("/.well-known/webfinger?resource={}", ctx.actor_url(&yui).await)).await.status, 200);
+    // Only the relations asked for (RFC 7033 §4.3); a query without a resource is refused.
+    let only_self = ctx.get(&format!("{lookup}&rel=self")).await;
+    assert_eq!(only_self.body["links"].as_array().unwrap().len(), 1);
+    assert_eq!(only_self.body["links"][0]["rel"], "self");
+    assert_eq!(ctx.get("/.well-known/webfinger").await.status, 400);
+    assert_eq!(ctx.get("/.well-known/webfinger?resource=relative").await.status, 400);
 
     let actor = ctx.get(&ctx.actor_path(&yui).await).await;
     assert!(actor.headers["content-type"].to_str().unwrap().starts_with("application/activity+json"));
     assert_eq!(actor.body["type"], "Person");
+    // What we serve passes what we ask of others.
+    assert_eq!(tokuly_federation::as2::check(&actor.body), Ok(()));
+    assert_eq!(finger.headers["access-control-allow-origin"], "*", "RFC 7033 §5");
     assert_eq!(actor.body["preferredUsername"], yui.handle);
     assert_eq!(actor.body["inbox"], format!("{}/inbox", ctx.actor_url(&yui).await));
     assert_eq!(actor.body["endpoints"]["sharedInbox"], format!("{HERE}/ap/inbox"));

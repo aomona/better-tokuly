@@ -25,6 +25,7 @@
 //! | [`documents`] | the URLs and the ActivityPub documents (actors, notes, activities, collections) |
 //! | [`notes`] | the bridges to the notes domain |
 //! | [`html`] | other servers' HTML as plain text and links |
+//! | [`as2`] | ActivityStreams 2.0 as other servers send it: the checks (W3C test documents in CI) and the reading |
 //! | `accounts` | who federates, their keys, the settings, turning it on and off |
 //! | [`remote`] | other servers: fetching their documents through the egress guard, their actors |
 //! | `inbox` | activities other servers post: follows, posts, blocks, deletions |
@@ -44,6 +45,7 @@ use tokuly_identity::Identity;
 
 mod accounts;
 mod admin_svc;
+pub mod as2;
 mod cleanup;
 pub mod config;
 pub mod delivery;

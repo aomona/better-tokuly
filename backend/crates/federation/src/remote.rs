@@ -25,7 +25,10 @@ use tokuly_core::{egress, prelude::*, proxies};
 use unicode_properties::{GeneralCategory, UnicodeEmoji, UnicodeGeneralCategory};
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::{Federation, documents, html, keys, signatures};
+use axum::http::uri::PathAndQuery;
+use webfinger_rs::{WebFingerRequest, WebFingerResponse};
+
+use crate::{Federation, as2, documents, html, keys, signatures};
 
 /// The most read of another server's answer.
 const MAX_DOCUMENT_BYTES: usize = 256 * 1024;
@@ -416,29 +419,32 @@ impl Federation {
         // `http` only for loopback in development, as every URL here.
         let loopback = host.starts_with("127.") || host.starts_with("localhost") || host.starts_with("[::1]");
         let scheme = if self.cfg.allow_loopback && loopback { "http" } else { "https" };
-        let mut url = url::Url::parse(&format!("{scheme}://{host}/.well-known/webfinger"))
-            .map_err(|_| FetchError::Invalid("not a host"))?;
-        url.query_pairs_mut().append_pair("resource", &format!("acct:{name}@{host}"));
-        let finger = self.fetch_json(url.as_str(), JRD, requester).await?;
-        let actor = finger["links"]
-            .as_array()
-            .into_iter()
-            .flatten()
+        let query = WebFingerRequest::builder(format!("acct:{name}@{host}"))
+            .map_err(|_| FetchError::Invalid("not an address"))?
+            .host(host)
+            .build();
+        let path = PathAndQuery::try_from(&query).map_err(|_| FetchError::Invalid("not an address"))?;
+        let finger = self.fetch_json(&format!("{scheme}://{host}{path}"), JRD, requester).await?;
+        let finger = jrd(finger, query.resource.as_str()).ok_or(FetchError::Invalid("not a WebFinger answer"))?;
+        let actor = finger
+            .links
+            .iter()
             .find(|link| {
-                link["rel"] == "self"
-                    && link["type"].as_str().is_some_and(|kind| {
+                link.rel.as_ref() == "self"
+                    && link.r#type.as_deref().is_some_and(|kind| {
                         kind.starts_with("application/activity+json") || kind.starts_with("application/ld+json")
                     })
             })
-            .and_then(|link| link["href"].as_str())
+            .and_then(|link| link.href.as_ref())
             .ok_or(FetchError::Invalid("WebFinger names no actor"))?
-            .to_owned();
+            .to_string();
         self.actor_at(&actor, requester).await
     }
 
     /// What an actor document of `host` says, checked: a key (`key_id`, or
     /// its own), inboxes on its host, a username an address can hold.
     fn actor_from_document(&self, actor: &Value, host: &str, key_id: Option<&str>) -> Result<RemoteActor, FetchError> {
+        as2::check(actor).map_err(|e| FetchError::Invalid(e.0))?;
         let uri = actor["id"].as_str().unwrap_or_default().to_owned();
         let keys: Vec<&Value> = match &actor["publicKey"] {
             Value::Array(keys) => keys.iter().collect(),
@@ -474,11 +480,12 @@ impl Federation {
         };
         let inbox = on_host(&actor["inbox"])?.ok_or(FetchError::Invalid("the actor has no inbox"))?;
         let shared_inbox = on_host(&actor["endpoints"]["sharedInbox"]).ok().flatten();
-        let profile_url = actor["url"]
-            .as_str()
-            .and_then(|url| self.check_remote_url(url).ok())
+        let profile_url = as2::urls(actor)
+            .into_iter()
+            .find_map(|url| self.check_remote_url(url).ok())
             .map(|url| url.to_string())
             .unwrap_or_default();
+        let name = Value::from(as2::text(actor, "name").map_or("", |(name, _)| name));
         Ok(RemoteActor {
             uri,
             host: host.to_owned(),
@@ -488,10 +495,10 @@ impl Federation {
             public_key_pem: pem.to_owned(),
             username: clean_username(&actor["preferredUsername"])
                 .ok_or(FetchError::Invalid("the username is not one an address can hold"))?,
-            display_name: clean_display_name(&actor["name"]),
+            display_name: clean_display_name(&name),
             profile_url,
-            summary: html::plain(actor["summary"].as_str().unwrap_or_default(), MAX_SUMMARY_CHARS),
-            bot: matches!(actor["type"].as_str(), Some("Service" | "Application")),
+            summary: html::plain(as2::text(actor, "summary").map_or("", |(summary, _)| summary), MAX_SUMMARY_CHARS),
+            bot: as2::type_among(actor, &["Service", "Application"]).is_some(),
             fetched_at: chrono::Utc::now(),
         })
     }
@@ -523,11 +530,31 @@ impl Federation {
     }
 }
 
+/// A WebFinger answer as `webfinger-rs` reads it. Its `subject` is only a
+/// SHOULD (RFC 7033 §4.4.1) though the library needs one: without it, the
+/// answer is about the resource asked for.
+fn jrd(mut answer: Value, resource: &str) -> Option<WebFingerResponse> {
+    answer.as_object_mut()?.entry("subject").or_insert_with(|| Value::from(resource));
+    serde_json::from_value(answer).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_webfinger_answer_needs_no_subject() {
+        let links =
+            json!([{ "rel": "self", "type": "application/activity+json", "href": "https://m.example/users/a" }]);
+        let without = jrd(json!({ "links": links }), "acct:a@m.example").unwrap();
+        assert_eq!(without.subject.to_string(), "acct:a@m.example");
+        assert_eq!(without.links.len(), 1);
+        let with = jrd(json!({ "subject": "acct:A@m.example", "links": links }), "acct:a@m.example").unwrap();
+        assert_eq!(with.subject.to_string(), "acct:A@m.example", "the answer's own subject stands");
+        assert!(jrd(json!("not an object"), "acct:a@m.example").is_none());
+    }
 
     #[test]
     fn usernames_are_plain_ascii() {

@@ -244,7 +244,8 @@ impl Ctx {
     }
 
     pub async fn get(&self, path: &str) -> Answer {
-        self.send(Request::get(path).header("accept", "application/activity+json").body(Body::empty()).unwrap()).await
+        let request = Request::get(path).header("host", "localhost:8080").header("accept", "application/activity+json");
+        self.send(request.body(Body::empty()).unwrap()).await
     }
 
     pub async fn send(&self, request: Request<Body>) -> Answer {

@@ -9,6 +9,7 @@
 //! warning, language and the note they answer, nothing else.
 use serde_json::{Value, json};
 use tokuly_core::{links, prelude::*};
+use webfinger_rs::{Link, Rel, WebFingerResponse};
 
 use crate::notes::PublicNote;
 
@@ -196,16 +197,21 @@ pub fn instance_actor(urls: &Urls, public_key_pem: &str) -> Value {
     })
 }
 
-pub fn webfinger(urls: &Urls, handle: &str, actor: Uuid) -> Value {
+/// The WebFinger answer (RFC 7033) for an account: its actor and profile
+/// page, only the relations asked for (`rels`, §4.3) when some are.
+pub fn webfinger(urls: &Urls, handle: &str, actor: Uuid, rels: &[Rel]) -> WebFingerResponse {
     let actor = urls.actor(actor);
-    json!({
-        "subject": format!("acct:{handle}@{}", urls.host()),
-        "aliases": [actor, urls.profile_page(handle)],
-        "links": [
-            { "rel": "self", "type": ACTIVITY_JSON, "href": actor },
-            { "rel": "http://webfinger.net/rel/profile-page", "type": "text/html", "href": urls.profile_page(handle) },
-        ],
-    })
+    let profile = urls.profile_page(handle);
+    let mut answer = WebFingerResponse::builder(format!("acct:{handle}@{}", urls.host()))
+        .alias(&actor)
+        .alias(&profile)
+        .link(Link::builder("self").r#type(ACTIVITY_JSON).href(&actor))
+        .link(Link::builder("http://webfinger.net/rel/profile-page").r#type("text/html").href(&profile))
+        .build();
+    if !rels.is_empty() {
+        answer.links.retain(|link| rels.contains(&link.rel));
+    }
+    answer
 }
 
 fn rfc3339(time: Time) -> String {
@@ -477,5 +483,13 @@ mod tests {
         assert_eq!(create["object"]["contentMap"]["ja"], "<p>こんにちは</p>");
         // Every publication has an ID of its own.
         assert_ne!(create["id"], super::create(&urls, Uuid::nil(), &public, 2)["id"]);
+        // What we send passes what we ask of others (`as2`).
+        let edit = update(&urls, Uuid::nil(), &public, 2);
+        let deleted = delete(&urls, Uuid::nil(), note_id, 1);
+        let page =
+            outbox_page(&urls, Uuid::nil(), "https://tokuly.example/ap/users/x/outbox?page=true", &[(public, 1)], None);
+        for document in [&create, &edit, &deleted, &page, &outbox(&urls, Uuid::nil(), 1), &tombstone(&urls, note_id)] {
+            assert_eq!(crate::as2::check(document), Ok(()), "{document}");
+        }
     }
 }

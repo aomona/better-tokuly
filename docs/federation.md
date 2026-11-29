@@ -55,6 +55,19 @@ nothing a person who is not signed in could not read on the web.
 
 ## What comes in
 
+Every activity posted to an inbox and every actor fetched must be
+ActivityStreams 2.0 (`tokuly_federation::as2`): an object, its contexts
+naming AS2's if it names any, `id`, `href` and `url` absolute IRIs,
+references IRIs or objects, natural-language values text or maps keyed
+by well-formed language tags (BCP 47 syntax, `icu_locale_core`; not looked
+up in the registry, whose snapshots go stale: `tok` is from 2022),
+collections of their kind. The values AS2 lets be written several ways
+(`contentMap` for `content`, links for URLs, several types) read the
+same. CI runs the W3C test documents against it: all taken and read, the
+known-bad ones refused but one (an unregistered tag, `sp`).
+Documents are not JSON-LD processed: expansion would drop the terms a
+sender leaves undefined and cannot preload per-server contexts.
+
 Posts of accounts elsewhere reach Tokuly only for the people who follow
 them, and only:
 
@@ -85,9 +98,10 @@ Anyone signed in can report one (`SUBJECT_TYPE_NOTE`, no owner); a
 moderator's takedown hides it for good. The author's `Update` replaces it,
 its `Delete` removes it, the account's `Delete` removes all of them.
 
-Of an account elsewhere, a lookup (WebFinger on the address's host, then
-its actor) keeps what its actor says (below), its profile text as plain
-text (500 characters) and whether it is automated; no avatar is fetched.
+Of an account elsewhere, a lookup (WebFinger on the address's host, through
+`webfinger-rs`, then its actor) keeps what its actor says (below), its
+profile text as plain text (500 characters) and whether it is automated;
+no avatar is fetched.
 
 ## Likes, boosts, replies and mentions
 

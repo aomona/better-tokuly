@@ -23,6 +23,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::Value;
 use tokuly_core::{auth::ClientMeta, prelude::*};
+use webfinger_rs::WebFingerRequest;
 
 use crate::{
     Federation,
@@ -89,21 +90,18 @@ fn failed(error: AppError) -> Response {
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
 
-#[derive(Deserialize)]
-struct WebfingerQuery {
-    resource: Option<String>,
-}
-
+/// WebFinger (RFC 7033), the query read by `webfinger-rs`.
 async fn webfinger(
     State(federation): State<Federation>,
     client: Option<Extension<ClientMeta>>,
-    Query(query): Query<WebfingerQuery>,
+    request: Result<WebFingerRequest, webfinger_rs::axum::Rejection>,
 ) -> Response {
     if let Err(response) = admit(&federation, &client).await {
         return response;
     }
-    let Some(resource) = query.resource else { return StatusCode::BAD_REQUEST.into_response() };
-    // `acct:handle@host`, or the actor's own URL.
+    let Ok(request) = request else { return StatusCode::BAD_REQUEST.into_response() };
+    let resource = request.resource.as_str();
+    // `acct:handle@host` (RFC 7565), or the actor's own URL.
     let found = if let Some(acct) = resource.strip_prefix("acct:") {
         let Some((handle, host)) = acct.trim_start_matches('@').rsplit_once('@') else {
             return StatusCode::BAD_REQUEST.into_response();
@@ -113,17 +111,15 @@ async fn webfinger(
         }
         federation.federating_by_handle(handle).await
     } else {
-        match federation.urls.actor_id(&resource) {
+        match federation.urls.actor_id(resource) {
             Some(id) => federation.federating_actor(id).await,
             None => return not_found(),
         }
     };
     match found {
-        Ok(Some(account)) => document(
-            StatusCode::OK,
-            "application/jrd+json; charset=utf-8",
-            &documents::webfinger(&federation.urls, &account.handle, account.actor_id),
-        ),
+        Ok(Some(account)) => {
+            documents::webfinger(&federation.urls, &account.handle, account.actor_id, &request.rels).into_response()
+        }
         Ok(None) => not_found(),
         Err(e) => failed(e),
     }

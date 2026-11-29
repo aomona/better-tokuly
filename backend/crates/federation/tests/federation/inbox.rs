@@ -243,3 +243,15 @@ async fn remote_names_are_stored_safe() {
     assert_eq!(answer.status, 401);
     assert_eq!(ctx.follower_count(&yui).await, 1);
 }
+
+#[tokio::test]
+async fn what_is_not_activitystreams_is_refused() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    // Signed and well addressed, but its object is a number (W3C `fail/number-as-object.json`).
+    let mut follow = remote.follow("alice", &ctx.actor_url(&yui).await);
+    follow["object"] = json!(42);
+    assert_eq!(ctx.send(remote.signed("alice", "/ap/inbox", &follow)).await.status, 400);
+    assert_eq!(ctx.follower_count(&yui).await, 0);
+}
