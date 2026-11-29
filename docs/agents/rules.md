@@ -42,6 +42,11 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
   the PR. Before building anything, search first and name what was found; replace existing hand-written
   code that a library does. Within the licence allow-list and the weekly audit (`backend/deny.toml`,
   `pnpm audit`) (11/29).
+- Anything a published standard defines (RFC, IEEE, W3C, WHATWG, Unicode, ISO, IANA registries…) is never
+  implemented by hand: hand-written code cannot be shown correct on every edge case. Use a library that
+  implements it, even if it duplicates a dependency or needs adapting; a licence problem means finding
+  another one or asking the owner, not writing our own. Where truly none exists, the code runs the
+  standard's official test vectors / conformance suite in CI, and the PR says so (11/29).
 
 ## Tools and money
 

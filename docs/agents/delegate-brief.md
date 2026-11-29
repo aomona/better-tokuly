@@ -33,6 +33,7 @@ Copy the first rule into the brief word for word: a link to it is not enough, ag
 - **No reinventing the wheel**, however thin: before writing code, search crates.io / npm for a maintained
   library that does it and use it; hand-written code only when none exists or it is genuinely unsuitable (very
   hard to use, unmaintained, too heavy, wrong licence) — name the search and the reason in the PR.
+  A published standard (RFC, IEEE, W3C, WHATWG, Unicode, ISO, IANA) is never implemented by hand.
   Licences must pass `backend/deny.toml`.
 - **Fixing a bug**: look for the same pattern elsewhere and fix it there too, or list where. A client state
   built from a fetched snapshot plus realtime pushes follows `docs/realtime-consistency.md` (once it exists);
