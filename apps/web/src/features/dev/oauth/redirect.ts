@@ -1,3 +1,5 @@
+import { base64urlnopad } from "@scure/base";
+
 /**
  * Leaving the consent page for the application.
  *
@@ -83,9 +85,7 @@ const CARRIED = "q.";
  * `state` such as `1e3` into `1000`; one value that is never JSON survives.
  */
 export function carryQuery(search: string): string {
-  const bytes = new TextEncoder().encode(search.replace(/^\?/, ""));
-  const base64 = btoa(String.fromCharCode(...bytes));
-  return CARRIED + base64.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return CARRIED + base64urlnopad.encode(new TextEncoder().encode(search.replace(/^\?/, "")));
 }
 
 /** The query string a page was opened with: its own, or the one carried in `request`. */
@@ -94,8 +94,7 @@ export function carriedQuery(search: string): URLSearchParams {
   const carried = query.get("request");
   if (!carried?.startsWith(CARRIED)) return query;
   try {
-    const base64 = carried.slice(CARRIED.length).replaceAll("-", "+").replaceAll("_", "/");
-    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const bytes = base64urlnopad.decode(carried.slice(CARRIED.length));
     return new URLSearchParams(new TextDecoder().decode(bytes));
   } catch {
     return query;

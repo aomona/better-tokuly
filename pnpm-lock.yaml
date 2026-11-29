@@ -726,9 +726,15 @@ importers:
       '@fontsource/m-plus-rounded-1c':
         specifier: ^5.2.9
         version: 5.3.0
+      '@formatjs/intl-localematcher':
+        specifier: 0.10.1
+        version: 0.10.1
       '@lottiefiles/dotlottie-web':
         specifier: 0.83.2
         version: 0.83.2
+      '@scure/base':
+        specifier: 2.4.0
+        version: 2.4.0
       '@simplewebauthn/browser':
         specifier: 'catalog:'
         version: 14.0.0
@@ -768,6 +774,9 @@ importers:
       content-security-policy-builder:
         specifier: ^2.3.0
         version: 2.3.0
+      cookie:
+        specifier: 2.0.2
+        version: 2.0.2
       d3-scale:
         specifier: 4.0.3
         version: 4.0.3
@@ -786,6 +795,9 @@ importers:
       i18next:
         specifier: 'catalog:'
         version: 27.2.5(typescript@7.0.2)
+      ical-generator:
+        specifier: 11.1.3
+        version: 11.1.3(@types/node@26.6.6)
       idb:
         specifier: 8.0.4
         version: 8.0.4
@@ -807,6 +819,9 @@ importers:
       motion:
         specifier: 'catalog:'
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      negotiator:
+        specifier: 1.1.0
+        version: 1.1.0
       nitro:
         specifier: 3.0.261103-rc
         version: 3.0.261103-rc
@@ -895,6 +910,9 @@ importers:
       '@types/mdast':
         specifier: 4.0.4
         version: 4.0.4
+      '@types/negotiator':
+        specifier: 0.6.5
+        version: 0.6.5
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -3390,6 +3408,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@scure/base@2.4.0':
+    resolution: {integrity: sha512-thZ1TuJwFwBblOhgsjDKvvGirBxNp+wSvY/DR6tJBJOTDhdAAcHJ8Vbr2eFnqaxeca4+t0i9KBf+uHYGWwZORg==}
+
   '@shopify/flash-list@2.3.2':
     resolution: {integrity: sha512-vQnd0y0Ag11yzS30llaeCrtIU3xYTMe7KEOP3dveLImnVjQEUw6BEg1+Ztja6aODlVNz1BpvxtlQ5eZGxiLwKw==}
     peerDependencies:
@@ -3897,6 +3918,9 @@ packages:
 
   '@types/ms@2.1.0':
     resolution: {integrity: sha512-GsCCIZDE/p3i96vtEqx+7dBUGXrc7zeSK3wwPHIaRThS+9OhWIXRqzs4d6k1SVU8g91DrNRWxWUGhp5KXQb2VA==}
+
+  '@types/negotiator@0.6.5':
+    resolution: {integrity: sha512-MPOlB48mfWhoUlynY0ga7CFsXIPcH6vGPkjzXMn2p+4PH1QUyn2KPtw0hrLLmO6SaX4zse3X6h2x/083vveAlA==}
 
   '@types/node@26.6.6':
     resolution: {integrity: sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==}
@@ -4804,6 +4828,10 @@ packages:
 
   cookie-es@3.1.1:
     resolution: {integrity: sha512-UaXxwISYJPTr9hwQxMFYZ7kNhSXboMXP+Z3TRX6f1/NyaGPfuNUZOWP1pUEb75B2HjfklIYLVRfWiFZJyC6Npg==}
+
+  cookie@2.0.2:
+    resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
+    engines: {node: '>=22'}
 
   core-js-compat@3.51.0:
     resolution: {integrity: sha512-52r6fkXgxv4GLMjmFcMWRx7X9bw071xTTdrDcdyPGRqU2oE+9pCG0bAOMifSBdLw0JRBZKEF0q3B55qPlLuE8g==}
@@ -5840,6 +5868,39 @@ packages:
       typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
       typescript:
+        optional: true
+
+  ical-generator@11.1.3:
+    resolution: {integrity: sha512-Wim2JmodqbNtyXXKU8X8+2RFnm0NPfm/Ww6zXaTuOEa2Ui0ZlNzVrKGr8+1pfrW2ik66dfbqu6p9nRF1B9pA2g==}
+    engines: {node: 22 || >=24.0.0}
+    peerDependencies:
+      '@touch4it/ical-timezones': '>=1.6.0'
+      '@types/luxon': '>= 1.26.0'
+      '@types/mocha': '>= 8.2.1'
+      '@types/node': '*'
+      dayjs: '>= 1.10.0'
+      luxon: '>= 1.26.0'
+      moment: '>= 2.29.0'
+      moment-timezone: '>= 0.5.33'
+      rrule: '>= 2.6.8'
+    peerDependenciesMeta:
+      '@touch4it/ical-timezones':
+        optional: true
+      '@types/luxon':
+        optional: true
+      '@types/mocha':
+        optional: true
+      '@types/node':
+        optional: true
+      dayjs:
+        optional: true
+      luxon:
+        optional: true
+      moment:
+        optional: true
+      moment-timezone:
+        optional: true
+      rrule:
         optional: true
 
   iconv-lite@0.6.3:
@@ -11532,6 +11593,8 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.68.9':
     optional: true
 
+  '@scure/base@2.4.0': {}
+
   '@shopify/flash-list@2.3.2(@babel/runtime@8.1.2)(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       '@babel/runtime': 8.1.2
@@ -12092,6 +12155,8 @@ snapshots:
       '@types/unist': 3.0.3
 
   '@types/ms@2.1.0': {}
+
+  '@types/negotiator@0.6.5': {}
 
   '@types/node@26.6.6':
     dependencies:
@@ -13014,6 +13079,8 @@ snapshots:
   convert-source-map@2.0.0: {}
 
   cookie-es@3.1.1: {}
+
+  cookie@2.0.2: {}
 
   core-js-compat@3.51.0:
     dependencies:
@@ -14100,6 +14167,10 @@ snapshots:
   i18next@27.2.5(typescript@7.0.2):
     optionalDependencies:
       typescript: 7.0.2
+
+  ical-generator@11.1.3(@types/node@26.6.6):
+    optionalDependencies:
+      '@types/node': 26.6.6
 
   iconv-lite@0.6.3:
     dependencies:

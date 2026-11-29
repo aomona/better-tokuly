@@ -2,6 +2,7 @@ import { common, type notify } from "@tokuly/api";
 import { readStorage } from "@tokuly/core/stored";
 import * as v from "valibot";
 import i18n from "#/lib/i18n";
+import { loadNow } from "#/lib/load-module";
 import { pushClient } from "./api";
 
 /**
@@ -92,12 +93,10 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   return registration.pushManager.getSubscription();
 }
 
-function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
-  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
-  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
+/** The server's VAPID key (base64url, RFC 4648; with or without its padding) as bytes. */
+async function base64UrlToBytes(value: string): Promise<Uint8Array<ArrayBuffer>> {
+  const { base64url, base64urlnopad } = await loadNow(() => import("@scure/base"));
+  return new Uint8Array((value.endsWith("=") ? base64url : base64urlnopad).decode(value));
 }
 
 function sameBytes(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
@@ -111,7 +110,7 @@ async function subscribe(vapidPublicKey: string): Promise<PushSubscription> {
   const registration = await serviceWorker();
   if (!registration) throw new PushError("unsupported");
   if (!vapidPublicKey) throw new PushError("unavailable");
-  const key = base64UrlToBytes(vapidPublicKey);
+  const key = await base64UrlToBytes(vapidPublicKey);
   try {
     const existing = await registration.pushManager.getSubscription();
     if (existing) {

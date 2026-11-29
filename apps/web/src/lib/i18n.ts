@@ -7,6 +7,8 @@ import {
 import { type BackendModule, createInstance, type i18n as I18n, type Resource } from "i18next";
 import { initReactI18next } from "react-i18next";
 
+import { loadNow } from "./load-module";
+
 export { type Language, normalizeLanguage, SUPPORTED_LANGUAGES } from "@tokuly/i18n/language";
 
 /** Cookie remembering the chosen language, so the server renders in it too. */
@@ -180,8 +182,18 @@ export function namespacesOf(keys: readonly string[]): string[] {
 }
 
 export function setLanguage(language: Language): void {
-  // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API is not in every browser the app supports.
-  document.cookie = `${LANGUAGE_COOKIE}=${language}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  // Remembered for the next page the server renders; the page itself changes at once.
+  void loadNow(() => import("./cookies")).then(
+    ({ writeCookie }) =>
+      writeCookie({
+        name: LANGUAGE_COOKIE,
+        value: language,
+        path: "/",
+        maxAge: 31_536_000,
+        sameSite: "lax",
+      }),
+    () => {},
+  );
   document.documentElement.lang = language;
   void i18n.changeLanguage(language);
 }

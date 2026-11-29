@@ -1,3 +1,4 @@
+import { loadNow } from "#/lib/load-module";
 import { addDays } from "./dates";
 
 /** One calendar event for an `.ics` file: on a day (`date`) or at a time (`start`). */
@@ -16,74 +17,40 @@ export interface IcsEvent {
   url?: string;
 }
 
-function escapeText(text: string): string {
-  return text
-    .replace(/\\/g, "\\\\")
-    .replace(/;/g, "\\;")
-    .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
-}
-
-/** Lines longer than 75 bytes continue on the next line after a space (RFC 5545). */
-function fold(line: string): string {
-  const encoder = new TextEncoder();
-  if (encoder.encode(line).length <= 75) return line;
-  const parts: string[] = [];
-  let current = "";
-  let size = 0;
-  for (const char of line) {
-    const bytes = encoder.encode(char).length;
-    // Continuation lines start with a space, which counts.
-    if (size + bytes > (parts.length === 0 ? 75 : 74)) {
-      parts.push(current);
-      current = "";
-      size = 0;
-    }
-    current += char;
-    size += bytes;
-  }
-  parts.push(current);
-  return parts.join("\r\n ");
-}
-
-function utcStamp(date: Date): string {
-  return `${date.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
-}
-
-const compactDay = (day: string) => day.replace(/-/g, "");
-
-/** The text of an `.ics` calendar holding `events`. */
-export function buildIcs(events: IcsEvent[], now: Date = new Date()): string {
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Tokuly//Plans//JA",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
-  ];
+/**
+ * The text of an `.ics` calendar (RFC 5545) holding `events`, written by
+ * ical-generator: escaping, 75-octet folding and UTC times are its own. It
+ * loads when a calendar is downloaded, not with the page.
+ */
+export async function buildIcs(events: IcsEvent[], now: Date = new Date()): Promise<string> {
+  const { default: ical, ICalCalendarMethod } = await loadNow(() => import("ical-generator"));
+  const calendar = ical({ prodId: "//Tokuly//Plans//JA", method: ICalCalendarMethod.PUBLISH });
   for (const event of events) {
-    if (!event.date && !event.start) continue;
-    lines.push("BEGIN:VEVENT", `UID:${event.uid}@tokuly`, `DTSTAMP:${utcStamp(now)}`);
-    if (event.start) {
-      lines.push(
-        `DTSTART:${utcStamp(event.start)}`,
-        `DTEND:${utcStamp(event.end ?? new Date(event.start.getTime() + 3_600_000))}`,
-      );
-    } else if (event.date) {
-      // An all-day event ends on the day after its last day.
-      lines.push(
-        `DTSTART;VALUE=DATE:${compactDay(event.date)}`,
-        `DTEND;VALUE=DATE:${compactDay(addDays(event.endDate ?? event.date, 1))}`,
-      );
-    }
-    lines.push(`SUMMARY:${escapeText(event.title)}`);
-    if (event.description) lines.push(`DESCRIPTION:${escapeText(event.description)}`);
-    if (event.location) lines.push(`LOCATION:${escapeText(event.location)}`);
-    if (event.url) lines.push(`URL:${event.url}`);
-    lines.push("END:VEVENT");
+    const common = {
+      id: `${event.uid}@tokuly`,
+      stamp: now,
+      summary: event.title,
+      description: event.description || null,
+      location: event.location || null,
+      url: event.url || null,
+    };
+    if (event.start)
+      calendar.createEvent({
+        ...common,
+        start: event.start,
+        end: event.end ?? new Date(event.start.getTime() + 3_600_000),
+      });
+    // An all-day event ends on the day after its last day.
+    else if (event.date)
+      calendar.createEvent({
+        ...common,
+        allDay: true,
+        start: event.date,
+        end: addDays(event.endDate ?? event.date, 1),
+      });
   }
-  lines.push("END:VCALENDAR");
-  return `${lines.map(fold).join("\r\n")}\r\n`;
+  // Every content line ends in CRLF, the last one too.
+  return `${calendar.toString().replace(/\r\n$/, "")}\r\n`;
 }
 
 /** Hands the person a calendar file to keep or open in their calendar app. */

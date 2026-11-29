@@ -141,9 +141,22 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("date-fns", "date-fns", "https://date-fns.org/", "MIT"),
         library("date-fns tz", "@date-fns/tz", "https://github.com/date-fns/tz", "MIT"),
         library("date-fns UTC", "@date-fns/utc", "https://github.com/date-fns/utc", "MIT"),
+        library("cookie", "cookie", "https://github.com/jshttp/cookie", "MIT"),
+        library(
+          "FormatJS Intl LocaleMatcher",
+          "@formatjs/intl-localematcher",
+          "https://formatjs.github.io/",
+          "MIT",
+        ),
         library("H3", "h3-js", "https://h3geo.org/", "Apache-2.0"),
         library("hls.js", "hls.js", "https://github.com/video-dev/hls.js", "Apache-2.0"),
         library("idb", "idb", "https://github.com/jakearchibald/idb", "ISC"),
+        library(
+          "ical-generator",
+          "ical-generator",
+          "https://github.com/sebbo2002/ical-generator",
+          "MIT",
+        ),
         library("i18next", "i18next", "https://www.i18next.com/", "MIT"),
         library(
           "dotLottie Web",
@@ -168,6 +181,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
           "ISC",
         ),
         library("Motion", "motion", "https://motion.dev/", "MIT"),
+        library("negotiator", "negotiator", "https://github.com/jshttp/negotiator", "MIT"),
         library("Nitro", "nitro", "https://nitro.build/", "MIT"),
         library(
           "Protobuf-ES",
@@ -215,6 +229,7 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("remark-parse", "remark-parse", "https://remark.js.org/", "MIT"),
         library("SimpleWebAuthn", "@simplewebauthn/browser", "https://simplewebauthn.dev/", "MIT"),
         library("Supercluster", "supercluster", "https://github.com/mapbox/supercluster", "ISC"),
+        library("scure-base", "@scure/base", "https://github.com/paulmillr/scure-base", "MIT"),
         library("Sonner", "sonner", "https://sonner.emilkowal.ski/", "MIT"),
         library("TanStack Query", "@tanstack/react-query", "https://tanstack.com/query", "MIT"),
         library("TanStack Query Core", "@tanstack/query-core", "https://tanstack.com/query", "MIT"),

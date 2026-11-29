@@ -83,7 +83,9 @@ export function CalendarScreen({
       const plansById = new Map(loaded.flatMap((plan) => (plan ? [[plan.id, plan] as const] : [])));
       downloadIcs(
         `tokuly-${month}.ics`,
-        buildIcs(calendarIcsEvents(entries, plansById, i18n.language, window.location.origin)),
+        await buildIcs(
+          calendarIcsEvents(entries, plansById, i18n.language, window.location.origin),
+        ),
       );
     },
     onSuccess: () => toast.success(t("calendar.exported", { count: entries.length })),

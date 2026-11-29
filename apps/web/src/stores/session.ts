@@ -1,6 +1,7 @@
 import type { identity, SessionState } from "@tokuly/api";
 import { create } from "zustand";
 import { api } from "#/lib/api";
+import { loadNow } from "#/lib/load-module";
 import { forgetSignedOutAccount } from "#/seams/sign-out";
 
 interface SessionStore {
@@ -28,12 +29,11 @@ const SESSION_HINT_KEY = "tokuly.signedIn";
 const HANDOFF_HINT_COOKIE = "tokuly_session_hint";
 
 /** Takes the hand-off's hint, if it is there (once: it is removed). */
-function takeHandoffHint(): boolean {
-  const present = document.cookie
-    .split(";")
-    .some((pair) => pair.trim().startsWith(`${HANDOFF_HINT_COOKIE}=`));
-  // biome-ignore lint/suspicious/noDocumentCookie: a fixed value, and the Cookie Store API is not in every browser yet
-  if (present) document.cookie = `${HANDOFF_HINT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+async function takeHandoffHint(): Promise<boolean> {
+  const { readCookie, writeCookie } = await loadNow(() => import("#/lib/cookies"));
+  const present = readCookie(HANDOFF_HINT_COOKIE) !== undefined;
+  if (present)
+    writeCookie({ name: HANDOFF_HINT_COOKIE, value: "", path: "/", maxAge: 0, sameSite: "lax" });
   return present;
 }
 
@@ -119,9 +119,18 @@ export function startSession(): void {
         console.error("sign-out: the cleanup could not run", error),
       );
   });
-  const handedOff = takeHandoffHint();
-  if (handedOff || window.localStorage.getItem(SESSION_HINT_KEY)) void session.restore();
-  else session.assumeSignedOut();
+  // A session this browser had: restored at once. Otherwise the hand-off may have left one (its
+  // hint is a cookie, read once the small cookie module is in).
+  if (window.localStorage.getItem(SESSION_HINT_KEY)) {
+    void session.restore();
+    void takeHandoffHint().catch(() => false);
+  } else
+    void takeHandoffHint()
+      .catch(() => false)
+      .then((handedOff) => {
+        if (handedOff) void session.restore();
+        else session.assumeSignedOut();
+      });
 }
 
 /** The signed-in account, or `null` while unknown / signed out. */

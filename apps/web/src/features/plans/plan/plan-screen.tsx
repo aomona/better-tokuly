@@ -148,9 +148,9 @@ function LoadedPlan({ plan }: { plan: plans.Plan }) {
   });
 
   const addToCalendar = () =>
-    downloadIcs(
-      `${plan.title || "plan"}.ics`,
-      buildIcs([planIcsEvent(plan, `${window.location.origin}/plans/${plan.id}`)]),
+    void buildIcs([planIcsEvent(plan, `${window.location.origin}/plans/${plan.id}`)]).then(
+      (text) => downloadIcs(`${plan.title || "plan"}.ics`, text),
+      (error: unknown) => toast.error(errorMessage(error, { namespace: "plans" })),
     );
   const hasDay = Boolean(plan.time?.start.case);
   const actions: MenuAction[] = [
