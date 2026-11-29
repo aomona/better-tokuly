@@ -32,6 +32,9 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
 - Never wait for CI: merge after review and local checks; collect CI failures and fix them in batches;
   everything green before a release tag (11/24, 11/26). A newer push cancels older runs, main included; End to end and the iOS
   builds run on main only, iOS end to end nightly — CI must never be the bottleneck (11/27).
+- Release when it can be released: once main is green (CI, Stack, End to end) and users would notice a
+  change since the last tag, the lead tags it; the GitHub Release carries the apps (Android APK, studio
+  bundles), not only the server images (11/29, #767).
 - Pull requests that change the UI carry screenshots (phone and desktop, Japanese, test data only) (11/26).
 - One outcome per issue, one concern per PR; review fixes go on the same PR (11/26).
 - A machine-wide setting lives in machine config and is checked by `tools/agent/machine/env-check.sh`;
