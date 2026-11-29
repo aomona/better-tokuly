@@ -204,13 +204,12 @@ impl Chat {
             return Err(not_yours());
         }
         // A retried answer gets the stored message back.
-        if let Some(reply_id) = request.reply_message_id {
-            if let Some(reply) = access::find_message(core, reply_id)
+        if let Some(reply_id) = request.reply_message_id
+            && let Some(reply) = access::find_message(core, reply_id)
                 .await?
                 .filter(|reply| reply.client_id.as_deref() == Some(client_id))
-            {
-                return Ok((access, request, reply));
-            }
+        {
+            return Ok((access, request, reply));
         }
         if request.state != pov::OPEN || request.expires_at <= now() {
             return Err(pov_not_open());

@@ -127,8 +127,9 @@ fn signature(core: &Core, kind: Kind, target: &str) -> String {
 /// Whether `signed` is the signature of `target`, under the current or the
 /// previous TOKULY_SECRET (clients keep the URLs they were given).
 fn signature_matches(core: &Core, kind: Kind, target: &str, signed: &str) -> bool {
-    keys::b64url_decode(signed)
-        .is_some_and(|tag| tag.len() == 18 && core.keys.verify_mac(SIGNATURE_LABEL, signed_text(kind, target).as_bytes(), &tag))
+    keys::b64url_decode(signed).is_some_and(|tag| {
+        tag.len() == 18 && core.keys.verify_mac(SIGNATURE_LABEL, signed_text(kind, target).as_bytes(), &tag)
+    })
 }
 
 /// Where a picture lives, seen from this instance.

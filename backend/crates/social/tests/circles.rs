@@ -230,7 +230,9 @@ async fn many_member_changes_at_once_from_one_account_go_through() {
     }
     let close = ctx.close_friends(&owner).await;
     // More concurrent calls than the test pool has connections, each holding locks.
-    let results = futures::future::join_all(fans.iter().map(|fan| async { ctx.add_to_circle(&owner, &close.id, &[fan]).await })).await;
+    let results =
+        futures::future::join_all(fans.iter().map(|fan| async { ctx.add_to_circle(&owner, &close.id, &[fan]).await }))
+            .await;
     assert!(results.iter().all(|r| r.is_ok()), "{results:?}");
     assert_eq!(member_ids(&ctx, &owner, &close.id).await.len(), 12);
     // Unfollows racing with adds leave no member without a tie.
@@ -332,7 +334,7 @@ async fn the_audience_api_covers_followers_friends_and_circles() {
                 let many = graph::may_see_many(core, viewer_id, &items).await.unwrap();
                 for (i, audience) in audiences.iter().enumerate() {
                     let mut wanted = sees[i];
-                    if locked && *audience == Public && matches!(viewer, None)
+                    if locked && *audience == Public && viewer.is_none()
                         || locked && *audience == Public && viewer.is_some_and(|v| v.id == stranger.id)
                     {
                         wanted = false; // a locked owner's public content is for followers and friends

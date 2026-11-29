@@ -38,7 +38,10 @@ impl DataExporter for WalletExporter {
 
     async fn export(&self, user_id: Uuid) -> AppResult<serde_json::Value> {
         let account: Option<(i64, i64, Option<i64>)> =
-            sqlx::query_as("SELECT coins, earnings, monthly_limit_yen FROM wallet_accounts WHERE user_id = $1").bind(user_id).fetch_optional(&self.db).await?;
+            sqlx::query_as("SELECT coins, earnings, monthly_limit_yen FROM wallet_accounts WHERE user_id = $1")
+                .bind(user_id)
+                .fetch_optional(&self.db)
+                .await?;
         let (coins, earnings, monthly_limit_yen) = account.unwrap_or((0, 0, None));
 
         let entries = fetch_entries(&self.db, user_id, Scope::ALL, None, MAX_EXPORTED_ENTRIES + 1, None).await?;
@@ -67,7 +70,14 @@ impl DataExporter for WalletExporter {
             })
             .collect();
 
-        let purchases: Vec<PurchaseRow> = sqlx::query_as(concat!("SELECT ", crate::purchases::purchase_columns!(), " FROM wallet_purchases WHERE user_id = $1 ORDER BY id")).bind(user_id).fetch_all(&self.db).await?;
+        let purchases: Vec<PurchaseRow> = sqlx::query_as(concat!(
+            "SELECT ",
+            crate::purchases::purchase_columns!(),
+            " FROM wallet_purchases WHERE user_id = $1 ORDER BY id"
+        ))
+        .bind(user_id)
+        .fetch_all(&self.db)
+        .await?;
         let purchases: Vec<serde_json::Value> = purchases
             .iter()
             .map(|purchase| {
@@ -86,7 +96,14 @@ impl DataExporter for WalletExporter {
             })
             .collect();
 
-        let payouts: Vec<PayoutRow> = sqlx::query_as(concat!("SELECT ", crate::payouts::payout_columns!(), " FROM wallet_payout_requests WHERE user_id = $1 ORDER BY id")).bind(user_id).fetch_all(&self.db).await?;
+        let payouts: Vec<PayoutRow> = sqlx::query_as(concat!(
+            "SELECT ",
+            crate::payouts::payout_columns!(),
+            " FROM wallet_payout_requests WHERE user_id = $1 ORDER BY id"
+        ))
+        .bind(user_id)
+        .fetch_all(&self.db)
+        .await?;
         let payouts: Vec<serde_json::Value> = payouts
             .iter()
             .map(|payout| {

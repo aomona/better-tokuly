@@ -11,12 +11,27 @@ use tokuly_wallet::{PaymentState, WalletConfig};
 const COMPLETED: Option<PurchaseStatus> = Some(PurchaseStatus::PURCHASE_STATUS_COMPLETED);
 const PENDING: Option<PurchaseStatus> = Some(PurchaseStatus::PURCHASE_STATUS_PENDING);
 
-async fn start(app: &TestApp, user: &TestUser, package_id: &str, provider: &str, idempotency_key: &str) -> Result<StartPurchaseResponse, tokuly_testkit::RpcError> {
-    let request = StartPurchaseRequest { package_id: package_id.to_owned(), provider: provider.to_owned(), idempotency_key: idempotency_key.to_owned(), ..Default::default() };
+async fn start(
+    app: &TestApp,
+    user: &TestUser,
+    package_id: &str,
+    provider: &str,
+    idempotency_key: &str,
+) -> Result<StartPurchaseResponse, tokuly_testkit::RpcError> {
+    let request = StartPurchaseRequest {
+        package_id: package_id.to_owned(),
+        provider: provider.to_owned(),
+        idempotency_key: idempotency_key.to_owned(),
+        ..Default::default()
+    };
     app.call(&format!("{WALLET}/StartPurchase"), Some(user), &request).await
 }
 
-async fn confirm(app: &TestApp, user: &TestUser, purchase_id: &str) -> Result<ConfirmPurchaseResponse, tokuly_testkit::RpcError> {
+async fn confirm(
+    app: &TestApp,
+    user: &TestUser,
+    purchase_id: &str,
+) -> Result<ConfirmPurchaseResponse, tokuly_testkit::RpcError> {
     let request = ConfirmPurchaseRequest { purchase_id: purchase_id.to_owned(), ..Default::default() };
     app.call(&format!("{WALLET}/ConfirmPurchase"), Some(user), &request).await
 }
@@ -30,7 +45,8 @@ async fn get(app: &TestApp, user: &TestUser, purchase_id: &str) -> Purchase {
 #[tokio::test]
 async fn coin_packages_are_listed_for_everyone() {
     let (app, _) = app().await;
-    let response: ListCoinPackagesResponse = app.call(&format!("{WALLET}/ListCoinPackages"), None, &ListCoinPackagesRequest::default()).await.unwrap();
+    let response: ListCoinPackagesResponse =
+        app.call(&format!("{WALLET}/ListCoinPackages"), None, &ListCoinPackagesRequest::default()).await.unwrap();
     assert_eq!(response.providers, vec!["development"]);
     let skus: Vec<&str> = response.packages.iter().map(|package| package.sku.as_str()).collect();
     for sku in ["coins_100", "coins_500", "coins_1000", "coins_3000", "coins_5000", "coins_10000"] {
@@ -38,7 +54,10 @@ async fn coin_packages_are_listed_for_everyone() {
     }
     assert!(response.packages.is_sorted_by_key(|package| package.sort_order), "shop order");
     let popular = response.packages.iter().find(|package| package.sku == "coins_1000").unwrap();
-    assert_eq!((popular.coins, popular.bonus_coins, popular.price_minor, popular.currency.as_str()), (1000, 60, 1000, "JPY"));
+    assert_eq!(
+        (popular.coins, popular.bonus_coins, popular.price_minor, popular.currency.as_str()),
+        (1000, 60, 1000, "JPY")
+    );
     assert_eq!(popular.badge.as_known(), Some(PackageBadge::PACKAGE_BADGE_POPULAR));
     assert!(popular.active);
 }
@@ -53,7 +72,10 @@ async fn development_purchase_completes_on_the_spot() {
     let response = start(&app, &buyer, &package.id, "", "").await.unwrap();
     let purchase = response.purchase.into_option().unwrap();
     assert_eq!(purchase.status.as_known(), COMPLETED);
-    assert_eq!((purchase.provider.as_str(), purchase.sku.as_str(), purchase.coins, purchase.bonus_coins, purchase.price_minor), ("development", "coins_1000", 1000, 60, 1000));
+    assert_eq!(
+        (purchase.provider.as_str(), purchase.sku.as_str(), purchase.coins, purchase.bonus_coins, purchase.price_minor),
+        ("development", "coins_1000", 1000, 60, 1000)
+    );
     assert!(purchase.checkout_url.is_empty() && !purchase.entry_id.is_empty());
     assert!(purchase.completed_at.as_option().is_some());
     assert_eq!(response.balance.as_option().unwrap().coins, 1060, "coins plus bonus");
@@ -61,7 +83,10 @@ async fn development_purchase_completes_on_the_spot() {
     // The grant is an ordinary ledger entry.
     let entries = history(&app, &buyer).await;
     assert_eq!(entries.len(), 1);
-    assert_eq!((entries[0].id.as_str(), entries[0].reason.as_str(), entries[0].coins_delta, entries[0].description.as_str()), (purchase.entry_id.as_str(), "purchase", 1060, "コインを購入しました"));
+    assert_eq!(
+        (entries[0].id.as_str(), entries[0].reason.as_str(), entries[0].coins_delta, entries[0].description.as_str()),
+        (purchase.entry_id.as_str(), "purchase", 1060, "コインを購入しました")
+    );
 
     // A receipt lands in the inbox (no push: the buyer watched it happen)...
     let notices = notifications(&app, &buyer, "wallet.purchase").await;
@@ -75,7 +100,8 @@ async fn development_purchase_completes_on_the_spot() {
     assert_eq!((pushed.id.as_str(), pushed.status.as_known()), (purchase.id.as_str(), COMPLETED));
 
     assert_eq!(get(&app, &buyer, &purchase.id).await.status.as_known(), COMPLETED);
-    let list: ListPurchasesResponse = app.call(&format!("{WALLET}/ListPurchases"), Some(&buyer), &ListPurchasesRequest::default()).await.unwrap();
+    let list: ListPurchasesResponse =
+        app.call(&format!("{WALLET}/ListPurchases"), Some(&buyer), &ListPurchasesRequest::default()).await.unwrap();
     assert_eq!(list.purchases.len(), 1);
     assert_eq!(list.purchases[0].id, purchase.id);
     assert_eq!(postings_sum(&app).await, 0);
@@ -121,7 +147,8 @@ async fn start_purchase_validates_its_input() {
         assert_eq!(err.reason, reason, "{err}");
     }
     let request = StartPurchaseRequest { package_id: package.id.clone(), ..Default::default() };
-    let err = app.call::<_, StartPurchaseResponse>(&format!("{WALLET}/StartPurchase"), None, &request).await.unwrap_err();
+    let err =
+        app.call::<_, StartPurchaseResponse>(&format!("{WALLET}/StartPurchase"), None, &request).await.unwrap_err();
     assert_eq!(err.reason, "SIGN_IN_REQUIRED");
     assert_eq!(balance(&app, &buyer).await.coins, 0);
 }
@@ -133,7 +160,8 @@ async fn hosted_checkout_completes_when_the_provider_confirms() {
     let buyer = app.user("hosted").await;
     let package = package(&app, "coins_500").await;
 
-    let listed: ListCoinPackagesResponse = app.call(&format!("{WALLET}/ListCoinPackages"), None, &ListCoinPackagesRequest::default()).await.unwrap();
+    let listed: ListCoinPackagesResponse =
+        app.call(&format!("{WALLET}/ListCoinPackages"), None, &ListCoinPackagesRequest::default()).await.unwrap();
     assert_eq!(listed.providers, vec!["development", "fakepay"], "the default provider comes first");
 
     let started = start(&app, &buyer, &package.id, "fakepay", "").await.unwrap();
@@ -161,7 +189,10 @@ async fn hosted_checkout_completes_when_the_provider_confirms() {
     let stranger = app.user("stranger").await;
     assert_eq!(confirm(&app, &stranger, &purchase.id).await.unwrap_err().reason, "PURCHASE_NOT_FOUND");
     let request = GetPurchaseRequest { purchase_id: purchase.id.clone(), ..Default::default() };
-    let err = app.call::<_, GetPurchaseResponse>(&format!("{WALLET}/GetPurchase"), Some(&stranger), &request).await.unwrap_err();
+    let err = app
+        .call::<_, GetPurchaseResponse>(&format!("{WALLET}/GetPurchase"), Some(&stranger), &request)
+        .await
+        .unwrap_err();
     assert_eq!((err.code.as_str(), err.reason.as_str()), ("not_found", "PURCHASE_NOT_FOUND"));
     let err = app.call::<_, GetPurchaseResponse>(&format!("{WALLET}/GetPurchase"), None, &request).await.unwrap_err();
     assert_eq!(err.reason, "SIGN_IN_REQUIRED");
@@ -175,14 +206,24 @@ async fn declined_and_cancelled_purchases_grant_nothing_unless_paid_after_all() 
     let package = package(&app, "coins_100").await;
     let cancel = |purchase_id: String, user: TestUser| {
         let app = &app;
-        async move { app.call::<_, CancelPurchaseResponse>(&format!("{WALLET}/CancelPurchase"), Some(&user), &CancelPurchaseRequest { purchase_id, ..Default::default() }).await }
+        async move {
+            app.call::<_, CancelPurchaseResponse>(
+                &format!("{WALLET}/CancelPurchase"),
+                Some(&user),
+                &CancelPurchaseRequest { purchase_id, ..Default::default() },
+            )
+            .await
+        }
     };
 
     // Declined by the provider.
     let declined = start(&app, &buyer, &package.id, "fakepay", "").await.unwrap().purchase.into_option().unwrap();
     fakepay.set(&provider_ref(&app, &declined.id).await, PaymentState::Failed { reason: "card_declined".into() });
     let failed = confirm(&app, &buyer, &declined.id).await.unwrap().purchase.into_option().unwrap();
-    assert_eq!((failed.status.as_known(), failed.failure_reason.as_str()), (Some(PurchaseStatus::PURCHASE_STATUS_FAILED), "card_declined"));
+    assert_eq!(
+        (failed.status.as_known(), failed.failure_reason.as_str()),
+        (Some(PurchaseStatus::PURCHASE_STATUS_FAILED), "card_declined")
+    );
     assert_eq!(cancel(declined.id.clone(), buyer.clone()).await.unwrap_err().reason, "PURCHASE_NOT_PENDING");
 
     // Cancelled by the buyer; only they can, and only once.
@@ -228,8 +269,15 @@ async fn provider_webhooks_settle_purchases() {
     assert_eq!(notices.len(), 1);
     assert_eq!(notices[0]["push"].as_bool(), Some(true));
 
-    assert_eq!(wallet.settle_purchase("fakepay", "fp_unknown", PaymentState::Paid).await.unwrap_err().reason, "PURCHASE_NOT_FOUND");
-    assert_eq!(wallet.settle_purchase("development", &reference, PaymentState::Paid).await.unwrap_err().reason, "PURCHASE_NOT_FOUND", "references are per provider");
+    assert_eq!(
+        wallet.settle_purchase("fakepay", "fp_unknown", PaymentState::Paid).await.unwrap_err().reason,
+        "PURCHASE_NOT_FOUND"
+    );
+    assert_eq!(
+        wallet.settle_purchase("development", &reference, PaymentState::Paid).await.unwrap_err().reason,
+        "PURCHASE_NOT_FOUND",
+        "references are per provider"
+    );
 }
 
 #[tokio::test]
@@ -241,7 +289,11 @@ async fn overdue_purchases_expire_after_a_last_look_at_the_provider() {
     let overdue = |purchase_id: String| {
         let app = &app;
         async move {
-            sqlx::query("UPDATE wallet_purchases SET expires_at = now() - interval '1 minute' WHERE id = $1::uuid").bind(purchase_id).execute(&app.core.db).await.unwrap();
+            sqlx::query("UPDATE wallet_purchases SET expires_at = now() - interval '1 minute' WHERE id = $1::uuid")
+                .bind(purchase_id)
+                .execute(&app.core.db)
+                .await
+                .unwrap();
         }
     };
 
@@ -255,8 +307,16 @@ async fn overdue_purchases_expire_after_a_last_look_at_the_provider() {
 
     wallet.run_maintenance(false).await;
     assert_eq!(get(&app, &buyer, &unpaid.id).await.status.as_known(), Some(PurchaseStatus::PURCHASE_STATUS_EXPIRED));
-    assert_eq!(get(&app, &buyer, &paid_silently.id).await.status.as_known(), COMPLETED, "a payment nobody reported is still honoured");
-    assert_eq!(get(&app, &buyer, &in_time.id).await.status.as_known(), PENDING, "purchases with time left are untouched");
+    assert_eq!(
+        get(&app, &buyer, &paid_silently.id).await.status.as_known(),
+        COMPLETED,
+        "a payment nobody reported is still honoured"
+    );
+    assert_eq!(
+        get(&app, &buyer, &in_time.id).await.status.as_known(),
+        PENDING,
+        "purchases with time left are untouched"
+    );
     assert_eq!(balance(&app, &buyer).await.coins, 100);
 
     // While the provider cannot be asked, an overdue purchase waits rather than being written off.
@@ -268,7 +328,10 @@ async fn overdue_purchases_expire_after_a_last_look_at_the_provider() {
     assert_eq!((err.code.as_str(), err.reason.as_str()), ("unavailable", "PAYMENT_PROVIDER_ERROR"));
     *fakepay.down.lock().unwrap() = false;
     wallet.run_maintenance(false).await;
-    assert_eq!(get(&app, &buyer, &unreachable.id).await.status.as_known(), Some(PurchaseStatus::PURCHASE_STATUS_EXPIRED));
+    assert_eq!(
+        get(&app, &buyer, &unreachable.id).await.status.as_known(),
+        Some(PurchaseStatus::PURCHASE_STATUS_EXPIRED)
+    );
 }
 
 #[tokio::test]
@@ -276,7 +339,8 @@ async fn without_a_provider_coins_cannot_be_bought() {
     let (app, wallet) = app_with(WalletConfig { dev_provider: Some(false), ..Default::default() }).await;
     assert!(wallet.payment_providers().is_empty());
     let buyer = app.user("nobuy").await;
-    let listed: ListCoinPackagesResponse = app.call(&format!("{WALLET}/ListCoinPackages"), None, &ListCoinPackagesRequest::default()).await.unwrap();
+    let listed: ListCoinPackagesResponse =
+        app.call(&format!("{WALLET}/ListCoinPackages"), None, &ListCoinPackagesRequest::default()).await.unwrap();
     assert!(listed.providers.is_empty());
     assert!(!listed.packages.is_empty(), "prices are still shown");
     let package_id = listed.packages[0].id.clone();
@@ -300,18 +364,34 @@ impl tokuly_wallet::PaymentProvider for SlowPay {
         "slowpay"
     }
 
-    async fn create_checkout(&self, _order: &tokuly_wallet::PurchaseOrder) -> tokuly_core::AppResult<tokuly_wallet::Checkout> {
+    async fn create_checkout(
+        &self,
+        _order: &tokuly_wallet::PurchaseOrder,
+    ) -> tokuly_core::AppResult<tokuly_wallet::Checkout> {
         tokio::time::sleep(Duration::from_millis(300)).await;
         let reference = format!("sp_{}", tokuly_core::ids::random_base62(12));
         self.opened.lock().unwrap().push(reference.clone());
-        Ok(tokuly_wallet::Checkout { checkout_url: Some(format!("https://pay.example/{reference}")), reference, state: PaymentState::Pending })
+        Ok(tokuly_wallet::Checkout {
+            checkout_url: Some(format!("https://pay.example/{reference}")),
+            reference,
+            state: PaymentState::Pending,
+        })
     }
 
-    async fn confirm(&self, _order: &tokuly_wallet::PurchaseOrder, _reference: &str, _client_proof: &str) -> tokuly_core::AppResult<PaymentState> {
+    async fn confirm(
+        &self,
+        _order: &tokuly_wallet::PurchaseOrder,
+        _reference: &str,
+        _client_proof: &str,
+    ) -> tokuly_core::AppResult<PaymentState> {
         Ok(PaymentState::Pending)
     }
 
-    async fn cancel_checkout(&self, _order: &tokuly_wallet::PurchaseOrder, reference: &str) -> tokuly_core::AppResult<()> {
+    async fn cancel_checkout(
+        &self,
+        _order: &tokuly_wallet::PurchaseOrder,
+        reference: &str,
+    ) -> tokuly_core::AppResult<()> {
         self.voided.lock().unwrap().push(reference.to_owned());
         Ok(())
     }
@@ -330,8 +410,12 @@ async fn a_retry_during_checkout_leaves_one_payable_checkout() {
     let coins_500 = package(&app, "coins_500").await;
     let retry_key = key("buy");
 
-    let (first, second) = tokio::join!(start(&app, &buyer, &coins_500.id, "slowpay", &retry_key), start(&app, &buyer, &coins_500.id, "slowpay", &retry_key));
-    let (first, second) = (first.unwrap().purchase.into_option().unwrap(), second.unwrap().purchase.into_option().unwrap());
+    let (first, second) = tokio::join!(
+        start(&app, &buyer, &coins_500.id, "slowpay", &retry_key),
+        start(&app, &buyer, &coins_500.id, "slowpay", &retry_key)
+    );
+    let (first, second) =
+        (first.unwrap().purchase.into_option().unwrap(), second.unwrap().purchase.into_option().unwrap());
     assert_eq!(first.id, second.id, "one purchase");
     assert_eq!(first.checkout_url, second.checkout_url, "both calls send the buyer to the same checkout");
     let kept = provider_ref(&app, &first.id).await;

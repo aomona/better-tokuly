@@ -70,7 +70,11 @@ async fn every_token_that_existed_stops_working_and_one_made_meanwhile_does_not(
         assert_eq!(whoami(&elsewhere, &with_token(&alice, secret)).await.unwrap_err().reason, "TOKEN_REVOKED");
     }
     for refresh_token in [&refresh_token, &renewed_refresh] {
-        assert_eq!(refresh(&ctx, &app, refresh_token).await.error(), "invalid_grant", "the application asks its user again");
+        assert_eq!(
+            refresh(&ctx, &app, refresh_token).await.error(),
+            "invalid_grant",
+            "the application asks its user again"
+        );
     }
     assert_eq!(exchange(&ctx, &app, &code, &verifier).await.error(), "invalid_grant", "a code alice's old session got");
     let collected = ctx

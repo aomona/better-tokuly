@@ -46,12 +46,7 @@ async fn check_in(ctx: &Ctx, user: &TestUser, request: CheckInRequest) -> Result
 
 /// The latest search-index change for a place.
 async fn search_change(ctx: &Ctx, place_id: &str) -> Option<Event> {
-    ctx.app
-        .events("search.changed")
-        .await
-        .into_iter()
-        .filter(|event| event.data["id"] == serde_json::json!(place_id))
-        .next_back()
+    ctx.app.events("search.changed").await.into_iter().rfind(|event| event.data["id"] == serde_json::json!(place_id))
 }
 
 #[tokio::test]

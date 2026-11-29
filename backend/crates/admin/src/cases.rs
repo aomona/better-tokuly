@@ -10,7 +10,10 @@ use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Postgres, QueryBuilder};
 use tokuly_core::prelude::*;
 use tokuly_proto::{
-    admin::{AssigneeFilter, CaseNote, CaseReport, CaseSort, CaseStatus, ModerationCase, ReportCategory, UserModerationSummary},
+    admin::{
+        AssigneeFilter, CaseNote, CaseReport, CaseSort, CaseStatus, ModerationCase, ReportCategory,
+        UserModerationSummary,
+    },
     common::{SubjectRef, SubjectType, UserSummary},
 };
 
@@ -66,7 +69,8 @@ impl CaseRow {
 
     /// Whether the case is about `user_id`: their content, or their account.
     pub fn is_about(&self, user_id: Uuid) -> bool {
-        self.subject_owner_id == Some(user_id) || (self.subject_type == SubjectType::SUBJECT_TYPE_USER as i32 && self.subject_id == user_id)
+        self.subject_owner_id == Some(user_id)
+            || (self.subject_type == SubjectType::SUBJECT_TYPE_USER as i32 && self.subject_id == user_id)
     }
 
     /// The owner as far as a view may name them: a hidden owner only when
@@ -86,7 +90,12 @@ impl CaseRow {
         let opaque = self.owner_hidden && !reveal_hidden;
         ModerationCase {
             id: self.id.to_string(),
-            subject: SubjectRef { r#type: self.subject_type.into(), id: self.subject_id.to_string(), ..Default::default() }.into(),
+            subject: SubjectRef {
+                r#type: self.subject_type.into(),
+                id: self.subject_id.to_string(),
+                ..Default::default()
+            }
+            .into(),
             subject_title: self.subject_title.clone(),
             subject_path: self.subject_path.clone(),
             subject_owner: person(self.shown_owner(reveal_hidden)).into(),
@@ -191,8 +200,14 @@ impl Admin {
 
     /// One page of the queue. Each sort order has its own keyset, so a cursor
     /// from one order is rejected by another.
-    pub(crate) async fn find_cases(&self, viewer: Uuid, filter: &CaseFilter, page: &Page) -> AppResult<(Vec<CaseRow>, tokuly_proto::common::PageInfo)> {
-        let mut query: QueryBuilder<Postgres> = QueryBuilder::new(concat!("SELECT ", case_columns!(), " FROM moderation_cases WHERE status = "));
+    pub(crate) async fn find_cases(
+        &self,
+        viewer: Uuid,
+        filter: &CaseFilter,
+        page: &Page,
+    ) -> AppResult<(Vec<CaseRow>, tokuly_proto::common::PageInfo)> {
+        let mut query: QueryBuilder<Postgres> =
+            QueryBuilder::new(concat!("SELECT ", case_columns!(), " FROM moderation_cases WHERE status = "));
         query.push_bind(if filter.open { STATUS_OPEN } else { STATUS_RESOLVED });
         match (filter.assignee_id, filter.assignee) {
             (Some(assignee_id), _) => {
@@ -288,13 +303,20 @@ impl Admin {
         if self.core.cache.exists(&seen).await? {
             return Ok(());
         }
-        self.core.cache.rate_limit(&format!("admin-reveals:{}", staff.id), self.cfg.moderator_reveals_per_hour, REVEAL_WINDOW).await?;
+        self.core
+            .cache
+            .rate_limit(&format!("admin-reveals:{}", staff.id), self.cfg.moderator_reveals_per_hour, REVEAL_WINDOW)
+            .await?;
         self.core.cache.set_nx(&seen, "1", REVEAL_WINDOW).await?;
         Ok(())
     }
 
     /// One page of a case's reports, newest first.
-    pub(crate) async fn case_reports(&self, case_id: Uuid, page: &Page) -> AppResult<(Vec<CaseReport>, tokuly_proto::common::PageInfo)> {
+    pub(crate) async fn case_reports(
+        &self,
+        case_id: Uuid,
+        page: &Page,
+    ) -> AppResult<(Vec<CaseReport>, tokuly_proto::common::PageInfo)> {
         let cursor = page.decode::<(DateTime<Utc>, Uuid)>()?;
         let mut rows: Vec<ReportRow> = sqlx::query_as(
             "SELECT id, reporter_id, category, text, created_at FROM moderation_reports
@@ -340,8 +362,19 @@ impl Admin {
     /// would move the moment such a post is reported or acted on, and say
     /// whose it is to anyone watching. `revealed` is the one anonymous post a
     /// `GetCase` has just named the author of, which is counted.
-    pub(crate) async fn moderation_summary(&self, user_id: Uuid, revealed: Option<(i32, Uuid)>) -> AppResult<UserModerationSummary> {
-        let (reports_received, reports_filed, open_cases, warnings, content_removals, suspensions): (i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+    pub(crate) async fn moderation_summary(
+        &self,
+        user_id: Uuid,
+        revealed: Option<(i32, Uuid)>,
+    ) -> AppResult<UserModerationSummary> {
+        let (reports_received, reports_filed, open_cases, warnings, content_removals, suspensions): (
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+            i64,
+        ) = sqlx::query_as(
             "WITH cases AS (
                       SELECT report_count, status FROM moderation_cases
                       WHERE subject_owner_id = $1 AND (NOT owner_hidden OR (subject_type = $2 AND subject_id = $3))

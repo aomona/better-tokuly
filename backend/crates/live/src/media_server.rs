@@ -271,7 +271,12 @@ impl Live {
         // Under the previous TOKULY_SECRET too: players keep their URLs.
         let valid = expiry > now().timestamp()
             && b64url_decode(signature).is_some_and(|tag| {
-                tag.len() == 16 && self.core.keys.verify_mac(PLAYBACK_LABEL, playback_text(short_id, viewer, expiry).as_bytes(), &tag)
+                tag.len() == 16
+                    && self.core.keys.verify_mac(
+                        PLAYBACK_LABEL,
+                        playback_text(short_id, viewer, expiry).as_bytes(),
+                        &tag,
+                    )
             });
         valid.then_some(viewer)
     }

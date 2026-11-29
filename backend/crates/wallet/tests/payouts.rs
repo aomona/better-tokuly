@@ -17,7 +17,13 @@ const CANCELLED: Option<PayoutStatus> = Some(PayoutStatus::PAYOUT_STATUS_CANCELL
 const BANK: &str = "みずほ銀行 渋谷支店 普通 1234567 トクリ タロウ";
 
 fn payout_request(coins: i64) -> RequestPayoutRequest {
-    RequestPayoutRequest { coins, method: PayoutMethod::PAYOUT_METHOD_BANK_TRANSFER.into(), destination: BANK.into(), note: "よろしくお願いします!".into(), ..Default::default() }
+    RequestPayoutRequest {
+        coins,
+        method: PayoutMethod::PAYOUT_METHOD_BANK_TRANSFER.into(),
+        destination: BANK.into(),
+        note: "よろしくお願いします!".into(),
+        ..Default::default()
+    }
 }
 
 async fn request(app: &TestApp, user: &TestUser, coins: i64) -> Result<RequestPayoutResponse, RpcError> {
@@ -29,22 +35,55 @@ async fn open(app: &TestApp, user: &TestUser, coins: i64) -> PayoutRequest {
 }
 
 async fn cancel(app: &TestApp, user: &TestUser, payout_id: &str) -> Result<CancelPayoutRequestResponse, RpcError> {
-    app.call(&format!("{EARNINGS}/CancelPayoutRequest"), Some(user), &CancelPayoutRequestRequest { payout_id: payout_id.to_owned(), ..Default::default() }).await
+    app.call(
+        &format!("{EARNINGS}/CancelPayoutRequest"),
+        Some(user),
+        &CancelPayoutRequestRequest { payout_id: payout_id.to_owned(), ..Default::default() },
+    )
+    .await
 }
 
 async fn approve(app: &TestApp, staff: &TestUser, payout_id: &str) -> Result<ApprovePayoutResponse, RpcError> {
-    app.call(&format!("{ADMIN}/ApprovePayout"), Some(staff), &ApprovePayoutRequest { payout_id: payout_id.to_owned(), ..Default::default() }).await
+    app.call(
+        &format!("{ADMIN}/ApprovePayout"),
+        Some(staff),
+        &ApprovePayoutRequest { payout_id: payout_id.to_owned(), ..Default::default() },
+    )
+    .await
 }
 
-async fn reject(app: &TestApp, staff: &TestUser, payout_id: &str, note: &str) -> Result<RejectPayoutResponse, RpcError> {
-    app.call(&format!("{ADMIN}/RejectPayout"), Some(staff), &RejectPayoutRequest { payout_id: payout_id.to_owned(), review_note: note.to_owned(), ..Default::default() }).await
+async fn reject(
+    app: &TestApp,
+    staff: &TestUser,
+    payout_id: &str,
+    note: &str,
+) -> Result<RejectPayoutResponse, RpcError> {
+    app.call(
+        &format!("{ADMIN}/RejectPayout"),
+        Some(staff),
+        &RejectPayoutRequest { payout_id: payout_id.to_owned(), review_note: note.to_owned(), ..Default::default() },
+    )
+    .await
 }
 
 async fn mark_paid(app: &TestApp, staff: &TestUser, payout_id: &str) -> Result<MarkPayoutPaidResponse, RpcError> {
-    app.call(&format!("{ADMIN}/MarkPayoutPaid"), Some(staff), &MarkPayoutPaidRequest { payout_id: payout_id.to_owned(), payment_reference: "FB-2026-0042".into(), ..Default::default() }).await
+    app.call(
+        &format!("{ADMIN}/MarkPayoutPaid"),
+        Some(staff),
+        &MarkPayoutPaidRequest {
+            payout_id: payout_id.to_owned(),
+            payment_reference: "FB-2026-0042".into(),
+            ..Default::default()
+        },
+    )
+    .await
 }
 
-async fn summary(app: &TestApp, user: &TestUser, request: &GetEarningsSummaryRequest) -> Result<GetEarningsSummaryResponse, RpcError> {
+async fn summary(
+    app: &TestApp,
+    user: &TestUser,
+    request: &GetEarningsSummaryRequest,
+) -> Result<GetEarningsSummaryResponse, RpcError> {
     app.call(&format!("{EARNINGS}/GetEarningsSummary"), Some(user), request).await
 }
 
@@ -85,9 +124,16 @@ async fn earnings_summary_breaks_income_down_by_reason_and_day() {
     ledger::refund(&app.core, returned, "live.gift.returned").await.unwrap();
 
     let report = summary(&app, &creator, &GetEarningsSummaryRequest::default()).await.unwrap();
-    assert_eq!((report.available, report.pending_payout, report.lifetime_earned, report.lifetime_paid_out), (630, 0, 630, 0));
+    assert_eq!(
+        (report.available, report.pending_payout, report.lifetime_earned, report.lifetime_paid_out),
+        (630, 0, 630, 0)
+    );
     let period = report.period.as_option().unwrap();
-    assert_eq!((period.gross, period.fee, period.net, period.count), (900, 270, 630, 3), "the refunded gift does not count");
+    assert_eq!(
+        (period.gross, period.fee, period.net, period.count),
+        (900, 270, 630, 3),
+        "the refunded gift does not count"
+    );
 
     assert_eq!(report.by_reason.len(), 2);
     let (gifts, stamps) = (&report.by_reason[0], &report.by_reason[1]);
@@ -105,14 +151,29 @@ async fn earnings_summary_breaks_income_down_by_reason_and_day() {
     assert!(report.series.is_sorted_by_key(|point| point.period_start.as_option().unwrap().seconds));
 
     let terms = report.payout_terms.as_option().unwrap();
-    assert_eq!((terms.min_coins, terms.currency.as_str(), terms.minor_per_100_coins, terms.platform_fee_percent), (1000, "JPY", 100, 30));
+    assert_eq!(
+        (terms.min_coins, terms.currency.as_str(), terms.minor_per_100_coins, terms.platform_fee_percent),
+        (1000, "JPY", 100, 30)
+    );
 
     // Wider buckets, and a period that ended before anything was earned.
-    let monthly = summary(&app, &creator, &GetEarningsSummaryRequest { bucket: EarningsBucket::EARNINGS_BUCKET_MONTH.into(), ..Default::default() }).await.unwrap();
+    let monthly = summary(
+        &app,
+        &creator,
+        &GetEarningsSummaryRequest { bucket: EarningsBucket::EARNINGS_BUCKET_MONTH.into(), ..Default::default() },
+    )
+    .await
+    .unwrap();
     assert!((1..=2).contains(&monthly.series.len()));
     assert_eq!(monthly.series.iter().map(|point| point.totals.as_option().unwrap().net).sum::<i64>(), 630);
     let last_week = chrono::Utc::now() - chrono::Duration::days(7);
-    let past = summary(&app, &creator, &GetEarningsSummaryRequest { to: tokuly_core::time::ts(last_week), ..Default::default() }).await.unwrap();
+    let past = summary(
+        &app,
+        &creator,
+        &GetEarningsSummaryRequest { to: tokuly_core::time::ts(last_week), ..Default::default() },
+    )
+    .await
+    .unwrap();
     assert_eq!(past.period.as_option().unwrap().count, 0);
     assert!(past.by_reason.is_empty());
     assert_eq!(past.lifetime_earned, 630, "lifetime numbers ignore the period");
@@ -123,11 +184,25 @@ async fn earnings_summary_validates_the_period_and_the_caller() {
     let (app, _) = app().await;
     let creator = app.user("creator").await;
     let now = chrono::Utc::now();
-    let backwards = GetEarningsSummaryRequest { from: tokuly_core::time::ts(now), to: tokuly_core::time::ts(now - chrono::Duration::days(1)), ..Default::default() };
+    let backwards = GetEarningsSummaryRequest {
+        from: tokuly_core::time::ts(now),
+        to: tokuly_core::time::ts(now - chrono::Duration::days(1)),
+        ..Default::default()
+    };
     assert_eq!(summary(&app, &creator, &backwards).await.unwrap_err().reason, "PERIOD_INVALID");
-    let decade = GetEarningsSummaryRequest { from: tokuly_core::time::ts(now - chrono::Duration::days(3650)), ..Default::default() };
+    let decade = GetEarningsSummaryRequest {
+        from: tokuly_core::time::ts(now - chrono::Duration::days(3650)),
+        ..Default::default()
+    };
     assert_eq!(summary(&app, &creator, &decade).await.unwrap_err().reason, "PERIOD_TOO_LONG");
-    let err = app.call::<_, GetEarningsSummaryResponse>(&format!("{EARNINGS}/GetEarningsSummary"), None, &GetEarningsSummaryRequest::default()).await.unwrap_err();
+    let err = app
+        .call::<_, GetEarningsSummaryResponse>(
+            &format!("{EARNINGS}/GetEarningsSummary"),
+            None,
+            &GetEarningsSummaryRequest::default(),
+        )
+        .await
+        .unwrap_err();
     assert_eq!(err.reason, "SIGN_IN_REQUIRED");
 
     let fresh = summary(&app, &creator, &GetEarningsSummaryRequest::default()).await.unwrap();
@@ -146,16 +221,26 @@ async fn a_payout_is_requested_approved_and_paid() {
     let payout = response.payout.into_option().unwrap();
     assert_eq!(payout.status.as_known(), PENDING);
     assert_eq!((payout.coins, payout.payout_minor, payout.currency.as_str()), (1500, 1500, "JPY"));
-    assert_eq!((payout.method.as_known(), payout.destination.as_str()), (Some(PayoutMethod::PAYOUT_METHOD_BANK_TRANSFER), BANK));
+    assert_eq!(
+        (payout.method.as_known(), payout.destination.as_str()),
+        (Some(PayoutMethod::PAYOUT_METHOD_BANK_TRANSFER), BANK)
+    );
     assert_eq!(response.balance.as_option().unwrap().earnings, 600);
     assert_eq!(payout_postings(&app, "system:payout_hold", &payout.id).await, 1500);
     let entries = history(&app, &creator).await;
-    assert_eq!((entries[0].kind.as_known(), entries[0].earnings_delta, entries[0].description.as_str()), (Some(EntryKind::ENTRY_KIND_PAYOUT), -1500, "出金を申請しました"));
+    assert_eq!(
+        (entries[0].kind.as_known(), entries[0].earnings_delta, entries[0].description.as_str()),
+        (Some(EntryKind::ENTRY_KIND_PAYOUT), -1500, "出金を申請しました")
+    );
     let report = summary(&app, &creator, &GetEarningsSummaryRequest::default()).await.unwrap();
     assert_eq!((report.available, report.pending_payout, report.lifetime_earned), (600, 1500, 2100));
 
     // The destination is encrypted at rest.
-    let stored: Vec<u8> = sqlx::query_scalar("SELECT destination FROM wallet_payout_requests WHERE id = $1::uuid").bind(&payout.id).fetch_one(&app.core.db).await.unwrap();
+    let stored: Vec<u8> = sqlx::query_scalar("SELECT destination FROM wallet_payout_requests WHERE id = $1::uuid")
+        .bind(&payout.id)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     assert!(!String::from_utf8_lossy(&stored).contains("1234567"));
 
     // Approval tells the creator, in the inbox and on their devices.
@@ -189,7 +274,11 @@ async fn a_payout_is_requested_approved_and_paid() {
 
     let report = summary(&app, &creator, &GetEarningsSummaryRequest::default()).await.unwrap();
     assert_eq!((report.available, report.pending_payout, report.lifetime_paid_out), (600, 0, 1500));
-    assert_eq!(history(&app, &creator).await.len(), 2, "the settlement is bookkeeping, not a line in the creator's history");
+    assert_eq!(
+        history(&app, &creator).await.len(),
+        2,
+        "the settlement is bookkeeping, not a line in the creator's history"
+    );
 
     // A paid request is final.
     assert_eq!(reject(&app, &moderator, &payout.id, "too late").await.unwrap_err().reason, "PAYOUT_NOT_OPEN");
@@ -210,14 +299,21 @@ async fn rejecting_or_cancelling_returns_the_coins() {
     assert_eq!(cancelled.balance.as_option().unwrap().earnings, 2100);
     assert_eq!(cancel(&app, &creator, &first.id).await.unwrap_err().reason, "PAYOUT_NOT_PENDING");
     let entries = history(&app, &creator).await;
-    assert_eq!((entries[0].kind.as_known(), entries[0].earnings_delta, entries[0].reason.as_str()), (Some(EntryKind::ENTRY_KIND_REFUND), 2000, "payout.cancelled"));
+    assert_eq!(
+        (entries[0].kind.as_known(), entries[0].earnings_delta, entries[0].reason.as_str()),
+        (Some(EntryKind::ENTRY_KIND_REFUND), 2000, "payout.cancelled")
+    );
     assert!(entries[1].refunded, "the hold is marked as returned");
 
     // Rejected by staff: a reason is mandatory and reaches the creator.
     let second = open(&app, &creator, 1000).await;
     assert_eq!(reject(&app, &moderator, &second.id, "  ").await.unwrap_err().reason, "REVIEW_NOTE_REQUIRED");
-    assert_eq!(reject(&app, &moderator, &second.id, &"x".repeat(501)).await.unwrap_err().reason, "REVIEW_NOTE_TOO_LONG");
-    let rejected = reject(&app, &moderator, &second.id, "口座名義が一致しません").await.unwrap().payout.into_option().unwrap();
+    assert_eq!(
+        reject(&app, &moderator, &second.id, &"x".repeat(501)).await.unwrap_err().reason,
+        "REVIEW_NOTE_TOO_LONG"
+    );
+    let rejected =
+        reject(&app, &moderator, &second.id, "口座名義が一致しません").await.unwrap().payout.into_option().unwrap();
     assert_eq!((rejected.status.as_known(), rejected.review_note.as_str()), (REJECTED, "口座名義が一致しません"));
     assert_eq!(balance(&app, &creator).await.earnings, 2100);
     let notices = notifications(&app, &creator, "wallet.payout").await;
@@ -229,7 +325,11 @@ async fn rejecting_or_cancelling_returns_the_coins() {
     // An approved request can still be rejected (the transfer bounced, say).
     let third = open(&app, &creator, 1200).await;
     approve(&app, &moderator, &third.id).await.unwrap();
-    assert_eq!(cancel(&app, &creator, &third.id).await.unwrap_err().reason, "PAYOUT_NOT_PENDING", "once approved, only staff can stop it");
+    assert_eq!(
+        cancel(&app, &creator, &third.id).await.unwrap_err().reason,
+        "PAYOUT_NOT_PENDING",
+        "once approved, only staff can stop it"
+    );
     reject(&app, &moderator, &third.id, "振込が戻ってきました").await.unwrap();
     assert_eq!(balance(&app, &creator).await.earnings, 2100);
 
@@ -237,7 +337,10 @@ async fn rejecting_or_cancelling_returns_the_coins() {
         assert_eq!(payout_postings(&app, "system:payout_hold", &payout.id).await, 0, "nothing is left on hold");
     }
     assert_eq!(postings_sum(&app).await, 0);
-    let list: ListPayoutRequestsResponse = app.call(&format!("{EARNINGS}/ListPayoutRequests"), Some(&creator), &ListPayoutRequestsRequest::default()).await.unwrap();
+    let list: ListPayoutRequestsResponse = app
+        .call(&format!("{EARNINGS}/ListPayoutRequests"), Some(&creator), &ListPayoutRequestsRequest::default())
+        .await
+        .unwrap();
     let statuses: Vec<_> = list.payouts.iter().map(|payout| payout.status.as_known()).collect();
     assert_eq!(statuses, vec![REJECTED, REJECTED, CANCELLED], "newest first");
     assert!(list.payouts.iter().all(|payout| payout.user.as_option().is_none() && payout.destination == BANK));
@@ -262,7 +365,10 @@ async fn payout_requests_are_validated() {
     for (reason, mutate) in cases {
         let mut candidate = payout_request(1000);
         mutate(&mut candidate);
-        let err = app.call::<_, RequestPayoutResponse>(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &candidate).await.unwrap_err();
+        let err = app
+            .call::<_, RequestPayoutResponse>(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &candidate)
+            .await
+            .unwrap_err();
         assert_eq!(err.reason, reason, "{err}");
     }
     assert_eq!(balance(&app, &creator).await.earnings, 2100, "a refused request locks nothing");
@@ -272,7 +378,10 @@ async fn payout_requests_are_validated() {
     fund(&app, &spender, 5000).await;
     assert_eq!(request(&app, &spender, 1000).await.unwrap_err().reason, "INSUFFICIENT_EARNINGS");
 
-    let err = app.call::<_, RequestPayoutResponse>(&format!("{EARNINGS}/RequestPayout"), None, &payout_request(1000)).await.unwrap_err();
+    let err = app
+        .call::<_, RequestPayoutResponse>(&format!("{EARNINGS}/RequestPayout"), None, &payout_request(1000))
+        .await
+        .unwrap_err();
     assert_eq!(err.reason, "SIGN_IN_REQUIRED");
 }
 
@@ -283,13 +392,21 @@ async fn one_open_request_at_a_time_and_retries_are_safe() {
     let retry_key = key("payout");
     let keyed = RequestPayoutRequest { idempotency_key: retry_key.clone(), ..payout_request(1000) };
 
-    let first: RequestPayoutResponse = app.call(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &keyed).await.unwrap();
-    let retried: RequestPayoutResponse = app.call(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &keyed).await.unwrap();
+    let first: RequestPayoutResponse =
+        app.call(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &keyed).await.unwrap();
+    let retried: RequestPayoutResponse =
+        app.call(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &keyed).await.unwrap();
     assert_eq!(first.payout.as_option().unwrap().id, retried.payout.as_option().unwrap().id);
     assert_eq!(balance(&app, &creator).await.earnings, 2500, "the retry locked nothing more");
     // The key names that request: asking for something else with it is refused, not answered with the old one.
-    for different in [RequestPayoutRequest { coins: 2000, ..keyed.clone() }, RequestPayoutRequest { destination: "PayPal tokuly@example.com".into(), ..keyed.clone() }] {
-        let err = app.call::<_, RequestPayoutResponse>(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &different).await.unwrap_err();
+    for different in [
+        RequestPayoutRequest { coins: 2000, ..keyed.clone() },
+        RequestPayoutRequest { destination: "PayPal tokuly@example.com".into(), ..keyed.clone() },
+    ] {
+        let err = app
+            .call::<_, RequestPayoutResponse>(&format!("{EARNINGS}/RequestPayout"), Some(&creator), &different)
+            .await
+            .unwrap_err();
         assert_eq!((err.code.as_str(), err.reason.as_str()), ("already_exists", "IDEMPOTENCY_KEY_REUSED"));
     }
 
@@ -310,18 +427,49 @@ async fn only_staff_review_and_never_their_own_request() {
     let (app, _) = app().await;
     let creator = creator_with_earnings(&app, 2100).await;
     let payout = open(&app, &creator, 1000).await;
-    let (moderator, admin, nobody) = (app.user_with_roles("mod", &["moderator"]).await, app.user_with_roles("boss", &["admin"]).await, app.user("nobody").await);
+    let (moderator, admin, nobody) = (
+        app.user_with_roles("mod", &["moderator"]).await,
+        app.user_with_roles("boss", &["admin"]).await,
+        app.user("nobody").await,
+    );
 
     // Ordinary users (the requester included) and guests are turned away by every staff RPC.
     for user in [Some(&creator), Some(&nobody), None] {
-        let expected = if user.is_some() { ("permission_denied", "FORBIDDEN") } else { ("unauthenticated", "SIGN_IN_REQUIRED") };
+        let expected =
+            if user.is_some() { ("permission_denied", "FORBIDDEN") } else { ("unauthenticated", "SIGN_IN_REQUIRED") };
         let by_id = GetPayoutRequestRequest { payout_id: payout.id.clone(), ..Default::default() };
         let errors = [
-            app.call::<_, ListPayoutQueueResponse>(&format!("{ADMIN}/ListPayoutQueue"), user, &ListPayoutQueueRequest::default()).await.unwrap_err(),
-            app.call::<_, GetPayoutRequestResponse>(&format!("{ADMIN}/GetPayoutRequest"), user, &by_id).await.unwrap_err(),
-            app.call::<_, ApprovePayoutResponse>(&format!("{ADMIN}/ApprovePayout"), user, &ApprovePayoutRequest { payout_id: payout.id.clone(), ..Default::default() }).await.unwrap_err(),
-            app.call::<_, RejectPayoutResponse>(&format!("{ADMIN}/RejectPayout"), user, &RejectPayoutRequest { payout_id: payout.id.clone(), review_note: "no".into(), ..Default::default() }).await.unwrap_err(),
-            app.call::<_, MarkPayoutPaidResponse>(&format!("{ADMIN}/MarkPayoutPaid"), user, &MarkPayoutPaidRequest { payout_id: payout.id.clone(), ..Default::default() }).await.unwrap_err(),
+            app.call::<_, ListPayoutQueueResponse>(
+                &format!("{ADMIN}/ListPayoutQueue"),
+                user,
+                &ListPayoutQueueRequest::default(),
+            )
+            .await
+            .unwrap_err(),
+            app.call::<_, GetPayoutRequestResponse>(&format!("{ADMIN}/GetPayoutRequest"), user, &by_id)
+                .await
+                .unwrap_err(),
+            app.call::<_, ApprovePayoutResponse>(
+                &format!("{ADMIN}/ApprovePayout"),
+                user,
+                &ApprovePayoutRequest { payout_id: payout.id.clone(), ..Default::default() },
+            )
+            .await
+            .unwrap_err(),
+            app.call::<_, RejectPayoutResponse>(
+                &format!("{ADMIN}/RejectPayout"),
+                user,
+                &RejectPayoutRequest { payout_id: payout.id.clone(), review_note: "no".into(), ..Default::default() },
+            )
+            .await
+            .unwrap_err(),
+            app.call::<_, MarkPayoutPaidResponse>(
+                &format!("{ADMIN}/MarkPayoutPaid"),
+                user,
+                &MarkPayoutPaidRequest { payout_id: payout.id.clone(), ..Default::default() },
+            )
+            .await
+            .unwrap_err(),
         ];
         for err in errors {
             assert_eq!((err.code.as_str(), err.reason.as_str()), expected);
@@ -347,12 +495,26 @@ async fn only_staff_review_and_never_their_own_request() {
     assert_eq!(mark_paid(&app, &earning_mod, &own.id).await.unwrap_err().reason, "SELF_REVIEW");
 
     // Admins hold the moderator role; unknown requests are not found; the state machine is enforced.
-    assert_eq!(mark_paid(&app, &admin, &payout.id).await.unwrap_err().reason, "PAYOUT_NOT_APPROVED", "paying needs an approval first");
-    assert_eq!(approve(&app, &admin, &payout.id).await.unwrap().payout.as_option().unwrap().status.as_known(), APPROVED);
+    assert_eq!(
+        mark_paid(&app, &admin, &payout.id).await.unwrap_err().reason,
+        "PAYOUT_NOT_APPROVED",
+        "paying needs an approval first"
+    );
+    assert_eq!(
+        approve(&app, &admin, &payout.id).await.unwrap().payout.as_option().unwrap().status.as_known(),
+        APPROVED
+    );
     assert_eq!(approve(&app, &admin, &payout.id).await.unwrap_err().reason, "PAYOUT_NOT_PENDING");
     assert_eq!(approve(&app, &admin, &uuid::Uuid::now_v7().to_string()).await.unwrap_err().reason, "PAYOUT_NOT_FOUND");
-    let long_reference = MarkPayoutPaidRequest { payout_id: payout.id.clone(), payment_reference: "r".repeat(201), ..Default::default() };
-    let err = app.call::<_, MarkPayoutPaidResponse>(&format!("{ADMIN}/MarkPayoutPaid"), Some(&admin), &long_reference).await.unwrap_err();
+    let long_reference = MarkPayoutPaidRequest {
+        payout_id: payout.id.clone(),
+        payment_reference: "r".repeat(201),
+        ..Default::default()
+    };
+    let err = app
+        .call::<_, MarkPayoutPaidResponse>(&format!("{ADMIN}/MarkPayoutPaid"), Some(&admin), &long_reference)
+        .await
+        .unwrap_err();
     assert_eq!(err.reason, "PAYMENT_REFERENCE_TOO_LONG");
     assert_eq!(mark_paid(&app, &admin, &payout.id).await.unwrap().payout.as_option().unwrap().status.as_known(), PAID);
 }
@@ -361,7 +523,8 @@ async fn only_staff_review_and_never_their_own_request() {
 async fn the_review_queue_is_worked_oldest_first() {
     let (app, _) = app().await;
     let moderator = app.user_with_roles("mod", &["moderator"]).await;
-    let (first_creator, second_creator) = (creator_with_earnings(&app, 2100).await, creator_with_earnings(&app, 2100).await);
+    let (first_creator, second_creator) =
+        (creator_with_earnings(&app, 2100).await, creator_with_earnings(&app, 2100).await);
     let first = open(&app, &first_creator, 1000).await;
     let second = open(&app, &second_creator, 1100).await;
 
@@ -369,15 +532,26 @@ async fn the_review_queue_is_worked_oldest_first() {
         let app = &app;
         let moderator = &moderator;
         async move {
-            let request = ListPayoutQueueRequest { status: status.into(), page: Some(tokuly_proto::common::PageRequest { limit: 100, ..Default::default() }).into(), ..Default::default() };
-            app.call::<_, ListPayoutQueueResponse>(&format!("{ADMIN}/ListPayoutQueue"), Some(moderator), &request).await.unwrap()
+            let request = ListPayoutQueueRequest {
+                status: status.into(),
+                page: Some(tokuly_proto::common::PageRequest { limit: 100, ..Default::default() }).into(),
+                ..Default::default()
+            };
+            app.call::<_, ListPayoutQueueResponse>(&format!("{ADMIN}/ListPayoutQueue"), Some(moderator), &request)
+                .await
+                .unwrap()
         }
     };
     // Other tests share the database, so look only at this test's requests.
     let pending = queue(PayoutStatus::PAYOUT_STATUS_UNSPECIFIED).await;
     assert!(pending.pending_count >= 2);
-    let mine: Vec<&PayoutRequest> = pending.payouts.iter().filter(|payout| payout.id == first.id || payout.id == second.id).collect();
-    assert_eq!(mine.iter().map(|payout| payout.id.as_str()).collect::<Vec<_>>(), vec![first.id.as_str(), second.id.as_str()], "oldest first");
+    let mine: Vec<&PayoutRequest> =
+        pending.payouts.iter().filter(|payout| payout.id == first.id || payout.id == second.id).collect();
+    assert_eq!(
+        mine.iter().map(|payout| payout.id.as_str()).collect::<Vec<_>>(),
+        vec![first.id.as_str(), second.id.as_str()],
+        "oldest first"
+    );
     assert_eq!(mine[0].user.as_option().unwrap().handle, first_creator.handle);
     assert_eq!(mine[0].destination, BANK, "reviewers see where the money goes");
     assert!(pending.payouts.iter().all(|payout| payout.status.as_known() == PENDING));
@@ -386,15 +560,29 @@ async fn the_review_queue_is_worked_oldest_first() {
     let pending = queue(PayoutStatus::PAYOUT_STATUS_PENDING).await;
     assert!(pending.payouts.iter().all(|payout| payout.id != first.id));
     let approved = queue(PayoutStatus::PAYOUT_STATUS_APPROVED).await;
-    let approved_one = approved.payouts.iter().find(|payout| payout.id == first.id).expect("approved request is listed");
+    let approved_one =
+        approved.payouts.iter().find(|payout| payout.id == first.id).expect("approved request is listed");
     assert_eq!(approved_one.reviewer.as_option().unwrap().id, moderator.id.to_string());
 
-    let detail: GetPayoutRequestResponse = app.call(&format!("{ADMIN}/GetPayoutRequest"), Some(&moderator), &GetPayoutRequestRequest { payout_id: second.id.clone(), ..Default::default() }).await.unwrap();
+    let detail: GetPayoutRequestResponse = app
+        .call(
+            &format!("{ADMIN}/GetPayoutRequest"),
+            Some(&moderator),
+            &GetPayoutRequestRequest { payout_id: second.id.clone(), ..Default::default() },
+        )
+        .await
+        .unwrap();
     let detail = detail.payout.into_option().unwrap();
     assert_eq!((detail.coins, detail.note.as_str()), (1100, "よろしくお願いします!"));
     assert_eq!(detail.user.as_option().unwrap().id, second_creator.id.to_string());
     let missing = GetPayoutRequestRequest { payout_id: uuid::Uuid::now_v7().to_string(), ..Default::default() };
-    assert_eq!(app.call::<_, GetPayoutRequestResponse>(&format!("{ADMIN}/GetPayoutRequest"), Some(&moderator), &missing).await.unwrap_err().reason, "PAYOUT_NOT_FOUND");
+    assert_eq!(
+        app.call::<_, GetPayoutRequestResponse>(&format!("{ADMIN}/GetPayoutRequest"), Some(&moderator), &missing)
+            .await
+            .unwrap_err()
+            .reason,
+        "PAYOUT_NOT_FOUND"
+    );
 }
 
 #[tokio::test]
@@ -421,7 +609,10 @@ async fn destinations_of_long_closed_requests_are_erased() {
     .unwrap();
 
     wallet.run_maintenance(true).await;
-    let list: ListPayoutRequestsResponse = app.call(&format!("{EARNINGS}/ListPayoutRequests"), Some(&creator), &ListPayoutRequestsRequest::default()).await.unwrap();
+    let list: ListPayoutRequestsResponse = app
+        .call(&format!("{EARNINGS}/ListPayoutRequests"), Some(&creator), &ListPayoutRequestsRequest::default())
+        .await
+        .unwrap();
     let destination = |id: &str| list.payouts.iter().find(|payout| payout.id == id).unwrap().destination.clone();
     assert_eq!(destination(&old.id), "", "closed three months ago: the bank details are gone");
     assert_eq!(destination(&recent.id), BANK, "recently closed requests keep them for follow-up questions");
@@ -429,7 +620,11 @@ async fn destinations_of_long_closed_requests_are_erased() {
 }
 
 async fn set_suspended(app: &TestApp, user: &TestUser, suspended: bool) {
-    let sql = if suspended { "UPDATE users SET banned_at = now() WHERE id = $1" } else { "UPDATE users SET banned_at = NULL WHERE id = $1" };
+    let sql = if suspended {
+        "UPDATE users SET banned_at = now() WHERE id = $1"
+    } else {
+        "UPDATE users SET banned_at = NULL WHERE id = $1"
+    };
     sqlx::query(sql).bind(user.id).execute(&app.core.db).await.unwrap();
 }
 
@@ -445,7 +640,14 @@ async fn a_suspended_requester_is_neither_approved_nor_paid() {
     let staff_view = |payout_id: String| {
         let (app, moderator) = (&app, &moderator);
         async move {
-            let response: GetPayoutRequestResponse = app.call(&format!("{ADMIN}/GetPayoutRequest"), Some(moderator), &GetPayoutRequestRequest { payout_id, ..Default::default() }).await.unwrap();
+            let response: GetPayoutRequestResponse = app
+                .call(
+                    &format!("{ADMIN}/GetPayoutRequest"),
+                    Some(moderator),
+                    &GetPayoutRequestRequest { payout_id, ..Default::default() },
+                )
+                .await
+                .unwrap();
             response.payout.into_option().unwrap()
         }
     };
@@ -453,7 +655,10 @@ async fn a_suspended_requester_is_neither_approved_nor_paid() {
 
     set_suspended(&app, &creator, true).await;
     assert!(staff_view(payout.id.clone()).await.user_suspended, "the staff view says why");
-    let queue: ListPayoutQueueResponse = app.call(&format!("{ADMIN}/ListPayoutQueue"), Some(&moderator), &ListPayoutQueueRequest::default()).await.unwrap();
+    let queue: ListPayoutQueueResponse = app
+        .call(&format!("{ADMIN}/ListPayoutQueue"), Some(&moderator), &ListPayoutQueueRequest::default())
+        .await
+        .unwrap();
     assert!(queue.payouts.iter().find(|p| p.id == payout.id).unwrap().user_suspended);
     let err = approve(&app, &moderator, &payout.id).await.unwrap_err();
     assert_eq!((err.code.as_str(), err.reason.as_str()), ("failed_precondition", "ACCOUNT_SUSPENDED"));
@@ -468,6 +673,9 @@ async fn a_suspended_requester_is_neither_approved_nor_paid() {
     assert_eq!(ledger::balance(&app.core, creator.id).await.unwrap().earnings, 2100);
     // The requester's own view does not carry the staff flag.
     set_suspended(&app, &creator, false).await;
-    let own: ListPayoutRequestsResponse = app.call(&format!("{EARNINGS}/ListPayoutRequests"), Some(&creator), &ListPayoutRequestsRequest::default()).await.unwrap();
+    let own: ListPayoutRequestsResponse = app
+        .call(&format!("{EARNINGS}/ListPayoutRequests"), Some(&creator), &ListPayoutRequestsRequest::default())
+        .await
+        .unwrap();
     assert!(own.payouts.iter().all(|p| !p.user_suspended));
 }

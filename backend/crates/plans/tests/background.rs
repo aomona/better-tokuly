@@ -815,7 +815,7 @@ async fn a_plan_taken_down_by_a_moderator_is_gone_for_everyone() {
             "PLAN_NOT_FOUND"
         );
         let listed: ListPlansResponse = ctx.call(PLANS, "ListPlans", user, &ListPlansRequest::default()).await.unwrap();
-        assert_eq!(listed.plans.iter().map(|plan| plan.id.clone()).collect::<Vec<_>>(), [other.id.clone()]);
+        assert_eq!(listed.plans.iter().map(|plan| plan.id.clone()).collect::<Vec<_>>(), [other.id.as_str()]);
     }
     // Nothing more comes of it: no reminders, and nothing to comment on.
     assert_eq!(count(&ctx, "SELECT count(*) FROM plans WHERE id = $1 AND day_before_due_at IS NULL AND before_due_at IS NULL AND attended_due_at IS NULL", id_of(&plan.id)).await, 1);

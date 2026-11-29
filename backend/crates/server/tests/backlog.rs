@@ -19,9 +19,16 @@ async fn the_backlog_counts_the_outbox_the_consumers_and_the_dead() {
     events::emit(db, "backlogtest.thing.created", None, &serde_json::json!({})).await.unwrap();
     tokio::time::sleep(Duration::from_millis(1_100)).await;
     // A consumer with two events it has not been given.
-    bus.durable_consumer(STREAM_EVENTS, "backlog-test", vec!["evt.backlogtest.>".to_owned()], Duration::from_secs(30), 3, StartAt::All)
-        .await
-        .unwrap();
+    bus.durable_consumer(
+        STREAM_EVENTS,
+        "backlog-test",
+        vec!["evt.backlogtest.>".to_owned()],
+        Duration::from_secs(30),
+        3,
+        StartAt::All,
+    )
+    .await
+    .unwrap();
     for _ in 0..2 {
         bus.publish_durable("evt.backlogtest.thing.created", "{}", None).await.unwrap();
     }

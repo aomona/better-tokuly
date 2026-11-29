@@ -115,7 +115,11 @@ pub(crate) struct UserFilter {
 
 impl Admin {
     /// One page of accounts matching the filter, newest first.
-    pub(crate) async fn search_accounts(&self, filter: &UserFilter, page: &Page) -> AppResult<(Vec<AdminUserRow>, tokuly_proto::common::PageInfo)> {
+    pub(crate) async fn search_accounts(
+        &self,
+        filter: &UserFilter,
+        page: &Page,
+    ) -> AppResult<(Vec<AdminUserRow>, tokuly_proto::common::PageInfo)> {
         let mut query: QueryBuilder<Postgres> = QueryBuilder::new(admin_user_select!());
         query.push(" WHERE true");
         match &filter.query {
@@ -229,7 +233,10 @@ impl Admin {
             return Ok(HashSet::new());
         }
         let hidden: Vec<Uuid> =
-            sqlx::query_scalar("SELECT id FROM moderation_cases WHERE id = ANY($1) AND owner_hidden").bind(&case_ids).fetch_all(&self.core.db).await?;
+            sqlx::query_scalar("SELECT id FROM moderation_cases WHERE id = ANY($1) AND owner_hidden")
+                .bind(&case_ids)
+                .fetch_all(&self.core.db)
+                .await?;
         Ok(hidden.into_iter().collect())
     }
 }
@@ -300,8 +307,17 @@ mod tests {
     fn account_state_has_a_precedence() {
         let now = Some(Utc::now());
         assert_eq!(row().state(), AccountState::ACCOUNT_STATE_ACTIVE);
-        assert_eq!(AdminUserRow { deletion_scheduled_at: now, ..row() }.state(), AccountState::ACCOUNT_STATE_DELETION_SCHEDULED);
-        assert_eq!(AdminUserRow { banned_at: now, deletion_scheduled_at: now, ..row() }.state(), AccountState::ACCOUNT_STATE_SUSPENDED);
-        assert_eq!(AdminUserRow { banned_at: now, deleted_at: now, ..row() }.state(), AccountState::ACCOUNT_STATE_DELETED);
+        assert_eq!(
+            AdminUserRow { deletion_scheduled_at: now, ..row() }.state(),
+            AccountState::ACCOUNT_STATE_DELETION_SCHEDULED
+        );
+        assert_eq!(
+            AdminUserRow { banned_at: now, deletion_scheduled_at: now, ..row() }.state(),
+            AccountState::ACCOUNT_STATE_SUSPENDED
+        );
+        assert_eq!(
+            AdminUserRow { banned_at: now, deleted_at: now, ..row() }.state(),
+            AccountState::ACCOUNT_STATE_DELETED
+        );
     }
 }

@@ -417,9 +417,8 @@ impl Live {
             self.streams_where("owner_id", owner_id).await?.into_iter().filter(|s| !s.is_deleted()).collect();
         let mut channels_of = std::collections::HashMap::new();
         for stream in owned.iter().filter(|stream| stream.owner_locked != locked) {
-            if !channels_of.contains_key(&stream.channel_id) {
-                channels_of
-                    .insert(stream.channel_id, tokuly_video::channels::find_by_id(core, stream.channel_id).await?);
+            if let std::collections::hash_map::Entry::Vacant(e) = channels_of.entry(stream.channel_id) {
+                e.insert(tokuly_video::channels::find_by_id(core, stream.channel_id).await?);
             }
         }
         let mut tx = core.db.begin().await?;
@@ -479,9 +478,8 @@ impl Live {
         // Read before the transaction, which then needs no second connection.
         let mut channels_of = std::collections::HashMap::new();
         for stream in &owned {
-            if !channels_of.contains_key(&stream.channel_id) {
-                channels_of
-                    .insert(stream.channel_id, tokuly_video::channels::find_by_id(core, stream.channel_id).await?);
+            if let std::collections::hash_map::Entry::Vacant(e) = channels_of.entry(stream.channel_id) {
+                e.insert(tokuly_video::channels::find_by_id(core, stream.channel_id).await?);
             }
         }
         if suspended {

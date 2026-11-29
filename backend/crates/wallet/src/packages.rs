@@ -27,7 +27,8 @@ pub(crate) struct PackageRow {
     pub available_until: Option<Time>,
 }
 
-const PACKAGE_COLUMNS: &str = "id, sku, coins, bonus_coins, price_minor, currency, badge, sort_order, active, available_from, available_until";
+const PACKAGE_COLUMNS: &str =
+    "id, sku, coins, bonus_coins, price_minor, currency, badge, sort_order, active, available_from, available_until";
 
 /// SQL condition for "can be bought right now".
 const ON_SALE: &str = "active AND (available_from IS NULL OR available_from <= now()) AND (available_until IS NULL OR available_until > now())";
@@ -67,14 +68,20 @@ pub(crate) struct PackageInput {
 }
 
 fn is_valid_sku(sku: &str) -> bool {
-    (3..=64).contains(&sku.len()) && sku.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-' | b'.'))
+    (3..=64).contains(&sku.len())
+        && sku.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-' | b'.'))
 }
 
 /// Checks every field of a submitted package.
 pub(crate) fn validate_package(package: &CoinPackage) -> AppResult<PackageInput> {
     let sku = package.sku.trim();
     ensure!(is_valid_sku(sku), invalid, "SKU_INVALID", "a SKU is 3-64 lowercase letters, digits, `_`, `-` or `.`");
-    ensure!((1..=MAX_AMOUNT).contains(&package.coins), invalid, "COINS_INVALID", "coins must be between 1 and 100,000,000");
+    ensure!(
+        (1..=MAX_AMOUNT).contains(&package.coins),
+        invalid,
+        "COINS_INVALID",
+        "coins must be between 1 and 100,000,000"
+    );
     // A purchase grants coins + bonus in one ledger entry, so the sum has to fit the ledger's ceiling too.
     ensure!(
         package.bonus_coins >= 0 && package.coins + package.bonus_coins <= MAX_AMOUNT,
@@ -82,8 +89,18 @@ pub(crate) fn validate_package(package: &CoinPackage) -> AppResult<PackageInput>
         "BONUS_INVALID",
         "bonus coins cannot be negative and coins plus bonus cannot exceed 100,000,000"
     );
-    ensure!((1..=MAX_PRICE_MINOR).contains(&package.price_minor), invalid, "PRICE_INVALID", "the price must be positive");
-    ensure!(is_currency_code(&package.currency), invalid, "CURRENCY_INVALID", "currency must be a 3-letter ISO 4217 code such as JPY");
+    ensure!(
+        (1..=MAX_PRICE_MINOR).contains(&package.price_minor),
+        invalid,
+        "PRICE_INVALID",
+        "the price must be positive"
+    );
+    ensure!(
+        is_currency_code(&package.currency),
+        invalid,
+        "CURRENCY_INVALID",
+        "currency must be a 3-letter ISO 4217 code such as JPY"
+    );
     let badge = package.badge.as_known().ok_or_else(|| AppError::invalid("BADGE_INVALID", "unknown badge"))?;
     let available_from = package.available_from.as_option().map(from_ts);
     let available_until = package.available_until.as_option().map(from_ts);
@@ -107,24 +124,30 @@ pub(crate) fn validate_package(package: &CoinPackage) -> AppResult<PackageInput>
 impl Wallet {
     /// Packages that can be bought right now, in shop order.
     pub(crate) async fn packages_on_sale(&self) -> AppResult<Vec<PackageRow>> {
-        Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {PACKAGE_COLUMNS} FROM wallet_coin_packages WHERE {ON_SALE} ORDER BY sort_order, price_minor, id")))
-            .fetch_all(&self.core.db)
-            .await?)
+        Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {PACKAGE_COLUMNS} FROM wallet_coin_packages WHERE {ON_SALE} ORDER BY sort_order, price_minor, id"
+        )))
+        .fetch_all(&self.core.db)
+        .await?)
     }
 
     /// Every package, including retired ones, in shop order.
     pub(crate) async fn all_packages(&self) -> AppResult<Vec<PackageRow>> {
-        Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {PACKAGE_COLUMNS} FROM wallet_coin_packages ORDER BY sort_order, price_minor, id")))
-            .fetch_all(&self.core.db)
-            .await?)
+        Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {PACKAGE_COLUMNS} FROM wallet_coin_packages ORDER BY sort_order, price_minor, id"
+        )))
+        .fetch_all(&self.core.db)
+        .await?)
     }
 
     /// A package that can be bought right now, or `PACKAGE_NOT_FOUND`.
     pub(crate) async fn package_on_sale(&self, package_id: Uuid) -> AppResult<PackageRow> {
-        let row: Option<PackageRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {PACKAGE_COLUMNS} FROM wallet_coin_packages WHERE id = $1 AND {ON_SALE}")))
-            .bind(package_id)
-            .fetch_optional(&self.core.db)
-            .await?;
+        let row: Option<PackageRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {PACKAGE_COLUMNS} FROM wallet_coin_packages WHERE id = $1 AND {ON_SALE}"
+        )))
+        .bind(package_id)
+        .fetch_optional(&self.core.db)
+        .await?;
         row.or_not_found("PACKAGE_NOT_FOUND", "this coin package is not on sale")
     }
 
@@ -158,7 +181,9 @@ impl Wallet {
         match saved.map_err(AppError::from) {
             Ok(row) => row.or_not_found("PACKAGE_NOT_FOUND", "coin package not found"),
             // The only unique constraint a save can hit is the SKU.
-            Err(e) if e.is_already_exists() => Err(AppError::already_exists("SKU_TAKEN", "another package already uses this SKU")),
+            Err(e) if e.is_already_exists() => {
+                Err(AppError::already_exists("SKU_TAKEN", "another package already uses this SKU"))
+            }
             Err(e) => Err(e),
         }
     }

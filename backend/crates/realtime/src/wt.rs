@@ -104,7 +104,12 @@ fn server_config(addr: SocketAddr, identity: Identity, tuning: Tuning) -> anyhow
         .receive_window(quinn::VarInt::from_u32(CONNECTION_RECEIVE_WINDOW))
         .datagram_receive_buffer_size(Some(DATAGRAM_BUFFER_BYTES))
         .datagram_send_buffer_size(DATAGRAM_BUFFER_BYTES)
-        .max_idle_timeout(Some(tuning.idle_timeout.try_into().map_err(|_| anyhow::anyhow!("TOKULY_RT_IDLE_TIMEOUT is too long for QUIC"))?))
+        .max_idle_timeout(Some(
+            tuning
+                .idle_timeout
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("TOKULY_RT_IDLE_TIMEOUT is too long for QUIC"))?,
+        ))
         .keep_alive_interval(Some(tuning.keep_alive));
     Ok(ServerConfig::builder().with_bind_address(addr).with_custom_transport(identity, transport).build())
 }
@@ -155,7 +160,8 @@ async fn accept(gateway: Gateway, incoming: IncomingSession) {
         connection.close(close_code(CloseReason::Fatal), b"no frame stream opened");
         return;
     };
-    let source = WtSource { connection: connection.clone(), recv, frames: FrameBuffer::new(gateway.cfg.max_frame_bytes) };
+    let source =
+        WtSource { connection: connection.clone(), recv, frames: FrameBuffer::new(gateway.cfg.max_frame_bytes) };
     let sink = WtSink { connection, send };
     connection::serve(gateway.inner(), Transport::WebTransport, source, sink, remote).await;
 }
@@ -223,7 +229,8 @@ struct WtSink {
 
 impl FrameSink for WtSink {
     async fn send(&mut self, delivery: Delivery, frame: Bytes) -> Result<Sent, SendFailed> {
-        if delivery == Delivery::Droppable && self.connection.max_datagram_size().is_some_and(|max| frame.len() <= max) {
+        if delivery == Delivery::Droppable && self.connection.max_datagram_size().is_some_and(|max| frame.len() <= max)
+        {
             match self.connection.send_datagram(&frame) {
                 Ok(()) => return Ok(Sent::AsDatagram),
                 Err(SendDatagramError::NotConnected) => return Err(SendFailed),

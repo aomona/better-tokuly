@@ -189,15 +189,8 @@ async fn only_paths_of_the_web_app_are_accepted() {
         "/oauth/authorize",
         "/not-a-screen",
     ] {
-        let err = ext
-            .app
-            .call::<_, CreateWebHandoffResponse>(
-                CREATE,
-                Some(&app_user),
-                &request(evil).0,
-            )
-            .await
-            .unwrap_err();
+        let err =
+            ext.app.call::<_, CreateWebHandoffResponse>(CREATE, Some(&app_user), &request(evil).0).await.unwrap_err();
         assert_eq!(err.reason, "INVALID_PATH", "{evil}");
     }
     // Normalised as a browser would: the redirect is what was checked.
@@ -223,8 +216,11 @@ async fn ending_the_app_session_ends_the_web_one() {
     assert_eq!(get_me_status(&mut web_view, &web_token).await.0, 200);
 
     // The app signs out: the web session's refresh cookie and its access token stop at once.
-    let _: SignOutResponse =
-        ext.app.call("tokuly.identity.v1.AuthService/SignOut", Some(&app_user), &SignOutRequest::default()).await.unwrap();
+    let _: SignOutResponse = ext
+        .app
+        .call("tokuly.identity.v1.AuthService/SignOut", Some(&app_user), &SignOutRequest::default())
+        .await
+        .unwrap();
     assert_eq!(web_refresh(&mut web_view).await.unwrap_err(), "SESSION_EXPIRED");
     assert_eq!(get_me_status(&mut web_view, &web_token).await, (401, "SESSION_REVOKED".to_owned()));
     assert!(live_web_sessions(&ext, app_user.session_id).await.is_empty());

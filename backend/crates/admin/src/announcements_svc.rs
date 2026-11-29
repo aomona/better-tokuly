@@ -11,7 +11,8 @@ use tokuly_proto::admin::*;
 use crate::{
     Admin,
     announcements::{
-        AnnouncementRow, BODY_MAX_CHARS, SUMMARY_MAX_CHARS, TITLE_MAX_CHARS, announcement_columns, localized_text, validate_category, validate_image,
+        AnnouncementRow, BODY_MAX_CHARS, SUMMARY_MAX_CHARS, TITLE_MAX_CHARS, announcement_columns, localized_text,
+        validate_category, validate_image,
     },
     audit::Audit,
     staff::Staff,
@@ -38,12 +39,21 @@ impl Admin {
 }
 
 impl AnnouncementService for Admin {
-    async fn list_announcements(&self, ctx: RequestContext, request: ServiceRequest<'_, ListAnnouncementsRequest>) -> ServiceResult<ListAnnouncementsResponse> {
+    async fn list_announcements(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListAnnouncementsRequest>,
+    ) -> ServiceResult<ListAnnouncementsResponse> {
         handle(async {
             ctx.maybe_auth()?;
             self.limit_public_reads(&ctx).await?;
             let locale = Self::announcement_locale(&ctx, request.locale);
-            let page = Page::new(request.page.as_option().map_or(0, |p| p.limit), request.page.as_option().map_or("", |p| p.cursor), 20, 50);
+            let page = Page::new(
+                request.page.as_option().map_or(0, |p| p.limit),
+                request.page.as_option().map_or("", |p| p.cursor),
+                20,
+                50,
+            );
             let cursor = page.decode::<FeedCursor>()?;
             let mut rows: Vec<AnnouncementRow> = sqlx::query_as(concat!(
                 "SELECT ",
@@ -62,12 +72,20 @@ impl AnnouncementService for Admin {
             .fetch_all(&self.core.db)
             .await?;
             let info = page.finish(&mut rows, |r| (r.pinned, r.published_at.unwrap_or_default(), r.id));
-            ok(ListAnnouncementsResponse { announcements: rows.iter().map(|row| row.to_public(&locale)).collect(), page: info.into(), ..Default::default() })
+            ok(ListAnnouncementsResponse {
+                announcements: rows.iter().map(|row| row.to_public(&locale)).collect(),
+                page: info.into(),
+                ..Default::default()
+            })
         })
         .await
     }
 
-    async fn get_announcement(&self, ctx: RequestContext, request: ServiceRequest<'_, GetAnnouncementRequest>) -> ServiceResult<GetAnnouncementResponse> {
+    async fn get_announcement(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetAnnouncementRequest>,
+    ) -> ServiceResult<GetAnnouncementResponse> {
         handle(async {
             ctx.maybe_auth()?;
             self.limit_public_reads(&ctx).await?;
@@ -89,7 +107,8 @@ impl AnnouncementService for Admin {
             Staff::admin(&ctx)?;
             let page = Page::from_view(request.page.as_option(), 100);
             // 0 = any, 1 = draft, 2 = scheduled, 3 = published.
-            let status = request.status.as_known().unwrap_or(AnnouncementStatus::ANNOUNCEMENT_STATUS_UNSPECIFIED) as i32;
+            let status =
+                request.status.as_known().unwrap_or(AnnouncementStatus::ANNOUNCEMENT_STATUS_UNSPECIFIED) as i32;
             let mut rows: Vec<AnnouncementRow> = sqlx::query_as(concat!(
                 "SELECT ",
                 announcement_columns!(),
@@ -109,7 +128,8 @@ impl AnnouncementService for Admin {
             let info = page.finish(&mut rows, |r| r.id);
             let authors: Vec<Uuid> = rows.iter().filter_map(|r| r.author_id).collect();
             let people = tokuly_identity::summaries(&self.core, &authors).await?;
-            let announcements = rows.iter().map(|row| row.to_managed(row.author_id.and_then(|id| people.get(&id).cloned()))).collect();
+            let announcements =
+                rows.iter().map(|row| row.to_managed(row.author_id.and_then(|id| people.get(&id).cloned()))).collect();
             ok(ListManagedAnnouncementsResponse { announcements, page: info.into(), ..Default::default() })
         })
         .await
@@ -123,7 +143,10 @@ impl AnnouncementService for Admin {
         handle(async {
             Staff::admin(&ctx)?;
             let row = self.announcement(parse_id(request.id)?).await?;
-            ok(GetManagedAnnouncementResponse { announcement: self.managed_announcement(&row).await?.into(), ..Default::default() })
+            ok(GetManagedAnnouncementResponse {
+                announcement: self.managed_announcement(&row).await?.into(),
+                ..Default::default()
+            })
         })
         .await
     }
@@ -180,19 +203,38 @@ impl AnnouncementService for Admin {
             let request = request.to_owned_message();
             let id = parse_id(&request.id)?;
             let category = request.category.map(validate_category).transpose()?;
-            let title = request.title.as_option().map(|t| localized_text(Some(t), true, TITLE_MAX_CHARS, "TITLE_INVALID")).transpose()?;
-            let summary = request.summary.as_option().map(|t| localized_text(Some(t), false, SUMMARY_MAX_CHARS, "SUMMARY_TOO_LONG")).transpose()?;
-            let body = request.body.as_option().map(|t| localized_text(Some(t), true, BODY_MAX_CHARS, "BODY_INVALID")).transpose()?;
+            let title = request
+                .title
+                .as_option()
+                .map(|t| localized_text(Some(t), true, TITLE_MAX_CHARS, "TITLE_INVALID"))
+                .transpose()?;
+            let summary = request
+                .summary
+                .as_option()
+                .map(|t| localized_text(Some(t), false, SUMMARY_MAX_CHARS, "SUMMARY_TOO_LONG"))
+                .transpose()?;
+            let body = request
+                .body
+                .as_option()
+                .map(|t| localized_text(Some(t), true, BODY_MAX_CHARS, "BODY_INVALID"))
+                .transpose()?;
             // `Some(None)` clears the image, `Some(Some(json))` replaces it, `None` keeps it.
-            let image: Option<Option<serde_json::Value>> =
-                if request.clear_image { Some(None) } else { request.image.as_option().map(validate_image).transpose()?.map(Some) };
+            let image: Option<Option<serde_json::Value>> = if request.clear_image {
+                Some(None)
+            } else {
+                request.image.as_option().map(validate_image).transpose()?.map(Some)
+            };
 
             let mut tx = self.core.db.begin().await?;
-            let before: AnnouncementRow = sqlx::query_as(concat!("SELECT ", announcement_columns!(), " FROM announcements WHERE id = $1 FOR UPDATE"))
-                .bind(id)
-                .fetch_optional(&mut *tx)
-                .await?
-                .or_not_found("ANNOUNCEMENT_NOT_FOUND", "announcement not found")?;
+            let before: AnnouncementRow = sqlx::query_as(concat!(
+                "SELECT ",
+                announcement_columns!(),
+                " FROM announcements WHERE id = $1 FOR UPDATE"
+            ))
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .or_not_found("ANNOUNCEMENT_NOT_FOUND", "announcement not found")?;
             let after: AnnouncementRow = sqlx::query_as(concat!(
                 "UPDATE announcements SET
                      category   = COALESCE($2, category),
@@ -217,9 +259,17 @@ impl AnnouncementService for Admin {
             .bind(request.pinned)
             .fetch_one(&mut *tx)
             .await?;
-            Audit::by(&staff, "announcement.updated").announcement(id).before(before.snapshot()).after(after.snapshot()).record(&mut *tx).await?;
+            Audit::by(&staff, "announcement.updated")
+                .announcement(id)
+                .before(before.snapshot())
+                .after(after.snapshot())
+                .record(&mut *tx)
+                .await?;
             tx.commit().await?;
-            ok(UpdateAnnouncementResponse { announcement: self.managed_announcement(&after).await?.into(), ..Default::default() })
+            ok(UpdateAnnouncementResponse {
+                announcement: self.managed_announcement(&after).await?.into(),
+                ..Default::default()
+            })
         })
         .await
     }
@@ -285,12 +335,21 @@ impl AnnouncementService for Admin {
             let staff = Staff::admin(&ctx)?;
             let id = parse_id(request.id)?;
             let mut tx = self.core.db.begin().await?;
-            let before: AnnouncementRow = sqlx::query_as(concat!("SELECT ", announcement_columns!(), " FROM announcements WHERE id = $1 FOR UPDATE"))
-                .bind(id)
-                .fetch_optional(&mut *tx)
-                .await?
-                .or_not_found("ANNOUNCEMENT_NOT_FOUND", "announcement not found")?;
-            ensure!(before.published_at.is_some(), precondition, "ANNOUNCEMENT_NOT_PUBLISHED", "this announcement is a draft");
+            let before: AnnouncementRow = sqlx::query_as(concat!(
+                "SELECT ",
+                announcement_columns!(),
+                " FROM announcements WHERE id = $1 FOR UPDATE"
+            ))
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .or_not_found("ANNOUNCEMENT_NOT_FOUND", "announcement not found")?;
+            ensure!(
+                before.published_at.is_some(),
+                precondition,
+                "ANNOUNCEMENT_NOT_PUBLISHED",
+                "this announcement is a draft"
+            );
             let after: AnnouncementRow = sqlx::query_as(concat!(
                 "UPDATE announcements SET published_at = NULL, broadcast_queued_at = NULL WHERE id = $1 RETURNING ",
                 announcement_columns!()
@@ -298,9 +357,17 @@ impl AnnouncementService for Admin {
             .bind(id)
             .fetch_one(&mut *tx)
             .await?;
-            Audit::by(&staff, "announcement.unpublished").announcement(id).before(before.snapshot()).after(after.snapshot()).record(&mut *tx).await?;
+            Audit::by(&staff, "announcement.unpublished")
+                .announcement(id)
+                .before(before.snapshot())
+                .after(after.snapshot())
+                .record(&mut *tx)
+                .await?;
             tx.commit().await?;
-            ok(UnpublishAnnouncementResponse { announcement: self.managed_announcement(&after).await?.into(), ..Default::default() })
+            ok(UnpublishAnnouncementResponse {
+                announcement: self.managed_announcement(&after).await?.into(),
+                ..Default::default()
+            })
         })
         .await
     }
@@ -314,12 +381,17 @@ impl AnnouncementService for Admin {
             let staff = Staff::admin(&ctx)?;
             let id = parse_id(request.id)?;
             let mut tx = self.core.db.begin().await?;
-            let deleted: AnnouncementRow = sqlx::query_as(concat!("DELETE FROM announcements WHERE id = $1 RETURNING ", announcement_columns!()))
-                .bind(id)
-                .fetch_optional(&mut *tx)
-                .await?
-                .or_not_found("ANNOUNCEMENT_NOT_FOUND", "announcement not found")?;
-            Audit::by(&staff, "announcement.deleted").announcement(id).before(deleted.snapshot()).record(&mut *tx).await?;
+            let deleted: AnnouncementRow =
+                sqlx::query_as(concat!("DELETE FROM announcements WHERE id = $1 RETURNING ", announcement_columns!()))
+                    .bind(id)
+                    .fetch_optional(&mut *tx)
+                    .await?
+                    .or_not_found("ANNOUNCEMENT_NOT_FOUND", "announcement not found")?;
+            Audit::by(&staff, "announcement.deleted")
+                .announcement(id)
+                .before(deleted.snapshot())
+                .record(&mut *tx)
+                .await?;
             tx.commit().await?;
             ok(DeleteAnnouncementResponse::default())
         })

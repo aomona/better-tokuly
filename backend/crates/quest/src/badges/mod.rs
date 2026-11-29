@@ -591,11 +591,9 @@ mod tests {
 
     #[test]
     fn a_day_can_earn_date_hour_and_variety_badges() {
-        let mut early = DayCounters::default();
-        early.hours = 1 << 6;
+        let early = DayCounters { hours: 1 << 6, ..Default::default() };
         assert_eq!(keys(day_badges(date(2026, 11, 22), &early, None, None)), vec!["early_bird"]);
-        let mut late = DayCounters::default();
-        late.hours = 1 << 7;
+        let late = DayCounters { hours: 1 << 7, ..Default::default() };
         assert!(day_badges(date(2026, 11, 22), &late, None, None).is_empty());
         assert_eq!(keys(day_badges(date(2027, 1, 1), &DayCounters::default(), None, None)), vec!["new_year"]);
         assert_eq!(keys(day_badges(date(2028, 2, 29), &DayCounters::default(), None, None)), vec!["leap_day"]);

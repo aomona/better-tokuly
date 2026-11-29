@@ -28,9 +28,19 @@ async fn minor(app: &TestApp, name: &str) -> TestUser {
     user
 }
 
-async fn start(app: &TestApp, user: &TestUser, sku: &str, provider: &str) -> Result<Purchase, tokuly_testkit::RpcError> {
+async fn start(
+    app: &TestApp,
+    user: &TestUser,
+    sku: &str,
+    provider: &str,
+) -> Result<Purchase, tokuly_testkit::RpcError> {
     let package = package(app, sku).await;
-    let request = StartPurchaseRequest { package_id: package.id, provider: provider.to_owned(), idempotency_key: key("buy"), ..Default::default() };
+    let request = StartPurchaseRequest {
+        package_id: package.id,
+        provider: provider.to_owned(),
+        idempotency_key: key("buy"),
+        ..Default::default()
+    };
     let response: StartPurchaseResponse = app.call(&format!("{WALLET}/StartPurchase"), Some(user), &request).await?;
     Ok(response.purchase.into_option().unwrap())
 }
@@ -40,35 +50,55 @@ async fn gift(app: &TestApp, from: &TestUser, to: &TestUser, coins: i64) -> AppR
 }
 
 async fn limit(app: &TestApp, user: &TestUser) -> SpendingLimit {
-    let response: GetSpendingLimitResponse = app.call(&format!("{WALLET}/GetSpendingLimit"), Some(user), &GetSpendingLimitRequest::default()).await.unwrap();
+    let response: GetSpendingLimitResponse =
+        app.call(&format!("{WALLET}/GetSpendingLimit"), Some(user), &GetSpendingLimitRequest::default()).await.unwrap();
     response.limit.into_option().unwrap()
 }
 
-async fn set_limit(app: &TestApp, user: &TestUser, yen: Option<i64>) -> Result<SpendingLimit, tokuly_testkit::RpcError> {
+async fn set_limit(
+    app: &TestApp,
+    user: &TestUser,
+    yen: Option<i64>,
+) -> Result<SpendingLimit, tokuly_testkit::RpcError> {
     let request = SetSpendingLimitRequest { limit_yen: yen, ..Default::default() };
-    let response: SetSpendingLimitResponse = app.call(&format!("{WALLET}/SetSpendingLimit"), Some(user), &request).await?;
+    let response: SetSpendingLimitResponse =
+        app.call(&format!("{WALLET}/SetSpendingLimit"), Some(user), &request).await?;
     Ok(response.limit.into_option().unwrap())
 }
 
 async fn purchases_of(app: &TestApp, user: &TestUser) -> i64 {
-    sqlx::query_scalar("SELECT count(*) FROM wallet_purchases WHERE user_id = $1").bind(user.id).fetch_one(&app.core.db).await.unwrap()
+    sqlx::query_scalar("SELECT count(*) FROM wallet_purchases WHERE user_id = $1")
+        .bind(user.id)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
 async fn a_minor_buys_up_to_the_ceiling_and_no_further() {
     let (app, _) = app().await;
     let buyer = minor(&app, "buyer").await;
-    assert_eq!(start(&app, &buyer, "coins_3000", "").await.unwrap().status.as_known(), Some(PurchaseStatus::PURCHASE_STATUS_COMPLETED));
+    assert_eq!(
+        start(&app, &buyer, "coins_3000", "").await.unwrap().status.as_known(),
+        Some(PurchaseStatus::PURCHASE_STATUS_COMPLETED)
+    );
     let refused = start(&app, &buyer, "coins_3000", "").await.unwrap_err();
     assert_eq!((refused.code.as_str(), refused.reason.as_str()), ("failed_precondition", "SPENDING_LIMIT_REACHED"));
     assert_eq!(purchases_of(&app, &buyer).await, 1, "a refused purchase leaves no row and no checkout");
     start(&app, &buyer, "coins_1000", "").await.unwrap();
     start(&app, &buyer, "coins_1000", "").await.unwrap();
-    assert_eq!(start(&app, &buyer, "coins_100", "").await.unwrap_err().reason, "SPENDING_LIMIT_REACHED", "¥5,000 is used up");
+    assert_eq!(
+        start(&app, &buyer, "coins_100", "").await.unwrap_err().reason,
+        "SPENDING_LIMIT_REACHED",
+        "¥5,000 is used up"
+    );
     assert_eq!(balance(&app, &buyer).await.coins, 3240 + 1060 * 2);
 
     let shown = limit(&app, &buyer).await;
-    assert_eq!((shown.ceiling_yen, shown.limit_yen, shown.spent_yen, shown.remaining_yen), (Some(CEILING), Some(CEILING), 5000, Some(0)));
+    assert_eq!(
+        (shown.ceiling_yen, shown.limit_yen, shown.spent_yen, shown.remaining_yen),
+        (Some(CEILING), Some(CEILING), 5000, Some(0))
+    );
 }
 
 #[tokio::test]
@@ -88,7 +118,10 @@ async fn gifts_and_purchases_count_together() {
     gift(&app, &fan, &creator, 2000).await.unwrap();
     let over = gift(&app, &fan, &creator, 1).await.unwrap_err();
     assert_eq!(over.reason, "SPENDING_LIMIT_REACHED");
-    let hidden = wallet.transfer_with_fee_hiding_recipient(fan.id, creator.id, 1, "live.gift", &key("gift"), serde_json::json!({})).await.unwrap_err();
+    let hidden = wallet
+        .transfer_with_fee_hiding_recipient(fan.id, creator.id, 1, "live.gift", &key("gift"), serde_json::json!({}))
+        .await
+        .unwrap_err();
     assert_eq!(hidden.reason, "SPENDING_LIMIT_REACHED");
     assert_eq!(start(&app, &fan, "coins_100", "").await.unwrap_err().reason, "SPENDING_LIMIT_REACHED");
     assert_eq!(balance(&app, &fan).await.coins, 3240 - 2000, "nothing moved on a refusal");
@@ -122,7 +155,8 @@ async fn refunds_and_unpaid_purchases_stop_counting() {
     assert_eq!(gift(&app, &fan, &creator, 1).await.unwrap_err().reason, "SPENDING_LIMIT_REACHED");
     fakepay.set(&provider_ref(&app, &pending.id).await, PaymentState::Failed { reason: "card_declined".into() });
     let request = ConfirmPurchaseRequest { purchase_id: pending.id.clone(), ..Default::default() };
-    let _: ConfirmPurchaseResponse = app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
+    let _: ConfirmPurchaseResponse =
+        app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
     assert_eq!(limit(&app, &fan).await.spent_yen, 0, "a failed purchase is not spending");
     gift(&app, &fan, &creator, 5000).await.unwrap();
 }
@@ -138,13 +172,18 @@ async fn a_purchase_paid_at_the_provider_is_never_refused() {
     let reference = provider_ref(&app, &purchase.id).await;
     fakepay.set(&reference, PaymentState::Failed { reason: "timeout".into() });
     let request = ConfirmPurchaseRequest { purchase_id: purchase.id.clone(), ..Default::default() };
-    let _: ConfirmPurchaseResponse = app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
+    let _: ConfirmPurchaseResponse =
+        app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
     fund(&app, &fan, 5000).await;
     gift(&app, &fan, &creator, 5000).await.unwrap();
 
     fakepay.set(&reference, PaymentState::Paid);
-    let confirmed: ConfirmPurchaseResponse = app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
-    assert_eq!(confirmed.purchase.as_option().unwrap().status.as_known(), Some(PurchaseStatus::PURCHASE_STATUS_COMPLETED));
+    let confirmed: ConfirmPurchaseResponse =
+        app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
+    assert_eq!(
+        confirmed.purchase.as_option().unwrap().status.as_known(),
+        Some(PurchaseStatus::PURCHASE_STATUS_COMPLETED)
+    );
     assert_eq!(limit(&app, &fan).await.spent_yen, 10_000, "it counts, over the limit");
 }
 
@@ -154,14 +193,21 @@ async fn a_retried_start_and_a_retried_gift_are_answered_as_retries() {
     let (fan, creator) = (minor(&app, "fan").await, app.user("creator").await);
     let package = package(&app, "coins_5000").await;
     let request = StartPurchaseRequest { package_id: package.id, idempotency_key: key("buy"), ..Default::default() };
-    let first: StartPurchaseResponse = app.call(&format!("{WALLET}/StartPurchase"), Some(&fan), &request).await.unwrap();
-    let again: StartPurchaseResponse = app.call(&format!("{WALLET}/StartPurchase"), Some(&fan), &request).await.unwrap();
+    let first: StartPurchaseResponse =
+        app.call(&format!("{WALLET}/StartPurchase"), Some(&fan), &request).await.unwrap();
+    let again: StartPurchaseResponse =
+        app.call(&format!("{WALLET}/StartPurchase"), Some(&fan), &request).await.unwrap();
     assert_eq!(first.purchase.as_option().unwrap().id, again.purchase.as_option().unwrap().id);
 
     let (fan, gift_key) = (minor(&app, "fan").await, key("gift"));
     fund(&app, &fan, 5000).await;
-    let paid = ledger::transfer(&app.core, fan.id, creator.id, 5000, 30, "live.gift", &gift_key, serde_json::json!({})).await.unwrap();
-    let retried = ledger::transfer(&app.core, fan.id, creator.id, 5000, 30, "live.gift", &gift_key, serde_json::json!({})).await.unwrap();
+    let paid = ledger::transfer(&app.core, fan.id, creator.id, 5000, 30, "live.gift", &gift_key, serde_json::json!({}))
+        .await
+        .unwrap();
+    let retried =
+        ledger::transfer(&app.core, fan.id, creator.id, 5000, 30, "live.gift", &gift_key, serde_json::json!({}))
+            .await
+            .unwrap();
     assert_eq!((retried.entry_id, retried.applied), (paid.entry_id, false));
 }
 
@@ -175,7 +221,10 @@ async fn adults_have_no_limit_until_they_choose_one() {
     assert_eq!(limit(&app, &fan).await.spent_yen, 10_000);
 
     let chosen = set_limit(&app, &fan, Some(12_000)).await.unwrap();
-    assert_eq!((chosen.own_limit_yen, chosen.limit_yen, chosen.remaining_yen), (Some(12_000), Some(12_000), Some(2000)));
+    assert_eq!(
+        (chosen.own_limit_yen, chosen.limit_yen, chosen.remaining_yen),
+        (Some(12_000), Some(12_000), Some(2000))
+    );
     assert_eq!(gift(&app, &fan, &creator, 2001).await.unwrap_err().reason, "SPENDING_LIMIT_REACHED");
     gift(&app, &fan, &creator, 2000).await.unwrap();
     set_limit(&app, &fan, Some(50_000)).await.unwrap();
@@ -188,15 +237,26 @@ async fn minors_may_lower_their_limit_but_not_lift_it() {
     let (app, _) = app().await;
     let (fan, creator) = (minor(&app, "fan").await, app.user("creator").await);
     fund(&app, &fan, 10_000).await;
-    for (yen, reason) in [(Some(CEILING + 1), "SPENDING_LIMIT_RESTRICTED"), (None, "SPENDING_LIMIT_RESTRICTED"), (Some(-1), "SPENDING_LIMIT_INVALID")] {
+    for (yen, reason) in [
+        (Some(CEILING + 1), "SPENDING_LIMIT_RESTRICTED"),
+        (None, "SPENDING_LIMIT_RESTRICTED"),
+        (Some(-1), "SPENDING_LIMIT_INVALID"),
+    ] {
         let refused = set_limit(&app, &fan, yen).await.unwrap_err();
         assert_eq!((refused.code.as_str(), refused.reason.as_str()), ("invalid_argument", reason), "{yen:?}");
     }
     let lowered = set_limit(&app, &fan, Some(1200)).await.unwrap();
-    assert_eq!((lowered.ceiling_yen, lowered.own_limit_yen, lowered.limit_yen, lowered.remaining_yen), (Some(CEILING), Some(1200), Some(1200), Some(1200)));
+    assert_eq!(
+        (lowered.ceiling_yen, lowered.own_limit_yen, lowered.limit_yen, lowered.remaining_yen),
+        (Some(CEILING), Some(1200), Some(1200), Some(1200))
+    );
     assert_eq!(gift(&app, &fan, &creator, 1201).await.unwrap_err().reason, "SPENDING_LIMIT_REACHED");
     gift(&app, &fan, &creator, 1200).await.unwrap();
-    assert_eq!(set_limit(&app, &fan, Some(CEILING)).await.unwrap().remaining_yen, Some(CEILING - 1200), "back up to the ceiling is fine");
+    assert_eq!(
+        set_limit(&app, &fan, Some(CEILING)).await.unwrap().remaining_yen,
+        Some(CEILING - 1200),
+        "back up to the ceiling is fine"
+    );
     set_limit(&app, &fan, Some(0)).await.unwrap();
     assert_eq!(gift(&app, &fan, &creator, 1).await.unwrap_err().reason, "SPENDING_LIMIT_REACHED");
 }
@@ -223,15 +283,21 @@ async fn last_months_spending_does_not_count() {
     let (fan, creator) = (minor(&app, "fan").await, app.user("creator").await);
     fund(&app, &fan, 10_000).await;
     gift(&app, &fan, &creator, 5000).await.unwrap();
-    sqlx::query("UPDATE wallet_entries SET created_at = created_at - interval '32 days' WHERE from_user_id = $1").bind(fan.id).execute(&app.core.db).await.unwrap();
+    sqlx::query("UPDATE wallet_entries SET created_at = created_at - interval '32 days' WHERE from_user_id = $1")
+        .bind(fan.id)
+        .execute(&app.core.db)
+        .await
+        .unwrap();
     assert_eq!(limit(&app, &fan).await.spent_yen, 0);
     gift(&app, &fan, &creator, 5000).await.unwrap();
 
     let resets_at = limit(&app, &fan).await.resets_at.into_option().unwrap();
-    let month_start: chrono::DateTime<chrono::Utc> = sqlx::query_scalar("SELECT (date_trunc('month', now() AT TIME ZONE 'Asia/Tokyo') + interval '1 month') AT TIME ZONE 'Asia/Tokyo'")
-        .fetch_one(&app.core.db)
-        .await
-        .unwrap();
+    let month_start: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
+        "SELECT (date_trunc('month', now() AT TIME ZONE 'Asia/Tokyo') + interval '1 month') AT TIME ZONE 'Asia/Tokyo'",
+    )
+    .fetch_one(&app.core.db)
+    .await
+    .unwrap();
     assert_eq!(resets_at.seconds, month_start.timestamp(), "the first of next month, midnight in Japan");
 }
 
@@ -252,23 +318,41 @@ async fn charges_at_once_cannot_both_pass_the_check() {
                 gift(app, fan, creator, 3000).await.map(|_| ()).map_err(|e| e.reason.to_string())
             } else {
                 let request = StartPurchaseRequest { package_id, idempotency_key: key("buy"), ..Default::default() };
-                app.call::<_, StartPurchaseResponse>(&format!("{WALLET}/StartPurchase"), Some(fan), &request).await.map(|_| ()).map_err(|e| e.reason)
+                app.call::<_, StartPurchaseResponse>(&format!("{WALLET}/StartPurchase"), Some(fan), &request)
+                    .await
+                    .map(|_| ())
+                    .map_err(|e| e.reason)
             }
         }
     });
-    let results = tokio::time::timeout(std::time::Duration::from_secs(8), futures::future::join_all(attempts)).await.expect("no request waits out the pool");
+    let results = tokio::time::timeout(std::time::Duration::from_secs(8), futures::future::join_all(attempts))
+        .await
+        .expect("no request waits out the pool");
     assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1, "{results:?}");
-    assert!(results.iter().filter_map(|r| r.as_ref().err()).all(|reason| reason == "SPENDING_LIMIT_REACHED"), "{results:?}");
+    assert!(
+        results.iter().filter_map(|r| r.as_ref().err()).all(|reason| reason == "SPENDING_LIMIT_REACHED"),
+        "{results:?}"
+    );
     assert_eq!(limit(&app, &fan).await.spent_yen, 3000);
 }
 
 #[tokio::test]
 async fn the_limit_is_the_callers_own() {
     let (app, _) = app().await;
-    let error = app.call::<_, GetSpendingLimitResponse>(&format!("{WALLET}/GetSpendingLimit"), None, &GetSpendingLimitRequest::default()).await.unwrap_err();
+    let error = app
+        .call::<_, GetSpendingLimitResponse>(
+            &format!("{WALLET}/GetSpendingLimit"),
+            None,
+            &GetSpendingLimitRequest::default(),
+        )
+        .await
+        .unwrap_err();
     assert_eq!(error.code, "unauthenticated");
     let request = SetSpendingLimitRequest { limit_yen: Some(100), ..Default::default() };
-    let error = app.call::<_, SetSpendingLimitResponse>(&format!("{WALLET}/SetSpendingLimit"), None, &request).await.unwrap_err();
+    let error = app
+        .call::<_, SetSpendingLimitResponse>(&format!("{WALLET}/SetSpendingLimit"), None, &request)
+        .await
+        .unwrap_err();
     assert_eq!(error.code, "unauthenticated");
 }
 
@@ -296,7 +380,8 @@ async fn a_purchase_started_before_the_month_turned_counts_in_the_month_it_is_pa
 
     fakepay.set(&provider_ref(&app, &late.id).await, PaymentState::Paid);
     let request = ConfirmPurchaseRequest { purchase_id: late.id.clone(), ..Default::default() };
-    let _: ConfirmPurchaseResponse = app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
+    let _: ConfirmPurchaseResponse =
+        app.call(&format!("{WALLET}/ConfirmPurchase"), Some(&fan), &request).await.unwrap();
     assert_eq!(limit(&app, &fan).await.spent_yen, 5000, "paid this month");
     assert_eq!(start(&app, &fan, "coins_100", "").await.unwrap_err().reason, "SPENDING_LIMIT_REACHED");
 }
@@ -304,13 +389,15 @@ async fn a_purchase_started_before_the_month_turned_counts_in_the_month_it_is_pa
 async fn decline(app: &TestApp, fakepay: &FakePay, buyer: &TestUser, purchase: &Purchase) -> Purchase {
     fakepay.set(&provider_ref(app, &purchase.id).await, PaymentState::Failed { reason: "card_declined".into() });
     let request = ConfirmPurchaseRequest { purchase_id: purchase.id.clone(), ..Default::default() };
-    let response: ConfirmPurchaseResponse = app.call(&format!("{WALLET}/ConfirmPurchase"), Some(buyer), &request).await.unwrap();
+    let response: ConfirmPurchaseResponse =
+        app.call(&format!("{WALLET}/ConfirmPurchase"), Some(buyer), &request).await.unwrap();
     response.purchase.into_option().unwrap()
 }
 
 async fn cancel(app: &TestApp, buyer: &TestUser, purchase: &Purchase) -> Purchase {
     let request = CancelPurchaseRequest { purchase_id: purchase.id.clone(), ..Default::default() };
-    let response: CancelPurchaseResponse = app.call(&format!("{WALLET}/CancelPurchase"), Some(buyer), &request).await.unwrap();
+    let response: CancelPurchaseResponse =
+        app.call(&format!("{WALLET}/CancelPurchase"), Some(buyer), &request).await.unwrap();
     response.purchase.into_option().unwrap()
 }
 
@@ -324,7 +411,10 @@ async fn an_unpaid_purchase_frees_its_room_once_its_checkout_is_voided() {
     let fakepay = with_fakepay(&wallet);
     let fan = minor(&app, "fan").await;
     let declined = start(&app, &fan, "coins_5000", FakePay::NAME).await.unwrap();
-    assert_eq!(decline(&app, &fakepay, &fan, &declined).await.status.as_known(), Some(PurchaseStatus::PURCHASE_STATUS_FAILED));
+    assert_eq!(
+        decline(&app, &fakepay, &fan, &declined).await.status.as_known(),
+        Some(PurchaseStatus::PURCHASE_STATUS_FAILED)
+    );
     let abandoned = start(&app, &fan, "coins_5000", FakePay::NAME).await.unwrap();
     cancel(&app, &fan, &abandoned).await;
     let voided = fakepay.voided.lock().unwrap().clone();
@@ -342,7 +432,10 @@ async fn a_checkout_that_could_still_be_paid_keeps_counting() {
     fund(&app, &fan, 5000).await;
     *fakepay.refuse_voids.lock().unwrap() = true;
     let declined = start(&app, &fan, "coins_5000", FakePay::NAME).await.unwrap();
-    assert_eq!(decline(&app, &fakepay, &fan, &declined).await.status.as_known(), Some(PurchaseStatus::PURCHASE_STATUS_FAILED));
+    assert_eq!(
+        decline(&app, &fakepay, &fan, &declined).await.status.as_known(),
+        Some(PurchaseStatus::PURCHASE_STATUS_FAILED)
+    );
     assert_eq!(limit(&app, &fan).await.spent_yen, 5000, "the card may still be tried again");
     assert_eq!(gift(&app, &fan, &creator, 1).await.unwrap_err().reason, "SPENDING_LIMIT_REACHED");
 

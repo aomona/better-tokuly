@@ -11,7 +11,8 @@ use tokuly_proto::{
 use uuid::Uuid;
 
 use ModerationActionKind::{
-    MODERATION_ACTION_KIND_DISMISS as DISMISS, MODERATION_ACTION_KIND_REMOVE_CONTENT as REMOVE_CONTENT, MODERATION_ACTION_KIND_WARN as WARN,
+    MODERATION_ACTION_KIND_DISMISS as DISMISS, MODERATION_ACTION_KIND_REMOVE_CONTENT as REMOVE_CONTENT,
+    MODERATION_ACTION_KIND_WARN as WARN,
 };
 
 #[tokio::test]
@@ -19,14 +20,24 @@ async fn every_moderation_rpc_needs_the_moderator_role() {
     let (app, _admin) = start().await;
     let user = app.user("user").await;
     let staff_only = app.user_with_roles("staffer", &["staff"]).await;
-    for rpc in ["ListCases", "GetCase", "ListCaseReports", "AssignCase", "AddCaseNote", "ResolveCase", "ReopenCase", "TakedownContent", "ListModerationActions"]
-    {
+    for rpc in [
+        "ListCases",
+        "GetCase",
+        "ListCaseReports",
+        "AssignCase",
+        "AddCaseNote",
+        "ResolveCase",
+        "ReopenCase",
+        "TakedownContent",
+        "ListModerationActions",
+    ] {
         assert_role_gated(&app, &format!("{MODERATION}/{rpc}"), &[&user, &staff_only]).await;
     }
     // Moderators and admins both get in.
     for role in ["moderator", "admin"] {
         let staff = app.user_with_roles(role, &[role]).await;
-        let _: ListCasesResponse = app.call(&format!("{MODERATION}/ListCases"), Some(&staff), &ListCasesRequest::default()).await.unwrap();
+        let _: ListCasesResponse =
+            app.call(&format!("{MODERATION}/ListCases"), Some(&staff), &ListCasesRequest::default()).await.unwrap();
     }
 }
 
@@ -53,7 +64,10 @@ async fn reports_about_one_subject_share_a_case_and_redelivery_is_ignored() {
     assert_eq!(case.subject.id, subject.1.to_string());
     assert_eq!(case.subject.r#type, NOTE);
     assert_eq!(case.subject_owner.id, owner.id.to_string());
-    assert_eq!((case.subject_title.as_str(), case.subject_path.as_str()), ("今日のランチ", format!("/notes/{}", subject.1).as_str()));
+    assert_eq!(
+        (case.subject_title.as_str(), case.subject_path.as_str()),
+        ("今日のランチ", format!("/notes/{}", subject.1).as_str())
+    );
 
     let detail = get_case(&app, &moderator, &case.id).await;
     assert_eq!(detail.reports.len(), 3);
@@ -67,7 +81,11 @@ async fn reports_about_one_subject_share_a_case_and_redelivery_is_ignored() {
         .call(
             &format!("{MODERATION}/ListCaseReports"),
             Some(&moderator),
-            &ListCaseReportsRequest { case_id: case.id.clone(), page: PageRequest { limit: 2, ..Default::default() }.into(), ..Default::default() },
+            &ListCaseReportsRequest {
+                case_id: case.id.clone(),
+                page: PageRequest { limit: 2, ..Default::default() }.into(),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -95,7 +113,11 @@ async fn reports_about_one_subject_share_a_case_and_redelivery_is_ignored() {
     // Unknown cases are reported as such by both readers.
     let unknown = Uuid::now_v7().to_string();
     let missing = app
-        .call::<_, GetCaseResponse>(&format!("{MODERATION}/GetCase"), Some(&moderator), &GetCaseRequest { case_id: unknown.clone(), ..Default::default() })
+        .call::<_, GetCaseResponse>(
+            &format!("{MODERATION}/GetCase"),
+            Some(&moderator),
+            &GetCaseRequest { case_id: unknown.clone(), ..Default::default() },
+        )
         .await
         .unwrap_err();
     assert_eq!((missing.code.as_str(), missing.reason.as_str()), ("not_found", "CASE_NOT_FOUND"));
@@ -145,24 +167,30 @@ async fn queue_filters_sorts_and_pages() {
         let (app, moderator) = (&app, &moderator);
         let request = ListCasesRequest { owner_id: owner.id.to_string(), ..request };
         async move {
-            let response: ListCasesResponse = app.call(&format!("{MODERATION}/ListCases"), Some(moderator), &request).await.unwrap();
+            let response: ListCasesResponse =
+                app.call(&format!("{MODERATION}/ListCases"), Some(moderator), &request).await.unwrap();
             response
         }
     };
-    let subjects = |response: &ListCasesResponse| response.cases.iter().map(|c| c.subject.id.clone()).collect::<Vec<_>>();
+    let subjects =
+        |response: &ListCasesResponse| response.cases.iter().map(|c| c.subject.id.clone()).collect::<Vec<_>>();
 
     // Default order: most recently reported first.
     let recent = list(ListCasesRequest::default()).await;
     assert_eq!(subjects(&recent), vec![video.1.to_string(), busy.1.to_string(), quiet.1.to_string()]);
     let oldest = list(ListCasesRequest { sort: CaseSort::CASE_SORT_OLDEST.into(), ..Default::default() }).await;
     assert_eq!(subjects(&oldest), vec![quiet.1.to_string(), busy.1.to_string(), video.1.to_string()]);
-    let most_reported = list(ListCasesRequest { sort: CaseSort::CASE_SORT_MOST_REPORTED.into(), ..Default::default() }).await;
+    let most_reported =
+        list(ListCasesRequest { sort: CaseSort::CASE_SORT_MOST_REPORTED.into(), ..Default::default() }).await;
     assert_eq!(most_reported.cases[0].subject.id, busy.1.to_string());
 
     // Filters.
-    let videos = list(ListCasesRequest { subject_type: SubjectType::SUBJECT_TYPE_VIDEO.into(), ..Default::default() }).await;
+    let videos =
+        list(ListCasesRequest { subject_type: SubjectType::SUBJECT_TYPE_VIDEO.into(), ..Default::default() }).await;
     assert_eq!(subjects(&videos), vec![video.1.to_string()]);
-    let harassment = list(ListCasesRequest { category: ReportCategory::REPORT_CATEGORY_HARASSMENT.into(), ..Default::default() }).await;
+    let harassment =
+        list(ListCasesRequest { category: ReportCategory::REPORT_CATEGORY_HARASSMENT.into(), ..Default::default() })
+            .await;
     assert_eq!(subjects(&harassment), vec![busy.1.to_string()]);
 
     // Paging through every sort order visits each case exactly once.
@@ -187,14 +215,17 @@ async fn queue_filters_sorts_and_pages() {
         assert_eq!(visited.len(), 3, "{sort:?}");
     }
     // A cursor from one order is not valid in another.
-    let first_page = list(ListCasesRequest { page: PageRequest { limit: 1, ..Default::default() }.into(), ..Default::default() }).await;
+    let first_page =
+        list(ListCasesRequest { page: PageRequest { limit: 1, ..Default::default() }.into(), ..Default::default() })
+            .await;
     let mixed = app
         .call::<_, ListCasesResponse>(
             &format!("{MODERATION}/ListCases"),
             Some(&moderator),
             &ListCasesRequest {
                 sort: CaseSort::CASE_SORT_MOST_REPORTED.into(),
-                page: PageRequest { limit: 1, cursor: first_page.page.next_cursor.clone(), ..Default::default() }.into(),
+                page: PageRequest { limit: 1, cursor: first_page.page.next_cursor.clone(), ..Default::default() }
+                    .into(),
                 ..Default::default()
             },
         )
@@ -206,20 +237,31 @@ async fn queue_filters_sorts_and_pages() {
     let busy_case = recent.cases.iter().find(|c| c.subject.id == busy.1.to_string()).unwrap();
     let video_case = recent.cases.iter().find(|c| c.subject.id == video.1.to_string()).unwrap();
     let _: AssignCaseResponse = app
-        .call(&format!("{MODERATION}/AssignCase"), Some(&moderator), &AssignCaseRequest { case_id: busy_case.id.clone(), ..Default::default() })
+        .call(
+            &format!("{MODERATION}/AssignCase"),
+            Some(&moderator),
+            &AssignCaseRequest { case_id: busy_case.id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
     let _: AssignCaseResponse = app
         .call(
             &format!("{MODERATION}/AssignCase"),
             Some(&moderator),
-            &AssignCaseRequest { case_id: video_case.id.clone(), assignee_id: other_moderator.id.to_string(), ..Default::default() },
+            &AssignCaseRequest {
+                case_id: video_case.id.clone(),
+                assignee_id: other_moderator.id.to_string(),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
-    let mine = list(ListCasesRequest { assignee: AssigneeFilter::ASSIGNEE_FILTER_MINE.into(), ..Default::default() }).await;
+    let mine =
+        list(ListCasesRequest { assignee: AssigneeFilter::ASSIGNEE_FILTER_MINE.into(), ..Default::default() }).await;
     assert_eq!(subjects(&mine), vec![busy.1.to_string()]);
-    let unassigned = list(ListCasesRequest { assignee: AssigneeFilter::ASSIGNEE_FILTER_UNASSIGNED.into(), ..Default::default() }).await;
+    let unassigned =
+        list(ListCasesRequest { assignee: AssigneeFilter::ASSIGNEE_FILTER_UNASSIGNED.into(), ..Default::default() })
+            .await;
     assert_eq!(subjects(&unassigned), vec![quiet.1.to_string()]);
     let colleagues = list(ListCasesRequest { assignee_id: other_moderator.id.to_string(), ..Default::default() }).await;
     assert_eq!(subjects(&colleagues), vec![video.1.to_string()]);
@@ -227,7 +269,8 @@ async fn queue_filters_sorts_and_pages() {
     // Resolved cases leave the default (open) list and show under RESOLVED.
     resolve(&app, &moderator, resolution(busy_case, DISMISS, "")).await.unwrap();
     assert_eq!(list(ListCasesRequest::default()).await.cases.len(), 2);
-    let resolved = list(ListCasesRequest { status: CaseStatus::CASE_STATUS_RESOLVED.into(), ..Default::default() }).await;
+    let resolved =
+        list(ListCasesRequest { status: CaseStatus::CASE_STATUS_RESOLVED.into(), ..Default::default() }).await;
     assert_eq!(subjects(&resolved), vec![busy.1.to_string()]);
 }
 
@@ -241,23 +284,36 @@ async fn cases_are_assigned_unassigned_and_audited() {
     let case = open_case(&app, &admin, &moderator, &reporter, &owner).await;
     let assign = |request: AssignCaseRequest| {
         let (app, moderator) = (&app, &moderator);
-        async move { app.call::<_, AssignCaseResponse>(&format!("{MODERATION}/AssignCase"), Some(moderator), &request).await }
+        async move {
+            app.call::<_, AssignCaseResponse>(&format!("{MODERATION}/AssignCase"), Some(moderator), &request).await
+        }
     };
 
     let taken = assign(AssignCaseRequest { case_id: case.id.clone(), ..Default::default() }).await.unwrap();
     assert_eq!(taken.moderation_case.assignee.id, moderator.id.to_string());
     assert!(taken.moderation_case.assigned_at.is_set());
 
-    let handed_over = assign(AssignCaseRequest { case_id: case.id.clone(), assignee_id: colleague.id.to_string(), ..Default::default() }).await.unwrap();
+    let handed_over = assign(AssignCaseRequest {
+        case_id: case.id.clone(),
+        assignee_id: colleague.id.to_string(),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
     assert_eq!(handed_over.moderation_case.assignee.id, colleague.id.to_string());
 
-    let not_staff = assign(AssignCaseRequest { case_id: case.id.clone(), assignee_id: owner.id.to_string(), ..Default::default() }).await.unwrap_err();
+    let not_staff =
+        assign(AssignCaseRequest { case_id: case.id.clone(), assignee_id: owner.id.to_string(), ..Default::default() })
+            .await
+            .unwrap_err();
     assert_eq!((not_staff.code.as_str(), not_staff.reason.as_str()), ("invalid_argument", "ASSIGNEE_NOT_MODERATOR"));
 
-    let cleared = assign(AssignCaseRequest { case_id: case.id.clone(), unassign: true, ..Default::default() }).await.unwrap();
+    let cleared =
+        assign(AssignCaseRequest { case_id: case.id.clone(), unassign: true, ..Default::default() }).await.unwrap();
     assert!(cleared.moderation_case.assignee.is_unset() && cleared.moderation_case.assigned_at.is_unset());
 
-    let missing = assign(AssignCaseRequest { case_id: Uuid::now_v7().to_string(), ..Default::default() }).await.unwrap_err();
+    let missing =
+        assign(AssignCaseRequest { case_id: Uuid::now_v7().to_string(), ..Default::default() }).await.unwrap_err();
     assert_eq!((missing.code.as_str(), missing.reason.as_str()), ("not_found", "CASE_NOT_FOUND"));
     let malformed = assign(AssignCaseRequest { case_id: "nope".into(), ..Default::default() }).await.unwrap_err();
     assert_eq!(malformed.reason, "INVALID_ID");
@@ -279,7 +335,9 @@ async fn notes_are_internal_remarks_on_a_case() {
     let add = |case_id: String, body: &str| {
         let (app, moderator) = (&app, &moderator);
         let request = AddCaseNoteRequest { case_id, body: body.into(), ..Default::default() };
-        async move { app.call::<_, AddCaseNoteResponse>(&format!("{MODERATION}/AddCaseNote"), Some(moderator), &request).await }
+        async move {
+            app.call::<_, AddCaseNoteResponse>(&format!("{MODERATION}/AddCaseNote"), Some(moderator), &request).await
+        }
     };
 
     let added = add(case.id.clone(), "  前にも同じ投稿で警告済み  ").await.unwrap();
@@ -288,7 +346,10 @@ async fn notes_are_internal_remarks_on_a_case() {
     add(case.id.clone(), "second").await.unwrap();
 
     let detail = get_case(&app, &moderator, &case.id).await;
-    assert_eq!(detail.notes.iter().map(|n| n.body.as_str()).collect::<Vec<_>>(), vec!["前にも同じ投稿で警告済み", "second"]);
+    assert_eq!(
+        detail.notes.iter().map(|n| n.body.as_str()).collect::<Vec<_>>(),
+        vec!["前にも同じ投稿で警告済み", "second"]
+    );
 
     assert_eq!(add(case.id.clone(), "   ").await.unwrap_err().reason, "NOTE_INVALID");
     assert_eq!(add(case.id.clone(), &"x".repeat(2001)).await.unwrap_err().reason, "NOTE_INVALID");
@@ -308,30 +369,41 @@ async fn moderation_log_is_filterable_history() {
     let first = open_case(&app, &admin, &moderator, &reporter, &owner).await;
     resolve(&app, &moderator, resolution(&first, DISMISS, "")).await.unwrap();
     let second = open_case(&app, &admin, &moderator, &reporter, &owner).await;
-    resolve(&app, &other_moderator, ResolveCaseRequest { remove_content: true, ..resolution(&second, WARN, "注意") }).await.unwrap();
+    resolve(&app, &other_moderator, ResolveCaseRequest { remove_content: true, ..resolution(&second, WARN, "注意") })
+        .await
+        .unwrap();
 
     let list = |request: ListModerationActionsRequest| {
         let (app, moderator) = (&app, &moderator);
         async move {
-            let response: ListModerationActionsResponse = app.call(&format!("{MODERATION}/ListModerationActions"), Some(moderator), &request).await.unwrap();
+            let response: ListModerationActionsResponse =
+                app.call(&format!("{MODERATION}/ListModerationActions"), Some(moderator), &request).await.unwrap();
             response
         }
     };
-    let kinds = |response: &ListModerationActionsResponse| response.actions.iter().map(|a| a.kind.as_known().unwrap()).collect::<Vec<_>>();
+    let kinds = |response: &ListModerationActionsResponse| {
+        response.actions.iter().map(|a| a.kind.as_known().unwrap()).collect::<Vec<_>>()
+    };
 
     // The account's history, newest first.
     let history = list(ListModerationActionsRequest { user_id: owner.id.to_string(), ..Default::default() }).await;
     assert_eq!(kinds(&history), vec![REMOVE_CONTENT, WARN, DISMISS]);
-    let warnings = list(ListModerationActionsRequest { user_id: owner.id.to_string(), kind: WARN.into(), ..Default::default() }).await;
+    let warnings =
+        list(ListModerationActionsRequest { user_id: owner.id.to_string(), kind: WARN.into(), ..Default::default() })
+            .await;
     assert_eq!(kinds(&warnings), vec![WARN]);
-    let by_colleague = list(ListModerationActionsRequest { moderator_id: other_moderator.id.to_string(), ..Default::default() }).await;
+    let by_colleague =
+        list(ListModerationActionsRequest { moderator_id: other_moderator.id.to_string(), ..Default::default() }).await;
     assert_eq!(kinds(&by_colleague), vec![REMOVE_CONTENT, WARN]);
     let of_case = list(ListModerationActionsRequest { case_id: first.id.clone(), ..Default::default() }).await;
     assert_eq!(kinds(&of_case), vec![DISMISS]);
 
-    let page_one =
-        list(ListModerationActionsRequest { user_id: owner.id.to_string(), page: PageRequest { limit: 2, ..Default::default() }.into(), ..Default::default() })
-            .await;
+    let page_one = list(ListModerationActionsRequest {
+        user_id: owner.id.to_string(),
+        page: PageRequest { limit: 2, ..Default::default() }.into(),
+        ..Default::default()
+    })
+    .await;
     assert_eq!(kinds(&page_one), vec![REMOVE_CONTENT, WARN]);
     assert!(page_one.page.has_more);
     let page_two = list(ListModerationActionsRequest {
@@ -388,11 +460,12 @@ async fn deleted_accounts_are_scrubbed_from_the_moderation_record() {
     // A departing moderator is nulled out of the moderation log, and the rows stay.
     let before = audit_by(&app, &boss, moderator.id).await.len();
     admin.handle_event(deleted(moderator.id)).await.unwrap();
-    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM moderation_actions WHERE case_id = $1 AND moderator_id IS NULL")
-        .bind(handled.id.parse::<Uuid>().unwrap())
-        .fetch_one(&app.core.db)
-        .await
-        .unwrap();
+    let rows: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM moderation_actions WHERE case_id = $1 AND moderator_id IS NULL")
+            .bind(handled.id.parse::<Uuid>().unwrap())
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
     assert_eq!(rows, 1);
     // The audit trail of what they did as staff keeps naming them (the account is anonymized, not gone).
     assert_eq!(audit_by(&app, &boss, moderator.id).await.len(), before, "the audit trail keeps its actor");
@@ -406,10 +479,19 @@ struct FakeEvidence {
 
 #[async_trait::async_trait]
 impl tokuly_admin::ReportEvidence for FakeEvidence {
-    async fn hold(&self, conn: &mut sqlx::PgConnection, _subject_type: SubjectType, subject_id: Uuid, holder: &str) -> tokuly_core::AppResult<()> {
+    async fn hold(
+        &self,
+        conn: &mut sqlx::PgConnection,
+        _subject_type: SubjectType,
+        subject_id: Uuid,
+        holder: &str,
+    ) -> tokuly_core::AppResult<()> {
         // On the transaction filing the report: the case it names already exists there.
         let case_id = holder.strip_prefix("admin:case:").unwrap().parse::<Uuid>().unwrap();
-        let subject: Uuid = sqlx::query_scalar("SELECT subject_id FROM moderation_cases WHERE id = $1").bind(case_id).fetch_one(&mut *conn).await?;
+        let subject: Uuid = sqlx::query_scalar("SELECT subject_id FROM moderation_cases WHERE id = $1")
+            .bind(case_id)
+            .fetch_one(&mut *conn)
+            .await?;
         assert_eq!(subject, subject_id);
         self.calls.lock().unwrap().push(format!("hold {holder}"));
         Ok(())
@@ -451,6 +533,7 @@ async fn reported_uploads_are_held_until_long_after_the_case_is_resolved() {
     let (a, b) = tokio::join!(admin.release_due_evidence(), admin.release_due_evidence());
     assert!(a.unwrap() + b.unwrap() >= 1);
     admin.release_due_evidence().await.unwrap();
-    let released: Vec<String> = evidence.calls.lock().unwrap().iter().filter(|call| call.starts_with("release")).cloned().collect();
+    let released: Vec<String> =
+        evidence.calls.lock().unwrap().iter().filter(|call| call.starts_with("release")).cloned().collect();
     assert_eq!(released, vec![format!("release {holder}")], "released once");
 }

@@ -138,7 +138,9 @@ pub fn master_playlist(variants: &[Variant], audio: Option<&Audio>) -> String {
     for variant in variants {
         // A variant's bandwidth covers everything played with it.
         let (peak, average) = match audio {
-            Some(audio) => (variant.bitrates.peak + audio.bitrates.peak, variant.bitrates.average + audio.bitrates.average),
+            Some(audio) => {
+                (variant.bitrates.peak + audio.bitrates.peak, variant.bitrates.average + audio.bitrates.average)
+            }
             None => (variant.bitrates.peak, variant.bitrates.average),
         };
         out.push_str(&format!(
@@ -181,7 +183,11 @@ mod tests {
         assert_eq!(playlist.init.as_deref(), Some("init_0.mp4"));
         assert_eq!(
             playlist.segments,
-            vec![("seg_00000.m4s".to_owned(), 4.0), ("seg_00001.m4s".to_owned(), 4.0), ("seg_00002.m4s".to_owned(), 1.0)]
+            vec![
+                ("seg_00000.m4s".to_owned(), 4.0),
+                ("seg_00001.m4s".to_owned(), 4.0),
+                ("seg_00002.m4s".to_owned(), 1.0)
+            ]
         );
         assert_eq!(playlist.duration(), 9.0);
         assert_eq!(MediaPlaylist::parse("garbage\n#EXTINF:nope,\n"), MediaPlaylist { init: None, segments: vec![] });
@@ -225,8 +231,16 @@ mod tests {
             codecs: "avc1.64001f".to_owned(),
             bitrates: Bitrates { peak, average: peak / 2 },
         };
-        let audio = Audio { uri: "audio/index.m3u8".into(), codecs: AAC_LC.into(), channels: 2, bitrates: Bitrates { peak: 130_000, average: 128_000 } };
-        let master = master_playlist(&[variant("720p/index.m3u8", 1280, 720, 2_000_000), variant("360p/index.m3u8", 640, 360, 800_000)], Some(&audio));
+        let audio = Audio {
+            uri: "audio/index.m3u8".into(),
+            codecs: AAC_LC.into(),
+            channels: 2,
+            bitrates: Bitrates { peak: 130_000, average: 128_000 },
+        };
+        let master = master_playlist(
+            &[variant("720p/index.m3u8", 1280, 720, 2_000_000), variant("360p/index.m3u8", 640, 360, 800_000)],
+            Some(&audio),
+        );
         assert_eq!(
             master,
             "#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n\

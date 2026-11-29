@@ -486,15 +486,13 @@ impl Quest {
 
         // The coins, now that the claim is recorded. A failure here is not
         // the player's problem: the worker pays what stays unpaid.
-        if mission.paid_at.is_none() {
-            if let Err(e) = self.pay_mission(&mission).await {
-                tracing::error!(%user_id, mission = %mission.id, error = %e, "quest: mission coins not paid yet; the worker will retry");
-            }
+        if mission.paid_at.is_none()
+            && let Err(e) = self.pay_mission(&mission).await
+        {
+            tracing::error!(%user_id, mission = %mission.id, error = %e, "quest: mission coins not paid yet; the worker will retry");
         }
-        if bonus_granted {
-            if let Err(e) = self.pay_daily_bonus(user_id, mission.period_start).await {
-                tracing::error!(%user_id, day = %mission.period_start, error = %e, "quest: daily bonus coins not paid yet; the worker will retry");
-            }
+        if bonus_granted && let Err(e) = self.pay_daily_bonus(user_id, mission.period_start).await {
+            tracing::error!(%user_id, day = %mission.period_start, error = %e, "quest: daily bonus coins not paid yet; the worker will retry");
         }
         if granted {
             let event = AnalyticsEvent::new("quest.mission.claim")

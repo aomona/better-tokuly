@@ -9,11 +9,7 @@ use clap::Args;
 #[derive(Debug, Clone, Args)]
 pub struct Config {
     /// Public origin of the web app (scheme + host [+ port], no trailing slash).
-    #[arg(
-        long,
-        env = "TOKULY_PUBLIC_URL",
-        default_value = "http://localhost:8080"
-    )]
+    #[arg(long, env = "TOKULY_PUBLIC_URL", default_value = "http://localhost:8080")]
     pub public_url: String,
 
     /// Path prefix under which the edge proxy exposes the API to browsers
@@ -89,22 +85,12 @@ pub struct Config {
 
     // ── Valkey ──
     /// Valkey (Redis protocol) URL: caches, rate limits, short-lived tokens.
-    #[arg(
-        long,
-        env = "TOKULY_VALKEY_URL",
-        default_value = "redis://localhost:6379",
-        hide_env_values = true
-    )]
+    #[arg(long, env = "TOKULY_VALKEY_URL", default_value = "redis://localhost:6379", hide_env_values = true)]
     pub valkey_url: String,
 
     // ── NATS ──
     /// NATS URL: events, jobs and realtime fan-out.
-    #[arg(
-        long,
-        env = "TOKULY_NATS_URL",
-        default_value = "nats://localhost:4222",
-        hide_env_values = true
-    )]
+    #[arg(long, env = "TOKULY_NATS_URL", default_value = "nats://localhost:4222", hide_env_values = true)]
     pub nats_url: String,
 
     /// Namespace for NATS subjects and streams, so several deployments can
@@ -119,11 +105,7 @@ pub struct Config {
 
     // ── Object storage (S3 API) ──
     /// Endpoint the backend uses to reach the object store.
-    #[arg(
-        long,
-        env = "TOKULY_S3_ENDPOINT",
-        default_value = "http://localhost:9000"
-    )]
+    #[arg(long, env = "TOKULY_S3_ENDPOINT", default_value = "http://localhost:9000")]
     pub s3_endpoint: String,
     /// Endpoint browsers and apps use for presigned uploads/downloads.
     /// Defaults to `TOKULY_S3_ENDPOINT`.
@@ -133,30 +115,16 @@ pub struct Config {
     #[arg(long, env = "TOKULY_S3_REGION", default_value = "us-east-1")]
     pub s3_region: String,
     /// Access key of the object store.
-    #[arg(
-        long,
-        env = "TOKULY_S3_ACCESS_KEY",
-        default_value = "tokuly",
-        hide_env_values = true
-    )]
+    #[arg(long, env = "TOKULY_S3_ACCESS_KEY", default_value = "tokuly", hide_env_values = true)]
     pub s3_access_key: String,
     /// Secret key of the object store.
-    #[arg(
-        long,
-        env = "TOKULY_S3_SECRET_KEY",
-        default_value = "tokuly-secret",
-        hide_env_values = true
-    )]
+    #[arg(long, env = "TOKULY_S3_SECRET_KEY", default_value = "tokuly-secret", hide_env_values = true)]
     pub s3_secret_key: String,
     /// Bucket for processed, publicly served media.
     #[arg(long, env = "TOKULY_S3_MEDIA_BUCKET", default_value = "tokuly-media")]
     pub s3_media_bucket: String,
     /// Bucket for original uploads and private files (presigned access only).
-    #[arg(
-        long,
-        env = "TOKULY_S3_PRIVATE_BUCKET",
-        default_value = "tokuly-private"
-    )]
+    #[arg(long, env = "TOKULY_S3_PRIVATE_BUCKET", default_value = "tokuly-private")]
     pub s3_private_bucket: String,
     /// Base URL under which the media bucket is served to clients.
     /// Defaults to `{public_url}/media`.
@@ -165,22 +133,13 @@ pub struct Config {
 
     // ── ClickHouse ──
     /// ClickHouse HTTP URL (product analytics).
-    #[arg(
-        long,
-        env = "TOKULY_CLICKHOUSE_URL",
-        default_value = "http://localhost:8123"
-    )]
+    #[arg(long, env = "TOKULY_CLICKHOUSE_URL", default_value = "http://localhost:8123")]
     pub clickhouse_url: String,
     /// ClickHouse user.
     #[arg(long, env = "TOKULY_CLICKHOUSE_USER", default_value = "tokuly")]
     pub clickhouse_user: String,
     /// ClickHouse password. Empty: none (a local server's `default` user).
-    #[arg(
-        long,
-        env = "TOKULY_CLICKHOUSE_PASSWORD",
-        default_value = "tokuly",
-        hide_env_values = true
-    )]
+    #[arg(long, env = "TOKULY_CLICKHOUSE_PASSWORD", default_value = "tokuly", hide_env_values = true)]
     pub clickhouse_password: String,
     /// ClickHouse database holding the analytics tables.
     #[arg(long, env = "TOKULY_CLICKHOUSE_DATABASE", default_value = "tokuly")]
@@ -188,37 +147,19 @@ pub struct Config {
 
     // ── Meilisearch ──
     /// Meilisearch URL (search).
-    #[arg(
-        long,
-        env = "TOKULY_MEILI_URL",
-        default_value = "http://localhost:7700"
-    )]
+    #[arg(long, env = "TOKULY_MEILI_URL", default_value = "http://localhost:7700")]
     pub meili_url: String,
     /// Meilisearch master key.
-    #[arg(
-        long,
-        env = "TOKULY_MEILI_KEY",
-        default_value = "tokuly-meili-key",
-        hide_env_values = true
-    )]
+    #[arg(long, env = "TOKULY_MEILI_KEY", default_value = "tokuly-meili-key", hide_env_values = true)]
     pub meili_key: String,
 
     // ── Mail ──
     /// SMTP URL, e.g. `smtp://mailpit:1025` or `smtps://user:pass@smtp.example.com`.
     /// Empty disables outgoing mail (messages are logged instead).
-    #[arg(
-        long,
-        env = "TOKULY_SMTP_URL",
-        default_value = "",
-        hide_env_values = true
-    )]
+    #[arg(long, env = "TOKULY_SMTP_URL", default_value = "", hide_env_values = true)]
     pub smtp_url: String,
     /// Sender of outgoing mail (`Name <address>`).
-    #[arg(
-        long,
-        env = "TOKULY_MAIL_FROM",
-        default_value = "Tokuly <no-reply@tokuly.localhost>"
-    )]
+    #[arg(long, env = "TOKULY_MAIL_FROM", default_value = "Tokuly <no-reply@tokuly.localhost>")]
     pub mail_from: String,
 
     // ── LiveKit (voice and video) ──
@@ -294,7 +235,8 @@ impl Config {
 
     /// The parsed `TOKULY_TRUSTED_PROXIES`.
     pub fn trusted_proxies(&self) -> anyhow::Result<crate::proxies::TrustedProxies> {
-        crate::proxies::TrustedProxies::parse(&self.trusted_proxies).map_err(|e| anyhow::anyhow!("TOKULY_TRUSTED_PROXIES: {e}"))
+        crate::proxies::TrustedProxies::parse(&self.trusted_proxies)
+            .map_err(|e| anyhow::anyhow!("TOKULY_TRUSTED_PROXIES: {e}"))
     }
 
     /// How long the `DEAD` stream keeps a message (`TOKULY_DEAD_LETTER_RETENTION_DAYS`).
@@ -321,8 +263,7 @@ impl Config {
             self.secret_previous != self.secret,
             "TOKULY_SECRET_PREVIOUS is the same as TOKULY_SECRET: set TOKULY_SECRET to the new secret"
         );
-        url::Url::parse(self.public_url())
-            .map_err(|e| anyhow::anyhow!("TOKULY_PUBLIC_URL is not a valid URL: {e}"))?;
+        url::Url::parse(self.public_url()).map_err(|e| anyhow::anyhow!("TOKULY_PUBLIC_URL is not a valid URL: {e}"))?;
         // What `Core::connect` builds from the settings without the network,
         // built here too: a console change is checked with this before it is
         // saved, and a value the server cannot start with must be refused.
@@ -335,14 +276,13 @@ impl Config {
 impl Config {
     /// Settings whose empty value means something (none, off): an empty
     /// environment variable is that value, not "unset".
-    pub const EMPTY_IS_A_VALUE: &'static [&'static str] = &["api_path_prefix", "trusted_proxies", "clickhouse_password"];
+    pub const EMPTY_IS_A_VALUE: &'static [&'static str] =
+        &["api_path_prefix", "trusted_proxies", "clickhouse_password"];
 
     /// The settings the staff console (「サーバー設定」) may change, by
     /// `tokuly.toml` key. Everything else is set in tokuly.toml or the
     /// environment only: addresses, credentials, egress guards, paths,
     /// money and privacy floors never belong here (backend/README.md,
     /// "Declaring a setting").
-    pub const CONSOLE_EDITABLE: &'static [&'static str] = &[
-        "mail_from",
-    ];
+    pub const CONSOLE_EDITABLE: &'static [&'static str] = &["mail_from"];
 }

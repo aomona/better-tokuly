@@ -59,36 +59,24 @@ pub struct Event {
 impl Event {
     /// Deserializes the payload into the consumer's view of it.
     pub fn data<T: DeserializeOwned>(&self) -> AppResult<T> {
-        serde_json::from_value(self.data.clone()).map_err(|e| {
-            AppError::internal(anyhow::anyhow!(
-                "event {} payload mismatch: {e}",
-                self.topic
-            ))
-        })
+        serde_json::from_value(self.data.clone())
+            .map_err(|e| AppError::internal(anyhow::anyhow!("event {} payload mismatch: {e}", self.topic)))
     }
 }
 
 /// Records an event in the outbox. Pass the open transaction so the event is
 /// published if and only if the surrounding change commits.
-pub async fn emit<'e, E, T>(
-    executor: E,
-    topic: &str,
-    actor_id: Option<Uuid>,
-    data: &T,
-) -> AppResult<()>
+pub async fn emit<'e, E, T>(executor: E, topic: &str, actor_id: Option<Uuid>, data: &T) -> AppResult<()>
 where
     E: PgExecutor<'e>,
     T: Serialize + ?Sized,
 {
     debug_assert!(
         topic.split('.').count() >= 2
-            && topic
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'_'),
+            && topic.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'_'),
         "event topics look like `domain.entity.verb`: {topic}"
     );
-    let data = serde_json::to_value(data)
-        .map_err(|e| AppError::internal(anyhow::anyhow!("event serialize: {e}")))?;
+    let data = serde_json::to_value(data).map_err(|e| AppError::internal(anyhow::anyhow!("event serialize: {e}")))?;
     sqlx::query("INSERT INTO outbox (topic, actor_id, data) VALUES ($1, $2, $3)")
         .bind(topic)
         .bind(actor_id)
@@ -195,11 +183,7 @@ pub fn bounded_audience(members: Vec<Uuid>, told: Option<&[Uuid]>) -> Vec<Uuid> 
 /// can never be published, and retrying it would hold back every row after
 /// it.
 fn too_large(payload_len: usize, max_payload: usize) -> bool {
-    let max = if max_payload == 0 {
-        DEFAULT_MAX_PAYLOAD
-    } else {
-        max_payload
-    };
+    let max = if max_payload == 0 { DEFAULT_MAX_PAYLOAD } else { max_payload };
     payload_len > max.saturating_sub(HEADER_ROOM)
 }
 
@@ -229,8 +213,8 @@ async fn relay_batch(db: &PgPool, bus: &Bus) -> AppResult<usize> {
             occurred_at: row.occurred_at,
             data: row.data,
         };
-        let payload = serde_json::to_vec(&event)
-            .map_err(|e| AppError::internal(anyhow::anyhow!("event encode: {e}")))?;
+        let payload =
+            serde_json::to_vec(&event).map_err(|e| AppError::internal(anyhow::anyhow!("event encode: {e}")))?;
         if too_large(payload.len(), max_payload) {
             // Recorded and dropped: it would fail every time and stop the relay.
             tracing::error!(
@@ -339,11 +323,7 @@ pub async fn consume<F, Fut>(
                 }
                 None => break,
             };
-            let permit = limiter
-                .clone()
-                .acquire_owned()
-                .await
-                .expect("semaphore is never closed");
+            let permit = limiter.clone().acquire_owned().await.expect("semaphore is never closed");
             let handler = handler.clone();
             let durable = durable.to_owned();
             let max_deliver = options.max_deliver;
@@ -376,7 +356,15 @@ where
     let event: Event = match serde_json::from_slice(&message.payload) {
         Ok(e) => e,
         Err(e) => {
-            dead_letters::bury_or_log(bus, durable, &message.subject, &message.payload, &format!("undecodable event: {e}"), delivered).await;
+            dead_letters::bury_or_log(
+                bus,
+                durable,
+                &message.subject,
+                &message.payload,
+                &format!("undecodable event: {e}"),
+                delivered,
+            )
+            .await;
             let _ = message.ack_with(AckKind::Term).await;
             return;
         }
@@ -390,7 +378,8 @@ where
             }
         }
         Err(e) if delivered >= max_deliver => {
-            dead_letters::bury_or_log(bus, durable, &message.subject, &message.payload, &e.to_string(), delivered).await;
+            dead_letters::bury_or_log(bus, durable, &message.subject, &message.payload, &e.to_string(), delivered)
+                .await;
             let _ = message.ack_with(AckKind::Term).await;
         }
         Err(e) => {

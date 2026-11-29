@@ -41,7 +41,11 @@ pub fn decode(body: &[u8], content_type: &str) -> String {
 fn charset_of(text: &str) -> Option<String> {
     let lower = text.to_ascii_lowercase();
     let after = &lower[lower.find("charset=")? + "charset=".len()..];
-    let label: String = after.trim_start_matches(['"', '\'', ' ']).chars().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect();
+    let label: String = after
+        .trim_start_matches(['"', '\'', ' '])
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
     (!label.is_empty()).then_some(label)
 }
 
@@ -205,9 +209,15 @@ pub fn extract(html: &str) -> PageMeta {
         rest = &rest[end..];
         match tag.name.as_str() {
             "meta" => {
-                let key = tag.attribute("property").or_else(|| tag.attribute("name")).unwrap_or_default().to_ascii_lowercase();
+                let key = tag
+                    .attribute("property")
+                    .or_else(|| tag.attribute("name"))
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
                 let content = tag.attribute("content");
-                let number = |value: &Option<String>| value.as_deref().and_then(|v| v.trim().parse::<i32>().ok()).filter(|n| *n > 0).unwrap_or(0);
+                let number = |value: &Option<String>| {
+                    value.as_deref().and_then(|v| v.trim().parse::<i32>().ok()).filter(|n| *n > 0).unwrap_or(0)
+                };
                 match key.as_str() {
                     "og:title" => set_if_empty(&mut og.title, content),
                     "og:description" => set_if_empty(&mut og.description, content),
@@ -301,8 +311,13 @@ mod tests {
 
     #[test]
     fn falls_back_to_twitter_then_plain() {
-        let meta = extract("<title>\n  Just a title </title><META NAME=twitter:image CONTENT='/tw.png'><meta content=\"desc\" name=description>");
-        assert_eq!((meta.title.as_str(), meta.image.as_str(), meta.description.as_str()), ("Just a title", "/tw.png", "desc"));
+        let meta = extract(
+            "<title>\n  Just a title </title><META NAME=twitter:image CONTENT='/tw.png'><meta content=\"desc\" name=description>",
+        );
+        assert_eq!(
+            (meta.title.as_str(), meta.image.as_str(), meta.description.as_str()),
+            ("Just a title", "/tw.png", "desc")
+        );
         assert_eq!((meta.image_width, meta.image_height), (0, 0));
         assert_eq!(extract("<p>no metadata at all</p>"), PageMeta::default());
     }
@@ -323,7 +338,10 @@ mod tests {
 
     #[test]
     fn entities_are_decoded() {
-        assert_eq!(decode_entities("Tom &amp; Jerry &lt;3 &#12354;&#x3044; &unknown; &#xZZ; &"), "Tom & Jerry <3 あい &unknown; &#xZZ; &");
+        assert_eq!(
+            decode_entities("Tom &amp; Jerry &lt;3 &#12354;&#x3044; &unknown; &#xZZ; &"),
+            "Tom & Jerry <3 あい &unknown; &#xZZ; &"
+        );
         assert_eq!(decode_entities("plain"), "plain");
     }
 

@@ -403,7 +403,6 @@ async fn an_answer_under_the_minimum_age_makes_the_account_too_young() {
         .await
         .unwrap();
     assert!(deletion.deletion_scheduled_at.as_option().is_some());
-
 }
 
 /// On the 13th birthday the account is let in: the next token is a normal one.
@@ -412,7 +411,10 @@ async fn a_too_young_account_is_let_in_on_its_birthday() {
     let app = app().await;
     let child = sign_up(&app, born(15)).await;
     let set_born = |years: u32| {
-        sqlx::query("UPDATE users SET birthdate = $2 WHERE id = $1").bind(child.id).bind(born(years)).execute(&app.core.db)
+        sqlx::query("UPDATE users SET birthdate = $2 WHERE id = $1")
+            .bind(child.id)
+            .bind(born(years))
+            .execute(&app.core.db)
     };
     set_born(12).await.unwrap();
     let young = app.sign_in(child.id).await;
@@ -424,7 +426,7 @@ async fn a_too_young_account_is_let_in_on_its_birthday() {
     assert_eq!(until.seconds, tokyo_midnight.timestamp(), "the 13th birthday, where the account is");
 
     set_born(13).await.unwrap();
-    assert!(me(&app, &young).await.too_young == false, "by the date, whatever the token");
+    assert!(!me(&app, &young).await.too_young, "by the date, whatever the token");
     let teen = app.sign_in(child.id).await;
     let let_in = me(&app, &teen).await;
     assert!(!let_in.too_young && let_in.too_young_until.as_option().is_none());

@@ -62,7 +62,11 @@ mod tests {
     use super::*;
 
     fn sample(lat: f64, lng: f64) -> LocationSample {
-        LocationSample { position: LatLng { lat, lng, ..Default::default() }.into(), accuracy_meters: 12.0, ..Default::default() }
+        LocationSample {
+            position: LatLng { lat, lng, ..Default::default() }.into(),
+            accuracy_meters: 12.0,
+            ..Default::default()
+        }
     }
 
     fn rejected(sample: LocationSample) -> bool {

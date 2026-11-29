@@ -207,8 +207,12 @@ fn positive(value: Option<f64>) -> Option<f64> {
 
 impl RawStream {
     fn rotation(&self) -> i64 {
-        let degrees =
-            self.side_data_list.iter().find_map(|side| side.rotation).or_else(|| self.tags.rotate.as_deref().and_then(|r| r.parse().ok())).unwrap_or(0.0);
+        let degrees = self
+            .side_data_list
+            .iter()
+            .find_map(|side| side.rotation)
+            .or_else(|| self.tags.rotate.as_deref().and_then(|r| r.parse().ok()))
+            .unwrap_or(0.0);
         (degrees.round() as i64).rem_euclid(360)
     }
 
@@ -254,15 +258,25 @@ impl RawStream {
 pub fn parse_probe(json: &[u8]) -> Result<Probe, String> {
     let raw: RawProbe = serde_json::from_slice(json).map_err(|e| format!("unreadable ffprobe output: {e}"))?;
     // Cover art is a "video" stream too; it is not what plays.
-    let video = raw.streams.iter().filter(|s| s.codec_type == "video" && s.disposition.attached_pic == 0).find_map(RawStream::to_video);
-    let audio = raw
+    let video = raw
         .streams
         .iter()
-        .find(|s| s.codec_type == "audio")
-        .map(|s| AudioStream { index: s.index, codec: s.codec_name.clone(), channels: s.channels.unwrap_or(0) });
+        .filter(|s| s.codec_type == "video" && s.disposition.attached_pic == 0)
+        .find_map(RawStream::to_video);
+    let audio = raw.streams.iter().find(|s| s.codec_type == "audio").map(|s| AudioStream {
+        index: s.index,
+        codec: s.codec_name.clone(),
+        channels: s.channels.unwrap_or(0),
+    });
     let seconds = |value: &Option<String>| positive(value.as_deref().and_then(|d| d.parse::<f64>().ok()));
     let duration = seconds(&raw.format.duration)
-        .or_else(|| raw.streams.iter().filter(|s| matches!(s.codec_type.as_str(), "video" | "audio")).filter_map(|s| seconds(&s.duration)).reduce(f64::max))
+        .or_else(|| {
+            raw.streams
+                .iter()
+                .filter(|s| matches!(s.codec_type.as_str(), "video" | "audio"))
+                .filter_map(|s| seconds(&s.duration))
+                .reduce(f64::max)
+        })
         .unwrap_or(0.0);
     let mov = raw.format.format_name.split(',').any(|name| name == "mov");
     Ok(Probe { duration, video, audio, mov })
@@ -297,7 +311,8 @@ impl Ffmpeg {
         let listing = self
             .filters
             .get_or_init(|| async {
-                match Command::new(&self.ffmpeg).args(["-hide_banner", "-filters"]).stdin(Stdio::null()).output().await {
+                match Command::new(&self.ffmpeg).args(["-hide_banner", "-filters"]).stdin(Stdio::null()).output().await
+                {
                     Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
                     Err(_) => String::new(),
                 }
@@ -323,7 +338,16 @@ impl Ffmpeg {
     /// Inspects a media file. A file ffprobe cannot read is a rejected upload.
     pub async fn probe(&self, path: &Path) -> ProcessResult<Probe> {
         let output = Command::new(&self.ffprobe)
-            .args(["-v", "error", "-protocol_whitelist", "file", "-print_format", "json", "-show_format", "-show_streams"])
+            .args([
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "file",
+                "-print_format",
+                "json",
+                "-show_format",
+                "-show_streams",
+            ])
             .arg(path)
             .stdin(Stdio::null())
             .kill_on_drop(true)
@@ -349,7 +373,11 @@ impl Ffmpeg {
             .await
             .map_err(|e| Self::spawn_error(&self.ffprobe, e))?;
         if !output.status.success() {
-            return Err(ProcessError::transient(format!("ffprobe failed on {}: {}", path.display(), tail(output.stderr))));
+            return Err(ProcessError::transient(format!(
+                "ffprobe failed on {}: {}",
+                path.display(),
+                tail(output.stderr)
+            )));
         }
         parse_probe(&output.stdout).map_err(ProcessError::transient)
     }
@@ -454,7 +482,13 @@ impl Ffmpeg {
     /// with it, as the encoders will read them, and without it, and the
     /// longer counts. Reading stops at `up_to` seconds when given: past a
     /// purpose's limit the exact length no longer matters.
-    pub async fn measure_duration(&self, path: &Path, mov: bool, up_to: Option<f64>, timeout: Duration) -> ProcessResult<f64> {
+    pub async fn measure_duration(
+        &self,
+        path: &Path,
+        mov: bool,
+        up_to: Option<f64>,
+        timeout: Duration,
+    ) -> ProcessResult<f64> {
         let played = self.remux_seconds(path, false, up_to, timeout).await?;
         if !mov {
             return Ok(played);
@@ -463,7 +497,13 @@ impl Ffmpeg {
     }
 
     /// One measuring remux; `ignore_editlist` is only known to the MP4 demuxer.
-    async fn remux_seconds(&self, path: &Path, ignore_editlist: bool, up_to: Option<f64>, timeout: Duration) -> ProcessResult<f64> {
+    async fn remux_seconds(
+        &self,
+        path: &Path,
+        ignore_editlist: bool,
+        up_to: Option<f64>,
+        timeout: Duration,
+    ) -> ProcessResult<f64> {
         let mut args = Args::new().args(["-progress", "pipe:1"]);
         if ignore_editlist {
             args = args.args(["-ignore_editlist", "1"]);
@@ -543,7 +583,8 @@ mod tests {
         assert_eq!(probe.duration, 3.2);
 
         // A transfer tag alone is not enough to treat a stream as HDR.
-        let half_tagged = br#"{"streams":[{"codec_type":"video","width":64,"height":64,"color_transfer":"smpte2084"}]}"#;
+        let half_tagged =
+            br#"{"streams":[{"codec_type":"video","width":64,"height":64,"color_transfer":"smpte2084"}]}"#;
         assert!(!parse_probe(half_tagged).unwrap().video.unwrap().hdr);
 
         assert!(parse_probe(b"not json").is_err());

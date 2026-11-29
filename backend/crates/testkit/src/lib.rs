@@ -374,15 +374,15 @@ impl TestApp {
                 if flags & 0x02 != 0 {
                     // End of stream: either clean or carrying an error.
                     let end: serde_json::Value = serde_json::from_slice(&payload).unwrap_or_default();
-                    if let Some(error) = end.get("error") {
-                        if messages.is_empty() {
-                            let reason = end
-                                .pointer("/metadata/x-tokuly-error/0")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or_default()
-                                .to_owned();
-                            return Err(Self::error_from(200, reason, error.to_string().as_bytes()));
-                        }
+                    if let Some(error) = end.get("error")
+                        && messages.is_empty()
+                    {
+                        let reason = end
+                            .pointer("/metadata/x-tokuly-error/0")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_owned();
+                        return Err(Self::error_from(200, reason, error.to_string().as_bytes()));
                     }
                     return Ok(messages);
                 }

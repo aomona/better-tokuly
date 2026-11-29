@@ -33,13 +33,22 @@ impl Admin {
     /// account): they must not learn who reported them or what staff noted,
     /// nor steer the case.
     fn refuse_own_case(staff: &Staff, case: &CaseRow) -> AppResult<()> {
-        ensure!(!case.is_about(staff.id), denied, "CONFLICT_OF_INTEREST", "this case is about you; another moderator has to handle it");
+        ensure!(
+            !case.is_about(staff.id),
+            denied,
+            "CONFLICT_OF_INTEREST",
+            "this case is about you; another moderator has to handle it"
+        );
         Ok(())
     }
 }
 
 impl ModerationService for Admin {
-    async fn list_cases(&self, ctx: RequestContext, request: ServiceRequest<'_, ListCasesRequest>) -> ServiceResult<ListCasesResponse> {
+    async fn list_cases(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListCasesRequest>,
+    ) -> ServiceResult<ListCasesResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let category = match request.category.as_known() {
@@ -62,7 +71,11 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn get_case(&self, ctx: RequestContext, request: ServiceRequest<'_, GetCaseRequest>) -> ServiceResult<GetCaseResponse> {
+    async fn get_case(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetCaseRequest>,
+    ) -> ServiceResult<GetCaseResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let case = self.case(parse_id(request.case_id)?).await?;
@@ -107,21 +120,37 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn get_reported_profile(&self, ctx: RequestContext, request: ServiceRequest<'_, GetReportedProfileRequest>) -> ServiceResult<GetReportedProfileResponse> {
+    async fn get_reported_profile(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetReportedProfileRequest>,
+    ) -> ServiceResult<GetReportedProfileResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let case = self.case(parse_id(request.case_id)?).await?;
-            ensure!(case.subject_type == SubjectType::SUBJECT_TYPE_USER as i32, invalid, "NOT_AN_ACCOUNT", "this case is about content, not an account");
+            ensure!(
+                case.subject_type == SubjectType::SUBJECT_TYPE_USER as i32,
+                invalid,
+                "NOT_AN_ACCOUNT",
+                "this case is about content, not an account"
+            );
             // A moderator who is the reported account takes no look past its audiences.
             Self::refuse_own_case(&staff, &case)?;
             // Nor one who reported it: filing a report must not open anyone's
             // profile book to the reporter.
-            let reported_it: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM moderation_reports WHERE case_id = $1 AND reporter_id = $2)")
-                .bind(case.id)
-                .bind(staff.id)
-                .fetch_one(&self.core.db)
-                .await?;
-            ensure!(!reported_it, denied, "CONFLICT_OF_INTEREST", "you reported this account; another moderator has to look");
+            let reported_it: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM moderation_reports WHERE case_id = $1 AND reporter_id = $2)",
+            )
+            .bind(case.id)
+            .bind(staff.id)
+            .fetch_one(&self.core.db)
+            .await?;
+            ensure!(
+                !reported_it,
+                denied,
+                "CONFLICT_OF_INTEREST",
+                "you reported this account; another moderator has to look"
+            );
             ensure!(case.is_open(), precondition, "CASE_CLOSED", "the case is resolved; reopen it to look again");
             // On record before anything is shown.
             Audit::by(&staff, "case.profile_viewed").case(&case).record(&self.core.db).await?;
@@ -132,7 +161,11 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn list_case_reports(&self, ctx: RequestContext, request: ServiceRequest<'_, ListCaseReportsRequest>) -> ServiceResult<ListCaseReportsResponse> {
+    async fn list_case_reports(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListCaseReportsRequest>,
+    ) -> ServiceResult<ListCaseReportsResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let case = self.case(parse_id(request.case_id)?).await?;
@@ -144,7 +177,11 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn assign_case(&self, ctx: RequestContext, request: ServiceRequest<'_, AssignCaseRequest>) -> ServiceResult<AssignCaseResponse> {
+    async fn assign_case(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, AssignCaseRequest>,
+    ) -> ServiceResult<AssignCaseResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let case_id = parse_id(request.case_id)?;
@@ -186,7 +223,11 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn add_case_note(&self, ctx: RequestContext, request: ServiceRequest<'_, AddCaseNoteRequest>) -> ServiceResult<AddCaseNoteResponse> {
+    async fn add_case_note(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, AddCaseNoteRequest>,
+    ) -> ServiceResult<AddCaseNoteResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let body = note_text(request.body)?;
@@ -209,11 +250,21 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn resolve_case(&self, ctx: RequestContext, request: ServiceRequest<'_, ResolveCaseRequest>) -> ServiceResult<ResolveCaseResponse> {
+    async fn resolve_case(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ResolveCaseRequest>,
+    ) -> ServiceResult<ResolveCaseResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let case_id = parse_id(request.case_id)?;
-            let resolution = Resolution::parse(request.action, request.remove_content, request.reason, request.note, request.suspension_seconds)?;
+            let resolution = Resolution::parse(
+                request.action,
+                request.remove_content,
+                request.reason,
+                request.note,
+                request.suspension_seconds,
+            )?;
             let resolved = self.apply_resolution(&staff, case_id, &resolution).await?;
             ok(ResolveCaseResponse {
                 moderation_case: self.case_to_proto(&resolved.case).await?.into(),
@@ -224,7 +275,11 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn reopen_case(&self, ctx: RequestContext, request: ServiceRequest<'_, ReopenCaseRequest>) -> ServiceResult<ReopenCaseResponse> {
+    async fn reopen_case(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ReopenCaseRequest>,
+    ) -> ServiceResult<ReopenCaseResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let case_id = parse_id(request.case_id)?;
@@ -278,10 +333,17 @@ impl ModerationService for Admin {
         .await
     }
 
-    async fn takedown_content(&self, ctx: RequestContext, request: ServiceRequest<'_, TakedownContentRequest>) -> ServiceResult<TakedownContentResponse> {
+    async fn takedown_content(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, TakedownContentRequest>,
+    ) -> ServiceResult<TakedownContentResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
-            let subject = request.subject.as_option().ok_or_else(|| AppError::invalid("SUBJECT_INVALID", "a subject is required"))?;
+            let subject = request
+                .subject
+                .as_option()
+                .ok_or_else(|| AppError::invalid("SUBJECT_INVALID", "a subject is required"))?;
             let resolution = Resolution::takedown(reason_text(request.reason, true)?, note_text(request.note)?);
             let takedown = self.takedown(&staff, subject.r#type, subject.id, resolution).await?;
             let resolved_case = match &takedown.resolved_case {
@@ -312,7 +374,11 @@ impl ModerationService for Admin {
             };
             let page = Page::from_view(request.page.as_option(), 100);
             let (rows, info) = self.list_actions(&filter, &page).await?;
-            ok(ListModerationActionsResponse { actions: self.actions_listed(&staff, &rows, filter.target_user_id).await?, page: info.into(), ..Default::default() })
+            ok(ListModerationActionsResponse {
+                actions: self.actions_listed(&staff, &rows, filter.target_user_id).await?,
+                page: info.into(),
+                ..Default::default()
+            })
         })
         .await
     }

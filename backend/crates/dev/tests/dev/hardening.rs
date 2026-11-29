@@ -143,14 +143,16 @@ async fn a_too_young_developers_application_stops_until_that_birthday() {
     let answer = |years: u32| {
         let (ctx, dana) = (&ctx, &dana);
         async move {
-            let birthdate = chrono::Utc::now().date_naive().checked_sub_months(chrono::Months::new(12 * years)).unwrap();
+            let birthdate =
+                chrono::Utc::now().date_naive().checked_sub_months(chrono::Months::new(12 * years)).unwrap();
             sqlx::query("UPDATE users SET birthdate = $2 WHERE id = $1")
                 .bind(dana.id)
                 .bind(birthdate)
                 .execute(&ctx.app.core.db)
                 .await
                 .unwrap();
-            let given = event("identity.user.birthdate_given", serde_json::json!({ "user_id": dana.id, "minor": true }));
+            let given =
+                event("identity.user.birthdate_given", serde_json::json!({ "user_id": dana.id, "minor": true }));
             ctx.dev.on_account_event(&given).await.unwrap();
         }
     };
@@ -167,7 +169,10 @@ async fn a_too_young_developers_application_stops_until_that_birthday() {
         .call::<_, GetConsentResponse>(
             &format!("{AUTHORIZATION_SERVICE}/GetConsent"),
             Some(&user),
-            &GetConsentRequest { request: authorization_request(&app, "identity:read", &challenge).into(), ..Default::default() },
+            &GetConsentRequest {
+                request: authorization_request(&app, "identity:read", &challenge).into(),
+                ..Default::default()
+            },
         )
         .await
         .unwrap_err();

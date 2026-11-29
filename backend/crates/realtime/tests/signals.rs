@@ -7,8 +7,8 @@ use buffa::Message as _;
 use chrono::Utc;
 use tokuly_core::{
     presence::{
-        self, CONVERSATION_PRESENCE_SUBJECT, ConversationPresenceSignal, LOCATION_SUBJECT_PREFIX, PRESENCE_SUBJECT, PresenceChange, TYPING_SUBJECT,
-        TypingSignal,
+        self, CONVERSATION_PRESENCE_SUBJECT, ConversationPresenceSignal, LOCATION_SUBJECT_PREFIX, PRESENCE_SUBJECT,
+        PresenceChange, TYPING_SUBJECT, TypingSignal,
     },
     time::from_ts,
 };
@@ -129,7 +129,11 @@ async fn a_user_stays_online_while_connected_to_any_gateway() {
 
 #[tokio::test]
 async fn heartbeats_keep_a_connected_user_online_past_the_lease() {
-    let cfg = RealtimeConfig { presence_lease: Duration::from_millis(900), presence_heartbeat: Duration::from_millis(250), ..test_config() };
+    let cfg = RealtimeConfig {
+        presence_lease: Duration::from_millis(900),
+        presence_heartbeat: Duration::from_millis(250),
+        ..test_config()
+    };
     let harness = Harness::start_with(cfg).await;
     let core = &harness.app.core;
     let alice = harness.app.user("alice").await;
@@ -155,13 +159,23 @@ async fn users_of_a_dead_gateway_are_announced_offline() {
     let expired = Utc::now().timestamp_millis() - 1;
     let mut conn = core.cache.conn();
     redis::pipe()
-        .cmd("ZADD").arg(keys::foreground(ghost.id)).arg(expired).arg("dead-gateway").ignore()
-        .cmd("ZADD").arg(keys::FOREGROUND_LEASES).arg(expired).arg(ghost.id.simple().to_string()).ignore()
+        .cmd("ZADD")
+        .arg(keys::foreground(ghost.id))
+        .arg(expired)
+        .arg("dead-gateway")
+        .ignore()
+        .cmd("ZADD")
+        .arg(keys::FOREGROUND_LEASES)
+        .arg(expired)
+        .arg(ghost.id.simple().to_string())
+        .ignore()
         .query_async::<()>(&mut conn)
         .await
         .unwrap();
 
-    let change = presence_change(&mut announcements, ghost.id, WAIT).await.expect("a surviving gateway announces the user offline");
+    let change = presence_change(&mut announcements, ghost.id, WAIT)
+        .await
+        .expect("a surviving gateway announces the user offline");
     assert!(!change.online);
     assert!(!presence::is_online(&core.cache, ghost.id).await.unwrap());
     // Announced once: the lease is gone from the index.
@@ -186,7 +200,10 @@ async fn location_samples_are_handed_to_the_geo_pipeline() {
     assert!(report.received_at >= before - chrono::Duration::seconds(1));
     let position = report.sample.position.as_option().unwrap();
     assert_eq!((position.lat, position.lng), (35.6595, 139.7005));
-    assert_eq!((report.sample.accuracy_meters, report.sample.speed_mps, report.sample.battery_percent), (8.5, Some(1.4), Some(71)));
+    assert_eq!(
+        (report.sample.accuracy_meters, report.sample.speed_mps, report.sample.battery_percent),
+        (8.5, Some(1.4), Some(71))
+    );
     assert_eq!(report.sample.activity.as_known(), Some(Activity::ACTIVITY_WALKING));
     // A sample without a device timestamp is stamped on arrival.
     let recorded_at = from_ts(report.sample.recorded_at.as_option().expect("recorded_at is filled in"));
@@ -211,7 +228,10 @@ async fn unusable_or_unauthorized_samples_are_refused() {
     for (lat, lng) in [(91.0, 0.0), (0.0, 181.0), (f64::NAN, 139.0)] {
         let reply = client.request(location_body(lat, lng)).await;
         let error = error_of(&reply);
-        assert_eq!((error.code.as_str(), error.message.as_str(), error.fatal), ("invalid_argument", "LOCATION_INVALID", false));
+        assert_eq!(
+            (error.code.as_str(), error.message.as_str(), error.fatal),
+            ("invalid_argument", "LOCATION_INVALID", false)
+        );
     }
     let mut from_the_future = location_sample(35.0, 139.0);
     from_the_future.recorded_at = tokuly_core::time::ts(Utc::now() + chrono::Duration::hours(1));
@@ -220,12 +240,18 @@ async fn unusable_or_unauthorized_samples_are_refused() {
     // Bytes that are no sample at all are refused the same way, and the connection goes on.
     let reply = client.request(ClientBody::Location(vec![0xff; 12])).await;
     assert_eq!(error_of(&reply).message, "LOCATION_INVALID");
-    assert!(next_on_bus::<LocationReport>(&mut samples, QUIET, |_| true).await.is_none(), "nothing reaches the pipeline");
+    assert!(
+        next_on_bus::<LocationReport>(&mut samples, QUIET, |_| true).await.is_none(),
+        "nothing reaches the pipeline"
+    );
 
     let mut anonymous = harness.ws_as(None, true).await;
     let reply = anonymous.request(location_body(35.0, 139.0)).await;
     let error = error_of(&reply);
-    assert_eq!((error.code.as_str(), error.message.as_str(), error.fatal), ("unauthenticated", "SIGN_IN_REQUIRED", false));
+    assert_eq!(
+        (error.code.as_str(), error.message.as_str(), error.fatal),
+        ("unauthenticated", "SIGN_IN_REQUIRED", false)
+    );
 }
 
 #[tokio::test]
@@ -238,7 +264,10 @@ async fn location_samples_are_rate_limited_per_connection() {
     }
     let reply = client.request(location_body(35.0, 139.0)).await;
     let error = error_of(&reply);
-    assert_eq!((error.code.as_str(), error.message.as_str(), error.fatal), ("resource_exhausted", "RATE_LIMITED", false));
+    assert_eq!(
+        (error.code.as_str(), error.message.as_str(), error.fatal),
+        ("resource_exhausted", "RATE_LIMITED", false)
+    );
 
     // The limit is per connection, not per user.
     let mut other_device = harness.ws_as(Some(&alice), true).await;
@@ -259,10 +288,14 @@ async fn typing_and_conversation_presence_are_forwarded_to_chat() {
     let mut client = harness.ws_as(Some(&alice), true).await;
 
     assert!(is_ack(&client.request(typing_body(&conversation.to_string(), true)).await));
-    let signal: TypingSignal = next_on_bus(&mut typing, WAIT, |signal: &TypingSignal| signal.user_id == alice.id).await.expect("typing signal");
+    let signal: TypingSignal = next_on_bus(&mut typing, WAIT, |signal: &TypingSignal| signal.user_id == alice.id)
+        .await
+        .expect("typing signal");
     assert_eq!((signal.conversation_id, signal.typing), (conversation, true));
     assert!(is_ack(&client.request(typing_body(&conversation.to_string(), false)).await));
-    let signal: TypingSignal = next_on_bus(&mut typing, WAIT, |signal: &TypingSignal| signal.user_id == alice.id).await.expect("stopped typing");
+    let signal: TypingSignal = next_on_bus(&mut typing, WAIT, |signal: &TypingSignal| signal.user_id == alice.id)
+        .await
+        .expect("stopped typing");
     assert!(!signal.typing);
 
     let opened = ClientBody::ConversationPresence(Box::new(ConversationPresence {
@@ -272,13 +305,18 @@ async fn typing_and_conversation_presence_are_forwarded_to_chat() {
     }));
     assert!(is_ack(&client.request(opened).await));
     let signal: ConversationPresenceSignal =
-        next_on_bus(&mut co_presence, WAIT, |signal: &ConversationPresenceSignal| signal.user_id == alice.id).await.expect("presence signal");
+        next_on_bus(&mut co_presence, WAIT, |signal: &ConversationPresenceSignal| signal.user_id == alice.id)
+            .await
+            .expect("presence signal");
     assert_eq!((signal.conversation_id, signal.present), (conversation, true));
 
     // Malformed IDs and anonymous senders are refused.
     let reply = client.request(typing_body("not-a-uuid", true)).await;
     let error = error_of(&reply);
-    assert_eq!((error.code.as_str(), error.message.as_str(), error.fatal), ("invalid_argument", "CONVERSATION_ID_INVALID", false));
+    assert_eq!(
+        (error.code.as_str(), error.message.as_str(), error.fatal),
+        ("invalid_argument", "CONVERSATION_ID_INVALID", false)
+    );
     let mut anonymous = harness.ws_as(None, true).await;
     let reply = anonymous.request(typing_body(&conversation.to_string(), true)).await;
     assert_eq!(error_of(&reply).message, "SIGN_IN_REQUIRED");
@@ -329,7 +367,7 @@ async fn audiences_are_counted_and_pushed_to_subscribers() {
     assert_eq!(subscriber_count(&first.next_where(is_topic_stats).await), Some(1));
     assert_eq!(audience().await, 1);
     assert!(is_ack(&first.request(unsubscribe_body(&[&topic])).await));
-    eventually("the audience is empty", async || { audience().await == 0 }).await;
+    eventually("the audience is empty", async || audience().await == 0).await;
 }
 
 #[tokio::test]

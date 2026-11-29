@@ -349,10 +349,10 @@ impl Dev {
         .bind(replay_of)
         .fetch_optional(&self.core.db)
         .await?;
-        if let Some(delivery_id) = id {
-            if let Err(e) = self.core.jobs.enqueue(DELIVER_JOB, &DeliverJob { delivery_id }).await {
-                tracing::warn!(%delivery_id, error = %e, "webhook delivery not queued; the sweep will pick it up");
-            }
+        if let Some(delivery_id) = id
+            && let Err(e) = self.core.jobs.enqueue(DELIVER_JOB, &DeliverJob { delivery_id }).await
+        {
+            tracing::warn!(%delivery_id, error = %e, "webhook delivery not queued; the sweep will pick it up");
         }
         Ok(id)
     }

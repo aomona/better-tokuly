@@ -85,7 +85,8 @@ impl Poster {
         }
         if now >= self.next_short {
             self.next_short = now + self.rng.between(2.0 * 3600.0, 6.0 * 3600.0);
-            posts.push(Post::Short { caption: self.rng.pick::<&str>(SHORT_CAPTIONS), clip: self.rng.below(CLIP_COUNT) });
+            posts
+                .push(Post::Short { caption: self.rng.pick::<&str>(SHORT_CAPTIONS), clip: self.rng.below(CLIP_COUNT) });
         }
         if now >= self.next_reaction {
             self.next_reaction = now + self.rng.between(60.0, 240.0);

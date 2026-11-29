@@ -991,7 +991,11 @@ async fn a_bot_has_webhooks_of_its_own() {
             .execute(&ctx.app.core.db)
             .await
             .unwrap();
-        assert_eq!(ctx.dev.fan_out(&friend_request(&bot, &friend)).await.unwrap(), heard, "the bot, owner aged {years}");
+        assert_eq!(
+            ctx.dev.fan_out(&friend_request(&bot, &friend)).await.unwrap(),
+            heard,
+            "the bot, owner aged {years}"
+        );
         assert_eq!(ctx.dev.fan_out(&friend_request(&owen, &friend)).await.unwrap(), heard, "the owner aged {years}");
     }
     ctx.app

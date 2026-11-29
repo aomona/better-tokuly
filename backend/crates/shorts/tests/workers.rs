@@ -582,8 +582,7 @@ async fn the_search_index_can_be_rebuilt() {
         .events("search.changed")
         .await
         .into_iter()
-        .filter(|event| event.data["kind"] == "short" && event.data["id"] == public.id)
-        .next_back()
+        .rfind(|event| event.data["kind"] == "short" && event.data["id"] == public.id)
         .unwrap();
     assert_eq!(doc.data["doc"]["path"], format!("/shorts/{}", public.short_id));
     assert_eq!(doc.data["doc"]["tags"][0], tag);
@@ -636,7 +635,7 @@ async fn the_export_names_what_is_the_users_and_what_they_may_still_see() {
     );
     assert_eq!(ids(&export["saved"]), [hers.id.clone(), also_hers.id.clone()]);
     assert_eq!(ids(&export["liked"]), [hers.id.clone(), also_hers.id.clone()]);
-    assert_eq!(ids(&export["not_interested"]), [hers.id.clone()]);
+    assert_eq!(ids(&export["not_interested"]), [hers.id.as_str()]);
     assert_eq!(export["followed_channels"][0]["channel_id"], a.summary.id);
 
     // A short bob can no longer open is not named: the export does not say

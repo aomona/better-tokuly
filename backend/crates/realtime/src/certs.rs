@@ -65,7 +65,9 @@ fn due(age: Duration, validity: Duration, announced_for: Option<Duration>) -> Du
     let at = |fraction: f64| validity.mul_f64(fraction);
     match announced_for {
         None if age >= at(ANNOUNCE_AT) => Due::Announce,
-        Some(announced_for) if age >= at(REPLACE_AT) && (announced_for >= at(MIN_LEAD) || age >= at(LAST_CALL)) => Due::Replace,
+        Some(announced_for) if age >= at(REPLACE_AT) && (announced_for >= at(MIN_LEAD) || age >= at(LAST_CALL)) => {
+            Due::Replace
+        }
         _ => Due::Nothing,
     }
 }
@@ -108,7 +110,12 @@ impl Certificates {
         let (source, identity) = match &self.files {
             Some((cert, key)) => {
                 let identity = load_files(cert, key).await?;
-                let source = Source::Files { cert: cert.clone(), key: key.clone(), leaf: leaf_hash(&identity), checked: Instant::now() };
+                let source = Source::Files {
+                    cert: cert.clone(),
+                    key: key.clone(),
+                    leaf: leaf_hash(&identity),
+                    checked: Instant::now(),
+                };
                 (source, identity)
             }
             None => {
@@ -125,7 +132,9 @@ impl Certificates {
         let backdate = BACKDATE.min(self.validity / 10);
         let not_before = OffsetDateTime::now_utc() - CertDuration::try_from(backdate)?;
         let not_after = not_before + CertDuration::try_from(self.validity)?;
-        let build = |names: &[String]| Identity::self_signed_builder().subject_alt_names(names).not_before(not_before).not_after(not_after).build();
+        let build = |names: &[String]| {
+            Identity::self_signed_builder().subject_alt_names(names).not_before(not_before).not_after(not_after).build()
+        };
         // With pinned hashes the names are not what clients verify, so a
         // public host name that cannot be put in a certificate is not fatal.
         let identity = build(&self.names)
@@ -282,9 +291,9 @@ impl Certificates {
 }
 
 async fn load_files(cert: &PathBuf, key: &PathBuf) -> anyhow::Result<Identity> {
-    let identity = Identity::load_pemfiles(cert, key)
-        .await
-        .map_err(|e| anyhow::anyhow!("cannot load the TLS identity from {} and {}: {e}", cert.display(), key.display()))?;
+    let identity = Identity::load_pemfiles(cert, key).await.map_err(|e| {
+        anyhow::anyhow!("cannot load the TLS identity from {} and {}: {e}", cert.display(), key.display())
+    })?;
     anyhow::ensure!(leaf_hash(&identity).is_some(), "{} contains no certificate", cert.display());
     Ok(identity)
 }

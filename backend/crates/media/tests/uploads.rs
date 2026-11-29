@@ -50,10 +50,13 @@ async fn create_upload_validates_what_is_declared() {
     };
     let cases: Vec<(&str, Box<dyn Fn(&mut CreateUploadRequest)>)> = vec![
         ("PURPOSE_INVALID", Box::new(|r| r.purpose = AssetPurpose::ASSET_PURPOSE_UNSPECIFIED.into())),
-        ("PURPOSE_NOT_ALLOWED", Box::new(|r| {
-            r.purpose = AssetPurpose::ASSET_PURPOSE_LIVE_ARCHIVE.into();
-            r.content_type = "video/mp4".into();
-        })),
+        (
+            "PURPOSE_NOT_ALLOWED",
+            Box::new(|r| {
+                r.purpose = AssetPurpose::ASSET_PURPOSE_LIVE_ARCHIVE.into();
+                r.content_type = "video/mp4".into();
+            }),
+        ),
         ("UNSUPPORTED_CONTENT_TYPE", Box::new(|r| r.content_type = "video/mp4".into())),
         ("UNSUPPORTED_CONTENT_TYPE", Box::new(|r| r.content_type = "image/svg+xml".into())),
         ("FILE_EMPTY", Box::new(|r| r.size_bytes = 0)),
@@ -87,7 +90,14 @@ async fn create_upload_validates_what_is_declared() {
     // An upload that was only announced is visible to its owner, as UPLOADING.
     let asset = h.get_asset(&alice, &upload.asset_id).await.unwrap();
     assert_eq!(asset.status, AssetStatus::ASSET_STATUS_UPLOADING);
-    let _: AbortUploadResponse = h.rpc("AbortUpload", Some(&alice), &AbortUploadRequest { upload_id: upload.upload_id.clone(), ..Default::default() }).await.unwrap();
+    let _: AbortUploadResponse = h
+        .rpc(
+            "AbortUpload",
+            Some(&alice),
+            &AbortUploadRequest { upload_id: upload.upload_id.clone(), ..Default::default() },
+        )
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -116,7 +126,11 @@ async fn image_upload_becomes_webp_variants_without_metadata() {
     assert_eq!(image.url, asset.url);
     assert!(image.dominant_color.starts_with('#') && image.dominant_color.len() == 7, "{}", image.dominant_color);
     assert!(!image.thumbhash.is_empty());
-    assert_eq!(image.variants.iter().map(|v| v.size).collect::<Vec<_>>(), vec![1200, 1024, 512, 256, 96], "nothing above the source size");
+    assert_eq!(
+        image.variants.iter().map(|v| v.size).collect::<Vec<_>>(),
+        vec![1200, 1024, 512, 256, 96],
+        "nothing above the source size"
+    );
     assert_eq!(image.variants[0].url, image.url);
 
     for variant in &image.variants {
@@ -125,14 +139,22 @@ async fn image_upload_becomes_webp_variants_without_metadata() {
         assert_eq!(decoded.height().max(decoded.width()) as i32, variant.size);
         assert!(decoded.height() > decoded.width(), "portrait at every size");
         // No metadata chunk and no trace of the position survives.
-        assert!(!contains(&bytes, b"EXIF") && !contains(&bytes, b"Exif") && !contains(&bytes, b"XMP "), "metadata chunk in {}", variant.url);
+        assert!(
+            !contains(&bytes, b"EXIF") && !contains(&bytes, b"Exif") && !contains(&bytes, b"XMP "),
+            "metadata chunk in {}",
+            variant.url
+        );
         assert!(!contains(&bytes, GPS_MARKER));
         // Content-addressed: the name is derived from the bytes.
         assert!(variant.url.contains(&sha256_hex(&bytes)[..16]), "{}", variant.url);
     }
     let served = h.media_response(&image.url).await;
     assert_eq!(served.status(), 200, "renditions are publicly readable");
-    assert_eq!(served.headers()["cache-control"], "public, max-age=300, s-maxage=0, must-revalidate", "removable: never immutable");
+    assert_eq!(
+        served.headers()["cache-control"],
+        "public, max-age=300, s-maxage=0, must-revalidate",
+        "removable: never immutable"
+    );
     assert_eq!(served.headers()["content-type"], "image/webp");
 
     // One ready event, and realtime pushes to the owner and the asset topic.
@@ -141,12 +163,19 @@ async fn image_upload_becomes_webp_variants_without_metadata() {
     assert_eq!(ready.len(), 1);
     assert_eq!(ready[0].topic, "media.asset.ready");
     let payload: AssetEvent = ready[0].data().unwrap();
-    assert_eq!((payload.owner_id, payload.purpose, payload.kind), (alice.id, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE as i32, AssetKind::ASSET_KIND_IMAGE as i32));
+    assert_eq!(
+        (payload.owner_id, payload.purpose, payload.kind),
+        (alice.id, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE as i32, AssetKind::ASSET_KIND_IMAGE as i32)
+    );
 
     let last_status = |events| pushed_assets(events).into_iter().rfind(|pushed| pushed.id == asset.id);
     let to_owner = last_status(owner_frames.events(Duration::from_millis(300)).await).expect("pushed to the owner");
-    assert_eq!((to_owner.status, to_owner.file_name.as_str()), (AssetStatus::ASSET_STATUS_READY.into(), "IMG_0001.JPG"));
-    let to_topic = last_status(topic_frames.events(Duration::from_millis(300)).await).expect("pushed to the asset topic");
+    assert_eq!(
+        (to_owner.status, to_owner.file_name.as_str()),
+        (AssetStatus::ASSET_STATUS_READY.into(), "IMG_0001.JPG")
+    );
+    let to_topic =
+        last_status(topic_frames.events(Duration::from_millis(300)).await).expect("pushed to the asset topic");
     assert_eq!(to_topic.status, AssetStatus::ASSET_STATUS_READY);
     assert_eq!(to_topic.file_name, "", "topic subscribers get the public view");
 }
@@ -157,7 +186,15 @@ async fn transparency_small_images_and_checksums() {
     let alice = h.app.user("alice").await;
 
     // A small PNG with transparency: never upscaled, alpha kept.
-    let asset = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_STAMP, "sticker.png", "image/png", png_with_alpha(180, 120)).await;
+    let asset = h
+        .upload_and_process(
+            &alice,
+            AssetPurpose::ASSET_PURPOSE_STAMP,
+            "sticker.png",
+            "image/png",
+            png_with_alpha(180, 120),
+        )
+        .await;
     let image = asset.image.as_option().unwrap();
     assert_eq!((image.width, image.height), (180, 120));
     assert_eq!(image.variants.iter().map(|v| v.size).collect::<Vec<_>>(), vec![180, 96]);
@@ -204,8 +241,13 @@ async fn animated_gif_keeps_its_animation_where_the_purpose_allows() {
     let h = start().await;
     let alice = h.app.user("alice").await;
 
-    let asset = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_STAMP, "wave.gif", "image/gif", gif(160, 120, 8)).await;
-    assert_eq!((asset.status, asset.kind), (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_ANIMATION.into()));
+    let asset = h
+        .upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_STAMP, "wave.gif", "image/gif", gif(160, 120, 8))
+        .await;
+    assert_eq!(
+        (asset.status, asset.kind),
+        (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_ANIMATION.into())
+    );
     let animation = h.media_object(&asset.url).await.expect("animated WebP stored");
     let decoder = image::codecs::webp::WebPDecoder::new(std::io::Cursor::new(&animation)).unwrap();
     assert!(decoder.has_animation());
@@ -214,14 +256,20 @@ async fn animated_gif_keeps_its_animation_where_the_purpose_allows() {
     let poster = asset.image.as_option().expect("poster");
     assert_eq!((poster.width, poster.height), (160, 120));
     assert_ne!(poster.url, asset.url);
-    let still = image::codecs::webp::WebPDecoder::new(std::io::Cursor::new(h.media_object(&poster.url).await.unwrap())).unwrap();
+    let still = image::codecs::webp::WebPDecoder::new(std::io::Cursor::new(h.media_object(&poster.url).await.unwrap()))
+        .unwrap();
     assert!(!still.has_animation());
     // Domains that only want a picture accept it (they get the poster).
-    let json = assets::require_image_json(&h.app.core, asset_id(&asset), alice.id, &[AssetPurpose::ASSET_PURPOSE_STAMP]).await.unwrap();
+    let json =
+        assets::require_image_json(&h.app.core, asset_id(&asset), alice.id, &[AssetPurpose::ASSET_PURPOSE_STAMP])
+            .await
+            .unwrap();
     assert_eq!(json["url"], poster.url.as_str());
 
     // A banner cannot move: the same file is flattened to its first frame.
-    let banner = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_BANNER, "wave.gif", "image/gif", gif(160, 120, 8)).await;
+    let banner = h
+        .upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_BANNER, "wave.gif", "image/gif", gif(160, 120, 8))
+        .await;
     assert_eq!(banner.kind, AssetKind::ASSET_KIND_IMAGE);
     assert_eq!(banner.url, banner.image.as_option().unwrap().url);
 }
@@ -233,28 +281,35 @@ async fn comment_images_emoji_and_community_art_are_purposes_of_their_own() {
     let alice = h.app.user("alice").await;
 
     // Each is rendered as large as it is shown, from the same photo.
-    let sizes_of = |asset: &Asset| asset.image.as_option().expect("image").variants.iter().map(|v| v.size).collect::<Vec<_>>();
+    let sizes_of =
+        |asset: &Asset| asset.image.as_option().expect("image").variants.iter().map(|v| v.size).collect::<Vec<_>>();
     for (purpose, expected) in [
         (ASSET_PURPOSE_CUSTOM_EMOJI, vec![256, 96]),
         (ASSET_PURPOSE_COMMUNITY_ICON, vec![512, 256, 96]),
         (ASSET_PURPOSE_COMMENT_IMAGE, vec![1024, 512, 256, 96]),
         (ASSET_PURPOSE_COMMUNITY_BANNER, vec![1200, 1024, 512, 256, 96]),
     ] {
-        let asset = h.upload_and_process(&alice, purpose, "photo.jpg", "image/jpeg", jpeg_with_exif(1200, 800, 1)).await;
-        assert_eq!((asset.status, asset.kind), (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_IMAGE.into()));
+        let asset =
+            h.upload_and_process(&alice, purpose, "photo.jpg", "image/jpeg", jpeg_with_exif(1200, 800, 1)).await;
+        assert_eq!(
+            (asset.status, asset.kind),
+            (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_IMAGE.into())
+        );
         assert_eq!(asset.purpose, purpose);
         assert_eq!(sizes_of(&asset), expected, "{purpose:?}");
     }
 
     // An emoji keeps moving, no larger than an emoji; a community banner is a still.
-    let emoji = h.upload_and_process(&alice, ASSET_PURPOSE_CUSTOM_EMOJI, "wave.gif", "image/gif", gif(600, 400, 4)).await;
+    let emoji =
+        h.upload_and_process(&alice, ASSET_PURPOSE_CUSTOM_EMOJI, "wave.gif", "image/gif", gif(600, 400, 4)).await;
     assert_eq!(emoji.kind, AssetKind::ASSET_KIND_ANIMATION);
     let animation = h.media_object(&emoji.url).await.expect("animated WebP stored");
     let decoder = image::codecs::webp::WebPDecoder::new(std::io::Cursor::new(&animation)).unwrap();
     assert!(decoder.has_animation());
     assert_eq!(image::ImageDecoder::dimensions(&decoder), (256, 171));
     assert_eq!(sizes_of(&emoji), vec![256, 96]);
-    let banner = h.upload_and_process(&alice, ASSET_PURPOSE_COMMUNITY_BANNER, "wave.gif", "image/gif", gif(160, 120, 4)).await;
+    let banner =
+        h.upload_and_process(&alice, ASSET_PURPOSE_COMMUNITY_BANNER, "wave.gif", "image/gif", gif(160, 120, 4)).await;
     assert_eq!(banner.kind, AssetKind::ASSET_KIND_IMAGE);
 
     // Their limits are their own: 2 MB for an emoji, 10 MB for a comment picture.
@@ -265,8 +320,13 @@ async fn comment_images_emoji_and_community_art_are_purposes_of_their_own() {
         size_bytes: megabytes * 1024 * 1024 + 1,
         ..Default::default()
     };
-    for (purpose, limit) in [(ASSET_PURPOSE_CUSTOM_EMOJI, 2), (ASSET_PURPOSE_COMMENT_IMAGE, 10), (ASSET_PURPOSE_COMMUNITY_ICON, 10)] {
-        let error = h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &declared(purpose, limit)).await.unwrap_err();
+    for (purpose, limit) in
+        [(ASSET_PURPOSE_CUSTOM_EMOJI, 2), (ASSET_PURPOSE_COMMENT_IMAGE, 10), (ASSET_PURPOSE_COMMUNITY_ICON, 10)]
+    {
+        let error = h
+            .rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &declared(purpose, limit))
+            .await
+            .unwrap_err();
         assert_eq!(error.reason, "FILE_TOO_LARGE", "{purpose:?}");
         let within = CreateUploadRequest { size_bytes: limit * 1024 * 1024, ..declared(purpose, limit) };
         h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &within).await.unwrap();
@@ -274,8 +334,15 @@ async fn comment_images_emoji_and_community_art_are_purposes_of_their_own() {
     // A stamp (where emoji pictures came from before) still takes 10 MB.
     h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &declared(ASSET_PURPOSE_STAMP, 9)).await.unwrap();
     // None of them takes anything but a picture.
-    let video = CreateUploadRequest { content_type: "video/mp4".into(), size_bytes: 1000, ..declared(ASSET_PURPOSE_COMMENT_IMAGE, 1) };
-    assert_eq!(reason(h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &video).await), "UNSUPPORTED_CONTENT_TYPE");
+    let video = CreateUploadRequest {
+        content_type: "video/mp4".into(),
+        size_bytes: 1000,
+        ..declared(ASSET_PURPOSE_COMMENT_IMAGE, 1)
+    };
+    assert_eq!(
+        reason(h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &video).await),
+        "UNSUPPORTED_CONTENT_TYPE"
+    );
 }
 
 #[tokio::test]
@@ -299,10 +366,17 @@ async fn complete_upload_trusts_bytes_not_declarations() {
     let error = h.complete(&alice, &upload.upload_id).await.unwrap_err();
     assert_eq!((error.code.as_str(), error.reason.as_str()), ("invalid_argument", "UNSUPPORTED_CONTENT"));
     let failed = h.get_asset(&alice, &upload.asset_id).await.unwrap();
-    assert_eq!((failed.status, failed.error.as_str()), (AssetStatus::ASSET_STATUS_FAILED.into(), "UNSUPPORTED_CONTENT"));
+    assert_eq!(
+        (failed.status, failed.error.as_str()),
+        (AssetStatus::ASSET_STATUS_FAILED.into(), "UNSUPPORTED_CONTENT")
+    );
     assert!(!h.original_exists(upload.asset_id.parse().unwrap()).await, "rejected bytes are discarded");
     let events = h.app.events_by("media.asset.failed", alice.id).await;
-    assert!(events.iter().any(|e| e.data["asset_id"] == upload.asset_id.as_str() && e.data["error"] == "UNSUPPORTED_CONTENT"));
+    assert!(
+        events
+            .iter()
+            .any(|e| e.data["asset_id"] == upload.asset_id.as_str() && e.data["error"] == "UNSUPPORTED_CONTENT")
+    );
     // Completing again reports the same asset, now failed.
     assert_eq!(h.complete(&alice, &upload.upload_id).await.unwrap().status, AssetStatus::ASSET_STATUS_FAILED);
 
@@ -310,7 +384,8 @@ async fn complete_upload_trusts_bytes_not_declarations() {
     let mut broken = png(300, 300);
     let cut = broken.len() / 2;
     broken.truncate(cut);
-    let asset = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_NOTE_IMAGE, "broken.png", "image/png", broken).await;
+    let asset =
+        h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_NOTE_IMAGE, "broken.png", "image/png", broken).await;
     assert_eq!((asset.status, asset.error.as_str()), (AssetStatus::ASSET_STATUS_FAILED.into(), "CORRUPT_MEDIA"));
 
     // Other people's uploads do not exist as far as a caller can tell.
@@ -324,12 +399,16 @@ async fn complete_upload_trusts_bytes_not_declarations() {
 async fn completing_is_idempotent() {
     let h = start().await;
     let alice = h.app.user("alice").await;
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "a.png", "image/png", &png(100, 100)).await;
+    let upload =
+        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "a.png", "image/png", &png(100, 100)).await;
     assert!(h.put(&upload, png(100, 100)).await.status().is_success());
 
     let first = h.complete(&alice, &upload.upload_id).await.unwrap();
     let second = h.complete(&alice, &upload.upload_id).await.unwrap();
-    assert_eq!((first.status, second.status), (AssetStatus::ASSET_STATUS_PROCESSING.into(), AssetStatus::ASSET_STATUS_PROCESSING.into()));
+    assert_eq!(
+        (first.status, second.status),
+        (AssetStatus::ASSET_STATUS_PROCESSING.into(), AssetStatus::ASSET_STATUS_PROCESSING.into())
+    );
 
     h.media.process_now(asset_id(&first)).await.unwrap();
     let third = h.complete(&alice, &upload.upload_id).await.unwrap();
@@ -358,14 +437,26 @@ async fn multipart_upload_resumes_where_it_stopped() {
     assert!(upload.put_url.is_empty() && upload.put_headers.is_empty());
     assert_eq!((upload.part_size_bytes, upload.part_count), (5 * MB as i64, 3));
     let part = |number: usize| bytes[(number - 1) * 5 * MB..(number * 5 * MB).min(bytes.len())].to_vec();
-    let parts = |numbers: Vec<i32>| GetUploadPartsRequest { upload_id: upload.upload_id.clone(), part_numbers: numbers, ..Default::default() };
+    let parts = |numbers: Vec<i32>| GetUploadPartsRequest {
+        upload_id: upload.upload_id.clone(),
+        part_numbers: numbers,
+        ..Default::default()
+    };
 
     // Validation of part requests.
-    for (numbers, expected) in [(vec![0], "PART_NUMBER_INVALID"), (vec![4], "PART_NUMBER_INVALID"), ((1..=101).collect(), "TOO_MANY_PARTS")] {
-        assert_eq!(reason(h.rpc::<_, GetUploadPartsResponse>("GetUploadParts", Some(&alice), &parts(numbers)).await), expected);
+    for (numbers, expected) in
+        [(vec![0], "PART_NUMBER_INVALID"), (vec![4], "PART_NUMBER_INVALID"), ((1..=101).collect(), "TOO_MANY_PARTS")]
+    {
+        assert_eq!(
+            reason(h.rpc::<_, GetUploadPartsResponse>("GetUploadParts", Some(&alice), &parts(numbers)).await),
+            expected
+        );
     }
     let bob = h.app.user("bob").await;
-    assert_eq!(reason(h.rpc::<_, GetUploadPartsResponse>("GetUploadParts", Some(&bob), &parts(vec![1])).await), "UPLOAD_NOT_FOUND");
+    assert_eq!(
+        reason(h.rpc::<_, GetUploadPartsResponse>("GetUploadParts", Some(&bob), &parts(vec![1])).await),
+        "UPLOAD_NOT_FOUND"
+    );
 
     // First session: part 1 goes up, then the connection "drops".
     let signed: GetUploadPartsResponse = h.rpc("GetUploadParts", Some(&alice), &parts(vec![1, 2, 3])).await.unwrap();
@@ -380,7 +471,11 @@ async fn multipart_upload_resumes_where_it_stopped() {
     let first_etag = first.headers().get("etag").expect("the store returns an ETag").to_str().unwrap().to_owned();
 
     let incomplete = h.complete(&alice, &upload.upload_id).await.unwrap_err();
-    assert_eq!((incomplete.reason.as_str(), incomplete.message.contains("part 2")), ("UPLOAD_INCOMPLETE", true), "{incomplete}");
+    assert_eq!(
+        (incomplete.reason.as_str(), incomplete.message.contains("part 2")),
+        ("UPLOAD_INCOMPLETE", true),
+        "{incomplete}"
+    );
 
     // Second session: ask what is there, upload only what is missing.
     let resumed: GetUploadPartsResponse = h.rpc("GetUploadParts", Some(&alice), &parts(vec![])).await.unwrap();
@@ -400,10 +495,17 @@ async fn multipart_upload_resumes_where_it_stopped() {
     // An ETag that does not match what is stored is refused…
     let mismatch = CompleteUploadRequest {
         upload_id: upload.upload_id.clone(),
-        parts: vec![CompletedPart { part_number: 1, etag: "\"0123456789abcdef0123456789abcdef\"".into(), ..Default::default() }],
+        parts: vec![CompletedPart {
+            part_number: 1,
+            etag: "\"0123456789abcdef0123456789abcdef\"".into(),
+            ..Default::default()
+        }],
         ..Default::default()
     };
-    assert_eq!(reason(h.rpc::<_, CompleteUploadResponse>("CompleteUpload", Some(&alice), &mismatch).await), "PART_ETAG_MISMATCH");
+    assert_eq!(
+        reason(h.rpc::<_, CompleteUploadResponse>("CompleteUpload", Some(&alice), &mismatch).await),
+        "PART_ETAG_MISMATCH"
+    );
     // …the right one (or none at all, after a resume) completes the upload.
     let complete = CompleteUploadRequest {
         upload_id: upload.upload_id.clone(),
@@ -412,7 +514,11 @@ async fn multipart_upload_resumes_where_it_stopped() {
     };
     let response: CompleteUploadResponse = h.rpc("CompleteUpload", Some(&alice), &complete).await.unwrap();
     let asset = response.asset.into_option().unwrap();
-    assert_eq!((asset.status, asset.kind), (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_FILE.into()), "files need no processing");
+    assert_eq!(
+        (asset.status, asset.kind),
+        (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_FILE.into()),
+        "files need no processing"
+    );
     assert_eq!(asset.size_bytes, bytes.len() as i64);
 
     // The assembled object is byte-identical (the checksum was verified too).
@@ -420,7 +526,10 @@ async fn multipart_upload_resumes_where_it_stopped() {
     assert_eq!(downloaded.status(), 200);
     assert_eq!(sha256_hex(&downloaded.bytes().await.unwrap()), sha256_hex(&bytes));
     // Parts cannot be requested for a finished upload.
-    assert_eq!(reason(h.rpc::<_, GetUploadPartsResponse>("GetUploadParts", Some(&alice), &parts(vec![1])).await), "UPLOAD_NOT_ACTIVE");
+    assert_eq!(
+        reason(h.rpc::<_, GetUploadPartsResponse>("GetUploadParts", Some(&alice), &parts(vec![1])).await),
+        "UPLOAD_NOT_ACTIVE"
+    );
 }
 
 #[tokio::test]
@@ -430,7 +539,9 @@ async fn files_stay_private() {
     let bob = h.app.user("bob").await;
 
     let html = b"<html><body>quarterly numbers</body></html>".to_vec();
-    let asset = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "../secret/報告書 Q3.html", "text/html", html.clone()).await;
+    let asset = h
+        .upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "../secret/報告書 Q3.html", "text/html", html.clone())
+        .await;
     assert_eq!((asset.status, asset.kind), (AssetStatus::ASSET_STATUS_READY.into(), AssetKind::ASSET_KIND_FILE.into()));
     assert_eq!(asset.file_name, "報告書 Q3.html", "directories are stripped from the name");
 
@@ -439,7 +550,11 @@ async fn files_stay_private() {
     let download = h.http.get(&asset.url).send().await.unwrap();
     assert_eq!(download.status(), 200);
     let disposition = download.headers()["content-disposition"].to_str().unwrap().to_owned();
-    assert!(disposition.starts_with("attachment;") && disposition.contains("filename*=UTF-8''%E5%A0%B1%E5%91%8A%E6%9B%B8%20Q3.html"), "{disposition}");
+    assert!(
+        disposition.starts_with("attachment;")
+            && disposition.contains("filename*=UTF-8''%E5%A0%B1%E5%91%8A%E6%9B%B8%20Q3.html"),
+        "{disposition}"
+    );
     assert_eq!(download.bytes().await.unwrap(), html);
     // Without the signature the object is not readable.
     let bare = asset.url.split('?').next().unwrap();
@@ -455,21 +570,37 @@ async fn files_stay_private() {
     let pending = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "a.png", "image/png", png(40, 40)).await;
     assert_eq!(reason(h.get_asset(&bob, &pending.id).await), "ASSET_NOT_FOUND");
     assert_eq!(h.get_asset(&alice, &pending.id).await.unwrap().status, AssetStatus::ASSET_STATUS_PROCESSING);
-    let anonymous = h.rpc::<_, GetAssetResponse>("GetAsset", None, &GetAssetRequest { asset_id: asset.id.clone(), ..Default::default() }).await.unwrap_err();
+    let anonymous = h
+        .rpc::<_, GetAssetResponse>(
+            "GetAsset",
+            None,
+            &GetAssetRequest { asset_id: asset.id.clone(), ..Default::default() },
+        )
+        .await
+        .unwrap_err();
     assert_eq!(anonymous.status, 401);
 
     // Batch lookups keep the request order and skip what the caller may not see.
     let unknown = uuid::Uuid::now_v7().to_string();
-    let batch = BatchGetAssetsRequest { asset_ids: vec![pending.id.clone(), unknown, asset.id.clone()], ..Default::default() };
+    let batch =
+        BatchGetAssetsRequest { asset_ids: vec![pending.id.clone(), unknown, asset.id.clone()], ..Default::default() };
     let for_alice: BatchGetAssetsResponse = h.rpc("BatchGetAssets", Some(&alice), &batch).await.unwrap();
-    assert_eq!(for_alice.assets.iter().map(|a| a.id.clone()).collect::<Vec<_>>(), vec![pending.id.clone(), asset.id.clone()]);
+    assert_eq!(
+        for_alice.assets.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
+        vec![pending.id.clone(), asset.id.clone()]
+    );
     let for_bob: BatchGetAssetsResponse = h.rpc("BatchGetAssets", Some(&bob), &batch).await.unwrap();
     assert_eq!(for_bob.assets.iter().map(|a| a.id.clone()).collect::<Vec<_>>(), vec![asset.id.clone()]);
     let too_many = BatchGetAssetsRequest { asset_ids: vec![asset.id.clone(); 101], ..Default::default() };
-    assert_eq!(reason(h.rpc::<_, BatchGetAssetsResponse>("BatchGetAssets", Some(&alice), &too_many).await), "TOO_MANY_ASSETS");
+    assert_eq!(
+        reason(h.rpc::<_, BatchGetAssetsResponse>("BatchGetAssets", Some(&alice), &too_many).await),
+        "TOO_MANY_ASSETS"
+    );
 
     // Stored attachments get fresh URLs on demand.
-    let row = assets::require_ready(&h.app.core, asset_id(&asset), alice.id, &[AssetPurpose::ASSET_PURPOSE_CHAT_FILE]).await.unwrap();
+    let row = assets::require_ready(&h.app.core, asset_id(&asset), alice.id, &[AssetPurpose::ASSET_PURPOSE_CHAT_FILE])
+        .await
+        .unwrap();
     let mut attachments = vec![row.to_attachment()];
     attachments[0].url = "https://expired.example/old".into();
     assets::refresh_attachments(&h.app.core, &mut attachments).await.unwrap();
@@ -490,7 +621,8 @@ async fn subtitles_and_lottie_stamps() {
     let subtitle = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_SUBTITLE, "en.srt", "application/x-subrip", srt).await;
     assert_eq!(subtitle.content_type, "application/x-subrip");
     // Not a subtitle, whatever the name says.
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_SUBTITLE, "notes.vtt", "text/vtt", b"just some text").await;
+    let upload =
+        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_SUBTITLE, "notes.vtt", "text/vtt", b"just some text").await;
     assert!(h.put(&upload, b"just some text".to_vec()).await.status().is_success());
     assert_eq!(reason(h.complete(&alice, &upload.upload_id).await), "UNSUPPORTED_CONTENT");
 
@@ -508,7 +640,10 @@ async fn subtitles_and_lottie_stamps() {
     assert!(h.put(&upload, zip).await.status().is_success());
     assert_eq!(reason(h.complete(&alice, &upload.upload_id).await), "UNSUPPORTED_CONTENT");
     let rejected = h.get_asset(&alice, &upload.asset_id).await.unwrap();
-    assert_eq!((rejected.status, rejected.error.as_str()), (AssetStatus::ASSET_STATUS_FAILED.into(), "UNSUPPORTED_CONTENT"));
+    assert_eq!(
+        (rejected.status, rejected.error.as_str()),
+        (AssetStatus::ASSET_STATUS_FAILED.into(), "UNSUPPORTED_CONTENT")
+    );
 }
 
 #[tokio::test]
@@ -521,31 +656,58 @@ async fn abort_and_delete_remove_everything() {
 
     // Abort: only the owner, only while unfinished, and repeatable.
     let bytes = noise(6 * MB);
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "big.bin", "application/octet-stream", &bytes).await;
+    let upload = h
+        .create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "big.bin", "application/octet-stream", &bytes)
+        .await;
     assert_eq!(upload.part_count, 2);
-    assert_eq!(reason(h.rpc::<_, AbortUploadResponse>("AbortUpload", Some(&bob), &abort(&upload.upload_id)).await), "UPLOAD_NOT_FOUND");
+    assert_eq!(
+        reason(h.rpc::<_, AbortUploadResponse>("AbortUpload", Some(&bob), &abort(&upload.upload_id)).await),
+        "UPLOAD_NOT_FOUND"
+    );
     let _: AbortUploadResponse = h.rpc("AbortUpload", Some(&alice), &abort(&upload.upload_id)).await.unwrap();
     let _: AbortUploadResponse = h.rpc("AbortUpload", Some(&alice), &abort(&upload.upload_id)).await.unwrap();
     assert_eq!(reason(h.get_asset(&alice, &upload.asset_id).await), "ASSET_NOT_FOUND");
     assert_eq!(reason(h.complete(&alice, &upload.upload_id).await), "UPLOAD_NOT_FOUND");
-    assert!(h.app.events_by("media.asset.deleted", alice.id).await.iter().all(|e| e.data["asset_id"] != upload.asset_id.as_str()), "an aborted upload was never an asset");
+    assert!(
+        h.app
+            .events_by("media.asset.deleted", alice.id)
+            .await
+            .iter()
+            .all(|e| e.data["asset_id"] != upload.asset_id.as_str()),
+        "an aborted upload was never an asset"
+    );
 
     // Delete: removes the original and every rendition.
-    let asset = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_NOTE_IMAGE, "photo.png", "image/png", png(600, 400)).await;
+    let asset = h
+        .upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_NOTE_IMAGE, "photo.png", "image/png", png(600, 400))
+        .await;
     let variant_urls: Vec<String> = asset.image.as_option().unwrap().variants.iter().map(|v| v.url.clone()).collect();
     assert!(h.original_exists(asset_id(&asset)).await);
-    assert_eq!(reason(h.rpc::<_, AbortUploadResponse>("AbortUpload", Some(&alice), &abort(&asset.id)).await), "UPLOAD_NOT_ACTIVE");
-    assert_eq!(reason(h.rpc::<_, DeleteAssetResponse>("DeleteAsset", Some(&bob), &delete(&asset.id)).await), "ASSET_NOT_FOUND");
+    assert_eq!(
+        reason(h.rpc::<_, AbortUploadResponse>("AbortUpload", Some(&alice), &abort(&asset.id)).await),
+        "UPLOAD_NOT_ACTIVE"
+    );
+    assert_eq!(
+        reason(h.rpc::<_, DeleteAssetResponse>("DeleteAsset", Some(&bob), &delete(&asset.id)).await),
+        "ASSET_NOT_FOUND"
+    );
     assert!(h.media_object(&variant_urls[0]).await.is_some(), "still there after a stranger's attempt");
 
     let _: DeleteAssetResponse = h.rpc("DeleteAsset", Some(&alice), &delete(&asset.id)).await.unwrap();
     assert_eq!(reason(h.get_asset(&alice, &asset.id).await), "ASSET_NOT_FOUND");
-    assert_eq!(reason(h.rpc::<_, DeleteAssetResponse>("DeleteAsset", Some(&alice), &delete(&asset.id)).await), "ASSET_NOT_FOUND");
+    assert_eq!(
+        reason(h.rpc::<_, DeleteAssetResponse>("DeleteAsset", Some(&alice), &delete(&asset.id)).await),
+        "ASSET_NOT_FOUND"
+    );
     for url in &variant_urls {
         assert!(h.media_object(url).await.is_none(), "{url} should be gone");
     }
     assert!(!h.original_exists(asset_id(&asset)).await);
-    let purged: bool = sqlx::query_scalar("SELECT purged_at IS NOT NULL FROM media_assets WHERE id = $1").bind(asset_id(&asset)).fetch_one(&h.app.core.db).await.unwrap();
+    let purged: bool = sqlx::query_scalar("SELECT purged_at IS NOT NULL FROM media_assets WHERE id = $1")
+        .bind(asset_id(&asset))
+        .fetch_one(&h.app.core.db)
+        .await
+        .unwrap();
     assert!(purged, "the row stays as a tombstone, marked purged");
     let deleted = h.app.events_by("media.asset.deleted", alice.id).await;
     assert_eq!(deleted.iter().filter(|e| e.data["asset_id"] == asset.id.as_str()).count(), 1);
@@ -562,23 +724,60 @@ async fn watch_asset_streams_until_ready() {
     let asset = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "p.png", "image/png", png(900, 600)).await;
     let request = WatchAssetRequest { asset_id: asset.id.clone(), ..Default::default() };
 
-    let stranger = h.app.stream::<_, WatchAssetResponse>("tokuly.media.v1.MediaService/WatchAsset", Some(&bob), &request, 1, Duration::from_secs(2)).await;
+    let stranger = h
+        .app
+        .stream::<_, WatchAssetResponse>(
+            "tokuly.media.v1.MediaService/WatchAsset",
+            Some(&bob),
+            &request,
+            1,
+            Duration::from_secs(2),
+        )
+        .await;
     assert_eq!(stranger.unwrap_err().reason, "ASSET_NOT_FOUND");
 
-    let watching = h.app.stream::<_, WatchAssetResponse>("tokuly.media.v1.MediaService/WatchAsset", Some(&alice), &request, 50, Duration::from_secs(20));
+    let watching = h.app.stream::<_, WatchAssetResponse>(
+        "tokuly.media.v1.MediaService/WatchAsset",
+        Some(&alice),
+        &request,
+        50,
+        Duration::from_secs(20),
+    );
     let processing = async {
         tokio::time::sleep(Duration::from_millis(300)).await;
         h.media.process_now(asset_id(&asset)).await.unwrap();
     };
     let (messages, ()) = tokio::join!(watching, processing);
-    let states: Vec<(AssetStatus, i32)> =
-        messages.unwrap().into_iter().map(|m| m.asset.into_option().unwrap()).map(|a| (a.status.as_known().unwrap(), a.progress)).collect();
-    assert_eq!(states.first(), Some(&(AssetStatus::ASSET_STATUS_PROCESSING, 0)), "the current state comes first: {states:?}");
-    assert_eq!(states.last(), Some(&(AssetStatus::ASSET_STATUS_READY, 100)), "the stream ends with the final state: {states:?}");
+    let states: Vec<(AssetStatus, i32)> = messages
+        .unwrap()
+        .into_iter()
+        .map(|m| m.asset.into_option().unwrap())
+        .map(|a| (a.status.as_known().unwrap(), a.progress))
+        .collect();
+    assert_eq!(
+        states.first(),
+        Some(&(AssetStatus::ASSET_STATUS_PROCESSING, 0)),
+        "the current state comes first: {states:?}"
+    );
+    assert_eq!(
+        states.last(),
+        Some(&(AssetStatus::ASSET_STATUS_READY, 100)),
+        "the stream ends with the final state: {states:?}"
+    );
     assert!(states.windows(2).all(|pair| pair[0].1 <= pair[1].1), "progress never goes backwards: {states:?}");
 
     // Watching something already finished yields exactly that state.
-    let done = h.app.stream::<_, WatchAssetResponse>("tokuly.media.v1.MediaService/WatchAsset", Some(&alice), &request, 5, Duration::from_secs(5)).await.unwrap();
+    let done = h
+        .app
+        .stream::<_, WatchAssetResponse>(
+            "tokuly.media.v1.MediaService/WatchAsset",
+            Some(&alice),
+            &request,
+            5,
+            Duration::from_secs(5),
+        )
+        .await
+        .unwrap();
     assert_eq!(done.len(), 1);
 }
 
@@ -593,24 +792,40 @@ async fn attaching_assets_from_other_domains() {
     let pending = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "a.png", "image/png", png(128, 128)).await;
     let id = asset_id(&pending);
     assert_eq!(assets::require_ready(core, id, alice.id, &avatar).await.unwrap_err().reason, "ASSET_NOT_READY");
-    assert!(assets::require(core, id, alice.id, &avatar, false).await.is_ok(), "not-yet-ready assets can be referenced when allowed");
+    assert!(
+        assets::require(core, id, alice.id, &avatar, false).await.is_ok(),
+        "not-yet-ready assets can be referenced when allowed"
+    );
 
     h.media.process_now(id).await.unwrap();
     let row = assets::require_ready(core, id, alice.id, &avatar).await.unwrap();
     assert!(row.is_ready() && row.image().is_some());
-    assert_eq!(assets::require_ready(core, id, bob.id, &avatar).await.unwrap_err().reason, "ASSET_NOT_FOUND", "someone else's asset");
-    assert_eq!(assets::require_ready(core, id, alice.id, &[AssetPurpose::ASSET_PURPOSE_BANNER]).await.unwrap_err().reason, "ASSET_WRONG_PURPOSE");
+    assert_eq!(
+        assets::require_ready(core, id, bob.id, &avatar).await.unwrap_err().reason,
+        "ASSET_NOT_FOUND",
+        "someone else's asset"
+    );
+    assert_eq!(
+        assets::require_ready(core, id, alice.id, &[AssetPurpose::ASSET_PURPOSE_BANNER]).await.unwrap_err().reason,
+        "ASSET_WRONG_PURPOSE"
+    );
     let json = assets::require_image_json(core, id, alice.id, &avatar).await.unwrap();
     assert_eq!(assets::image_from_json(Some(&json)).unwrap().width, 128);
 
     let file = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "a.txt", "text/plain", b"hello".to_vec()).await;
-    assert_eq!(assets::require_image_json(core, asset_id(&file), alice.id, &[]).await.unwrap_err().reason, "ASSET_NOT_IMAGE");
+    assert_eq!(
+        assets::require_image_json(core, asset_id(&file), alice.id, &[]).await.unwrap_err().reason,
+        "ASSET_NOT_IMAGE"
+    );
     let rows = assets::find_many(core, &[asset_id(&file), uuid::Uuid::now_v7(), id]).await.unwrap();
     assert_eq!(rows.iter().map(|r| r.id).collect::<Vec<_>>(), vec![asset_id(&file), id]);
 
     // Fixtures for other domains' tests look like the real thing.
     let fixture = tokuly_media::testing::ready_video(core, alice.id, AssetPurpose::ASSET_PURPOSE_VIDEO).await.unwrap();
-    let attachment = assets::require_ready(core, fixture.id, alice.id, &[AssetPurpose::ASSET_PURPOSE_VIDEO]).await.unwrap().to_attachment();
+    let attachment = assets::require_ready(core, fixture.id, alice.id, &[AssetPurpose::ASSET_PURPOSE_VIDEO])
+        .await
+        .unwrap()
+        .to_attachment();
     assert!(attachment.video.as_option().is_some_and(|v| v.hls_url.ends_with("master.m3u8") && v.poster.is_set()));
     let fixture = tokuly_media::testing::ready_image(core, alice.id, AssetPurpose::ASSET_PURPOSE_AVATAR).await.unwrap();
     assert!(assets::require_image_json(core, fixture.id, alice.id, &avatar).await.is_ok());
@@ -625,7 +840,10 @@ async fn server_side_assets_and_account_deletion() {
     let path = dir.path().join("generated.png");
     tokio::fs::write(&path, png(320, 200)).await.unwrap();
 
-    let row = tokuly_media::create_asset_from_file(core, alice.id, AssetPurpose::ASSET_PURPOSE_THUMBNAIL, &path, "thumb.png").await.unwrap();
+    let row =
+        tokuly_media::create_asset_from_file(core, alice.id, AssetPurpose::ASSET_PURPOSE_THUMBNAIL, &path, "thumb.png")
+            .await
+            .unwrap();
     assert_eq!(row.status, AssetStatus::ASSET_STATUS_PROCESSING as i32);
     h.media.process_now(row.id).await.unwrap();
     let asset = h.get_asset(&alice, &row.id.to_string()).await.unwrap();
@@ -633,16 +851,26 @@ async fn server_side_assets_and_account_deletion() {
     assert_eq!(asset.image.as_option().unwrap().width, 320);
     assert!(path.exists(), "the caller's file is left alone");
     // Content still has to suit the purpose.
-    let wrong = tokuly_media::create_asset_from_file(core, alice.id, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, &path, "x.png").await.unwrap_err();
+    let wrong =
+        tokuly_media::create_asset_from_file(core, alice.id, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, &path, "x.png")
+            .await
+            .unwrap_err();
     assert_eq!(wrong.reason, "UNSUPPORTED_CONTENT");
 
     // The export lists what the user uploaded.
     let exporter = core.exporters.all().into_iter().find(|e| e.name() == "media").expect("media exporter registered");
     let export = exporter.export(alice.id).await.unwrap();
-    assert!(export["assets"].as_array().unwrap().iter().any(|a| a["id"] == asset.id.as_str() && a["file_name"] == "thumb.png"));
+    assert!(
+        export["assets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["id"] == asset.id.as_str() && a["file_name"] == "thumb.png")
+    );
 
     // Account deletion takes every asset and its objects along.
-    let other = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "a.png", "image/png", png(64, 64)).await;
+    let other =
+        h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "a.png", "image/png", png(64, 64)).await;
     let bob = h.app.user("bob").await;
     let bobs = h.upload_and_process(&bob, AssetPurpose::ASSET_PURPOSE_AVATAR, "b.png", "image/png", png(64, 64)).await;
     let event = Event {
@@ -672,7 +900,15 @@ async fn large_server_side_files_are_stored_in_parts() {
     let path = dir.path().join("recording.bin");
     tokio::fs::write(&path, &bytes).await.unwrap();
 
-    let row = tokuly_media::create_asset_from_file(&h.app.core, alice.id, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, &path, "recording.bin").await.unwrap();
+    let row = tokuly_media::create_asset_from_file(
+        &h.app.core,
+        alice.id,
+        AssetPurpose::ASSET_PURPOSE_CHAT_FILE,
+        &path,
+        "recording.bin",
+    )
+    .await
+    .unwrap();
     assert_eq!(row.size_bytes, bytes.len() as i64);
     h.media.process_now(row.id).await.unwrap();
     let asset = h.get_asset(&alice, &row.id.to_string()).await.unwrap();
@@ -691,25 +927,61 @@ async fn janitor_expires_uploads_and_revives_stalled_jobs() {
 
     // An upload abandoned two days ago, with one part already stored.
     let bytes = noise(6 * MB);
-    let stale = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "old.bin", "application/octet-stream", &bytes).await;
-    let signed: GetUploadPartsResponse =
-        h.rpc("GetUploadParts", Some(&alice), &GetUploadPartsRequest { upload_id: stale.upload_id.clone(), part_numbers: vec![1], ..Default::default() }).await.unwrap();
-    assert!(h.http.put(&signed.parts[0].put_url).body(bytes[..5 * MB].to_vec()).send().await.unwrap().status().is_success());
-    sqlx::query("UPDATE media_assets SET created_at = now() - interval '2 days' WHERE id = $1").bind(stale.asset_id.parse::<uuid::Uuid>().unwrap()).execute(&core.db).await.unwrap();
+    let stale = h
+        .create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "old.bin", "application/octet-stream", &bytes)
+        .await;
+    let signed: GetUploadPartsResponse = h
+        .rpc(
+            "GetUploadParts",
+            Some(&alice),
+            &GetUploadPartsRequest { upload_id: stale.upload_id.clone(), part_numbers: vec![1], ..Default::default() },
+        )
+        .await
+        .unwrap();
+    assert!(
+        h.http.put(&signed.parts[0].put_url).body(bytes[..5 * MB].to_vec()).send().await.unwrap().status().is_success()
+    );
+    sqlx::query("UPDATE media_assets SET created_at = now() - interval '2 days' WHERE id = $1")
+        .bind(stale.asset_id.parse::<uuid::Uuid>().unwrap())
+        .execute(&core.db)
+        .await
+        .unwrap();
     let fresh = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "new.png", "image/png", &png(32, 32)).await;
 
     // An asset whose worker died mid-job (its last heartbeat is long ago).
     let stalled = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "a.png", "image/png", png(48, 48)).await;
-    sqlx::query("UPDATE media_assets SET attempts = 1, heartbeat_at = now() - interval '10 minutes' WHERE id = $1").bind(asset_id(&stalled)).execute(&core.db).await.unwrap();
+    sqlx::query("UPDATE media_assets SET attempts = 1, heartbeat_at = now() - interval '10 minutes' WHERE id = $1")
+        .bind(asset_id(&stalled))
+        .execute(&core.db)
+        .await
+        .unwrap();
     // …and one that is being worked on right now.
     let busy = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "b.png", "image/png", png(48, 48)).await;
-    sqlx::query("UPDATE media_assets SET attempts = 1, heartbeat_at = now() WHERE id = $1").bind(asset_id(&busy)).execute(&core.db).await.unwrap();
+    sqlx::query("UPDATE media_assets SET attempts = 1, heartbeat_at = now() WHERE id = $1")
+        .bind(asset_id(&busy))
+        .execute(&core.db)
+        .await
+        .unwrap();
 
     let sweep = h.media.sweep().await.unwrap();
     assert!(sweep.expired_uploads >= 1 && sweep.requeued_assets >= 1, "{sweep:?}");
     assert_eq!(reason(h.get_asset(&alice, &stale.asset_id).await), "ASSET_NOT_FOUND");
-    assert_eq!(reason(h.rpc::<_, GetUploadPartsResponse>("GetUploadParts", Some(&alice), &GetUploadPartsRequest { upload_id: stale.upload_id.clone(), ..Default::default() }).await), "UPLOAD_NOT_FOUND");
-    assert_eq!(h.get_asset(&alice, &fresh.asset_id).await.unwrap().status, AssetStatus::ASSET_STATUS_UPLOADING, "recent uploads are left alone");
+    assert_eq!(
+        reason(
+            h.rpc::<_, GetUploadPartsResponse>(
+                "GetUploadParts",
+                Some(&alice),
+                &GetUploadPartsRequest { upload_id: stale.upload_id.clone(), ..Default::default() }
+            )
+            .await
+        ),
+        "UPLOAD_NOT_FOUND"
+    );
+    assert_eq!(
+        h.get_asset(&alice, &fresh.asset_id).await.unwrap().status,
+        AssetStatus::ASSET_STATUS_UPLOADING,
+        "recent uploads are left alone"
+    );
 
     // A duplicate job leaves the busy asset to its worker; the stalled one is taken over.
     h.media.process_now(asset_id(&busy)).await.unwrap();
@@ -719,7 +991,11 @@ async fn janitor_expires_uploads_and_revives_stalled_jobs() {
 
     // An asset that keeps killing its workers is given up on.
     let poison = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "c.png", "image/png", png(48, 48)).await;
-    sqlx::query("UPDATE media_assets SET attempts = 3, heartbeat_at = now() - interval '10 minutes' WHERE id = $1").bind(asset_id(&poison)).execute(&core.db).await.unwrap();
+    sqlx::query("UPDATE media_assets SET attempts = 3, heartbeat_at = now() - interval '10 minutes' WHERE id = $1")
+        .bind(asset_id(&poison))
+        .execute(&core.db)
+        .await
+        .unwrap();
     h.media.process_now(asset_id(&poison)).await.unwrap();
     let failed = h.get_asset(&alice, &poison.id).await.unwrap();
     assert_eq!((failed.status, failed.error.as_str()), (AssetStatus::ASSET_STATUS_FAILED.into(), "PROCESSING_FAILED"));
@@ -737,7 +1013,14 @@ async fn janitor_cleans_up_after_late_uploads_and_old_failures() {
     let bytes = png(50, 50);
     let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "late.png", "image/png", &bytes).await;
     let id: uuid::Uuid = upload.asset_id.parse().unwrap();
-    let _: AbortUploadResponse = h.rpc("AbortUpload", Some(&alice), &AbortUploadRequest { upload_id: upload.upload_id.clone(), ..Default::default() }).await.unwrap();
+    let _: AbortUploadResponse = h
+        .rpc(
+            "AbortUpload",
+            Some(&alice),
+            &AbortUploadRequest { upload_id: upload.upload_id.clone(), ..Default::default() },
+        )
+        .await
+        .unwrap();
     assert!(h.put(&upload, bytes).await.status().is_success(), "the URL outlives the upload");
     assert!(h.original_exists(id).await);
 
@@ -752,18 +1035,34 @@ async fn janitor_cleans_up_after_late_uploads_and_old_failures() {
         .unwrap();
     h.media.sweep().await.unwrap();
     assert!(!h.original_exists(id).await);
-    let pending: bool = sqlx::query_scalar("SELECT repurge_after IS NOT NULL FROM media_assets WHERE id = $1").bind(id).fetch_one(&core.db).await.unwrap();
+    let pending: bool = sqlx::query_scalar("SELECT repurge_after IS NOT NULL FROM media_assets WHERE id = $1")
+        .bind(id)
+        .fetch_one(&core.db)
+        .await
+        .unwrap();
     assert!(!pending, "purged for good");
 
     // Failed assets linger for a week, then go.
-    let failed = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "bad.png", "image/png", png(40, 40)[..60].to_vec()).await;
+    let failed = h
+        .upload_and_process(
+            &alice,
+            AssetPurpose::ASSET_PURPOSE_AVATAR,
+            "bad.png",
+            "image/png",
+            png(40, 40)[..60].to_vec(),
+        )
+        .await;
     assert_eq!(failed.status, AssetStatus::ASSET_STATUS_FAILED);
     h.media.sweep().await.unwrap();
     assert!(h.get_asset(&alice, &failed.id).await.is_ok(), "recent failures stay visible");
     // `updated_at` is maintained by a trigger; age the row behind its back.
     let mut tx = core.db.begin().await.unwrap();
     sqlx::query("SET LOCAL session_replication_role = replica").execute(&mut *tx).await.unwrap();
-    sqlx::query("UPDATE media_assets SET updated_at = now() - interval '8 days' WHERE id = $1").bind(asset_id(&failed)).execute(&mut *tx).await.unwrap();
+    sqlx::query("UPDATE media_assets SET updated_at = now() - interval '8 days' WHERE id = $1")
+        .bind(asset_id(&failed))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
     tx.commit().await.unwrap();
     let sweep = h.media.sweep().await.unwrap();
     assert!(sweep.expired_failures >= 1, "{sweep:?}");
@@ -790,7 +1089,8 @@ async fn held_assets_cannot_be_deleted_by_their_owner() {
     let alice = h.app.user("alice").await;
     let delete = |asset_id: &str| DeleteAssetRequest { asset_id: asset_id.to_owned(), ..Default::default() };
 
-    let asset = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "me.png", "image/png", png(96, 96)).await;
+    let asset =
+        h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_AVATAR, "me.png", "image/png", png(96, 96)).await;
     let id = asset_id(&asset);
     assert!(!assets::is_attached(core, id).await.unwrap());
 
@@ -807,10 +1107,15 @@ async fn held_assets_cannot_be_deleted_by_their_owner() {
     let refused = assets::delete(core, id, Some(alice.id)).await.unwrap_err();
     assert_eq!(refused.reason, "ASSET_IN_USE");
     assert!(h.media_object(&asset.url).await.is_some(), "nothing was removed");
-    assert!(h.app.events_by("media.asset.deleted", alice.id).await.iter().all(|e| e.data["asset_id"] != asset.id.as_str()));
+    assert!(
+        h.app.events_by("media.asset.deleted", alice.id).await.iter().all(|e| e.data["asset_id"] != asset.id.as_str())
+    );
     // Someone else still learns nothing about it.
     let bob = h.app.user("bob").await;
-    assert_eq!(reason(h.rpc::<_, DeleteAssetResponse>("DeleteAsset", Some(&bob), &delete(&asset.id)).await), "ASSET_NOT_FOUND");
+    assert_eq!(
+        reason(h.rpc::<_, DeleteAssetResponse>("DeleteAsset", Some(&bob), &delete(&asset.id)).await),
+        "ASSET_NOT_FOUND"
+    );
 
     // A second holder (the photo was also sent in a chat); each must let go.
     assets::attach(&core.db, id, "chat:message:42").await.unwrap();
@@ -824,14 +1129,21 @@ async fn held_assets_cannot_be_deleted_by_their_owner() {
     assets::detach(&core.db, id, "chat:message:42").await.unwrap();
     assert_eq!(holder_count(&h, id).await, (0, 0));
     assert!(!assets::is_attached(core, id).await.unwrap());
-    let detached: bool = sqlx::query_scalar("SELECT detached_at IS NOT NULL FROM media_assets WHERE id = $1").bind(id).fetch_one(&core.db).await.unwrap();
+    let detached: bool = sqlx::query_scalar("SELECT detached_at IS NOT NULL FROM media_assets WHERE id = $1")
+        .bind(id)
+        .fetch_one(&core.db)
+        .await
+        .unwrap();
     assert!(detached, "the moment the last holder let go is recorded");
     let _: DeleteAssetResponse = h.rpc("DeleteAsset", Some(&alice), &delete(&asset.id)).await.unwrap();
     assert!(h.media_object(&asset.url).await.is_none());
 
     // Nothing can be attached to an asset that is gone (or never existed).
     assert_eq!(assets::attach(&core.db, id, "chat:message:43").await.unwrap_err().reason, "ASSET_NOT_FOUND");
-    assert_eq!(assets::attach(&core.db, uuid::Uuid::now_v7(), "chat:message:43").await.unwrap_err().reason, "ASSET_NOT_FOUND");
+    assert_eq!(
+        assets::attach(&core.db, uuid::Uuid::now_v7(), "chat:message:43").await.unwrap_err().reason,
+        "ASSET_NOT_FOUND"
+    );
     assert_eq!(assets::attach(&core.db, id, "").await.unwrap_err().reason, "HOLDER_INVALID");
     assert!(!assets::is_attached(core, id).await.unwrap());
 
@@ -852,7 +1164,12 @@ async fn holds_join_the_callers_transaction_and_holders_release_in_bulk() {
     let alice = h.app.user("alice").await;
     let mut ids = Vec::new();
     for _ in 0..3 {
-        ids.push(tokuly_media::testing::ready_image(core, alice.id, AssetPurpose::ASSET_PURPOSE_NOTE_IMAGE).await.unwrap().id);
+        ids.push(
+            tokuly_media::testing::ready_image(core, alice.id, AssetPurpose::ASSET_PURPOSE_NOTE_IMAGE)
+                .await
+                .unwrap()
+                .id,
+        );
     }
     let note = format!("notes:note:{}", uuid::Uuid::now_v7());
 
@@ -888,7 +1205,15 @@ async fn holds_join_the_callers_transaction_and_holders_release_in_bulk() {
     assert!(assets::delete(core, ids[0], None).await.unwrap());
     assert!(assets::find(core, ids[0]).await.unwrap().is_none());
     assert_eq!(holder_count(&h, ids[0]).await.1, 0, "its holds are gone with it");
-    assert_eq!(h.app.events_by("media.asset.deleted", alice.id).await.iter().filter(|e| e.data["asset_id"] == ids[0].to_string().as_str()).count(), 1);
+    assert_eq!(
+        h.app
+            .events_by("media.asset.deleted", alice.id)
+            .await
+            .iter()
+            .filter(|e| e.data["asset_id"] == ids[0].to_string().as_str())
+            .count(),
+        1
+    );
     assert!(!assets::delete(core, ids[0], None).await.unwrap(), "nothing left to delete");
 }
 
@@ -901,11 +1226,20 @@ async fn attaching_and_deleting_at_once_never_loses_a_held_asset() {
     // interleaving, exactly one of them wins.
     let mut races = Vec::new();
     for round in 0..40 {
-        let id = tokuly_media::testing::ready_image(core, alice.id, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE).await.unwrap().id;
+        let id = tokuly_media::testing::ready_image(core, alice.id, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE)
+            .await
+            .unwrap()
+            .id;
         let (core_a, core_b) = (core.clone(), core.clone());
         let holder = format!("chat:message:{round}");
-        let attach = tokio::spawn(async move { assets::attach(&core_a.db, id, &holder).await.map_err(|e| e.reason.to_string()) });
-        let delete = tokio::spawn(async move { assets::delete(&core_b, id, Some(alice.id)).await.map_err(|e| e.reason.to_string()) });
+        let attach =
+            tokio::spawn(
+                async move { assets::attach(&core_a.db, id, &holder).await.map_err(|e| e.reason.to_string()) },
+            );
+        let delete =
+            tokio::spawn(
+                async move { assets::delete(&core_b, id, Some(alice.id)).await.map_err(|e| e.reason.to_string()) },
+            );
         races.push((id, attach, delete));
     }
     let (mut attach_won, mut delete_won) = (0, 0);
@@ -935,14 +1269,26 @@ async fn unused_assets_are_collected_and_held_ones_are_not() {
     let h = start().await;
     let core = &h.app.core;
     let alice = h.app.user("alice").await;
-    let age_ready = |id: uuid::Uuid| sqlx::query("UPDATE media_assets SET ready_at = now() - interval '3 days' WHERE id = $1").bind(id).execute(&core.db);
+    let age_ready = |id: uuid::Uuid| {
+        sqlx::query("UPDATE media_assets SET ready_at = now() - interval '3 days' WHERE id = $1")
+            .bind(id)
+            .execute(&core.db)
+    };
 
     // Three uploads finished three days ago: one never used, one in use,
     // one that was in use until just now.
-    let unused = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "unused.png", "image/png", png(80, 80)).await;
-    let held = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "held.png", "image/png", png(80, 80)).await;
-    let released = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "released.png", "image/png", png(80, 80)).await;
-    let recent = h.upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "recent.png", "image/png", png(80, 80)).await;
+    let unused = h
+        .upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "unused.png", "image/png", png(80, 80))
+        .await;
+    let held = h
+        .upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "held.png", "image/png", png(80, 80))
+        .await;
+    let released = h
+        .upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "released.png", "image/png", png(80, 80))
+        .await;
+    let recent = h
+        .upload_and_process(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_IMAGE, "recent.png", "image/png", png(80, 80))
+        .await;
     assets::attach(&core.db, asset_id(&held), "chat:message:1").await.unwrap();
     assets::attach(&core.db, asset_id(&released), "chat:message:2").await.unwrap();
     for asset in [&unused, &held, &released] {
@@ -955,14 +1301,26 @@ async fn unused_assets_are_collected_and_held_ones_are_not() {
     assert_eq!(reason(h.get_asset(&alice, &unused.id).await), "ASSET_NOT_FOUND");
     assert!(h.media_object(&unused.url).await.is_none(), "its objects are removed");
     assert!(!h.original_exists(asset_id(&unused)).await);
-    assert_eq!(h.app.events_by("media.asset.deleted", alice.id).await.iter().filter(|e| e.data["asset_id"] == unused.id.as_str()).count(), 1);
+    assert_eq!(
+        h.app
+            .events_by("media.asset.deleted", alice.id)
+            .await
+            .iter()
+            .filter(|e| e.data["asset_id"] == unused.id.as_str())
+            .count(),
+        1
+    );
     for kept in [&held, &released, &recent] {
         assert!(h.get_asset(&alice, &kept.id).await.is_ok(), "{} must survive", kept.file_name);
         assert!(h.media_object(&kept.url).await.is_some());
     }
 
     // The clock of a released asset starts when its last holder let go.
-    sqlx::query("UPDATE media_assets SET detached_at = now() - interval '49 hours' WHERE id = $1").bind(asset_id(&released)).execute(&core.db).await.unwrap();
+    sqlx::query("UPDATE media_assets SET detached_at = now() - interval '49 hours' WHERE id = $1")
+        .bind(asset_id(&released))
+        .execute(&core.db)
+        .await
+        .unwrap();
     let sweep = h.media.sweep().await.unwrap();
     assert_eq!(sweep.unattached_assets, 1, "{sweep:?}");
     assert_eq!(reason(h.get_asset(&alice, &released.id).await), "ASSET_NOT_FOUND");
@@ -971,7 +1329,13 @@ async fn unused_assets_are_collected_and_held_ones_are_not() {
     // Re-attaching before the deadline keeps an asset for good.
     assets::detach_holder(&core.db, "chat:message:1").await.unwrap();
     assets::attach(&core.db, asset_id(&held), "chat:message:3").await.unwrap();
-    sqlx::query("UPDATE media_assets SET detached_at = now() - interval '49 hours' WHERE id = $1 AND detached_at IS NOT NULL").bind(asset_id(&held)).execute(&core.db).await.unwrap();
+    sqlx::query(
+        "UPDATE media_assets SET detached_at = now() - interval '49 hours' WHERE id = $1 AND detached_at IS NOT NULL",
+    )
+    .bind(asset_id(&held))
+    .execute(&core.db)
+    .await
+    .unwrap();
     assert_eq!(h.media.sweep().await.unwrap().unattached_assets, 0);
     assert!(h.get_asset(&alice, &held.id).await.is_ok());
 
@@ -992,9 +1356,19 @@ async fn account_deletion_spares_assets_that_are_still_held() {
 
     // The creator's stamp art is part of a pack that outlives the account;
     // their avatar is not held by anything that survives.
-    let art = h.upload_and_process(&creator, AssetPurpose::ASSET_PURPOSE_STAMP, "art.png", "image/png", png_with_alpha(120, 120)).await;
-    let avatar = h.upload_and_process(&creator, AssetPurpose::ASSET_PURPOSE_AVATAR, "me.png", "image/png", png(64, 64)).await;
-    let pending = h.create_upload(&creator, AssetPurpose::ASSET_PURPOSE_AVATAR, "later.png", "image/png", &png(16, 16)).await;
+    let art = h
+        .upload_and_process(
+            &creator,
+            AssetPurpose::ASSET_PURPOSE_STAMP,
+            "art.png",
+            "image/png",
+            png_with_alpha(120, 120),
+        )
+        .await;
+    let avatar =
+        h.upload_and_process(&creator, AssetPurpose::ASSET_PURPOSE_AVATAR, "me.png", "image/png", png(64, 64)).await;
+    let pending =
+        h.create_upload(&creator, AssetPurpose::ASSET_PURPOSE_AVATAR, "later.png", "image/png", &png(16, 16)).await;
     assets::attach(&core.db, asset_id(&art), "stamp:123").await.unwrap();
 
     let event = Event {
@@ -1027,7 +1401,8 @@ async fn open_uploads_are_capped_per_user() {
     let alice = h.app.user("alice").await;
     let bytes = [0u8; 16];
     for _ in 0..100 {
-        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "f.bin", "application/octet-stream", &bytes).await;
+        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "f.bin", "application/octet-stream", &bytes)
+            .await;
     }
     let request = CreateUploadRequest {
         purpose: AssetPurpose::ASSET_PURPOSE_CHAT_FILE.into(),
@@ -1049,7 +1424,9 @@ async fn a_completed_upload_cannot_be_replaced_through_its_upload_url() {
     // A chat file is READY as soon as it completes, and its recipients
     // download whatever the original holds.
     let signed = b"%PDF-1.7 I owe you nothing. -- signed, alice".to_vec();
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "contract.pdf", "application/pdf", &signed).await;
+    let upload = h
+        .create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "contract.pdf", "application/pdf", &signed)
+        .await;
     assert!(h.put(&upload, signed.clone()).await.status().is_success());
     let asset = h.complete(&alice, &upload.upload_id).await.unwrap();
     assert_eq!(asset.status, AssetStatus::ASSET_STATUS_READY);
@@ -1094,7 +1471,10 @@ async fn a_completed_upload_cannot_be_replaced_through_its_upload_url() {
         .await
         .unwrap();
     h.media.sweep().await.unwrap();
-    assert!(core.storage.head(tokuly_core::storage::Bucket::Private, &late_key).await.unwrap().is_none(), "the late PUT is gone");
+    assert!(
+        core.storage.head(tokuly_core::storage::Bucket::Private, &late_key).await.unwrap().is_none(),
+        "the late PUT is gone"
+    );
     assert!(h.original_exists(id).await, "the completed file stays");
     let url = h.get_asset(&alice, &asset.id).await.unwrap().url;
     assert_eq!(h.http.get(&url).send().await.unwrap().bytes().await.unwrap(), signed);
@@ -1105,9 +1485,11 @@ async fn private_downloads_are_never_cached_by_shared_caches() {
     let h = start().await;
     let alice = h.app.user("alice").await;
     let bytes = b"bank statement".to_vec();
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "statement.txt", "text/plain", &bytes).await;
+    let upload =
+        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "statement.txt", "text/plain", &bytes).await;
     // The uploader may send headers the signature does not cover.
-    let mut request = h.http.put(&upload.put_url).body(bytes.clone()).header("Cache-Control", "public, max-age=31536000");
+    let mut request =
+        h.http.put(&upload.put_url).body(bytes.clone()).header("Cache-Control", "public, max-age=31536000");
     for (name, value) in &upload.put_headers {
         request = request.header(name, value);
     }
@@ -1116,8 +1498,12 @@ async fn private_downloads_are_never_cached_by_shared_caches() {
 
     let download = h.http.get(&asset.url).send().await.unwrap();
     assert_eq!(download.status(), 200);
-    let cache_control = download.headers().get("cache-control").map(|v| v.to_str().unwrap().to_owned()).unwrap_or_default();
-    assert!(cache_control.contains("private") && cache_control.contains("no-store") && !cache_control.contains("public"), "{cache_control:?}");
+    let cache_control =
+        download.headers().get("cache-control").map(|v| v.to_str().unwrap().to_owned()).unwrap_or_default();
+    assert!(
+        cache_control.contains("private") && cache_control.contains("no-store") && !cache_control.contains("public"),
+        "{cache_control:?}"
+    );
 }
 
 #[tokio::test]
@@ -1145,8 +1531,15 @@ async fn unused_uploads_are_capped_in_bytes_per_user() {
 
     // Uploads that are in use no longer count.
     let carol = h.app.user("carol").await;
-    let held = h.upload(&carol, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "a.bin", "application/octet-stream", vec![1u8; 1000]).await;
-    sqlx::query("UPDATE media_assets SET size_bytes = $2 WHERE id = $1").bind(asset_id(&held)).bind(45 * GB).execute(&h.app.core.db).await.unwrap();
+    let held = h
+        .upload(&carol, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "a.bin", "application/octet-stream", vec![1u8; 1000])
+        .await;
+    sqlx::query("UPDATE media_assets SET size_bytes = $2 WHERE id = $1")
+        .bind(asset_id(&held))
+        .bind(45 * GB)
+        .execute(&h.app.core.db)
+        .await
+        .unwrap();
     assert_eq!(
         reason(h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&carol), &video(10 * GB)).await),
         "UNUSED_QUOTA_EXCEEDED"
@@ -1157,7 +1550,10 @@ async fn unused_uploads_are_capped_in_bytes_per_user() {
     // Requests at the same moment cannot squeeze past the limit together.
     let dave = h.app.user("dave").await;
     let large = video(20 * GB);
-    let attempts = futures::future::join_all((0..6).map(|_| h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&dave), &large))).await;
+    let attempts = futures::future::join_all(
+        (0..6).map(|_| h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&dave), &large)),
+    )
+    .await;
     assert_eq!(attempts.iter().filter(|a| a.is_ok()).count(), 2, "{attempts:?}");
 }
 
@@ -1189,8 +1585,14 @@ async fn private_downloads_serve_the_stored_bytes_as_they_are() {
     // or a decompression bomb from a large chat file).
     let inner = b"<html><script>alert(document.cookie)</script></html>".repeat(20);
     let gzip = gzip_stored(&inner);
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "notes.gz", "application/gzip", &gzip).await;
-    let mut request = h.http.put(&upload.put_url).body(gzip.clone()).header("Content-Encoding", "gzip").header("Content-Language", "de");
+    let upload =
+        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_FILE, "notes.gz", "application/gzip", &gzip).await;
+    let mut request = h
+        .http
+        .put(&upload.put_url)
+        .body(gzip.clone())
+        .header("Content-Encoding", "gzip")
+        .header("Content-Language", "de");
     for (name, value) in &upload.put_headers {
         request = request.header(name, value);
     }
@@ -1230,12 +1632,22 @@ async fn uploads_are_capped_in_bytes_per_day_used_or_not() {
 
     // An upload aborted before any completion gives its allowance back.
     let aborted: CreateUploadResponse = h.rpc("CreateUpload", Some(&alice), &video(5 * GB)).await.unwrap();
-    let _: AbortUploadResponse = h.rpc("AbortUpload", Some(&alice), &AbortUploadRequest { upload_id: aborted.upload_id, ..Default::default() }).await.unwrap();
+    let _: AbortUploadResponse = h
+        .rpc("AbortUpload", Some(&alice), &AbortUploadRequest { upload_id: aborted.upload_id, ..Default::default() })
+        .await
+        .unwrap();
     let _: CreateUploadResponse = h.rpc("CreateUpload", Some(&alice), &video(5 * GB)).await.unwrap();
-    assert_eq!(reason(h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &video(GB)).await), "DAILY_UPLOAD_LIMIT_EXCEEDED");
+    assert_eq!(
+        reason(h.rpc::<_, CreateUploadResponse>("CreateUpload", Some(&alice), &video(GB)).await),
+        "DAILY_UPLOAD_LIMIT_EXCEEDED"
+    );
 
     // A day later the window has moved on.
-    sqlx::query("UPDATE media_assets SET created_at = created_at - interval '25 hours' WHERE owner_id = $1").bind(alice.id).execute(&core.db).await.unwrap();
+    sqlx::query("UPDATE media_assets SET created_at = created_at - interval '25 hours' WHERE owner_id = $1")
+        .bind(alice.id)
+        .execute(&core.db)
+        .await
+        .unwrap();
     let _: CreateUploadResponse = h.rpc("CreateUpload", Some(&alice), &video(GB)).await.unwrap();
 }
 

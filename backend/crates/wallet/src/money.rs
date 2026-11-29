@@ -4,7 +4,8 @@
 //! touches floating point.
 
 /// ISO 4217 currencies that have no minor unit (1 unit = 1 "minor unit").
-const ZERO_DECIMAL: &[&str] = &["BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"];
+const ZERO_DECIMAL: &[&str] =
+    &["BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"];
 
 /// Money owed for `coins` earned coins at `minor_per_100_coins`, rounded down
 /// (a fraction of a minor unit cannot be paid).

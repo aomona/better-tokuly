@@ -117,7 +117,10 @@ async fn pass(db: &PgPool, keys: &Keys, column: &Sealed) -> anyhow::Result<Pass>
     use futures::TryStreamExt as _;
     let Sealed { table, column: name, text, hash, .. } = *column;
     let stored = if text { format!("{name}::text") } else { format!("encode({name}, 'base64')") };
-    let select = format!("SELECT ctid::text, {label}, {stored} FROM {table} WHERE {name} IS NOT NULL", label = column.label_sql());
+    let select = format!(
+        "SELECT ctid::text, {label}, {stored} FROM {table} WHERE {name} IS NOT NULL",
+        label = column.label_sql()
+    );
     // Values travel as text: base64url as stored, or base64 of the bytes.
     let (new, old) = if text { ("$1", "$2") } else { ("decode($1, 'base64')", "decode($2, 'base64')") };
     let and_hash = hash.map(|hash| format!(", {hash} = $4")).unwrap_or_default();

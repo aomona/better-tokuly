@@ -34,7 +34,12 @@ async fn workers_consume_events_run_jobs_and_lift_expired_suspensions() {
         .call(
             &format!("{USERS}/SuspendUser"),
             Some(&moderator),
-            &SuspendUserRequest { user_id: sleeper.id.to_string(), reason: "テスト".into(), suspension_seconds: 3600, ..Default::default() },
+            &SuspendUserRequest {
+                user_id: sleeper.id.to_string(),
+                reason: "テスト".into(),
+                suspension_seconds: 3600,
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -51,7 +56,15 @@ async fn workers_consume_events_run_jobs_and_lift_expired_suspensions() {
 
     // Events: a report published on the event stream (as the outbox relay does) becomes a case.
     let event = report_event(reporter.id, (NOTE, Uuid::now_v7()), owner.id, "SPAM", "ストリーム経由");
-    app.core.bus.publish_durable(format!("evt.{}", event.topic), serde_json::to_vec(&event).unwrap(), Some(&event.id.to_string())).await.unwrap();
+    app.core
+        .bus
+        .publish_durable(
+            format!("evt.{}", event.topic),
+            serde_json::to_vec(&event).unwrap(),
+            Some(&event.id.to_string()),
+        )
+        .await
+        .unwrap();
     wait_until("the report is filed", || async { !case_of_owner(&app, &moderator, owner.id).await.is_empty() }).await;
     assert_eq!(case_of_owner(&app, &moderator, owner.id).await[0].report_count, 1);
 
@@ -79,7 +92,11 @@ async fn workers_consume_events_run_jobs_and_lift_expired_suspensions() {
         .unwrap();
     let managed = || async {
         let response: GetManagedAnnouncementResponse = app
-            .call(&format!("{ANNOUNCEMENTS}/GetManagedAnnouncement"), Some(&boss), &GetManagedAnnouncementRequest { id: id.clone(), ..Default::default() })
+            .call(
+                &format!("{ANNOUNCEMENTS}/GetManagedAnnouncement"),
+                Some(&boss),
+                &GetManagedAnnouncementRequest { id: id.clone(), ..Default::default() },
+            )
             .await
             .unwrap();
         response.announcement.into_option().unwrap()
@@ -87,7 +104,10 @@ async fn workers_consume_events_run_jobs_and_lift_expired_suspensions() {
     wait_until("the broadcast finishes", || async { managed().await.notified_at.is_set() }).await;
     // Everyone signed in was notified; the sleeper lost their sessions to the suspension.
     assert_eq!(managed().await.notified_count, 4);
-    assert_eq!(notifications_for(&app, owner.id).await.iter().filter(|n| n.kind == "announcement.published").count(), 1);
+    assert_eq!(
+        notifications_for(&app, owner.id).await.iter().filter(|n| n.kind == "announcement.published").count(),
+        1
+    );
     assert!(notifications_for(&app, sleeper.id).await.is_empty());
 
     app.core.shutdown.cancel();

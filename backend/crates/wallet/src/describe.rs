@@ -68,7 +68,9 @@ pub fn describe(kind: &str, reason: &str, coins_delta: i64, earnings_delta: i64)
         ("transfer", _) if received => ("コインを受け取りました", "Coins received"),
         ("transfer", _) => ("コインを送りました", "Coins sent"),
 
-        ("refund", Topic::PayoutRejected) => ("出金申請が却下され、売上に戻りました", "Payout request rejected; earnings returned"),
+        ("refund", Topic::PayoutRejected) => {
+            ("出金申請が却下され、売上に戻りました", "Payout request rejected; earnings returned")
+        }
         ("refund", Topic::PayoutCancelled) => ("出金申請を取り消しました", "Payout request cancelled"),
         ("refund", _) if received => ("返金されました", "Refund"),
         ("refund", _) => ("返金のため売上が取り消されました", "Earnings reversed by a refund"),

@@ -175,8 +175,10 @@ macro_rules! bump_columns {
 
 /// `attrs` of a bump between people who were not friends: where each shook.
 fn own_positions_attrs(positions: &[(Uuid, f64, f64); 2]) -> serde_json::Value {
-    let positions: serde_json::Map<String, serde_json::Value> =
-        positions.iter().map(|(user_id, lat, lng)| (user_id.to_string(), serde_json::json!({ "lat": lat, "lng": lng }))).collect();
+    let positions: serde_json::Map<String, serde_json::Value> = positions
+        .iter()
+        .map(|(user_id, lat, lng)| (user_id.to_string(), serde_json::json!({ "lat": lat, "lng": lng })))
+        .collect();
     serde_json::json!({ "own_positions": positions })
 }
 
@@ -187,7 +189,11 @@ impl BumpRow {
         let own = &self.attrs["own_positions"];
         if own.is_object() {
             let mine = &own[viewer.to_string()];
-            return LatLng { lat: mine["lat"].as_f64().unwrap_or_default(), lng: mine["lng"].as_f64().unwrap_or_default(), ..Default::default() };
+            return LatLng {
+                lat: mine["lat"].as_f64().unwrap_or_default(),
+                lng: mine["lng"].as_f64().unwrap_or_default(),
+                ..Default::default()
+            };
         }
         LatLng { lat: self.lat, lng: self.lng, ..Default::default() }
     }
@@ -211,16 +217,22 @@ impl BumpRow {
 /// react to `social.bump.created`.
 pub async fn set_bump_place(core: &Core, bump_id: Uuid, place_name: &str) -> AppResult<()> {
     let place_name: String = place_name.trim().chars().take(MAX_PLACE_NAME_CHARS).collect();
-    sqlx::query("UPDATE bumps SET place_name = $2 WHERE id = $1").bind(bump_id).bind(place_name).execute(&core.db).await?;
+    sqlx::query("UPDATE bumps SET place_name = $2 WHERE id = $1")
+        .bind(bump_id)
+        .bind(place_name)
+        .execute(&core.db)
+        .await?;
     Ok(())
 }
 
 /// How many bumps a user has taken part in.
 pub(crate) async fn bump_count(core: &Core, user_id: Uuid) -> AppResult<i64> {
-    Ok(sqlx::query_scalar("SELECT COALESCE(sum(bump_count), 0)::bigint FROM friend_pairs WHERE user_lo = $1 OR user_hi = $1")
-        .bind(user_id)
-        .fetch_one(&core.db)
-        .await?)
+    Ok(sqlx::query_scalar(
+        "SELECT COALESCE(sum(bump_count), 0)::bigint FROM friend_pairs WHERE user_lo = $1 OR user_hi = $1",
+    )
+    .bind(user_id)
+    .fetch_one(&core.db)
+    .await?)
 }
 
 impl Social {
@@ -235,7 +247,15 @@ impl Social {
 
     /// Registers a shake by `user_id` and returns the bumps it completes
     /// (empty when nobody else shook nearby just now).
-    pub(crate) async fn bump(&self, user_id: Uuid, lat: f64, lng: f64, accuracy_meters: f64, shaken_at: Option<DateTime<Utc>>, intensity: f64) -> AppResult<Vec<Bump>> {
+    pub(crate) async fn bump(
+        &self,
+        user_id: Uuid,
+        lat: f64,
+        lng: f64,
+        accuracy_meters: f64,
+        shaken_at: Option<DateTime<Utc>>,
+        intensity: f64,
+    ) -> AppResult<Vec<Bump>> {
         let core = &self.core;
         ensure!(geoindex::valid_coordinates(lat, lng), invalid, "INVALID_LOCATION", "a valid location is required");
         core.cache.rate_limit(&format!("bump:{user_id}"), 30, Duration::from_secs(60)).await?;
@@ -308,7 +328,10 @@ impl Social {
         let (friends, strangers) = self.may_bump(user_id, &candidates).await?;
         matches.retain(|(id, _)| friends.contains(id) || strangers.contains(id));
         rank_matches(mine, &mut matches);
-        Ok(matches.into_iter().map(|(id, attempt)| Candidate { user_id: id, attempt, friend: friends.contains(&id) }).collect())
+        Ok(matches
+            .into_iter()
+            .map(|(id, attempt)| Candidate { user_id: id, attempt, friend: friends.contains(&id) })
+            .collect())
     }
 
     /// Who among `candidates` `user_id` may bump: friends always; strangers
@@ -322,13 +345,15 @@ impl Social {
         if candidates.is_empty() {
             return Ok(Default::default());
         }
-        let friends: HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>("SELECT friend_id FROM friendships WHERE user_id = $1 AND friend_id = ANY($2)")
-            .bind(user_id)
-            .bind(candidates)
-            .fetch_all(&core.db)
-            .await?
-            .into_iter()
-            .collect();
+        let friends: HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>(
+            "SELECT friend_id FROM friendships WHERE user_id = $1 AND friend_id = ANY($2)",
+        )
+        .bind(user_id)
+        .bind(candidates)
+        .fetch_all(&core.db)
+        .await?
+        .into_iter()
+        .collect();
         let strangers: Vec<Uuid> = candidates.iter().copied().filter(|id| !friends.contains(id)).collect();
         if strangers.is_empty() {
             return Ok((friends, HashSet::new()));
@@ -338,7 +363,11 @@ impl Social {
         let groups = people::age_groups_among(core, &involved).await?;
         let discoverable = |id: &Uuid| privacy.get(id).is_some_and(|p| p.nearby_discoverable);
         let same_age_group = |id: &Uuid| people::same_age_group(&groups, *id, user_id);
-        let allowed = if discoverable(&user_id) { strangers.into_iter().filter(|id| discoverable(id) && same_age_group(id)).collect() } else { HashSet::new() };
+        let allowed = if discoverable(&user_id) {
+            strangers.into_iter().filter(|id| discoverable(id) && same_age_group(id)).collect()
+        } else {
+            HashSet::new()
+        };
         Ok((friends, allowed))
     }
 
@@ -416,7 +445,8 @@ impl Social {
             lng: (mine.lng + theirs.lng) / 2.0,
             friends,
             friend_request_created,
-            own_positions: (!candidate.friend).then_some([(caller, mine.lat, mine.lng), (other, theirs.lat, theirs.lng)]),
+            own_positions: (!candidate.friend)
+                .then_some([(caller, mine.lat, mine.lng), (other, theirs.lat, theirs.lng)]),
         };
         self.store_bump(&record, &audience).await?;
 
@@ -447,10 +477,13 @@ impl Social {
         // Both shook on purpose, so the "who may send me requests" audience
         // is moot. Other obstacles (a full friend list...) just mean no
         // request; the bump itself still counts.
-        match self.request_friendship(first, second, FriendSource::FRIEND_SOURCE_BUMP, "", RequestVia::Encounter).await {
+        match self.request_friendship(first, second, FriendSource::FRIEND_SOURCE_BUMP, "", RequestVia::Encounter).await
+        {
             Ok(RequestOutcome::Friends) => Ok((true, false)),
             Ok(RequestOutcome::Pending { created, .. }) => Ok((false, created)),
-            Err(e) if e.code == connectrpc::ErrorCode::Internal || e.code == connectrpc::ErrorCode::Unavailable => Err(e),
+            Err(e) if e.code == connectrpc::ErrorCode::Internal || e.code == connectrpc::ErrorCode::Unavailable => {
+                Err(e)
+            }
             Err(e) => {
                 tracing::debug!(reason = %e.reason, "bump between strangers did not produce a friend request");
                 Ok((false, false))
@@ -486,31 +519,50 @@ impl Social {
         .bind(pair.hi)
         .execute(&mut *tx)
         .await?;
-        let created = BumpCreated { bump_id: bump.id, user_ids: [bump.first, bump.second], friends: bump.friends, lat: bump.lat, lng: bump.lng };
+        let created = BumpCreated {
+            bump_id: bump.id,
+            user_ids: [bump.first, bump.second],
+            friends: bump.friends,
+            lat: bump.lat,
+            lng: bump.lng,
+        };
         events::emit(&mut *tx, BUMP_CREATED, Some(bump.first), &created).await?;
 
         if bump.friends {
-            for (user_id, partner_id, partner) in [(bump.first, bump.second, &second_user), (bump.second, bump.first, &first_user)] {
+            for (user_id, partner_id, partner) in
+                [(bump.first, bump.second, &second_user), (bump.second, bump.first, &first_user)]
+            {
                 let partner_name = people::name_of(partner);
                 outbound::activity(
                     &mut *tx,
-                    &ActivityEntry::new(user_id, "social.bumped", ActivityAudience::Friends, copy::bumped_activity(&partner_name))
-                        .subject(SubjectType::SUBJECT_TYPE_USER, partner_id)
-                        .with([partner_id])
-                        .path(format!("/u/{}", partner.handle))
-                        // No `.at(...)`: the friends reading this may be
-                        // kept from the user's position by ghost mode.
-                        .data(serde_json::json!({ "bump_id": bump.id })),
+                    &ActivityEntry::new(
+                        user_id,
+                        "social.bumped",
+                        ActivityAudience::Friends,
+                        copy::bumped_activity(&partner_name),
+                    )
+                    .subject(SubjectType::SUBJECT_TYPE_USER, partner_id)
+                    .with([partner_id])
+                    .path(format!("/u/{}", partner.handle))
+                    // No `.at(...)`: the friends reading this may be
+                    // kept from the user's position by ghost mode.
+                    .data(serde_json::json!({ "bump_id": bump.id })),
                 )
                 .await?;
                 // Both are looking at their phones; the inbox keeps the memory.
                 let text = copy::bumped(&partner_name);
                 outbound::notify(
                     &mut *tx,
-                    &NotificationRequest::new(user_id, "social.bump", text.title, text.body, format!("/u/{}", partner.handle))
-                        .actor(partner_id)
-                        .subject(SubjectType::SUBJECT_TYPE_USER, partner_id)
-                        .inbox_only(),
+                    &NotificationRequest::new(
+                        user_id,
+                        "social.bump",
+                        text.title,
+                        text.body,
+                        format!("/u/{}", partner.handle),
+                    )
+                    .actor(partner_id)
+                    .subject(SubjectType::SUBJECT_TYPE_USER, partner_id)
+                    .inbox_only(),
                 )
                 .await?;
             }
@@ -518,10 +570,16 @@ impl Social {
             for friend in audience {
                 outbound::notify(
                     &mut *tx,
-                    &NotificationRequest::new(*friend, "social.friends_bumped", text.title.clone(), text.body.clone(), "/map")
-                        .actor(bump.first)
-                        .collapse(format!("social.friends_bumped:{}:{}", pair.lo, pair.hi))
-                        .data(serde_json::json!({ "bump_id": bump.id, "user_ids": [bump.first, bump.second] })),
+                    &NotificationRequest::new(
+                        *friend,
+                        "social.friends_bumped",
+                        text.title.clone(),
+                        text.body.clone(),
+                        "/map",
+                    )
+                    .actor(bump.first)
+                    .collapse(format!("social.friends_bumped:{}:{}", pair.lo, pair.hi))
+                    .data(serde_json::json!({ "bump_id": bump.id, "user_ids": [bump.first, bump.second] })),
                 )
                 .await?;
             }
@@ -542,7 +600,12 @@ impl Social {
 
     /// One page of `user_id`'s bumps, newest first, optionally only those
     /// with one other user. Bumps with people now hidden by a block are left out.
-    pub(crate) async fn list_bumps(&self, user_id: Uuid, with: Option<Uuid>, page: &Page) -> AppResult<(Vec<Bump>, PageInfo)> {
+    pub(crate) async fn list_bumps(
+        &self,
+        user_id: Uuid,
+        with: Option<Uuid>,
+        page: &Page,
+    ) -> AppResult<(Vec<Bump>, PageInfo)> {
         let core = &self.core;
         let before: Option<Uuid> = page.decode()?;
         let hidden = graph::blocked_ids_either(core, user_id).await?;

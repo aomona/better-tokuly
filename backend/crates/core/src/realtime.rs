@@ -380,7 +380,7 @@ mod tests {
         assert_eq!(frame.event::<NotifyEvent>(), Some(sent));
         // Asking for another type finds nothing, and neither does a frame of the gateway itself.
         assert!(frame.event::<WalletEvent>().is_none());
-        let presence = encode("", Body::Presence(Box::new(PresenceEvent::default())));
+        let presence = encode("", Body::Presence(Box::default()));
         assert!(ServerFrame::decode_from_slice(&presence).unwrap().event::<NotifyEvent>().is_none());
     }
 

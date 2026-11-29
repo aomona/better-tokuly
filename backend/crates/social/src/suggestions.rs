@@ -70,12 +70,14 @@ pub async fn suggest(core: &Core, user_id: Uuid, suggested_id: Uuid, reason: Sug
     if user_id == suggested_id {
         return Ok(());
     }
-    sqlx::query("INSERT INTO friend_suggestions (user_id, suggested_id, reason) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING")
-        .bind(user_id)
-        .bind(suggested_id)
-        .bind(reason.as_str())
-        .execute(&core.db)
-        .await?;
+    sqlx::query(
+        "INSERT INTO friend_suggestions (user_id, suggested_id, reason) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+    )
+    .bind(user_id)
+    .bind(suggested_id)
+    .bind(reason.as_str())
+    .execute(&core.db)
+    .await?;
     Ok(())
 }
 
@@ -90,12 +92,25 @@ async fn ensure_contact_budget(core: &Core, user_id: Uuid, hashes: &[String]) ->
     let key = format!("rl:match-contacts-distinct:{user_id}");
     let (distinct,): (i64,) = redis::pipe()
         .atomic()
-        .cmd("PFADD").arg(&key).arg(hashes).ignore()
-        .cmd("EXPIRE").arg(&key).arg(DAY.as_secs()).arg("NX").ignore()
-        .cmd("PFCOUNT").arg(&key)
+        .cmd("PFADD")
+        .arg(&key)
+        .arg(hashes)
+        .ignore()
+        .cmd("EXPIRE")
+        .arg(&key)
+        .arg(DAY.as_secs())
+        .arg("NX")
+        .ignore()
+        .cmd("PFCOUNT")
+        .arg(&key)
         .query_async(&mut core.cache.conn())
         .await?;
-    ensure!(distinct <= MAX_DISTINCT_CONTACTS_PER_DAY, rate_limited, "RATE_LIMITED", "too many different contacts today, try again tomorrow");
+    ensure!(
+        distinct <= MAX_DISTINCT_CONTACTS_PER_DAY,
+        rate_limited,
+        "RATE_LIMITED",
+        "too many different contacts today, try again tomorrow"
+    );
     Ok(())
 }
 
@@ -123,7 +138,8 @@ enum Reach {
 /// friends they share with the user, then by ID for a stable result.
 fn rank_candidates(candidates: &mut [(Uuid, SuggestionReason)], mutual_counts: &HashMap<Uuid, usize>) {
     candidates.sort_by(|(a, reason_a), (b, reason_b)| {
-        let (mutual_a, mutual_b) = (mutual_counts.get(a).copied().unwrap_or(0), mutual_counts.get(b).copied().unwrap_or(0));
+        let (mutual_a, mutual_b) =
+            (mutual_counts.get(a).copied().unwrap_or(0), mutual_counts.get(b).copied().unwrap_or(0));
         reason_a.cmp(reason_b).then(mutual_b.cmp(&mutual_a)).then(a.cmp(b))
     });
 }
@@ -141,12 +157,13 @@ impl Social {
         let mut consider = |candidate: Uuid, reason: SuggestionReason| {
             reasons.entry(candidate).and_modify(|current| *current = (*current).min(reason)).or_insert(reason);
         };
-        let hints: Vec<(Uuid, String)> =
-            sqlx::query_as("SELECT suggested_id, reason FROM friend_suggestions WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2")
-                .bind(user_id)
-                .bind(CANDIDATES_PER_SOURCE)
-                .fetch_all(&core.db)
-                .await?;
+        let hints: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT suggested_id, reason FROM friend_suggestions WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2",
+        )
+        .bind(user_id)
+        .bind(CANDIDATES_PER_SOURCE)
+        .fetch_all(&core.db)
+        .await?;
         for (candidate, reason) in hints {
             if let Some(reason) = SuggestionReason::from_stored(&reason) {
                 consider(candidate, reason);
@@ -187,7 +204,9 @@ impl Social {
             .into_iter()
             .filter_map(|(id, reason)| match reach.get(&id)? {
                 Reach::Anyone => Some((id, reason)),
-                Reach::FriendsOfFriends => friends_of_friends.contains(&id).then_some((id, SuggestionReason::FriendOfFriend)),
+                Reach::FriendsOfFriends => {
+                    friends_of_friends.contains(&id).then_some((id, SuggestionReason::FriendOfFriend))
+                }
             })
             .collect();
 
@@ -215,7 +234,11 @@ impl Social {
                     user: users::pick(&summaries, id).into(),
                     reason: reason.as_str().to_owned(),
                     mutual_friend_count: shared.len() as i32,
-                    mutual_friends: shared.iter().take(MUTUAL_PREVIEW).map(|friend| users::pick(&summaries, *friend)).collect(),
+                    mutual_friends: shared
+                        .iter()
+                        .take(MUTUAL_PREVIEW)
+                        .map(|friend| users::pick(&summaries, *friend))
+                        .collect(),
                     ..Default::default()
                 }
             })
@@ -262,7 +285,11 @@ impl Social {
 
     /// The friends `user_id` shares with each of `others` (users without
     /// shared friends are absent).
-    pub(crate) async fn mutual_friends_with(&self, user_id: Uuid, others: &[Uuid]) -> AppResult<HashMap<Uuid, Vec<Uuid>>> {
+    pub(crate) async fn mutual_friends_with(
+        &self,
+        user_id: Uuid,
+        others: &[Uuid],
+    ) -> AppResult<HashMap<Uuid, Vec<Uuid>>> {
         if others.is_empty() {
             return Ok(HashMap::new());
         }
@@ -289,16 +316,22 @@ impl Social {
             return Ok(());
         }
         let mut tx = self.core.db.begin().await?;
-        sqlx::query("INSERT INTO friend_suggestion_dismissals (user_id, dismissed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
+        sqlx::query(
+            "INSERT INTO friend_suggestion_dismissals (user_id, dismissed_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+        )
+        .bind(user_id)
+        .bind(dismissed)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| {
+            let e = AppError::from(e);
+            if e.is_not_found() { AppError::not_found("USER_NOT_FOUND", "user not found") } else { e }
+        })?;
+        sqlx::query("DELETE FROM friend_suggestions WHERE user_id = $1 AND suggested_id = $2")
             .bind(user_id)
             .bind(dismissed)
             .execute(&mut *tx)
-            .await
-            .map_err(|e| {
-                let e = AppError::from(e);
-                if e.is_not_found() { AppError::not_found("USER_NOT_FOUND", "user not found") } else { e }
-            })?;
-        sqlx::query("DELETE FROM friend_suggestions WHERE user_id = $1 AND suggested_id = $2").bind(user_id).bind(dismissed).execute(&mut *tx).await?;
+            .await?;
         tx.commit().await?;
         Ok(())
     }
@@ -308,7 +341,12 @@ impl Social {
     /// hashes themselves are not kept; matches become `CONTACT` suggestions.
     pub(crate) async fn match_contacts(&self, user_id: Uuid, hashes: &[&str]) -> AppResult<Vec<ContactMatch>> {
         let core = &self.core;
-        ensure!(hashes.len() <= MAX_CONTACT_HASHES, invalid, "TOO_MANY_CONTACTS", "at most {MAX_CONTACT_HASHES} contacts per request");
+        ensure!(
+            hashes.len() <= MAX_CONTACT_HASHES,
+            invalid,
+            "TOO_MANY_CONTACTS",
+            "at most {MAX_CONTACT_HASHES} contacts per request"
+        );
         let mut wanted = hashes.iter().map(|hash| normalize_contact_hash(hash)).collect::<AppResult<Vec<String>>>()?;
         wanted.sort_unstable();
         wanted.dedup();
@@ -323,12 +361,15 @@ impl Social {
 
         // Identity owns the lookup (verified, active accounts by email hash);
         // which of them the caller gets to see is decided here.
-        let found: Vec<(Uuid, String)> = users::find_by_contact_hashes(core, &wanted).await?.into_iter().filter(|(id, _)| *id != user_id).collect();
+        let found: Vec<(Uuid, String)> =
+            users::find_by_contact_hashes(core, &wanted).await?.into_iter().filter(|(id, _)| *id != user_id).collect();
         let found_ids: Vec<Uuid> = found.iter().map(|(id, _)| *id).collect();
         let privacy = settings::privacy_of_many(core, &found_ids).await?;
         let hidden: HashSet<Uuid> = graph::blocked_ids_either(core, user_id).await?.into_iter().collect();
-        let matches: Vec<(Uuid, String)> =
-            found.into_iter().filter(|(id, _)| !hidden.contains(id) && privacy.get(id).is_some_and(settings::findable_by_anyone)).collect();
+        let matches: Vec<(Uuid, String)> = found
+            .into_iter()
+            .filter(|(id, _)| !hidden.contains(id) && privacy.get(id).is_some_and(settings::findable_by_anyone))
+            .collect();
 
         let matched_ids: Vec<Uuid> = matches.iter().map(|(id, _)| *id).collect();
         sqlx::query("INSERT INTO friend_suggestions (user_id, suggested_id, reason) SELECT $1, id, $3 FROM unnest($2::uuid[]) AS m(id) ON CONFLICT DO NOTHING")
@@ -344,7 +385,11 @@ impl Social {
             .map(|(id, hash)| ContactMatch {
                 contact_hash: hash,
                 user: users::pick(&summaries, id).into(),
-                relationship: relationships.get(&id).copied().unwrap_or(tokuly_proto::identity::Relationship::RELATIONSHIP_NONE).into(),
+                relationship: relationships
+                    .get(&id)
+                    .copied()
+                    .unwrap_or(tokuly_proto::identity::Relationship::RELATIONSHIP_NONE)
+                    .into(),
                 ..Default::default()
             })
             .collect())

@@ -61,11 +61,7 @@ use tokuly_proto::{
     identity::{ClientInfo, CreateWebHandoffRequest, CreateWebHandoffResponse},
 };
 
-use crate::{
-    Identity,
-    sessions::SessionOrigin,
-    users,
-};
+use crate::{Identity, sessions::SessionOrigin, users};
 
 /// How long a code works.
 const CODE_TTL: Duration = Duration::from_secs(60);
@@ -305,9 +301,7 @@ impl Identity {
         meta: &ClientMeta,
     ) -> AppResult<Redeemed> {
         let core = &self.core;
-        core.cache
-            .rate_limit(&format!("handoff:ip:{}", meta.ip), REDEEMS_PER_ADDRESS, Duration::from_secs(60))
-            .await?;
+        core.cache.rate_limit(&format!("handoff:ip:{}", meta.ip), REDEEMS_PER_ADDRESS, Duration::from_secs(60)).await?;
         // Not the app's web view (a link, a preview, a prefetch): nothing
         // happens, and the code stays for the app.
         let Some(verifier) = verifier.filter(|v| plausible_verifier(v)) else {

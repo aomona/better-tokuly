@@ -49,7 +49,12 @@ async fn healthz() -> &'static str {
     "ok"
 }
 
-async fn upgrade(State(gateway): State<Gateway>, ConnectInfo(peer): ConnectInfo<SocketAddr>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
+async fn upgrade(
+    State(gateway): State<Gateway>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    upgrade: WebSocketUpgrade,
+) -> Response {
     let header = |name: header::HeaderName| headers.get(name).and_then(|value| value.to_str().ok());
     let refuse = |status: StatusCode, why: &'static str| {
         gateway.counters.connections_refused.incr();
@@ -82,7 +87,14 @@ async fn upgrade(State(gateway): State<Gateway>, ConnectInfo(peer): ConnectInfo<
                 // unused if the upgrade never completes).
                 let _permit = permit;
                 let (sink, stream) = socket.split();
-                connection::serve(gateway.inner(), Transport::WebSocket, WsSource { stream, max_frame_bytes }, WsSink { sink }, remote).await;
+                connection::serve(
+                    gateway.inner(),
+                    Transport::WebSocket,
+                    WsSource { stream, max_frame_bytes },
+                    WsSink { sink },
+                    remote,
+                )
+                .await;
             })
         })
 }

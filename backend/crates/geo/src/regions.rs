@@ -301,10 +301,10 @@ impl Geo {
             let positions: HashMap<i64, Point> = unknown.iter().map(|(cell, lat, lng)| (*cell, (*lat, *lng))).collect();
             for (cell, country_id, admin1_id) in rows {
                 let mut region = RegionRef { country_id, admin1_id };
-                if region.country_id.is_empty() || region.admin1_id.is_empty() {
-                    if let Some((lat, lng)) = positions.get(&cell) {
-                        fill_from_gazetteer(&mut region, &index, *lat, *lng);
-                    }
+                if (region.country_id.is_empty() || region.admin1_id.is_empty())
+                    && let Some((lat, lng)) = positions.get(&cell)
+                {
+                    fill_from_gazetteer(&mut region, &index, *lat, *lng);
                 }
                 self.regions.cells.insert(cell, region.clone());
                 found.insert(cell, region);
@@ -334,12 +334,12 @@ fn unzip3(items: &[(i64, f64, f64)]) -> (Vec<i64>, Vec<f64>, Vec<f64>) {
 /// Fills in what the boundaries missed (small islands) from the nearest
 /// populated place, and keeps country and subdivision consistent.
 fn fill_from_gazetteer(region: &mut RegionRef, index: &RegionIndex, lat: f64, lng: f64) {
-    if region.country_id.is_empty() && !region.admin1_id.is_empty() {
-        if let Some(admin1) = index.get(&region.admin1_id) {
-            if index.by_id.contains_key(&admin1.country_code) {
-                region.country_id = admin1.country_code.clone();
-            }
-        }
+    if region.country_id.is_empty()
+        && !region.admin1_id.is_empty()
+        && let Some(admin1) = index.get(&region.admin1_id)
+        && index.by_id.contains_key(&admin1.country_code)
+    {
+        region.country_id = admin1.country_code.clone();
     }
     if !region.country_id.is_empty() && !region.admin1_id.is_empty() {
         return;
@@ -353,10 +353,11 @@ fn fill_from_gazetteer(region: &mut RegionRef, index: &RegionIndex, lat: f64, ln
     {
         region.country_id = place.country_code.clone();
     }
-    if region.admin1_id.is_empty() && region.country_id == place.country_code {
-        if let Some(id) = index.by_gn.get(&place.admin1_key) {
-            region.admin1_id = id.clone();
-        }
+    if region.admin1_id.is_empty()
+        && region.country_id == place.country_code
+        && let Some(id) = index.by_gn.get(&place.admin1_key)
+    {
+        region.admin1_id = id.clone();
     }
 }
 

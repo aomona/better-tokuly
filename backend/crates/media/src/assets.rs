@@ -128,7 +128,9 @@ impl AssetRow {
 
     /// The purpose as an enum (`UNSPECIFIED` for values this build does not know).
     pub fn asset_purpose(&self) -> AssetPurpose {
-        buffa::EnumValue::<AssetPurpose>::from(self.purpose).as_known().unwrap_or(AssetPurpose::ASSET_PURPOSE_UNSPECIFIED)
+        buffa::EnumValue::<AssetPurpose>::from(self.purpose)
+            .as_known()
+            .unwrap_or(AssetPurpose::ASSET_PURPOSE_UNSPECIFIED)
     }
 
     /// The kind as an enum (`UNSPECIFIED` for values this build does not know).
@@ -151,7 +153,10 @@ impl AssetRow {
     /// The longest video or audio the asset's purpose took when it was
     /// created, in seconds (see `recipe::max_duration_seconds`).
     pub fn max_duration_seconds(&self) -> i32 {
-        self.attrs.get("max_duration_seconds").and_then(serde_json::Value::as_i64).map_or(0, |s| s.clamp(0, i64::from(i32::MAX)) as i32)
+        self.attrs
+            .get("max_duration_seconds")
+            .and_then(serde_json::Value::as_i64)
+            .map_or(0, |s| s.clamp(0, i64::from(i32::MAX)) as i32)
     }
 
     pub fn image(&self) -> Option<Image> {
@@ -220,7 +225,9 @@ impl AssetRow {
     /// Gives a ready private file its temporary download URL.
     pub(crate) async fn sign_private_url(&mut self, core: &Core) -> AppResult<()> {
         if self.is_ready() && self.is_private_file() {
-            self.url = store::presigner(core).presign_download(&self.original_key, &self.file_name, &self.content_type, PRIVATE_URL_TTL).await?;
+            self.url = store::presigner(core)
+                .presign_download(&self.original_key, &self.file_name, &self.content_type, PRIVATE_URL_TTL)
+                .await?;
         }
         Ok(())
     }
@@ -265,7 +272,13 @@ pub async fn find_many(core: &Core, asset_ids: &[Uuid]) -> AppResult<Vec<AssetRo
 ///
 /// Fails unless the asset exists, belongs to `owner_id`, was uploaded for one
 /// of `purposes`, and (when `must_be_ready`) finished processing.
-pub async fn require(core: &Core, asset_id: Uuid, owner_id: Uuid, purposes: &[AssetPurpose], must_be_ready: bool) -> AppResult<AssetRow> {
+pub async fn require(
+    core: &Core,
+    asset_id: Uuid,
+    owner_id: Uuid,
+    purposes: &[AssetPurpose],
+    must_be_ready: bool,
+) -> AppResult<AssetRow> {
     let row = find(core, asset_id).await?.or_not_found("ASSET_NOT_FOUND", "asset not found")?;
     ensure!(row.owner_id == owner_id, not_found, "ASSET_NOT_FOUND", "asset not found");
     ensure!(
@@ -282,14 +295,24 @@ pub async fn require(core: &Core, asset_id: Uuid, owner_id: Uuid, purposes: &[As
 }
 
 /// Shorthand for [`require`] with `must_be_ready = true`.
-pub async fn require_ready(core: &Core, asset_id: Uuid, owner_id: Uuid, purposes: &[AssetPurpose]) -> AppResult<AssetRow> {
+pub async fn require_ready(
+    core: &Core,
+    asset_id: Uuid,
+    owner_id: Uuid,
+    purposes: &[AssetPurpose],
+) -> AppResult<AssetRow> {
     require(core, asset_id, owner_id, purposes, true).await
 }
 
 /// Resolves an image asset and returns its `Image` as stored JSON, ready to
 /// be copied into another table's `jsonb` column. An animation qualifies
 /// too: its `Image` is the still poster.
-pub async fn require_image_json(core: &Core, asset_id: Uuid, owner_id: Uuid, purposes: &[AssetPurpose]) -> AppResult<serde_json::Value> {
+pub async fn require_image_json(
+    core: &Core,
+    asset_id: Uuid,
+    owner_id: Uuid,
+    purposes: &[AssetPurpose],
+) -> AppResult<serde_json::Value> {
     let row = require_ready(core, asset_id, owner_id, purposes).await?;
     ensure!(
         row.has_kind(AssetKind::ASSET_KIND_IMAGE) || row.has_kind(AssetKind::ASSET_KIND_ANIMATION),
@@ -310,12 +333,17 @@ pub fn image_from_json(value: Option<&serde_json::Value>) -> Option<Image> {
 /// attachments of other kinds (and of deleted assets) are left untouched.
 pub async fn refresh_attachments(core: &Core, attachments: &mut [Attachment]) -> AppResult<()> {
     let file = AssetKind::ASSET_KIND_FILE;
-    let ids: Vec<Uuid> = attachments.iter().filter(|a| a.kind == file).filter_map(|a| Uuid::parse_str(&a.asset_id).ok()).collect();
+    let ids: Vec<Uuid> =
+        attachments.iter().filter(|a| a.kind == file).filter_map(|a| Uuid::parse_str(&a.asset_id).ok()).collect();
     if ids.is_empty() {
         return Ok(());
     }
-    let fresh: HashMap<String, String> =
-        find_many(core, &ids).await?.into_iter().filter(|row| row.is_private_file()).map(|row| (row.id.to_string(), row.url)).collect();
+    let fresh: HashMap<String, String> = find_many(core, &ids)
+        .await?
+        .into_iter()
+        .filter(|row| row.is_private_file())
+        .map(|row| (row.id.to_string(), row.url))
+        .collect();
     for attachment in attachments.iter_mut().filter(|a| a.kind == file) {
         if let Some(url) = fresh.get(&attachment.asset_id) {
             attachment.url.clone_from(url);

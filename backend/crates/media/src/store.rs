@@ -163,7 +163,13 @@ pub fn presigner(core: &Core) -> &'static Presigner {
 
 impl Presigner {
     /// URL for uploading exactly `content_length` bytes of `content_type` in one PUT.
-    pub async fn presign_put(&self, key: &str, content_type: &str, content_length: i64, ttl: Duration) -> AppResult<String> {
+    pub async fn presign_put(
+        &self,
+        key: &str,
+        content_type: &str,
+        content_length: i64,
+        ttl: Duration,
+    ) -> AppResult<String> {
         let request = self
             .client
             .put_object()
@@ -178,7 +184,14 @@ impl Presigner {
     }
 
     /// URL for uploading one part of exactly `content_length` bytes.
-    pub async fn presign_part(&self, key: &str, upload_id: &str, part_number: i32, content_length: i64, ttl: Duration) -> AppResult<String> {
+    pub async fn presign_part(
+        &self,
+        key: &str,
+        upload_id: &str,
+        part_number: i32,
+        content_length: i64,
+        ttl: Duration,
+    ) -> AppResult<String> {
         let request = self
             .client
             .upload_part()
@@ -195,7 +208,13 @@ impl Presigner {
 
     /// URL that downloads a private file under its original name. The
     /// response is always an attachment of the given (detected) type.
-    pub async fn presign_download(&self, key: &str, file_name: &str, content_type: &str, ttl: Duration) -> AppResult<String> {
+    pub async fn presign_download(
+        &self,
+        key: &str,
+        file_name: &str,
+        content_type: &str,
+        ttl: Duration,
+    ) -> AppResult<String> {
         let request = self
             .client
             .get_object()
@@ -215,7 +234,6 @@ impl Presigner {
             .map_err(|e| s3_err("presign get", e))?;
         Ok(request.uri().to_owned())
     }
-
 }
 
 impl OriginalStore {
@@ -253,7 +271,13 @@ impl OriginalStore {
             while offset < size {
                 let length = SERVER_PART_BYTES.min(size - offset);
                 let number = parts.len() as i32 + 1;
-                let body = ByteStream::read_from().path(path).offset(offset).length(Length::Exact(length)).build().await.map_err(|e| s3_err("read file", e))?;
+                let body = ByteStream::read_from()
+                    .path(path)
+                    .offset(offset)
+                    .length(Length::Exact(length))
+                    .build()
+                    .await
+                    .map_err(|e| s3_err("read file", e))?;
                 let part = self
                     .client
                     .upload_part()
@@ -339,7 +363,10 @@ mod tests {
 
     #[test]
     fn dispositions_survive_hostile_file_names() {
-        assert_eq!(attachment_disposition("report.pdf"), "attachment; filename=\"report.pdf\"; filename*=UTF-8''report.pdf");
+        assert_eq!(
+            attachment_disposition("report.pdf"),
+            "attachment; filename=\"report.pdf\"; filename*=UTF-8''report.pdf"
+        );
         let value = attachment_disposition("写真 \"1\".png\r\nX-Evil: 1");
         assert!(value.starts_with("attachment; filename=\"__ _1_.png__X-Evil_ 1\"; filename*=UTF-8''%E5%86%99"));
         assert!(!value.contains('\r') && !value.contains('\n'));

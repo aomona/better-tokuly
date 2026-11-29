@@ -317,7 +317,7 @@ async fn who_reacted_leaves_out_blocks_and_mutes() {
         at,
     )
     .await;
-    assert_eq!(names(ctx.reactors(Some(&viewer), &video, "").await), [carol.handle.clone()]);
+    assert_eq!(names(ctx.reactors(Some(&viewer), &video, "").await), [carol.handle.as_str()]);
     assert_eq!(names(ctx.reactors(None, &video, "").await).len(), 2);
     // An older unmute arriving late changes nothing; a newer one does.
     ctx.deliver_at(
@@ -337,7 +337,7 @@ async fn who_reacted_leaves_out_blocks_and_mutes() {
 
     // A block hides both ways.
     ctx.block(&carol, &viewer).await;
-    assert_eq!(names(ctx.reactors(Some(&viewer), &video, "").await), [bob.handle.clone()]);
+    assert_eq!(names(ctx.reactors(Some(&viewer), &video, "").await), [bob.handle.as_str()]);
 }
 
 #[tokio::test]

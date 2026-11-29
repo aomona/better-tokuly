@@ -84,14 +84,26 @@ pub async fn fetch(client: &reqwest::Client, policy: Policy, url: Url, accept: &
 
 /// [`fetch`] with another body limit: at most `max_bytes` are kept, and
 /// [`Page::truncated`] says whether there was more.
-pub async fn fetch_limited(client: &reqwest::Client, policy: Policy, url: Url, accept: &str, max_bytes: usize) -> Result<Page, FetchError> {
+pub async fn fetch_limited(
+    client: &reqwest::Client,
+    policy: Policy,
+    url: Url,
+    accept: &str,
+    max_bytes: usize,
+) -> Result<Page, FetchError> {
     match tokio::time::timeout(TOTAL_TIMEOUT, fetch_unbounded(client, policy, url, accept, max_bytes)).await {
         Ok(result) => result,
         Err(_) => Err(FetchError::Timeout),
     }
 }
 
-async fn fetch_unbounded(client: &reqwest::Client, policy: Policy, mut url: Url, accept: &str, max_bytes: usize) -> Result<Page, FetchError> {
+async fn fetch_unbounded(
+    client: &reqwest::Client,
+    policy: Policy,
+    mut url: Url,
+    accept: &str,
+    max_bytes: usize,
+) -> Result<Page, FetchError> {
     for _hop in 0..=MAX_REDIRECTS {
         check_url(&url, policy).map_err(FetchError::Refused)?;
         let mut response = client
@@ -117,8 +129,12 @@ async fn fetch_unbounded(client: &reqwest::Client, policy: Policy, mut url: Url,
             return Err(FetchError::Status(status));
         }
 
-        let content_type =
-            response.headers().get(header::CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or_default().to_ascii_lowercase();
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
         // One byte more than the limit tells a body of exactly the limit
         // from a longer one.
         let mut body = egress::read_capped(&mut response, max_bytes.saturating_add(1)).await.map_err(network_error)?;

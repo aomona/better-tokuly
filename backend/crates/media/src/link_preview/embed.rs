@@ -72,7 +72,8 @@ fn spotify(url: &Url) -> Option<Embed> {
     }
     let [kind, id, ..] = segments.as_slice() else { return None };
     let known = matches!(*kind, "track" | "album" | "playlist" | "episode" | "show" | "artist");
-    (known && id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric())).then(|| Embed::new("spotify", format!("{kind}/{id}")))
+    (known && id.len() == 22 && id.bytes().all(|b| b.is_ascii_alphanumeric()))
+        .then(|| Embed::new("spotify", format!("{kind}/{id}")))
 }
 
 /// Pages of this instance that have a native card. The first path segment
@@ -103,7 +104,8 @@ fn tokuly(url: &Url) -> Option<Embed> {
 
 /// Whether `url` points at this instance (same host and port as its public URL).
 pub fn is_own(url: &Url, public_url: &str) -> bool {
-    Url::parse(public_url).is_ok_and(|own| own.host_str() == url.host_str() && own.port_or_known_default() == url.port_or_known_default())
+    Url::parse(public_url)
+        .is_ok_and(|own| own.host_str() == url.host_str() && own.port_or_known_default() == url.port_or_known_default())
 }
 
 /// The embed a URL stands for, if any. `public_url` is this instance's origin.
@@ -114,7 +116,9 @@ pub fn recognise(url: &Url, public_url: &str) -> Option<Embed> {
     let host = url.host_str()?.to_ascii_lowercase();
     let host = host.strip_prefix("www.").unwrap_or(&host);
     match host {
-        "youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtu.be" | "youtube-nocookie.com" => youtube(url, host),
+        "youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtu.be" | "youtube-nocookie.com" => {
+            youtube(url, host)
+        }
         "open.spotify.com" => spotify(url),
         _ => None,
     }
@@ -160,9 +164,18 @@ mod tests {
 
     #[test]
     fn spotify_links_keep_their_type() {
-        assert_eq!(embed("https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6?si=x"), Some(("spotify", "track/6rqhFgbbKwnb9MLmUQDhG6".into())));
-        assert_eq!(embed("https://open.spotify.com/intl-ja/album/1DFixLWuPkv3KT3TnV35m3"), Some(("spotify", "album/1DFixLWuPkv3KT3TnV35m3".into())));
-        assert_eq!(embed("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"), Some(("spotify", "playlist/37i9dQZF1DXcBWIGoYBM5M".into())));
+        assert_eq!(
+            embed("https://open.spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6?si=x"),
+            Some(("spotify", "track/6rqhFgbbKwnb9MLmUQDhG6".into()))
+        );
+        assert_eq!(
+            embed("https://open.spotify.com/intl-ja/album/1DFixLWuPkv3KT3TnV35m3"),
+            Some(("spotify", "album/1DFixLWuPkv3KT3TnV35m3".into()))
+        );
+        assert_eq!(
+            embed("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"),
+            Some(("spotify", "playlist/37i9dQZF1DXcBWIGoYBM5M".into()))
+        );
         assert_eq!(embed("https://open.spotify.com/user/someone"), None);
         assert_eq!(embed("https://open.spotify.com/track/tooshort"), None);
         assert_eq!(embed("https://spotify.com/track/6rqhFgbbKwnb9MLmUQDhG6"), None);
@@ -170,15 +183,24 @@ mod tests {
 
     #[test]
     fn own_pages_become_native_cards() {
-        assert_eq!(embed("https://tokuly.example/video/dQw4w9WgXcQ?t=10"), Some(("tokuly", "video/dQw4w9WgXcQ".into())));
+        assert_eq!(
+            embed("https://tokuly.example/video/dQw4w9WgXcQ?t=10"),
+            Some(("tokuly", "video/dQw4w9WgXcQ".into()))
+        );
         assert_eq!(embed("https://tokuly.example/shorts/abc123DEF45"), Some(("tokuly", "short/abc123DEF45".into())));
-        assert_eq!(embed("https://tokuly.example/live/0190a1b2-0000-7000-8000-000000000001"), Some(("tokuly", "live/0190a1b2-0000-7000-8000-000000000001".into())));
+        assert_eq!(
+            embed("https://tokuly.example/live/0190a1b2-0000-7000-8000-000000000001"),
+            Some(("tokuly", "live/0190a1b2-0000-7000-8000-000000000001".into()))
+        );
         assert_eq!(embed("https://tokuly.example/@tokuzou"), Some(("tokuly", "user/tokuzou".into())));
         assert_eq!(embed("https://tokuly.example/channel/@games"), Some(("tokuly", "channel/games".into())));
         assert_eq!(embed("https://tokuly.example/notes/abc/replies"), Some(("tokuly", "note/abc".into())));
         assert_eq!(embed("https://tokuly.example/g/neko"), Some(("tokuly", "community/neko".into())));
         assert_eq!(embed("https://tokuly.example/g/neko/manage"), Some(("tokuly", "community/neko".into())));
-        assert_eq!(embed("https://tokuly.example/g/neko/t/bXou6FpLkfK"), Some(("tokuly", "community_thread/bXou6FpLkfK".into())));
+        assert_eq!(
+            embed("https://tokuly.example/g/neko/t/bXou6FpLkfK"),
+            Some(("tokuly", "community_thread/bXou6FpLkfK".into()))
+        );
         assert_eq!(
             embed("https://tokuly.example/g/neko/events/0190a1b2-0000-7000-8000-000000000001"),
             Some(("tokuly", "community_event/0190a1b2-0000-7000-8000-000000000001".into()))

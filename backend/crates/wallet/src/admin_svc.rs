@@ -29,12 +29,19 @@ impl Wallet {
 }
 
 impl WalletAdminService for Wallet {
-    async fn list_payout_queue(&self, ctx: RequestContext, request: ServiceRequest<'_, ListPayoutQueueRequest>) -> ServiceResult<ListPayoutQueueResponse> {
+    async fn list_payout_queue(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListPayoutQueueRequest>,
+    ) -> ServiceResult<ListPayoutQueueResponse> {
         handle(async {
             ctx.require_role(MODERATOR)?;
             let page = Page::from_view(request.page.as_option(), MAX_PAGE);
             let (rows, page) = self.payout_queue_page(status_filter(request.status.as_known()), &page).await?;
-            let pending_count: i64 = sqlx::query_scalar("SELECT count(*) FROM wallet_payout_requests WHERE status = 'pending'").fetch_one(&self.core.db).await?;
+            let pending_count: i64 =
+                sqlx::query_scalar("SELECT count(*) FROM wallet_payout_requests WHERE status = 'pending'")
+                    .fetch_one(&self.core.db)
+                    .await?;
             ok(ListPayoutQueueResponse {
                 payouts: self.payouts_for_staff(&rows).await?,
                 page: page.into(),
@@ -45,7 +52,11 @@ impl WalletAdminService for Wallet {
         .await
     }
 
-    async fn get_payout_request(&self, ctx: RequestContext, request: ServiceRequest<'_, GetPayoutRequestRequest>) -> ServiceResult<GetPayoutRequestResponse> {
+    async fn get_payout_request(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetPayoutRequestRequest>,
+    ) -> ServiceResult<GetPayoutRequestResponse> {
         handle(async {
             ctx.require_role(MODERATOR)?;
             let payout = self.find_payout(parse_id(request.payout_id)?).await?;
@@ -54,34 +65,55 @@ impl WalletAdminService for Wallet {
         .await
     }
 
-    async fn approve_payout(&self, ctx: RequestContext, request: ServiceRequest<'_, ApprovePayoutRequest>) -> ServiceResult<ApprovePayoutResponse> {
+    async fn approve_payout(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ApprovePayoutRequest>,
+    ) -> ServiceResult<ApprovePayoutResponse> {
         handle(async {
             let reviewer_id = ctx.require_role(MODERATOR)?.user_id;
-            let payout = self.review_payout(reviewer_id, parse_id(request.payout_id)?, Decision::Approve, request.review_note).await?;
+            let payout = self
+                .review_payout(reviewer_id, parse_id(request.payout_id)?, Decision::Approve, request.review_note)
+                .await?;
             ok(ApprovePayoutResponse { payout: self.staff_payout(payout).await?.into(), ..Default::default() })
         })
         .await
     }
 
-    async fn reject_payout(&self, ctx: RequestContext, request: ServiceRequest<'_, RejectPayoutRequest>) -> ServiceResult<RejectPayoutResponse> {
+    async fn reject_payout(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, RejectPayoutRequest>,
+    ) -> ServiceResult<RejectPayoutResponse> {
         handle(async {
             let reviewer_id = ctx.require_role(MODERATOR)?.user_id;
-            let payout = self.review_payout(reviewer_id, parse_id(request.payout_id)?, Decision::Reject, request.review_note).await?;
+            let payout = self
+                .review_payout(reviewer_id, parse_id(request.payout_id)?, Decision::Reject, request.review_note)
+                .await?;
             ok(RejectPayoutResponse { payout: self.staff_payout(payout).await?.into(), ..Default::default() })
         })
         .await
     }
 
-    async fn mark_payout_paid(&self, ctx: RequestContext, request: ServiceRequest<'_, MarkPayoutPaidRequest>) -> ServiceResult<MarkPayoutPaidResponse> {
+    async fn mark_payout_paid(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, MarkPayoutPaidRequest>,
+    ) -> ServiceResult<MarkPayoutPaidResponse> {
         handle(async {
             let staff_id = ctx.require_role(MODERATOR)?.user_id;
-            let payout = self.record_payout_paid(staff_id, parse_id(request.payout_id)?, request.payment_reference).await?;
+            let payout =
+                self.record_payout_paid(staff_id, parse_id(request.payout_id)?, request.payment_reference).await?;
             ok(MarkPayoutPaidResponse { payout: self.staff_payout(payout).await?.into(), ..Default::default() })
         })
         .await
     }
 
-    async fn get_user_wallet(&self, ctx: RequestContext, request: ServiceRequest<'_, GetUserWalletRequest>) -> ServiceResult<GetUserWalletResponse> {
+    async fn get_user_wallet(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetUserWalletRequest>,
+    ) -> ServiceResult<GetUserWalletResponse> {
         handle(async {
             let staff_id = ctx.require_role(MODERATOR)?.user_id;
             let user_id = parse_id(request.user_id)?;
@@ -105,29 +137,54 @@ impl WalletAdminService for Wallet {
         .await
     }
 
-    async fn list_user_ledger_entries(&self, ctx: RequestContext, request: ServiceRequest<'_, ListUserLedgerEntriesRequest>) -> ServiceResult<ListUserLedgerEntriesResponse> {
+    async fn list_user_ledger_entries(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListUserLedgerEntriesRequest>,
+    ) -> ServiceResult<ListUserLedgerEntriesResponse> {
         handle(async {
             let staff_id = ctx.require_role(MODERATOR)?.user_id;
             let user_id = parse_id(request.user_id)?;
             // Before anything that depends on the account asked about.
             self.ensure_staff_may_look_into(staff_id, user_id).await?;
-            let known: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)").bind(user_id).fetch_one(&self.core.db).await?;
+            let known: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)")
+                .bind(user_id)
+                .fetch_one(&self.core.db)
+                .await?;
             ensure!(known, not_found, "USER_NOT_FOUND", "user not found");
             let page = Page::from_view(request.page.as_option(), MAX_PAGE);
             // Worded in the language of the person reading it, not the account owner's.
             let locale = self.user_prefs(staff_id).await?.locale;
             // Staff trace payments: they are shown both parties, also a counterpart the owner is not told
             // (unless it was kept from the staff member themselves).
-            let (entries, page) = self.list_entries_for_staff(staff_id, user_id, Scope::from_filter(request.account.as_known()), &page, &locale).await?;
+            let (entries, page) = self
+                .list_entries_for_staff(
+                    staff_id,
+                    user_id,
+                    Scope::from_filter(request.account.as_known()),
+                    &page,
+                    &locale,
+                )
+                .await?;
             ok(ListUserLedgerEntriesResponse { entries, page: page.into(), ..Default::default() })
         })
         .await
     }
 
-    async fn adjust_balance(&self, ctx: RequestContext, request: ServiceRequest<'_, AdjustBalanceRequest>) -> ServiceResult<AdjustBalanceResponse> {
+    async fn adjust_balance(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, AdjustBalanceRequest>,
+    ) -> ServiceResult<AdjustBalanceResponse> {
         handle(async {
             let admin_id = ctx.require_role(ADMIN)?.user_id;
-            let input = validate_adjustment(request.user_id, request.account.as_known(), request.delta, request.reason, request.idempotency_key)?;
+            let input = validate_adjustment(
+                request.user_id,
+                request.account.as_known(),
+                request.delta,
+                request.reason,
+                request.idempotency_key,
+            )?;
             let adjustment = self.apply_adjustment(admin_id, &input).await?;
             let mut adjustments = self.adjustments_to_proto(std::slice::from_ref(&adjustment)).await?;
             ok(AdjustBalanceResponse {
@@ -139,17 +196,29 @@ impl WalletAdminService for Wallet {
         .await
     }
 
-    async fn list_adjustments(&self, ctx: RequestContext, request: ServiceRequest<'_, ListAdjustmentsRequest>) -> ServiceResult<ListAdjustmentsResponse> {
+    async fn list_adjustments(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListAdjustmentsRequest>,
+    ) -> ServiceResult<ListAdjustmentsResponse> {
         handle(async {
             ctx.require_role(ADMIN)?;
             let page = Page::from_view(request.page.as_option(), MAX_PAGE);
             let (rows, page) = self.adjustments_page(parse_opt_id(request.user_id)?, &page).await?;
-            ok(ListAdjustmentsResponse { adjustments: self.adjustments_to_proto(&rows).await?, page: page.into(), ..Default::default() })
+            ok(ListAdjustmentsResponse {
+                adjustments: self.adjustments_to_proto(&rows).await?,
+                page: page.into(),
+                ..Default::default()
+            })
         })
         .await
     }
 
-    async fn list_all_coin_packages(&self, ctx: RequestContext, _request: ServiceRequest<'_, ListAllCoinPackagesRequest>) -> ServiceResult<ListAllCoinPackagesResponse> {
+    async fn list_all_coin_packages(
+        &self,
+        ctx: RequestContext,
+        _request: ServiceRequest<'_, ListAllCoinPackagesRequest>,
+    ) -> ServiceResult<ListAllCoinPackagesResponse> {
         handle(async {
             ctx.require_role(ADMIN)?;
             let packages = self.all_packages().await?.iter().map(|package| package.to_proto()).collect();
@@ -158,7 +227,11 @@ impl WalletAdminService for Wallet {
         .await
     }
 
-    async fn save_coin_package(&self, ctx: RequestContext, request: ServiceRequest<'_, SaveCoinPackageRequest>) -> ServiceResult<SaveCoinPackageResponse> {
+    async fn save_coin_package(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, SaveCoinPackageRequest>,
+    ) -> ServiceResult<SaveCoinPackageResponse> {
         handle(async {
             let admin_id = ctx.require_role(ADMIN)?.user_id;
             let request = request.to_owned_message();

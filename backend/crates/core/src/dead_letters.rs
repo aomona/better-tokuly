@@ -96,13 +96,21 @@ pub struct Redriven {
 
 /// The subject a message that died in `consumer` is buried under.
 fn grave(consumer: &str) -> String {
-    let consumer: String = consumer.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
+    let consumer: String =
+        consumer.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     format!("dead.{consumer}")
 }
 
 /// Stores a message its handler gave up on. `subject` is the subject as
 /// received (with the deployment's namespace).
-pub async fn bury(bus: &Bus, consumer: &str, subject: &str, payload: &[u8], error: &str, deliveries: i64) -> AppResult<()> {
+pub async fn bury(
+    bus: &Bus,
+    consumer: &str,
+    subject: &str,
+    payload: &[u8],
+    error: &str,
+    deliveries: i64,
+) -> AppResult<()> {
     let json: Option<serde_json::Value> = serde_json::from_slice(payload).ok();
     let letter = DeadLetter {
         consumer: consumer.to_owned(),
@@ -113,16 +121,32 @@ pub async fn bury(bus: &Bus, consumer: &str, subject: &str, payload: &[u8], erro
         raw: json.is_none().then(|| String::from_utf8_lossy(payload).into_owned()),
         payload: json.unwrap_or_default(),
     };
-    let body = serde_json::to_vec(&letter).map_err(|e| AppError::internal(anyhow::anyhow!("dead letter encode: {e}")))?;
+    let body =
+        serde_json::to_vec(&letter).map_err(|e| AppError::internal(anyhow::anyhow!("dead letter encode: {e}")))?;
     bus.publish_durable(grave(consumer), body, None).await
 }
 
 /// [`bury`] for the consumers: a message that cannot be buried is lost, as
 /// every such message was before, and the log says so.
-pub(crate) async fn bury_or_log(bus: &Bus, consumer: &str, subject: &str, payload: &[u8], error: &str, deliveries: i64) {
+pub(crate) async fn bury_or_log(
+    bus: &Bus,
+    consumer: &str,
+    subject: &str,
+    payload: &[u8],
+    error: &str,
+    deliveries: i64,
+) {
     match bury(bus, consumer, subject, payload, error, deliveries).await {
-        Ok(()) => tracing::error!(consumer, subject, deliveries, error, "gave up on a message; buried (see `tokuly dead-letters list`)"),
-        Err(e) => tracing::error!(consumer, subject, deliveries, error, bury_error = %e, "gave up on a message and could not bury it; lost"),
+        Ok(()) => tracing::error!(
+            consumer,
+            subject,
+            deliveries,
+            error,
+            "gave up on a message; buried (see `tokuly dead-letters list`)"
+        ),
+        Err(e) => {
+            tracing::error!(consumer, subject, deliveries, error, bury_error = %e, "gave up on a message and could not bury it; lost")
+        }
     }
 }
 
@@ -164,7 +188,8 @@ pub async fn redrive(bus: &Bus, consumer_prefix: Option<&str>, limit: usize) -> 
     for Buried { sequence, letter } in list(bus, consumer_prefix, limit).await? {
         let payload = match &letter.raw {
             Some(text) => text.clone().into_bytes(),
-            None => serde_json::to_vec(&letter.payload).map_err(|e| AppError::internal(anyhow::anyhow!("dead letter payload: {e}")))?,
+            None => serde_json::to_vec(&letter.payload)
+                .map_err(|e| AppError::internal(anyhow::anyhow!("dead letter payload: {e}")))?,
         };
         // No deduplication ID: the stream may still remember the original's.
         let mut headers = async_nats::HeaderMap::new();
@@ -200,7 +225,8 @@ pub async fn erase_users(bus: &Bus, user_ids: &[Uuid]) -> AppResult<usize> {
     if state.messages == 0 {
         return Ok(0);
     }
-    let mentions: Vec<String> = user_ids.iter().flat_map(|id| [id.hyphenated().to_string(), id.simple().to_string()]).collect();
+    let mentions: Vec<String> =
+        user_ids.iter().flat_map(|id| [id.hyphenated().to_string(), id.simple().to_string()]).collect();
     let mut erased = 0;
     for sequence in state.first_sequence..=state.last_sequence {
         let Ok(message) = stream.get_raw_message(sequence).await else { continue };
@@ -254,7 +280,10 @@ mod tests {
         let nested = serde_json::json!({ "data": { "author": { "id": id } } });
         assert!(concerns(&stored("evt.notes.note.created", nested, None), &mentions));
         let upper = id.simple().to_string().to_uppercase();
-        assert!(concerns(&stored("job.media.transcode", serde_json::Value::Null, Some(&format!("key={upper}"))), &mentions));
+        assert!(concerns(
+            &stored("job.media.transcode", serde_json::Value::Null, Some(&format!("key={upper}"))),
+            &mentions
+        ));
         let other = serde_json::json!({ "user_id": Uuid::now_v7() });
         assert!(!concerns(&stored("evt.notes.note.created", other, None), &mentions));
         let erasure = serde_json::json!({ "data": { "user_id": id } });

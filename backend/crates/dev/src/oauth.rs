@@ -153,7 +153,10 @@ struct DeviceGrant {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DeviceAnswer {
     /// `by`: the session that approved, as for [`CodeGrant::approved_by`].
-    Approved { user_id: Uuid, by: Option<Uuid> },
+    Approved {
+        user_id: Uuid,
+        by: Option<Uuid>,
+    },
     Denied,
 }
 
@@ -1061,7 +1064,11 @@ mod tests {
     fn a_device_answer_survives_storage() {
         let user_id = Uuid::now_v7();
         let by = Some(Uuid::now_v7());
-        let answers = [DeviceAnswer::Approved { user_id, by }, DeviceAnswer::Approved { user_id, by: None }, DeviceAnswer::Denied];
+        let answers = [
+            DeviceAnswer::Approved { user_id, by },
+            DeviceAnswer::Approved { user_id, by: None },
+            DeviceAnswer::Denied,
+        ];
         for answer in answers {
             assert_eq!(DeviceAnswer::decode(&answer.encode()), Some(answer));
         }

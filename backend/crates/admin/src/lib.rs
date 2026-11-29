@@ -45,9 +45,9 @@ mod announcements_svc;
 mod audit;
 mod cases;
 mod cleanup;
-pub mod evidence;
 pub mod config;
 pub mod events;
+pub mod evidence;
 mod flags_svc;
 mod intake;
 mod moderation_svc;
@@ -109,13 +109,21 @@ impl Admin {
     pub fn new(core: Core, identity: Identity, cfg: AdminConfig) -> anyhow::Result<Self> {
         cfg.validate()?;
         core.exporters.register(Arc::new(cleanup::ModerationExporter { core: core.clone() }));
-        Ok(Self(Arc::new(AdminInner { core, identity, cfg, hidden_owners: OnceLock::new(), evidence: OnceLock::new(), reported: OnceLock::new() })))
+        Ok(Self(Arc::new(AdminInner {
+            core,
+            identity,
+            cfg,
+            hidden_owners: OnceLock::new(),
+            evidence: OnceLock::new(),
+            reported: OnceLock::new(),
+        })))
     }
 
     /// Registers this domain's RPC services on the Connect router.
     pub fn register(&self, router: connectrpc::Router) -> connectrpc::Router {
         use tokuly_proto::admin::{
-            AnnouncementServiceExt, FeatureFlagServiceExt, ModerationServiceExt, ServerSettingsServiceExt, SystemServiceExt, UserAdminServiceExt,
+            AnnouncementServiceExt, FeatureFlagServiceExt, ModerationServiceExt, ServerSettingsServiceExt,
+            SystemServiceExt, UserAdminServiceExt,
         };
         let me = Arc::new(self.clone());
         let router = ModerationServiceExt::register(me.clone(), router);
@@ -204,7 +212,8 @@ impl Admin {
 
     async fn ensure_admin_by_id(&self, user_id: Uuid) -> AppResult<bool> {
         let mut tx = self.core.db.begin().await?;
-        let granted = self.grant_admin_on(&mut tx, user_id, "admin granted from the server (tokuly promote-admin)").await?;
+        let granted =
+            self.grant_admin_on(&mut tx, user_id, "admin granted from the server (tokuly promote-admin)").await?;
         tx.commit().await?;
         Ok(granted)
     }

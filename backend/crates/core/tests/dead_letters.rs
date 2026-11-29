@@ -68,13 +68,20 @@ async fn an_event_its_consumer_gives_up_on_is_buried_and_can_be_sent_round_again
     let bystander = {
         let (bus, stop, saw) = (bus.clone(), stop.clone(), bystander_saw.clone());
         tokio::spawn(async move {
-            events::consume(bus, "bystander", &["identity.user.deleted"], ConsumeOptions::default(), stop, move |_event: Event| {
-                let saw = saw.clone();
-                async move {
-                    saw.fetch_add(1, Ordering::SeqCst);
-                    Ok(())
-                }
-            })
+            events::consume(
+                bus,
+                "bystander",
+                &["identity.user.deleted"],
+                ConsumeOptions::default(),
+                stop,
+                move |_event: Event| {
+                    let saw = saw.clone();
+                    async move {
+                        saw.fetch_add(1, Ordering::SeqCst);
+                        Ok(())
+                    }
+                },
+            )
             .await;
         })
     };
@@ -85,14 +92,19 @@ async fn an_event_its_consumer_gives_up_on_is_buried_and_can_be_sent_round_again
         occurred_at: chrono::Utc::now(),
         data: serde_json::json!({ "user_id": Uuid::now_v7() }),
     };
-    bus.publish_durable("evt.identity.user.deleted", serde_json::to_vec(&event).unwrap(), Some(&event.id.to_string())).await.unwrap();
+    bus.publish_durable("evt.identity.user.deleted", serde_json::to_vec(&event).unwrap(), Some(&event.id.to_string()))
+        .await
+        .unwrap();
 
     // The handler fails; the event is kept with where and why it died.
     until("the event is buried", async || !dead_letters::list(&bus, None, 10).await.unwrap().is_empty()).await;
     let buried = dead_letters::list(&bus, None, 10).await.unwrap();
     assert_eq!(buried.len(), 1);
     let letter = &buried[0].letter;
-    assert_eq!((letter.consumer.as_str(), letter.subject.as_str(), letter.deliveries), ("purger", "evt.identity.user.deleted", 1));
+    assert_eq!(
+        (letter.consumer.as_str(), letter.subject.as_str(), letter.deliveries),
+        ("purger", "evt.identity.user.deleted", 1)
+    );
     assert!(letter.error.contains("the database is restarting"), "{}", letter.error);
     assert_eq!(serde_json::from_value::<Event>(letter.payload.clone()).unwrap().id, event.id);
     assert!(dead_letters::list(&bus, Some("notify"), 10).await.unwrap().is_empty(), "another consumer's letters only");
@@ -125,16 +137,25 @@ async fn a_job_that_failed_its_last_attempt_and_one_that_cannot_be_read_are_buri
         let (jobs, stop) = (jobs.clone(), stop.clone());
         tokio::spawn(async move {
             let options = JobOptions { concurrency: 1, lease: Duration::from_secs(30), max_deliver: 1 };
-            jobs.run("test.count", options, stop, |_: Vec<u32>| async { Err(AppError::internal(anyhow::anyhow!("no luck"))) }).await;
+            jobs.run("test.count", options, stop, |_: Vec<u32>| async {
+                Err(AppError::internal(anyhow::anyhow!("no luck")))
+            })
+            .await;
         })
     };
     jobs.enqueue("test.count", &vec![1, 2, 3]).await.unwrap();
     bus.publish_durable("job.test.count", "not json", None).await.unwrap();
 
-    until("both jobs are buried", async || dead_letters::list(&bus, Some("job-test-count"), 10).await.unwrap().len() == 2).await;
+    until("both jobs are buried", async || {
+        dead_letters::list(&bus, Some("job-test-count"), 10).await.unwrap().len() == 2
+    })
+    .await;
     let buried = dead_letters::list(&bus, None, 10).await.unwrap();
     let failed = buried.iter().find(|b| b.letter.raw.is_none()).expect("the job that failed");
-    assert_eq!((failed.letter.subject.as_str(), &failed.letter.payload), ("job.test.count", &serde_json::json!([1, 2, 3])));
+    assert_eq!(
+        (failed.letter.subject.as_str(), &failed.letter.payload),
+        ("job.test.count", &serde_json::json!([1, 2, 3]))
+    );
     let unreadable = buried.iter().find(|b| b.letter.raw.is_some()).expect("the job that could not be read");
     assert_eq!(unreadable.letter.raw.as_deref(), Some("not json"));
     assert!(unreadable.letter.error.starts_with("undecodable job"), "{}", unreadable.letter.error);
@@ -162,7 +183,8 @@ async fn erasing_an_account_removes_the_letters_that_mention_it_but_not_its_eras
         dead_letters::bury(&bus, consumer, subject, &payload, "no luck", 12).await.unwrap();
     };
     bury("notify-events", "evt.notes.note.created", event("notes.note.created", erased)).await;
-    bury("job-media-transcode", "job.media.transcode", format!("not json, owner {}", erased.simple()).into_bytes()).await;
+    bury("job-media-transcode", "job.media.transcode", format!("not json, owner {}", erased.simple()).into_bytes())
+        .await;
     bury("search-indexer", "evt.identity.user.deleted", event("identity.user.deleted", erased)).await;
     bury("notify-events", "evt.notes.note.created", event("notes.note.created", other)).await;
 
@@ -189,7 +211,9 @@ async fn erasing_an_account_removes_the_letters_that_mention_it_but_not_its_eras
 async fn buried_messages_expire_after_the_configured_retention() {
     let url = std::env::var("TOKULY_NATS_URL").unwrap_or_else(|_| "nats://localhost:4222".to_owned());
     let prefix = format!("deadtest_{}", Uuid::now_v7().simple());
-    let max_age = async |bus: &Bus| bus.js.get_stream(bus.stream_name(STREAM_DEAD)).await.unwrap().info().await.unwrap().config.max_age;
+    let max_age = async |bus: &Bus| {
+        bus.js.get_stream(bus.stream_name(STREAM_DEAD)).await.unwrap().info().await.unwrap().config.max_age
+    };
 
     let bus = Bus::connect(&url, &prefix).await.expect("NATS is reachable");
     bus.ensure_streams().await.unwrap();

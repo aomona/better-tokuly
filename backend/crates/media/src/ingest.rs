@@ -15,7 +15,13 @@ use crate::{assets::AssetRow, lifecycle, recipe, store};
 ///
 /// The content is detected from the file's bytes and must suit `purpose`
 /// (`UNSUPPORTED_CONTENT` otherwise). Upload size limits do not apply.
-pub async fn create_asset_from_file(core: &Core, owner_id: Uuid, purpose: AssetPurpose, path: &Path, file_name: &str) -> AppResult<AssetRow> {
+pub async fn create_asset_from_file(
+    core: &Core,
+    owner_id: Uuid,
+    purpose: AssetPurpose,
+    path: &Path,
+    file_name: &str,
+) -> AppResult<AssetRow> {
     let unreadable = |e: std::io::Error| AppError::internal(anyhow::anyhow!("cannot read {}: {e}", path.display()));
     let size_bytes = tokio::fs::metadata(path).await.map_err(unreadable)?.len() as i64;
     ensure!(size_bytes > 0, invalid, "FILE_EMPTY", "the file is empty");
@@ -27,7 +33,9 @@ pub async fn create_asset_from_file(core: &Core, owner_id: Uuid, purpose: AssetP
     // Recordings arrive as MPEG-TS, which has no magic number to sniff; a
     // server-side caller asking for a video purpose is taken at its word
     // and ffprobe has the final say.
-    let class = if sniffed.class == recipe::ContentClass::Other && recipe::resolve(purpose, recipe::ContentClass::AvContainer).is_some() {
+    let class = if sniffed.class == recipe::ContentClass::Other
+        && recipe::resolve(purpose, recipe::ContentClass::AvContainer).is_some()
+    {
         recipe::ContentClass::AvContainer
     } else {
         sniffed.class
@@ -63,7 +71,9 @@ pub async fn create_asset_from_file(core: &Core, owner_id: Uuid, purpose: AssetP
         lifecycle::delete(core, asset_id, None).await?;
         return Err(error);
     }
-    let row = lifecycle::mark_uploaded(core, asset_id, kind, &sniffed.content_type, None).await?.or_not_found("ASSET_NOT_FOUND", "asset not found")?;
+    let row = lifecycle::mark_uploaded(core, asset_id, kind, &sniffed.content_type, None)
+        .await?
+        .or_not_found("ASSET_NOT_FOUND", "asset not found")?;
     lifecycle::enqueue(core, &row).await?;
     Ok(row)
 }

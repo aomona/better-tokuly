@@ -129,7 +129,7 @@ pub(crate) fn settle(nets: &[(Uuid, i64)]) -> Vec<Transfer> {
 
     let groups = if open.len() <= EXACT_LIMIT { settled_groups(&open) } else { vec![open] };
     let mut transfers: Vec<Transfer> = groups.iter().flat_map(|group| pair_off(group)).collect();
-    transfers.sort_by(|a, b| (a.from, a.to).cmp(&(b.from, b.to)));
+    transfers.sort_by_key(|a| (a.from, a.to));
     transfers
 }
 
@@ -224,7 +224,7 @@ fn group_thousands(value: i64) -> String {
     let digits = value.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);

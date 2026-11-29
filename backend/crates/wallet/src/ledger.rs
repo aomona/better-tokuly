@@ -15,7 +15,9 @@ use tokuly_core::prelude::*;
 
 use crate::{
     ledger_tx,
-    postings::{Account, NewEntry, announce, apply, check_amount, check_key, existing_entry, lock_account, post, system},
+    postings::{
+        Account, NewEntry, announce, apply, check_amount, check_key, existing_entry, lock_account, post, system,
+    },
     spending,
 };
 
@@ -77,15 +79,24 @@ pub struct KeyedEntry {
 /// found, so "not paid" holds only once no such call can be running (see
 /// the time bound of [`transfer`]).
 pub async fn find_by_key(core: &Core, idempotency_key: &str) -> AppResult<Option<KeyedEntry>> {
-    Ok(sqlx::query_as("SELECT id, amount, fee, refunded_at IS NOT NULL AS refunded FROM wallet_entries WHERE idempotency_key = $1")
-        .bind(idempotency_key)
-        .fetch_optional(&core.db)
-        .await?)
+    Ok(sqlx::query_as(
+        "SELECT id, amount, fee, refunded_at IS NOT NULL AS refunded FROM wallet_entries WHERE idempotency_key = $1",
+    )
+    .bind(idempotency_key)
+    .fetch_optional(&core.db)
+    .await?)
 }
 
 /// Issues new coins to a user (a purchase, a bonus, an admin adjustment).
 /// Returns the entry ID and whether this call applied it.
-pub async fn grant(core: &Core, user_id: Uuid, amount: i64, reason: &str, idempotency_key: &str, memo: serde_json::Value) -> AppResult<(Uuid, bool)> {
+pub async fn grant(
+    core: &Core,
+    user_id: Uuid,
+    amount: i64,
+    reason: &str,
+    idempotency_key: &str,
+    memo: serde_json::Value,
+) -> AppResult<(Uuid, bool)> {
     // Checked here as well so that, as with the other operations, a bad
     // request is refused before a connection is taken.
     check_amount(amount)?;
@@ -103,7 +114,14 @@ pub async fn grant(core: &Core, user_id: Uuid, amount: i64, reason: &str, idempo
 /// Takes coins from a user for something the platform sells.
 /// Fails with `INSUFFICIENT_COINS` when the balance is too low.
 /// Returns the entry ID and whether this call applied it.
-pub async fn spend(core: &Core, user_id: Uuid, amount: i64, reason: &str, idempotency_key: &str, memo: serde_json::Value) -> AppResult<(Uuid, bool)> {
+pub async fn spend(
+    core: &Core,
+    user_id: Uuid,
+    amount: i64,
+    reason: &str,
+    idempotency_key: &str,
+    memo: serde_json::Value,
+) -> AppResult<(Uuid, bool)> {
     check_amount(amount)?;
     check_key(idempotency_key)?;
     let mut tx = core.db.begin().await?;
@@ -117,7 +135,17 @@ pub async fn spend(core: &Core, user_id: Uuid, amount: i64, reason: &str, idempo
     }
     ensure!(before.coins >= amount, precondition, "INSUFFICIENT_COINS", "not enough coins");
     let postings = [(Account::Coins.of(user_id), -amount), (system::SPENT.to_owned(), amount)];
-    let entry = NewEntry { kind: "spend", reason, key: idempotency_key, from: Some(user_id), to: None, amount, fee: 0, refund_of: None, memo: &memo };
+    let entry = NewEntry {
+        kind: "spend",
+        reason,
+        key: idempotency_key,
+        from: Some(user_id),
+        to: None,
+        amount,
+        fee: 0,
+        refund_of: None,
+        memo: &memo,
+    };
     let entry_id = post(&mut tx, entry, &postings).await?;
     let after = apply(&mut tx, user_id, -amount, 0).await?;
     announce(&mut tx, user_id, after, entry_id, reason).await?;
@@ -201,7 +229,12 @@ async fn transfer_inner(
     if let Some(existing) = existing_entry(&mut tx, idempotency_key).await? {
         // What the original moved, even if the fee setting changed since.
         let existing = existing.retry_of("transfer", Some(from_user), Some(to_user), amount)?;
-        return Ok(TransferReceipt { entry_id: existing.entry_id, fee: existing.fee, net: existing.amount - existing.fee, applied: false });
+        return Ok(TransferReceipt {
+            entry_id: existing.entry_id,
+            fee: existing.fee,
+            net: existing.amount - existing.fee,
+            applied: false,
+        });
     }
     let payer = if first == from_user { first_balance } else { second_balance };
     ensure!(payer.coins >= amount, precondition, "INSUFFICIENT_COINS", "not enough coins");
@@ -210,10 +243,24 @@ async fn transfer_inner(
     if fee > 0 {
         postings.push((system::FEES.to_owned(), fee));
     }
-    let entry = NewEntry { kind: "transfer", reason, key: idempotency_key, from: Some(from_user), to: Some(to_user), amount, fee, refund_of: None, memo: &memo };
+    let entry = NewEntry {
+        kind: "transfer",
+        reason,
+        key: idempotency_key,
+        from: Some(from_user),
+        to: Some(to_user),
+        amount,
+        fee,
+        refund_of: None,
+        memo: &memo,
+    };
     let entry_id = post(&mut tx, entry, &postings).await?;
     if hide_recipient {
-        sqlx::query("UPDATE wallet_entries SET hidden_user_id = $2 WHERE id = $1").bind(entry_id).bind(to_user).execute(&mut *tx).await?;
+        sqlx::query("UPDATE wallet_entries SET hidden_user_id = $2 WHERE id = $1")
+            .bind(entry_id)
+            .bind(to_user)
+            .execute(&mut *tx)
+            .await?;
     }
     let payer_after = apply(&mut tx, from_user, -amount, 0).await?;
     let recipient_after = apply(&mut tx, to_user, 0, net).await?;
@@ -229,7 +276,11 @@ async fn transfer_inner(
 pub async fn refund(core: &Core, entry_id: Uuid, reason: &str) -> AppResult<()> {
     refund_inner(core, entry_id, reason).await.map_err(|e| {
         // Coins cannot go back to, or be taken back from, a deleted account.
-        if e.reason == "ACCOUNT_CLOSED" { AppError::precondition("REFUND_IMPOSSIBLE", "an account of this movement was deleted") } else { e }
+        if e.reason == "ACCOUNT_CLOSED" {
+            AppError::precondition("REFUND_IMPOSSIBLE", "an account of this movement was deleted")
+        } else {
+            e
+        }
     })
 }
 
@@ -252,7 +303,17 @@ async fn refund_inner(core: &Core, entry_id: Uuid, reason: &str) -> AppResult<()
         "spend" => {
             lock_account(&mut tx, payer).await?;
             let postings = [(system::SPENT.to_owned(), -amount), (Account::Coins.of(payer), amount)];
-            let entry = NewEntry { kind: "refund", reason, key: &key, from: None, to: Some(payer), amount, fee: 0, refund_of: Some(entry_id), memo: &memo };
+            let entry = NewEntry {
+                kind: "refund",
+                reason,
+                key: &key,
+                from: None,
+                to: Some(payer),
+                amount,
+                fee: 0,
+                refund_of: Some(entry_id),
+                memo: &memo,
+            };
             let id = post(&mut tx, entry, &postings).await?;
             let after = apply(&mut tx, payer, amount, 0).await?;
             announce(&mut tx, payer, after, id, reason).await?;
@@ -265,12 +326,27 @@ async fn refund_inner(core: &Core, entry_id: Uuid, reason: &str) -> AppResult<()
             let first_balance = lock_account(&mut tx, first).await?;
             let second_balance = lock_account(&mut tx, second).await?;
             let recipient_balance = if first == recipient { first_balance } else { second_balance };
-            ensure!(recipient_balance.earnings >= net, precondition, "REFUND_IMPOSSIBLE", "the recipient already withdrew these earnings");
+            ensure!(
+                recipient_balance.earnings >= net,
+                precondition,
+                "REFUND_IMPOSSIBLE",
+                "the recipient already withdrew these earnings"
+            );
             let mut postings = vec![(Account::Earnings.of(recipient), -net), (Account::Coins.of(payer), amount)];
             if fee > 0 {
                 postings.push((system::FEES.to_owned(), -fee));
             }
-            let entry = NewEntry { kind: "refund", reason, key: &key, from: Some(recipient), to: Some(payer), amount, fee: 0, refund_of: Some(entry_id), memo: &memo };
+            let entry = NewEntry {
+                kind: "refund",
+                reason,
+                key: &key,
+                from: Some(recipient),
+                to: Some(payer),
+                amount,
+                fee: 0,
+                refund_of: Some(entry_id),
+                memo: &memo,
+            };
             let id = post(&mut tx, entry, &postings).await?;
             let payer_after = apply(&mut tx, payer, amount, 0).await?;
             let recipient_after = apply(&mut tx, recipient, 0, -net).await?;

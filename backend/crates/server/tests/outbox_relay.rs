@@ -15,7 +15,14 @@ async fn the_relay_moves_batches_in_order_and_drops_only_what_the_bus_cannot_tak
     let core = &app.core;
     let consumer = core
         .bus
-        .durable_consumer(STREAM_EVENTS, "relay-test", vec!["evt.relaytest.>".to_owned()], Duration::from_secs(30), 1, StartAt::All)
+        .durable_consumer(
+            STREAM_EVENTS,
+            "relay-test",
+            vec!["evt.relaytest.>".to_owned()],
+            Duration::from_secs(30),
+            1,
+            StartAt::All,
+        )
         .await
         .unwrap();
 
@@ -34,7 +41,8 @@ async fn the_relay_moves_batches_in_order_and_drops_only_what_the_bus_cannot_tak
     let started = std::time::Instant::now();
     while received.len() < 450 {
         assert!(started.elapsed() < Duration::from_secs(20), "only {} events arrived", received.len());
-        let mut batch = consumer.fetch().max_messages(500).expires(Duration::from_millis(500)).messages().await.unwrap();
+        let mut batch =
+            consumer.fetch().max_messages(500).expires(Duration::from_millis(500)).messages().await.unwrap();
         while let Some(message) = batch.next().await {
             let message = message.unwrap();
             message.ack().await.unwrap();
@@ -49,7 +57,10 @@ async fn the_relay_moves_batches_in_order_and_drops_only_what_the_bus_cannot_tak
     assert_eq!(ids.len(), 450);
     // The relay commits a batch once the bus has it, so the last may still be on its way out.
     loop {
-        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM outbox WHERE topic LIKE 'relaytest.%'").fetch_one(&core.db).await.unwrap();
+        let left: i64 = sqlx::query_scalar("SELECT count(*) FROM outbox WHERE topic LIKE 'relaytest.%'")
+            .fetch_one(&core.db)
+            .await
+            .unwrap();
         if left == 0 {
             break;
         }

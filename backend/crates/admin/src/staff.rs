@@ -56,14 +56,24 @@ pub(crate) fn is_staff(roles: &[String]) -> bool {
 pub(crate) fn reason_text(input: &str, required: bool) -> AppResult<String> {
     let reason = input.trim();
     ensure!(!(required && reason.is_empty()), invalid, "REASON_REQUIRED", "a reason is required for this action");
-    ensure!(reason.chars().count() <= REASON_MAX_CHARS, invalid, "REASON_TOO_LONG", "the reason must be at most {REASON_MAX_CHARS} characters");
+    ensure!(
+        reason.chars().count() <= REASON_MAX_CHARS,
+        invalid,
+        "REASON_TOO_LONG",
+        "the reason must be at most {REASON_MAX_CHARS} characters"
+    );
     Ok(reason.to_owned())
 }
 
 /// An internal note: trimmed, at most 2000 characters, may be empty.
 pub(crate) fn note_text(input: &str) -> AppResult<String> {
     let note = input.trim();
-    ensure!(note.chars().count() <= NOTE_MAX_CHARS, invalid, "NOTE_INVALID", "notes must be at most {NOTE_MAX_CHARS} characters");
+    ensure!(
+        note.chars().count() <= NOTE_MAX_CHARS,
+        invalid,
+        "NOTE_INVALID",
+        "notes must be at most {NOTE_MAX_CHARS} characters"
+    );
     Ok(note.to_owned())
 }
 

@@ -113,7 +113,7 @@ async fn an_upload_becomes_a_short_with_the_cover_frame_its_creator_chose() {
     // What the player will fetch really exists.
     assert!(stored(&ctx, &playback.hls_url).await);
     assert!(live.sound.as_option().is_some(), "a video with audio has an original sound");
-    assert_eq!(live.hashtags, [tag.clone()]);
+    assert_eq!(live.hashtags, [tag.as_str()]);
     // Until the chosen frame is cut, the poster frame stands in.
     assert_eq!(live.cover.as_option().expect("a cover").asset_id, asset.id);
     let studio = ctx.get(Some(&alice), &draft.id).await.unwrap().studio.as_option().cloned().unwrap();

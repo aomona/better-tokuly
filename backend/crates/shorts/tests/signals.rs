@@ -521,8 +521,8 @@ async fn creators_see_their_numbers() {
     for (viewer, ratio, loops) in [(0, 1.0, 1), (1, 0.5, 0), (2, 0.25, 0), (3, 1.0, 0), (4, 0.26, 0)] {
         watched_on(&ctx, &short, &alice, &viewers[viewer], 1, ratio, loops).await;
     }
-    for viewer in 0..4 {
-        watched_on(&ctx, &short, &alice, &viewers[viewer], 2, 0.1, 3).await;
+    for viewer in &viewers[..4] {
+        watched_on(&ctx, &short, &alice, viewer, 2, 0.1, 3).await;
     }
     watched_on(&ctx, &quiet, &alice, &viewers[4], 1, 0.03, 0).await;
 

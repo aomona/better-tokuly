@@ -369,9 +369,9 @@ impl Reference {
         let mut definitions = BTreeMap::new();
         let mut needed = vec![message.to_owned()];
         while let Some(name) = needed.pop() {
-            if !definitions.contains_key(&name) {
-                let definition = self.definition(&name, &mut needed);
-                definitions.insert(name, definition);
+            if let std::collections::btree_map::Entry::Vacant(entry) = definitions.entry(name) {
+                let definition = self.definition(entry.key(), &mut needed);
+                entry.insert(definition);
             }
         }
         json!({ "$schema": "https://json-schema.org/draft/2020-12/schema", "$ref": format!("#/$defs/{message}"), "$defs": definitions })

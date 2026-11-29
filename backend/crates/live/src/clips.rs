@@ -231,15 +231,15 @@ pub struct Sources {
 
 impl Sources {
     async fn video(&mut self, core: &Core, video_id: Uuid) -> AppResult<Option<VideoRow>> {
-        if !self.videos.contains_key(&video_id) {
-            self.videos.insert(video_id, videos::find_by_id(core, video_id).await?);
+        if let std::collections::hash_map::Entry::Vacant(e) = self.videos.entry(video_id) {
+            e.insert(videos::find_by_id(core, video_id).await?);
         }
         Ok(self.videos.get(&video_id).cloned().flatten())
     }
 
     async fn stream(&mut self, core: &Core, stream_id: Uuid) -> AppResult<Option<StreamRow>> {
-        if !self.streams.contains_key(&stream_id) {
-            self.streams.insert(stream_id, streams::find_by_id(core, stream_id).await?);
+        if let std::collections::hash_map::Entry::Vacant(e) = self.streams.entry(stream_id) {
+            e.insert(streams::find_by_id(core, stream_id).await?);
         }
         Ok(self.streams.get(&stream_id).cloned().flatten())
     }

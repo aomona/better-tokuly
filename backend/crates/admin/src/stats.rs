@@ -12,7 +12,10 @@ use tokuly_core::{
     bus::{ConnectionState, STREAM_ANALYTICS, STREAM_EVENTS, STREAM_JOBS, STREAM_LOCATIONS},
     prelude::*,
 };
-use tokuly_proto::admin::{ConsumerStats, ContentCount, DependencyStatus, GetServerStatsResponse, ModerationStats, QueueStats, StreamStats, UserStats};
+use tokuly_proto::admin::{
+    ConsumerStats, ContentCount, DependencyStatus, GetServerStatsResponse, ModerationStats, QueueStats, StreamStats,
+    UserStats,
+};
 
 use crate::Admin;
 
@@ -73,7 +76,13 @@ where
         Ok(Err(error)) => (false, error),
         Err(_) => (false, format!("no answer within {} s", PROBE_TIMEOUT.as_secs())),
     };
-    DependencyStatus { name: name.to_owned(), reachable, latency_ms: started.elapsed().as_millis() as i64, detail, ..Default::default() }
+    DependencyStatus {
+        name: name.to_owned(),
+        reachable,
+        latency_ms: started.elapsed().as_millis() as i64,
+        detail,
+        ..Default::default()
+    }
 }
 
 impl Admin {
@@ -95,18 +104,19 @@ impl Admin {
 
     async fn user_stats(&self) -> AppResult<UserStats> {
         let zone = &self.cfg.stats_time_zone;
-        let (total, new_today, new_7d, suspended, deletion_scheduled, verified): (i64, i64, i64, i64, i64, i64) = sqlx::query_as(
-            "SELECT count(*),
+        let (total, new_today, new_7d, suspended, deletion_scheduled, verified): (i64, i64, i64, i64, i64, i64) =
+            sqlx::query_as(
+                "SELECT count(*),
                     count(*) FILTER (WHERE created_at >= date_trunc('day', now(), $1)),
                     count(*) FILTER (WHERE created_at >= now() - interval '7 days'),
                     count(*) FILTER (WHERE banned_at IS NOT NULL),
                     count(*) FILTER (WHERE deletion_scheduled_at IS NOT NULL),
                     count(*) FILTER (WHERE verified)
              FROM users WHERE deleted_at IS NULL",
-        )
-        .bind(zone)
-        .fetch_one(&self.core.db)
-        .await?;
+            )
+            .bind(zone)
+            .fetch_one(&self.core.db)
+            .await?;
         let (active_sessions, active_today, active_7d, active_30d): (i64, i64, i64, i64) = sqlx::query_as(
             "SELECT count(*) FILTER (WHERE revoked_at IS NULL AND expires_at > now()),
                     count(DISTINCT user_id) FILTER (WHERE last_active_at >= date_trunc('day', now(), $1)),
@@ -152,13 +162,18 @@ impl Admin {
         for (key, tables) in CONTENT_TABLES {
             // `table` comes from our own list, never from database output, so
             // it is safe to interpolate below.
-            let Some((table, estimate)) = tables.iter().find_map(|table| existing.get(*table).map(|estimate| (*table, *estimate))) else {
+            let Some((table, estimate)) =
+                tables.iter().find_map(|table| existing.get(*table).map(|estimate| (*table, *estimate)))
+            else {
                 continue;
             };
             let (count, approximate) = if estimate > EXACT_COUNT_LIMIT {
                 (estimate, true)
             } else {
-                let exact: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM public.{table}"))).fetch_one(&self.core.db).await?;
+                let exact: i64 =
+                    sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM public.{table}")))
+                        .fetch_one(&self.core.db)
+                        .await?;
                 (exact, false)
             };
             counts.push(ContentCount { name: (*key).to_owned(), count, approximate, ..Default::default() });
@@ -167,23 +182,38 @@ impl Admin {
     }
 
     async fn moderation_stats(&self) -> AppResult<ModerationStats> {
-        let (open_cases, unassigned_cases, resolved_7d, oldest_open): (i64, i64, i64, Option<DateTime<Utc>>) = sqlx::query_as(
-            "SELECT count(*) FILTER (WHERE status = 'open'),
+        let (open_cases, unassigned_cases, resolved_7d, oldest_open): (i64, i64, i64, Option<DateTime<Utc>>) =
+            sqlx::query_as(
+                "SELECT count(*) FILTER (WHERE status = 'open'),
                     count(*) FILTER (WHERE status = 'open' AND assignee_id IS NULL),
                     count(*) FILTER (WHERE status = 'resolved' AND resolved_at >= now() - interval '7 days'),
                     min(created_at) FILTER (WHERE status = 'open')
              FROM moderation_cases",
+            )
+            .fetch_one(&self.core.db)
+            .await?;
+        let reports_24h: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM moderation_reports WHERE created_at >= now() - interval '24 hours'",
         )
         .fetch_one(&self.core.db)
         .await?;
-        let reports_24h: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM moderation_reports WHERE created_at >= now() - interval '24 hours'").fetch_one(&self.core.db).await?;
-        Ok(ModerationStats { open_cases, unassigned_cases, reports_24h, resolved_7d, oldest_open_case_at: opt_ts(oldest_open), ..Default::default() })
+        Ok(ModerationStats {
+            open_cases,
+            unassigned_cases,
+            reports_24h,
+            resolved_7d,
+            oldest_open_case_at: opt_ts(oldest_open),
+            ..Default::default()
+        })
     }
 
     /// Events waiting in the outbox and the age of the oldest, in seconds.
     async fn outbox_backlog(&self) -> AppResult<(i64, i64)> {
-        Ok(sqlx::query_as("SELECT count(*), COALESCE(extract(epoch FROM now() - min(occurred_at)), 0)::bigint FROM outbox").fetch_one(&self.core.db).await?)
+        Ok(sqlx::query_as(
+            "SELECT count(*), COALESCE(extract(epoch FROM now() - min(occurred_at)), 0)::bigint FROM outbox",
+        )
+        .fetch_one(&self.core.db)
+        .await?)
     }
 
     /// JetStream streams with their consumers' lag. Streams that cannot be
@@ -220,13 +250,21 @@ impl Admin {
             });
         }
         consumers.sort_by(|a, b| a.name.cmp(&b.name));
-        Ok(StreamStats { name: name.to_owned(), messages: state.messages as i64, bytes: state.bytes as i64, consumers, ..Default::default() })
+        Ok(StreamStats {
+            name: name.to_owned(),
+            messages: state.messages as i64,
+            bytes: state.bytes as i64,
+            consumers,
+            ..Default::default()
+        })
     }
 
     /// Probes every backing service concurrently.
     async fn dependency_statuses(&self) -> Vec<DependencyStatus> {
         let core = &self.core;
-        let postgres = probe("postgres", async { sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&core.db).await.map(drop).map_err(|e| e.to_string()) });
+        let postgres = probe("postgres", async {
+            sqlx::query_scalar::<_, i32>("SELECT 1").fetch_one(&core.db).await.map(drop).map_err(|e| e.to_string())
+        });
         let valkey = probe("valkey", async { core.cache.ping().await.map_err(|e| e.to_string()) });
         let nats = probe("nats", async {
             match core.bus.client.connection_state() {
@@ -234,7 +272,9 @@ impl Admin {
                 state => Err(format!("connection is {state}")),
             }
         });
-        let clickhouse = probe("clickhouse", async { core.analytics.ch.query("SELECT 1").execute().await.map_err(|e| e.to_string()) });
+        let clickhouse = probe("clickhouse", async {
+            core.analytics.ch.query("SELECT 1").execute().await.map_err(|e| e.to_string())
+        });
         let meilisearch = probe("meilisearch", async {
             match core.search.health().await {
                 Ok(health) if health.status == "available" => Ok(()),
@@ -242,7 +282,8 @@ impl Admin {
                 Err(e) => Err(e.to_string()),
             }
         });
-        let (postgres, valkey, nats, clickhouse, meilisearch) = tokio::join!(postgres, valkey, nats, clickhouse, meilisearch);
+        let (postgres, valkey, nats, clickhouse, meilisearch) =
+            tokio::join!(postgres, valkey, nats, clickhouse, meilisearch);
         vec![postgres, valkey, nats, clickhouse, meilisearch]
     }
 }

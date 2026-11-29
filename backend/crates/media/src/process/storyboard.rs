@@ -42,7 +42,10 @@ impl Layout {
 
     /// The ffmpeg filter that samples, scales and tiles the frames.
     pub fn filter(self) -> String {
-        format!("fps=1/{},scale={}:{}:flags=bicubic,setsar=1,tile={COLUMNS}x{ROWS}", self.interval, self.thumb_width, self.thumb_height)
+        format!(
+            "fps=1/{},scale={}:{}:flags=bicubic,setsar=1,tile={COLUMNS}x{ROWS}",
+            self.interval, self.thumb_width, self.thumb_height
+        )
     }
 }
 
@@ -63,7 +66,8 @@ pub fn vtt(layout: Layout, duration: f64, available_sheets: u32) -> String {
     let frames = layout.frames.min(available_sheets * layout.per_sheet());
     for index in 0..frames {
         let start = f64::from(index * layout.interval);
-        let end = if index + 1 == frames { duration.max(start + 1.0) } else { f64::from((index + 1) * layout.interval) };
+        let end =
+            if index + 1 == frames { duration.max(start + 1.0) } else { f64::from((index + 1) * layout.interval) };
         let cell = index % layout.per_sheet();
         let (x, y) = (cell % COLUMNS * layout.thumb_width, cell / COLUMNS * layout.thumb_height);
         out.push_str(&format!(

@@ -32,18 +32,28 @@ async fn server_stats_describe_the_deployment() {
     let before = stats(&app, &boss).await;
 
     // Add what the numbers should pick up: accounts, a second device, a suspension, a badge, an open case.
-    let (owner, reporter, suspended, star) = (app.user("owner").await, app.user("rep").await, app.user("susp").await, app.user("star").await);
+    let (owner, reporter, suspended, star) =
+        (app.user("owner").await, app.user("rep").await, app.user("susp").await, app.user("star").await);
     let _second_device = app.sign_in(owner.id).await;
     let _: SuspendUserResponse = app
         .call(
             &format!("{USERS}/SuspendUser"),
             Some(&boss),
-            &SuspendUserRequest { user_id: suspended.id.to_string(), reason: "テスト".into(), permanent: true, ..Default::default() },
+            &SuspendUserRequest {
+                user_id: suspended.id.to_string(),
+                reason: "テスト".into(),
+                permanent: true,
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
     let _: SetUserVerifiedResponse = app
-        .call(&format!("{USERS}/SetUserVerified"), Some(&boss), &SetUserVerifiedRequest { user_id: star.id.to_string(), verified: true, ..Default::default() })
+        .call(
+            &format!("{USERS}/SetUserVerified"),
+            Some(&boss),
+            &SetUserVerifiedRequest { user_id: star.id.to_string(), verified: true, ..Default::default() },
+        )
         .await
         .unwrap();
     open_case(&app, &admin, &moderator, &reporter, &owner).await;
@@ -77,7 +87,8 @@ async fn server_stats_describe_the_deployment() {
     assert_eq!(streams, vec!["EVENTS", "JOBS", "ANALYTICS", "LOCATIONS"]);
 
     // Every dependency is probed; the ones the test harness itself needs must be up.
-    let dependency = |name: &str| after.dependencies.iter().find(|d| d.name == name).unwrap_or_else(|| panic!("{name} is probed"));
+    let dependency =
+        |name: &str| after.dependencies.iter().find(|d| d.name == name).unwrap_or_else(|| panic!("{name} is probed"));
     for required in ["postgres", "valkey", "nats"] {
         assert!(dependency(required).reachable, "{required}: {}", dependency(required).detail);
     }
@@ -96,7 +107,14 @@ async fn stream_stats_include_consumer_lag() {
     let consumer = app
         .core
         .bus
-        .durable_consumer(tokuly_core::bus::STREAM_JOBS, "job-admin-stats-test", vec!["job.admin.stats_test".into()], std::time::Duration::from_secs(30), 3, tokuly_core::bus::StartAt::All)
+        .durable_consumer(
+            tokuly_core::bus::STREAM_JOBS,
+            "job-admin-stats-test",
+            vec!["job.admin.stats_test".into()],
+            std::time::Duration::from_secs(30),
+            3,
+            tokuly_core::bus::StartAt::All,
+        )
         .await
         .unwrap();
     drop(consumer);
@@ -119,10 +137,20 @@ async fn audit_log_records_filters_and_pages() {
 
     // Three actions by two staff members.
     let flag = format!("audit.{}", tokuly_core::ids::random_base62(10).to_ascii_lowercase());
-    let _: CreateFlagResponse =
-        app.call(&format!("{FLAGS}/CreateFlag"), Some(&boss), &CreateFlagRequest { name: flag.clone(), ..Default::default() }).await.unwrap();
+    let _: CreateFlagResponse = app
+        .call(
+            &format!("{FLAGS}/CreateFlag"),
+            Some(&boss),
+            &CreateFlagRequest { name: flag.clone(), ..Default::default() },
+        )
+        .await
+        .unwrap();
     let _: WarnUserResponse = app
-        .call(&format!("{USERS}/WarnUser"), Some(&moderator), &WarnUserRequest { user_id: user.id.to_string(), reason: "注意".into(), ..Default::default() })
+        .call(
+            &format!("{USERS}/WarnUser"),
+            Some(&moderator),
+            &WarnUserRequest { user_id: user.id.to_string(), reason: "注意".into(), ..Default::default() },
+        )
         .await
         .unwrap();
     let _: SuspendUserResponse = app
@@ -130,7 +158,11 @@ async fn audit_log_records_filters_and_pages() {
             &format!("{USERS}/SuspendUser"),
             Some(&boss),
             &SuspendUserRequest {
-                user_id: user.id.to_string(), reason: "停止".into(), note: "三度目".into(), suspension_seconds: 3600, ..Default::default()
+                user_id: user.id.to_string(),
+                reason: "停止".into(),
+                note: "三度目".into(),
+                suspension_seconds: 3600,
+                ..Default::default()
             },
         )
         .await
@@ -138,10 +170,16 @@ async fn audit_log_records_filters_and_pages() {
 
     // By actor.
     let by_boss = audit(&app, &boss, ListAuditLogRequest { actor_id: boss.id.to_string(), ..Default::default() }).await;
-    assert_eq!(by_boss.entries.iter().map(|e| e.action.as_str()).collect::<Vec<_>>(), vec!["user.suspended", "flag.created"]);
+    assert_eq!(
+        by_boss.entries.iter().map(|e| e.action.as_str()).collect::<Vec<_>>(),
+        vec!["user.suspended", "flag.created"]
+    );
     let suspension = &by_boss.entries[0];
     assert_eq!(suspension.actor.id, boss.id.to_string());
-    assert_eq!((suspension.target_type.as_str(), suspension.target_id.as_str()), ("user", user.id.to_string().as_str()));
+    assert_eq!(
+        (suspension.target_type.as_str(), suspension.target_id.as_str()),
+        ("user", user.id.to_string().as_str())
+    );
     assert_eq!(suspension.target_user.id, user.id.to_string());
     assert_eq!(suspension.reason, "停止");
     assert!(!suspension.ip.is_empty(), "the client address is kept");
@@ -151,27 +189,68 @@ async fn audit_log_records_filters_and_pages() {
     assert_eq!(before["suspended"], false);
 
     // By affected account, by exact action and by action prefix.
-    let about_user = audit(&app, &boss, ListAuditLogRequest { target_user_id: user.id.to_string(), ..Default::default() }).await;
-    assert_eq!(about_user.entries.iter().map(|e| e.action.as_str()).collect::<Vec<_>>(), vec!["user.suspended", "user.warned"]);
-    let warnings = audit(&app, &boss, ListAuditLogRequest { target_user_id: user.id.to_string(), action: "user.warned".into(), ..Default::default() }).await;
+    let about_user =
+        audit(&app, &boss, ListAuditLogRequest { target_user_id: user.id.to_string(), ..Default::default() }).await;
+    assert_eq!(
+        about_user.entries.iter().map(|e| e.action.as_str()).collect::<Vec<_>>(),
+        vec!["user.suspended", "user.warned"]
+    );
+    let warnings = audit(
+        &app,
+        &boss,
+        ListAuditLogRequest { target_user_id: user.id.to_string(), action: "user.warned".into(), ..Default::default() },
+    )
+    .await;
     assert_eq!(warnings.entries.len(), 1);
     assert_eq!(warnings.entries[0].actor.id, moderator.id.to_string());
-    let user_actions = audit(&app, &boss, ListAuditLogRequest { actor_id: boss.id.to_string(), action: "user.".into(), ..Default::default() }).await;
+    let user_actions = audit(
+        &app,
+        &boss,
+        ListAuditLogRequest { actor_id: boss.id.to_string(), action: "user.".into(), ..Default::default() },
+    )
+    .await;
     assert_eq!(user_actions.entries.iter().map(|e| e.action.as_str()).collect::<Vec<_>>(), vec!["user.suspended"]);
-    let flags = audit(&app, &boss, ListAuditLogRequest { target_type: "flag".into(), target_id: flag.clone(), ..Default::default() }).await;
+    let flags = audit(
+        &app,
+        &boss,
+        ListAuditLogRequest { target_type: "flag".into(), target_id: flag.clone(), ..Default::default() },
+    )
+    .await;
     assert_eq!(flags.entries.len(), 1);
     assert!(flags.entries[0].target_user.is_unset());
 
     // Time range.
-    let since = audit(&app, &boss, ListAuditLogRequest { actor_id: boss.id.to_string(), since: tokuly_core::time::ts(started), ..Default::default() }).await;
+    let since = audit(
+        &app,
+        &boss,
+        ListAuditLogRequest {
+            actor_id: boss.id.to_string(),
+            since: tokuly_core::time::ts(started),
+            ..Default::default()
+        },
+    )
+    .await;
     assert_eq!(since.entries.len(), 2);
-    let earlier = audit(&app, &boss, ListAuditLogRequest { actor_id: boss.id.to_string(), until: tokuly_core::time::ts(started), ..Default::default() }).await;
+    let earlier = audit(
+        &app,
+        &boss,
+        ListAuditLogRequest {
+            actor_id: boss.id.to_string(),
+            until: tokuly_core::time::ts(started),
+            ..Default::default()
+        },
+    )
+    .await;
     assert!(earlier.entries.is_empty());
     let inverted = app
         .call::<_, ListAuditLogResponse>(
             &format!("{SYSTEM}/ListAuditLog"),
             Some(&boss),
-            &ListAuditLogRequest { since: tokuly_core::time::ts(chrono::Utc::now()), until: tokuly_core::time::ts(started), ..Default::default() },
+            &ListAuditLogRequest {
+                since: tokuly_core::time::ts(chrono::Utc::now()),
+                until: tokuly_core::time::ts(started),
+                ..Default::default()
+            },
         )
         .await
         .unwrap_err();
@@ -181,7 +260,11 @@ async fn audit_log_records_filters_and_pages() {
     let first = audit(
         &app,
         &boss,
-        ListAuditLogRequest { target_user_id: user.id.to_string(), page: PageRequest { limit: 1, ..Default::default() }.into(), ..Default::default() },
+        ListAuditLogRequest {
+            target_user_id: user.id.to_string(),
+            page: PageRequest { limit: 1, ..Default::default() }.into(),
+            ..Default::default()
+        },
     )
     .await;
     assert_eq!(first.entries[0].action, "user.suspended");
@@ -200,11 +283,16 @@ async fn audit_log_records_filters_and_pages() {
     assert!(!second.page.has_more);
 
     let bad_id = app
-        .call::<_, ListAuditLogResponse>(&format!("{SYSTEM}/ListAuditLog"), Some(&boss), &ListAuditLogRequest { actor_id: "nope".into(), ..Default::default() })
+        .call::<_, ListAuditLogResponse>(
+            &format!("{SYSTEM}/ListAuditLog"),
+            Some(&boss),
+            &ListAuditLogRequest { actor_id: "nope".into(), ..Default::default() },
+        )
         .await
         .unwrap_err();
     assert_eq!(bad_id.reason, "INVALID_ID");
-    let nobody = audit(&app, &boss, ListAuditLogRequest { actor_id: Uuid::now_v7().to_string(), ..Default::default() }).await;
+    let nobody =
+        audit(&app, &boss, ListAuditLogRequest { actor_id: Uuid::now_v7().to_string(), ..Default::default() }).await;
     assert!(nobody.entries.is_empty());
 }
 
@@ -217,16 +305,25 @@ async fn moderation_data_is_part_of_the_personal_data_export() {
         .call(
             &format!("{USERS}/WarnUser"),
             Some(&moderator),
-            &WarnUserRequest { user_id: user.id.to_string(), reason: "言葉づかいに注意".into(), note: "社内メモ".into(), ..Default::default() },
+            &WarnUserRequest {
+                user_id: user.id.to_string(),
+                reason: "言葉づかいに注意".into(),
+                note: "社内メモ".into(),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
 
-    let exporter = app.core.exporters.all().into_iter().find(|e| e.name() == "moderation").expect("admin registers an exporter");
+    let exporter =
+        app.core.exporters.all().into_iter().find(|e| e.name() == "moderation").expect("admin registers an exporter");
     let section = exporter.export(user.id).await.unwrap();
     let actions = section["actions"].as_array().unwrap();
     assert_eq!(actions.len(), 1);
-    assert_eq!((&actions[0]["action"], &actions[0]["reason"]), (&serde_json::json!("warning"), &serde_json::json!("言葉づかいに注意")));
+    assert_eq!(
+        (&actions[0]["action"], &actions[0]["reason"]),
+        (&serde_json::json!("warning"), &serde_json::json!("言葉づかいに注意"))
+    );
     // Staff-internal details are not the user's data.
     let raw = section.to_string();
     assert!(!raw.contains("社内メモ") && !raw.contains(&moderator.id.to_string()));

@@ -85,11 +85,11 @@ impl Geo {
         let mut requested = Vec::new();
         for (point, bytes) in points.iter().zip(cached) {
             let weather: Option<Weather> = bytes.and_then(|bytes| serde_json::from_slice(&bytes).ok());
-            if let (None, Some(point)) = (&weather, point) {
-                if !requested.contains(&cell(*point)) {
-                    requested.push(cell(*point));
-                    self.request_weather(*point);
-                }
+            if let (None, Some(point)) = (&weather, point)
+                && !requested.contains(&cell(*point))
+            {
+                requested.push(cell(*point));
+                self.request_weather(*point);
             }
             out.push(weather);
         }

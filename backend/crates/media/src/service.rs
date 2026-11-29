@@ -41,7 +41,11 @@ fn is_settled(row: &AssetRow) -> bool {
 }
 
 impl MediaService for Media {
-    async fn create_upload(&self, ctx: RequestContext, request: ServiceRequest<'_, CreateUploadRequest>) -> ServiceResult<CreateUploadResponse> {
+    async fn create_upload(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, CreateUploadRequest>,
+    ) -> ServiceResult<CreateUploadResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
             let upload = NewUpload {
@@ -56,7 +60,11 @@ impl MediaService for Media {
         .await
     }
 
-    async fn get_upload_parts(&self, ctx: RequestContext, request: ServiceRequest<'_, GetUploadPartsRequest>) -> ServiceResult<GetUploadPartsResponse> {
+    async fn get_upload_parts(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetUploadPartsRequest>,
+    ) -> ServiceResult<GetUploadPartsResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
             let upload_id = parse_id(request.upload_id)?;
@@ -66,18 +74,27 @@ impl MediaService for Media {
         .await
     }
 
-    async fn complete_upload(&self, ctx: RequestContext, request: ServiceRequest<'_, CompleteUploadRequest>) -> ServiceResult<CompleteUploadResponse> {
+    async fn complete_upload(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, CompleteUploadRequest>,
+    ) -> ServiceResult<CompleteUploadResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
             let upload_id = parse_id(request.upload_id)?;
-            let parts: Vec<(i32, String)> = request.parts.iter().map(|part| (part.part_number, part.etag.to_owned())).collect();
+            let parts: Vec<(i32, String)> =
+                request.parts.iter().map(|part| (part.part_number, part.etag.to_owned())).collect();
             let asset = self.complete_upload(user_id, upload_id, &parts).await?;
             ok(CompleteUploadResponse { asset: asset.to_proto().into(), ..Default::default() })
         })
         .await
     }
 
-    async fn abort_upload(&self, ctx: RequestContext, request: ServiceRequest<'_, AbortUploadRequest>) -> ServiceResult<AbortUploadResponse> {
+    async fn abort_upload(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, AbortUploadRequest>,
+    ) -> ServiceResult<AbortUploadResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
             self.abort_upload(user_id, parse_id(request.upload_id)?).await?;
@@ -86,20 +103,34 @@ impl MediaService for Media {
         .await
     }
 
-    async fn get_asset(&self, ctx: RequestContext, request: ServiceRequest<'_, GetAssetRequest>) -> ServiceResult<GetAssetResponse> {
+    async fn get_asset(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetAssetRequest>,
+    ) -> ServiceResult<GetAssetResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
             let row = assets::find(&self.core, parse_id(request.asset_id)?).await?;
-            let asset = row.and_then(|row| visible_to(&row, user_id)).or_not_found("ASSET_NOT_FOUND", "asset not found")?;
+            let asset =
+                row.and_then(|row| visible_to(&row, user_id)).or_not_found("ASSET_NOT_FOUND", "asset not found")?;
             ok(GetAssetResponse { asset: asset.into(), ..Default::default() })
         })
         .await
     }
 
-    async fn batch_get_assets(&self, ctx: RequestContext, request: ServiceRequest<'_, BatchGetAssetsRequest>) -> ServiceResult<BatchGetAssetsResponse> {
+    async fn batch_get_assets(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, BatchGetAssetsRequest>,
+    ) -> ServiceResult<BatchGetAssetsResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
-            ensure!(request.asset_ids.len() <= MAX_BATCH, invalid, "TOO_MANY_ASSETS", "at most {MAX_BATCH} assets per call");
+            ensure!(
+                request.asset_ids.len() <= MAX_BATCH,
+                invalid,
+                "TOO_MANY_ASSETS",
+                "at most {MAX_BATCH} assets per call"
+            );
             let ids = request.asset_ids.iter().map(|id| parse_id(id)).collect::<AppResult<Vec<Uuid>>>()?;
             let rows = assets::find_many(&self.core, &ids).await?;
             let assets = rows.iter().filter_map(|row| visible_to(row, user_id)).collect();
@@ -108,7 +139,11 @@ impl MediaService for Media {
         .await
     }
 
-    async fn watch_asset(&self, ctx: RequestContext, request: ServiceRequest<'_, WatchAssetRequest>) -> ServiceResult<ServiceStream<WatchAssetResponse>> {
+    async fn watch_asset(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, WatchAssetRequest>,
+    ) -> ServiceResult<ServiceStream<WatchAssetResponse>> {
         let watch = handle(async {
             let user_id = ctx.user_id()?;
             let asset_id = parse_id(request.asset_id)?;
@@ -119,13 +154,24 @@ impl MediaService for Media {
                 .await?
                 .filter(|row| row.owner_id == user_id)
                 .or_not_found("ASSET_NOT_FOUND", "asset not found")?;
-            Ok(Watch { core: self.core.clone(), asset_id, updates: Some(updates), first: Some(row), last_sent: None, settled: false })
+            Ok(Watch {
+                core: self.core.clone(),
+                asset_id,
+                updates: Some(updates),
+                first: Some(row),
+                last_sent: None,
+                settled: false,
+            })
         })
         .await?;
         Response::stream_ok(watch.into_stream())
     }
 
-    async fn delete_asset(&self, ctx: RequestContext, request: ServiceRequest<'_, DeleteAssetRequest>) -> ServiceResult<DeleteAssetResponse> {
+    async fn delete_asset(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, DeleteAssetRequest>,
+    ) -> ServiceResult<DeleteAssetResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
             let deleted = lifecycle::delete(&self.core, parse_id(request.asset_id)?, Some(user_id)).await?;
@@ -135,10 +181,17 @@ impl MediaService for Media {
         .await
     }
 
-    async fn get_link_preview(&self, ctx: RequestContext, request: ServiceRequest<'_, GetLinkPreviewRequest>) -> ServiceResult<GetLinkPreviewResponse> {
+    async fn get_link_preview(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetLinkPreviewRequest>,
+    ) -> ServiceResult<GetLinkPreviewResponse> {
         handle(async {
             let user_id = ctx.user_id()?;
-            self.core.cache.rate_limit(&format!("media:preview:{user_id}"), PREVIEWS_PER_MINUTE, Duration::from_secs(60)).await?;
+            self.core
+                .cache
+                .rate_limit(&format!("media:preview:{user_id}"), PREVIEWS_PER_MINUTE, Duration::from_secs(60))
+                .await?;
             let preview = self.previews.preview(&self.core, request.url).await?;
             ok(GetLinkPreviewResponse { preview: preview.into(), ..Default::default() })
         })

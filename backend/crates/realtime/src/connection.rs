@@ -62,7 +62,13 @@ pub(crate) trait FrameSink: Send + 'static {
 
 /// Runs a connection to its end. Returns when the peer is gone and
 /// everything the connection held (routes, presence, counters) is released.
-pub(crate) async fn serve(gateway: Arc<GatewayInner>, transport: Transport, mut source: impl FrameSource, sink: impl FrameSink, remote: SocketAddr) {
+pub(crate) async fn serve(
+    gateway: Arc<GatewayInner>,
+    transport: Transport,
+    mut source: impl FrameSource,
+    sink: impl FrameSink,
+    remote: SocketAddr,
+) {
     let limits = OutboxLimits {
         reliable_frames: gateway.cfg.queue_frames,
         reliable_bytes: gateway.cfg.queue_bytes,

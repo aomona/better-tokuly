@@ -64,7 +64,12 @@ fn validate_flag_name(input: &str) -> AppResult<String> {
     let valid = (2..=64).contains(&name.len())
         && name.as_bytes()[0].is_ascii_lowercase()
         && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-' | b'.'));
-    ensure!(valid, invalid, "FLAG_NAME_INVALID", "flag names are 2-64 characters of a-z, 0-9, '_', '-' or '.', starting with a letter");
+    ensure!(
+        valid,
+        invalid,
+        "FLAG_NAME_INVALID",
+        "flag names are 2-64 characters of a-z, 0-9, '_', '-' or '.', starting with a letter"
+    );
     Ok(name.to_owned())
 }
 
@@ -113,10 +118,22 @@ fn edit_allow_list(current: &[Uuid], add: &[Uuid], remove: &[Uuid]) -> Vec<Uuid>
 impl Admin {
     /// Rejects allow-lists that are too long or name accounts that do not exist.
     async fn check_allow_list(&self, user_ids: &[Uuid]) -> AppResult<()> {
-        ensure!(user_ids.len() <= ALLOW_LIST_MAX, invalid, "ALLOW_LIST_TOO_LONG", "an allow-list holds at most {ALLOW_LIST_MAX} users");
-        let existing: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM users WHERE id = ANY($1) AND deleted_at IS NULL").bind(user_ids).fetch_one(&self.core.db).await?;
-        ensure!(existing as usize == user_ids.len(), not_found, "USER_NOT_FOUND", "an allow-listed user does not exist");
+        ensure!(
+            user_ids.len() <= ALLOW_LIST_MAX,
+            invalid,
+            "ALLOW_LIST_TOO_LONG",
+            "an allow-list holds at most {ALLOW_LIST_MAX} users"
+        );
+        let existing: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE id = ANY($1) AND deleted_at IS NULL")
+            .bind(user_ids)
+            .fetch_one(&self.core.db)
+            .await?;
+        ensure!(
+            existing as usize == user_ids.len(),
+            not_found,
+            "USER_NOT_FOUND",
+            "an allow-listed user does not exist"
+        );
         Ok(())
     }
 
@@ -151,7 +168,11 @@ impl Admin {
 }
 
 impl FeatureFlagService for Admin {
-    async fn list_flags(&self, ctx: RequestContext, request: ServiceRequest<'_, ListFlagsRequest>) -> ServiceResult<ListFlagsResponse> {
+    async fn list_flags(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, ListFlagsRequest>,
+    ) -> ServiceResult<ListFlagsResponse> {
         handle(async {
             Staff::admin(&ctx)?;
             let page = Page::from_view(request.page.as_option(), 200);
@@ -172,7 +193,11 @@ impl FeatureFlagService for Admin {
         .await
     }
 
-    async fn create_flag(&self, ctx: RequestContext, request: ServiceRequest<'_, CreateFlagRequest>) -> ServiceResult<CreateFlagResponse> {
+    async fn create_flag(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, CreateFlagRequest>,
+    ) -> ServiceResult<CreateFlagResponse> {
         handle(async {
             let staff = Staff::admin(&ctx)?;
             let request = request.to_owned_message();
@@ -206,7 +231,11 @@ impl FeatureFlagService for Admin {
         .await
     }
 
-    async fn update_flag(&self, ctx: RequestContext, request: ServiceRequest<'_, UpdateFlagRequest>) -> ServiceResult<UpdateFlagResponse> {
+    async fn update_flag(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, UpdateFlagRequest>,
+    ) -> ServiceResult<UpdateFlagResponse> {
         handle(async {
             let staff = Staff::admin(&ctx)?;
             let request = request.to_owned_message();
@@ -222,7 +251,12 @@ impl FeatureFlagService for Admin {
             let mut tx = self.core.db.begin().await?;
             let before = self.lock_flag(&mut tx, request.name.trim()).await?;
             let allow_user_ids = edit_allow_list(&before.allow_user_ids, &add, &remove);
-            ensure!(allow_user_ids.len() <= ALLOW_LIST_MAX, invalid, "ALLOW_LIST_TOO_LONG", "an allow-list holds at most {ALLOW_LIST_MAX} users");
+            ensure!(
+                allow_user_ids.len() <= ALLOW_LIST_MAX,
+                invalid,
+                "ALLOW_LIST_TOO_LONG",
+                "an allow-list holds at most {ALLOW_LIST_MAX} users"
+            );
             let after: FlagRow = sqlx::query_as(concat!(
                 "UPDATE feature_flags
                  SET description = COALESCE($2, description), enabled = COALESCE($3, enabled),
@@ -237,7 +271,12 @@ impl FeatureFlagService for Admin {
             .bind(&allow_user_ids)
             .fetch_one(&mut *tx)
             .await?;
-            Audit::by(&staff, "flag.updated").flag(&after.name).before(before.snapshot()).after(after.snapshot()).record(&mut *tx).await?;
+            Audit::by(&staff, "flag.updated")
+                .flag(&after.name)
+                .before(before.snapshot())
+                .after(after.snapshot())
+                .record(&mut *tx)
+                .await?;
             tx.commit().await?;
             self.core.flags.invalidate().await;
             ok(UpdateFlagResponse { flag: self.flag_to_proto(after).await?.into(), ..Default::default() })
@@ -245,7 +284,11 @@ impl FeatureFlagService for Admin {
         .await
     }
 
-    async fn delete_flag(&self, ctx: RequestContext, request: ServiceRequest<'_, DeleteFlagRequest>) -> ServiceResult<DeleteFlagResponse> {
+    async fn delete_flag(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, DeleteFlagRequest>,
+    ) -> ServiceResult<DeleteFlagResponse> {
         handle(async {
             let staff = Staff::admin(&ctx)?;
             let mut tx = self.core.db.begin().await?;
@@ -259,18 +302,30 @@ impl FeatureFlagService for Admin {
         .await
     }
 
-    async fn evaluate_flags(&self, ctx: RequestContext, request: ServiceRequest<'_, EvaluateFlagsRequest>) -> ServiceResult<EvaluateFlagsResponse> {
+    async fn evaluate_flags(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, EvaluateFlagsRequest>,
+    ) -> ServiceResult<EvaluateFlagsResponse> {
         handle(async {
             Staff::admin(&ctx)?;
             let user_id = parse_id(request.user_id)?;
             self.existing_user(user_id).await?.or_not_found("USER_NOT_FOUND", "user not found")?;
             // Read straight from the table so a preview right after an edit is never stale.
-            let rows: Vec<FlagRow> = sqlx::query_as(concat!("SELECT ", flag_columns!(), " FROM feature_flags ORDER BY name")).fetch_all(&self.core.db).await?;
+            let rows: Vec<FlagRow> =
+                sqlx::query_as(concat!("SELECT ", flag_columns!(), " FROM feature_flags ORDER BY name"))
+                    .fetch_all(&self.core.db)
+                    .await?;
             let evaluations = rows
                 .iter()
                 .map(|row| {
                     let flag = row.to_core();
-                    FlagEvaluation { name: row.name.clone(), on: flag.is_on(Some(user_id)), decision: decide(&flag, user_id).into(), ..Default::default() }
+                    FlagEvaluation {
+                        name: row.name.clone(),
+                        on: flag.is_on(Some(user_id)),
+                        decision: decide(&flag, user_id).into(),
+                        ..Default::default()
+                    }
                 })
                 .collect();
             ok(EvaluateFlagsResponse { evaluations, ..Default::default() })
@@ -327,7 +382,11 @@ mod tests {
         assert_eq!(decide(&flag(true, 0, vec![]), user), FlagDecision::FLAG_DECISION_OUT_OF_ROLLOUT);
         // A partial rollout agrees with core's own evaluation either way.
         let partial = flag(true, 50, vec![]);
-        let expected = if partial.is_on(Some(user)) { FlagDecision::FLAG_DECISION_IN_ROLLOUT } else { FlagDecision::FLAG_DECISION_OUT_OF_ROLLOUT };
+        let expected = if partial.is_on(Some(user)) {
+            FlagDecision::FLAG_DECISION_IN_ROLLOUT
+        } else {
+            FlagDecision::FLAG_DECISION_OUT_OF_ROLLOUT
+        };
         assert_eq!(decide(&partial, user), expected);
     }
 }

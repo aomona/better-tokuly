@@ -272,21 +272,20 @@ impl Geo {
     async fn finish_trip(&self, trip_id: Uuid, status: i16) -> AppResult<Option<TripRow>> {
         // Who to tell, worked out before the transaction takes a connection.
         let mut announcement = None;
-        if status == ARRIVED {
-            if let Some(before) =
+        if status == ARRIVED
+            && let Some(before) =
                 self.trip_row(trip_id).await?.filter(|row| row.status == ACTIVE && row.notify_on_arrival)
-            {
-                let name = tokuly_identity::summary(&self.core, before.user_id).await?.display_name;
-                let title = if before.dest_name.is_empty() {
-                    Localized::new(format!("{name}さんが到着しました!"), format!("{name} has arrived"))
-                } else {
-                    Localized::new(
-                        format!("{name}さんが{}に到着しました!", before.dest_name),
-                        format!("{name} arrived at {}", before.dest_name),
-                    )
-                };
-                announcement = Some((title, self.trip_viewers(&before).await?));
-            }
+        {
+            let name = tokuly_identity::summary(&self.core, before.user_id).await?.display_name;
+            let title = if before.dest_name.is_empty() {
+                Localized::new(format!("{name}さんが到着しました!"), format!("{name} has arrived"))
+            } else {
+                Localized::new(
+                    format!("{name}さんが{}に到着しました!", before.dest_name),
+                    format!("{name} arrived at {}", before.dest_name),
+                )
+            };
+            announcement = Some((title, self.trip_viewers(&before).await?));
         }
         let mut tx = self.core.db.begin().await?;
         let row: Option<TripRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(

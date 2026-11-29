@@ -479,11 +479,12 @@ impl AuthService for Identity {
                 )
                 .await;
             } else if let Some(token) = cookie_value(&meta.cookies, REFRESH_COOKIE) {
-                let row: Option<(Uuid, Uuid)> =
-                    sqlx::query_as("SELECT id, user_id FROM sessions WHERE refresh_hash = ANY($1) AND revoked_at IS NULL")
-                        .bind(self.core.keys.token_hashes(token))
-                        .fetch_optional(&self.core.db)
-                        .await?;
+                let row: Option<(Uuid, Uuid)> = sqlx::query_as(
+                    "SELECT id, user_id FROM sessions WHERE refresh_hash = ANY($1) AND revoked_at IS NULL",
+                )
+                .bind(self.core.keys.token_hashes(token))
+                .fetch_optional(&self.core.db)
+                .await?;
                 if let Some((session_id, user_id)) = row {
                     self.revoke_session(user_id, session_id).await?;
                 }
@@ -783,34 +784,34 @@ impl AuthService for Identity {
             let meta = ctx.client();
             self.core.cache.rate_limit(&format!("reset:ip:{}", meta.ip), 10, Duration::from_secs(3600)).await?;
             // Always succeed so the response does not reveal whether the address is registered.
-            if let Ok(email) = users::validate_email(request.email) {
-                if let Some(user) = users::find_by_identifier(&self.core, &email).await? {
-                    let limited = self
-                        .core
-                        .cache
-                        .rate_limit(&format!("reset:user:{}", user.id), 3, Duration::from_secs(3600))
-                        .await
-                        .is_err();
-                    if !limited && user.banned_at.is_none() {
-                        let identity = self.clone();
-                        tokio::spawn(async move {
-                            let result = async {
-                                let token = identity
-                                    .create_email_token(
-                                        user.id,
-                                        "reset",
-                                        &email,
-                                        chrono::Duration::minutes(RESET_TTL_MINUTES),
-                                    )
-                                    .await?;
-                                identity.send_password_reset_mail(&email, &user.locale, &token).await
-                            }
-                            .await;
-                            if let Err(e) = result {
-                                tracing::warn!(user_id = %user.id, error = %e, "password reset mail failed");
-                            }
-                        });
-                    }
+            if let Ok(email) = users::validate_email(request.email)
+                && let Some(user) = users::find_by_identifier(&self.core, &email).await?
+            {
+                let limited = self
+                    .core
+                    .cache
+                    .rate_limit(&format!("reset:user:{}", user.id), 3, Duration::from_secs(3600))
+                    .await
+                    .is_err();
+                if !limited && user.banned_at.is_none() {
+                    let identity = self.clone();
+                    tokio::spawn(async move {
+                        let result = async {
+                            let token = identity
+                                .create_email_token(
+                                    user.id,
+                                    "reset",
+                                    &email,
+                                    chrono::Duration::minutes(RESET_TTL_MINUTES),
+                                )
+                                .await?;
+                            identity.send_password_reset_mail(&email, &user.locale, &token).await
+                        }
+                        .await;
+                        if let Err(e) = result {
+                            tracing::warn!(user_id = %user.id, error = %e, "password reset mail failed");
+                        }
+                    });
                 }
             }
             ok(RequestPasswordResetResponse::default())

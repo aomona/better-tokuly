@@ -67,7 +67,17 @@ impl SectionSpec {
     /// A domain section, read by the API and the workers, every setting
     /// editable and applied on restart.
     pub fn new(name: &'static str, augment: fn(Command) -> Command) -> Self {
-        Self { name, augment, env_prefix: None, processes: &[Process::Api, Process::Worker], live: &[], editable: &[], empty_is_value: &[], managed: &[], check: None }
+        Self {
+            name,
+            augment,
+            env_prefix: None,
+            processes: &[Process::Api, Process::Worker],
+            live: &[],
+            editable: &[],
+            empty_is_value: &[],
+            managed: &[],
+            check: None,
+        }
     }
 
     pub fn env_prefix(mut self, prefix: &'static str) -> Self {
@@ -213,7 +223,8 @@ impl Registry {
                 spec.name
             );
             let cmd = (spec.augment)(Command::new(spec.name));
-            let prefix = format!("{}_", spec.env_prefix.map(str::to_owned).unwrap_or_else(|| spec.name.to_ascii_uppercase()));
+            let prefix =
+                format!("{}_", spec.env_prefix.map(str::to_owned).unwrap_or_else(|| spec.name.to_ascii_uppercase()));
             for arg in cmd.get_arguments() {
                 let id = arg.get_id().as_str().to_owned();
                 let env = arg
@@ -256,10 +267,14 @@ impl Registry {
                 } else {
                     Kind::Text
                 };
-                let choices =
-                    if kind == Kind::Bool { Vec::new() } else { arg.get_possible_values().iter().map(|v| v.get_name().to_owned()).collect() };
+                let choices = if kind == Kind::Bool {
+                    Vec::new()
+                } else {
+                    arg.get_possible_values().iter().map(|v| v.get_name().to_owned()).collect()
+                };
                 let default = (!arg.get_default_values().is_empty()).then(|| {
-                    let values: Vec<String> = arg.get_default_values().iter().map(|v| v.to_string_lossy().into_owned()).collect();
+                    let values: Vec<String> =
+                        arg.get_default_values().iter().map(|v| v.to_string_lossy().into_owned()).collect();
                     values.join(&delimiter.unwrap_or(',').to_string())
                 });
                 let help = doc_text(arg);
@@ -287,11 +302,18 @@ impl Registry {
                     "two settings are {}",
                     def.name()
                 );
-                anyhow::ensure!(by_id.insert(id.clone(), defs.len()).is_none(), "two settings have the argument ID `{id}`");
+                anyhow::ensure!(
+                    by_id.insert(id.clone(), defs.len()).is_none(),
+                    "two settings have the argument ID `{id}`"
+                );
                 defs.push(def);
             }
             for key in spec.live.iter().chain(spec.editable).chain(spec.empty_is_value) {
-                anyhow::ensure!(by_name.contains_key(&(spec.name.to_owned(), (*key).to_owned())), "[{}] names unknown setting `{key}`", spec.name);
+                anyhow::ensure!(
+                    by_name.contains_key(&(spec.name.to_owned(), (*key).to_owned())),
+                    "[{}] names unknown setting `{key}`",
+                    spec.name
+                );
             }
         }
         Ok(Self { sections, defs, by_name, by_id })
@@ -348,7 +370,10 @@ mod tests {
     fn keys_types_and_defaults_come_from_clap() {
         let registry = Registry::new(vec![SectionSpec::new("demo", Demo::augment_args).live(&["limit"])]).unwrap();
         let limit = registry.get("demo", "limit").unwrap();
-        assert_eq!((limit.kind, limit.default.as_deref(), limit.help.as_str(), limit.live), (Kind::Integer, Some("5"), "How many.", true));
+        assert_eq!(
+            (limit.kind, limit.default.as_deref(), limit.help.as_str(), limit.live),
+            (Kind::Integer, Some("5"), "How many.", true)
+        );
         assert_eq!(registry.get("demo", "on").unwrap().kind, Kind::Bool);
         let hosts = registry.get("demo", "hosts").unwrap();
         assert_eq!((hosts.kind, hosts.default.as_deref()), (Kind::List, Some("a,b")));
@@ -357,7 +382,7 @@ mod tests {
         // Without the section's prefix the variable keeps its whole name.
         let other = registry.get("demo", "other_name").unwrap();
         assert_eq!(other.choices, ["x", "y"]);
-        assert_eq!(other.check_value("z").unwrap_err().contains("'z'"), true);
+        assert!(other.check_value("z").unwrap_err().contains("'z'"));
         assert_eq!(limit.check_value("7"), Ok("7".to_owned()));
         assert!(limit.check_value("seven").is_err());
     }

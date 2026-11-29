@@ -7,7 +7,9 @@
 use std::time::Duration;
 
 use tokuly_core::{prelude::*, storage::Bucket};
-use tokuly_proto::media::{AssetKind, AssetPurpose, AssetStatus, CreateUploadResponse, GetUploadPartsResponse, UploadPart};
+use tokuly_proto::media::{
+    AssetKind, AssetPurpose, AssetStatus, CreateUploadResponse, GetUploadPartsResponse, UploadPart,
+};
 
 use crate::{
     Media,
@@ -91,8 +93,18 @@ impl Media {
             bail!(invalid, "UNSUPPORTED_CONTENT_TYPE", "{} cannot be uploaded for this purpose", declared.content_type);
         };
         ensure!(upload.size_bytes > 0, invalid, "FILE_EMPTY", "the file is empty");
-        ensure!(upload.size_bytes <= max_bytes, invalid, "FILE_TOO_LARGE", "the file exceeds the limit of {max_bytes} bytes");
-        ensure!(upload.sha256.is_empty() || is_sha256_hex(upload.sha256), invalid, "SHA256_INVALID", "sha256 must be 64 hex characters");
+        ensure!(
+            upload.size_bytes <= max_bytes,
+            invalid,
+            "FILE_TOO_LARGE",
+            "the file exceeds the limit of {max_bytes} bytes"
+        );
+        ensure!(
+            upload.sha256.is_empty() || is_sha256_hex(upload.sha256),
+            invalid,
+            "SHA256_INVALID",
+            "sha256 must be 64 hex characters"
+        );
 
         core.cache.rate_limit(&format!("media:upload:{owner_id}"), UPLOADS_PER_WINDOW, UPLOAD_WINDOW).await?;
 
@@ -104,7 +116,9 @@ impl Media {
             let multipart_id = core.storage.create_multipart(Bucket::Private, &key, &declared.content_type).await?;
             (Some(multipart_id), part_size, part_count, String::new())
         } else {
-            let url = store::presigner(core).presign_put(&key, &declared.content_type, upload.size_bytes, UPLOAD_URL_TTL).await?;
+            let url = store::presigner(core)
+                .presign_put(&key, &declared.content_type, upload.size_bytes, UPLOAD_URL_TTL)
+                .await?;
             (None, 0, 0, url)
         };
 
@@ -135,7 +149,11 @@ impl Media {
         };
 
         // A single PUT must repeat the content type the URL was signed for.
-        let put_headers = if multipart { Default::default() } else { [("Content-Type".to_owned(), declared.content_type)].into_iter().collect() };
+        let put_headers = if multipart {
+            Default::default()
+        } else {
+            [("Content-Type".to_owned(), declared.content_type)].into_iter().collect()
+        };
         Ok(CreateUploadResponse {
             asset_id: asset_id.to_string(),
             upload_id: asset_id.to_string(),
@@ -174,7 +192,12 @@ impl Media {
         .bind(AssetStatus::ASSET_STATUS_READY as i32)
         .fetch_one(&mut *tx)
         .await?;
-        ensure!(open < MAX_OPEN_UPLOADS, rate_limited, "TOO_MANY_UPLOADS", "finish or abort your unfinished uploads first");
+        ensure!(
+            open < MAX_OPEN_UPLOADS,
+            rate_limited,
+            "TOO_MANY_UPLOADS",
+            "finish or abort your unfinished uploads first"
+        );
         ensure!(
             unused_bytes.saturating_add(row.upload.size_bytes) <= self.live().max_unused_bytes(),
             rate_limited,
@@ -230,14 +253,29 @@ impl Media {
             .or_not_found("UPLOAD_NOT_FOUND", "upload not found")
     }
 
-    pub(crate) async fn upload_parts(&self, owner_id: Uuid, upload_id: Uuid, part_numbers: &[i32]) -> AppResult<GetUploadPartsResponse> {
+    pub(crate) async fn upload_parts(
+        &self,
+        owner_id: Uuid,
+        upload_id: Uuid,
+        part_numbers: &[i32],
+    ) -> AppResult<GetUploadPartsResponse> {
         let core = &self.core;
         let row = self.owned_upload(owner_id, upload_id).await?;
-        ensure!(row.has_status(AssetStatus::ASSET_STATUS_UPLOADING), precondition, "UPLOAD_NOT_ACTIVE", "the upload is already complete");
+        ensure!(
+            row.has_status(AssetStatus::ASSET_STATUS_UPLOADING),
+            precondition,
+            "UPLOAD_NOT_ACTIVE",
+            "the upload is already complete"
+        );
         let Some(multipart_id) = &row.multipart_id else {
             bail!(precondition, "UPLOAD_NOT_MULTIPART", "this upload uses a single PUT");
         };
-        ensure!(part_numbers.len() <= MAX_PARTS_PER_CALL, invalid, "TOO_MANY_PARTS", "at most {MAX_PARTS_PER_CALL} parts per call");
+        ensure!(
+            part_numbers.len() <= MAX_PARTS_PER_CALL,
+            invalid,
+            "TOO_MANY_PARTS",
+            "at most {MAX_PARTS_PER_CALL} parts per call"
+        );
         ensure!(
             part_numbers.iter().all(|n| (1..=row.part_count).contains(n)),
             invalid,
@@ -246,8 +284,13 @@ impl Media {
             row.part_count
         );
 
-        let mut completed: Vec<i32> =
-            core.storage.list_parts(Bucket::Private, &row.original_key, multipart_id).await?.into_iter().map(|(number, _)| number).collect();
+        let mut completed: Vec<i32> = core
+            .storage
+            .list_parts(Bucket::Private, &row.original_key, multipart_id)
+            .await?
+            .into_iter()
+            .map(|(number, _)| number)
+            .collect();
         completed.sort_unstable();
         completed.dedup();
 
@@ -257,7 +300,9 @@ impl Media {
         let presigner = store::presigner(core);
         let mut parts = Vec::with_capacity(wanted.len());
         for number in wanted {
-            let put_url = presigner.presign_part(&row.original_key, multipart_id, number, part_length(&row, number), UPLOAD_URL_TTL).await?;
+            let put_url = presigner
+                .presign_part(&row.original_key, multipart_id, number, part_length(&row, number), UPLOAD_URL_TTL)
+                .await?;
             parts.push(UploadPart { part_number: number, put_url, ..Default::default() });
         }
         Ok(GetUploadPartsResponse { parts, completed_part_numbers: completed, ..Default::default() })
@@ -265,13 +310,20 @@ impl Media {
 
     /// Finalizes an upload. Idempotent: once the upload is complete, calling
     /// again returns the asset as it is now.
-    pub(crate) async fn complete_upload(&self, owner_id: Uuid, upload_id: Uuid, client_parts: &[(i32, String)]) -> AppResult<AssetRow> {
+    pub(crate) async fn complete_upload(
+        &self,
+        owner_id: Uuid,
+        upload_id: Uuid,
+        client_parts: &[(i32, String)],
+    ) -> AppResult<AssetRow> {
         let core = &self.core;
         let row = self.owned_upload(owner_id, upload_id).await?;
         if !row.has_status(AssetStatus::ASSET_STATUS_UPLOADING) {
             return self.completed_asset(row).await;
         }
-        core.cache.rate_limit(&format!("media:complete:{upload_id}"), COMPLETIONS_PER_MINUTE, Duration::from_secs(60)).await?;
+        core.cache
+            .rate_limit(&format!("media:complete:{upload_id}"), COMPLETIONS_PER_MINUTE, Duration::from_secs(60))
+            .await?;
 
         if let Some(multipart_id) = &row.multipart_id {
             self.assemble_parts(&row, multipart_id, client_parts).await?;
@@ -290,7 +342,13 @@ impl Media {
                 // Fresh metadata: nothing the uploader sent with the PUT
                 // (Content-Encoding, Content-Language, Cache-Control…) is
                 // kept. Downloads state the detected type themselves.
-                core.storage.copy((Bucket::Private, &row.original_key), (Bucket::Private, &key), Some("application/octet-stream")).await?;
+                core.storage
+                    .copy(
+                        (Bucket::Private, &row.original_key),
+                        (Bucket::Private, &key),
+                        Some("application/octet-stream"),
+                    )
+                    .await?;
                 Some(key)
             }
         };
@@ -299,13 +357,17 @@ impl Media {
             bail!(precondition, "UPLOAD_INCOMPLETE", "the file has not been uploaded yet");
         };
         if stored_bytes != row.size_bytes {
-            return self.reject_upload(&row, "SIZE_MISMATCH", "the uploaded file does not have the announced size").await;
+            return self
+                .reject_upload(&row, "SIZE_MISMATCH", "the uploaded file does not have the announced size")
+                .await;
         }
 
         let originals = &self.originals;
         let sniffed = recipe::sniff(&originals.read_prefix(key, recipe::SNIFF_BYTES).await?);
         let Some(kind) = recipe::resolve(row.asset_purpose(), sniffed.class) else {
-            return self.reject_upload(&row, "UNSUPPORTED_CONTENT", "the uploaded file is not of a type this purpose accepts").await;
+            return self
+                .reject_upload(&row, "UNSUPPORTED_CONTENT", "the uploaded file is not of a type this purpose accepts")
+                .await;
         };
         let verify_now = !row.sha256.is_empty() && !checksum_deferred(&row);
         if verify_now && originals.sha256(key).await? != row.sha256 {
@@ -313,7 +375,9 @@ impl Media {
         }
 
         let upload_key = row.original_key.clone();
-        let Some(row) = lifecycle::mark_uploaded(core, row.id, kind, &sniffed.content_type, stored_key.as_deref()).await? else {
+        let Some(row) =
+            lifecycle::mark_uploaded(core, row.id, kind, &sniffed.content_type, stored_key.as_deref()).await?
+        else {
             // A concurrent call completed (or deleted) the upload first; it
             // keeps its own copy, and a purge may have run before ours was made.
             if let Some(key) = &stored_key
@@ -369,7 +433,12 @@ impl Media {
     /// Turns the uploaded parts into the final object. The store is the
     /// source of truth for which parts exist, so a client that lost its
     /// ETags (a resumed upload) can still complete.
-    async fn assemble_parts(&self, row: &AssetRow, multipart_id: &str, client_parts: &[(i32, String)]) -> AppResult<()> {
+    async fn assemble_parts(
+        &self,
+        row: &AssetRow,
+        multipart_id: &str,
+        client_parts: &[(i32, String)],
+    ) -> AppResult<()> {
         let storage = &self.core.storage;
         let stored = match storage.list_parts(Bucket::Private, &row.original_key, multipart_id).await {
             Ok(parts) => parts,
@@ -379,10 +448,17 @@ impl Media {
             Err(e) => return Err(e),
         };
         for number in 1..=row.part_count {
-            ensure!(stored.iter().any(|(n, _)| *n == number), precondition, "UPLOAD_INCOMPLETE", "part {number} has not been uploaded");
+            ensure!(
+                stored.iter().any(|(n, _)| *n == number),
+                precondition,
+                "UPLOAD_INCOMPLETE",
+                "part {number} has not been uploaded"
+            );
         }
         for (number, etag) in client_parts {
-            let matches = stored.iter().any(|(n, stored_etag)| n == number && normalize_etag(stored_etag) == normalize_etag(etag));
+            let matches = stored
+                .iter()
+                .any(|(n, stored_etag)| n == number && normalize_etag(stored_etag) == normalize_etag(etag));
             ensure!(matches, invalid, "PART_ETAG_MISMATCH", "part {number} is not the one that was uploaded");
         }
         let parts: Vec<(i32, String)> = stored.into_iter().filter(|(n, _)| (1..=row.part_count).contains(n)).collect();

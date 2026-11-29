@@ -45,16 +45,32 @@ pub struct Posted {
 
 /// What to answer when `key` was used before: the original entry, not
 /// applied again — or `IDEMPOTENCY_KEY_REUSED` when it was another movement.
-async fn replay_of(tx: &mut Transaction<'_, Postgres>, key: &str, kind: &str, from: Option<Uuid>, to: Option<Uuid>, amount: i64) -> AppResult<Option<Posted>> {
+async fn replay_of(
+    tx: &mut Transaction<'_, Postgres>,
+    key: &str,
+    kind: &str,
+    from: Option<Uuid>,
+    to: Option<Uuid>,
+    amount: i64,
+) -> AppResult<Option<Posted>> {
     match existing_entry(tx, key).await? {
-        Some(existing) => Ok(Some(Posted { entry_id: existing.retry_of(kind, from, to, amount)?.entry_id, applied: false })),
+        Some(existing) => {
+            Ok(Some(Posted { entry_id: existing.retry_of(kind, from, to, amount)?.entry_id, applied: false }))
+        }
         None => Ok(None),
     }
 }
 
 /// Issues new coins to a user as part of the caller's transaction.
 /// [`crate::ledger::grant`] is this same operation committed on its own.
-pub async fn grant(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, amount: i64, reason: &str, key: &str, memo: &serde_json::Value) -> AppResult<Posted> {
+pub async fn grant(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    amount: i64,
+    reason: &str,
+    key: &str,
+    memo: &serde_json::Value,
+) -> AppResult<Posted> {
     check_amount(amount)?;
     check_key(key)?;
     lock_account(tx, user_id).await?;
@@ -62,7 +78,8 @@ pub async fn grant(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, amount: i6
         return Ok(replay);
     }
     let postings = [(system::ISSUED.to_owned(), -amount), (Account::Coins.of(user_id), amount)];
-    let entry = NewEntry { kind: "grant", reason, key, from: None, to: Some(user_id), amount, fee: 0, refund_of: None, memo };
+    let entry =
+        NewEntry { kind: "grant", reason, key, from: None, to: Some(user_id), amount, fee: 0, refund_of: None, memo };
     let entry_id = post(tx, entry, &postings).await?;
     let after = apply(tx, user_id, amount, 0).await?;
     announce(tx, user_id, after, entry_id, reason).await?;
@@ -73,7 +90,13 @@ pub async fn grant(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, amount: i6
 /// the earnings balance and wait in `system:payout_hold` until the request is
 /// settled ([`settle_payout`]) or returned ([`release_payout`]).
 /// Fails with `INSUFFICIENT_EARNINGS` when the user has not earned that much.
-pub async fn hold_payout(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, amount: i64, key: &str, memo: &serde_json::Value) -> AppResult<Posted> {
+pub async fn hold_payout(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    amount: i64,
+    key: &str,
+    memo: &serde_json::Value,
+) -> AppResult<Posted> {
     check_amount(amount)?;
     check_key(key)?;
     let before = lock_account(tx, user_id).await?;
@@ -82,7 +105,17 @@ pub async fn hold_payout(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, amou
     }
     ensure!(before.earnings >= amount, precondition, "INSUFFICIENT_EARNINGS", "not enough earnings");
     let postings = [(Account::Earnings.of(user_id), -amount), (system::PAYOUT_HOLD.to_owned(), amount)];
-    let entry = NewEntry { kind: "payout", reason: "payout", key, from: Some(user_id), to: None, amount, fee: 0, refund_of: None, memo };
+    let entry = NewEntry {
+        kind: "payout",
+        reason: "payout",
+        key,
+        from: Some(user_id),
+        to: None,
+        amount,
+        fee: 0,
+        refund_of: None,
+        memo,
+    };
     let entry_id = post(tx, entry, &postings).await?;
     let after = apply(tx, user_id, 0, -amount).await?;
     announce(tx, user_id, after, entry_id, "payout").await?;
@@ -97,11 +130,12 @@ struct Hold {
 }
 
 async fn lock_hold(tx: &mut Transaction<'_, Postgres>, hold_entry_id: Uuid) -> AppResult<Hold> {
-    let row: Option<(String, Option<Uuid>, i64, bool)> =
-        sqlx::query_as("SELECT kind, from_user_id, amount, refunded_at IS NOT NULL FROM wallet_entries WHERE id = $1 FOR UPDATE")
-            .bind(hold_entry_id)
-            .fetch_optional(&mut **tx)
-            .await?;
+    let row: Option<(String, Option<Uuid>, i64, bool)> = sqlx::query_as(
+        "SELECT kind, from_user_id, amount, refunded_at IS NOT NULL FROM wallet_entries WHERE id = $1 FOR UPDATE",
+    )
+    .bind(hold_entry_id)
+    .fetch_optional(&mut **tx)
+    .await?;
     let (kind, user_id, amount, returned) = row.or_not_found("ENTRY_NOT_FOUND", "ledger entry not found")?;
     ensure!(kind == "payout", precondition, "NOT_A_PAYOUT_HOLD", "this ledger entry is not a payout hold");
     Ok(Hold { user_id, amount, returned })
@@ -119,7 +153,11 @@ fn settlement_key(hold_entry_id: Uuid) -> String {
 /// When the hold was unlinked from its user ([`unlink_user`]: the account is
 /// being deleted) the coins cannot go back to anyone and are forfeited
 /// instead, so the hold account still empties.
-pub async fn release_payout(tx: &mut Transaction<'_, Postgres>, hold_entry_id: Uuid, reason: &str) -> AppResult<Option<Uuid>> {
+pub async fn release_payout(
+    tx: &mut Transaction<'_, Postgres>,
+    hold_entry_id: Uuid,
+    reason: &str,
+) -> AppResult<Option<Uuid>> {
     let hold = lock_hold(tx, hold_entry_id).await?;
     if hold.returned {
         return Ok(None);
@@ -128,22 +166,37 @@ pub async fn release_payout(tx: &mut Transaction<'_, Postgres>, hold_entry_id: U
     ensure!(!settled, precondition, "PAYOUT_ALREADY_SETTLED", "this payout was already paid");
     let key = format!("refund:{hold_entry_id}");
     let memo = serde_json::json!({});
-    let entry = NewEntry { kind: "refund", reason, key: &key, from: None, to: hold.user_id, amount: hold.amount, fee: 0, refund_of: Some(hold_entry_id), memo: &memo };
+    let entry = NewEntry {
+        kind: "refund",
+        reason,
+        key: &key,
+        from: None,
+        to: hold.user_id,
+        amount: hold.amount,
+        fee: 0,
+        refund_of: Some(hold_entry_id),
+        memo: &memo,
+    };
     let refund_id = match hold.user_id {
         Some(user_id) => {
             lock_account(tx, user_id).await?;
-            let postings = [(system::PAYOUT_HOLD.to_owned(), -hold.amount), (Account::Earnings.of(user_id), hold.amount)];
+            let postings =
+                [(system::PAYOUT_HOLD.to_owned(), -hold.amount), (Account::Earnings.of(user_id), hold.amount)];
             let refund_id = post(tx, entry, &postings).await?;
             let after = apply(tx, user_id, 0, hold.amount).await?;
             announce(tx, user_id, after, refund_id, reason).await?;
             refund_id
         }
         None => {
-            let postings = [(system::PAYOUT_HOLD.to_owned(), -hold.amount), (system::FORFEITED.to_owned(), hold.amount)];
+            let postings =
+                [(system::PAYOUT_HOLD.to_owned(), -hold.amount), (system::FORFEITED.to_owned(), hold.amount)];
             post(tx, entry, &postings).await?
         }
     };
-    sqlx::query("UPDATE wallet_entries SET refunded_at = now() WHERE id = $1").bind(hold_entry_id).execute(&mut **tx).await?;
+    sqlx::query("UPDATE wallet_entries SET refunded_at = now() WHERE id = $1")
+        .bind(hold_entry_id)
+        .execute(&mut **tx)
+        .await?;
     Ok(Some(refund_id))
 }
 
@@ -152,15 +205,34 @@ pub async fn release_payout(tx: &mut Transaction<'_, Postgres>, hold_entry_id: U
 /// balance changes (the hold already took the coins), so the settlement entry
 /// names no user and stays out of ledger histories. Idempotent per hold.
 /// Fails with `PAYOUT_ALREADY_RETURNED` when the hold went back to the user.
-pub async fn settle_payout(tx: &mut Transaction<'_, Postgres>, hold_entry_id: Uuid, memo: &serde_json::Value) -> AppResult<Posted> {
+pub async fn settle_payout(
+    tx: &mut Transaction<'_, Postgres>,
+    hold_entry_id: Uuid,
+    memo: &serde_json::Value,
+) -> AppResult<Posted> {
     let hold = lock_hold(tx, hold_entry_id).await?;
-    ensure!(!hold.returned, precondition, "PAYOUT_ALREADY_RETURNED", "this payout hold was already returned to the user");
+    ensure!(
+        !hold.returned,
+        precondition,
+        "PAYOUT_ALREADY_RETURNED",
+        "this payout hold was already returned to the user"
+    );
     let key = settlement_key(hold_entry_id);
     if let Some(replay) = replay_of(tx, &key, "payout_settlement", None, None, hold.amount).await? {
         return Ok(replay);
     }
     let postings = [(system::PAYOUT_HOLD.to_owned(), -hold.amount), (system::PAID_OUT.to_owned(), hold.amount)];
-    let entry = NewEntry { kind: "payout_settlement", reason: "payout.paid", key: &key, from: None, to: None, amount: hold.amount, fee: 0, refund_of: None, memo };
+    let entry = NewEntry {
+        kind: "payout_settlement",
+        reason: "payout.paid",
+        key: &key,
+        from: None,
+        to: None,
+        amount: hold.amount,
+        fee: 0,
+        refund_of: None,
+        memo,
+    };
     let entry_id = post(tx, entry, &postings).await?;
     Ok(Posted { entry_id, applied: true })
 }
@@ -169,7 +241,14 @@ pub async fn settle_payout(tx: &mut Transaction<'_, Postgres>, hold_entry_id: Uu
 /// (`delta < 0`) coins on one of a user's balances, against
 /// `system:adjustments`. Fails with `INSUFFICIENT_COINS` /
 /// `INSUFFICIENT_EARNINGS` when a removal would push the balance below zero.
-pub async fn adjust(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, account: Account, delta: i64, key: &str, memo: &serde_json::Value) -> AppResult<Posted> {
+pub async fn adjust(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    account: Account,
+    delta: i64,
+    key: &str,
+    memo: &serde_json::Value,
+) -> AppResult<Posted> {
     ensure!(delta != 0 && delta != i64::MIN, invalid, "AMOUNT_INVALID", "an adjustment cannot be zero");
     let amount = delta.abs();
     check_amount(amount)?;
@@ -185,11 +264,14 @@ pub async fn adjust(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, account: 
     } else {
         match account {
             Account::Coins => ensure!(before.coins >= amount, precondition, "INSUFFICIENT_COINS", "not enough coins"),
-            Account::Earnings => ensure!(before.earnings >= amount, precondition, "INSUFFICIENT_EARNINGS", "not enough earnings"),
+            Account::Earnings => {
+                ensure!(before.earnings >= amount, precondition, "INSUFFICIENT_EARNINGS", "not enough earnings")
+            }
         }
         [(user_account, -amount), (system::ADJUSTMENTS.to_owned(), amount)]
     };
-    let entry = NewEntry { kind: "adjustment", reason: "adjustment", key, from, to, amount, fee: 0, refund_of: None, memo };
+    let entry =
+        NewEntry { kind: "adjustment", reason: "adjustment", key, from, to, amount, fee: 0, refund_of: None, memo };
     let entry_id = post(tx, entry, &postings).await?;
     let after = match account {
         Account::Coins => apply(tx, user_id, delta, 0).await?,
@@ -219,8 +301,14 @@ pub async fn unlink_user(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> A
         .bind(UNLINKED_HIDDEN_PARTY)
         .execute(&mut **tx)
         .await?;
-    sqlx::query("UPDATE wallet_entries SET from_user_id = NULL WHERE from_user_id = $1").bind(user_id).execute(&mut **tx).await?;
-    sqlx::query("UPDATE wallet_entries SET to_user_id = NULL WHERE to_user_id = $1").bind(user_id).execute(&mut **tx).await?;
+    sqlx::query("UPDATE wallet_entries SET from_user_id = NULL WHERE from_user_id = $1")
+        .bind(user_id)
+        .execute(&mut **tx)
+        .await?;
+    sqlx::query("UPDATE wallet_entries SET to_user_id = NULL WHERE to_user_id = $1")
+        .bind(user_id)
+        .execute(&mut **tx)
+        .await?;
     Ok(())
 }
 
@@ -233,7 +321,11 @@ pub async fn unlink_user(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> A
 /// Returns the closing entry, if one was needed. Safe to repeat: a second
 /// call finds no account to close.
 pub async fn close_account(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> AppResult<Option<Uuid>> {
-    let row: Option<(i64, i64)> = sqlx::query_as("SELECT coins, earnings FROM wallet_accounts WHERE user_id = $1 FOR UPDATE").bind(user_id).fetch_optional(&mut **tx).await?;
+    let row: Option<(i64, i64)> =
+        sqlx::query_as("SELECT coins, earnings FROM wallet_accounts WHERE user_id = $1 FOR UPDATE")
+            .bind(user_id)
+            .fetch_optional(&mut **tx)
+            .await?;
     let Some((coins, earnings)) = row else { return Ok(None) };
     let mut closing_entry = None;
     let total = coins + earnings;
@@ -249,7 +341,17 @@ pub async fn close_account(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) ->
         // harmless; the key only has to be unique.
         let key = format!("closure:{}", new_id());
         let memo = serde_json::json!({ "coins": coins, "earnings": earnings });
-        let entry = NewEntry { kind: "closure", reason: "account.deleted", key: &key, from: None, to: None, amount: total, fee: 0, refund_of: None, memo: &memo };
+        let entry = NewEntry {
+            kind: "closure",
+            reason: "account.deleted",
+            key: &key,
+            from: None,
+            to: None,
+            amount: total,
+            fee: 0,
+            refund_of: None,
+            memo: &memo,
+        };
         closing_entry = Some(post(tx, entry, &postings).await?);
     }
     sqlx::query("DELETE FROM wallet_accounts WHERE user_id = $1").bind(user_id).execute(&mut **tx).await?;

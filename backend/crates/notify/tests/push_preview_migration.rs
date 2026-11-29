@@ -50,7 +50,8 @@ async fn accounts_without_a_birthdate_keep_the_minors_preview() {
     }
     // A full stored by the default of its day, and the owners' own choices.
     sql(&ctx, "INSERT INTO notify_settings (user_id, push_preview) VALUES ($1, 1)", &defaulted).await;
-    sql(&ctx, "INSERT INTO notify_settings (user_id, push_preview, push_preview_chosen) VALUES ($1, 1, true)", &chose).await;
+    sql(&ctx, "INSERT INTO notify_settings (user_id, push_preview, push_preview_chosen) VALUES ($1, 1, true)", &chose)
+        .await;
     sql(&ctx, "INSERT INTO notify_settings (user_id, push_preview) VALUES ($1, 3)", &hid).await;
     // A bot goes by its owner, the adult.
     sqlx::query("UPDATE users SET bot = true, bot_owner_id = $2 WHERE id = $1")
@@ -69,7 +70,11 @@ async fn accounts_without_a_birthdate_keep_the_minors_preview() {
         gives_adult_birthdate(&ctx, user).await;
     }
     assert_eq!(preview(&ctx, &legacy).await, PushPreview::PUSH_PREVIEW_SENDER_ONLY, "as at sign-up");
-    assert_eq!(preview(&ctx, &defaulted).await, PushPreview::PUSH_PREVIEW_SENDER_ONLY, "an old default is not a choice");
+    assert_eq!(
+        preview(&ctx, &defaulted).await,
+        PushPreview::PUSH_PREVIEW_SENDER_ONLY,
+        "an old default is not a choice"
+    );
     assert_eq!(preview(&ctx, &chose).await, PushPreview::PUSH_PREVIEW_FULL, "their own choice stays");
     assert_eq!(preview(&ctx, &hid).await, PushPreview::PUSH_PREVIEW_HIDDEN, "only narrows");
     assert_eq!(preview(&ctx, &adult).await, PushPreview::PUSH_PREVIEW_FULL, "an adult's birthdate at sign-up");

@@ -131,7 +131,9 @@ impl Outbox {
             Delivery::Reliable => {
                 state.reliable_bytes += frame.len();
                 state.reliable.push_back(frame);
-                if state.reliable.len() > self.limits.reliable_frames || state.reliable_bytes > self.limits.reliable_bytes {
+                if state.reliable.len() > self.limits.reliable_frames
+                    || state.reliable_bytes > self.limits.reliable_bytes
+                {
                     // The client is hopelessly behind: nothing queued is worth sending anymore.
                     Self::discard(&mut state);
                     state.closing = Some(CloseReason::SlowConsumer);

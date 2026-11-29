@@ -46,8 +46,11 @@ impl FrameRate {
         while source > 60.5 {
             source /= 2.0;
         }
-        let nearest =
-            Self::COMMON.iter().copied().min_by(|a, b| (a.as_f64() - source).abs().total_cmp(&(b.as_f64() - source).abs())).expect("list is not empty");
+        let nearest = Self::COMMON
+            .iter()
+            .copied()
+            .min_by(|a, b| (a.as_f64() - source).abs().total_cmp(&(b.as_f64() - source).abs()))
+            .expect("list is not empty");
         if (nearest.as_f64() - source).abs() <= source * 0.01 {
             nearest
         } else {
@@ -181,8 +184,15 @@ mod tests {
 
     #[test]
     fn nothing_is_upscaled() {
-        assert_eq!(names(&ladder(3840, 2160, 30.0, 1080)), ["1080p", "720p", "480p", "360p", "240p"], "4K is capped at the top rung");
-        assert_eq!(summary(&ladder(640, 360, 30.0, 1080)), vec![("360p".to_owned(), 640, 360), ("240p".to_owned(), 426, 240)]);
+        assert_eq!(
+            names(&ladder(3840, 2160, 30.0, 1080)),
+            ["1080p", "720p", "480p", "360p", "240p"],
+            "4K is capped at the top rung"
+        );
+        assert_eq!(
+            summary(&ladder(640, 360, 30.0, 1080)),
+            vec![("360p".to_owned(), 640, 360), ("240p".to_owned(), 426, 240)]
+        );
         assert_eq!(summary(&ladder(320, 240, 30.0, 1080)), vec![("240p".to_owned(), 320, 240)]);
         assert_eq!(summary(&ladder(200, 100, 30.0, 1080)), vec![("100p".to_owned(), 200, 100)]);
         // 800p source: 720p is too close to be worth a rung of its own.

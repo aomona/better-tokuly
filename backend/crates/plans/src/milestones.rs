@@ -197,7 +197,7 @@ mod tests {
     fn an_anniversary_wins_over_a_day_count_on_the_same_day() {
         // Real counters hardly ever have two milestones on one day, so the
         // rule that picks between them is checked on its own.
-        let mut same_day = vec![
+        let mut same_day = [
             dated(Mark::Days(1000), "2026-01-01"),
             dated(Mark::Years(3), "2026-01-01"),
             dated(Mark::HalfYear, "2026-01-01"),

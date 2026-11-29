@@ -19,12 +19,14 @@ async fn preview_of(ctx: &Ctx, user: &TestUser) -> PushPreview {
 }
 
 async fn choose(ctx: &Ctx, user: &TestUser, preview: PushPreview) {
-    update_preferences(ctx, user, UpdatePreferencesRequest { push_preview: preview.into(), ..Default::default() }).await;
+    update_preferences(ctx, user, UpdatePreferencesRequest { push_preview: preview.into(), ..Default::default() })
+        .await;
 }
 
 /// `identity.user.created` as sent before it carried `minor`.
 async fn created(ctx: &Ctx, user: &TestUser) {
-    let event = event(USER_CREATED_TOPIC, serde_json::json!({ "user_id": user.id, "handle": user.handle, "invite_code": "" }));
+    let event =
+        event(USER_CREATED_TOPIC, serde_json::json!({ "user_id": user.id, "handle": user.handle, "invite_code": "" }));
     ctx.notify.handle_event(event).await.unwrap();
 }
 
@@ -115,13 +117,19 @@ async fn each_choice_decides_what_the_push_payload_carries() {
     // 表示しない
     let hidden = ctx.app.user("hidden").await;
     choose(&ctx, &hidden, PushPreview::PUSH_PREVIEW_HIDDEN).await;
-    let (message, _) = pushed_keyed(&ctx, &hidden, &aoi, &stub, "/push/hidden", Some(&format!("social.buzz:{}", aoi.id))).await;
+    let (message, _) =
+        pushed_keyed(&ctx, &hidden, &aoi, &stub, "/push/hidden", Some(&format!("social.buzz:{}", aoi.id))).await;
     let notification = &message["notification"];
-    assert_eq!((notification["title"].as_str(), notification["body"].as_str()), (Some("Tokuly"), Some("新しいお知らせがあるよ")));
+    assert_eq!(
+        (notification["title"].as_str(), notification["body"].as_str()),
+        (Some("Tokuly"), Some("新しいお知らせがあるよ"))
+    );
     assert_eq!(notification["navigate"], "http://localhost:8080/notifications", "a tap opens the inbox");
     let decrypted = message.to_string();
     assert!(!decrypted.contains(&aoi.id.to_string()), "the peer's ID from the collapse key: {decrypted}");
-    for hidden_text in ["やっほー", "新着メッセージ", "secret-photo", "ひみつの話", "あおい", aoi.handle.as_str(), "/chat/42", "chat"] {
+    for hidden_text in
+        ["やっほー", "新着メッセージ", "secret-photo", "ひみつの話", "あおい", aoi.handle.as_str(), "/chat/42", "chat"]
+    {
         assert!(!decrypted.contains(hidden_text), "{hidden_text:?} must not be in the payload: {decrypted}");
     }
     // No feature, no IDs: a generic kind and tag, nothing pointing at the entry.
@@ -143,7 +151,9 @@ async fn a_change_applies_to_pushes_still_waiting() {
     let (alice, bob) = (ctx.app.user("alice").await, ctx.app.user("bob").await);
     let subscription = Subscription::new(&format!("{}/push/waiting", stub.url));
     ctx.register(&alice, &RegisterDeviceRequest { locale: "ja".into(), ..subscription.request() }).await;
-    let RequestOutcome::Handled { push: PushDecision::Queued(job), .. } = ctx.deliver(&chat_message(&alice, &bob)).await else {
+    let RequestOutcome::Handled { push: PushDecision::Queued(job), .. } =
+        ctx.deliver(&chat_message(&alice, &bob)).await
+    else {
         panic!("a push was queued");
     };
     choose(&ctx, &alice, PushPreview::PUSH_PREVIEW_HIDDEN).await;
@@ -180,7 +190,8 @@ async fn the_default_is_decided_by_age_when_the_account_is_created() {
     let quiet = ctx.app.user("quiet").await;
     set_birthdate(&ctx, &quiet, 16).await;
     let hours = QuietHours { enabled: true, start_minute: 1320, end_minute: 420, ..Default::default() };
-    update_preferences(&ctx, &quiet, UpdatePreferencesRequest { quiet_hours: hours.into(), ..Default::default() }).await;
+    update_preferences(&ctx, &quiet, UpdatePreferencesRequest { quiet_hours: hours.into(), ..Default::default() })
+        .await;
     created(&ctx, &quiet).await;
     assert_eq!(preview_of(&ctx, &quiet).await, PushPreview::PUSH_PREVIEW_SENDER_ONLY);
 }
@@ -227,7 +238,11 @@ async fn unknown_choices_are_refused_and_unspecified_keeps_the_choice() {
     let request = serde_json::json!({ "pushPreview": 9 });
     let err = ctx
         .app
-        .call::<_, UpdatePreferencesResponse>("tokuly.notify.v1.PreferencesService/UpdatePreferences", Some(&alice), &request)
+        .call::<_, UpdatePreferencesResponse>(
+            "tokuly.notify.v1.PreferencesService/UpdatePreferences",
+            Some(&alice),
+            &request,
+        )
         .await
         .unwrap_err();
     assert_eq!(err.reason, "PUSH_PREVIEW_INVALID");
@@ -261,7 +276,11 @@ async fn a_minor_whose_sign_up_event_never_arrived_still_gets_sender_only() {
 async fn an_account_without_a_birthdate_starts_with_sender_only() {
     let ctx = start_insecure().await;
     let unknown = ctx.app.user("unknown").await;
-    sqlx::query("UPDATE users SET birthdate = NULL WHERE id = $1").bind(unknown.id).execute(&ctx.app.core.db).await.unwrap();
+    sqlx::query("UPDATE users SET birthdate = NULL WHERE id = $1")
+        .bind(unknown.id)
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
     created(&ctx, &unknown).await;
     assert_eq!(preview_of(&ctx, &unknown).await, PushPreview::PUSH_PREVIEW_SENDER_ONLY);
 }
@@ -391,14 +410,20 @@ async fn the_inbox_never_returns_an_unnamed_actor() {
     ctx.notify.handle_event(block).await.unwrap();
     assert!(ctx.inbox(&creator).await.notifications.iter().any(|n| n.id == id), "the sale stays after a block");
     let again = ctx.deliver(&sale).await;
-    assert!(matches!(again, RequestOutcome::Handled { notification_id: Some(_), .. }), "a sale after the block still arrives: {again:?}");
+    assert!(
+        matches!(again, RequestOutcome::Handled { notification_id: Some(_), .. }),
+        "a sale after the block still arrives: {again:?}"
+    );
     let other = ctx.app.user("other").await;
     let mute = tokuly_proto::notify::MuteUserRequest { user_id: buyer.id.to_string(), ..Default::default() };
     let _: tokuly_proto::notify::MuteUserResponse =
         ctx.app.call("tokuly.notify.v1.PreferencesService/MuteUser", Some(&other), &mute).await.unwrap();
     let to_other = tokuly_core::outbound::NotificationRequest { user_id: other.id, ..sale.clone() };
     let muted = ctx.deliver(&to_other).await;
-    assert!(matches!(muted, RequestOutcome::Handled { notification_id: Some(_), .. }), "a mute does not hold it back: {muted:?}");
+    assert!(
+        matches!(muted, RequestOutcome::Handled { notification_id: Some(_), .. }),
+        "a mute does not hold it back: {muted:?}"
+    );
 }
 
 const USER_BLOCKED_TOPIC_NAME: &str = "social.user.blocked";

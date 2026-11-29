@@ -14,36 +14,71 @@ pub struct WalletConfig {
 
     /// Share of every transfer between users (gifts, stamp pack sales) the
     /// platform keeps, in percent (0-100).
-    #[arg(id = "wallet_platform_fee_percent", long = "wallet-platform-fee-percent", env = "TOKULY_WALLET_PLATFORM_FEE_PERCENT", default_value_t = 30)]
+    #[arg(
+        id = "wallet_platform_fee_percent",
+        long = "wallet-platform-fee-percent",
+        env = "TOKULY_WALLET_PLATFORM_FEE_PERCENT",
+        default_value_t = 30
+    )]
     pub platform_fee_percent: u32,
 
     /// Daily login bonus ladder: coins for streak day 1, 2, ... separated by
     /// commas. After the last step the ladder starts over. Empty disables the
     /// bonus.
-    #[arg(id = "wallet_daily_bonus_coins", long = "wallet-daily-bonus-coins", env = "TOKULY_WALLET_DAILY_BONUS_COINS", default_value = "10,10,15,15,20,20,50")]
+    #[arg(
+        id = "wallet_daily_bonus_coins",
+        long = "wallet-daily-bonus-coins",
+        env = "TOKULY_WALLET_DAILY_BONUS_COINS",
+        default_value = "10,10,15,15,20,20,50"
+    )]
     pub daily_bonus_coins: String,
 
     /// Smallest number of earned coins a payout request may ask for.
-    #[arg(id = "wallet_payout_min_coins", long = "wallet-payout-min-coins", env = "TOKULY_WALLET_PAYOUT_MIN_COINS", default_value_t = 1000)]
+    #[arg(
+        id = "wallet_payout_min_coins",
+        long = "wallet-payout-min-coins",
+        env = "TOKULY_WALLET_PAYOUT_MIN_COINS",
+        default_value_t = 1000
+    )]
     pub payout_min_coins: i64,
 
     /// Currency payouts are made in (ISO 4217).
-    #[arg(id = "wallet_payout_currency", long = "wallet-payout-currency", env = "TOKULY_WALLET_PAYOUT_CURRENCY", default_value = "JPY")]
+    #[arg(
+        id = "wallet_payout_currency",
+        long = "wallet-payout-currency",
+        env = "TOKULY_WALLET_PAYOUT_CURRENCY",
+        default_value = "JPY"
+    )]
     pub payout_currency: String,
 
     /// Money paid per 100 earned coins, in the minor unit of the payout
     /// currency (100 = ¥100 for JPY).
-    #[arg(id = "wallet_payout_minor_per_100_coins", long = "wallet-payout-minor-per-100-coins", env = "TOKULY_WALLET_PAYOUT_MINOR_PER_100_COINS", default_value_t = 100)]
+    #[arg(
+        id = "wallet_payout_minor_per_100_coins",
+        long = "wallet-payout-minor-per-100-coins",
+        env = "TOKULY_WALLET_PAYOUT_MINOR_PER_100_COINS",
+        default_value_t = 100
+    )]
     pub payout_minor_per_100_coins: i64,
 
     /// Minutes a purchase may stay unpaid before it expires.
-    #[arg(id = "wallet_purchase_ttl_minutes", long = "wallet-purchase-ttl-minutes", env = "TOKULY_WALLET_PURCHASE_TTL_MINUTES", default_value_t = 60)]
+    #[arg(
+        id = "wallet_purchase_ttl_minutes",
+        long = "wallet-purchase-ttl-minutes",
+        env = "TOKULY_WALLET_PURCHASE_TTL_MINUTES",
+        default_value_t = 60
+    )]
     pub purchase_ttl_minutes: i64,
 
     /// Most an account under 18 may spend in a calendar month (Japan time),
     /// in yen: coin purchases plus coins sent to other people (one coin
     /// counts as ¥1). A protection: not changed from the console.
-    #[arg(id = "wallet_minor_monthly_limit_yen", long = "wallet-minor-monthly-limit-yen", env = "TOKULY_WALLET_MINOR_MONTHLY_LIMIT_YEN", default_value_t = 5000)]
+    #[arg(
+        id = "wallet_minor_monthly_limit_yen",
+        long = "wallet-minor-monthly-limit-yen",
+        env = "TOKULY_WALLET_MINOR_MONTHLY_LIMIT_YEN",
+        default_value_t = 5000
+    )]
     pub minor_monthly_limit_yen: i64,
 }
 
@@ -76,7 +111,9 @@ impl WalletConfig {
             .filter(|step| !step.is_empty())
             .map(|step| match step.parse::<i64>() {
                 Ok(coins) if (1..=1_000_000).contains(&coins) => Ok(coins),
-                _ => anyhow::bail!("TOKULY_WALLET_DAILY_BONUS_COINS: `{step}` is not a coin amount between 1 and 1,000,000"),
+                _ => anyhow::bail!(
+                    "TOKULY_WALLET_DAILY_BONUS_COINS: `{step}` is not a coin amount between 1 and 1,000,000"
+                ),
             })
             .collect()
     }
@@ -85,8 +122,14 @@ impl WalletConfig {
     pub fn validate(&self) -> anyhow::Result<()> {
         anyhow::ensure!(self.platform_fee_percent <= 100, "TOKULY_WALLET_PLATFORM_FEE_PERCENT must be 0-100");
         anyhow::ensure!(self.payout_min_coins >= 1, "TOKULY_WALLET_PAYOUT_MIN_COINS must be at least 1");
-        anyhow::ensure!(self.payout_minor_per_100_coins >= 0, "TOKULY_WALLET_PAYOUT_MINOR_PER_100_COINS cannot be negative");
-        anyhow::ensure!(is_currency_code(&self.payout_currency), "TOKULY_WALLET_PAYOUT_CURRENCY must be a 3-letter ISO 4217 code");
+        anyhow::ensure!(
+            self.payout_minor_per_100_coins >= 0,
+            "TOKULY_WALLET_PAYOUT_MINOR_PER_100_COINS cannot be negative"
+        );
+        anyhow::ensure!(
+            is_currency_code(&self.payout_currency),
+            "TOKULY_WALLET_PAYOUT_CURRENCY must be a 3-letter ISO 4217 code"
+        );
         anyhow::ensure!(self.purchase_ttl_minutes >= 1, "TOKULY_WALLET_PURCHASE_TTL_MINUTES must be at least 1");
         anyhow::ensure!(self.minor_monthly_limit_yen >= 0, "TOKULY_WALLET_MINOR_MONTHLY_LIMIT_YEN cannot be negative");
         self.daily_bonus_cycle().map(|_| ())
@@ -108,9 +151,7 @@ impl WalletConfig {
     /// environment only: addresses, credentials, egress guards, paths,
     /// money and privacy floors never belong here (backend/README.md,
     /// "Declaring a setting").
-    pub const CONSOLE_EDITABLE: &'static [&'static str] = &[
-        "purchase_ttl_minutes",
-    ];
+    pub const CONSOLE_EDITABLE: &'static [&'static str] = &["purchase_ttl_minutes"];
 }
 
 #[cfg(test)]
@@ -146,7 +187,16 @@ mod tests {
 
     #[test]
     fn flags_are_prefixed_and_parse() {
-        let cfg = parse(&["--wallet-dev-provider", "false", "--wallet-platform-fee-percent", "20", "--wallet-daily-bonus-coins", "5,5,30", "--wallet-payout-currency", "USD"]);
+        let cfg = parse(&[
+            "--wallet-dev-provider",
+            "false",
+            "--wallet-platform-fee-percent",
+            "20",
+            "--wallet-daily-bonus-coins",
+            "5,5,30",
+            "--wallet-payout-currency",
+            "USD",
+        ]);
         assert_eq!(cfg.dev_provider, Some(false));
         assert_eq!((cfg.platform_fee_percent, cfg.payout_currency.as_str()), (20, "USD"));
         assert_eq!(cfg.daily_bonus_cycle().unwrap(), vec![5, 5, 30]);

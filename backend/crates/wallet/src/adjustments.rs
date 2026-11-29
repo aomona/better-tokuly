@@ -48,7 +48,13 @@ pub(crate) struct AdjustmentInput {
     pub idempotency_key: String,
 }
 
-pub(crate) fn validate_adjustment(user_id: &str, account: Option<LedgerAccount>, delta: i64, reason: &str, idempotency_key: &str) -> AppResult<AdjustmentInput> {
+pub(crate) fn validate_adjustment(
+    user_id: &str,
+    account: Option<LedgerAccount>,
+    delta: i64,
+    reason: &str,
+    idempotency_key: &str,
+) -> AppResult<AdjustmentInput> {
     let user_id = parse_id(user_id)?;
     let account = match account {
         Some(LedgerAccount::LEDGER_ACCOUNT_COINS) => Account::Coins,
@@ -63,9 +69,25 @@ pub(crate) fn validate_adjustment(user_id: &str, account: Option<LedgerAccount>,
     );
     let reason = reason.trim();
     ensure!(!reason.is_empty(), invalid, "REASON_REQUIRED", "say why the balance is being adjusted");
-    ensure!(reason.chars().count() <= MAX_REASON_CHARS, invalid, "REASON_TOO_LONG", "the reason is at most {MAX_REASON_CHARS} characters");
-    ensure!(idempotency_key.len() <= 200, invalid, "IDEMPOTENCY_KEY_INVALID", "an idempotency key is at most 200 characters");
-    Ok(AdjustmentInput { user_id, account, delta, reason: reason.to_owned(), idempotency_key: idempotency_key.to_owned() })
+    ensure!(
+        reason.chars().count() <= MAX_REASON_CHARS,
+        invalid,
+        "REASON_TOO_LONG",
+        "the reason is at most {MAX_REASON_CHARS} characters"
+    );
+    ensure!(
+        idempotency_key.len() <= 200,
+        invalid,
+        "IDEMPOTENCY_KEY_INVALID",
+        "an idempotency key is at most 200 characters"
+    );
+    Ok(AdjustmentInput {
+        user_id,
+        account,
+        delta,
+        reason: reason.to_owned(),
+        idempotency_key: idempotency_key.to_owned(),
+    })
 }
 
 fn account_to_proto(account: &str) -> LedgerAccount {
@@ -81,7 +103,8 @@ impl AdjustmentRow {
     /// adjustment itself when the request describes the same change (a
     /// retry), `IDEMPOTENCY_KEY_REUSED` when it describes another one.
     fn answer_retry(self, input: &AdjustmentInput) -> AppResult<Self> {
-        let same = self.user_id == Some(input.user_id) && self.account == input.account.name() && self.delta == input.delta;
+        let same =
+            self.user_id == Some(input.user_id) && self.account == input.account.name() && self.delta == input.delta;
         if same { Ok(self) } else { Err(key_reused()) }
     }
 }
@@ -99,7 +122,11 @@ impl Wallet {
         if let Some(existing) = self.adjustment_by_key(&self.core.db, admin_id, &input.idempotency_key).await? {
             return existing.answer_retry(input);
         }
-        let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL)").bind(input.user_id).fetch_one(&self.core.db).await?;
+        let exists: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL)")
+                .bind(input.user_id)
+                .fetch_one(&self.core.db)
+                .await?;
         ensure!(exists, not_found, "USER_NOT_FOUND", "user not found");
 
         let adjustment_id = new_id();
@@ -111,7 +138,15 @@ impl Wallet {
             return existing.answer_retry(input);
         }
         let memo = serde_json::json!({ "adjustment_id": adjustment_id });
-        let posted = ledger_tx::adjust(&mut tx, input.user_id, input.account, input.delta, &format!("adjustment:{adjustment_id}"), &memo).await?;
+        let posted = ledger_tx::adjust(
+            &mut tx,
+            input.user_id,
+            input.account,
+            input.delta,
+            &format!("adjustment:{adjustment_id}"),
+            &memo,
+        )
+        .await?;
         let inserted: Result<AdjustmentRow, sqlx::Error> = sqlx::query_as(concat!(
             "INSERT INTO wallet_adjustments (id, admin_id, user_id, account, delta, reason, idempotency_key, entry_id)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ",
@@ -138,25 +173,47 @@ impl Wallet {
         Ok(adjustment)
     }
 
-    async fn adjustment_by_key<'e>(&self, executor: impl sqlx::PgExecutor<'e>, admin_id: Uuid, idempotency_key: &str) -> AppResult<Option<AdjustmentRow>> {
+    async fn adjustment_by_key<'e>(
+        &self,
+        executor: impl sqlx::PgExecutor<'e>,
+        admin_id: Uuid,
+        idempotency_key: &str,
+    ) -> AppResult<Option<AdjustmentRow>> {
         if idempotency_key.is_empty() {
             return Ok(None);
         }
-        Ok(sqlx::query_as(concat!("SELECT ", adjustment_columns!(), " FROM wallet_adjustments WHERE admin_id = $1 AND idempotency_key = $2"))
-            .bind(admin_id)
-            .bind(idempotency_key)
-            .fetch_optional(executor)
-            .await?)
+        Ok(sqlx::query_as(concat!(
+            "SELECT ",
+            adjustment_columns!(),
+            " FROM wallet_adjustments WHERE admin_id = $1 AND idempotency_key = $2"
+        ))
+        .bind(admin_id)
+        .bind(idempotency_key)
+        .fetch_optional(executor)
+        .await?)
     }
 
     /// One page of the adjustment log, newest first; optionally one user's.
-    pub(crate) async fn adjustments_page(&self, user_id: Option<Uuid>, page: &Page) -> AppResult<(Vec<AdjustmentRow>, PageInfo)> {
+    pub(crate) async fn adjustments_page(
+        &self,
+        user_id: Option<Uuid>,
+        page: &Page,
+    ) -> AppResult<(Vec<AdjustmentRow>, PageInfo)> {
         let before = page.decode::<Uuid>()?.unwrap_or(NEWEST);
         // Two statements rather than one with an optional filter, so each
         // can walk its index (`(user_id, id)` or the primary key) in order.
         let query = match user_id {
-            Some(user_id) => sqlx::query_as(concat!("SELECT ", adjustment_columns!(), " FROM wallet_adjustments WHERE user_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3")).bind(user_id),
-            None => sqlx::query_as(concat!("SELECT ", adjustment_columns!(), " FROM wallet_adjustments WHERE id < $1 ORDER BY id DESC LIMIT $2")),
+            Some(user_id) => sqlx::query_as(concat!(
+                "SELECT ",
+                adjustment_columns!(),
+                " FROM wallet_adjustments WHERE user_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3"
+            ))
+            .bind(user_id),
+            None => sqlx::query_as(concat!(
+                "SELECT ",
+                adjustment_columns!(),
+                " FROM wallet_adjustments WHERE id < $1 ORDER BY id DESC LIMIT $2"
+            )),
         };
         let mut rows: Vec<AdjustmentRow> = query.bind(before).bind(page.fetch()).fetch_all(&self.core.db).await?;
         let info = page.finish(&mut rows, |row| row.id);
@@ -193,8 +250,24 @@ mod tests {
     #[test]
     fn a_valid_adjustment_is_normalized() {
         let user = new_id();
-        let input = validate_adjustment(&user.to_string(), Some(LedgerAccount::LEDGER_ACCOUNT_EARNINGS), -250, "  二重付与の取り消し ", "k").unwrap();
-        assert_eq!(input, AdjustmentInput { user_id: user, account: Account::Earnings, delta: -250, reason: "二重付与の取り消し".into(), idempotency_key: "k".into() });
+        let input = validate_adjustment(
+            &user.to_string(),
+            Some(LedgerAccount::LEDGER_ACCOUNT_EARNINGS),
+            -250,
+            "  二重付与の取り消し ",
+            "k",
+        )
+        .unwrap();
+        assert_eq!(
+            input,
+            AdjustmentInput {
+                user_id: user,
+                account: Account::Earnings,
+                delta: -250,
+                reason: "二重付与の取り消し".into(),
+                idempotency_key: "k".into()
+            }
+        );
     }
 
     #[test]
@@ -203,7 +276,10 @@ mod tests {
         let cases: Vec<(&str, AppResult<AdjustmentInput>)> = vec![
             ("INVALID_ID", validate_adjustment("nope", COINS, 5, "r", "")),
             ("ACCOUNT_INVALID", validate_adjustment(&user, None, 5, "r", "")),
-            ("ACCOUNT_INVALID", validate_adjustment(&user, Some(LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED), 5, "r", "")),
+            (
+                "ACCOUNT_INVALID",
+                validate_adjustment(&user, Some(LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED), 5, "r", ""),
+            ),
             ("AMOUNT_INVALID", validate_adjustment(&user, COINS, 0, "r", "")),
             ("AMOUNT_INVALID", validate_adjustment(&user, COINS, MAX_AMOUNT + 1, "r", "")),
             ("AMOUNT_INVALID", validate_adjustment(&user, COINS, i64::MIN, "r", "")),

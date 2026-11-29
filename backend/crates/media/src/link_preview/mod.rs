@@ -86,7 +86,12 @@ pub fn normalize_url(input: &str) -> AppResult<Url> {
     let input = input.trim();
     ensure!(!input.is_empty() && input.len() <= MAX_URL_LENGTH, invalid, "URL_INVALID", "the URL is empty or too long");
     let mut url = Url::parse(input).map_err(|_| AppError::invalid("URL_INVALID", "not a valid URL"))?;
-    ensure!(matches!(url.scheme(), "http" | "https") && url.host_str().is_some_and(|h| !h.is_empty()), invalid, "URL_INVALID", "only http(s) links have previews");
+    ensure!(
+        matches!(url.scheme(), "http" | "https") && url.host_str().is_some_and(|h| !h.is_empty()),
+        invalid,
+        "URL_INVALID",
+        "only http(s) links have previews"
+    );
     url.set_fragment(None);
     Ok(url)
 }
@@ -130,7 +135,11 @@ fn preview_from_html(requested: &Url, page: &Page) -> Option<LinkPreview> {
         return None;
     }
     let favicon = if meta.favicon.is_empty() { "/favicon.ico" } else { &meta.favicon };
-    let site_name = if meta.site_name.is_empty() { page.url.host_str().unwrap_or_default().trim_start_matches("www.").to_owned() } else { meta.site_name };
+    let site_name = if meta.site_name.is_empty() {
+        page.url.host_str().unwrap_or_default().trim_start_matches("www.").to_owned()
+    } else {
+        meta.site_name
+    };
     Some(LinkPreview {
         url: requested.to_string(),
         title: meta.title,
@@ -159,7 +168,11 @@ fn preview_from_image(requested: &Url, page: &Page) -> LinkPreview {
 /// The preview of a recognised embed, from its oEmbed document when there is one.
 fn preview_from_oembed(requested: &Url, embed: &Embed, document: Option<OEmbed>) -> LinkPreview {
     let document = document.unwrap_or_default();
-    let image_url = if document.thumbnail_url.starts_with("https://") { document.thumbnail_url } else { embed.fallback_image().unwrap_or_default() };
+    let image_url = if document.thumbnail_url.starts_with("https://") {
+        document.thumbnail_url
+    } else {
+        embed.fallback_image().unwrap_or_default()
+    };
     LinkPreview {
         url: requested.to_string(),
         title: document.title,
@@ -228,12 +241,19 @@ impl Previews {
     /// this minute (pictures have their own budget, see [`image_proxy`]).
     async fn may_fetch_from(&self, core: &Core, url: &Url) -> bool {
         let server = format!("{}:{}", url.host_str().unwrap_or_default(), url.port_or_known_default().unwrap_or(0));
-        core.cache.rate_limit(&format!("media:preview-host:{server}"), HOST_FETCHES_PER_MINUTE, Duration::from_secs(60)).await.is_ok()
+        core.cache
+            .rate_limit(&format!("media:preview-host:{server}"), HOST_FETCHES_PER_MINUTE, Duration::from_secs(60))
+            .await
+            .is_ok()
     }
 
     async fn fetch_page(&self, url: &Url) -> Option<LinkPreview> {
         match fetch::fetch(&self.client, self.policy, url.clone(), HTML_ACCEPT).await {
-            Ok(page) if page.content_type.starts_with("text/html") || page.content_type.starts_with("application/xhtml") => preview_from_html(url, &page),
+            Ok(page)
+                if page.content_type.starts_with("text/html") || page.content_type.starts_with("application/xhtml") =>
+            {
+                preview_from_html(url, &page)
+            }
             Ok(page) if page.content_type.starts_with("image/") => Some(preview_from_image(url, &page)),
             Ok(_) => None,
             Err(error) => {
@@ -275,7 +295,10 @@ impl Previews {
     }
 
     async fn store(&self, core: &Core, key: &str, url: &Url, preview: Option<&LinkPreview>) -> AppResult<()> {
-        let json = preview.map(serde_json::to_value).transpose().map_err(|e| AppError::internal(anyhow::anyhow!("preview encode: {e}")))?;
+        let json = preview
+            .map(serde_json::to_value)
+            .transpose()
+            .map_err(|e| AppError::internal(anyhow::anyhow!("preview encode: {e}")))?;
         sqlx::query(
             "INSERT INTO link_previews (url_hash, url, preview, fetched_at) VALUES ($1, $2, $3, now())
              ON CONFLICT (url_hash) DO UPDATE SET url = EXCLUDED.url, preview = EXCLUDED.preview, fetched_at = now()",
@@ -292,8 +315,12 @@ impl Previews {
 fn log_failure(url: &Url, error: &FetchError) {
     match error {
         // Worth seeing: someone pointed the fetcher at something internal.
-        FetchError::Refused(refusal) => tracing::warn!(host = url.host_str().unwrap_or_default(), %refusal, "link preview refused"),
-        other => tracing::debug!(host = url.host_str().unwrap_or_default(), error = %other, "link preview fetch failed"),
+        FetchError::Refused(refusal) => {
+            tracing::warn!(host = url.host_str().unwrap_or_default(), %refusal, "link preview refused")
+        }
+        other => {
+            tracing::debug!(host = url.host_str().unwrap_or_default(), error = %other, "link preview fetch failed")
+        }
     }
 }
 
@@ -302,13 +329,26 @@ mod tests {
     use super::*;
 
     fn page(url: &str, content_type: &str, body: &str) -> Page {
-        Page { url: Url::parse(url).unwrap(), content_type: content_type.to_owned(), body: bytes::Bytes::copy_from_slice(body.as_bytes()), truncated: false }
+        Page {
+            url: Url::parse(url).unwrap(),
+            content_type: content_type.to_owned(),
+            body: bytes::Bytes::copy_from_slice(body.as_bytes()),
+            truncated: false,
+        }
     }
 
     #[test]
     fn urls_are_normalised_and_validated() {
         assert_eq!(normalize_url("  https://Example.com/a?b=1#frag ").unwrap().as_str(), "https://example.com/a?b=1");
-        for bad in ["", "not a url", "ftp://example.com/x", "javascript:alert(1)", "file:///etc/passwd", "http://", "mailto:a@example.com"] {
+        for bad in [
+            "",
+            "not a url",
+            "ftp://example.com/x",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "http://",
+            "mailto:a@example.com",
+        ] {
             let error = normalize_url(bad).unwrap_err();
             assert_eq!(error.reason, "URL_INVALID", "{bad}");
         }
@@ -336,7 +376,8 @@ mod tests {
         let requested = Url::parse("https://example.com/").unwrap();
         assert!(preview_from_html(&requested, &page("https://example.com/", "text/html", "<p>hi</p>")).is_none());
         // Without an explicit icon the conventional location is assumed.
-        let titled = preview_from_html(&requested, &page("https://example.com/a/b", "text/html", "<title>T</title>")).unwrap();
+        let titled =
+            preview_from_html(&requested, &page("https://example.com/a/b", "text/html", "<title>T</title>")).unwrap();
         assert_eq!(titled.favicon_url, "https://example.com/favicon.ico");
     }
 
@@ -359,7 +400,10 @@ mod tests {
         .unwrap();
         let preview = preview_from_oembed(&requested, &embed, Some(document));
         assert_eq!((preview.embed_provider.as_str(), preview.embed_id.as_str()), ("youtube", "dQw4w9WgXcQ"));
-        assert_eq!((preview.title.as_str(), preview.description.as_str(), preview.site_name.as_str()), ("Never Gonna Give You Up", "Rick Astley", "YouTube"));
+        assert_eq!(
+            (preview.title.as_str(), preview.description.as_str(), preview.site_name.as_str()),
+            ("Never Gonna Give You Up", "Rick Astley", "YouTube")
+        );
         assert_eq!((preview.image_width, preview.image_height), (480, 360));
 
         // Provider unreachable: still an embed, with the predictable thumbnail.

@@ -462,7 +462,11 @@ mod tests {
         assert_eq!(map(Visibility::VISIBILITY_CIRCLE, Some(circle)), ContentAudience::Circle(circle));
         assert_eq!(map(Visibility::VISIBILITY_CIRCLE, None), ContentAudience::Private);
         assert_eq!(map(Visibility::VISIBILITY_UNSPECIFIED, None), ContentAudience::Private);
-        assert_eq!(ContentAudience::from_stored(99, None), ContentAudience::Private, "an unknown number is never public");
+        assert_eq!(
+            ContentAudience::from_stored(99, None),
+            ContentAudience::Private,
+            "an unknown number is never public"
+        );
     }
 
     #[test]

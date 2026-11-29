@@ -71,7 +71,10 @@ pub(crate) type Slot = std::sync::OnceLock<Arc<dyn PositionCheck>>;
 
 /// The error for a claim a device with only approximate locations made.
 pub(crate) fn too_coarse() -> AppError {
-    AppError::precondition("LOCATION_TOO_COARSE", "your location is too approximate; turn on precise location and try again")
+    AppError::precondition(
+        "LOCATION_TOO_COARSE",
+        "your location is too approximate; turn on precise location and try again",
+    )
 }
 
 /// The error for a claim the check refused (or could not confirm).

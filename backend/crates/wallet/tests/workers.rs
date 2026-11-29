@@ -13,13 +13,19 @@ use tokuly_wallet::ledger;
 #[tokio::test]
 async fn spawned_workers_push_balance_changes_and_close_deleted_wallets() {
     let (app, wallet) = app().await;
-    tokio::spawn(tokuly_core::events::run_outbox_relay(app.core.db.clone(), app.core.bus.clone(), app.core.shutdown.clone()));
+    tokio::spawn(tokuly_core::events::run_outbox_relay(
+        app.core.db.clone(),
+        app.core.bus.clone(),
+        app.core.shutdown.clone(),
+    ));
     wallet.spawn_workers();
 
     let (fan, streamer) = (app.user("fan").await, app.user("streamer").await);
     let mut frames = app.listen_user(streamer.id).await;
     fund(&app, &fan, 1000).await;
-    ledger::transfer(&app.core, fan.id, streamer.id, 300, 30, "live.gift", &key("gift"), serde_json::json!({})).await.unwrap();
+    ledger::transfer(&app.core, fan.id, streamer.id, 300, 30, "live.gift", &key("gift"), serde_json::json!({}))
+        .await
+        .unwrap();
 
     // The consumer picks the event up from the stream and pushes the balance.
     let frame = frames.next(Duration::from_secs(20)).await.expect("the consumer pushed the balance change");
@@ -28,10 +34,21 @@ async fn spawned_workers_push_balance_changes_and_close_deleted_wallets() {
     assert_eq!(change.balance.as_option().unwrap().earnings, 210);
 
     // `identity.user.deleted` reaches the same consumer.
-    tokuly_core::events::emit(&app.core.db, "identity.user.deleted", Some(streamer.id), &serde_json::json!({ "user_id": streamer.id })).await.unwrap();
+    tokuly_core::events::emit(
+        &app.core.db,
+        "identity.user.deleted",
+        Some(streamer.id),
+        &serde_json::json!({ "user_id": streamer.id }),
+    )
+    .await
+    .unwrap();
     let mut closed = false;
     for _ in 0..100 {
-        let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM wallet_accounts WHERE user_id = $1").bind(streamer.id).fetch_one(&app.core.db).await.unwrap();
+        let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM wallet_accounts WHERE user_id = $1")
+            .bind(streamer.id)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
         if accounts == 0 {
             closed = true;
             break;

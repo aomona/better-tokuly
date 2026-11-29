@@ -42,14 +42,33 @@ impl Wallet {
         // instead of crediting an account that is about to disappear.
         for (payout_id, hold_entry_id) in open_payouts {
             ledger_tx::release_payout(&mut tx, hold_entry_id, "payout.cancelled").await?;
-            sqlx::query("UPDATE wallet_payout_requests SET status = 'cancelled', review_note = 'account deleted' WHERE id = $1").bind(payout_id).execute(&mut *tx).await?;
+            sqlx::query(
+                "UPDATE wallet_payout_requests SET status = 'cancelled', review_note = 'account deleted' WHERE id = $1",
+            )
+            .bind(payout_id)
+            .execute(&mut *tx)
+            .await?;
         }
-        sqlx::query("UPDATE wallet_payout_requests SET user_id = NULL, destination = NULL, note = '' WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
+        sqlx::query(
+            "UPDATE wallet_payout_requests SET user_id = NULL, destination = NULL, note = '' WHERE user_id = $1",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
 
         // An unpaid checkout of a deleted account must not complete later.
-        sqlx::query("UPDATE wallet_purchases SET status = 'cancelled' WHERE user_id = $1 AND status = 'pending'").bind(user_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE wallet_purchases SET user_id = NULL WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE wallet_adjustments SET user_id = NULL WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE wallet_purchases SET status = 'cancelled' WHERE user_id = $1 AND status = 'pending'")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE wallet_purchases SET user_id = NULL WHERE user_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE wallet_adjustments SET user_id = NULL WHERE user_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
 
         sqlx::query("DELETE FROM wallet_daily_bonuses WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
         sqlx::query("DELETE FROM wallet_entry_notices WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;

@@ -133,7 +133,10 @@ impl Plans {
     /// served from the social domain's cache).
     pub(crate) async fn friendship(&self, user: Uuid, friend: Uuid) -> AppResult<Friendship> {
         let link = graph::friend_link(&self.core, user, friend).await?;
-        Ok(Friendship { since: link.map(|link| link.since), best_friend: link.is_some_and(|link| link.is_best_friend()) })
+        Ok(Friendship {
+            since: link.map(|link| link.since),
+            best_friend: link.is_some_and(|link| link.is_best_friend()),
+        })
     }
 
     /// Whether `friend` is one of `owner`'s best friends. The two must be

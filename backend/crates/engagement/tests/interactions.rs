@@ -268,7 +268,7 @@ async fn who_reacted_is_public_for_emoji_and_private_for_likes() {
     assert_eq!(handles(&everyone), [dave.handle.clone(), carol.handle.clone()]);
     assert_eq!(everyone.reactors[0].reaction.emoji, "🔥");
     let fire = list(Some(&bob), ReactionKind::REACTION_KIND_EMOJI, "🔥").await.unwrap();
-    assert_eq!(handles(&fire), [dave.handle.clone()]);
+    assert_eq!(handles(&fire), [dave.handle.as_str()]);
 
     // Likes: the owner only. Dislikes: nobody.
     assert_eq!(
@@ -281,7 +281,7 @@ async fn who_reacted_is_public_for_emoji_and_private_for_likes() {
         "REACTION_LIST_PRIVATE"
     );
     let likers = list(Some(&owner), ReactionKind::REACTION_KIND_LIKE, "").await.unwrap();
-    assert_eq!(handles(&likers), [bob.handle.clone()]);
+    assert_eq!(handles(&likers), [bob.handle.as_str()]);
     let for_owner = list(Some(&owner), ReactionKind::REACTION_KIND_UNSPECIFIED, "").await.unwrap();
     assert_eq!(handles(&for_owner), [dave.handle.clone(), carol.handle.clone(), bob.handle.clone()]);
 
@@ -304,7 +304,7 @@ async fn who_reacted_is_public_for_emoji_and_private_for_likes() {
     // People in a block with the viewer are left out.
     ctx.block(&bob, &dave).await;
     let for_bob = list(Some(&bob), ReactionKind::REACTION_KIND_EMOJI, "").await.unwrap();
-    assert_eq!(handles(&for_bob), [carol.handle.clone()]);
+    assert_eq!(handles(&for_bob), [carol.handle.as_str()]);
 }
 
 #[tokio::test]

@@ -9,12 +9,12 @@
 //!   [`crate::dead_letters`]).
 use std::time::Duration;
 
+pub use async_nats::connection::State as ConnectionState;
 use async_nats::jetstream::{
     self,
     consumer::{self, pull},
     stream::{self, RetentionPolicy, StorageType},
 };
-pub use async_nats::connection::State as ConnectionState;
 use bytes::Bytes;
 
 use crate::error::{AppError, AppResult};
@@ -87,11 +87,7 @@ impl Bus {
 
     /// The namespaced form of a subject.
     pub fn subject(&self, subject: &str) -> String {
-        if self.prefix.is_empty() {
-            subject.to_owned()
-        } else {
-            format!("{}.{subject}", self.prefix)
-        }
+        if self.prefix.is_empty() { subject.to_owned() } else { format!("{}.{subject}", self.prefix) }
     }
 
     /// A subject as received from the bus without this deployment's
@@ -105,47 +101,18 @@ impl Bus {
 
     /// The namespaced form of a stream name.
     pub fn stream_name(&self, name: &str) -> String {
-        if self.prefix.is_empty() {
-            name.to_owned()
-        } else {
-            format!("{}_{name}", self.prefix)
-        }
+        if self.prefix.is_empty() { name.to_owned() } else { format!("{}_{name}", self.prefix) }
     }
 
     /// Creates the JetStream streams if they do not exist yet. Idempotent.
     pub async fn ensure_streams(&self) -> anyhow::Result<()> {
         let day = Duration::from_secs(24 * 3600);
         let specs = [
-            (
-                STREAM_EVENTS,
-                vec!["evt.>"],
-                RetentionPolicy::Limits,
-                7 * day,
-            ),
-            (
-                STREAM_JOBS,
-                vec!["job.>"],
-                RetentionPolicy::WorkQueue,
-                14 * day,
-            ),
-            (
-                STREAM_ANALYTICS,
-                vec!["an.>"],
-                RetentionPolicy::Limits,
-                3 * day,
-            ),
-            (
-                STREAM_LOCATIONS,
-                vec!["loc.>"],
-                RetentionPolicy::Limits,
-                day,
-            ),
-            (
-                STREAM_DEAD,
-                vec!["dead.>"],
-                RetentionPolicy::Limits,
-                self.dead_letter_retention,
-            ),
+            (STREAM_EVENTS, vec!["evt.>"], RetentionPolicy::Limits, 7 * day),
+            (STREAM_JOBS, vec!["job.>"], RetentionPolicy::WorkQueue, 14 * day),
+            (STREAM_ANALYTICS, vec!["an.>"], RetentionPolicy::Limits, 3 * day),
+            (STREAM_LOCATIONS, vec!["loc.>"], RetentionPolicy::Limits, day),
+            (STREAM_DEAD, vec!["dead.>"], RetentionPolicy::Limits, self.dead_letter_retention),
         ];
         for (name, subjects, retention, max_age) in specs {
             // Create-or-update, so a release that changes a stream's settings
@@ -168,17 +135,11 @@ impl Bus {
     }
 
     /// Fire-and-forget publish on core NATS.
-    pub async fn publish(
-        &self,
-        subject: impl Into<String>,
-        payload: impl Into<Bytes>,
-    ) -> AppResult<()> {
+    pub async fn publish(&self, subject: impl Into<String>, payload: impl Into<Bytes>) -> AppResult<()> {
         self.client
             .publish(self.subject(&subject.into()), payload.into())
             .await
-            .map_err(|e| {
-                AppError::unavailable("BUS_UNAVAILABLE", format!("bus publish failed: {e}"))
-            })
+            .map_err(|e| AppError::unavailable("BUS_UNAVAILABLE", format!("bus publish failed: {e}")))
     }
 
     /// Like [`Self::publish`], with headers (read by the receiver, never
@@ -192,16 +153,15 @@ impl Bus {
         self.client
             .publish_with_headers(self.subject(&subject.into()), headers, payload.into())
             .await
-            .map_err(|e| {
-                AppError::unavailable("BUS_UNAVAILABLE", format!("bus publish failed: {e}"))
-            })
+            .map_err(|e| AppError::unavailable("BUS_UNAVAILABLE", format!("bus publish failed: {e}")))
     }
 
     /// Core NATS subscription (every subscriber receives every message).
     pub async fn subscribe(&self, subject: impl Into<String>) -> AppResult<async_nats::Subscriber> {
-        self.client.subscribe(self.subject(&subject.into())).await.map_err(|e| {
-            AppError::unavailable("BUS_UNAVAILABLE", format!("bus subscribe failed: {e}"))
-        })
+        self.client
+            .subscribe(self.subject(&subject.into()))
+            .await
+            .map_err(|e| AppError::unavailable("BUS_UNAVAILABLE", format!("bus subscribe failed: {e}")))
     }
 
     /// Queue subscription: one member of `group` receives each message.
@@ -213,9 +173,7 @@ impl Bus {
         self.client
             .queue_subscribe(self.subject(&subject.into()), group.into())
             .await
-            .map_err(|e| {
-                AppError::unavailable("BUS_UNAVAILABLE", format!("bus subscribe failed: {e}"))
-            })
+            .map_err(|e| AppError::unavailable("BUS_UNAVAILABLE", format!("bus subscribe failed: {e}")))
     }
 
     /// Durable publish: resolves once JetStream has stored the message.
@@ -241,9 +199,7 @@ impl Bus {
         payload: impl Into<Bytes>,
     ) -> AppResult<()> {
         let subject = self.subject(&subject.into());
-        let unavailable = |e: String| {
-            AppError::unavailable("BUS_UNAVAILABLE", format!("durable publish failed: {e}"))
-        };
+        let unavailable = |e: String| AppError::unavailable("BUS_UNAVAILABLE", format!("durable publish failed: {e}"));
         let ack = if headers.is_empty() {
             self.js.publish(subject, payload.into()).await
         } else {
@@ -263,9 +219,7 @@ impl Bus {
         &self,
         messages: impl IntoIterator<Item = (String, Bytes, String)>,
     ) -> AppResult<()> {
-        let unavailable = |e: String| {
-            AppError::unavailable("BUS_UNAVAILABLE", format!("durable publish failed: {e}"))
-        };
+        let unavailable = |e: String| AppError::unavailable("BUS_UNAVAILABLE", format!("durable publish failed: {e}"));
         let mut acks = Vec::new();
         for (subject, payload, dedupe_id) in messages {
             let mut headers = async_nats::HeaderMap::new();
@@ -277,7 +231,9 @@ impl Bus {
                 .map_err(|e| unavailable(e.to_string()))?;
             acks.push(ack);
         }
-        futures::future::try_join_all(acks.into_iter().map(std::future::IntoFuture::into_future)).await.map_err(|e| unavailable(e.to_string()))?;
+        futures::future::try_join_all(acks.into_iter().map(std::future::IntoFuture::into_future))
+            .await
+            .map_err(|e| unavailable(e.to_string()))?;
         Ok(())
     }
 
@@ -294,14 +250,8 @@ impl Bus {
         max_deliver: i64,
         start: StartAt,
     ) -> AppResult<consumer::Consumer<pull::Config>> {
-        let unavailable = |e: String| {
-            AppError::unavailable("BUS_UNAVAILABLE", format!("consumer setup failed: {e}"))
-        };
-        let stream = self
-            .js
-            .get_stream(self.stream_name(stream_name))
-            .await
-            .map_err(|e| unavailable(e.to_string()))?;
+        let unavailable = |e: String| AppError::unavailable("BUS_UNAVAILABLE", format!("consumer setup failed: {e}"));
+        let stream = self.js.get_stream(self.stream_name(stream_name)).await.map_err(|e| unavailable(e.to_string()))?;
         // JetStream refuses to move an existing consumer's start.
         let deliver_policy = match stream.consumer_info(durable).await {
             Ok(existing) => existing.config.deliver_policy,

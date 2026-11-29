@@ -55,7 +55,9 @@ impl ActionRow {
     pub fn to_proto(&self, people: &HashMap<Uuid, UserSummary>, shown: Shown) -> ModerationAction {
         let person = |id: Option<Uuid>| id.and_then(|id| people.get(&id).cloned());
         let subject = match (self.subject_type, self.subject_id) {
-            (Some(subject_type), Some(id)) => Some(SubjectRef { r#type: subject_type.into(), id: id.to_string(), ..Default::default() }),
+            (Some(subject_type), Some(id)) => {
+                Some(SubjectRef { r#type: subject_type.into(), id: id.to_string(), ..Default::default() })
+            }
             _ => None,
         };
         let opaque = shown == Shown::WithoutTarget;
@@ -180,8 +182,13 @@ pub(crate) struct ActionFilter {
 
 impl Admin {
     /// One page of the moderation log, newest first.
-    pub(crate) async fn list_actions(&self, filter: &ActionFilter, page: &Page) -> AppResult<(Vec<ActionRow>, tokuly_proto::common::PageInfo)> {
-        let mut query: QueryBuilder<Postgres> = QueryBuilder::new(concat!("SELECT ", action_columns!(), " FROM moderation_actions WHERE true"));
+    pub(crate) async fn list_actions(
+        &self,
+        filter: &ActionFilter,
+        page: &Page,
+    ) -> AppResult<(Vec<ActionRow>, tokuly_proto::common::PageInfo)> {
+        let mut query: QueryBuilder<Postgres> =
+            QueryBuilder::new(concat!("SELECT ", action_columns!(), " FROM moderation_actions WHERE true"));
         if let Some(user_id) = filter.target_user_id {
             query.push(" AND target_user_id = ").push_bind(user_id);
         }
@@ -208,7 +215,8 @@ impl Admin {
     /// not named (`owners.rs`): the moderator acted on the post, not on a
     /// person they were shown.
     pub(crate) async fn actions_to_proto(&self, rows: &[ActionRow]) -> AppResult<Vec<ModerationAction>> {
-        let shown: Vec<Shown> = rows.iter().map(|row| if row.target_hidden { Shown::WithoutTarget } else { Shown::All }).collect();
+        let shown: Vec<Shown> =
+            rows.iter().map(|row| if row.target_hidden { Shown::WithoutTarget } else { Shown::All }).collect();
         self.actions_shown(rows, &shown).await
     }
 
@@ -222,7 +230,12 @@ impl Admin {
     /// record, `owners.rs`). In the history of one account (`about` is that
     /// account) such an entry does not come at all: there the entry itself
     /// would say whose post it was.
-    pub(crate) async fn actions_listed(&self, staff: &Staff, rows: &[ActionRow], about: Option<Uuid>) -> AppResult<Vec<ModerationAction>> {
+    pub(crate) async fn actions_listed(
+        &self,
+        staff: &Staff,
+        rows: &[ActionRow],
+        about: Option<Uuid>,
+    ) -> AppResult<Vec<ModerationAction>> {
         let kept: Vec<ActionRow> = rows.iter().filter(|row| !(row.target_hidden && about.is_some())).cloned().collect();
         let mut actions = self.actions_to_proto(&kept).await?;
         Self::without_notes_about(staff, &kept, &mut actions);
@@ -231,8 +244,16 @@ impl Admin {
 
     /// The log entries of one case in `GetCase`: an anonymous post's author
     /// is named only when the case view named them (`revealed`).
-    pub(crate) async fn case_actions(&self, staff: &Staff, rows: &[ActionRow], revealed: bool) -> AppResult<Vec<ModerationAction>> {
-        let shown: Vec<Shown> = rows.iter().map(|row| if row.target_hidden && !revealed { Shown::WithoutTarget } else { Shown::All }).collect();
+    pub(crate) async fn case_actions(
+        &self,
+        staff: &Staff,
+        rows: &[ActionRow],
+        revealed: bool,
+    ) -> AppResult<Vec<ModerationAction>> {
+        let shown: Vec<Shown> = rows
+            .iter()
+            .map(|row| if row.target_hidden && !revealed { Shown::WithoutTarget } else { Shown::All })
+            .collect();
         let mut actions = self.actions_shown(rows, &shown).await?;
         Self::without_notes_about(staff, rows, &mut actions);
         Ok(actions)

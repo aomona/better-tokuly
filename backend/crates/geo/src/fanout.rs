@@ -110,9 +110,11 @@ impl Geo {
     /// Those of `friends` who see pins live: the app open, or the pins
     /// loaded a moment ago (a `WatchFriendLocations` stream keeps saying so).
     async fn watching(&self, friends: &[Uuid]) -> AppResult<HashSet<Uuid>> {
-        let mut watching: HashSet<Uuid> = presence::online_among(&self.core.cache, friends).await?.into_iter().collect();
+        let mut watching: HashSet<Uuid> =
+            presence::online_among(&self.core.cache, friends).await?.into_iter().collect();
         let keys: Vec<String> = friends.iter().map(|id| watching_key(*id)).collect();
-        let streams: Vec<Option<String>> = redis::cmd("MGET").arg(&keys).query_async(&mut self.core.cache.conn()).await?;
+        let streams: Vec<Option<String>> =
+            redis::cmd("MGET").arg(&keys).query_async(&mut self.core.cache.conn()).await?;
         watching.extend(friends.iter().zip(streams).filter(|(_, v)| v.is_some()).map(|(id, _)| *id));
         Ok(watching)
     }

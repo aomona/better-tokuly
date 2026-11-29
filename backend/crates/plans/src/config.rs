@@ -91,13 +91,8 @@ impl PlansConfig {
     /// environment only: addresses, credentials, egress guards, paths,
     /// money and privacy floors never belong here (backend/README.md,
     /// "Declaring a setting").
-    pub const CONSOLE_EDITABLE: &'static [&'static str] = &[
-        "max_participants",
-        "free_now_hours",
-        "worker_interval_seconds",
-        "day_before_hour",
-        "morning_hour",
-    ];
+    pub const CONSOLE_EDITABLE: &'static [&'static str] =
+        &["max_participants", "free_now_hours", "worker_interval_seconds", "day_before_hour", "morning_hour"];
 }
 
 #[cfg(test)]

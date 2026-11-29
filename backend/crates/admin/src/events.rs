@@ -114,7 +114,10 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(full.reported_content, "[2版] 今日のランチ → 昨日のランチ");
-        assert_eq!((full.report_id, full.reporter_id, full.subject_type, full.subject_id), (report, reporter, 3, subject));
+        assert_eq!(
+            (full.report_id, full.reporter_id, full.subject_type, full.subject_id),
+            (report, reporter, 3, subject)
+        );
         assert_eq!(full.subject_owner_id, Some(owner));
         assert_eq!(
             (full.category.as_str(), full.text.as_str(), full.subject_title.as_str(), full.subject_path.as_str()),
@@ -139,7 +142,10 @@ mod tests {
     #[test]
     fn content_removed_serializes_to_the_agreed_shape() {
         let (subject, moderator) = (Uuid::now_v7(), Uuid::now_v7());
-        let event = ContentRemoved { subject_type: 5, subject_id: subject, reason: "規約違反".into(), moderator_id: moderator };
+        let event =
+            ContentRemoved {
+                subject_type: 5, subject_id: subject, reason: "規約違反".into(), moderator_id: moderator
+            };
         assert_eq!(
             serde_json::to_value(&event).unwrap(),
             serde_json::json!({ "subject_type": 5, "subject_id": subject, "reason": "規約違反", "moderator_id": moderator })

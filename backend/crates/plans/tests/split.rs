@@ -161,7 +161,10 @@ async fn who_paid_what_and_who_owes_whom() {
     let yen = &after.splits[0];
     assert_eq!((net_of(yen, mika), net_of(yen, yui), net_of(yen, sota)), (400, -400, 0));
     assert_eq!(transfers(yen), [(yui.id.to_string(), mika.id.to_string(), 400)]);
-    assert_eq!(after.settlements.iter().map(|settlement| settlement.id.clone()).collect::<Vec<_>>(), [done.id.clone()]);
+    assert_eq!(
+        after.settlements.iter().map(|settlement| settlement.id.clone()).collect::<Vec<_>>(),
+        [done.id.as_str()]
+    );
     let sotas = yen.balances.iter().find(|balance| balance.user_id == sota.id.to_string()).unwrap();
     assert_eq!((sotas.sent, sotas.received), (1600, 0));
 

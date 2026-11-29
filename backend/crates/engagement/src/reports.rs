@@ -223,45 +223,6 @@ pub(crate) async fn resolve_for_subject(conn: &mut sqlx::PgConnection, key: Subj
     Ok(resolved.rows_affected())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn categories_travel_under_the_names_the_admin_domain_knows() {
-        let names: Vec<&str> = [
-            ReportCategory::REPORT_CATEGORY_SPAM,
-            ReportCategory::REPORT_CATEGORY_HARASSMENT,
-            ReportCategory::REPORT_CATEGORY_HATE,
-            ReportCategory::REPORT_CATEGORY_SEXUAL,
-            ReportCategory::REPORT_CATEGORY_VIOLENCE,
-            ReportCategory::REPORT_CATEGORY_SELF_HARM,
-            ReportCategory::REPORT_CATEGORY_ILLEGAL,
-            ReportCategory::REPORT_CATEGORY_IMPERSONATION,
-            ReportCategory::REPORT_CATEGORY_COPYRIGHT,
-            ReportCategory::REPORT_CATEGORY_OTHER,
-        ]
-        .into_iter()
-        .map(category_name)
-        .collect();
-        assert_eq!(names, REPORT_CATEGORIES);
-        assert_eq!(category_name(ReportCategory::REPORT_CATEGORY_UNSPECIFIED), "OTHER");
-    }
-
-    #[test]
-    fn a_report_needs_a_known_category() {
-        assert_eq!(
-            requested_category(ReportCategory::REPORT_CATEGORY_HATE.into()).unwrap(),
-            ReportCategory::REPORT_CATEGORY_HATE
-        );
-        assert_eq!(
-            requested_category(ReportCategory::REPORT_CATEGORY_UNSPECIFIED.into()).unwrap_err().reason,
-            "REPORT_CATEGORY_INVALID"
-        );
-        assert_eq!(requested_category(buffa::EnumValue::from(77)).unwrap_err().reason, "REPORT_CATEGORY_INVALID");
-    }
-}
-
 /// Reporters asked in turn by [`Engagement::resolve_reported_subject`].
 const REPORTERS_ASKED: i64 = 20;
 
@@ -323,5 +284,44 @@ impl Engagement {
             }
         }
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn categories_travel_under_the_names_the_admin_domain_knows() {
+        let names: Vec<&str> = [
+            ReportCategory::REPORT_CATEGORY_SPAM,
+            ReportCategory::REPORT_CATEGORY_HARASSMENT,
+            ReportCategory::REPORT_CATEGORY_HATE,
+            ReportCategory::REPORT_CATEGORY_SEXUAL,
+            ReportCategory::REPORT_CATEGORY_VIOLENCE,
+            ReportCategory::REPORT_CATEGORY_SELF_HARM,
+            ReportCategory::REPORT_CATEGORY_ILLEGAL,
+            ReportCategory::REPORT_CATEGORY_IMPERSONATION,
+            ReportCategory::REPORT_CATEGORY_COPYRIGHT,
+            ReportCategory::REPORT_CATEGORY_OTHER,
+        ]
+        .into_iter()
+        .map(category_name)
+        .collect();
+        assert_eq!(names, REPORT_CATEGORIES);
+        assert_eq!(category_name(ReportCategory::REPORT_CATEGORY_UNSPECIFIED), "OTHER");
+    }
+
+    #[test]
+    fn a_report_needs_a_known_category() {
+        assert_eq!(
+            requested_category(ReportCategory::REPORT_CATEGORY_HATE.into()).unwrap(),
+            ReportCategory::REPORT_CATEGORY_HATE
+        );
+        assert_eq!(
+            requested_category(ReportCategory::REPORT_CATEGORY_UNSPECIFIED.into()).unwrap_err().reason,
+            "REPORT_CATEGORY_INVALID"
+        );
+        assert_eq!(requested_category(buffa::EnumValue::from(77)).unwrap_err().reason, "REPORT_CATEGORY_INVALID");
     }
 }

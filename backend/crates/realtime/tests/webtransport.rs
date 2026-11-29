@@ -44,7 +44,11 @@ fn located_friend(frame: &ServerFrame) -> Option<String> {
 }
 
 fn location_body(lat: f64, lng: f64) -> ClientBody {
-    let sample = LocationSample { position: LatLng { lat, lng, ..Default::default() }.into(), accuracy_meters: 5.0, ..Default::default() };
+    let sample = LocationSample {
+        position: LatLng { lat, lng, ..Default::default() }.into(),
+        accuracy_meters: 5.0,
+        ..Default::default()
+    };
     ClientBody::Location(sample.encode_to_vec())
 }
 
@@ -59,7 +63,10 @@ async fn hello_and_delivery_over_the_stream() {
     let welcome = client.hello(&alice.token, true).await;
     assert_eq!((welcome.transport.as_str(), welcome.user_id), ("webtransport", alice.id.to_string()));
     let stats = harness.gateway.stats();
-    assert_eq!((stats.webtransport_connections, stats.websocket_connections, stats.authenticated_connections), (1, 0, 1));
+    assert_eq!(
+        (stats.webtransport_connections, stats.websocket_connections, stats.authenticated_connections),
+        (1, 0, 1)
+    );
 
     // User-scoped events arrive on the stream, in order.
     for text in ["one", "two", "three"] {
@@ -168,7 +175,10 @@ async fn datagrams_carry_pings_and_locations_only() {
     client.send_datagram(11, subscribe_body(&[&topic]));
     let reply = client.reply_to(11).await;
     let error = error_of(&reply);
-    assert_eq!((error.code.as_str(), error.message.as_str(), error.fatal), ("invalid_argument", "DATAGRAM_NOT_ALLOWED", false));
+    assert_eq!(
+        (error.code.as_str(), error.message.as_str(), error.fatal),
+        ("invalid_argument", "DATAGRAM_NOT_ALLOWED", false)
+    );
     assert_eq!(harness.gateway.stats().topic_subscriptions, 0);
 
     // Garbage in a datagram is dropped silently; the session carries on.
@@ -205,7 +215,8 @@ async fn get_endpoints_returns_configured_urls_and_the_presented_certificate() {
 
     // A client pinning those hashes connects, and what the listener
     // presented is one of them.
-    let client = WtClient::connect(&harness.wt_url(), &endpoints.webtransport_cert_hashes).await.expect("pinned connection");
+    let client =
+        WtClient::connect(&harness.wt_url(), &endpoints.webtransport_cert_hashes).await.expect("pinned connection");
     assert!(endpoints.webtransport_cert_hashes.contains(&client.presented_cert_hash()));
 
     // Pinning anything else fails the handshake.
@@ -220,7 +231,11 @@ async fn get_endpoints_defaults_follow_the_public_url() {
     })
     .await;
     let endpoints: tokuly_proto::realtime::GetEndpointsResponse = app
-        .call("tokuly.realtime.v1.RealtimeService/GetEndpoints", None, &tokuly_proto::realtime::GetEndpointsRequest::default())
+        .call(
+            "tokuly.realtime.v1.RealtimeService/GetEndpoints",
+            None,
+            &tokuly_proto::realtime::GetEndpointsRequest::default(),
+        )
         .await
         .unwrap();
     // The testkit's public URL is http://localhost:8080, in development mode.
@@ -260,7 +275,10 @@ async fn certificate_rotation_never_strands_a_pinning_client() {
 
     // Switched: the client that fetched hashes before the switch still gets in...
     harness.gateway.activate_next_certificate().await.unwrap();
-    let new = WtClient::connect(&url, &announced).await.expect("hashes fetched before the switch still work").presented_cert_hash();
+    let new = WtClient::connect(&url, &announced)
+        .await
+        .expect("hashes fetched before the switch still work")
+        .presented_cert_hash();
     assert_ne!(new, old);
     // ...the retired hash is no longer handed out, the new one is...
     let after = harness.endpoints().await.webtransport_cert_hashes;
@@ -303,7 +321,10 @@ async fn certificates_rotate_on_schedule() {
     };
     // The successor was handed out while the first certificate was still in use.
     assert!(hash_lists.iter().any(|hashes| hashes.contains(&first) && hashes.contains(&second)));
-    eventually("the retired hash is no longer handed out", async || !harness.endpoints().await.webtransport_cert_hashes.contains(&first)).await;
+    eventually("the retired hash is no longer handed out", async || {
+        !harness.endpoints().await.webtransport_cert_hashes.contains(&first)
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -313,7 +334,8 @@ async fn an_operator_certificate_is_presented_and_not_pinned() {
     let identity = wtransport::Identity::self_signed(["localhost", "127.0.0.1"]).unwrap();
     identity.certificate_chain().store_pemfile(&cert).await.unwrap();
     identity.private_key().store_secret_pemfile(&key).await.unwrap();
-    let harness = Harness::start_with(RealtimeConfig { tls_cert: Some(cert), tls_key: Some(key), ..test_config() }).await;
+    let harness =
+        Harness::start_with(RealtimeConfig { tls_cert: Some(cert), tls_key: Some(key), ..test_config() }).await;
 
     // A publicly trusted certificate needs no pinning: no hashes are handed out.
     let endpoints = harness.endpoints().await;
@@ -323,14 +345,20 @@ async fn an_operator_certificate_is_presented_and_not_pinned() {
     // The test certificate happens to be pinnable, which lets us check that
     // it is the one presented.
     let hash = identity.certificate_chain().as_slice()[0].hash().as_ref().to_vec();
-    let mut client = WtClient::connect(&harness.wt_url(), std::slice::from_ref(&hash)).await.expect("connection with the operator's certificate");
+    let mut client = WtClient::connect(&harness.wt_url(), std::slice::from_ref(&hash))
+        .await
+        .expect("connection with the operator's certificate");
     assert_eq!(client.presented_cert_hash(), hash);
     assert_eq!(client.hello("", true).await.transport, "webtransport");
 }
 
 #[tokio::test]
 async fn a_missing_certificate_file_fails_startup_with_a_clear_error() {
-    let cfg = RealtimeConfig { tls_cert: Some("/nonexistent/cert.pem".into()), tls_key: Some("/nonexistent/key.pem".into()), ..test_config() };
+    let cfg = RealtimeConfig {
+        tls_cert: Some("/nonexistent/cert.pem".into()),
+        tls_key: Some("/nonexistent/key.pem".into()),
+        ..test_config()
+    };
     let app = tokuly_testkit::TestApp::start(&["0001", "0100", "0400"], |_, _, router| router).await;
     let gateway = tokuly_realtime::Gateway::new(app.core.clone(), cfg).unwrap();
     let error = gateway.run().await.expect_err("run() refuses to start");
@@ -372,10 +400,16 @@ async fn sessions_on_other_paths_or_from_foreign_origins_are_refused() {
     let connect_from = |origin: &'static str| {
         let (hashes, url) = (hashes.clone(), harness.wt_url());
         async move {
-            let digests = hashes.iter().map(|hash| wtransport::tls::Sha256Digest::new(hash.as_slice().try_into().unwrap()));
-            let config = wtransport::ClientConfig::builder().with_bind_address("127.0.0.1:0".parse().unwrap()).with_server_certificate_hashes(digests).build();
+            let digests =
+                hashes.iter().map(|hash| wtransport::tls::Sha256Digest::new(hash.as_slice().try_into().unwrap()));
+            let config = wtransport::ClientConfig::builder()
+                .with_bind_address("127.0.0.1:0".parse().unwrap())
+                .with_server_certificate_hashes(digests)
+                .build();
             let options = wtransport::endpoint::ConnectOptions::builder(url).add_header("origin", origin).build();
-            tokio::time::timeout(Duration::from_secs(5), wtransport::Endpoint::client(config).unwrap().connect(options)).await.unwrap()
+            tokio::time::timeout(Duration::from_secs(5), wtransport::Endpoint::client(config).unwrap().connect(options))
+                .await
+                .unwrap()
         }
     };
     assert!(connect_from("https://evil.example").await.is_err());
@@ -403,10 +437,14 @@ async fn sessions_over_the_per_address_limit_are_refused() {
 
 #[tokio::test]
 async fn a_session_that_never_opens_its_stream_is_dropped() {
-    let harness = Harness::start_with(RealtimeConfig { hello_timeout: Duration::from_millis(400), ..test_config() }).await;
+    let harness =
+        Harness::start_with(RealtimeConfig { hello_timeout: Duration::from_millis(400), ..test_config() }).await;
     let hashes = harness.endpoints().await.webtransport_cert_hashes;
     let digests = hashes.iter().map(|hash| wtransport::tls::Sha256Digest::new(hash.as_slice().try_into().unwrap()));
-    let config = wtransport::ClientConfig::builder().with_bind_address("127.0.0.1:0".parse().unwrap()).with_server_certificate_hashes(digests).build();
+    let config = wtransport::ClientConfig::builder()
+        .with_bind_address("127.0.0.1:0".parse().unwrap())
+        .with_server_certificate_hashes(digests)
+        .build();
     let connection = wtransport::Endpoint::client(config).unwrap().connect(harness.wt_url()).await.unwrap();
     tokio::time::timeout(WAIT, connection.closed()).await.expect("the gateway gives up on the session");
     assert_eq!(harness.gateway.stats().webtransport_connections, 0);

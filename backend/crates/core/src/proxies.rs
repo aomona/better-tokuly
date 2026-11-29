@@ -56,7 +56,13 @@ pub struct TrustedProxies(Vec<IpNet>);
 impl TrustedProxies {
     /// Parses addresses and CIDR ranges; empty entries are skipped.
     pub fn parse(entries: &[String]) -> Result<Self, String> {
-        entries.iter().map(|entry| entry.trim()).filter(|entry| !entry.is_empty()).map(parse_network).collect::<Result<_, _>>().map(Self)
+        entries
+            .iter()
+            .map(|entry| entry.trim())
+            .filter(|entry| !entry.is_empty())
+            .map(parse_network)
+            .collect::<Result<_, _>>()
+            .map(Self)
     }
 
     fn trusts(&self, address: IpAddr) -> bool {
@@ -80,7 +86,10 @@ impl TrustedProxies {
             }
             let hop = hop.trim();
             // Some proxies add the port.
-            let Ok(address) = hop.parse::<IpAddr>().or_else(|_| hop.parse::<SocketAddr>().map(|socket| socket.ip())) else { break };
+            let Ok(address) = hop.parse::<IpAddr>().or_else(|_| hop.parse::<SocketAddr>().map(|socket| socket.ip()))
+            else {
+                break;
+            };
             client = address.to_canonical();
         }
         client
@@ -96,7 +105,8 @@ impl TrustedProxies {
 /// order. A proxy may add its entry as a field of its own after the one the
 /// client sent; read alone, the first field would be the client's word.
 fn forwarded_for(headers: &http::HeaderMap) -> Option<String> {
-    let fields: Vec<&str> = headers.get_all("x-forwarded-for").iter().map(|value| value.to_str().unwrap_or_default()).collect();
+    let fields: Vec<&str> =
+        headers.get_all("x-forwarded-for").iter().map(|value| value.to_str().unwrap_or_default()).collect();
     (!fields.is_empty()).then(|| fields.join(","))
 }
 

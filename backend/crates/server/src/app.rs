@@ -400,7 +400,9 @@ pub async fn serve_worker_health(core: Core, worker: WorkerConfig) -> anyhow::Re
         .map_err(|e| anyhow::anyhow!("cannot listen on {listen} (TOKULY_WORKER_HEALTH_LISTEN): {e}"))?;
     tracing::info!(%listen, "worker health listening");
     let shutdown = core.shutdown.clone();
-    axum::serve(listener, worker_health_router()).with_graceful_shutdown(async move { shutdown.cancelled().await }).await?;
+    axum::serve(listener, worker_health_router())
+        .with_graceful_shutdown(async move { shutdown.cancelled().await })
+        .await?;
     Ok(())
 }
 
@@ -504,7 +506,16 @@ mod tests {
         let domains = Domains::new(core.clone(), Settings::parse_from(["tokuly"]).domains).expect("domains");
         let router = api_router(core.clone(), &domains, &ApiConfig::default());
         let random = uuid::Uuid::now_v7().as_u128();
-        let peer = std::net::IpAddr::from(std::net::Ipv6Addr::new(0x2001, 0xdb8, random as u16, (random >> 16) as u16, 0, 0, 0, 1));
+        let peer = std::net::IpAddr::from(std::net::Ipv6Addr::new(
+            0x2001,
+            0xdb8,
+            random as u16,
+            (random >> 16) as u16,
+            0,
+            0,
+            0,
+            1,
+        ));
         let call = || {
             // An RPC nobody serves: the limit comes before any handler.
             let request = axum::http::Request::post("/tokuly.nothing.v1.NothingService/Call")
@@ -562,7 +573,8 @@ mod tests {
         // The client's address reaches the per-client limit: once it is used
         // up, a miss is turned away (and not remembered).
         for _ in 0..120 {
-            let _ = core.cache.rate_limit(&format!("media:link-image-client:{peer}"), 120, Duration::from_secs(60)).await;
+            let _ =
+                core.cache.rate_limit(&format!("media:link-image-client:{peer}"), 120, Duration::from_secs(60)).await;
         }
         let other = format!("http://169.254.169.254/{}.png", uuid::Uuid::now_v7());
         let proxied = proxy_url(&core, Kind::Image, &other);
@@ -590,7 +602,14 @@ mod tests {
             };
             let (app, aoi) = (&app, aoi.clone());
             async move {
-                app.stream::<_, DiscoverNearbyResponse>("tokuly.social.v1.FriendService/DiscoverNearby", Some(&aoi), &request, 1, Duration::from_secs(3)).await
+                app.stream::<_, DiscoverNearbyResponse>(
+                    "tokuly.social.v1.FriendService/DiscoverNearby",
+                    Some(&aoi),
+                    &request,
+                    1,
+                    Duration::from_secs(3),
+                )
+                .await
             }
         };
         assert_eq!(open(spot).await.unwrap_err().reason, "LOCATION_NOT_VERIFIED", "no fix yet");
@@ -603,14 +622,22 @@ mod tests {
             ..Default::default()
         };
         let reported: ReportLocationsResponse = app
-            .call("tokuly.geo.v1.LocationService/ReportLocations", Some(&aoi), &ReportLocationsRequest { samples: vec![sample], ..Default::default() })
+            .call(
+                "tokuly.geo.v1.LocationService/ReportLocations",
+                Some(&aoi),
+                &ReportLocationsRequest { samples: vec![sample], ..Default::default() },
+            )
             .await
             .expect("report a fix");
         assert_eq!(reported.accepted_count, 1);
 
         let first = open(spot).await.expect("a session where the fix is");
         assert_eq!(first.len(), 1, "the first snapshot arrives at once");
-        assert_eq!(open((spot.0 + 0.05, spot.1)).await.unwrap_err().reason, "LOCATION_NOT_VERIFIED", "5 km off the fix");
+        assert_eq!(
+            open((spot.0 + 0.05, spot.1)).await.unwrap_err().reason,
+            "LOCATION_NOT_VERIFIED",
+            "5 km off the fix"
+        );
     }
 
     /// A bot handed over: the server's bridge has chat queue the notice, and
@@ -629,7 +656,8 @@ mod tests {
         let domains = slot.expect("domains were built");
         let (owen, rita, alice) = (app.user("owen").await, app.user("rita").await, app.user("alice").await);
         let handle = format!("helper_{}", tokuly_core::ids::random_base62(6).to_lowercase());
-        let request = tokuly_proto::dev::CreateBotRequest { handle, display_name: "Helper".into(), ..Default::default() };
+        let request =
+            tokuly_proto::dev::CreateBotRequest { handle, display_name: "Helper".into(), ..Default::default() };
         let created: tokuly_proto::dev::CreateBotResponse =
             app.call("tokuly.dev.v1.BotService/CreateBot", Some(&owen), &request).await.expect("a bot");
         let bot: uuid::Uuid = created.bot.as_option().unwrap().user.as_option().unwrap().id.parse().unwrap();
@@ -665,7 +693,8 @@ mod tests {
         let stop = app.core.shutdown.child_token();
         let (chat, jobs, cancel) = (domains.chat.clone(), app.core.jobs.clone(), stop.clone());
         let worker = tokio::spawn(async move {
-            let options = tokuly_core::jobs::JobOptions { concurrency: 1, lease: Duration::from_secs(30), max_deliver: 3 };
+            let options =
+                tokuly_core::jobs::JobOptions { concurrency: 1, lease: Duration::from_secs(30), max_deliver: 3 };
             jobs.run(tokuly_chat::JOB_NOTICES, options, cancel, move |batch: tokuly_chat::NoticeBatch| {
                 let chat = chat.clone();
                 async move { chat.post_notice_batch(batch).await }

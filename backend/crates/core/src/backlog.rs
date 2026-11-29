@@ -76,10 +76,19 @@ pub async fn measure(db: &PgPool, bus: &Bus) -> AppResult<Backlog> {
 /// - `tokuly.dead_letters`
 pub async fn report(db: PgPool, bus: Bus, cancel: CancellationToken) {
     let meter = opentelemetry::global::meter("tokuly");
-    let oldest = meter.f64_gauge("tokuly.outbox.oldest_age").with_unit("s").with_description("Age of the oldest outbox row").build();
-    let pending = meter.u64_gauge("tokuly.consumer.pending").with_description("Messages a consumer has not been given yet").build();
-    let unacknowledged =
-        meter.u64_gauge("tokuly.consumer.unacknowledged").with_description("Messages a consumer was given and has not acknowledged").build();
+    let oldest = meter
+        .f64_gauge("tokuly.outbox.oldest_age")
+        .with_unit("s")
+        .with_description("Age of the oldest outbox row")
+        .build();
+    let pending = meter
+        .u64_gauge("tokuly.consumer.pending")
+        .with_description("Messages a consumer has not been given yet")
+        .build();
+    let unacknowledged = meter
+        .u64_gauge("tokuly.consumer.unacknowledged")
+        .with_description("Messages a consumer was given and has not acknowledged")
+        .build();
     let dead = meter.u64_gauge("tokuly.dead_letters").with_description("Messages on the DEAD stream").build();
     let mut every = tokio::time::interval(REPORT_EVERY);
     loop {
@@ -96,7 +105,8 @@ pub async fn report(db: PgPool, bus: Bus, cancel: CancellationToken) {
         };
         oldest.record(backlog.oldest_outbox_age.unwrap_or_default().as_secs_f64(), &[]);
         for consumer in &backlog.consumers {
-            let attributes = [KeyValue::new("stream", consumer.stream), KeyValue::new("consumer", consumer.consumer.clone())];
+            let attributes =
+                [KeyValue::new("stream", consumer.stream), KeyValue::new("consumer", consumer.consumer.clone())];
             pending.record(consumer.pending, &attributes);
             unacknowledged.record(consumer.unacknowledged, &attributes);
         }

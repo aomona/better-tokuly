@@ -33,7 +33,8 @@ use crate::{
 /// Label under which payout destinations are encrypted (`Keys::seal`).
 const DESTINATION_SEAL: &str = "wallet/payout-destination";
 
-pub(crate) const SEALED: tokuly_core::rekey::Sealed = tokuly_core::rekey::Sealed::bytes("wallet_payout_requests", "destination", DESTINATION_SEAL);
+pub(crate) const SEALED: tokuly_core::rekey::Sealed =
+    tokuly_core::rekey::Sealed::bytes("wallet_payout_requests", "destination", DESTINATION_SEAL);
 const MAX_TEXT_CHARS: usize = 500;
 const MAX_REFERENCE_CHARS: usize = 200;
 
@@ -133,10 +134,24 @@ pub(crate) struct PayoutInput {
 }
 
 /// Checks a submitted payout request against the server's terms.
-pub(crate) fn validate_request(coins: i64, method: Option<PayoutMethod>, destination: &str, note: &str, idempotency_key: &str, min_coins: i64) -> AppResult<PayoutInput> {
-    ensure!((1..=postings::MAX_AMOUNT).contains(&coins), invalid, "AMOUNT_INVALID", "coins must be between 1 and 100,000,000");
+pub(crate) fn validate_request(
+    coins: i64,
+    method: Option<PayoutMethod>,
+    destination: &str,
+    note: &str,
+    idempotency_key: &str,
+    min_coins: i64,
+) -> AppResult<PayoutInput> {
+    ensure!(
+        (1..=postings::MAX_AMOUNT).contains(&coins),
+        invalid,
+        "AMOUNT_INVALID",
+        "coins must be between 1 and 100,000,000"
+    );
     ensure!(coins >= min_coins, invalid, "PAYOUT_BELOW_MINIMUM", "a payout needs at least {min_coins} earned coins");
-    let method = method.filter(|m| *m != PayoutMethod::PAYOUT_METHOD_UNSPECIFIED).ok_or_else(|| AppError::invalid("PAYOUT_METHOD_INVALID", "choose how you want to be paid"))?;
+    let method = method
+        .filter(|m| *m != PayoutMethod::PAYOUT_METHOD_UNSPECIFIED)
+        .ok_or_else(|| AppError::invalid("PAYOUT_METHOD_INVALID", "choose how you want to be paid"))?;
     let destination = destination.trim();
     ensure!(
         !destination.is_empty() && destination.chars().count() <= MAX_TEXT_CHARS,
@@ -145,9 +160,25 @@ pub(crate) fn validate_request(coins: i64, method: Option<PayoutMethod>, destina
         "say where to send the money, in at most {MAX_TEXT_CHARS} characters"
     );
     let note = note.trim();
-    ensure!(note.chars().count() <= MAX_TEXT_CHARS, invalid, "PAYOUT_NOTE_TOO_LONG", "the note is at most {MAX_TEXT_CHARS} characters");
-    ensure!(idempotency_key.len() <= 200, invalid, "IDEMPOTENCY_KEY_INVALID", "an idempotency key is at most 200 characters");
-    Ok(PayoutInput { coins, method, destination: destination.to_owned(), note: note.to_owned(), idempotency_key: idempotency_key.to_owned() })
+    ensure!(
+        note.chars().count() <= MAX_TEXT_CHARS,
+        invalid,
+        "PAYOUT_NOTE_TOO_LONG",
+        "the note is at most {MAX_TEXT_CHARS} characters"
+    );
+    ensure!(
+        idempotency_key.len() <= 200,
+        invalid,
+        "IDEMPOTENCY_KEY_INVALID",
+        "an idempotency key is at most 200 characters"
+    );
+    Ok(PayoutInput {
+        coins,
+        method,
+        destination: destination.to_owned(),
+        note: note.to_owned(),
+        idempotency_key: idempotency_key.to_owned(),
+    })
 }
 
 /// What staff decided about a request.
@@ -159,8 +190,18 @@ pub(crate) enum Decision {
 
 fn review_note(note: &str, required: bool) -> AppResult<String> {
     let note = note.trim();
-    ensure!(!required || !note.is_empty(), invalid, "REVIEW_NOTE_REQUIRED", "tell the requester why the payout was rejected");
-    ensure!(note.chars().count() <= MAX_TEXT_CHARS, invalid, "REVIEW_NOTE_TOO_LONG", "the note is at most {MAX_TEXT_CHARS} characters");
+    ensure!(
+        !required || !note.is_empty(),
+        invalid,
+        "REVIEW_NOTE_REQUIRED",
+        "tell the requester why the payout was rejected"
+    );
+    ensure!(
+        note.chars().count() <= MAX_TEXT_CHARS,
+        invalid,
+        "REVIEW_NOTE_TOO_LONG",
+        "the note is at most {MAX_TEXT_CHARS} characters"
+    );
     Ok(note.to_owned())
 }
 
@@ -171,7 +212,10 @@ impl Wallet {
         if let Some(existing) = self.payout_by_key(&self.core.db, user_id, &input.idempotency_key).await? {
             return self.retry_of(existing, input);
         }
-        self.core.cache.rate_limit(&format!("wallet:payout-request:{user_id}"), 10, std::time::Duration::from_secs(24 * 3600)).await?;
+        self.core
+            .cache
+            .rate_limit(&format!("wallet:payout-request:{user_id}"), 10, std::time::Duration::from_secs(24 * 3600))
+            .await?;
 
         let payout_id = new_id();
         let mut tx = self.core.db.begin().await?;
@@ -217,8 +261,15 @@ impl Wallet {
     fn retry_of(&self, existing: PayoutRow, input: &PayoutInput) -> AppResult<PayoutRow> {
         // A destination erased after the request closed cannot be compared; the amount and method still are.
         let destination = existing.destination(&self.core.keys);
-        let same = existing.coins == input.coins && existing.method == input.method as i32 && (destination.is_empty() || destination == input.destination);
-        ensure!(same, already_exists, "IDEMPOTENCY_KEY_REUSED", "this idempotency key was used for a different payout request");
+        let same = existing.coins == input.coins
+            && existing.method == input.method as i32
+            && (destination.is_empty() || destination == input.destination);
+        ensure!(
+            same,
+            already_exists,
+            "IDEMPOTENCY_KEY_REUSED",
+            "this idempotency key was used for a different payout request"
+        );
         Ok(existing)
     }
 
@@ -226,27 +277,56 @@ impl Wallet {
     /// See `EarningsService.CancelPayoutRequest`.
     pub(crate) async fn cancel_payout(&self, user_id: Uuid, payout_id: Uuid) -> AppResult<PayoutRow> {
         let mut tx = self.core.db.begin().await?;
-        let payout = self.lock_payout(&mut tx, payout_id).await?.filter(|p| p.user_id == Some(user_id)).or_not_found("PAYOUT_NOT_FOUND", "payout request not found")?;
-        ensure!(payout.status == "pending", precondition, "PAYOUT_NOT_PENDING", "only a request that is still waiting for review can be cancelled");
+        let payout = self
+            .lock_payout(&mut tx, payout_id)
+            .await?
+            .filter(|p| p.user_id == Some(user_id))
+            .or_not_found("PAYOUT_NOT_FOUND", "payout request not found")?;
+        ensure!(
+            payout.status == "pending",
+            precondition,
+            "PAYOUT_NOT_PENDING",
+            "only a request that is still waiting for review can be cancelled"
+        );
         ledger_tx::release_payout(&mut tx, payout.hold_entry_id, "payout.cancelled").await?;
-        let payout: PayoutRow = sqlx::query_as(concat!("UPDATE wallet_payout_requests SET status = 'cancelled' WHERE id = $1 RETURNING ", payout_columns!()))
-            .bind(payout.id)
-            .fetch_one(&mut *tx)
-            .await?;
+        let payout: PayoutRow = sqlx::query_as(concat!(
+            "UPDATE wallet_payout_requests SET status = 'cancelled' WHERE id = $1 RETURNING ",
+            payout_columns!()
+        ))
+        .bind(payout.id)
+        .fetch_one(&mut *tx)
+        .await?;
         tx.commit().await?;
         self.push(user_id, Event::PayoutUpdated(Box::new(payout.to_proto(&self.core)))).await;
         Ok(payout)
     }
 
     /// Staff approves or rejects a request. Rejecting returns the coins.
-    pub(crate) async fn review_payout(&self, reviewer_id: Uuid, payout_id: Uuid, decision: Decision, note: &str) -> AppResult<PayoutRow> {
+    pub(crate) async fn review_payout(
+        &self,
+        reviewer_id: Uuid,
+        payout_id: Uuid,
+        decision: Decision,
+        note: &str,
+    ) -> AppResult<PayoutRow> {
         let note = review_note(note, decision == Decision::Reject)?;
         let mut tx = self.core.db.begin().await?;
-        let payout = self.lock_payout(&mut tx, payout_id).await?.or_not_found("PAYOUT_NOT_FOUND", "payout request not found")?;
-        ensure!(payout.user_id != Some(reviewer_id), denied, "SELF_REVIEW", "you cannot review your own payout request");
+        let payout =
+            self.lock_payout(&mut tx, payout_id).await?.or_not_found("PAYOUT_NOT_FOUND", "payout request not found")?;
+        ensure!(
+            payout.user_id != Some(reviewer_id),
+            denied,
+            "SELF_REVIEW",
+            "you cannot review your own payout request"
+        );
         let new_status = match decision {
             Decision::Approve => {
-                ensure!(payout.status == "pending", precondition, "PAYOUT_NOT_PENDING", "only a pending request can be approved");
+                ensure!(
+                    payout.status == "pending",
+                    precondition,
+                    "PAYOUT_NOT_PENDING",
+                    "only a pending request can be approved"
+                );
                 self.ensure_not_suspended(&mut tx, &payout).await?;
                 "approved"
             }
@@ -274,13 +354,29 @@ impl Wallet {
     }
 
     /// Staff records that the money of an approved request was sent.
-    pub(crate) async fn record_payout_paid(&self, staff_id: Uuid, payout_id: Uuid, payment_reference: &str) -> AppResult<PayoutRow> {
+    pub(crate) async fn record_payout_paid(
+        &self,
+        staff_id: Uuid,
+        payout_id: Uuid,
+        payment_reference: &str,
+    ) -> AppResult<PayoutRow> {
         let payment_reference = payment_reference.trim();
-        ensure!(payment_reference.chars().count() <= MAX_REFERENCE_CHARS, invalid, "PAYMENT_REFERENCE_TOO_LONG", "the payment reference is at most {MAX_REFERENCE_CHARS} characters");
+        ensure!(
+            payment_reference.chars().count() <= MAX_REFERENCE_CHARS,
+            invalid,
+            "PAYMENT_REFERENCE_TOO_LONG",
+            "the payment reference is at most {MAX_REFERENCE_CHARS} characters"
+        );
         let mut tx = self.core.db.begin().await?;
-        let payout = self.lock_payout(&mut tx, payout_id).await?.or_not_found("PAYOUT_NOT_FOUND", "payout request not found")?;
+        let payout =
+            self.lock_payout(&mut tx, payout_id).await?.or_not_found("PAYOUT_NOT_FOUND", "payout request not found")?;
         ensure!(payout.user_id != Some(staff_id), denied, "SELF_REVIEW", "you cannot pay out your own request");
-        ensure!(payout.status == "approved", precondition, "PAYOUT_NOT_APPROVED", "only an approved request can be marked as paid");
+        ensure!(
+            payout.status == "approved",
+            precondition,
+            "PAYOUT_NOT_APPROVED",
+            "only an approved request can be marked as paid"
+        );
         self.ensure_not_suspended(&mut tx, &payout).await?;
         let memo = serde_json::json!({ "payout_id": payout.id, "paid_by": staff_id });
         ledger_tx::settle_payout(&mut tx, payout.hold_entry_id, &memo).await?;
@@ -302,38 +398,69 @@ impl Wallet {
 
     /// No money goes to a suspended account: `ACCOUNT_SUSPENDED` while the
     /// requester is suspended (`users.banned_at`). Rejecting stays possible.
-    async fn ensure_not_suspended(&self, tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, payout: &PayoutRow) -> AppResult<()> {
+    async fn ensure_not_suspended(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        payout: &PayoutRow,
+    ) -> AppResult<()> {
         let Some(user_id) = payout.user_id else { return Ok(()) };
-        let suspended: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND banned_at IS NOT NULL)").bind(user_id).fetch_one(&mut **tx).await?;
-        ensure!(!suspended, precondition, "ACCOUNT_SUSPENDED", "the requester's account is suspended; reject the request or wait until the suspension is lifted");
+        let suspended: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND banned_at IS NOT NULL)")
+                .bind(user_id)
+                .fetch_one(&mut **tx)
+                .await?;
+        ensure!(
+            !suspended,
+            precondition,
+            "ACCOUNT_SUSPENDED",
+            "the requester's account is suspended; reject the request or wait until the suspension is lifted"
+        );
         Ok(())
     }
 
     /// Reads a request and locks its row until the transaction ends.
-    async fn lock_payout(&self, tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, payout_id: Uuid) -> AppResult<Option<PayoutRow>> {
-        Ok(sqlx::query_as(concat!("SELECT ", payout_columns!(), " FROM wallet_payout_requests WHERE id = $1 FOR UPDATE"))
-            .bind(payout_id)
-            .fetch_optional(&mut **tx)
-            .await?)
+    async fn lock_payout(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        payout_id: Uuid,
+    ) -> AppResult<Option<PayoutRow>> {
+        Ok(sqlx::query_as(concat!(
+            "SELECT ",
+            payout_columns!(),
+            " FROM wallet_payout_requests WHERE id = $1 FOR UPDATE"
+        ))
+        .bind(payout_id)
+        .fetch_optional(&mut **tx)
+        .await?)
     }
 
-    async fn payout_by_key<'e>(&self, executor: impl sqlx::PgExecutor<'e>, user_id: Uuid, idempotency_key: &str) -> AppResult<Option<PayoutRow>> {
+    async fn payout_by_key<'e>(
+        &self,
+        executor: impl sqlx::PgExecutor<'e>,
+        user_id: Uuid,
+        idempotency_key: &str,
+    ) -> AppResult<Option<PayoutRow>> {
         if idempotency_key.is_empty() {
             return Ok(None);
         }
-        Ok(sqlx::query_as(concat!("SELECT ", payout_columns!(), " FROM wallet_payout_requests WHERE user_id = $1 AND idempotency_key = $2"))
-            .bind(user_id)
-            .bind(idempotency_key)
-            .fetch_optional(executor)
-            .await?)
+        Ok(sqlx::query_as(concat!(
+            "SELECT ",
+            payout_columns!(),
+            " FROM wallet_payout_requests WHERE user_id = $1 AND idempotency_key = $2"
+        ))
+        .bind(user_id)
+        .bind(idempotency_key)
+        .fetch_optional(executor)
+        .await?)
     }
 
     /// Any request by ID (staff view), or `PAYOUT_NOT_FOUND`.
     pub(crate) async fn find_payout(&self, payout_id: Uuid) -> AppResult<PayoutRow> {
-        let payout: Option<PayoutRow> = sqlx::query_as(concat!("SELECT ", payout_columns!(), " FROM wallet_payout_requests WHERE id = $1"))
-            .bind(payout_id)
-            .fetch_optional(&self.core.db)
-            .await?;
+        let payout: Option<PayoutRow> =
+            sqlx::query_as(concat!("SELECT ", payout_columns!(), " FROM wallet_payout_requests WHERE id = $1"))
+                .bind(payout_id)
+                .fetch_optional(&self.core.db)
+                .await?;
         payout.or_not_found("PAYOUT_NOT_FOUND", "payout request not found")
     }
 
@@ -379,7 +506,11 @@ impl Wallet {
         let people: Vec<Uuid> = rows.iter().flat_map(|row| [row.user_id, row.reviewed_by]).flatten().collect();
         let users = tokuly_identity::summaries(&self.core, &people).await?;
         let requesters: Vec<Uuid> = rows.iter().filter_map(|row| row.user_id).collect();
-        let suspended: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = ANY($1) AND banned_at IS NOT NULL").bind(&requesters).fetch_all(&self.core.db).await?;
+        let suspended: Vec<Uuid> =
+            sqlx::query_scalar("SELECT id FROM users WHERE id = ANY($1) AND banned_at IS NOT NULL")
+                .bind(&requesters)
+                .fetch_all(&self.core.db)
+                .await?;
         Ok(rows
             .iter()
             .map(|row| PayoutRequest {
@@ -412,7 +543,10 @@ impl Wallet {
         let (title, body) = match payout.status.as_str() {
             "approved" => (
                 Localized::new("出金申請が承認されました!", "Payout request approved!"),
-                Localized::new(format!("{money}（{coins}コイン）の送金を準備しているよ。"), format!("We are preparing your payout of {money} ({coins} coins).")),
+                Localized::new(
+                    format!("{money}（{coins}コイン）の送金を準備しているよ。"),
+                    format!("We are preparing your payout of {money} ({coins} coins)."),
+                ),
             ),
             "rejected" => (
                 Localized::new("出金申請が却下されました", "Payout request rejected"),
@@ -427,10 +561,11 @@ impl Wallet {
             ),
             _ => return Ok(()),
         };
-        let notice = NotificationRequest::new(user_id, "wallet.payout", title, body, format!("/wallet/payouts/{}", payout.id))
-            // One notification per request: a later status replaces the earlier one.
-            .collapse(format!("wallet.payout:{}", payout.id))
-            .data(serde_json::json!({ "payout_id": payout.id, "status": payout.status }));
+        let notice =
+            NotificationRequest::new(user_id, "wallet.payout", title, body, format!("/wallet/payouts/{}", payout.id))
+                // One notification per request: a later status replaces the earlier one.
+                .collapse(format!("wallet.payout:{}", payout.id))
+                .data(serde_json::json!({ "payout_id": payout.id, "status": payout.status }));
         outbound::notify(&mut **tx, &notice).await
     }
 
@@ -462,7 +597,8 @@ mod tests {
 
     #[test]
     fn a_valid_request_is_normalized() {
-        let input = validate_request(1500, BANK, "  みずほ銀行 渋谷支店 普通 1234567  ", " よろしく! ", "k1", 1000).unwrap();
+        let input =
+            validate_request(1500, BANK, "  みずほ銀行 渋谷支店 普通 1234567  ", " よろしく! ", "k1", 1000).unwrap();
         assert_eq!(input.destination, "みずほ銀行 渋谷支店 普通 1234567");
         assert_eq!(input.note, "よろしく!");
         assert_eq!((input.coins, input.method), (1500, PayoutMethod::PAYOUT_METHOD_BANK_TRANSFER));
@@ -476,7 +612,10 @@ mod tests {
             ("AMOUNT_INVALID", validate_request(postings::MAX_AMOUNT + 1, BANK, "x", "", "", 1000)),
             ("PAYOUT_BELOW_MINIMUM", validate_request(999, BANK, "x", "", "", 1000)),
             ("PAYOUT_METHOD_INVALID", validate_request(1000, None, "x", "", "", 1000)),
-            ("PAYOUT_METHOD_INVALID", validate_request(1000, Some(PayoutMethod::PAYOUT_METHOD_UNSPECIFIED), "x", "", "", 1000)),
+            (
+                "PAYOUT_METHOD_INVALID",
+                validate_request(1000, Some(PayoutMethod::PAYOUT_METHOD_UNSPECIFIED), "x", "", "", 1000),
+            ),
             ("PAYOUT_DESTINATION_INVALID", validate_request(1000, BANK, "   ", "", "", 1000)),
             ("PAYOUT_DESTINATION_INVALID", validate_request(1000, BANK, &long, "", "", 1000)),
             ("PAYOUT_NOTE_TOO_LONG", validate_request(1000, BANK, "x", &long, "", 1000)),
@@ -485,7 +624,10 @@ mod tests {
         for (reason, result) in cases {
             assert_eq!(result.unwrap_err().reason, reason);
         }
-        assert!(validate_request(1000, BANK, &"あ".repeat(MAX_TEXT_CHARS), "", "", 1000).is_ok(), "limits count characters, not bytes");
+        assert!(
+            validate_request(1000, BANK, &"あ".repeat(MAX_TEXT_CHARS), "", "", 1000).is_ok(),
+            "limits count characters, not bytes"
+        );
     }
 
     #[test]

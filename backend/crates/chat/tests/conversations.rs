@@ -331,8 +331,7 @@ async fn groups_are_created_with_friends() {
 
 #[tokio::test]
 async fn group_creation_is_validated() {
-    let mut cfg = ChatConfig::default();
-    cfg.max_group_members = 3;
+    let cfg = ChatConfig { max_group_members: 3, ..Default::default() };
     let ctx = start_with(cfg).await;
     let owner = ctx.app.user("owner").await;
     let friend = ctx.app.user("friend").await;

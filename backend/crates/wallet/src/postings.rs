@@ -64,12 +64,22 @@ impl Account {
 }
 
 pub(crate) fn check_amount(amount: i64) -> AppResult<()> {
-    ensure!((1..=MAX_AMOUNT).contains(&amount), invalid, "AMOUNT_INVALID", "amount must be between 1 and 100,000,000 coins");
+    ensure!(
+        (1..=MAX_AMOUNT).contains(&amount),
+        invalid,
+        "AMOUNT_INVALID",
+        "amount must be between 1 and 100,000,000 coins"
+    );
     Ok(())
 }
 
 pub(crate) fn check_key(key: &str) -> AppResult<()> {
-    ensure!(!key.is_empty() && key.len() <= 200, invalid, "IDEMPOTENCY_KEY_INVALID", "an idempotency key of 1-200 characters is required");
+    ensure!(
+        !key.is_empty() && key.len() <= 200,
+        invalid,
+        "IDEMPOTENCY_KEY_INVALID",
+        "an idempotency key of 1-200 characters is required"
+    );
     Ok(())
 }
 
@@ -105,7 +115,12 @@ impl ExistingEntry {
         if !same {
             return Err(key_reused());
         }
-        ensure!(!self.refunded, precondition, "ENTRY_REFUNDED", "this movement was refunded; it is not made again under the same key");
+        ensure!(
+            !self.refunded,
+            precondition,
+            "ENTRY_REFUNDED",
+            "this movement was refunded; it is not made again under the same key"
+        );
         Ok(self)
     }
 }
@@ -130,9 +145,15 @@ pub(crate) async fn existing_entry(tx: &mut Transaction<'_, Postgres>, key: &str
 /// when they must check something of their own (an open payout request,
 /// say) under the same lock that serializes the user's movements.
 pub(crate) async fn lock_account(tx: &mut Transaction<'_, Postgres>, user_id: Uuid) -> AppResult<Balance> {
-    sqlx::query("INSERT INTO wallet_accounts (user_id) VALUES ($1) ON CONFLICT DO NOTHING").bind(user_id).execute(&mut **tx).await?;
+    sqlx::query("INSERT INTO wallet_accounts (user_id) VALUES ($1) ON CONFLICT DO NOTHING")
+        .bind(user_id)
+        .execute(&mut **tx)
+        .await?;
     let (coins, earnings): (i64, i64) =
-        sqlx::query_as("SELECT coins, earnings FROM wallet_accounts WHERE user_id = $1 FOR UPDATE").bind(user_id).fetch_one(&mut **tx).await?;
+        sqlx::query_as("SELECT coins, earnings FROM wallet_accounts WHERE user_id = $1 FOR UPDATE")
+            .bind(user_id)
+            .fetch_one(&mut **tx)
+            .await?;
     Ok(Balance { coins, earnings })
 }
 
@@ -140,7 +161,12 @@ pub(crate) async fn lock_account(tx: &mut Transaction<'_, Postgres>, user_id: Uu
 /// The table's `CHECK` constraints are the last line of defence against a
 /// negative balance; callers check affordability first to fail with a
 /// meaningful reason.
-pub(crate) async fn apply(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, coins_delta: i64, earnings_delta: i64) -> AppResult<Balance> {
+pub(crate) async fn apply(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    coins_delta: i64,
+    earnings_delta: i64,
+) -> AppResult<Balance> {
     let (coins, earnings): (i64, i64) = sqlx::query_as(
         "UPDATE wallet_accounts SET coins = coins + $2, earnings = earnings + $3, updated_at = now() WHERE user_id = $1 RETURNING coins, earnings",
     )
@@ -181,13 +207,21 @@ pub(crate) struct NewEntry<'a> {
 /// re-open it on a tombstone where nobody can use them. Checked here, after
 /// the caller looked its key up, so that the retry of a movement that did
 /// happen is still answered as a retry.
-pub(crate) async fn post(tx: &mut Transaction<'_, Postgres>, entry: NewEntry<'_>, postings: &[(String, i64)]) -> AppResult<Uuid> {
+pub(crate) async fn post(
+    tx: &mut Transaction<'_, Postgres>,
+    entry: NewEntry<'_>,
+    postings: &[(String, i64)],
+) -> AppResult<Uuid> {
     if postings.iter().map(|(_, delta)| delta).sum::<i64>() != 0 {
         return Err(AppError::internal(anyhow::anyhow!("unbalanced postings for a `{}` entry", entry.kind)));
     }
     let parties: Vec<Uuid> = [entry.from, entry.to].into_iter().flatten().collect();
     if !parties.is_empty() {
-        let closed: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = ANY($1) AND deleted_at IS NOT NULL)").bind(&parties).fetch_one(&mut **tx).await?;
+        let closed: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = ANY($1) AND deleted_at IS NOT NULL)")
+                .bind(&parties)
+                .fetch_one(&mut **tx)
+                .await?;
         ensure!(!closed, precondition, "ACCOUNT_CLOSED", "this account was deleted");
     }
     let inserted: Result<Uuid, sqlx::Error> = sqlx::query_scalar(
@@ -213,7 +247,8 @@ pub(crate) async fn post(tx: &mut Transaction<'_, Postgres>, entry: NewEntry<'_>
         Err(e) if e.is_already_exists() => return Err(key_reused()),
         Err(e) => return Err(e),
     };
-    let (accounts, deltas): (Vec<&str>, Vec<i64>) = postings.iter().map(|(account, delta)| (account.as_str(), *delta)).unzip();
+    let (accounts, deltas): (Vec<&str>, Vec<i64>) =
+        postings.iter().map(|(account, delta)| (account.as_str(), *delta)).unzip();
     // One statement for all postings; `position` keeps their IDs in the order given.
     sqlx::query(
         "INSERT INTO wallet_postings (entry_id, account, delta)
@@ -228,12 +263,24 @@ pub(crate) async fn post(tx: &mut Transaction<'_, Postgres>, entry: NewEntry<'_>
 }
 
 /// Emits `wallet.balance.changed` for a user whose balance an entry changed.
-pub(crate) async fn announce(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, balance: Balance, entry_id: Uuid, reason: &str) -> AppResult<()> {
+pub(crate) async fn announce(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    balance: Balance,
+    entry_id: Uuid,
+    reason: &str,
+) -> AppResult<()> {
     tokuly_core::events::emit(
         &mut **tx,
         crate::events::BALANCE_CHANGED,
         Some(user_id),
-        &BalanceChanged { user_id, coins: balance.coins, earnings: balance.earnings, entry_id, reason: reason.to_owned() },
+        &BalanceChanged {
+            user_id,
+            coins: balance.coins,
+            earnings: balance.earnings,
+            entry_id,
+            reason: reason.to_owned(),
+        },
     )
     .await
 }

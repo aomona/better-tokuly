@@ -23,8 +23,9 @@ use crate::{
 };
 
 use ModerationActionKind::{
-    MODERATION_ACTION_KIND_BAN as BAN, MODERATION_ACTION_KIND_DISMISS as DISMISS, MODERATION_ACTION_KIND_REMOVE_CONTENT as REMOVE_CONTENT,
-    MODERATION_ACTION_KIND_SUSPEND as SUSPEND, MODERATION_ACTION_KIND_WARN as WARN,
+    MODERATION_ACTION_KIND_BAN as BAN, MODERATION_ACTION_KIND_DISMISS as DISMISS,
+    MODERATION_ACTION_KIND_REMOVE_CONTENT as REMOVE_CONTENT, MODERATION_ACTION_KIND_SUSPEND as SUSPEND,
+    MODERATION_ACTION_KIND_WARN as WARN,
 };
 
 /// A moderator's decision on a case, validated.
@@ -43,11 +44,17 @@ pub(crate) struct Resolution {
 
 impl Resolution {
     /// Validates the fields of a `ResolveCaseRequest`.
-    pub fn parse(action: EnumValue<ModerationActionKind>, remove_content: bool, reason: &str, note: &str, suspension_seconds: i64) -> AppResult<Self> {
-        let action = action
-            .as_known()
-            .filter(|a| matches!(a, DISMISS | REMOVE_CONTENT | WARN | SUSPEND | BAN))
-            .ok_or_else(|| AppError::invalid("ACTION_INVALID", "action must be DISMISS, REMOVE_CONTENT, WARN, SUSPEND or BAN"))?;
+    pub fn parse(
+        action: EnumValue<ModerationActionKind>,
+        remove_content: bool,
+        reason: &str,
+        note: &str,
+        suspension_seconds: i64,
+    ) -> AppResult<Self> {
+        let action =
+            action.as_known().filter(|a| matches!(a, DISMISS | REMOVE_CONTENT | WARN | SUSPEND | BAN)).ok_or_else(
+                || AppError::invalid("ACTION_INVALID", "action must be DISMISS, REMOVE_CONTENT, WARN, SUSPEND or BAN"),
+            )?;
         ensure!(!(action == DISMISS && remove_content), invalid, "ACTION_INVALID", "a dismissal cannot remove content");
         let reason = reason_text(reason, action != DISMISS)?;
         let note = note_text(note)?;
@@ -110,7 +117,12 @@ struct LocatedSubject {
 
 impl Admin {
     /// Closes an open case with the moderator's decision.
-    pub(crate) async fn apply_resolution(&self, staff: &Staff, case_id: Uuid, resolution: &Resolution) -> AppResult<Resolved> {
+    pub(crate) async fn apply_resolution(
+        &self,
+        staff: &Staff,
+        case_id: Uuid,
+        resolution: &Resolution,
+    ) -> AppResult<Resolved> {
         // Everything that can refuse the request is checked before the
         // transaction opens, so the case row is locked only for the writes.
         let owner = self.check_resolution(staff, &self.case(case_id).await?, resolution).await?;
@@ -196,7 +208,13 @@ impl Admin {
 
     /// Takes content down by reference. An open case about the same subject
     /// is resolved through the regular path so its reporters hear back.
-    pub(crate) async fn takedown(&self, staff: &Staff, subject_type: EnumValue<SubjectType>, reference: &str, resolution: Resolution) -> AppResult<Takedown> {
+    pub(crate) async fn takedown(
+        &self,
+        staff: &Staff,
+        subject_type: EnumValue<SubjectType>,
+        reference: &str,
+        resolution: Resolution,
+    ) -> AppResult<Takedown> {
         let subject_type = subject_type
             .as_known()
             .filter(|t| *t != SubjectType::SUBJECT_TYPE_UNSPECIFIED)
@@ -209,16 +227,20 @@ impl Admin {
         );
         let subject = self.locate_subject(staff, subject_type, reference).await?;
 
-        let open_case: Option<Uuid> = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_type = $1 AND subject_id = $2 AND status = 'open'")
-            .bind(subject_type as i32)
-            .bind(subject.id)
-            .fetch_optional(&self.core.db)
-            .await?;
+        let open_case: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM moderation_cases WHERE subject_type = $1 AND subject_id = $2 AND status = 'open'",
+        )
+        .bind(subject_type as i32)
+        .bind(subject.id)
+        .fetch_optional(&self.core.db)
+        .await?;
         if let Some(case_id) = open_case {
             match self.apply_resolution(staff, case_id, &resolution).await {
                 Ok(resolved) => {
                     let removal = resolved.actions.iter().find(|a| a.kind == REMOVE_CONTENT as i32).cloned();
-                    let action = removal.ok_or_else(|| AppError::internal(anyhow::anyhow!("takedown resolution wrote no removal entry")))?;
+                    let action = removal.ok_or_else(|| {
+                        AppError::internal(anyhow::anyhow!("takedown resolution wrote no removal entry"))
+                    })?;
                     return Ok(Takedown { action, resolved_case: Some(resolved.case) });
                 }
                 // Another moderator closed it in the meantime: take the content down directly.
@@ -254,9 +276,19 @@ impl Admin {
 
     /// Whether `staff` may apply `resolution` to `case`. Returns the content
     /// owner when the resolution sanctions them.
-    async fn check_resolution(&self, staff: &Staff, case: &CaseRow, resolution: &Resolution) -> AppResult<Option<Target>> {
+    async fn check_resolution(
+        &self,
+        staff: &Staff,
+        case: &CaseRow,
+        resolution: &Resolution,
+    ) -> AppResult<Option<Target>> {
         ensure!(case.is_open(), precondition, "CASE_ALREADY_RESOLVED", "this case has already been resolved");
-        ensure!(!case.is_about(staff.id), denied, "CONFLICT_OF_INTEREST", "you cannot resolve a case about yourself or your own content");
+        ensure!(
+            !case.is_about(staff.id),
+            denied,
+            "CONFLICT_OF_INTEREST",
+            "you cannot resolve a case about yourself or your own content"
+        );
         // An anonymous post: whoever is involved in it leaves the case to
         // another moderator, as they would inside the community.
         ensure!(
@@ -282,12 +314,26 @@ impl Admin {
     }
 
     /// Announces a takedown to the owning domain and the owner, and logs it.
-    async fn remove_content(&self, conn: &mut PgConnection, staff: &Staff, removal: Removal<'_>) -> AppResult<ActionRow> {
-        let event =
-            ContentRemoved { subject_type: removal.subject_type, subject_id: removal.subject_id, reason: removal.reason.to_owned(), moderator_id: staff.id };
+    async fn remove_content(
+        &self,
+        conn: &mut PgConnection,
+        staff: &Staff,
+        removal: Removal<'_>,
+    ) -> AppResult<ActionRow> {
+        let event = ContentRemoved {
+            subject_type: removal.subject_type,
+            subject_id: removal.subject_id,
+            reason: removal.reason.to_owned(),
+            moderator_id: staff.id,
+        };
         core_events::emit(&mut *conn, CONTENT_REMOVED, Some(staff.id), &event).await?;
         if let Some(owner_id) = removal.owner_id {
-            let notice = notices::content_removed(owner_id, (removal.subject_type, removal.subject_id), removal.title, removal.reason);
+            let notice = notices::content_removed(
+                owner_id,
+                (removal.subject_type, removal.subject_id),
+                removal.title,
+                removal.reason,
+            );
             outbound::notify(&mut *conn, &notice).await?;
         }
         let action = NewAction::new(REMOVE_CONTENT, Some(staff.id))
@@ -309,9 +355,18 @@ impl Admin {
 
     /// Tells everyone who reported the subject that the case was handled, and
     /// the domain that took the reports which of them are settled and how.
-    async fn settle_reports(&self, conn: &mut PgConnection, staff: &Staff, case_id: Uuid, action_taken: bool) -> AppResult<()> {
+    async fn settle_reports(
+        &self,
+        conn: &mut PgConnection,
+        staff: &Staff,
+        case_id: Uuid,
+        action_taken: bool,
+    ) -> AppResult<()> {
         let reports: Vec<(Uuid, Option<Uuid>)> =
-            sqlx::query_as("SELECT id, reporter_id FROM moderation_reports WHERE case_id = $1 ORDER BY created_at, id").bind(case_id).fetch_all(&mut *conn).await?;
+            sqlx::query_as("SELECT id, reporter_id FROM moderation_reports WHERE case_id = $1 ORDER BY created_at, id")
+                .bind(case_id)
+                .fetch_all(&mut *conn)
+                .await?;
         if reports.is_empty() {
             return Ok(());
         }
@@ -321,14 +376,20 @@ impl Admin {
         for reporter_id in reporters {
             outbound::notify(&mut *conn, &notices::report_resolved(reporter_id, case_id, action_taken)).await?;
         }
-        let settled = ReportResolved { report_ids: reports.into_iter().map(|(report_id, _)| report_id).collect(), action_taken };
+        let settled =
+            ReportResolved { report_ids: reports.into_iter().map(|(report_id, _)| report_id).collect(), action_taken };
         core_events::emit(&mut *conn, REPORT_RESOLVED, Some(staff.id), &settled).await?;
         Ok(())
     }
 
     /// Finds the subject of a takedown: its UUID, and its owner and title
     /// when anything knows them.
-    async fn locate_subject(&self, staff: &Staff, subject_type: SubjectType, reference: &str) -> AppResult<LocatedSubject> {
+    async fn locate_subject(
+        &self,
+        staff: &Staff,
+        subject_type: SubjectType,
+        reference: &str,
+    ) -> AppResult<LocatedSubject> {
         let reference = reference.trim();
         ensure!(!reference.is_empty(), invalid, "SUBJECT_INVALID", "a subject id is required");
 
@@ -355,8 +416,12 @@ impl Admin {
             }
         }
 
-        let id = Uuid::parse_str(reference)
-            .map_err(|_| AppError::not_found("SUBJECT_NOT_FOUND", "the item was not found; private content must be referenced by its UUID"))?;
+        let id = Uuid::parse_str(reference).map_err(|_| {
+            AppError::not_found(
+                "SUBJECT_NOT_FOUND",
+                "the item was not found; private content must be referenced by its UUID",
+            )
+        })?;
         // Earlier reports are the only other place its owner and title are known.
         let known: Option<(Option<Uuid>, bool, String)> =
             sqlx::query_as("SELECT subject_owner_id, owner_hidden, subject_title FROM moderation_cases WHERE subject_type = $1 AND subject_id = $2 ORDER BY id DESC LIMIT 1")
@@ -374,7 +439,11 @@ impl Admin {
 
     /// The owner of content that names none (see `owners.rs`), if that
     /// account still exists, and whether there is such a hidden owner.
-    async fn existing_hidden_owner(&self, subject_type: SubjectType, subject_id: Uuid) -> AppResult<(Option<Uuid>, bool)> {
+    async fn existing_hidden_owner(
+        &self,
+        subject_type: SubjectType,
+        subject_id: Uuid,
+    ) -> AppResult<(Option<Uuid>, bool)> {
         match self.hidden_owner(subject_type as i32, subject_id).await? {
             Some(owner_id) => Ok((self.existing_user(owner_id).await?, true)),
             None => Ok((None, false)),
@@ -383,7 +452,10 @@ impl Admin {
 
     /// `user_id` if that account exists and is not deleted.
     pub(crate) async fn existing_user(&self, user_id: Uuid) -> AppResult<Option<Uuid>> {
-        Ok(sqlx::query_scalar("SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL").bind(user_id).fetch_optional(&self.core.db).await?)
+        Ok(sqlx::query_scalar("SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL")
+            .bind(user_id)
+            .fetch_optional(&self.core.db)
+            .await?)
     }
 }
 
@@ -440,8 +512,14 @@ mod tests {
 
     #[test]
     fn unknown_and_internal_actions_are_rejected() {
-        assert_eq!(parse(ModerationActionKind::MODERATION_ACTION_KIND_UNSPECIFIED, false, "x", 0).unwrap_err().reason, "ACTION_INVALID");
-        assert_eq!(parse(ModerationActionKind::MODERATION_ACTION_KIND_UNSUSPEND, false, "x", 0).unwrap_err().reason, "ACTION_INVALID");
+        assert_eq!(
+            parse(ModerationActionKind::MODERATION_ACTION_KIND_UNSPECIFIED, false, "x", 0).unwrap_err().reason,
+            "ACTION_INVALID"
+        );
+        assert_eq!(
+            parse(ModerationActionKind::MODERATION_ACTION_KIND_UNSUSPEND, false, "x", 0).unwrap_err().reason,
+            "ACTION_INVALID"
+        );
         assert_eq!(Resolution::parse(EnumValue::from(99), false, "x", "", 0).unwrap_err().reason, "ACTION_INVALID");
     }
 }

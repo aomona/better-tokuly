@@ -246,7 +246,7 @@ pub(crate) async fn push(core: &Core, user_id: Uuid, event: Push) {
 /// so every process of one deployment computes the same.
 fn derived_keyspace(database_url: &str, nats_prefix: &str) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in database_url.bytes().chain([b'|']).chain(nats_prefix.bytes()) {
+    for byte in database_url.bytes().chain(*b"|").chain(nats_prefix.bytes()) {
         hash ^= byte as u64;
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }

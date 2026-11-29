@@ -36,10 +36,17 @@ impl Wallet {
         let wallet = self.clone();
         tokio::spawn(async move {
             let handler = wallet.clone();
-            events::consume(wallet.core.bus.clone(), "wallet", &[BALANCE_CHANGED, USER_DELETED], ConsumeOptions::default(), wallet.core.shutdown.clone(), move |event| {
-                let wallet = handler.clone();
-                async move { wallet.handle_event(event).await }
-            })
+            events::consume(
+                wallet.core.bus.clone(),
+                "wallet",
+                &[BALANCE_CHANGED, USER_DELETED],
+                ConsumeOptions::default(),
+                wallet.core.shutdown.clone(),
+                move |event| {
+                    let wallet = handler.clone();
+                    async move { wallet.handle_event(event).await }
+                },
+            )
             .await;
         });
 
@@ -107,14 +114,27 @@ impl Wallet {
             // Cannot happen while entries are never deleted; if it does, the
             // current balance is still worth pushing.
             let balance = self.balance_snapshot(change.user_id).await?;
-            self.push(change.user_id, wallet_event::Event::BalanceChanged(Box::new(pb::BalanceChanged { balance: balance.into(), ..Default::default() }))).await;
+            self.push(
+                change.user_id,
+                wallet_event::Event::BalanceChanged(Box::new(pb::BalanceChanged {
+                    balance: balance.into(),
+                    ..Default::default()
+                })),
+            )
+            .await;
             return Ok(());
         };
         // The event carries the balance right after this entry, and the
         // entry's revision orders it against every other snapshot the client
         // has seen, so a late or repeated delivery cannot roll the display back.
-        let balance = pb::Balance { coins: change.coins, earnings: change.earnings, revision: entry.revision, ..Default::default() };
-        let mut entries = self.entries_to_proto(std::slice::from_ref(&entry), change.user_id, Reader::Owner, &locale).await?;
+        let balance = pb::Balance {
+            coins: change.coins,
+            earnings: change.earnings,
+            revision: entry.revision,
+            ..Default::default()
+        };
+        let mut entries =
+            self.entries_to_proto(std::slice::from_ref(&entry), change.user_id, Reader::Owner, &locale).await?;
         let pushed = pb::BalanceChanged { balance: balance.into(), entry: entries.pop().into(), ..Default::default() };
         self.push(change.user_id, wallet_event::Event::BalanceChanged(Box::new(pushed))).await;
 
@@ -137,12 +157,22 @@ impl Wallet {
                     Some(from) => {
                         let sender = tokuly_identity::summary(&self.core, from).await?;
                         let name = if sender.display_name.is_empty() { sender.handle } else { sender.display_name };
-                        let body = Localized::new(format!("{name}さんから +{amount}コイン（{}）", description.ja), format!("+{amount} coins from {name} ({})", description.en));
+                        let body = Localized::new(
+                            format!("{name}さんから +{amount}コイン（{}）", description.ja),
+                            format!("+{amount} coins from {name} ({})", description.en),
+                        );
                         (body, format!("wallet.received:{}:{from}", entry.reason))
                     }
-                    None => (Localized::new(format!("+{amount}コイン（{}）", description.ja), format!("+{amount} coins ({})", description.en)), format!("wallet.received:{}", entry.reason)),
+                    None => (
+                        Localized::new(
+                            format!("+{amount}コイン（{}）", description.ja),
+                            format!("+{amount} coins ({})", description.en),
+                        ),
+                        format!("wallet.received:{}", entry.reason),
+                    ),
                 };
-                let notice = NotificationRequest::new(user_id, "wallet.received", title, body, "/wallet/earnings").collapse(collapse);
+                let notice = NotificationRequest::new(user_id, "wallet.received", title, body, "/wallet/earnings")
+                    .collapse(collapse);
                 match from {
                     Some(from) => notice.actor(from),
                     None => notice,
@@ -154,18 +184,28 @@ impl Wallet {
                     user_id,
                     "wallet.received",
                     Localized::new("コインが返金されました", "Coins refunded"),
-                    Localized::new(format!("+{amount}コインがウォレットに戻ったよ。"), format!("{amount} coins are back in your wallet.")),
+                    Localized::new(
+                        format!("+{amount}コインがウォレットに戻ったよ。"),
+                        format!("{amount} coins are back in your wallet."),
+                    ),
                     "/wallet",
                 )
             }
             Received::Adjustment { coins, earnings } => {
                 let amount = format_coins(coins);
-                let (ja_balance, en_balance, path) = if earnings { ("売上", "earnings", "/wallet/earnings") } else { ("ウォレット", "wallet", "/wallet") };
+                let (ja_balance, en_balance, path) = if earnings {
+                    ("売上", "earnings", "/wallet/earnings")
+                } else {
+                    ("ウォレット", "wallet", "/wallet")
+                };
                 NotificationRequest::new(
                     user_id,
                     "wallet.received",
                     Localized::new("コインが届きました!", "Coins added!"),
-                    Localized::new(format!("運営から +{amount}コインが{ja_balance}に追加されたよ!"), format!("Tokuly staff added {amount} coins to your {en_balance}.")),
+                    Localized::new(
+                        format!("運営から +{amount}コインが{ja_balance}に追加されたよ!"),
+                        format!("Tokuly staff added {amount} coins to your {en_balance}."),
+                    ),
                     path,
                 )
             }
@@ -178,13 +218,14 @@ impl Wallet {
     /// the notification commit together.
     async fn notify_once(&self, entry_id: Uuid, user_id: Uuid, notice: &NotificationRequest) -> AppResult<()> {
         let mut tx = self.core.db.begin().await?;
-        let first = sqlx::query("INSERT INTO wallet_entry_notices (entry_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
-            .bind(entry_id)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?
-            .rows_affected()
-            == 1;
+        let first =
+            sqlx::query("INSERT INTO wallet_entry_notices (entry_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING")
+                .bind(entry_id)
+                .bind(user_id)
+                .execute(&mut *tx)
+                .await?
+                .rows_affected()
+                == 1;
         if first {
             outbound::notify(&mut *tx, notice).await?;
             tx.commit().await?;
@@ -193,7 +234,11 @@ impl Wallet {
     }
 
     async fn prune_notices(&self, days: i32) -> AppResult<u64> {
-        let pruned = sqlx::query("DELETE FROM wallet_entry_notices WHERE created_at < now() - make_interval(days => $1)").bind(days).execute(&self.core.db).await?;
+        let pruned =
+            sqlx::query("DELETE FROM wallet_entry_notices WHERE created_at < now() - make_interval(days => $1)")
+                .bind(days)
+                .execute(&self.core.db)
+                .await?;
         Ok(pruned.rows_affected())
     }
 }
@@ -214,12 +259,18 @@ enum Received {
 impl Received {
     fn of(entry: &EntryRow, user_id: Uuid) -> Option<Self> {
         match entry.kind.as_str() {
-            "transfer" if entry.to_user_id == Some(user_id) && entry.earnings_delta > 0 => Some(Self::Transfer { from: entry.from_user_id, net: entry.earnings_delta }),
+            "transfer" if entry.to_user_id == Some(user_id) && entry.earnings_delta > 0 => {
+                Some(Self::Transfer { from: entry.from_user_id, net: entry.earnings_delta })
+            }
             // Payout holds coming back raise earnings, not coins, and have
             // their own `wallet.payout` notification.
             "refund" if entry.coins_delta > 0 => Some(Self::Refund { coins: entry.coins_delta }),
-            "adjustment" if entry.coins_delta > 0 => Some(Self::Adjustment { coins: entry.coins_delta, earnings: false }),
-            "adjustment" if entry.earnings_delta > 0 => Some(Self::Adjustment { coins: entry.earnings_delta, earnings: true }),
+            "adjustment" if entry.coins_delta > 0 => {
+                Some(Self::Adjustment { coins: entry.coins_delta, earnings: false })
+            }
+            "adjustment" if entry.earnings_delta > 0 => {
+                Some(Self::Adjustment { coins: entry.earnings_delta, earnings: true })
+            }
             _ => None,
         }
     }
@@ -236,7 +287,14 @@ impl Received {
 mod tests {
     use super::*;
 
-    fn entry(kind: &str, reason: &str, from: Option<Uuid>, to: Option<Uuid>, coins_delta: i64, earnings_delta: i64) -> EntryRow {
+    fn entry(
+        kind: &str,
+        reason: &str,
+        from: Option<Uuid>,
+        to: Option<Uuid>,
+        coins_delta: i64,
+        earnings_delta: i64,
+    ) -> EntryRow {
         EntryRow {
             id: new_id(),
             kind: kind.into(),
@@ -269,9 +327,18 @@ mod tests {
     #[test]
     fn refunds_and_staff_credits_are_announced() {
         let user = new_id();
-        assert_eq!(Received::of(&entry("refund", "live.gift.returned", None, Some(user), 300, 0), user), Some(Received::Refund { coins: 300 }));
-        assert_eq!(Received::of(&entry("adjustment", "adjustment", None, Some(user), 50, 0), user), Some(Received::Adjustment { coins: 50, earnings: false }));
-        assert_eq!(Received::of(&entry("adjustment", "adjustment", None, Some(user), 0, 70), user), Some(Received::Adjustment { coins: 70, earnings: true }));
+        assert_eq!(
+            Received::of(&entry("refund", "live.gift.returned", None, Some(user), 300, 0), user),
+            Some(Received::Refund { coins: 300 })
+        );
+        assert_eq!(
+            Received::of(&entry("adjustment", "adjustment", None, Some(user), 50, 0), user),
+            Some(Received::Adjustment { coins: 50, earnings: false })
+        );
+        assert_eq!(
+            Received::of(&entry("adjustment", "adjustment", None, Some(user), 0, 70), user),
+            Some(Received::Adjustment { coins: 70, earnings: true })
+        );
     }
 
     #[test]

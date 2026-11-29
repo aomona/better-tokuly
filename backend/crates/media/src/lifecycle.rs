@@ -227,7 +227,13 @@ pub(crate) async fn transcodes_waiting(core: &Core) -> AppResult<bool> {
 /// `after` names the turn that asks for it, so a redelivered job does not
 /// queue two.
 pub(crate) async fn enqueue_transcode_turn(core: &Core, after: &AssetRow) -> AppResult<()> {
-    core.jobs.enqueue_unique(JOB_TRANSCODE, &format!("turn:{}:{}", after.id, after.attempts), &ProcessJob { asset_id: after.id }).await
+    core.jobs
+        .enqueue_unique(
+            JOB_TRANSCODE,
+            &format!("turn:{}:{}", after.id, after.attempts),
+            &ProcessJob { asset_id: after.id },
+        )
+        .await
 }
 
 /// Books `seconds` of transcoding on the owner's daily budget for `asset`,
@@ -236,7 +242,12 @@ pub(crate) async fn enqueue_transcode_turn(core: &Core, after: &AssetRow) -> App
 /// attempts; what was booked stays booked when the asset fails or is
 /// deleted later (the work was done or reserved). Serialized per owner, so
 /// two of their videos probed at the same moment cannot both squeeze in.
-pub(crate) async fn book_transcode(core: &Core, asset: &AssetRow, seconds: f64, budget_seconds: f64) -> AppResult<bool> {
+pub(crate) async fn book_transcode(
+    core: &Core,
+    asset: &AssetRow,
+    seconds: f64,
+    budget_seconds: f64,
+) -> AppResult<bool> {
     let mut tx = core.db.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('media:transcode-budget:' || $1::text, 0))")
         .bind(asset.owner_id)
@@ -472,10 +483,12 @@ async fn remove(core: &Core, asset_id: Uuid, owner_id: Option<Uuid>, held: Held)
 /// Held assets stay until their holders let go; the janitor collects them
 /// then. The janitor also removes the objects of what is deleted here.
 pub(crate) async fn delete_unheld_of(core: &Core, owner_id: Uuid) -> AppResult<u64> {
-    let done = sqlx::query("UPDATE media_assets SET deleted_at = now() WHERE owner_id = $1 AND deleted_at IS NULL AND holder_count = 0")
-        .bind(owner_id)
-        .execute(&core.db)
-        .await?;
+    let done = sqlx::query(
+        "UPDATE media_assets SET deleted_at = now() WHERE owner_id = $1 AND deleted_at IS NULL AND holder_count = 0",
+    )
+    .bind(owner_id)
+    .execute(&core.db)
+    .await?;
     Ok(done.rows_affected())
 }
 

@@ -37,7 +37,9 @@ pub fn apply(message: &mut PushMessage, preview: PushPreview, actor_name: Option
         }
         PushPreview::PUSH_PREVIEW_HIDDEN => {
             message.title = APP_NAME.to_owned();
-            message.body = Localized::new("新しいお知らせがあるよ", "You have a new notification").pick(&message.locale).to_owned();
+            message.body = Localized::new("新しいお知らせがあるよ", "You have a new notification")
+                .pick(&message.locale)
+                .to_owned();
             strip_content(message);
             // The path can name a person or a conversation (`/@aoi`, `/chat/42`).
             message.path = INBOX_PATH.to_owned();
@@ -64,13 +66,17 @@ fn sender_only(category_id: &str, actor_name: Option<&str>) -> (Localized, Local
     let label = category.label();
     let chat = category.id == "chat";
     let body = match (actor_name.map(str::trim).filter(|name| !name.is_empty()), chat) {
-        (Some(name), true) => Localized::new(format!("{name}さんからメッセージが届いたよ"), format!("New message from {name}")),
+        (Some(name), true) => {
+            Localized::new(format!("{name}さんからメッセージが届いたよ"), format!("New message from {name}"))
+        }
         (Some(name), false) => Localized::new(
             format!("{name}さんから{}のお知らせが届いたよ", label.ja),
             format!("New notification from {name} ({})", label.en),
         ),
         (None, true) => Localized::new("新しいメッセージが届いたよ", "You have a new message"),
-        (None, false) => Localized::new(format!("{}のお知らせが届いたよ", label.ja), format!("New notification ({})", label.en)),
+        (None, false) => {
+            Localized::new(format!("{}のお知らせが届いたよ", label.ja), format!("New notification ({})", label.en))
+        }
     };
     (label, body)
 }
@@ -140,7 +146,9 @@ mod tests {
                 assert!(!text.contains("conversation_id"), "no extra data: {text}");
                 assert_eq!(text.contains("あおい"), preview == PushPreview::PUSH_PREVIEW_SENDER_ONLY, "{text}");
                 if preview == PushPreview::PUSH_PREVIEW_HIDDEN {
-                    for revealing in ["chat", "00000000-0000-0000-0000-000000000000", &crate::push::collapse_id("chat:42")] {
+                    for revealing in
+                        ["chat", "00000000-0000-0000-0000-000000000000", &crate::push::collapse_id("chat:42")]
+                    {
                         assert!(!text.contains(revealing), "{revealing:?} in {text}");
                     }
                 }

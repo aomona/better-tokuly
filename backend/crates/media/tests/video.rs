@@ -23,15 +23,25 @@ fn sibling(base: &str, relative: &str) -> String {
 /// `(init segment bytes, segment count)`.
 async fn check_media_playlist(h: &Harness, playlist_url: &str) -> (Vec<u8>, usize) {
     let playlist = text(h, playlist_url).await;
-    assert!(playlist.contains("#EXT-X-PLAYLIST-TYPE:VOD") && playlist.trim_end().ends_with("#EXT-X-ENDLIST"), "{playlist}");
-    let init_name = playlist.lines().find_map(|l| l.strip_prefix("#EXT-X-MAP:URI=\"")).expect("fMP4 playlists have an init segment").trim_end_matches('"');
+    assert!(
+        playlist.contains("#EXT-X-PLAYLIST-TYPE:VOD") && playlist.trim_end().ends_with("#EXT-X-ENDLIST"),
+        "{playlist}"
+    );
+    let init_name = playlist
+        .lines()
+        .find_map(|l| l.strip_prefix("#EXT-X-MAP:URI=\""))
+        .expect("fMP4 playlists have an init segment")
+        .trim_end_matches('"');
     let init = h.media_object(&sibling(playlist_url, init_name)).await.expect("init segment stored");
     assert!(contains(&init, b"ftyp") && contains(&init, b"moov"), "the init segment is an fMP4 header");
     let segments: Vec<&str> = playlist.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).collect();
     assert!(!segments.is_empty());
     for segment in &segments {
         assert!(segment.ends_with(".m4s"), "{segment}");
-        let bytes = h.media_object(&sibling(playlist_url, segment)).await.unwrap_or_else(|| panic!("segment {segment} is missing"));
+        let bytes = h
+            .media_object(&sibling(playlist_url, segment))
+            .await
+            .unwrap_or_else(|| panic!("segment {segment} is missing"));
         assert!(contains(&bytes, b"moof") && contains(&bytes, b"mdat"), "{segment} is a CMAF fragment");
         assert!(!contains(&bytes, GPS_MARKER));
     }
@@ -43,11 +53,18 @@ fn variants(master: &str) -> Vec<(String, String)> {
     let lines: Vec<&str> = master.lines().collect();
     lines
         .windows(2)
-        .filter_map(|pair| pair[0].strip_prefix("#EXT-X-STREAM-INF:").map(|attributes| (pair[1].to_owned(), attributes.to_owned())))
+        .filter_map(|pair| {
+            pair[0].strip_prefix("#EXT-X-STREAM-INF:").map(|attributes| (pair[1].to_owned(), attributes.to_owned()))
+        })
         .collect()
 }
 
-async fn upload_video(h: &Harness, user: &tokuly_testkit::TestUser, purpose: AssetPurpose, path: &std::path::Path) -> Asset {
+async fn upload_video(
+    h: &Harness,
+    user: &tokuly_testkit::TestUser,
+    purpose: AssetPurpose,
+    path: &std::path::Path,
+) -> Asset {
     h.upload(user, purpose, "clip.mp4", "video/mp4", read(path).await).await
 }
 
@@ -61,7 +78,10 @@ async fn video_becomes_hls_with_poster_storyboard_preview_and_mp4() {
 
     let mut frames = h.app.listen_user(alice.id).await;
     let uploaded = upload_video(&h, &alice, AssetPurpose::ASSET_PURPOSE_VIDEO, &source).await;
-    assert_eq!((uploaded.status, uploaded.kind), (AssetStatus::ASSET_STATUS_PROCESSING.into(), AssetKind::ASSET_KIND_VIDEO.into()));
+    assert_eq!(
+        (uploaded.status, uploaded.kind),
+        (AssetStatus::ASSET_STATUS_PROCESSING.into(), AssetKind::ASSET_KIND_VIDEO.into())
+    );
     h.media.process_now(asset_id(&uploaded)).await.unwrap();
     let asset = h.get_asset(&alice, &uploaded.id).await.unwrap();
     assert_eq!(asset.status, AssetStatus::ASSET_STATUS_READY, "{}", asset.error);
@@ -71,18 +91,34 @@ async fn video_becomes_hls_with_poster_storyboard_preview_and_mp4() {
     assert_eq!((info.width, info.height, info.frame_rate), (640, 360, 30.0));
     assert!(info.has_audio);
     assert!(info.loudness_lufs < -5.0 && info.loudness_lufs > -60.0, "{}", info.loudness_lufs);
-    let renditions: Vec<(&str, &str, i32, i32)> = info.renditions.iter().map(|r| (r.name.as_str(), r.codec.as_str(), r.width, r.height)).collect();
-    assert_eq!(renditions, vec![("360p", "h264", 640, 360), ("240p", "h264", 426, 240), ("audio", "aac", 0, 0)], "never upscaled");
+    let renditions: Vec<(&str, &str, i32, i32)> =
+        info.renditions.iter().map(|r| (r.name.as_str(), r.codec.as_str(), r.width, r.height)).collect();
+    assert_eq!(
+        renditions,
+        vec![("360p", "h264", 640, 360), ("240p", "h264", 426, 240), ("audio", "aac", 0, 0)],
+        "never upscaled"
+    );
     assert!(info.renditions.iter().all(|r| r.bitrate_kbps > 0));
 
     // ── HLS: master → media playlists → init + segments ──
     let master = text(&h, &info.hls_url).await;
     assert!(master.starts_with("#EXTM3U"));
-    assert!(master.contains("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\"") && master.contains("URI=\"audio/index.m3u8\""), "{master}");
+    assert!(
+        master.contains("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\"") && master.contains("URI=\"audio/index.m3u8\""),
+        "{master}"
+    );
     let listed = variants(&master);
-    assert_eq!(listed.iter().map(|(uri, _)| uri.as_str()).collect::<Vec<_>>(), vec!["360p/index.m3u8", "240p/index.m3u8"]);
+    assert_eq!(
+        listed.iter().map(|(uri, _)| uri.as_str()).collect::<Vec<_>>(),
+        vec!["360p/index.m3u8", "240p/index.m3u8"]
+    );
     for (uri, attributes) in &listed {
-        assert!(attributes.contains("CODECS=\"avc1.64") && attributes.contains(",mp4a.40.2\"") && attributes.contains("AUDIO=\"audio\""), "{attributes}");
+        assert!(
+            attributes.contains("CODECS=\"avc1.64")
+                && attributes.contains(",mp4a.40.2\"")
+                && attributes.contains("AUDIO=\"audio\""),
+            "{attributes}"
+        );
         assert!(attributes.contains("FRAME-RATE=30.000") && attributes.contains("BANDWIDTH="), "{attributes}");
         let (_, segments) = check_media_playlist(&h, &sibling(&info.hls_url, uri)).await;
         assert_eq!(segments, 1, "a 3 s clip fits one 4 s segment");
@@ -93,7 +129,11 @@ async fn video_becomes_hls_with_poster_storyboard_preview_and_mp4() {
     assert_eq!(info.renditions[0].url, sibling(&info.hls_url, "360p/index.m3u8"));
     let served = h.media_response(&info.hls_url).await;
     assert_eq!(served.headers()["content-type"], "application/vnd.apple.mpegurl");
-    assert_eq!(served.headers()["cache-control"], "public, max-age=300, s-maxage=0, must-revalidate", "removable: never immutable");
+    assert_eq!(
+        served.headers()["cache-control"],
+        "public, max-age=300, s-maxage=0, must-revalidate",
+        "removable: never immutable"
+    );
 
     // ── poster: an image like any other ──
     let poster = info.poster.as_option().expect("poster");
@@ -106,7 +146,10 @@ async fn video_becomes_hls_with_poster_storyboard_preview_and_mp4() {
     let vtt = text(&h, &info.storyboard_url).await;
     assert!(vtt.starts_with("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nsprite_001.webp#xywh=0,0,160,90\n"), "{vtt}");
     assert!((3..=4).contains(&vtt.matches("-->").count()), "one cue per second: {vtt}");
-    let sheet = image::load_from_memory(&h.media_object(&sibling(&info.storyboard_url, "sprite_001.webp")).await.expect("sprite sheet")).unwrap();
+    let sheet = image::load_from_memory(
+        &h.media_object(&sibling(&info.storyboard_url, "sprite_001.webp")).await.expect("sprite sheet"),
+    )
+    .unwrap();
     assert_eq!((sheet.width(), sheet.height()), (1600, 900), "a 10×10 grid of 160×90 frames");
 
     // ── animated preview ──
@@ -118,7 +161,9 @@ async fn video_becomes_hls_with_poster_storyboard_preview_and_mp4() {
     // ── progressive MP4 for short clips, playable before it is fully downloaded ──
     assert_eq!(asset.url, info.mp4_url, "short clips are served as MP4 first");
     let mp4 = h.media_object(&info.mp4_url).await.expect("mp4");
-    let position = |needle: &[u8]| mp4.windows(needle.len()).position(|w| w == needle).unwrap_or_else(|| panic!("no {needle:?} box"));
+    let position = |needle: &[u8]| {
+        mp4.windows(needle.len()).position(|w| w == needle).unwrap_or_else(|| panic!("no {needle:?} box"))
+    };
     assert!(position(b"moov") < position(b"mdat"), "fast start: the index precedes the media data");
 
     // ── nothing of the source's metadata is published ──
@@ -127,16 +172,37 @@ async fn video_becomes_hls_with_poster_storyboard_preview_and_mp4() {
     }
 
     // ── progress was pushed along the way, ending with READY ──
-    let pushed: Vec<Asset> = pushed_assets(frames.events(Duration::from_millis(300)).await).into_iter().filter(|pushed| pushed.id == asset.id).collect();
+    let pushed: Vec<Asset> = pushed_assets(frames.events(Duration::from_millis(300)).await)
+        .into_iter()
+        .filter(|pushed| pushed.id == asset.id)
+        .collect();
     assert!(pushed.len() >= 2, "expected progress pushes, got {}", pushed.len());
     assert!(pushed.windows(2).all(|pair| pair[0].progress <= pair[1].progress));
     assert!(pushed.iter().any(|a| a.status == AssetStatus::ASSET_STATUS_PROCESSING && a.progress > 0));
     assert_eq!(pushed.last().unwrap().status, AssetStatus::ASSET_STATUS_READY);
-    assert_eq!(h.app.events_by("media.asset.ready", alice.id).await.iter().filter(|e| e.data["asset_id"] == asset.id.as_str()).count(), 1);
+    assert_eq!(
+        h.app
+            .events_by("media.asset.ready", alice.id)
+            .await
+            .iter()
+            .filter(|e| e.data["asset_id"] == asset.id.as_str())
+            .count(),
+        1
+    );
 
     // Deleting the asset takes every rendition with it.
-    let _: DeleteAssetResponse = h.rpc("DeleteAsset", Some(&alice), &DeleteAssetRequest { asset_id: asset.id.clone(), ..Default::default() }).await.unwrap();
-    for url in [&info.hls_url, &info.mp4_url, &info.preview_url, &info.storyboard_url, &poster.url, &sibling(&info.hls_url, "240p/index.m3u8")] {
+    let _: DeleteAssetResponse = h
+        .rpc("DeleteAsset", Some(&alice), &DeleteAssetRequest { asset_id: asset.id.clone(), ..Default::default() })
+        .await
+        .unwrap();
+    for url in [
+        &info.hls_url,
+        &info.mp4_url,
+        &info.preview_url,
+        &info.storyboard_url,
+        &poster.url,
+        &sibling(&info.hls_url, "240p/index.m3u8"),
+    ] {
         assert!(h.media_object(url).await.is_none(), "{url} should be gone");
     }
 }
@@ -214,7 +280,8 @@ async fn purposes_cap_the_ladder_and_long_videos_skip_the_mp4() {
 
 #[tokio::test]
 async fn av1_rendition_is_added_when_enabled() {
-    let encoders = tokio::process::Command::new("ffmpeg").args(["-hide_banner", "-encoders"]).output().await.expect("ffmpeg");
+    let encoders =
+        tokio::process::Command::new("ffmpeg").args(["-hide_banner", "-encoders"]).output().await.expect("ffmpeg");
     if !String::from_utf8_lossy(&encoders.stdout).contains("libsvtav1") {
         eprintln!("skipped: this ffmpeg build has no libsvtav1");
         return;
@@ -233,7 +300,10 @@ async fn av1_rendition_is_added_when_enabled() {
     assert_eq!(renditions, vec![("240p", "h264"), ("240p-av1", "av1"), ("audio", "aac")]);
     let master = text(&h, &info.hls_url).await;
     let listed = variants(&master);
-    assert_eq!(listed.iter().map(|(uri, _)| uri.as_str()).collect::<Vec<_>>(), vec!["240p/index.m3u8", "240p-av1/index.m3u8"]);
+    assert_eq!(
+        listed.iter().map(|(uri, _)| uri.as_str()).collect::<Vec<_>>(),
+        vec!["240p/index.m3u8", "240p-av1/index.m3u8"]
+    );
     assert!(listed[1].1.contains("CODECS=\"av01.0.") && listed[1].1.contains("AUDIO=\"audio\""), "{}", listed[1].1);
     let (init, _) = check_media_playlist(&h, &sibling(&info.hls_url, "240p-av1/index.m3u8")).await;
     assert!(contains(&init, b"av01"), "the rendition really is AV1");
@@ -246,7 +316,8 @@ async fn deleting_an_asset_stops_its_transcode() {
     let alice = h.app.user("alice").await;
     let dir = fixture_dir();
     // Long enough that the transcode is still running when the delete arrives.
-    let source = video(dir.path(), "long.mp4", VideoSpec { size: "1280x720", seconds: 40, rate: 30, audio: true }).await;
+    let source =
+        video(dir.path(), "long.mp4", VideoSpec { size: "1280x720", seconds: 40, rate: 30, audio: true }).await;
     let uploaded = upload_video(&h, &alice, AssetPurpose::ASSET_PURPOSE_VIDEO, &source).await;
     let id = asset_id(&uploaded);
 
@@ -254,25 +325,42 @@ async fn deleting_an_asset_stops_its_transcode() {
     let job = h.media.process_now(id);
     let delete = async {
         tokio::time::sleep(Duration::from_millis(700)).await;
-        let _: DeleteAssetResponse = h.rpc("DeleteAsset", Some(&alice), &DeleteAssetRequest { asset_id: uploaded.id.clone(), ..Default::default() }).await.unwrap();
+        let _: DeleteAssetResponse = h
+            .rpc(
+                "DeleteAsset",
+                Some(&alice),
+                &DeleteAssetRequest { asset_id: uploaded.id.clone(), ..Default::default() },
+            )
+            .await
+            .unwrap();
     };
     let (finished, ()) = tokio::join!(job, delete);
     finished.expect("a cancelled job is not an error");
-    assert!(started.elapsed() < Duration::from_secs(15), "the job stopped early instead of transcoding 40 s of 720p ({:?})", started.elapsed());
+    assert!(
+        started.elapsed() < Duration::from_secs(15),
+        "the job stopped early instead of transcoding 40 s of 720p ({:?})",
+        started.elapsed()
+    );
 
     // Nothing is left behind: no original, no rendition, no ready event.
     assert!(!h.original_exists(id).await);
     let master = h.app.core.storage.media_url(&format!("video/{id}/hls/master.m3u8"));
     assert!(h.media_object(&master).await.is_none());
-    assert!(h.app.events_by("media.asset.ready", alice.id).await.iter().all(|e| e.data["asset_id"] != uploaded.id.as_str()));
+    assert!(
+        h.app.events_by("media.asset.ready", alice.id).await.iter().all(|e| e.data["asset_id"] != uploaded.id.as_str())
+    );
     assert_eq!(h.get_asset(&alice, &uploaded.id).await.unwrap_err().reason, "ASSET_NOT_FOUND");
 }
 
 #[tokio::test]
 async fn hdr_video_is_tone_mapped_to_sdr() {
-    let encoders = tokio::process::Command::new("ffmpeg").args(["-hide_banner", "-encoders"]).output().await.expect("ffmpeg");
-    let filters = tokio::process::Command::new("ffmpeg").args(["-hide_banner", "-filters"]).output().await.expect("ffmpeg");
-    if !String::from_utf8_lossy(&encoders.stdout).contains("libx265") || !String::from_utf8_lossy(&filters.stdout).contains(" zscale ") {
+    let encoders =
+        tokio::process::Command::new("ffmpeg").args(["-hide_banner", "-encoders"]).output().await.expect("ffmpeg");
+    let filters =
+        tokio::process::Command::new("ffmpeg").args(["-hide_banner", "-filters"]).output().await.expect("ffmpeg");
+    if !String::from_utf8_lossy(&encoders.stdout).contains("libx265")
+        || !String::from_utf8_lossy(&filters.stdout).contains(" zscale ")
+    {
         eprintln!("skipped: this ffmpeg build lacks libx265 (fixture) or zscale (tone mapping)");
         return;
     }
@@ -282,8 +370,19 @@ async fn hdr_video_is_tone_mapped_to_sdr() {
     // 10-bit HLG in BT.2020, as phones record HDR.
     let path = dir.path().join("hlg.mp4");
     ffmpeg(&[
-        "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=15:duration=2", "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
-        "-x265-params", "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc", &path.to_string_lossy(),
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=size=320x180:rate=15:duration=2",
+        "-c:v",
+        "libx265",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p10le",
+        "-x265-params",
+        "log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc",
+        &path.to_string_lossy(),
     ])
     .await;
 
@@ -297,7 +396,9 @@ async fn hdr_video_is_tone_mapped_to_sdr() {
     let (init, _) = check_media_playlist(&h, &info.renditions[0].url).await;
     assert!(contains(&init, b"avc1"));
     // The poster is cut from it and shows the test pattern's colours.
-    let poster = image::load_from_memory(&h.media_object(&info.poster.as_option().unwrap().url).await.unwrap()).unwrap().into_rgb8();
+    let poster = image::load_from_memory(&h.media_object(&info.poster.as_option().unwrap().url).await.unwrap())
+        .unwrap()
+        .into_rgb8();
     let brightest = poster.pixels().map(|p| p[0].max(p[1]).max(p[2])).max().unwrap();
     let darkest = poster.pixels().map(|p| p[0].min(p[1]).min(p[2])).min().unwrap();
     assert!(brightest > 180 && darkest < 60, "tone mapping kept the contrast ({darkest}..{brightest})");
@@ -316,7 +417,13 @@ async fn non_video_and_corrupt_uploads_fail_cleanly() {
     let asset = h.get_asset(&alice, &uploaded.id).await.unwrap();
     assert_eq!((asset.status, asset.error.as_str()), (AssetStatus::ASSET_STATUS_FAILED.into(), "NOT_A_VIDEO"));
     assert!(!h.original_exists(asset_id(&asset)).await, "the rejected original is discarded");
-    assert!(h.app.events_by("media.asset.failed", alice.id).await.iter().any(|e| e.data["asset_id"] == asset.id.as_str() && e.data["error"] == "NOT_A_VIDEO"));
+    assert!(
+        h.app
+            .events_by("media.asset.failed", alice.id)
+            .await
+            .iter()
+            .any(|e| e.data["asset_id"] == asset.id.as_str() && e.data["error"] == "NOT_A_VIDEO")
+    );
 
     // A real MP4 header followed by garbage.
     let good = read(&video(dir.path(), "good.mp4", VideoSpec { seconds: 1, ..Default::default() }).await).await;
@@ -328,7 +435,8 @@ async fn non_video_and_corrupt_uploads_fail_cleanly() {
     assert_eq!((asset.status, asset.error.as_str()), (AssetStatus::ASSET_STATUS_FAILED.into(), "CORRUPT_MEDIA"));
 
     // An image is refused for a video purpose before any processing.
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_VIDEO, "fake.mp4", "video/mp4", &png(64, 64)).await;
+    let upload =
+        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_VIDEO, "fake.mp4", "video/mp4", &png(64, 64)).await;
     assert!(h.put(&upload, png(64, 64)).await.status().is_success());
     assert_eq!(h.complete(&alice, &upload.upload_id).await.unwrap_err().reason, "UNSUPPORTED_CONTENT");
 }
@@ -341,8 +449,19 @@ async fn voice_message_gets_two_renditions_and_a_waveform() {
     // Opus in WebM, as browsers record; such files do not state their duration.
     let recording = tone(dir.path(), "voice.webm", 2).await;
 
-    let uploaded = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, "voice.webm", "audio/webm;codecs=opus", read(&recording).await).await;
-    assert_eq!((uploaded.status, uploaded.kind), (AssetStatus::ASSET_STATUS_PROCESSING.into(), AssetKind::ASSET_KIND_AUDIO.into()));
+    let uploaded = h
+        .upload(
+            &alice,
+            AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO,
+            "voice.webm",
+            "audio/webm;codecs=opus",
+            read(&recording).await,
+        )
+        .await;
+    assert_eq!(
+        (uploaded.status, uploaded.kind),
+        (AssetStatus::ASSET_STATUS_PROCESSING.into(), AssetKind::ASSET_KIND_AUDIO.into())
+    );
     h.media.process_now(asset_id(&uploaded)).await.unwrap();
     let asset = h.get_asset(&alice, &uploaded.id).await.unwrap();
     assert_eq!(asset.status, AssetStatus::ASSET_STATUS_READY, "{}", asset.error);
@@ -361,12 +480,20 @@ async fn voice_message_gets_two_renditions_and_a_waveform() {
     assert!(webm.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]) && contains(&webm, b"OpusHead"));
     assert_eq!(h.media_response(&asset.url).await.headers()["content-type"], "audio/mp4");
     // The attachment other domains embed carries the waveform.
-    let row = tokuly_media::assets::require_ready(&h.app.core, asset_id(&asset), alice.id, &[AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO]).await.unwrap();
+    let row = tokuly_media::assets::require_ready(
+        &h.app.core,
+        asset_id(&asset),
+        alice.id,
+        &[AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO],
+    )
+    .await
+    .unwrap();
     assert_eq!(row.to_attachment().waveform.len(), 64);
 
     // A video without sound is not a voice message.
     let silent = video(dir.path(), "silent.mp4", VideoSpec { seconds: 1, audio: false, ..Default::default() }).await;
-    let uploaded = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, "silent.mp4", "audio/mp4", read(&silent).await).await;
+    let uploaded =
+        h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, "silent.mp4", "audio/mp4", read(&silent).await).await;
     h.media.process_now(asset_id(&uploaded)).await.unwrap();
     let asset = h.get_asset(&alice, &uploaded.id).await.unwrap();
     assert_eq!((asset.status, asset.error.as_str()), (AssetStatus::ASSET_STATUS_FAILED.into(), "NO_AUDIO"));
@@ -382,8 +509,19 @@ async fn live_archive_is_ingested_from_a_server_side_file() {
     let ts = dir.path().join("recording.ts");
     ffmpeg(&["-i", &mp4.to_string_lossy(), "-c", "copy", "-f", "mpegts", &ts.to_string_lossy()]).await;
 
-    let row = tokuly_media::create_asset_from_file(&h.app.core, alice.id, AssetPurpose::ASSET_PURPOSE_LIVE_ARCHIVE, &ts, "配信アーカイブ.ts").await.unwrap();
-    assert_eq!((row.kind, row.status), (AssetKind::ASSET_KIND_VIDEO as i32, AssetStatus::ASSET_STATUS_PROCESSING as i32));
+    let row = tokuly_media::create_asset_from_file(
+        &h.app.core,
+        alice.id,
+        AssetPurpose::ASSET_PURPOSE_LIVE_ARCHIVE,
+        &ts,
+        "配信アーカイブ.ts",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (row.kind, row.status),
+        (AssetKind::ASSET_KIND_VIDEO as i32, AssetStatus::ASSET_STATUS_PROCESSING as i32)
+    );
     h.media.process_now(row.id).await.unwrap();
     let asset = h.get_asset(&alice, &row.id.to_string()).await.unwrap();
     assert_eq!(asset.status, AssetStatus::ASSET_STATUS_READY, "{}", asset.error);

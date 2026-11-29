@@ -19,8 +19,8 @@ use tokuly_core::{
     storage::Bucket,
 };
 
-pub use crate::totp::RECOVERY_CODES_REVOKED;
 use crate::Identity;
+pub use crate::totp::RECOVERY_CODES_REVOKED;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserCreated {

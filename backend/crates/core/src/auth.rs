@@ -101,9 +101,7 @@ impl AuthContext {
     }
 
     pub fn is_staff(&self) -> bool {
-        self.roles
-            .iter()
-            .any(|r| r == "admin" || r == "moderator" || r == "staff")
+        self.roles.iter().any(|r| r == "admin" || r == "moderator" || r == "staff")
     }
 }
 
@@ -177,9 +175,7 @@ struct TokensInner {
 impl Tokens {
     pub fn new(keys: &Keys) -> anyhow::Result<Self> {
         let signing = SigningKey::from_bytes(&keys.derive("jwt/ed25519"));
-        let pkcs8 = signing
-            .to_pkcs8_der()
-            .map_err(|e| anyhow::anyhow!("failed to encode signing key: {e}"))?;
+        let pkcs8 = signing.to_pkcs8_der().map_err(|e| anyhow::anyhow!("failed to encode signing key: {e}"))?;
         let public_key = signing.verifying_key().to_bytes();
         let mut validation = Validation::new(Algorithm::EdDSA);
         validation.set_issuer(&[ISSUER]);
@@ -232,12 +228,7 @@ impl Tokens {
     }
 
     /// Issues an access token; returns it with its expiry.
-    pub fn issue(
-        &self,
-        user_id: Uuid,
-        session_id: Uuid,
-        roles: &[String],
-    ) -> AppResult<(String, Time)> {
+    pub fn issue(&self, user_id: Uuid, session_id: Uuid, roles: &[String]) -> AppResult<(String, Time)> {
         self.issue_claims(user_id, session_id, roles, false)
     }
 
@@ -247,7 +238,13 @@ impl Tokens {
         self.issue_claims(user_id, session_id, &[], true)
     }
 
-    fn issue_claims(&self, user_id: Uuid, session_id: Uuid, roles: &[String], young: bool) -> AppResult<(String, Time)> {
+    fn issue_claims(
+        &self,
+        user_id: Uuid,
+        session_id: Uuid,
+        roles: &[String],
+        young: bool,
+    ) -> AppResult<(String, Time)> {
         let now = Utc::now();
         let expires = now + ACCESS_TOKEN_TTL;
         let claims = Claims {
@@ -259,12 +256,8 @@ impl Tokens {
             exp: expires.timestamp(),
             iss: ISSUER.to_owned(),
         };
-        let token = jsonwebtoken::encode(
-            &Header::new(Algorithm::EdDSA),
-            &claims,
-            &self.inner.encoding,
-        )
-        .map_err(|e| AppError::internal(anyhow::anyhow!("jwt encode: {e}")))?;
+        let token = jsonwebtoken::encode(&Header::new(Algorithm::EdDSA), &claims, &self.inner.encoding)
+            .map_err(|e| AppError::internal(anyhow::anyhow!("jwt encode: {e}")))?;
         Ok((token, expires))
     }
 
@@ -395,7 +388,8 @@ impl Tokens {
         let Some(cache) = &self.revocations else { return Ok(0) };
         let mut conn = cache.conn();
         let keys: Vec<String> = {
-            let mut iter = redis::AsyncCommands::scan_match::<_, String>(&mut conn, format!("{REVOKED_PREFIX}*")).await?;
+            let mut iter =
+                redis::AsyncCommands::scan_match::<_, String>(&mut conn, format!("{REVOKED_PREFIX}*")).await?;
             let mut keys = Vec::new();
             while let Some(key) = iter.next().await {
                 keys.push(key?);
@@ -515,7 +509,10 @@ impl Tokens {
             AuthState::Authenticated(ctx) => match self.revocation(ctx.session_id, ctx.user_id).await {
                 Revocation::Revoked => AuthState::Invalid("SESSION_REVOKED"),
                 Revocation::Unknown if !ctx.roles.is_empty() => AuthState::Invalid(SESSION_UNVERIFIABLE),
-                _ => AuthState::Authenticated(AuthContext { too_young: ctx.too_young || self.is_too_young(ctx.user_id), ..ctx }),
+                _ => AuthState::Authenticated(AuthContext {
+                    too_young: ctx.too_young || self.is_too_young(ctx.user_id),
+                    ..ctx
+                }),
             },
             state => state,
         }
@@ -621,7 +618,12 @@ impl AuthLayer {
     /// A layer that knows sessions only; every API token is invalid until
     /// [`Self::with_api_tokens`] names their registry.
     pub fn new(tokens: Tokens, trusted_proxies: crate::proxies::TrustedProxies) -> Self {
-        Self { tokens, trusted_proxies: std::sync::Arc::new(trusted_proxies), api: ApiGate::default(), requests: RequestGate::default() }
+        Self {
+            tokens,
+            trusted_proxies: std::sync::Arc::new(trusted_proxies),
+            api: ApiGate::default(),
+            requests: RequestGate::default(),
+        }
     }
 
     /// Holds sessions and callers without one to the overall `limits`,
@@ -700,16 +702,21 @@ pub async fn auth_middleware(
     let (state, admitted) = match bearer_token(headers.get(http::header::AUTHORIZATION)) {
         Bearer::Absent => (AuthState::Anonymous, None),
         Bearer::Malformed => (AuthState::Invalid("TOKEN_INVALID"), None),
-        Bearer::Token(token) if api_tokens::is_api_token(&token) => match layer.api.admit(&token, req.uri().path(), headers, &meta).await {
-            Ok(admitted) => (AuthState::Authenticated(AuthContext::from_api_token(admitted.token.clone())), Some(admitted)),
-            Err(Refusal::Unauthenticated(reason)) => (AuthState::Invalid(reason), None),
-            Err(Refusal::Respond(response)) => return response,
-        },
+        Bearer::Token(token) if api_tokens::is_api_token(&token) => {
+            match layer.api.admit(&token, req.uri().path(), headers, &meta).await {
+                Ok(admitted) => {
+                    (AuthState::Authenticated(AuthContext::from_api_token(admitted.token.clone())), Some(admitted))
+                }
+                Err(Refusal::Unauthenticated(reason)) => (AuthState::Invalid(reason), None),
+                Err(Refusal::Respond(response)) => return response,
+            }
+        }
         Bearer::Token(token) => (layer.tokens.authenticate_shared(&token).await, None),
     };
     if let AuthState::Invalid(SESSION_UNVERIFIABLE) = &state {
         // Unavailable rather than unauthenticated: the app keeps the session and tries again.
-        let error = AppError::unavailable(SESSION_UNVERIFIABLE, "the session could not be checked right now, try again");
+        let error =
+            AppError::unavailable(SESSION_UNVERIFIABLE, "the session could not be checked right now, try again");
         return api_tokens::render(error, headers);
     }
     // API tokens were held to their own limit above.
@@ -821,7 +828,11 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(2)).await;
         let new = Uuid::now_v7();
         assert_eq!(t.verify(&token).unwrap_err(), "SESSION_REVOKED");
-        assert_eq!(t.verify(&t.issue(user, old, &[]).unwrap().0).unwrap_err(), "SESSION_REVOKED", "nor a refreshed one");
+        assert_eq!(
+            t.verify(&t.issue(user, old, &[]).unwrap().0).unwrap_err(),
+            "SESSION_REVOKED",
+            "nor a refreshed one"
+        );
         assert!(t.verify(&t.issue(user, new, &[]).unwrap().0).is_ok());
         // An ID that carries no instant is the database's to revoke.
         assert!(t.verify(&t.issue(user, Uuid::new_v4(), &[]).unwrap().0).is_ok());
@@ -925,10 +936,7 @@ mod tests {
         let t = tokens();
         assert!(matches!(t.authenticate_header(None), AuthState::Anonymous));
         let bad = http::HeaderValue::from_static("Bearer nope");
-        assert!(matches!(
-            t.authenticate_header(Some(&bad)),
-            AuthState::Invalid("TOKEN_INVALID")
-        ));
+        assert!(matches!(t.authenticate_header(Some(&bad)), AuthState::Invalid("TOKEN_INVALID")));
     }
 
     /// The client address a handler sees for a request from `peer` carrying
@@ -945,7 +953,8 @@ mod tests {
             request = request.header("x-forwarded-for", forwarded_for);
         }
         if let Some(peer) = peer {
-            request = request.extension(axum::extract::ConnectInfo(std::net::SocketAddr::new(peer.parse().unwrap(), 40_000)));
+            request =
+                request.extension(axum::extract::ConnectInfo(std::net::SocketAddr::new(peer.parse().unwrap(), 40_000)));
         }
         let response = app.oneshot(request.body(axum::body::Body::empty()).unwrap()).await.unwrap();
         String::from_utf8(axum::body::to_bytes(response.into_body(), 256).await.unwrap().to_vec()).unwrap()
@@ -1036,7 +1045,8 @@ mod tests {
             let verifier = Arc::new(FakeVerifier { known: known.into_iter().collect(), ..Default::default() });
             let registry = ApiTokens::default();
             registry.register(verifier.clone());
-            let layer = AuthLayer::new(tokens(), crate::proxies::TrustedProxies::parse(&[]).unwrap()).with_api_tokens(registry, None);
+            let layer = AuthLayer::new(tokens(), crate::proxies::TrustedProxies::parse(&[]).unwrap())
+                .with_api_tokens(registry, None);
             Self::with_layer(layer, verifier)
         }
 
@@ -1047,12 +1057,16 @@ mod tests {
                 counter.fetch_add(1, Ordering::SeqCst);
                 if uri.path().ends_with("/WatchAsset") {
                     // A server stream: one message, then silence for as long as the client listens.
-                    let messages = futures::stream::once(async { Ok::<_, std::convert::Infallible>(bytes::Bytes::from_static(b"first")) }).chain(futures::stream::pending());
+                    let messages = futures::stream::once(async {
+                        Ok::<_, std::convert::Infallible>(bytes::Bytes::from_static(b"first"))
+                    })
+                    .chain(futures::stream::pending());
                     return axum::body::Body::from_stream(messages).into_response();
                 }
                 if uri.path().ends_with("/GetNoteThread") {
                     // What a handler's `AppError::not_found` looks like on the way out.
-                    return (http::StatusCode::NOT_FOUND, [(crate::error::REASON_HEADER, "THING_NOT_FOUND")]).into_response();
+                    return (http::StatusCode::NOT_FOUND, [(crate::error::REASON_HEADER, "THING_NOT_FOUND")])
+                        .into_response();
                 }
                 let seen = match state {
                     AuthState::Anonymous => "anonymous".to_owned(),
@@ -1067,14 +1081,25 @@ mod tests {
                 };
                 seen.into_response()
             };
-            let router = axum::Router::new().fallback(describe).layer(axum::middleware::from_fn_with_state(layer, auth_middleware));
+            let router = axum::Router::new()
+                .fallback(describe)
+                .layer(axum::middleware::from_fn_with_state(layer, auth_middleware));
             Self { router, verifier, handled }
         }
 
-        async fn call(&self, path: &str, bearer: Option<&str>, content_type: &str) -> (http::response::Parts, bytes::Bytes) {
+        async fn call(
+            &self,
+            path: &str,
+            bearer: Option<&str>,
+            content_type: &str,
+        ) -> (http::response::Parts, bytes::Bytes) {
             use tower::ServiceExt as _;
 
-            let mut request = http::Request::builder().method("POST").uri(path).header("content-type", content_type).header("user-agent", "curl/8");
+            let mut request = http::Request::builder()
+                .method("POST")
+                .uri(path)
+                .header("content-type", content_type)
+                .header("user-agent", "curl/8");
             if let Some(bearer) = bearer {
                 request = request.header("authorization", format!("Bearer {bearer}"));
             }
@@ -1086,7 +1111,12 @@ mod tests {
         /// A Connect unary call: status, error reason and body text.
         async fn unary(&self, path: &str, bearer: Option<&str>) -> (u16, String, String) {
             let (parts, body) = self.call(path, bearer, "application/json").await;
-            let reason = parts.headers.get(crate::error::REASON_HEADER).and_then(|v| v.to_str().ok()).unwrap_or_default().to_owned();
+            let reason = parts
+                .headers
+                .get(crate::error::REASON_HEADER)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_owned();
             (parts.status.as_u16(), reason, String::from_utf8_lossy(&body).into_owned())
         }
     }
@@ -1117,7 +1147,8 @@ mod tests {
         assert_eq!(error["code"], "permission_denied");
         assert_eq!(error["message"], "this token lacks the scope notes:write");
         // Another domain entirely.
-        let (status, reason, _) = app.unary("/tokuly.geo.v1.LocationService/ListFriendLocations", Some("tkl_pat_reader")).await;
+        let (status, reason, _) =
+            app.unary("/tokuly.geo.v1.LocationService/ListFriendLocations", Some("tkl_pat_reader")).await;
         assert_eq!((status, reason.as_str()), (403, "INSUFFICIENT_SCOPE"));
         assert_eq!(app.handled.load(Ordering::SeqCst), 0);
     }
@@ -1125,7 +1156,8 @@ mod tests {
     #[tokio::test]
     async fn refusals_speak_the_protocol_of_the_request() {
         let app = TokenApp::new([("tkl_pat_reader", Ok(api_token(&["notes:read"])))]);
-        let reason = |parts: &http::response::Parts| parts.headers[crate::error::REASON_HEADER].to_str().unwrap().to_owned();
+        let reason =
+            |parts: &http::response::Parts| parts.headers[crate::error::REASON_HEADER].to_str().unwrap().to_owned();
 
         // Connect streaming: 200 and an end-of-stream envelope carrying the error.
         let (parts, body) = app.call(CREATE_NOTE, Some("tkl_pat_reader"), "application/connect+json").await;
@@ -1148,7 +1180,10 @@ mod tests {
         assert_eq!((parts.status.as_u16(), reason(&parts).as_str()), (200, "INSUFFICIENT_SCOPE"));
         assert_eq!(body[0], 0x80, "trailer frame flag");
         let trailers = String::from_utf8_lossy(&body[5..]).into_owned();
-        assert!(trailers.contains("grpc-status: 7\r\n") && trailers.contains("x-tokuly-error: INSUFFICIENT_SCOPE\r\n"), "{trailers}");
+        assert!(
+            trailers.contains("grpc-status: 7\r\n") && trailers.contains("x-tokuly-error: INSUFFICIENT_SCOPE\r\n"),
+            "{trailers}"
+        );
         assert_eq!(app.handled.load(Ordering::SeqCst), 0);
     }
 
@@ -1183,7 +1218,11 @@ mod tests {
             ("tkl_pat_expired", Err(TokenRejection::Expired)),
             ("tkl_pat_outage", Err(TokenRejection::Unavailable)),
         ]);
-        for (token, seen) in [("tkl_pat_revoked", "invalid TOKEN_REVOKED"), ("tkl_pat_expired", "invalid TOKEN_EXPIRED"), ("tkl_pat_unknown", "invalid TOKEN_INVALID")] {
+        for (token, seen) in [
+            ("tkl_pat_revoked", "invalid TOKEN_REVOKED"),
+            ("tkl_pat_expired", "invalid TOKEN_EXPIRED"),
+            ("tkl_pat_unknown", "invalid TOKEN_INVALID"),
+        ] {
             assert_eq!(app.unary(LIST_NOTES, Some(token)).await, (200, String::new(), seen.to_owned()), "{token}");
         }
         // A verifier that cannot answer fails the request instead of demoting the caller to a guest.
@@ -1192,7 +1231,10 @@ mod tests {
         assert!(app.verifier.calls(0).await.is_empty(), "nothing is recorded for tokens that were never valid");
 
         // Without a verifier no API token is valid.
-        let bare = TokenApp::with_layer(AuthLayer::new(tokens(), crate::proxies::TrustedProxies::parse(&[]).unwrap()), Arc::default());
+        let bare = TokenApp::with_layer(
+            AuthLayer::new(tokens(), crate::proxies::TrustedProxies::parse(&[]).unwrap()),
+            Arc::default(),
+        );
         assert_eq!(bare.unary(LIST_NOTES, Some("tkl_pat_reader")).await.2, "invalid TOKEN_INVALID");
     }
 
@@ -1203,7 +1245,12 @@ mod tests {
         let (jwt, _) = tokens().issue(user, session, &["admin".into()]).unwrap();
         let expected = format!("user {user} session {session} roles [\"admin\"] scopes everything");
         // Including the RPCs and paths closed to API tokens.
-        for path in [CREATE_NOTE, "/tokuly.identity.v1.AccountService/ChangePassword", "/tokuly.admin.v1.UserAdminService/SuspendUser", "/healthz"] {
+        for path in [
+            CREATE_NOTE,
+            "/tokuly.identity.v1.AccountService/ChangePassword",
+            "/tokuly.admin.v1.UserAdminService/SuspendUser",
+            "/healthz",
+        ] {
             assert_eq!(app.unary(path, Some(&jwt)).await, (200, String::new(), expected.clone()), "{path}");
         }
         assert_eq!(app.unary(CREATE_NOTE, None).await.2, "anonymous");
@@ -1224,7 +1271,8 @@ mod tests {
         app.unary("/tokuly.notes.v1.NoteService/GetNoteThread", Some("tkl_pat_reader")).await;
         app.unary(CREATE_NOTE, Some("tkl_pat_reader")).await;
         let calls = app.verifier.calls(3).await;
-        let mut seen: Vec<(String, Option<String>)> = calls.iter().map(|(_, call)| (call.procedure.clone(), call.error.clone())).collect();
+        let mut seen: Vec<(String, Option<String>)> =
+            calls.iter().map(|(_, call)| (call.procedure.clone(), call.error.clone())).collect();
         seen.sort();
         assert_eq!(
             seen,
@@ -1241,7 +1289,11 @@ mod tests {
     async fn an_rpc_nobody_classified_is_closed_to_tokens() {
         let app = TokenApp::new([("tkl_pat_all", Ok(api_token(&["notes:write", "live:write", "wallet:write"])))]);
         // Names a prefix rule would have waved through as reads, and a service that does not exist.
-        for path in ["/tokuly.notes.v1.NoteService/BatchDeleteNotes", "/tokuly.wallet.v1.WalletService/CheckoutCart", "/tokuly.live.v1.LiveService/GetStreamKey"] {
+        for path in [
+            "/tokuly.notes.v1.NoteService/BatchDeleteNotes",
+            "/tokuly.wallet.v1.WalletService/CheckoutCart",
+            "/tokuly.live.v1.LiveService/GetStreamKey",
+        ] {
             let (status, reason, _) = app.unary(path, Some("tkl_pat_all")).await;
             assert_eq!((status, reason.as_str()), (403, "TOKEN_NOT_ALLOWED"), "{path}");
         }
@@ -1250,9 +1302,16 @@ mod tests {
 
     #[tokio::test]
     async fn an_rpc_that_needs_several_scopes_names_the_one_that_is_missing() {
-        let app = TokenApp::new([("tkl_pat_feed", Ok(api_token(&["feed:read"]))), ("tkl_pat_both", Ok(api_token(&["feed:read", "geo:read"])))]);
-        let (parts, _) = app.call("/tokuly.feed.v1.MapStoryService/ListMapStories", Some("tkl_pat_feed"), "application/json").await;
-        assert_eq!((parts.status.as_u16(), parts.headers[crate::error::REASON_HEADER].to_str().unwrap()), (403, "INSUFFICIENT_SCOPE"));
+        let app = TokenApp::new([
+            ("tkl_pat_feed", Ok(api_token(&["feed:read"]))),
+            ("tkl_pat_both", Ok(api_token(&["feed:read", "geo:read"]))),
+        ]);
+        let (parts, _) =
+            app.call("/tokuly.feed.v1.MapStoryService/ListMapStories", Some("tkl_pat_feed"), "application/json").await;
+        assert_eq!(
+            (parts.status.as_u16(), parts.headers[crate::error::REASON_HEADER].to_str().unwrap()),
+            (403, "INSUFFICIENT_SCOPE")
+        );
         assert_eq!(parts.headers["x-tokuly-scope"], "geo:read");
         assert_eq!(app.unary("/tokuly.feed.v1.MapStoryService/ListMapStories", Some("tkl_pat_both")).await.0, 200);
         assert_eq!(app.unary("/tokuly.feed.v1.NewsService/ListNews", Some("tkl_pat_feed")).await.0, 200);
@@ -1273,9 +1332,14 @@ mod tests {
     async fn a_stream_ends_when_its_token_is_revoked_or_expires() {
         use tower::ServiceExt as _;
 
-        let expiring = ApiToken { expires_at: Some(Utc::now() + chrono::Duration::milliseconds(300)), ..api_token(&["media:read"]) };
+        let expiring = ApiToken {
+            expires_at: Some(Utc::now() + chrono::Duration::milliseconds(300)),
+            ..api_token(&["media:read"])
+        };
         let verifier = Arc::new(FakeVerifier {
-            known: [("tkl_pat_stream", Ok(api_token(&["media:read"]))), ("tkl_pat_expiring", Ok(expiring))].into_iter().collect(),
+            known: [("tkl_pat_stream", Ok(api_token(&["media:read"]))), ("tkl_pat_expiring", Ok(expiring))]
+                .into_iter()
+                .collect(),
             ..Default::default()
         });
         let registry = ApiTokens::default();
@@ -1288,8 +1352,14 @@ mod tests {
         let open = |bearer: String| {
             let router = app.router.clone();
             async move {
-                let request = http::Request::builder().method("POST").uri("/tokuly.media.v1.MediaService/WatchAsset").header("content-type", "application/connect+json");
-                let request = request.header("authorization", format!("Bearer {bearer}")).body(axum::body::Body::empty()).unwrap();
+                let request = http::Request::builder()
+                    .method("POST")
+                    .uri("/tokuly.media.v1.MediaService/WatchAsset")
+                    .header("content-type", "application/connect+json");
+                let request = request
+                    .header("authorization", format!("Bearer {bearer}"))
+                    .body(axum::body::Body::empty())
+                    .unwrap();
                 router.oneshot(request).await.unwrap().into_body().into_data_stream()
             }
         };
@@ -1300,7 +1370,10 @@ mod tests {
         // Revoked while a stream is open: the stream ends at the next check.
         let stream = open("tkl_pat_stream".to_owned()).await;
         verifier.revoked.lock().push("tkl_pat_stream".to_owned());
-        assert_eq!(stream_ends_within(stream, Duration::from_secs(5)).await.expect("the stream was cut off"), ["first"]);
+        assert_eq!(
+            stream_ends_within(stream, Duration::from_secs(5)).await.expect("the stream was cut off"),
+            ["first"]
+        );
         // A token that runs out mid-stream ends it too, without the verifier having to say so.
         let stream = open("tkl_pat_expiring".to_owned()).await;
         assert!(stream_ends_within(stream, Duration::from_secs(5)).await.is_some());
@@ -1311,7 +1384,10 @@ mod tests {
         assert!(stream_ends_within(open(jwt.clone()).await, Duration::from_millis(300)).await.is_none());
         let stream = open(jwt).await;
         layer_tokens.revoke(session).await;
-        assert_eq!(stream_ends_within(stream, Duration::from_secs(5)).await.expect("the stream was cut off"), ["first"]);
+        assert_eq!(
+            stream_ends_within(stream, Duration::from_secs(5)).await.expect("the stream was cut off"),
+            ["first"]
+        );
     }
 
     /// A Valkey that knows no key (`EXISTS` is 0, `MGET` of two keys two
@@ -1344,11 +1420,14 @@ mod tests {
                             }
                             // One answer per command (each starts with `*` at the start of a line).
                             let received = &buffer[..read];
-                            let starts: Vec<usize> = (0..read).filter(|&at| received[at] == b'*' && (at == 0 || received[at - 1] == b'\n')).collect();
+                            let starts: Vec<usize> = (0..read)
+                                .filter(|&at| received[at] == b'*' && (at == 0 || received[at - 1] == b'\n'))
+                                .collect();
                             let mut answers = Vec::new();
                             for (i, &start) in starts.iter().enumerate() {
                                 let command = &received[start..starts.get(i + 1).copied().unwrap_or(read)];
-                                let asks = |name: &[u8]| command.windows(name.len()).any(|w| w.eq_ignore_ascii_case(name));
+                                let asks =
+                                    |name: &[u8]| command.windows(name.len()).any(|w| w.eq_ignore_ascii_case(name));
                                 answers.extend_from_slice(match () {
                                     () if asks(b"EXISTS") => b":0\r\n",
                                     () if asks(b"MGET") => b"*3\r\n$-1\r\n$-1\r\n$-1\r\n",
@@ -1381,8 +1460,14 @@ mod tests {
         let open = |bearer: String| {
             let router = app.router.clone();
             async move {
-                let request = http::Request::builder().method("POST").uri("/tokuly.media.v1.MediaService/WatchAsset").header("content-type", "application/connect+json");
-                let request = request.header("authorization", format!("Bearer {bearer}")).body(axum::body::Body::empty()).unwrap();
+                let request = http::Request::builder()
+                    .method("POST")
+                    .uri("/tokuly.media.v1.MediaService/WatchAsset")
+                    .header("content-type", "application/connect+json");
+                let request = request
+                    .header("authorization", format!("Bearer {bearer}"))
+                    .body(axum::body::Body::empty())
+                    .unwrap();
                 let response = router.oneshot(request).await.unwrap();
                 assert_eq!(response.status(), http::StatusCode::OK);
                 response.into_body().into_data_stream()

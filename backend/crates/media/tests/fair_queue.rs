@@ -20,7 +20,9 @@ async fn one_accounts_backlog_does_not_hold_up_anyone_elses_video() {
     let core = &h.app.core;
     let (alice, bob) = (h.app.user("alice").await, h.app.user("bob").await);
     let dir = fixture_dir();
-    let clip = read(&video(dir.path(), "clip.mp4", VideoSpec { size: "160x90", seconds: 1, rate: 5, audio: false }).await).await;
+    let clip =
+        read(&video(dir.path(), "clip.mp4", VideoSpec { size: "160x90", seconds: 1, rate: 5, audio: false }).await)
+            .await;
     // Alice queues three videos; Bob's one arrives after all of them.
     let mut backlog = Vec::new();
     for _ in 0..3 {
@@ -58,7 +60,7 @@ async fn one_accounts_backlog_does_not_hold_up_anyone_elses_video() {
         carols.push(upload(&h, &carol, &clip).await);
     }
     let claims = futures::future::join_all((0..8).map(|_| claim_next_transcode(core, 2))).await;
-    let claimed: Vec<Uuid> = claims.into_iter().map(Result::unwrap).flatten().collect();
+    let claimed: Vec<Uuid> = claims.into_iter().filter_map(Result::unwrap).collect();
     assert_eq!(claimed.len(), 2, "two at most per account: {claimed:?}");
     assert!(claimed.iter().all(|id| carols.contains(id)));
 }

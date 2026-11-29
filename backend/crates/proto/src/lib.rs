@@ -36,13 +36,12 @@ pub use events::RealtimeEvent;
 
 /// Serialized `FileDescriptorSet` of the enabled packages and what they
 /// import (for gRPC reflection).
-pub const FILE_DESCRIPTOR_SET: &[u8] =
-    include_bytes!(concat!(env!("OUT_DIR"), "/tokuly_descriptor.bin"));
+pub const FILE_DESCRIPTOR_SET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tokuly_descriptor.bin"));
 
 pub use buffa;
 pub use buffa_types;
-pub use protovalidate_buffa;
 pub use buffa_types::google::protobuf::Timestamp;
+pub use protovalidate_buffa;
 
 #[cfg(feature = "admin")]
 pub use tokuly::admin::v1 as admin;

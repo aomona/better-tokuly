@@ -16,11 +16,19 @@ use crate::{
 };
 
 fn to_json<T: serde::Serialize>(value: &Option<T>) -> AppResult<Option<serde_json::Value>> {
-    value.as_ref().map(serde_json::to_value).transpose().map_err(|e| AppError::internal(anyhow::anyhow!("fixture encode: {e}")))
+    value
+        .as_ref()
+        .map(serde_json::to_value)
+        .transpose()
+        .map_err(|e| AppError::internal(anyhow::anyhow!("fixture encode: {e}")))
 }
 
 fn sample_image(core: &Core, asset_id: Uuid) -> Image {
-    let variant = |size: u32| ImageVariant { size: size as i32, url: core.storage.media_url(&store::image_key(asset_id, size, "0000000000000000")), ..Default::default() };
+    let variant = |size: u32| ImageVariant {
+        size: size as i32,
+        url: core.storage.media_url(&store::image_key(asset_id, size, "0000000000000000")),
+        ..Default::default()
+    };
     let variants = vec![variant(1024), variant(512), variant(256), variant(96)];
     Image {
         asset_id: asset_id.to_string(),
@@ -46,7 +54,15 @@ fn sample_video(core: &Core, asset_id: Uuid, poster: Image) -> VideoInfo {
         mp4_url: url("clip.mp4"),
         poster: Some(poster).into(),
         storyboard_url: url("storyboard/storyboard.vtt"),
-        renditions: vec![Rendition { name: "720p".into(), width: 1280, height: 720, bitrate_kbps: 2500, codec: "h264".into(), url: url("hls/720p/index.m3u8"), ..Default::default() }],
+        renditions: vec![Rendition {
+            name: "720p".into(),
+            width: 1280,
+            height: 720,
+            bitrate_kbps: 2500,
+            codec: "h264".into(),
+            url: url("hls/720p/index.m3u8"),
+            ..Default::default()
+        }],
         has_audio: true,
         preview_url: url("preview.webp"),
         loudness_lufs: -16.0,
@@ -72,7 +88,13 @@ pub async fn ready_asset(core: &Core, owner_id: Uuid, purpose: AssetPurpose, kin
         }
         AssetKind::ASSET_KIND_AUDIO => {
             let url = core.storage.media_url(&format!("{}voice.m4a", store::audio_prefix(asset_id)));
-            let video = VideoInfo { duration_seconds: 4.0, has_audio: true, mp4_url: url.clone(), loudness_lufs: -20.0, ..Default::default() };
+            let video = VideoInfo {
+                duration_seconds: 4.0,
+                has_audio: true,
+                mp4_url: url.clone(),
+                loudness_lufs: -20.0,
+                ..Default::default()
+            };
             let waveform: Vec<u8> = (0..64u32).map(|i| (i * 4) as u8).collect();
             ("audio/m4a", "voice.m4a", url, None, Some(video), Some(waveform))
         }

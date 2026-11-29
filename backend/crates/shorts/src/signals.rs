@@ -541,7 +541,7 @@ struct Pending {
 impl Pending {
     fn from_fields(fields: &[String]) -> Self {
         let mut pending = Self::default();
-        for pair in fields.chunks_exact(2) {
+        for pair in fields.as_chunks::<2>().0 {
             let value: i64 = pair[1].parse().unwrap_or(0);
             match pair[0].as_str() {
                 "views" => pending.views = value,

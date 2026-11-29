@@ -263,6 +263,9 @@ async fn the_bots_conversations_are_told_it_has_a_new_owner() {
     for (account, key, notice) in &posted {
         assert_eq!(*account, bot_uuid, "the bot's conversations, not its owners'");
         assert_eq!(key, &format!("dev.bot.transferred:{}", transferred.id), "one key per hand-over: posted once");
-        assert_eq!((notice.ja.as_str(), notice.en.as_str()), ("このボットの持ち主が変わったよ", "This bot has a new owner"));
+        assert_eq!(
+            (notice.ja.as_str(), notice.en.as_str()),
+            ("このボットの持ち主が変わったよ", "This bot has a new owner")
+        );
     }
 }

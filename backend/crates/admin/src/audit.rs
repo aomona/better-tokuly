@@ -271,10 +271,15 @@ impl Admin {
                 (row, withheld)
             })
             .collect();
-        let ids: Vec<Uuid> =
-            shown.iter().flat_map(|(r, withheld)| [r.actor_id, r.target_user_id.filter(|_| !withheld)]).flatten().collect();
+        let ids: Vec<Uuid> = shown
+            .iter()
+            .flat_map(|(r, withheld)| [r.actor_id, r.target_user_id.filter(|_| !withheld)])
+            .flatten()
+            .collect();
         let people = tokuly_identity::summaries(&self.core, &ids).await?;
-        let json = |value: Option<Value>, withheld: bool| value.map(|v| if withheld { scrubbed(v) } else { v }.to_string()).unwrap_or_default();
+        let json = |value: Option<Value>, withheld: bool| {
+            value.map(|v| if withheld { scrubbed(v) } else { v }.to_string()).unwrap_or_default()
+        };
         Ok(shown
             .into_iter()
             .map(|(row, withheld)| AuditEntry {

@@ -52,7 +52,11 @@ pub(crate) fn month_of(at: Time) -> (Time, Time) {
 }
 
 fn midnight_in_japan(day: NaiveDate) -> Time {
-    Tokyo.from_local_datetime(&day.and_time(NaiveTime::MIN)).single().expect("Japan has no daylight saving time").with_timezone(&Utc)
+    Tokyo
+        .from_local_datetime(&day.and_time(NaiveTime::MIN))
+        .single()
+        .expect("Japan has no daylight saving time")
+        .with_timezone(&Utc)
 }
 
 /// The smallest UUIDv7 of the millisecond `at`. Entries have UUIDv7 keys,
@@ -86,7 +90,9 @@ pub(crate) async fn spent_since(db: impl PgExecutor<'_>, user_id: Uuid, since: T
 /// the ledger's callers hand over nothing but `Core`; the default when no
 /// settings are registered (tests).
 fn minor_ceiling(core: &Core) -> i64 {
-    core.settings.current::<WalletConfig>("wallet").map_or_else(|| WalletConfig::default().minor_monthly_limit_yen, |cfg| cfg.minor_monthly_limit_yen)
+    core.settings
+        .current::<WalletConfig>("wallet")
+        .map_or_else(|| WalletConfig::default().minor_monthly_limit_yen, |cfg| cfg.minor_monthly_limit_yen)
 }
 
 /// The ceiling that applies to `user_id` today: `None` from 18 on. Asks
@@ -104,19 +110,33 @@ fn in_force(ceiling: Option<i64>, own: Option<i64>) -> Option<i64> {
 }
 
 async fn own_limit(db: impl PgExecutor<'_>, user_id: Uuid) -> AppResult<Option<i64>> {
-    let own: Option<Option<i64>> = sqlx::query_scalar("SELECT monthly_limit_yen FROM wallet_accounts WHERE user_id = $1").bind(user_id).fetch_optional(db).await?;
+    let own: Option<Option<i64>> =
+        sqlx::query_scalar("SELECT monthly_limit_yen FROM wallet_accounts WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_optional(db)
+            .await?;
     Ok(own.flatten())
 }
 
 /// Refuses `yen` more spending by `user_id` this month with
 /// `SPENDING_LIMIT_REACHED` when it would go past the limit in force. Call
 /// it on the transaction holding the account row, with [`ceiling_for`].
-pub(crate) async fn check(tx: &mut Transaction<'_, Postgres>, user_id: Uuid, ceiling: Option<i64>, yen: i64) -> AppResult<()> {
+pub(crate) async fn check(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: Uuid,
+    ceiling: Option<i64>,
+    yen: i64,
+) -> AppResult<()> {
     let Some(limit) = in_force(ceiling, own_limit(&mut **tx, user_id).await?) else {
         return Ok(());
     };
     let spent = spent_since(&mut **tx, user_id, month_of(now()).0).await?;
-    ensure!(spent + yen <= limit, precondition, "SPENDING_LIMIT_REACHED", "this would go past your monthly spending limit");
+    ensure!(
+        spent + yen <= limit,
+        precondition,
+        "SPENDING_LIMIT_REACHED",
+        "this would go past your monthly spending limit"
+    );
     Ok(())
 }
 
@@ -150,7 +170,12 @@ impl Wallet {
             "a spending limit is 0 to 100,000,000 yen"
         );
         if let Some(ceiling) = ceiling_for(&self.core, user_id).await? {
-            ensure!(yen.is_some_and(|yen| yen <= ceiling), invalid, "SPENDING_LIMIT_RESTRICTED", "under 18, the monthly limit stays at ¥{ceiling} or below");
+            ensure!(
+                yen.is_some_and(|yen| yen <= ceiling),
+                invalid,
+                "SPENDING_LIMIT_RESTRICTED",
+                "under 18, the monthly limit stays at ¥{ceiling} or below"
+            );
         }
         sqlx::query("INSERT INTO wallet_accounts (user_id, monthly_limit_yen) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET monthly_limit_yen = EXCLUDED.monthly_limit_yen")
             .bind(user_id)

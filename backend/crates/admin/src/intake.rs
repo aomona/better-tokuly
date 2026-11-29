@@ -34,8 +34,10 @@ impl Admin {
         };
 
         let mut tx = self.core.db.begin().await?;
-        let known: bool =
-            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM moderation_reports WHERE id = $1)").bind(report.report_id).fetch_one(&mut *tx).await?;
+        let known: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM moderation_reports WHERE id = $1)")
+            .bind(report.report_id)
+            .fetch_one(&mut *tx)
+            .await?;
         if known {
             return Ok(());
         }

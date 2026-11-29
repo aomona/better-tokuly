@@ -203,10 +203,10 @@ impl Geo {
         let users = tokuly_identity::summaries(&self.core, &rows.iter().map(|row| row.1).collect::<Vec<_>>()).await?;
         for (place_id, user_id) in rows {
             let visitors = out.entry(place_id).or_default();
-            if let Some(user) = users.get(&user_id).filter(|user| !user.deleted) {
-                if visitors.len() < 20 {
-                    visitors.push(user.clone());
-                }
+            if let Some(user) = users.get(&user_id).filter(|user| !user.deleted)
+                && visitors.len() < 20
+            {
+                visitors.push(user.clone());
             }
         }
         Ok(out)

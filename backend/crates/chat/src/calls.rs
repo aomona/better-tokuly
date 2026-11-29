@@ -780,10 +780,10 @@ impl Chat {
             }
             return;
         }
-        if let Some(livekit) = &self.livekit {
-            if let Err(e) = livekit.delete_room(&call.room).await {
-                tracing::warn!(call_id = %call.id, error = %e, "LiveKit room could not be closed");
-            }
+        if let Some(livekit) = &self.livekit
+            && let Err(e) = livekit.delete_room(&call.room).await
+        {
+            tracing::warn!(call_id = %call.id, error = %e, "LiveKit room could not be closed");
         }
         if let Err(e) = self.report_call(call).await {
             tracing::warn!(call_id = %call.id, error = %e, "reporting a call to other domains failed");

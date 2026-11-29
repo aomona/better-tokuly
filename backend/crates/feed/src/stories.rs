@@ -297,7 +297,7 @@ mod tests {
 
     /// Rows as the query returns them: newest first.
     fn newest_first(mut rows: Vec<(ActivityRow, bool)>) -> Vec<(ActivityRow, bool)> {
-        rows.sort_by(|a, b| b.0.key().cmp(&a.0.key()));
+        rows.sort_by_key(|row| std::cmp::Reverse(row.0.key()));
         rows
     }
 

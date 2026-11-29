@@ -35,33 +35,45 @@ fn seal_label(def: &Def) -> String {
 /// (they may come from another version); a missing table (before the first
 /// migration) is an empty layer.
 pub async fn load(db: &PgPool, registry: &Registry, keys: &Keys) -> anyhow::Result<HashMap<String, String>> {
-    let rows = match sqlx::query_as::<_, Row>("SELECT section, key, value, sealed FROM server_settings").fetch_all(db).await {
-        Ok(rows) => rows,
-        Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("42P01") => return Ok(HashMap::new()),
-        Err(e) => return Err(anyhow::anyhow!("cannot read the console settings: {e}")),
-    };
+    let rows =
+        match sqlx::query_as::<_, Row>("SELECT section, key, value, sealed FROM server_settings").fetch_all(db).await {
+            Ok(rows) => rows,
+            Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("42P01") => return Ok(HashMap::new()),
+            Err(e) => return Err(anyhow::anyhow!("cannot read the console settings: {e}")),
+        };
     let mut values = HashMap::new();
     for row in rows {
         let Some(def) = registry.get(&row.section, &row.key) else {
-            tracing::warn!(section = row.section, key = row.key, "settings: the console has a value for an unknown setting; ignored");
+            tracing::warn!(
+                section = row.section,
+                key = row.key,
+                "settings: the console has a value for an unknown setting; ignored"
+            );
             continue;
         };
         let value = match (row.value, row.sealed) {
             (Some(value), _) => value,
-            (None, Some(sealed)) => match keys.open(&seal_label(def), &sealed).and_then(|v| String::from_utf8(v).ok()) {
-                Some(value) => value,
-                None => {
-                    tracing::warn!(setting = def.name(), "settings: a console secret does not open with this TOKULY_SECRET; ignored");
-                    continue;
+            (None, Some(sealed)) => {
+                match keys.open(&seal_label(def), &sealed).and_then(|v| String::from_utf8(v).ok()) {
+                    Some(value) => value,
+                    None => {
+                        tracing::warn!(
+                            setting = def.name(),
+                            "settings: a console secret does not open with this TOKULY_SECRET; ignored"
+                        );
+                        continue;
+                    }
                 }
-            },
+            }
             (None, None) => continue,
         };
         match def.check_value(&value) {
             Ok(value) => {
                 values.insert(def.id.clone(), value);
             }
-            Err(e) => tracing::warn!(setting = def.name(), error = e, "settings: a console value is not accepted; ignored"),
+            Err(e) => {
+                tracing::warn!(setting = def.name(), error = e, "settings: a console value is not accepted; ignored")
+            }
         }
     }
     Ok(values)
@@ -70,7 +82,9 @@ pub async fn load(db: &PgPool, registry: &Registry, keys: &Keys) -> anyhow::Resu
 /// The last four characters of the secrets the console stores, by argument ID.
 pub async fn secrets(db: &PgPool, registry: &Registry) -> AppResult<HashMap<String, SecretInfo>> {
     let rows: Vec<(String, String, String)> =
-        sqlx::query_as("SELECT section, key, last4 FROM server_settings WHERE sealed IS NOT NULL").fetch_all(db).await?;
+        sqlx::query_as("SELECT section, key, last4 FROM server_settings WHERE sealed IS NOT NULL")
+            .fetch_all(db)
+            .await?;
     Ok(rows
         .into_iter()
         .filter_map(|(section, key, last4)| registry.get(&section, &key).map(|d| (d.id.clone(), SecretInfo { last4 })))
@@ -90,7 +104,13 @@ const SECRET_MARK: &str = "••••";
 /// Sets (`Some`) or removes (`None`) the console value of `def` and records
 /// the change, on the caller's transaction. `value` has passed
 /// [`Def::check_value`]. Returns `None` when nothing changed.
-pub async fn write(tx: &mut PgConnection, keys: &Keys, def: &Def, value: Option<&str>, actor: Uuid) -> AppResult<Option<Change>> {
+pub async fn write(
+    tx: &mut PgConnection,
+    keys: &Keys,
+    def: &Def,
+    value: Option<&str>,
+    actor: Uuid,
+) -> AppResult<Option<Change>> {
     // One writer per setting at a time, so the history's "old" is the real one.
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('server_settings:' || $1 || '.' || $2))")
         .bind(def.section)
@@ -106,7 +126,9 @@ pub async fn write(tx: &mut PgConnection, keys: &Keys, def: &Def, value: Option<
     let old_value: Option<String> = match &old {
         None => None,
         Some((Some(value), _)) => Some(value.clone()),
-        Some((None, Some(sealed))) => Some(keys.open(&seal_label(def), sealed).and_then(|v| String::from_utf8(v).ok()).unwrap_or_default()),
+        Some((None, Some(sealed))) => {
+            Some(keys.open(&seal_label(def), sealed).and_then(|v| String::from_utf8(v).ok()).unwrap_or_default())
+        }
         Some((None, None)) => None,
     };
     if old_value.as_deref() == value {
@@ -142,7 +164,11 @@ pub async fn write(tx: &mut PgConnection, keys: &Keys, def: &Def, value: Option<
             .await?;
         }
         None => {
-            sqlx::query("DELETE FROM server_settings WHERE section = $1 AND key = $2").bind(def.section).bind(&def.key).execute(&mut *tx).await?;
+            sqlx::query("DELETE FROM server_settings WHERE section = $1 AND key = $2")
+                .bind(def.section)
+                .bind(&def.key)
+                .execute(&mut *tx)
+                .await?;
         }
     }
     let shown = |v: Option<&str>| v.map(|v| if def.secret { SECRET_MARK.to_owned() } else { v.to_owned() });
@@ -174,7 +200,12 @@ pub struct ChangeRow {
 
 /// The history, newest first, of one setting (`Some`) or of all of them;
 /// `before` continues after the given entry.
-pub async fn changes(db: &PgPool, setting: Option<(&str, &str)>, before: Option<Uuid>, limit: i64) -> AppResult<Vec<ChangeRow>> {
+pub async fn changes(
+    db: &PgPool,
+    setting: Option<(&str, &str)>,
+    before: Option<Uuid>,
+    limit: i64,
+) -> AppResult<Vec<ChangeRow>> {
     let (section, key) = setting.unzip();
     Ok(sqlx::query_as::<_, ChangeRow>(
         "SELECT id, section, key, old_value, new_value, secret, actor_id, created_at FROM server_setting_changes

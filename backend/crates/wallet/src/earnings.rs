@@ -6,7 +6,9 @@
 use chrono::Duration;
 use chrono_tz::Tz;
 use tokuly_core::prelude::*;
-use tokuly_proto::wallet::{EarningsBucket, EarningsByReason, EarningsPoint, EarningsTotals, GetEarningsSummaryResponse, PayoutTerms};
+use tokuly_proto::wallet::{
+    EarningsBucket, EarningsByReason, EarningsPoint, EarningsTotals, GetEarningsSummaryResponse, PayoutTerms,
+};
 
 use crate::{Wallet, describe};
 
@@ -61,19 +63,35 @@ pub(crate) struct Period {
 
 /// Fills in the defaults (the last 30 days, daily) and rejects periods that
 /// are empty or would produce too many buckets.
-pub(crate) fn resolve_period(from: Option<Time>, to: Option<Time>, bucket: Option<EarningsBucket>, now: Time) -> AppResult<Period> {
+pub(crate) fn resolve_period(
+    from: Option<Time>,
+    to: Option<Time>,
+    bucket: Option<EarningsBucket>,
+    now: Time,
+) -> AppResult<Period> {
     let bucket = Bucket::from_proto(bucket);
     let to = to.unwrap_or(now);
     let from = from.unwrap_or(to - DEFAULT_PERIOD);
     ensure!(to > from, invalid, "PERIOD_INVALID", "the period must end after it starts");
     // +1: a period that starts mid-bucket touches one more bucket than its length suggests.
     let buckets = (to - from).num_days() / bucket.min_days() + 1;
-    ensure!(buckets <= MAX_BUCKETS, invalid, "PERIOD_TOO_LONG", "choose a shorter period or wider buckets (at most {MAX_BUCKETS} points)");
+    ensure!(
+        buckets <= MAX_BUCKETS,
+        invalid,
+        "PERIOD_TOO_LONG",
+        "choose a shorter period or wider buckets (at most {MAX_BUCKETS} points)"
+    );
     Ok(Period { from, to, bucket })
 }
 
 fn totals(gross: i64, fee: i64, count: i64) -> EarningsTotals {
-    EarningsTotals { gross, fee, net: gross - fee, count: i32::try_from(count).unwrap_or(i32::MAX), ..Default::default() }
+    EarningsTotals {
+        gross,
+        fee,
+        net: gross - fee,
+        count: i32::try_from(count).unwrap_or(i32::MAX),
+        ..Default::default()
+    }
 }
 
 impl Wallet {
@@ -97,11 +115,20 @@ impl Wallet {
     }
 
     /// Everything `EarningsService.GetEarningsSummary` returns.
-    pub(crate) async fn earnings_summary(&self, user_id: Uuid, period: Period, time_zone: Tz, locale: &str) -> AppResult<GetEarningsSummaryResponse> {
+    pub(crate) async fn earnings_summary(
+        &self,
+        user_id: Uuid,
+        period: Period,
+        time_zone: Tz,
+        locale: &str,
+    ) -> AppResult<GetEarningsSummaryResponse> {
         let balance = crate::ledger::balance(&self.core, user_id).await?;
         let (pending_payout, lifetime_paid_out) = self.payout_totals(user_id).await?;
         let by_reason = self.earnings_by_reason(user_id, period, locale).await?;
-        let period_totals = by_reason.iter().filter_map(|r| r.totals.as_option()).fold((0, 0, 0), |(gross, fee, count), t| (gross + t.gross, fee + t.fee, count + i64::from(t.count)));
+        let period_totals = by_reason
+            .iter()
+            .filter_map(|r| r.totals.as_option())
+            .fold((0, 0, 0), |(gross, fee, count), t| (gross + t.gross, fee + t.fee, count + i64::from(t.count)));
         Ok(GetEarningsSummaryResponse {
             available: balance.earnings,
             pending_payout,
@@ -116,7 +143,12 @@ impl Wallet {
     }
 
     /// The period split by ledger reason, biggest earner first.
-    async fn earnings_by_reason(&self, user_id: Uuid, period: Period, locale: &str) -> AppResult<Vec<EarningsByReason>> {
+    async fn earnings_by_reason(
+        &self,
+        user_id: Uuid,
+        period: Period,
+        locale: &str,
+    ) -> AppResult<Vec<EarningsByReason>> {
         let rows: Vec<(String, i64, i64, i64)> = sqlx::query_as(
             "SELECT reason, sum(amount)::bigint, sum(fee)::bigint, count(*)
              FROM wallet_entries
@@ -166,7 +198,14 @@ impl Wallet {
         .bind(time_zone.name())
         .fetch_all(&self.core.db)
         .await?;
-        Ok(rows.into_iter().map(|(start_at, gross, fee, count)| EarningsPoint { period_start: ts(start_at), totals: totals(gross, fee, count).into(), ..Default::default() }).collect())
+        Ok(rows
+            .into_iter()
+            .map(|(start_at, gross, fee, count)| EarningsPoint {
+                period_start: ts(start_at),
+                totals: totals(gross, fee, count).into(),
+                ..Default::default()
+            })
+            .collect())
     }
 }
 
@@ -183,7 +222,9 @@ mod tests {
         let now = at("2026-03-31T12:00:00Z");
         let period = resolve_period(None, None, None, now).unwrap();
         assert_eq!((period.from, period.to, period.bucket), (at("2026-03-01T12:00:00Z"), now, Bucket::Day));
-        let explicit_end = resolve_period(None, Some(at("2026-02-01T00:00:00Z")), Some(EarningsBucket::EARNINGS_BUCKET_WEEK), now).unwrap();
+        let explicit_end =
+            resolve_period(None, Some(at("2026-02-01T00:00:00Z")), Some(EarningsBucket::EARNINGS_BUCKET_WEEK), now)
+                .unwrap();
         assert_eq!((explicit_end.from, explicit_end.bucket), (at("2026-01-02T00:00:00Z"), Bucket::Week));
     }
 
@@ -194,9 +235,25 @@ mod tests {
         assert_eq!(resolve_period(Some(now), Some(start), None, now).unwrap_err().reason, "PERIOD_INVALID");
         assert_eq!(resolve_period(Some(now), Some(now), None, now).unwrap_err().reason, "PERIOD_INVALID");
         let two_years_ago = at("2024-03-31T12:00:00Z");
-        assert_eq!(resolve_period(Some(two_years_ago), Some(now), Some(EarningsBucket::EARNINGS_BUCKET_DAY), now).unwrap_err().reason, "PERIOD_TOO_LONG");
-        assert!(resolve_period(Some(two_years_ago), Some(now), Some(EarningsBucket::EARNINGS_BUCKET_WEEK), now).is_ok(), "wider buckets fit");
-        assert!(resolve_period(Some(at("2000-01-01T00:00:00Z")), Some(now), Some(EarningsBucket::EARNINGS_BUCKET_MONTH), now).is_ok());
+        assert_eq!(
+            resolve_period(Some(two_years_ago), Some(now), Some(EarningsBucket::EARNINGS_BUCKET_DAY), now)
+                .unwrap_err()
+                .reason,
+            "PERIOD_TOO_LONG"
+        );
+        assert!(
+            resolve_period(Some(two_years_ago), Some(now), Some(EarningsBucket::EARNINGS_BUCKET_WEEK), now).is_ok(),
+            "wider buckets fit"
+        );
+        assert!(
+            resolve_period(
+                Some(at("2000-01-01T00:00:00Z")),
+                Some(now),
+                Some(EarningsBucket::EARNINGS_BUCKET_MONTH),
+                now
+            )
+            .is_ok()
+        );
     }
 
     #[test]

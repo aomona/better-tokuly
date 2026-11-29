@@ -84,13 +84,26 @@ impl Source<'_> {
 }
 
 fn rung_filter(rung: &Rung) -> String {
-    format!("scale={}:{}:flags=lanczos,setsar=1,fps={},format=yuv420p", rung.width, rung.height, rung.frame_rate.to_arg())
+    format!(
+        "scale={}:{}:flags=lanczos,setsar=1,fps={},format=yuv420p",
+        rung.width,
+        rung.height,
+        rung.frame_rate.to_arg()
+    )
 }
 
 fn hls_output(args: Args, segment_pattern: &Path, playlist: &Path) -> Args {
     args.args(["-f", "hls", "-hls_time"])
         .arg(SEGMENT_SECONDS.to_string())
-        .args(["-hls_playlist_type", "vod", "-hls_segment_type", "fmp4", "-hls_flags", "independent_segments", "-hls_segment_filename"])
+        .args([
+            "-hls_playlist_type",
+            "vod",
+            "-hls_segment_type",
+            "fmp4",
+            "-hls_flags",
+            "independent_segments",
+            "-hls_segment_filename",
+        ])
         .arg(segment_pattern)
         .arg(playlist)
 }
@@ -140,10 +153,15 @@ fn ladder_args(source: &Source<'_>, rungs: &[Rung], preset: &str, threads: &[Str
         });
     }
     if source.audio.is_some() {
-        args = args.args(["-c:a", "aac", "-b:a"]).arg(format!("{AUDIO_BITRATE_KBPS}k")).args(["-ac", "2", "-ar", "48000"]);
+        args =
+            args.args(["-c:a", "aac", "-b:a"]).arg(format!("{AUDIO_BITRATE_KBPS}k")).args(["-ac", "2", "-ar", "48000"]);
         stream_map.push(format!("a:0,agroup:aud,name:{AUDIO_DIR},default:yes"));
     }
-    args = args.args(threads).strip_metadata().args(["-max_muxing_queue_size", "4096", "-var_stream_map"]).arg(stream_map.join(" "));
+    args = args
+        .args(threads)
+        .strip_metadata()
+        .args(["-max_muxing_queue_size", "4096", "-var_stream_map"])
+        .arg(stream_map.join(" "));
     hls_output(args, &hls_dir.join("%v").join("seg_%05d.m4s"), &hls_dir.join("%v").join("index.m3u8"))
 }
 
@@ -301,7 +319,8 @@ impl Media {
             tracing::warn!(asset_id = %asset.id, "HDR source but this ffmpeg lacks zscale/tonemap: colours will look washed out");
         }
         let source = Source { path: &path, video: &video, audio: probe.audio.as_ref(), tonemap, limit };
-        let rungs = ladder::ladder(video.width, video.height, video.frame_rate, recipe::max_rung(asset.asset_purpose()));
+        let rungs =
+            ladder::ladder(video.width, video.height, video.frame_rate, recipe::max_rung(asset.asset_purpose()));
 
         // A retry starts from a clean slate, never mixing two attempts' files.
         crate::lifecycle::remove_renditions(core, asset.id).await?;
@@ -312,7 +331,9 @@ impl Media {
         let h264_end = if self.cfg.av1 { (stage::FETCHED + stage::TRANSCODED) / 2 } else { stage::TRANSCODED };
         let threads = self.ffmpeg.thread_args();
         let ladder = ladder_args(&source, &rungs, &self.cfg.x264_preset, &threads, &hls_dir);
-        self.ffmpeg.run(ladder, Some(Stage { progress, duration, from: stage::FETCHED, to: h264_end }), timeout).await?;
+        self.ffmpeg
+            .run(ladder, Some(Stage { progress, duration, from: stage::FETCHED, to: h264_end }), timeout)
+            .await?;
         let mut renditions = Vec::with_capacity(rungs.len() + 1);
         for rung in &rungs {
             renditions.push(self.measure_rendition(&hls_dir, &rung.name, "h264").await?);
@@ -329,7 +350,9 @@ impl Media {
             let out_dir = hls_dir.join(&name);
             tokio::fs::create_dir_all(&out_dir).await?;
             let av1 = av1_args(&source, &rungs[0], self.ffmpeg.threads(), &out_dir);
-            self.ffmpeg.run(av1, Some(Stage { progress, duration, from: h264_end, to: stage::TRANSCODED }), timeout).await?;
+            self.ffmpeg
+                .run(av1, Some(Stage { progress, duration, from: h264_end, to: stage::TRANSCODED }), timeout)
+                .await?;
             renditions.push(self.measure_rendition(&hls_dir, &name, "av1").await?);
         }
         let audio = match source.audio {
@@ -371,7 +394,9 @@ impl Media {
         let sheets = (list_files(&storyboard_dir)?.len() as u32).min(layout.sheets());
         tokio::fs::write(storyboard_dir.join("storyboard.vtt"), storyboard::vtt(layout, duration, sheets)).await?;
 
-        self.ffmpeg.run(preview_args(&playlist_of(smallest), smallest, duration, &work.join("preview.webp")), None, timeout).await?;
+        self.ffmpeg
+            .run(preview_args(&playlist_of(smallest), smallest, duration, &work.join("preview.webp")), None, timeout)
+            .await?;
 
         let has_mp4 = duration <= MP4_MAX_SECONDS;
         let audio_playlist = hls_dir.join(AUDIO_DIR).join("index.m3u8");
@@ -379,7 +404,11 @@ impl Media {
             let audio_input = audio.is_some().then_some(audio_playlist.as_path());
             self.ffmpeg.run(mp4_args(&playlist_of(top), audio_input, &work.join("clip.mp4")), None, timeout).await?;
         }
-        let loudness_lufs = if audio.is_some() { self.measure_loudness(Args::new().input_playlist(&audio_playlist), timeout).await? } else { 0.0 };
+        let loudness_lufs = if audio.is_some() {
+            self.measure_loudness(Args::new().input_playlist(&audio_playlist), timeout).await?
+        } else {
+            0.0
+        };
         progress.set(stage::EXTRAS).await?;
 
         // ── publish ──
@@ -391,7 +420,8 @@ impl Media {
             uploads.push((hls_dir.join(&relative), format!("{prefix}hls/{}", relative.to_string_lossy())));
         }
         for relative in list_files(&storyboard_dir)? {
-            uploads.push((storyboard_dir.join(&relative), format!("{prefix}storyboard/{}", relative.to_string_lossy())));
+            uploads
+                .push((storyboard_dir.join(&relative), format!("{prefix}storyboard/{}", relative.to_string_lossy())));
         }
         uploads.push((work.join("preview.webp"), format!("{prefix}preview.webp")));
         if has_mp4 {
@@ -399,7 +429,15 @@ impl Media {
         }
         self.upload_files(uploads, progress, stage::EXTRAS, 99).await?;
         let master_key = format!("{prefix}hls/master.m3u8");
-        core.storage.put_file(Bucket::Media, &master_key, &hls_dir.join("master.m3u8"), content_type_of(Path::new("master.m3u8")), Some(store::PUBLIC_CACHE)).await?;
+        core.storage
+            .put_file(
+                Bucket::Media,
+                &master_key,
+                &hls_dir.join("master.m3u8"),
+                content_type_of(Path::new("master.m3u8")),
+                Some(store::PUBLIC_CACHE),
+            )
+            .await?;
 
         // ── describe ──
         let url = |key: String| core.storage.media_url(&key);
@@ -461,7 +499,11 @@ impl Media {
         };
         let playlist = MediaPlaylist::parse(&tokio::fs::read_to_string(&playlist_path).await?);
         let bitrates = playlist.bitrates(|uri| std::fs::metadata(dir.join(uri)).map(|m| m.len()).unwrap_or(0));
-        let codecs = if codec == "av1" { hls::av1_codec_string(video.level) } else { hls::h264_codec_string(&video.profile, video.level) };
+        let codecs = if codec == "av1" {
+            hls::av1_codec_string(video.level)
+        } else {
+            hls::h264_codec_string(&video.profile, video.level)
+        };
         Ok(Measured {
             dir: name.to_owned(),
             width: video.width,
@@ -484,11 +526,19 @@ impl Media {
 
     /// Uploads `(local path, object key)` pairs to the media bucket, a few
     /// at a time, reporting progress across `from..to` percent.
-    pub(crate) async fn upload_files(&self, files: Vec<(PathBuf, String)>, progress: &Progress, from: i32, to: i32) -> ProcessResult<()> {
+    pub(crate) async fn upload_files(
+        &self,
+        files: Vec<(PathBuf, String)>,
+        progress: &Progress,
+        from: i32,
+        to: i32,
+    ) -> ProcessResult<()> {
         let total = files.len().max(1);
         let storage = &self.core.storage;
         let mut uploads = futures::stream::iter(files)
-            .map(|(path, key)| async move { storage.put_file(Bucket::Media, &key, &path, content_type_of(&path), Some(store::PUBLIC_CACHE)).await })
+            .map(|(path, key)| async move {
+                storage.put_file(Bucket::Media, &key, &path, content_type_of(&path), Some(store::PUBLIC_CACHE)).await
+            })
             .buffer_unordered(UPLOAD_CONCURRENCY);
         let mut done = 0usize;
         while uploads.try_next().await?.is_some() {
@@ -505,7 +555,17 @@ mod tests {
     use crate::process::ladder::ladder;
 
     fn video(interlaced: bool) -> VideoStream {
-        VideoStream { index: 0, codec: "h264".into(), width: 1280, height: 720, frame_rate: 30.0, hdr: false, interlaced, profile: "High".into(), level: 31 }
+        VideoStream {
+            index: 0,
+            codec: "h264".into(),
+            width: 1280,
+            height: 720,
+            frame_rate: 30.0,
+            hdr: false,
+            interlaced,
+            profile: "High".into(),
+            level: 31,
+        }
     }
 
     fn rendered(args: Args) -> Vec<String> {
@@ -516,24 +576,34 @@ mod tests {
     fn ladder_command_encodes_every_rung_with_aligned_keyframes() {
         let video = video(false);
         let audio = AudioStream { index: 1, codec: "aac".into(), channels: 2 };
-        let source = Source { path: Path::new("/work/source"), video: &video, audio: Some(&audio), tonemap: false, limit: None };
+        let source =
+            Source { path: Path::new("/work/source"), video: &video, audio: Some(&audio), tonemap: false, limit: None };
         let rungs = ladder(1280, 720, 30.0, 1080);
         let args = rendered(ladder_args(&source, &rungs, "veryfast", &[], Path::new("/work/hls")));
         let joined = args.join(" ");
         assert!(joined.contains("-protocol_whitelist file -i /work/source"), "{joined}");
-        assert!(joined.contains("[0:0]split=4[s0][s1][s2][s3];[s0]scale=1280:720:flags=lanczos,setsar=1,fps=30/1,format=yuv420p[v0];"), "{joined}");
+        assert!(
+            joined.contains(
+                "[0:0]split=4[s0][s1][s2][s3];[s0]scale=1280:720:flags=lanczos,setsar=1,fps=30/1,format=yuv420p[v0];"
+            ),
+            "{joined}"
+        );
         assert!(joined.contains("-force_key_frames expr:gte(t,n_forced*4)"));
         assert!(joined.contains("-g:v:0 120 -keyint_min:v:0 120"));
         assert!(joined.contains("-maxrate:v:1 1500k -bufsize:v:1 3000k"));
         assert!(joined.contains("-map_metadata -1"), "container metadata (GPS position) must not be copied");
         assert!(joined.contains("v:0,agroup:aud,name:720p v:1,agroup:aud,name:480p v:2,agroup:aud,name:360p v:3,agroup:aud,name:240p a:0,agroup:aud,name:audio,default:yes"));
-        assert!(joined.ends_with("-hls_segment_filename /work/hls/%v/seg_%05d.m4s /work/hls/%v/index.m3u8"), "{joined}");
+        assert!(
+            joined.ends_with("-hls_segment_filename /work/hls/%v/seg_%05d.m4s /work/hls/%v/index.m3u8"),
+            "{joined}"
+        );
     }
 
     #[test]
     fn a_purpose_limit_caps_what_the_encoders_read() {
         let video = video(false);
-        let source = Source { path: Path::new("/work/source"), video: &video, audio: None, tonemap: false, limit: Some(61.0) };
+        let source =
+            Source { path: Path::new("/work/source"), video: &video, audio: None, tonemap: false, limit: Some(61.0) };
         let rungs = ladder(1280, 720, 30.0, 1080);
         let joined = rendered(ladder_args(&source, &rungs, "veryfast", &[], Path::new("/work/hls"))).join(" ");
         assert!(joined.starts_with("-t 61.000 -protocol_whitelist file -i /work/source"), "{joined}");
@@ -545,7 +615,14 @@ mod tests {
     fn silent_and_special_sources_change_the_command() {
         let interlaced = video(true);
         let source = Source { path: Path::new("/s"), video: &interlaced, audio: None, tonemap: true, limit: None };
-        let joined = rendered(ladder_args(&source, &ladder(1280, 720, 30.0, 1080)[..1], "fast", &["-threads".into(), "2".into()], Path::new("/h"))).join(" ");
+        let joined = rendered(ladder_args(
+            &source,
+            &ladder(1280, 720, 30.0, 1080)[..1],
+            "fast",
+            &["-threads".into(), "2".into()],
+            Path::new("/h"),
+        ))
+        .join(" ");
         assert!(joined.contains("[0:0]yadif,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,split=1[s0]"));
         assert!(!joined.contains("-c:a") && !joined.contains("agroup"), "no audio stream to encode: {joined}");
         assert!(joined.contains("-threads 2"));

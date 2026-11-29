@@ -170,7 +170,9 @@ impl Notify {
         // A sender-only push never shows more than the full one: an actor
         // the producer's text leaves unnamed stays unnamed.
         let actor_name = match (preview, job.actor_id) {
-            (PushPreview::PUSH_PREVIEW_SENDER_ONLY, Some(actor_id)) if !job.actor_unnamed => self.actor_name(actor_id).await?,
+            (PushPreview::PUSH_PREVIEW_SENDER_ONLY, Some(actor_id)) if !job.actor_unnamed => {
+                self.actor_name(actor_id).await?
+            }
             _ => None,
         };
         let already_delivered = self.delivered_devices(job.id).await?;

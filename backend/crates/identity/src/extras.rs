@@ -600,7 +600,9 @@ impl Extras {
         extras.qa_cards = self
             .cards
             .iter()
-            .filter(|card| *viewer == Viewer::Owner || (!card.hidden && reaches(card.visibility, card.circle_id, viewer)))
+            .filter(|card| {
+                *viewer == Viewer::Owner || (!card.hidden && reaches(card.visibility, card.circle_id, viewer))
+            })
             .map(|card| ProfileQaCard {
                 id: card.id.to_string(),
                 prompt_id: card.prompt_id.clone(),

@@ -71,13 +71,8 @@ impl StampConfig {
     /// environment only: addresses, credentials, egress guards, paths,
     /// money and privacy floors never belong here (backend/README.md,
     /// "Declaring a setting").
-    pub const CONSOLE_EDITABLE: &'static [&'static str] = &[
-        "max_packs",
-        "max_personal",
-        "ranking_interval_seconds",
-        "usage_retention_days",
-        "seed_official",
-    ];
+    pub const CONSOLE_EDITABLE: &'static [&'static str] =
+        &["max_packs", "max_personal", "ranking_interval_seconds", "usage_retention_days", "seed_official"];
 }
 
 #[cfg(test)]

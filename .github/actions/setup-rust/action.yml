@@ -5,6 +5,9 @@ inputs:
   toolchain:
     description: A toolchain other than the pinned one.
     default: ""
+  components:
+    description: Extra components, such as `clippy, rustfmt`.
+    default: ""
 runs:
   using: composite
   steps:
@@ -16,3 +19,4 @@ runs:
     - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-15
       with:
         toolchain: ${{ steps.version.outputs.toolchain }}
+        components: ${{ inputs.components }}

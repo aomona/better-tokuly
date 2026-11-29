@@ -10,13 +10,18 @@ use tokuly_proto::realtime::{GetEndpointsRequest, GetEndpointsResponse, Realtime
 use crate::{Gateway, certs::Certificates, config::RealtimeConfig, ws, wt};
 
 impl RealtimeService for Gateway {
-    async fn get_endpoints(&self, _ctx: RequestContext, _request: ServiceRequest<'_, GetEndpointsRequest>) -> ServiceResult<GetEndpointsResponse> {
+    async fn get_endpoints(
+        &self,
+        _ctx: RequestContext,
+        _request: ServiceRequest<'_, GetEndpointsRequest>,
+    ) -> ServiceResult<GetEndpointsResponse> {
         handle(async {
             let webtransport_url = webtransport_url(&self.core.cfg, &self.cfg);
             // Hashes exist only for self-signed certificates; with a publicly
             // trusted one (PEM files) the list is empty and clients do not pin.
             let pinned = !webtransport_url.is_empty() && self.cfg.tls_cert.is_none();
-            let webtransport_cert_hashes = if pinned { Certificates::published(&self.core.cache).await? } else { Vec::new() };
+            let webtransport_cert_hashes =
+                if pinned { Certificates::published(&self.core.cache).await? } else { Vec::new() };
             ok(GetEndpointsResponse {
                 webtransport_url,
                 webtransport_cert_hashes,
@@ -75,7 +80,16 @@ mod tests {
     }
 
     fn core(public_url: &str, env: &str) -> Config {
-        Cli::parse_from(["test", "--secret", "0123456789abcdef0123456789abcdef", "--public-url", public_url, "--env", env]).core
+        Cli::parse_from([
+            "test",
+            "--secret",
+            "0123456789abcdef0123456789abcdef",
+            "--public-url",
+            public_url,
+            "--env",
+            env,
+        ])
+        .core
     }
 
     #[test]
@@ -112,7 +126,11 @@ mod tests {
     #[test]
     fn disabled_webtransport_has_no_url() {
         let core = core("https://tokuly.example", "production");
-        let cfg = RealtimeConfig { wt_listen: String::new(), public_wt_url: Some("https://rt.tokuly.example/rt".into()), ..Default::default() };
+        let cfg = RealtimeConfig {
+            wt_listen: String::new(),
+            public_wt_url: Some("https://rt.tokuly.example/rt".into()),
+            ..Default::default()
+        };
         assert_eq!(webtransport_url(&core, &cfg), "");
     }
 }

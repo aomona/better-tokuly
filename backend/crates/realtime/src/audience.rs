@@ -108,7 +108,8 @@ impl Audience {
         let now = Instant::now();
         let due: Vec<String> = {
             let mut state = self.state.lock();
-            let due: Vec<String> = state.due.iter().filter(|(_, at)| **at <= now).map(|(topic, _)| topic.clone()).collect();
+            let due: Vec<String> =
+                state.due.iter().filter(|(_, at)| **at <= now).map(|(topic, _)| topic.clone()).collect();
             for topic in &due {
                 state.due.remove(topic);
                 state.known.entry(topic.clone()).or_default().last_flush = Some(now);

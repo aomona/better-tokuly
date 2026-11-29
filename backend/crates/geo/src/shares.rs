@@ -39,7 +39,8 @@ const TOKEN_CHARS: usize = 32;
 /// Key space under which share tokens are sealed.
 const SEAL_LABEL: &str = "geo/share-token";
 
-pub(crate) const SEALED: tokuly_core::rekey::Sealed = tokuly_core::rekey::Sealed::bytes("geo_live_shares", "token_sealed", SEAL_LABEL).hashed("token_hash");
+pub(crate) const SEALED: tokuly_core::rekey::Sealed =
+    tokuly_core::rekey::Sealed::bytes("geo_live_shares", "token_sealed", SEAL_LABEL).hashed("token_hash");
 
 /// Realtime topic of a share.
 pub(crate) fn topic(token: &str) -> String {
@@ -267,14 +268,13 @@ impl Geo {
         let (sender, receiver) = mpsc::channel(16);
         let shutdown = self.core.shutdown.clone();
         tokio::spawn(async move {
-            if let Some(location) = current {
-                if sender
+            if let Some(location) = current
+                && sender
                     .send(WatchLiveShareResponse { location: location.into(), ..Default::default() })
                     .await
                     .is_err()
-                {
-                    return;
-                }
+            {
+                return;
             }
             let remaining = (share.expires_at - Utc::now()).to_std().unwrap_or_default();
             let expiry = tokio::time::sleep(remaining);

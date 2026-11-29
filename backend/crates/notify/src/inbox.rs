@@ -198,7 +198,10 @@ pub async fn to_protos(core: &Core, rows: &[NotificationRow], locale: &str) -> A
     actor_ids.sort_unstable();
     actor_ids.dedup();
     let actors = tokuly_identity::summaries(core, &actor_ids).await?;
-    Ok(rows.iter().map(|row| row.to_proto(locale, row.shown_actor_id().and_then(|id| actors.get(&id).cloned()))).collect())
+    Ok(rows
+        .iter()
+        .map(|row| row.to_proto(locale, row.shown_actor_id().and_then(|id| actors.get(&id).cloned())))
+        .collect())
 }
 
 /// The language a user reads their notifications in.

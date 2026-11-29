@@ -146,7 +146,12 @@ async fn two_admins_banning_each_other_at_once_leave_one_of_them_in() {
         let a = app.user_with_roles("a", &["admin"]).await;
         let b = app.user_with_roles("b", &["admin"]).await;
         let ban = |by: &tokuly_testkit::TestUser, whom: &tokuly_testkit::TestUser| {
-            let request = SuspendUserRequest { user_id: whom.id.to_string(), reason: "乗っ取り".into(), permanent: true, ..Default::default() };
+            let request = SuspendUserRequest {
+                user_id: whom.id.to_string(),
+                reason: "乗っ取り".into(),
+                permanent: true,
+                ..Default::default()
+            };
             let (app, by) = (&app, by.clone());
             async move { app.call::<_, SuspendUserResponse>(&format!("{USERS}/SuspendUser"), Some(&by), &request).await }
         };

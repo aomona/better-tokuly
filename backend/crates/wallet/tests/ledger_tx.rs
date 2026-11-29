@@ -28,7 +28,12 @@ async fn creator_with_earnings(app: &TestApp, net: i64) -> TestUser {
 }
 
 /// Takes a payout hold in its own transaction and returns the hold entry.
-async fn hold(app: &TestApp, user: &TestUser, amount: i64, hold_key: &str) -> tokuly_core::AppResult<ledger_tx::Posted> {
+async fn hold(
+    app: &TestApp,
+    user: &TestUser,
+    amount: i64,
+    hold_key: &str,
+) -> tokuly_core::AppResult<ledger_tx::Posted> {
     let mut tx = app.core.db.begin().await?;
     let posted = ledger_tx::hold_payout(&mut tx, user.id, amount, hold_key, &no_memo()).await?;
     tx.commit().await?;
@@ -37,12 +42,14 @@ async fn hold(app: &TestApp, user: &TestUser, amount: i64, hold_key: &str) -> to
 
 /// Net postings of `account` within one entry.
 async fn posted(app: &TestApp, entry_id: Uuid, account: &str) -> i64 {
-    sqlx::query_scalar("SELECT COALESCE(sum(delta), 0)::bigint FROM wallet_postings WHERE entry_id = $1 AND account = $2")
-        .bind(entry_id)
-        .bind(account)
-        .fetch_one(&app.core.db)
-        .await
-        .unwrap()
+    sqlx::query_scalar(
+        "SELECT COALESCE(sum(delta), 0)::bigint FROM wallet_postings WHERE entry_id = $1 AND account = $2",
+    )
+    .bind(entry_id)
+    .bind(account)
+    .fetch_one(&app.core.db)
+    .await
+    .unwrap()
 }
 
 #[tokio::test]
@@ -74,12 +81,21 @@ async fn a_grant_lives_and_dies_with_the_callers_transaction() {
     let repeated = ledger_tx::grant(&mut tx, user.id, 500, "purchase", &grant_key, &no_memo()).await.unwrap();
     tx.commit().await.unwrap();
     assert_eq!((repeated.entry_id, repeated.applied), (granted.entry_id, false));
-    assert_eq!(ledger::grant(&app.core, user.id, 500, "purchase", &grant_key, no_memo()).await.unwrap(), (granted.entry_id, false));
+    assert_eq!(
+        ledger::grant(&app.core, user.id, 500, "purchase", &grant_key, no_memo()).await.unwrap(),
+        (granted.entry_id, false)
+    );
     assert_eq!(ledger_balance(&app, &user).await.coins, 500);
 
     let mut tx = app.core.db.begin().await.unwrap();
-    assert_eq!(ledger_tx::grant(&mut tx, user.id, 0, "x", &key("grant"), &no_memo()).await.unwrap_err().reason, "AMOUNT_INVALID");
-    assert_eq!(ledger_tx::grant(&mut tx, user.id, 5, "x", "", &no_memo()).await.unwrap_err().reason, "IDEMPOTENCY_KEY_INVALID");
+    assert_eq!(
+        ledger_tx::grant(&mut tx, user.id, 0, "x", &key("grant"), &no_memo()).await.unwrap_err().reason,
+        "AMOUNT_INVALID"
+    );
+    assert_eq!(
+        ledger_tx::grant(&mut tx, user.id, 5, "x", "", &no_memo()).await.unwrap_err().reason,
+        "IDEMPOTENCY_KEY_INVALID"
+    );
 }
 
 #[tokio::test]
@@ -105,17 +121,32 @@ async fn a_payout_hold_locks_earnings_until_released() {
 
     // Releasing puts the coins back, once.
     let mut tx = app.core.db.begin().await.unwrap();
-    let refund = ledger_tx::release_payout(&mut tx, held.entry_id, "payout.rejected").await.unwrap().expect("first release posts a refund");
+    let refund = ledger_tx::release_payout(&mut tx, held.entry_id, "payout.rejected")
+        .await
+        .unwrap()
+        .expect("first release posts a refund");
     tx.commit().await.unwrap();
     assert_eq!(ledger_balance(&app, &creator).await.earnings, 2100);
     assert_eq!(posted(&app, refund, "system:payout_hold").await, -1500);
     assert_eq!(posted(&app, refund, &Account::Earnings.of(creator.id)).await, 1500);
-    let (kind, refund_of): (String, Option<Uuid>) = sqlx::query_as("SELECT kind, refund_of FROM wallet_entries WHERE id = $1").bind(refund).fetch_one(&app.core.db).await.unwrap();
+    let (kind, refund_of): (String, Option<Uuid>) =
+        sqlx::query_as("SELECT kind, refund_of FROM wallet_entries WHERE id = $1")
+            .bind(refund)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
     assert_eq!((kind.as_str(), refund_of), ("refund", Some(held.entry_id)));
     let mut tx = app.core.db.begin().await.unwrap();
-    assert_eq!(ledger_tx::release_payout(&mut tx, held.entry_id, "payout.rejected").await.unwrap(), None, "a second release is a no-op");
+    assert_eq!(
+        ledger_tx::release_payout(&mut tx, held.entry_id, "payout.rejected").await.unwrap(),
+        None,
+        "a second release is a no-op"
+    );
     // A returned hold can no longer be paid out.
-    assert_eq!(ledger_tx::settle_payout(&mut tx, held.entry_id, &no_memo()).await.unwrap_err().reason, "PAYOUT_ALREADY_RETURNED");
+    assert_eq!(
+        ledger_tx::settle_payout(&mut tx, held.entry_id, &no_memo()).await.unwrap_err().reason,
+        "PAYOUT_ALREADY_RETURNED"
+    );
     drop(tx);
     assert_eq!(ledger_balance(&app, &creator).await.earnings, 2100);
     assert_eq!(unbalanced_entries(&app).await, 0);
@@ -134,14 +165,22 @@ async fn settling_a_hold_moves_it_to_paid_out_for_good() {
     assert_eq!(posted(&app, settled.entry_id, "system:payout_hold").await, -2000);
     assert_eq!(posted(&app, settled.entry_id, "system:paid_out").await, 2000);
     assert_eq!(ledger_balance(&app, &creator).await.earnings, 100, "settling touches no user balance");
-    let (from, to): (Option<Uuid>, Option<Uuid>) = sqlx::query_as("SELECT from_user_id, to_user_id FROM wallet_entries WHERE id = $1").bind(settled.entry_id).fetch_one(&app.core.db).await.unwrap();
+    let (from, to): (Option<Uuid>, Option<Uuid>) =
+        sqlx::query_as("SELECT from_user_id, to_user_id FROM wallet_entries WHERE id = $1")
+            .bind(settled.entry_id)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
     assert_eq!((from, to), (None, None), "the settlement is not part of anyone's history");
 
     let mut tx = app.core.db.begin().await.unwrap();
     let again = ledger_tx::settle_payout(&mut tx, held.entry_id, &no_memo()).await.unwrap();
     assert_eq!((again.entry_id, again.applied), (settled.entry_id, false));
     // Money that was sent cannot flow back into earnings.
-    assert_eq!(ledger_tx::release_payout(&mut tx, held.entry_id, "payout.rejected").await.unwrap_err().reason, "PAYOUT_ALREADY_SETTLED");
+    assert_eq!(
+        ledger_tx::release_payout(&mut tx, held.entry_id, "payout.rejected").await.unwrap_err().reason,
+        "PAYOUT_ALREADY_SETTLED"
+    );
     drop(tx);
 
     // Only payout holds can be released or settled.
@@ -149,7 +188,10 @@ async fn settling_a_hold_moves_it_to_paid_out_for_good() {
     let mut tx = app.core.db.begin().await.unwrap();
     assert_eq!(ledger_tx::release_payout(&mut tx, gift, "x").await.unwrap_err().reason, "NOT_A_PAYOUT_HOLD");
     assert_eq!(ledger_tx::settle_payout(&mut tx, gift, &no_memo()).await.unwrap_err().reason, "NOT_A_PAYOUT_HOLD");
-    assert_eq!(ledger_tx::settle_payout(&mut tx, Uuid::now_v7(), &no_memo()).await.unwrap_err().reason, "ENTRY_NOT_FOUND");
+    assert_eq!(
+        ledger_tx::settle_payout(&mut tx, Uuid::now_v7(), &no_memo()).await.unwrap_err().reason,
+        "ENTRY_NOT_FOUND"
+    );
     drop(tx);
     assert_eq!(unbalanced_entries(&app).await, 0);
 }
@@ -210,7 +252,10 @@ async fn adjustments_credit_and_debit_either_balance() {
     let credit_key = key("adj");
     let credit = adjust(Account::Coins, 400, credit_key.clone()).await.unwrap();
     assert_eq!(posted(&app, credit.entry_id, "system:adjustments").await, -400);
-    assert_eq!(adjust(Account::Coins, 400, credit_key).await.unwrap(), ledger_tx::Posted { entry_id: credit.entry_id, applied: false });
+    assert_eq!(
+        adjust(Account::Coins, 400, credit_key).await.unwrap(),
+        ledger_tx::Posted { entry_id: credit.entry_id, applied: false }
+    );
     let debit = adjust(Account::Coins, -150, key("adj")).await.unwrap();
     assert_eq!(posted(&app, debit.entry_id, "system:adjustments").await, 150);
     adjust(Account::Earnings, 90, key("adj")).await.unwrap();
@@ -221,12 +266,24 @@ async fn adjustments_credit_and_debit_either_balance() {
     assert_eq!(adjust(Account::Coins, 0, key("adj")).await.unwrap_err().reason, "AMOUNT_INVALID");
     assert_eq!(adjust(Account::Coins, i64::MIN, key("adj")).await.unwrap_err().reason, "AMOUNT_INVALID");
     assert_eq!(adjust(Account::Coins, 100_000_001, key("adj")).await.unwrap_err().reason, "AMOUNT_INVALID");
-    assert_eq!(ledger_balance(&app, &user).await, Balance { coins: 250, earnings: 90 }, "failed adjustments change nothing");
+    assert_eq!(
+        ledger_balance(&app, &user).await,
+        Balance { coins: 250, earnings: 90 },
+        "failed adjustments change nothing"
+    );
 
     // Debits and credits name the user on the right side of the entry.
     let sides = |entry_id: Uuid| {
         let app = &app;
-        async move { sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>)>("SELECT from_user_id, to_user_id FROM wallet_entries WHERE id = $1").bind(entry_id).fetch_one(&app.core.db).await.unwrap() }
+        async move {
+            sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>)>(
+                "SELECT from_user_id, to_user_id FROM wallet_entries WHERE id = $1",
+            )
+            .bind(entry_id)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap()
+        }
     };
     assert_eq!(sides(credit.entry_id).await, (None, Some(user.id)));
     assert_eq!(sides(debit.entry_id).await, (Some(user.id), None));
@@ -242,7 +299,18 @@ async fn closing_an_account_forfeits_what_is_left() {
     // The leaver was also paid as a hidden recipient: that mark names them too.
     let fan = app.user("fan").await;
     fund(&app, &fan, 100).await;
-    let hidden = ledger::transfer_to_hidden_recipient(&app.core, fan.id, leaver.id, 100, 0, "live.gift", &key("hidden"), serde_json::json!({})).await.unwrap();
+    let hidden = ledger::transfer_to_hidden_recipient(
+        &app.core,
+        fan.id,
+        leaver.id,
+        100,
+        0,
+        "live.gift",
+        &key("hidden"),
+        serde_json::json!({}),
+    )
+    .await
+    .unwrap();
 
     let mut tx = app.core.db.begin().await.unwrap();
     ledger_tx::unlink_user(&mut tx, leaver.id).await.unwrap();
@@ -258,10 +326,23 @@ async fn closing_an_account_forfeits_what_is_left() {
     assert_eq!(account_sum(&app, &Account::Coins.of(leaver.id)).await, 0);
     assert_eq!(account_sum(&app, &Account::Earnings.of(leaver.id)).await, 0);
     assert_eq!(ledger_balance(&app, &leaver).await, Balance { coins: 0, earnings: 0 });
-    let linked: i64 = sqlx::query_scalar("SELECT count(*) FROM wallet_entries WHERE from_user_id = $1 OR to_user_id = $1").bind(leaver.id).fetch_one(&app.core.db).await.unwrap();
+    let linked: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM wallet_entries WHERE from_user_id = $1 OR to_user_id = $1")
+            .bind(leaver.id)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
     assert_eq!(linked, 0);
-    let still_hidden: Option<Uuid> = sqlx::query_scalar("SELECT hidden_user_id FROM wallet_entries WHERE id = $1").bind(hidden.entry_id).fetch_one(&app.core.db).await.unwrap();
-    assert_eq!(still_hidden, Some(ledger_tx::UNLINKED_HIDDEN_PARTY), "the hidden mark stays, without the deleted user's ID");
+    let still_hidden: Option<Uuid> = sqlx::query_scalar("SELECT hidden_user_id FROM wallet_entries WHERE id = $1")
+        .bind(hidden.entry_id)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        still_hidden,
+        Some(ledger_tx::UNLINKED_HIDDEN_PARTY),
+        "the hidden mark stays, without the deleted user's ID"
+    );
 
     // Nothing left to close the second time; an account that never existed is fine too.
     let mut tx = app.core.db.begin().await.unwrap();

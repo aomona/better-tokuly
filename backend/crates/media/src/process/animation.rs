@@ -46,11 +46,15 @@ pub struct RenderedAnimation {
 /// and this file does.
 pub fn is_animated(bytes: &[u8]) -> bool {
     match image::guess_format(bytes) {
-        Ok(ImageFormat::Gif) => {
-            GifDecoder::new(Cursor::new(bytes)).map(|decoder| decoder.into_frames().take(2).filter(Result::is_ok).count() == 2).unwrap_or(false)
+        Ok(ImageFormat::Gif) => GifDecoder::new(Cursor::new(bytes))
+            .map(|decoder| decoder.into_frames().take(2).filter(Result::is_ok).count() == 2)
+            .unwrap_or(false),
+        Ok(ImageFormat::Png) => {
+            PngDecoder::new(Cursor::new(bytes)).and_then(|decoder| decoder.is_apng()).unwrap_or(false)
         }
-        Ok(ImageFormat::Png) => PngDecoder::new(Cursor::new(bytes)).and_then(|decoder| decoder.is_apng()).unwrap_or(false),
-        Ok(ImageFormat::WebP) => WebPDecoder::new(Cursor::new(bytes)).map(|decoder| decoder.has_animation()).unwrap_or(false),
+        Ok(ImageFormat::WebP) => {
+            WebPDecoder::new(Cursor::new(bytes)).map(|decoder| decoder.has_animation()).unwrap_or(false)
+        }
         _ => false,
     }
 }
@@ -63,7 +67,10 @@ fn frames(bytes: &[u8]) -> ProcessResult<image::Frames<'_>> {
             decoder.set_limits(decode_limits()).map_err(decode_error)?;
             decoder.into_frames()
         }
-        ImageFormat::Png => PngDecoder::with_limits(cursor, decode_limits()).and_then(|decoder| decoder.apng()).map_err(decode_error)?.into_frames(),
+        ImageFormat::Png => PngDecoder::with_limits(cursor, decode_limits())
+            .and_then(|decoder| decoder.apng())
+            .map_err(decode_error)?
+            .into_frames(),
         ImageFormat::WebP => {
             let mut decoder = WebPDecoder::new(cursor).map_err(decode_error)?;
             decoder.set_limits(decode_limits()).map_err(decode_error)?;
@@ -82,7 +89,11 @@ fn delay_ms(frame: &image::Frame) -> u32 {
 
 fn fit(frame: &RgbaImage, edge: u32) -> RgbaImage {
     let (width, height) = scaled_dimensions(frame.width(), frame.height(), edge);
-    if (width, height) == frame.dimensions() { frame.clone() } else { image::imageops::resize(frame, width, height, FilterType::Triangle) }
+    if (width, height) == frame.dimensions() {
+        frame.clone()
+    } else {
+        image::imageops::resize(frame, width, height, FilterType::Triangle)
+    }
 }
 
 /// Decodes and re-encodes an animation. `Ok(None)` when the file turns out
@@ -114,7 +125,10 @@ pub fn render(bytes: &[u8], max_edge: u32) -> ProcessResult<Option<RenderedAnima
         while pixels > PIXEL_BUDGET {
             edge /= 2;
             if edge < MIN_EDGE {
-                return Err(ProcessError::rejected("ANIMATION_TOO_LARGE", "the animation is too long to keep in memory"));
+                return Err(ProcessError::rejected(
+                    "ANIMATION_TOO_LARGE",
+                    "the animation is too long to keep in memory",
+                ));
             }
             for (image, _) in &mut scaled {
                 *image = fit(image, edge);
@@ -131,7 +145,13 @@ pub fn render(bytes: &[u8], max_edge: u32) -> ProcessResult<Option<RenderedAnima
     }
     let (width, height) = scaled[0].0.dimensions();
     let webp = encode(&scaled, width, height)?;
-    Ok(Some(RenderedAnimation { webp, width, height, frame_count: scaled.len(), poster: DynamicImage::ImageRgba8(poster) }))
+    Ok(Some(RenderedAnimation {
+        webp,
+        width,
+        height,
+        frame_count: scaled.len(),
+        poster: DynamicImage::ImageRgba8(poster),
+    }))
 }
 
 fn encode(frames: &[(RgbaImage, u32)], width: u32, height: u32) -> ProcessResult<Vec<u8>> {
@@ -167,7 +187,11 @@ mod tests {
             for index in 0..frame_count {
                 let buffer = RgbaImage::from_fn(width, height, |x, y| {
                     let left = index * 4 % width;
-                    if (left..left + 16).contains(&x) && y < 16 { Rgba([250, 40, 60, 255]) } else { Rgba([20, 90, 200, 255]) }
+                    if (left..left + 16).contains(&x) && y < 16 {
+                        Rgba([250, 40, 60, 255])
+                    } else {
+                        Rgba([20, 90, 200, 255])
+                    }
                 });
                 encoder.encode_frame(Frame::from_parts(buffer, 0, 0, Delay::from_numer_denom_ms(80, 1))).unwrap();
             }
@@ -243,7 +267,9 @@ mod tests {
         assert!(render(&gif, MAX_EDGE).unwrap().is_none());
 
         let mut png = Cursor::new(Vec::new());
-        DynamicImage::ImageRgba8(RgbaImage::from_pixel(8, 8, Rgba([1, 2, 3, 255]))).write_to(&mut png, ImageFormat::Png).unwrap();
+        DynamicImage::ImageRgba8(RgbaImage::from_pixel(8, 8, Rgba([1, 2, 3, 255])))
+            .write_to(&mut png, ImageFormat::Png)
+            .unwrap();
         assert!(!is_animated(png.get_ref()));
         assert!(!is_animated(b"not an image"));
     }

@@ -29,8 +29,7 @@ use tokuly_proto::{
     common::LocalizedText,
     live::{
         Alert, AlertBoxSettings, AlertKind, ChatBoxSettings, GoalKind, GoalProgress, GoalSettings, Overlay,
-        OverlayChanged, OverlayKind, OverlayPreset, OverlaySettings, PollWidgetSettings, live_event::Event,
-        overlay_settings::Widget,
+        OverlayChanged, OverlayKind, OverlayPreset, OverlaySettings, live_event::Event, overlay_settings::Widget,
     },
 };
 use tokuly_video::channels::{self, ChannelRow};
@@ -56,7 +55,8 @@ pub const KIND_POLL: i32 = OverlayKind::OVERLAY_KIND_POLL as i32;
 
 const TOKEN_LABEL: &str = "live/overlay-token";
 
-pub(crate) const SEALED: tokuly_core::rekey::Sealed = tokuly_core::rekey::Sealed::bytes("live_overlays", "token_sealed", TOKEN_LABEL).hashed("token_hash");
+pub(crate) const SEALED: tokuly_core::rekey::Sealed =
+    tokuly_core::rekey::Sealed::bytes("live_overlays", "token_sealed", TOKEN_LABEL).hashed("token_hash");
 /// How long the widgets of a channel are remembered before they are read again.
 const TOPICS_TTL: Duration = Duration::from_secs(5);
 
@@ -458,7 +458,7 @@ pub fn validate_settings(
                 ..Default::default()
             }))
         }
-        (KIND_POLL, None) => Widget::Poll(Box::new(PollWidgetSettings::default())),
+        (KIND_POLL, None) => Widget::Poll(Box::default()),
         (KIND_POLL, Some(Widget::Poll(poll))) => Widget::Poll(poll.clone()),
         _ => return Err(bad("these settings belong to another kind of overlay")),
     };

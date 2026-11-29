@@ -18,7 +18,10 @@ impl Admin {
         let mut tx = self.core.db.begin().await?;
 
         // Reports the user filed: keep the count, drop who and what they wrote.
-        sqlx::query("UPDATE moderation_reports SET reporter_id = NULL, text = '' WHERE reporter_id = $1").bind(user_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE moderation_reports SET reporter_id = NULL, text = '' WHERE reporter_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
 
         // Cases about the user's content or the account itself. The owning
         // domains delete the content, so open cases have nothing left to act on.
@@ -34,21 +37,44 @@ impl Admin {
         .bind(SubjectType::SUBJECT_TYPE_USER as i32)
         .execute(&mut *tx)
         .await?;
-        sqlx::query("UPDATE moderation_cases SET assignee_id = NULL, assigned_at = NULL WHERE assignee_id = $1").bind(user_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE moderation_cases SET resolved_by = NULL WHERE resolved_by = $1").bind(user_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE moderation_case_notes SET author_id = NULL WHERE author_id = $1").bind(user_id).execute(&mut *tx).await?;
-
-        // The moderation log keeps what was done, not to whom or by whom.
-        sqlx::query("UPDATE moderation_actions SET target_user_id = NULL, subject_title = '' WHERE target_user_id = $1")
+        sqlx::query("UPDATE moderation_cases SET assignee_id = NULL, assigned_at = NULL WHERE assignee_id = $1")
             .bind(user_id)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("UPDATE moderation_actions SET moderator_id = NULL WHERE moderator_id = $1").bind(user_id).execute(&mut *tx).await?;
-        sqlx::query("DELETE FROM user_suspensions WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE user_suspensions SET moderator_id = NULL WHERE moderator_id = $1").bind(user_id).execute(&mut *tx).await?;
-        sqlx::query("UPDATE user_suspensions SET ended_by = NULL WHERE ended_by = $1").bind(user_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE moderation_cases SET resolved_by = NULL WHERE resolved_by = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE moderation_case_notes SET author_id = NULL WHERE author_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
 
-        sqlx::query("UPDATE announcements SET author_id = NULL WHERE author_id = $1").bind(user_id).execute(&mut *tx).await?;
+        // The moderation log keeps what was done, not to whom or by whom.
+        sqlx::query(
+            "UPDATE moderation_actions SET target_user_id = NULL, subject_title = '' WHERE target_user_id = $1",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("UPDATE moderation_actions SET moderator_id = NULL WHERE moderator_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM user_suspensions WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
+        sqlx::query("UPDATE user_suspensions SET moderator_id = NULL WHERE moderator_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE user_suspensions SET ended_by = NULL WHERE ended_by = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+
+        sqlx::query("UPDATE announcements SET author_id = NULL WHERE author_id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
 
         // Audit rows stay. What staff did stays theirs: the account is anonymized,
         // not removed, so the actor still resolves to the (erased) account and
@@ -63,10 +89,12 @@ impl Admin {
         .execute(&mut *tx)
         .await?;
 
-        let allow_listed = sqlx::query("UPDATE feature_flags SET allow_user_ids = array_remove(allow_user_ids, $1) WHERE $1 = ANY(allow_user_ids)")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+        let allow_listed = sqlx::query(
+            "UPDATE feature_flags SET allow_user_ids = array_remove(allow_user_ids, $1) WHERE $1 = ANY(allow_user_ids)",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         if allow_listed.rows_affected() > 0 {
             self.core.flags.invalidate().await;
@@ -89,13 +117,14 @@ impl DataExporter for ModerationExporter {
     }
 
     async fn export(&self, user_id: Uuid) -> AppResult<serde_json::Value> {
-        let actions: Vec<(i32, String, String, Option<chrono::DateTime<chrono::Utc>>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-            "SELECT kind, reason, subject_title, expires_at, created_at FROM moderation_actions
+        let actions: Vec<(i32, String, String, Option<chrono::DateTime<chrono::Utc>>, chrono::DateTime<chrono::Utc>)> =
+            sqlx::query_as(
+                "SELECT kind, reason, subject_title, expires_at, created_at FROM moderation_actions
              WHERE target_user_id = $1 AND kind <> 1 ORDER BY id",
-        )
-        .bind(user_id)
-        .fetch_all(&self.core.db)
-        .await?;
+            )
+            .bind(user_id)
+            .fetch_all(&self.core.db)
+            .await?;
         let actions: Vec<serde_json::Value> = actions
             .into_iter()
             .map(|(kind, reason, subject_title, expires_at, created_at)| {

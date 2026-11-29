@@ -116,9 +116,10 @@ pub async fn detach_holder<'e, E: PgExecutor<'e>>(executor: E, holder: &str) -> 
 /// Whether anything holds the asset right now. `false` for assets that do
 /// not exist.
 pub async fn is_attached(core: &Core, asset_id: Uuid) -> AppResult<bool> {
-    let attached: Option<bool> = sqlx::query_scalar("SELECT holder_count > 0 FROM media_assets WHERE id = $1 AND deleted_at IS NULL")
-        .bind(asset_id)
-        .fetch_optional(&core.db)
-        .await?;
+    let attached: Option<bool> =
+        sqlx::query_scalar("SELECT holder_count > 0 FROM media_assets WHERE id = $1 AND deleted_at IS NULL")
+            .bind(asset_id)
+            .fetch_optional(&core.db)
+            .await?;
     Ok(attached.unwrap_or(false))
 }

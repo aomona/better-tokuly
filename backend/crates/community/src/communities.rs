@@ -331,7 +331,7 @@ impl Community {
             "settings",
         );
         let visibility_changed = edit.visibility.is_some_and(|v| v != current.visibility);
-        let rules = edit.rules.as_ref().map(|rules| to_json(rules)).transpose()?;
+        let rules = edit.rules.as_ref().map(to_json).transpose()?;
         self.limit("community-edit", actor, 30, Duration::from_secs(3600)).await?;
         if visibility_changed {
             // Every change walks all the threads of the community (search).

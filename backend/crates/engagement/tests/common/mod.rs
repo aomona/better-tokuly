@@ -180,7 +180,7 @@ impl FakeChannels {
         let id = Uuid::now_v7();
         let summary = ChannelSummary {
             id: id.to_string(),
-            handle: format!("ch-{}", &owner.handle),
+            handle: format!("ch-{}", owner.handle),
             name: name.to_owned(),
             icon: Image { url: format!("https://media.test/channel/{id}.webp"), ..Default::default() }.into(),
             ..Default::default()

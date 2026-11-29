@@ -315,7 +315,8 @@ impl Social {
         Ok(active
             .into_iter()
             .filter(|id| {
-                privacy.get(id).is_some_and(settings::findable_by_anyone) && people::same_age_group(&groups, *id, user_id)
+                privacy.get(id).is_some_and(settings::findable_by_anyone)
+                    && people::same_age_group(&groups, *id, user_id)
             })
             .collect())
     }

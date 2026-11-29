@@ -47,7 +47,16 @@ async fn staff_see_where_and_why_a_message_died_but_not_what_it_carried() {
     let event = bury_event(&app, &consumer, &secret).await;
     let job_queue = format!("job-{consumer}");
     let job = serde_json::json!({ "key": secret });
-    dead_letters::bury(&app.core.bus, &job_queue, "job.media.transcode", job.to_string().as_bytes(), "ffmpeg crashed", 3).await.unwrap();
+    dead_letters::bury(
+        &app.core.bus,
+        &job_queue,
+        "job.media.transcode",
+        job.to_string().as_bytes(),
+        "ffmpeg crashed",
+        3,
+    )
+    .await
+    .unwrap();
 
     let listed = list(&app, &boss, &consumer).await;
     assert_eq!(listed.letters.len(), 1, "only the consumer asked for");
@@ -60,7 +69,10 @@ async fn staff_see_where_and_why_a_message_died_but_not_what_it_carried() {
 
     let jobs = list(&app, &boss, &job_queue).await;
     assert_eq!(jobs.letters.len(), 1);
-    assert!(jobs.letters[0].event_id.is_empty() && jobs.letters[0].occurred_at.as_option().is_none(), "a job has no event");
+    assert!(
+        jobs.letters[0].event_id.is_empty() && jobs.letters[0].occurred_at.as_option().is_none(),
+        "a job has no event"
+    );
 
     let everything: serde_json::Value =
         app.call(&format!("{SYSTEM}/ListDeadLetters"), Some(&boss), &serde_json::json!({})).await.unwrap();
@@ -68,7 +80,11 @@ async fn staff_see_where_and_why_a_message_died_but_not_what_it_carried() {
 
     let long = "x".repeat(101);
     let refused = app
-        .call::<_, serde_json::Value>(&format!("{SYSTEM}/ListDeadLetters"), Some(&boss), &serde_json::json!({ "consumerPrefix": long }))
+        .call::<_, serde_json::Value>(
+            &format!("{SYSTEM}/ListDeadLetters"),
+            Some(&boss),
+            &serde_json::json!({ "consumerPrefix": long }),
+        )
         .await
         .unwrap_err();
     assert_eq!(refused.reason, "CONSUMER_PREFIX_TOO_LONG");
@@ -85,7 +101,11 @@ async fn a_redrive_sends_the_consumers_letters_round_again_and_is_audited() {
     bury_event(&app, &other, "べつの").await;
 
     let done: RedriveDeadLettersResponse = app
-        .call(&format!("{SYSTEM}/RedriveDeadLetters"), Some(&boss), &RedriveDeadLettersRequest { consumer_prefix: consumer.clone(), ..Default::default() })
+        .call(
+            &format!("{SYSTEM}/RedriveDeadLetters"),
+            Some(&boss),
+            &RedriveDeadLettersRequest { consumer_prefix: consumer.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
     assert_eq!((done.sent, done.failed), (2, 0));
@@ -96,13 +116,20 @@ async fn a_redrive_sends_the_consumers_letters_round_again_and_is_audited() {
         .call(
             &format!("{SYSTEM}/ListAuditLog"),
             Some(&boss),
-            &ListAuditLogRequest { action: "dead_letters.redriven".into(), target_id: consumer.clone(), ..Default::default() },
+            &ListAuditLogRequest {
+                action: "dead_letters.redriven".into(),
+                target_id: consumer.clone(),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
     assert_eq!(entries.entries.len(), 1);
     let entry = &entries.entries[0];
-    assert_eq!((entry.target_type.as_str(), entry.actor.as_option().map(|a| a.id.as_str())), ("dead_letters", Some(boss.id.to_string().as_str())));
+    assert_eq!(
+        (entry.target_type.as_str(), entry.actor.as_option().map(|a| a.id.as_str())),
+        ("dead_letters", Some(boss.id.to_string().as_str()))
+    );
     let after: serde_json::Value = serde_json::from_str(&entry.after_json).unwrap();
     assert_eq!(after, serde_json::json!({ "sent": 2, "failed": 0 }));
 }

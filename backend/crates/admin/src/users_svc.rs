@@ -19,7 +19,11 @@ use crate::{
 const RECENT_ACTIONS: i64 = 10;
 
 impl UserAdminService for Admin {
-    async fn search_users(&self, ctx: RequestContext, request: ServiceRequest<'_, SearchUsersRequest>) -> ServiceResult<SearchUsersResponse> {
+    async fn search_users(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, SearchUsersRequest>,
+    ) -> ServiceResult<SearchUsersResponse> {
         handle(async {
             Staff::moderator(&ctx)?;
             let role = request.role.trim();
@@ -32,12 +36,20 @@ impl UserAdminService for Admin {
             };
             let page = Page::from_view(request.page.as_option(), 100);
             let (rows, info) = self.search_accounts(&filter, &page).await?;
-            ok(SearchUsersResponse { users: self.accounts_to_proto(&rows).await?, page: info.into(), ..Default::default() })
+            ok(SearchUsersResponse {
+                users: self.accounts_to_proto(&rows).await?,
+                page: info.into(),
+                ..Default::default()
+            })
         })
         .await
     }
 
-    async fn get_user(&self, ctx: RequestContext, request: ServiceRequest<'_, GetUserRequest>) -> ServiceResult<GetUserResponse> {
+    async fn get_user(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetUserRequest>,
+    ) -> ServiceResult<GetUserResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let user_id = parse_id(request.user_id)?;
@@ -55,7 +67,11 @@ impl UserAdminService for Admin {
         .await
     }
 
-    async fn warn_user(&self, ctx: RequestContext, request: ServiceRequest<'_, WarnUserRequest>) -> ServiceResult<WarnUserResponse> {
+    async fn warn_user(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, WarnUserRequest>,
+    ) -> ServiceResult<WarnUserResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let reason = reason_text(request.reason, true)?;
@@ -64,14 +80,19 @@ impl UserAdminService for Admin {
             Self::check_may_sanction(&staff, &target)?;
             self.limit_sanctions(&staff).await?;
             let mut tx = self.core.db.begin().await?;
-            let action = self.warn(&mut tx, &staff, &target, Sanction { reason: &reason, note: &note, case: None }).await?;
+            let action =
+                self.warn(&mut tx, &staff, &target, Sanction { reason: &reason, note: &note, case: None }).await?;
             tx.commit().await?;
             ok(WarnUserResponse { action: self.action_to_proto(&action).await?.into(), ..Default::default() })
         })
         .await
     }
 
-    async fn suspend_user(&self, ctx: RequestContext, request: ServiceRequest<'_, SuspendUserRequest>) -> ServiceResult<SuspendUserResponse> {
+    async fn suspend_user(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, SuspendUserRequest>,
+    ) -> ServiceResult<SuspendUserResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let reason = reason_text(request.reason, true)?;
@@ -87,7 +108,9 @@ impl UserAdminService for Admin {
             Self::check_may_sanction(&staff, &target)?;
             self.limit_sanctions(&staff).await?;
             let mut tx = self.core.db.begin().await?;
-            let action = self.suspend(&mut tx, &staff, &target, Sanction { reason: &reason, note: &note, case: None }, expires_at).await?;
+            let action = self
+                .suspend(&mut tx, &staff, &target, Sanction { reason: &reason, note: &note, case: None }, expires_at)
+                .await?;
             tx.commit().await?;
             self.after_suspension(&target, &reason, expires_at).await;
             ok(SuspendUserResponse {
@@ -99,29 +122,50 @@ impl UserAdminService for Admin {
         .await
     }
 
-    async fn unsuspend_user(&self, ctx: RequestContext, request: ServiceRequest<'_, UnsuspendUserRequest>) -> ServiceResult<UnsuspendUserResponse> {
+    async fn unsuspend_user(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, UnsuspendUserRequest>,
+    ) -> ServiceResult<UnsuspendUserResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let note = note_text(request.note)?;
             let target = self.target(parse_id(request.user_id)?).await?;
             ensure!(target.banned_at.is_some(), precondition, "USER_NOT_SUSPENDED", "this account is not suspended");
             // A moderator must not undo what an admin imposed on a staff account.
-            ensure!(staff.may_sanction(&target.roles), denied, "TARGET_IS_STAFF", "only admins can act on staff accounts");
+            ensure!(
+                staff.may_sanction(&target.roles),
+                denied,
+                "TARGET_IS_STAFF",
+                "only admins can act on staff accounts"
+            );
             self.lift_suspension(&staff, &target, &note).await?;
             ok(UnsuspendUserResponse { user: self.admin_user(target.id).await?.into(), ..Default::default() })
         })
         .await
     }
 
-    async fn set_user_verified(&self, ctx: RequestContext, request: ServiceRequest<'_, SetUserVerifiedRequest>) -> ServiceResult<SetUserVerifiedResponse> {
+    async fn set_user_verified(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, SetUserVerifiedRequest>,
+    ) -> ServiceResult<SetUserVerifiedResponse> {
         handle(async {
             let staff = Staff::moderator(&ctx)?;
             let note = note_text(request.note)?;
             let target = self.target(parse_id(request.user_id)?).await?;
             // The badge says Tokuly vouches for the account: a moderator does not
             // hand it to themselves or a colleague, nor take it from an admin.
-            ensure!(staff.may_sanction(&target.roles), denied, "TARGET_IS_STAFF", "only admins can change the badge of staff accounts");
-            let was_verified: bool = sqlx::query_scalar("SELECT verified FROM users WHERE id = $1").bind(target.id).fetch_one(&self.core.db).await?;
+            ensure!(
+                staff.may_sanction(&target.roles),
+                denied,
+                "TARGET_IS_STAFF",
+                "only admins can change the badge of staff accounts"
+            );
+            let was_verified: bool = sqlx::query_scalar("SELECT verified FROM users WHERE id = $1")
+                .bind(target.id)
+                .fetch_one(&self.core.db)
+                .await?;
             self.identity.set_verified(target.id, request.verified).await?;
             Audit::by(&staff, "user.verified_changed")
                 .user(target.id)
@@ -135,7 +179,11 @@ impl UserAdminService for Admin {
         .await
     }
 
-    async fn set_user_roles(&self, ctx: RequestContext, request: ServiceRequest<'_, SetUserRolesRequest>) -> ServiceResult<SetUserRolesResponse> {
+    async fn set_user_roles(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, SetUserRolesRequest>,
+    ) -> ServiceResult<SetUserRolesResponse> {
         handle(async {
             let staff = Staff::admin(&ctx)?;
             let request = request.to_owned_message();
@@ -189,7 +237,12 @@ impl UserAdminService for Admin {
             let staff = Staff::moderator(&ctx)?;
             let note = note_text(request.note)?;
             let target = self.target(parse_id(request.user_id)?).await?;
-            ensure!(target.id == staff.id || staff.may_sanction(&target.roles), denied, "TARGET_IS_STAFF", "only admins can act on staff accounts");
+            ensure!(
+                target.id == staff.id || staff.may_sanction(&target.roles),
+                denied,
+                "TARGET_IS_STAFF",
+                "only admins can act on staff accounts"
+            );
             let revoked = self.identity.revoke_all_sessions(target.id, None).await?;
             Audit::by(&staff, "user.sessions_revoked")
                 .user(target.id)

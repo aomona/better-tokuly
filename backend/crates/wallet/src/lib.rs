@@ -123,7 +123,17 @@ impl Wallet {
         idempotency_key: &str,
         memo: serde_json::Value,
     ) -> AppResult<ledger::TransferReceipt> {
-        ledger::transfer(&self.core, from_user, to_user, amount, self.cfg.platform_fee_percent, reason, idempotency_key, memo).await
+        ledger::transfer(
+            &self.core,
+            from_user,
+            to_user,
+            amount,
+            self.cfg.platform_fee_percent,
+            reason,
+            idempotency_key,
+            memo,
+        )
+        .await
     }
 
     /// [`Self::transfer_with_fee`] to a recipient whose account the payer
@@ -138,7 +148,17 @@ impl Wallet {
         idempotency_key: &str,
         memo: serde_json::Value,
     ) -> AppResult<ledger::TransferReceipt> {
-        ledger::transfer_to_hidden_recipient(&self.core, from_user, to_user, amount, self.cfg.platform_fee_percent, reason, idempotency_key, memo).await
+        ledger::transfer_to_hidden_recipient(
+            &self.core,
+            from_user,
+            to_user,
+            amount,
+            self.cfg.platform_fee_percent,
+            reason,
+            idempotency_key,
+            memo,
+        )
+        .await
     }
 
     /// Enables a payment provider. Call at startup, before serving requests;
@@ -162,9 +182,16 @@ impl Wallet {
     pub(crate) fn resolve_provider(&self, name: &str) -> AppResult<Arc<dyn PaymentProvider>> {
         if name.is_empty() {
             let default = self.providers.read().first().cloned();
-            return default.ok_or_else(|| AppError::unimplemented("PURCHASES_UNAVAILABLE", "coins cannot be bought on this server"));
+            return default.ok_or_else(|| {
+                AppError::unimplemented("PURCHASES_UNAVAILABLE", "coins cannot be bought on this server")
+            });
         }
-        ensure!(!self.providers.read().is_empty(), unimplemented, "PURCHASES_UNAVAILABLE", "coins cannot be bought on this server");
+        ensure!(
+            !self.providers.read().is_empty(),
+            unimplemented,
+            "PURCHASES_UNAVAILABLE",
+            "coins cannot be bought on this server"
+        );
         self.provider(name).ok_or_else(|| AppError::invalid("PROVIDER_UNKNOWN", "unknown payment provider"))
     }
 
@@ -176,7 +203,10 @@ impl Wallet {
 
     /// Locale and time zone of a user, or `USER_NOT_FOUND`.
     pub(crate) async fn user_prefs(&self, user_id: Uuid) -> AppResult<UserPrefs> {
-        let row: Option<(String, String)> = sqlx::query_as("SELECT locale, time_zone FROM users WHERE id = $1").bind(user_id).fetch_optional(&self.core.db).await?;
+        let row: Option<(String, String)> = sqlx::query_as("SELECT locale, time_zone FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_optional(&self.core.db)
+            .await?;
         let (locale, time_zone) = row.or_not_found("USER_NOT_FOUND", "user not found")?;
         // Identity only stores zone names it could parse; should one slip
         // through, the product's home zone beats failing every wallet screen.

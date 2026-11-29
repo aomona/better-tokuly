@@ -205,7 +205,7 @@ fn ranked<K: Clone + Eq + std::hash::Hash>(keys: impl Iterator<Item = K>) -> Vec
         })
         .collect();
     // Stable: equal counts stay in first-seen order.
-    ranked.sort_by(|a, b| b.1.cmp(&a.1));
+    ranked.sort_by_key(|entry| std::cmp::Reverse(entry.1));
     ranked
 }
 
@@ -223,7 +223,7 @@ pub fn aggregate(rows: &[RecapRow], tz: Tz, generated_at: Time) -> RecapData {
 
     // New friends, most recent first, each once.
     let mut friendships: Vec<&RecapRow> = rows.iter().filter(|row| row.kind == kinds::FRIEND_ADDED).collect();
-    friendships.sort_by(|a, b| b.occurred_at.cmp(&a.occurred_at));
+    friendships.sort_by_key(|row| std::cmp::Reverse(row.occurred_at));
     let mut seen = HashSet::new();
     let all_new_friends: Vec<Uuid> =
         friendships.iter().flat_map(|row| partners(row)).filter(|friend| seen.insert(*friend)).collect();

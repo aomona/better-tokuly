@@ -485,7 +485,8 @@ async fn every_entry_makes_sure_the_room_exists() {
     // LiveKit closed the room while nobody was connected (it makes none on
     // its own: `room.auto_create: false`).
     ctx.livekit().delete_room(&credentials.room).await.unwrap();
-    let exists = || async { !ctx.livekit().list_rooms(std::slice::from_ref(&credentials.room)).await.unwrap().is_empty() };
+    let exists =
+        || async { !ctx.livekit().list_rooms(std::slice::from_ref(&credentials.room)).await.unwrap().is_empty() };
     assert!(!exists().await);
     // Someone enters while others are still counted inside: the room is back.
     ctx.join(&second, &room.id).await;

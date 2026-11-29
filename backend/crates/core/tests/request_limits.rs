@@ -118,7 +118,12 @@ async fn an_account_is_counted_over_all_its_sessions() {
     assert_eq!(reset, retry_after);
     // Other accounts, and every RPC of this one, are counted on their own.
     assert_eq!(call(&app, GET_NOTE, &Caller::signed_in(fresh_v4(), &someone_else)).await.0, 200);
-    assert_eq!(call(&app, "/tokuly.chat.v1.ConversationService/ListConversations", &Caller::signed_in(fresh_v4(), &phone)).await.0, 429);
+    assert_eq!(
+        call(&app, "/tokuly.chat.v1.ConversationService/ListConversations", &Caller::signed_in(fresh_v4(), &phone))
+            .await
+            .0,
+        429
+    );
 }
 
 #[tokio::test]
@@ -188,7 +193,11 @@ async fn a_forwarded_for_field_of_the_client_does_not_pick_the_address() {
     for _ in 0..2 {
         assert_eq!(call(fresh_v4().to_string()).await.unwrap().status(), 200);
     }
-    assert_eq!(call(fresh_v4().to_string()).await.unwrap().status(), 429, "a new claimed address does not start a new count");
+    assert_eq!(
+        call(fresh_v4().to_string()).await.unwrap().status(),
+        429,
+        "a new claimed address does not start a new count"
+    );
 }
 
 /// The overall limit is the floor under every RPC: whatever a handler
@@ -323,5 +332,9 @@ async fn while_valkey_does_not_answer_requests_go_through_but_staff_sessions_do_
     // until Valkey answers again (unavailable, so the app keeps the session and retries).
     let (status, reason, _, _) = call(&app, GET_NOTE, &Caller::signed_in(address, &moderator)).await;
     assert_eq!((status, reason.as_str()), (503, "SESSION_UNVERIFIABLE"));
-    assert!(started.elapsed() < std::time::Duration::from_secs(3), "every lookup gives up quickly: {:?}", started.elapsed());
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(3),
+        "every lookup gives up quickly: {:?}",
+        started.elapsed()
+    );
 }

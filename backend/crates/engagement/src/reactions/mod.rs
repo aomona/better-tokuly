@@ -513,17 +513,14 @@ impl Engagement {
         for event in change_events(user_id, subject.key, owner_id, &changed) {
             events::emit(&mut *tx, REACTION_CHANGED, Some(user_id), &event).await?;
         }
-        if changed.added.is_some() {
-            if let Some(owner_id) = owner_to_tell
-                && self.core.cache.set_nx(&notice_key, "1", LIKE_NOTICE_WINDOW).await.unwrap_or(true)
-            {
-                let picture = pictures
-                    .get(&new.emoji)
-                    .and_then(|picture| picture.image.as_option())
-                    .map(|image| image.url.as_str());
-                let request = notice::applause(owner_id, user_id, &actor_name, subject, new, others, picture);
-                outbound::notify(&mut *tx, &request).await?;
-            }
+        if changed.added.is_some()
+            && let Some(owner_id) = owner_to_tell
+            && self.core.cache.set_nx(&notice_key, "1", LIKE_NOTICE_WINDOW).await.unwrap_or(true)
+        {
+            let picture =
+                pictures.get(&new.emoji).and_then(|picture| picture.image.as_option()).map(|image| image.url.as_str());
+            let request = notice::applause(owner_id, user_id, &actor_name, subject, new, others, picture);
+            outbound::notify(&mut *tx, &request).await?;
         }
         tx.commit().await?;
         self.apply(effects).await;
@@ -542,7 +539,8 @@ impl Engagement {
             }
             self.core.analytics.track(tracked).await;
             if added.kind == EMOJI
-                && let Err(error) = tokuly_emoji::catalog::record_use(&self.core, user_id, &[added.emoji.clone()]).await
+                && let Err(error) =
+                    tokuly_emoji::catalog::record_use(&self.core, user_id, std::slice::from_ref(&added.emoji)).await
             {
                 tracing::warn!(%error, "emoji use was not recorded");
             }

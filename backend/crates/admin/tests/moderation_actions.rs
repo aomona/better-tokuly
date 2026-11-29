@@ -19,8 +19,9 @@ use tokuly_proto::{
 use uuid::Uuid;
 
 use ModerationActionKind::{
-    MODERATION_ACTION_KIND_BAN as BAN, MODERATION_ACTION_KIND_DISMISS as DISMISS, MODERATION_ACTION_KIND_REMOVE_CONTENT as REMOVE_CONTENT,
-    MODERATION_ACTION_KIND_SUSPEND as SUSPEND, MODERATION_ACTION_KIND_WARN as WARN,
+    MODERATION_ACTION_KIND_BAN as BAN, MODERATION_ACTION_KIND_DISMISS as DISMISS,
+    MODERATION_ACTION_KIND_REMOVE_CONTENT as REMOVE_CONTENT, MODERATION_ACTION_KIND_SUSPEND as SUSPEND,
+    MODERATION_ACTION_KIND_WARN as WARN,
 };
 
 #[tokio::test]
@@ -34,7 +35,10 @@ async fn dismissing_closes_the_case_and_only_tells_the_reporters() {
     admin.handle_event(report_event(bob.id, subject, owner.id, "OTHER", "")).await.unwrap();
     let case = case_of_owner(&app, &moderator, owner.id).await.remove(0);
 
-    let resolved = resolve(&app, &moderator, ResolveCaseRequest { note: "問題なし".into(), ..resolution(&case, DISMISS, "") }).await.unwrap();
+    let resolved =
+        resolve(&app, &moderator, ResolveCaseRequest { note: "問題なし".into(), ..resolution(&case, DISMISS, "") })
+            .await
+            .unwrap();
     let closed = &resolved.moderation_case;
     assert_eq!(closed.status, CaseStatus::CASE_STATUS_RESOLVED);
     assert_eq!(closed.resolution, DISMISS);
@@ -128,10 +132,19 @@ async fn warning_can_also_remove_the_content() {
     let (owner, reporter) = (app.user("owner").await, app.user("rep").await);
     let case = open_case(&app, &admin, &moderator, &reporter, &owner).await;
 
-    let resolved = resolve(&app, &moderator, ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "誹謗中傷はやめましょう") }).await.unwrap();
+    let resolved = resolve(
+        &app,
+        &moderator,
+        ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "誹謗中傷はやめましょう") },
+    )
+    .await
+    .unwrap();
     assert_eq!(resolved.moderation_case.resolution, WARN);
     assert!(resolved.moderation_case.content_removed);
-    assert_eq!(resolved.actions.iter().map(|a| a.kind.as_known().unwrap()).collect::<Vec<_>>(), vec![WARN, REMOVE_CONTENT]);
+    assert_eq!(
+        resolved.actions.iter().map(|a| a.kind.as_known().unwrap()).collect::<Vec<_>>(),
+        vec![WARN, REMOVE_CONTENT]
+    );
 
     let mut kinds: Vec<String> = notifications_for(&app, owner.id).await.into_iter().map(|n| n.kind).collect();
     kinds.sort();
@@ -140,7 +153,10 @@ async fn warning_can_also_remove_the_content() {
     assert!(!is_banned(&app, owner.id).await, "a warning does not lock the account");
 
     let detail = get_case(&app, &moderator, &case.id).await;
-    assert_eq!((detail.owner_record.warnings, detail.owner_record.content_removals, detail.owner_record.suspensions), (1, 1, 0));
+    assert_eq!(
+        (detail.owner_record.warnings, detail.owner_record.content_removals, detail.owner_record.suspensions),
+        (1, 1, 0)
+    );
 }
 
 #[tokio::test]
@@ -152,43 +168,72 @@ async fn suspending_and_banning_lock_the_owner_out() {
     // A one-day suspension.
     let case = open_case(&app, &admin, &moderator, &reporter, &owner).await;
     let before = chrono::Utc::now();
-    let resolved =
-        resolve(&app, &moderator, ResolveCaseRequest { suspension_seconds: 86_400, ..resolution(&case, SUSPEND, "繰り返しのスパム") }).await.unwrap();
+    let resolved = resolve(
+        &app,
+        &moderator,
+        ResolveCaseRequest { suspension_seconds: 86_400, ..resolution(&case, SUSPEND, "繰り返しのスパム") },
+    )
+    .await
+    .unwrap();
     assert_eq!(resolved.moderation_case.resolution, SUSPEND);
     assert!(!resolved.moderation_case.content_removed);
     let action = &resolved.actions[0];
     assert_eq!(action.kind, SUSPEND);
     let expires = tokuly_core::time::from_ts(action.expires_at.as_option().unwrap());
-    assert!((expires - before - chrono::Duration::days(1)).num_seconds().abs() < 60, "expires about a day from now: {expires}");
+    assert!(
+        (expires - before - chrono::Duration::days(1)).num_seconds().abs() < 60,
+        "expires about a day from now: {expires}"
+    );
 
     assert!(is_banned(&app, owner.id).await);
-    assert_eq!(app.events("identity.user.banned").await.iter().filter(|e| e.data["user_id"] == owner.id.to_string()).count(), 1);
+    assert_eq!(
+        app.events("identity.user.banned").await.iter().filter(|e| e.data["user_id"] == owner.id.to_string()).count(),
+        1
+    );
     // Their existing session is gone: any authenticated call is refused.
-    let refused = app.call::<_, ListCasesResponse>(&format!("{MODERATION}/ListCases"), Some(&owner), &ListCasesRequest::default()).await.unwrap_err();
+    let refused = app
+        .call::<_, ListCasesResponse>(&format!("{MODERATION}/ListCases"), Some(&owner), &ListCasesRequest::default())
+        .await
+        .unwrap_err();
     assert_eq!(refused.code, "unauthenticated");
-    let (reason, expires_at, case_id): (String, Option<chrono::DateTime<chrono::Utc>>, Option<Uuid>) =
-        sqlx::query_as("SELECT reason, expires_at, case_id FROM user_suspensions WHERE user_id = $1 AND ended_at IS NULL")
-            .bind(owner.id)
-            .fetch_one(&app.core.db)
-            .await
-            .unwrap();
+    let (reason, expires_at, case_id): (String, Option<chrono::DateTime<chrono::Utc>>, Option<Uuid>) = sqlx::query_as(
+        "SELECT reason, expires_at, case_id FROM user_suspensions WHERE user_id = $1 AND ended_at IS NULL",
+    )
+    .bind(owner.id)
+    .fetch_one(&app.core.db)
+    .await
+    .unwrap();
     assert_eq!(reason, "繰り返しのスパム");
     assert!(expires_at.is_some());
     assert_eq!(case_id.unwrap().to_string(), case.id);
 
     // A later case escalates to a permanent ban, replacing the suspension.
     let second = open_case(&app, &admin, &moderator, &reporter, &owner).await;
-    let banned = resolve(&app, &moderator, ResolveCaseRequest { remove_content: true, ..resolution(&second, BAN, "規約違反の継続") }).await.unwrap();
-    assert_eq!(banned.actions.iter().map(|a| a.kind.as_known().unwrap()).collect::<Vec<_>>(), vec![BAN, REMOVE_CONTENT]);
+    let banned = resolve(
+        &app,
+        &moderator,
+        ResolveCaseRequest { remove_content: true, ..resolution(&second, BAN, "規約違反の継続") },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        banned.actions.iter().map(|a| a.kind.as_known().unwrap()).collect::<Vec<_>>(),
+        vec![BAN, REMOVE_CONTENT]
+    );
     assert!(banned.actions[0].expires_at.is_unset());
     let active: Vec<(Option<chrono::DateTime<chrono::Utc>>,)> =
-        sqlx::query_as("SELECT expires_at FROM user_suspensions WHERE user_id = $1 AND ended_at IS NULL").bind(owner.id).fetch_all(&app.core.db).await.unwrap();
+        sqlx::query_as("SELECT expires_at FROM user_suspensions WHERE user_id = $1 AND ended_at IS NULL")
+            .bind(owner.id)
+            .fetch_all(&app.core.db)
+            .await
+            .unwrap();
     assert_eq!(active, vec![(None,)], "exactly one active suspension, now permanent");
-    let superseded: i64 = sqlx::query_scalar("SELECT count(*) FROM user_suspensions WHERE user_id = $1 AND end_cause = 'superseded'")
-        .bind(owner.id)
-        .fetch_one(&app.core.db)
-        .await
-        .unwrap();
+    let superseded: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM user_suspensions WHERE user_id = $1 AND end_cause = 'superseded'")
+            .bind(owner.id)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
     assert_eq!(superseded, 1);
 
     let detail = get_case(&app, &moderator, &second.id).await;
@@ -211,11 +256,23 @@ async fn resolutions_are_validated() {
         ("REASON_TOO_LONG", resolution(&case, WARN, &"あ".repeat(501))),
         ("NOTE_INVALID", ResolveCaseRequest { note: "x".repeat(2001), ..resolution(&case, WARN, "x") }),
         ("SUSPENSION_DURATION_INVALID", resolution(&case, SUSPEND, "x")),
-        ("SUSPENSION_DURATION_INVALID", ResolveCaseRequest { suspension_seconds: 60, ..resolution(&case, SUSPEND, "x") }),
-        ("SUSPENSION_DURATION_INVALID", ResolveCaseRequest { suspension_seconds: 400 * 86_400, ..resolution(&case, SUSPEND, "x") }),
-        ("SUSPENSION_DURATION_INVALID", ResolveCaseRequest { suspension_seconds: 86_400, ..resolution(&case, BAN, "x") }),
+        (
+            "SUSPENSION_DURATION_INVALID",
+            ResolveCaseRequest { suspension_seconds: 60, ..resolution(&case, SUSPEND, "x") },
+        ),
+        (
+            "SUSPENSION_DURATION_INVALID",
+            ResolveCaseRequest { suspension_seconds: 400 * 86_400, ..resolution(&case, SUSPEND, "x") },
+        ),
+        (
+            "SUSPENSION_DURATION_INVALID",
+            ResolveCaseRequest { suspension_seconds: 86_400, ..resolution(&case, BAN, "x") },
+        ),
         ("INVALID_ID", ResolveCaseRequest { case_id: "not-a-uuid".into(), ..resolution(&case, DISMISS, "") }),
-        ("CASE_NOT_FOUND", ResolveCaseRequest { case_id: Uuid::now_v7().to_string(), ..resolution(&case, DISMISS, "") }),
+        (
+            "CASE_NOT_FOUND",
+            ResolveCaseRequest { case_id: Uuid::now_v7().to_string(), ..resolution(&case, DISMISS, "") },
+        ),
     ];
     for (reason, request) in cases {
         let err = resolve(&app, &moderator, request).await.unwrap_err();
@@ -234,8 +291,10 @@ async fn two_moderators_resolving_at_once_cannot_both_win() {
     let (owner, reporter) = (app.user("owner").await, app.user("rep").await);
     let case = open_case(&app, &admin, &moderator, &reporter, &owner).await;
 
-    let (first, second) =
-        tokio::join!(resolve(&app, &moderator, resolution(&case, REMOVE_CONTENT, "スパム")), resolve(&app, &colleague, resolution(&case, WARN, "注意")));
+    let (first, second) = tokio::join!(
+        resolve(&app, &moderator, resolution(&case, REMOVE_CONTENT, "スパム")),
+        resolve(&app, &colleague, resolution(&case, WARN, "注意"))
+    );
     let (winners, losers): (Vec<_>, Vec<_>) = [first, second].into_iter().partition(|outcome| outcome.is_ok());
     assert_eq!((winners.len(), losers.len()), (1, 1), "exactly one resolution is applied");
     assert_eq!(losers[0].as_ref().unwrap_err().reason, "CASE_ALREADY_RESOLVED");
@@ -264,8 +323,18 @@ async fn moderators_cannot_judge_themselves_or_sanction_staff() {
     // A colleague may dismiss or take the content down, but not sanction a fellow moderator...
     for action in [WARN, SUSPEND, BAN] {
         let seconds = if action == SUSPEND { 3600 } else { 0 };
-        let denied = resolve(&app, &colleague, ResolveCaseRequest { suspension_seconds: seconds, ..resolution(&own, action, "x") }).await.unwrap_err();
-        assert_eq!((denied.code.as_str(), denied.reason.as_str()), ("permission_denied", "TARGET_IS_STAFF"), "{action:?}");
+        let denied = resolve(
+            &app,
+            &colleague,
+            ResolveCaseRequest { suspension_seconds: seconds, ..resolution(&own, action, "x") },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            (denied.code.as_str(), denied.reason.as_str()),
+            ("permission_denied", "TARGET_IS_STAFF"),
+            "{action:?}"
+        );
     }
     assert!(!is_banned(&app, moderator.id).await);
     // ...an admin can.
@@ -281,18 +350,32 @@ async fn a_moderator_is_never_shown_who_reported_them() {
     let reporter = app.user("rep").await;
     let conflict = |result: Result<serde_json::Value, tokuly_testkit::RpcError>, what: &str| {
         let error = result.expect_err(what);
-        assert_eq!((error.code.as_str(), error.reason.as_str()), ("permission_denied", "CONFLICT_OF_INTEREST"), "{what}");
+        assert_eq!(
+            (error.code.as_str(), error.reason.as_str()),
+            ("permission_denied", "CONFLICT_OF_INTEREST"),
+            "{what}"
+        );
     };
 
     // A report about the moderator's note, and one about the account itself.
     let about_note = open_case(&app, &admin, &colleague, &reporter, &moderator).await;
     let account = (SubjectType::SUBJECT_TYPE_USER, moderator.id);
-    admin.handle_event(report_event(reporter.id, account, moderator.id, "HARASSMENT", "しつこく絡まれています")).await.unwrap();
-    let about_account =
-        case_of_owner(&app, &colleague, moderator.id).await.into_iter().find(|c| c.subject.id == moderator.id.to_string()).expect("account case");
+    admin
+        .handle_event(report_event(reporter.id, account, moderator.id, "HARASSMENT", "しつこく絡まれています"))
+        .await
+        .unwrap();
+    let about_account = case_of_owner(&app, &colleague, moderator.id)
+        .await
+        .into_iter()
+        .find(|c| c.subject.id == moderator.id.to_string())
+        .expect("account case");
     for case in [&about_note, &about_account] {
         let _: AddCaseNoteResponse = app
-            .call(&format!("{MODERATION}/AddCaseNote"), Some(&colleague), &AddCaseNoteRequest { case_id: case.id.clone(), body: "要確認".into(), ..Default::default() })
+            .call(
+                &format!("{MODERATION}/AddCaseNote"),
+                Some(&colleague),
+                &AddCaseNoteRequest { case_id: case.id.clone(), body: "要確認".into(), ..Default::default() },
+            )
             .await
             .unwrap();
 
@@ -308,23 +391,42 @@ async fn a_moderator_is_never_shown_who_reported_them() {
         assert!(own.reports.is_empty() && own.notes.is_empty() && own.owner_record.is_unset());
         let case_id = case.id.clone();
         conflict(
-            app.call(&format!("{MODERATION}/ListCaseReports"), Some(&moderator), &ListCaseReportsRequest { case_id: case_id.clone(), ..Default::default() }).await,
+            app.call(
+                &format!("{MODERATION}/ListCaseReports"),
+                Some(&moderator),
+                &ListCaseReportsRequest { case_id: case_id.clone(), ..Default::default() },
+            )
+            .await,
             "ListCaseReports",
         );
         conflict(
-            app.call(&format!("{MODERATION}/AddCaseNote"), Some(&moderator), &AddCaseNoteRequest { case_id: case_id.clone(), body: "誤解です".into(), ..Default::default() })
-                .await,
+            app.call(
+                &format!("{MODERATION}/AddCaseNote"),
+                Some(&moderator),
+                &AddCaseNoteRequest { case_id: case_id.clone(), body: "誤解です".into(), ..Default::default() },
+            )
+            .await,
             "AddCaseNote",
         );
         conflict(
-            app.call(&format!("{MODERATION}/AssignCase"), Some(&moderator), &AssignCaseRequest { case_id: case_id.clone(), ..Default::default() }).await,
+            app.call(
+                &format!("{MODERATION}/AssignCase"),
+                Some(&moderator),
+                &AssignCaseRequest { case_id: case_id.clone(), ..Default::default() },
+            )
+            .await,
             "AssignCase",
         );
 
         // Nor can they reopen it once someone else decided.
         resolve(&app, &colleague, resolution(case, DISMISS, "")).await.unwrap();
         conflict(
-            app.call(&format!("{MODERATION}/ReopenCase"), Some(&moderator), &ReopenCaseRequest { case_id, ..Default::default() }).await,
+            app.call(
+                &format!("{MODERATION}/ReopenCase"),
+                Some(&moderator),
+                &ReopenCaseRequest { case_id, ..Default::default() },
+            )
+            .await,
             "ReopenCase",
         );
     }
@@ -340,7 +442,10 @@ async fn account_cases_cannot_remove_content_and_ownerless_cases_cannot_sanction
     let profile = (SubjectType::SUBJECT_TYPE_USER, owner.id);
     admin.handle_event(report_event(reporter.id, profile, owner.id, "IMPERSONATION", "なりすまし")).await.unwrap();
     let case = case_of_owner(&app, &moderator, owner.id).await.remove(0);
-    for request in [resolution(&case, REMOVE_CONTENT, "x"), ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "x") }] {
+    for request in [
+        resolution(&case, REMOVE_CONTENT, "x"),
+        ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "x") },
+    ] {
         let err = resolve(&app, &moderator, request).await.unwrap_err();
         assert_eq!((err.code.as_str(), err.reason.as_str()), ("invalid_argument", "ACTION_NOT_APPLICABLE"));
     }
@@ -351,7 +456,11 @@ async fn account_cases_cannot_remove_content_and_ownerless_cases_cannot_sanction
     // A case whose owner is unknown (account already erased) can be closed or taken down, not sanctioned.
     let orphan = (NOTE, Uuid::now_v7());
     admin.handle_event(report_event(reporter.id, orphan, Uuid::now_v7(), "SPAM", "")).await.unwrap();
-    let orphan_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(orphan.1).fetch_one(&app.core.db).await.unwrap();
+    let orphan_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(orphan.1)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     let orphan_case = get_case(&app, &moderator, &orphan_id.to_string()).await.moderation_case.into_option().unwrap();
     assert!(orphan_case.subject_owner.is_unset());
     let err = resolve(&app, &moderator, resolution(&orphan_case, WARN, "x")).await.unwrap_err();
@@ -370,7 +479,9 @@ async fn resolved_cases_can_be_reopened_unless_superseded() {
     let reopen = |case_id: String| {
         let (app, moderator) = (&app, &moderator);
         let request = ReopenCaseRequest { case_id, note: "判断を見直します".into(), ..Default::default() };
-        async move { app.call::<_, ReopenCaseResponse>(&format!("{MODERATION}/ReopenCase"), Some(moderator), &request).await }
+        async move {
+            app.call::<_, ReopenCaseResponse>(&format!("{MODERATION}/ReopenCase"), Some(moderator), &request).await
+        }
     };
 
     let still_open = reopen(case.id.clone()).await.unwrap_err();
@@ -409,7 +520,8 @@ struct FakeAnonymousPosts {
 #[async_trait]
 impl HiddenOwners for FakeAnonymousPosts {
     async fn owner_for_moderation(&self, subject_type: SubjectType, subject_id: Uuid) -> AppResult<Option<Uuid>> {
-        Ok((subject_type == SubjectType::SUBJECT_TYPE_COMMUNITY_THREAD && subject_id == self.thread_id).then_some(self.author_id))
+        Ok((subject_type == SubjectType::SUBJECT_TYPE_COMMUNITY_THREAD && subject_id == self.thread_id)
+            .then_some(self.author_id))
     }
 
     async fn is_party(&self, _subject_type: SubjectType, subject_id: Uuid, user_id: Uuid) -> AppResult<bool> {
@@ -441,7 +553,11 @@ async fn content_reported_without_an_owner_gets_one_from_the_domain_that_keeps_i
 
     // Engagement names nobody for an anonymous post: the nil ID.
     admin.handle_event(report_event(reporter.id, (THREAD, thread), Uuid::nil(), "HARASSMENT", "ひどい")).await.unwrap();
-    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
+    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(thread)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     let opened = get_case(&app, &moderator, &case_id.to_string()).await;
     let case = opened.moderation_case.into_option().unwrap();
     assert_eq!(case.subject.id, thread.to_string());
@@ -453,9 +569,15 @@ async fn content_reported_without_an_owner_gets_one_from_the_domain_that_keeps_i
     let own = resolve(&app, &author, resolution(&case, DISMISS, "問題なし")).await.unwrap_err();
     assert_eq!((own.code.as_str(), own.reason.as_str()), ("permission_denied", "CONFLICT_OF_INTEREST"));
     let admin_user = app.user_with_roles("boss", &["admin"]).await;
-    let resolved = resolve(&app, &admin_user, ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "嫌がらせ") }).await.unwrap();
+    let resolved =
+        resolve(&app, &admin_user, ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "嫌がらせ") })
+            .await
+            .unwrap();
     let kinds: Vec<String> = notifications_for(&app, author.id).await.into_iter().map(|n| n.kind).collect();
-    assert!(kinds.contains(&"system.warning".to_owned()) && kinds.contains(&"system.content_removed".to_owned()), "{kinds:?}");
+    assert!(
+        kinds.contains(&"system.warning".to_owned()) && kinds.contains(&"system.content_removed".to_owned()),
+        "{kinds:?}"
+    );
     // The answer to the resolution does not name the author; the audit log does.
     assert!(resolved.moderation_case.owner_withheld && resolved.moderation_case.subject_owner.is_unset());
     assert!(resolved.actions.iter().all(|action| action.target_user.is_unset() && action.target_withheld));
@@ -463,8 +585,11 @@ async fn content_reported_without_an_owner_gets_one_from_the_domain_that_keeps_i
 
     // What the lookup does not know stays without an owner, as before.
     admin.handle_event(report_event(reporter.id, (THREAD, other_thread), Uuid::nil(), "SPAM", "")).await.unwrap();
-    let orphan_id: Uuid =
-        sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(other_thread).fetch_one(&app.core.db).await.unwrap();
+    let orphan_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(other_thread)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     let orphan = get_case(&app, &moderator, &orphan_id.to_string()).await.moderation_case.into_option().unwrap();
     assert!(orphan.subject_owner.is_unset() && !orphan.owner_withheld);
 
@@ -473,20 +598,34 @@ async fn content_reported_without_an_owner_gets_one_from_the_domain_that_keeps_i
     let (moderator, writer) = (app2.user_with_roles("mod", &["moderator"]).await, app2.user("writer").await);
     let involved = app2.user_with_roles("involved", &["moderator"]).await;
     let post = Uuid::now_v7();
-    admin2.set_hidden_owners(Arc::new(FakeAnonymousPosts { thread_id: post, author_id: writer.id, involved: vec![involved.id] }));
-    let request = TakedownContentRequest { subject: subject_ref(THREAD, post).into(), reason: "違法な内容".into(), ..Default::default() };
+    admin2.set_hidden_owners(Arc::new(FakeAnonymousPosts {
+        thread_id: post,
+        author_id: writer.id,
+        involved: vec![involved.id],
+    }));
+    let request = TakedownContentRequest {
+        subject: subject_ref(THREAD, post).into(),
+        reason: "違法な内容".into(),
+        ..Default::default()
+    };
     // Not by a moderator who took part in the thread.
-    let refused = app2.call::<_, TakedownContentResponse>(&format!("{MODERATION}/TakedownContent"), Some(&involved), &request).await.unwrap_err();
+    let refused = app2
+        .call::<_, TakedownContentResponse>(&format!("{MODERATION}/TakedownContent"), Some(&involved), &request)
+        .await
+        .unwrap_err();
     assert_eq!((refused.code.as_str(), refused.reason.as_str()), ("permission_denied", "CONFLICT_OF_INTEREST"));
     assert!(notifications_for(&app2, writer.id).await.is_empty());
-    let done: TakedownContentResponse = app2.call(&format!("{MODERATION}/TakedownContent"), Some(&moderator), &request).await.unwrap();
+    let done: TakedownContentResponse =
+        app2.call(&format!("{MODERATION}/TakedownContent"), Some(&moderator), &request).await.unwrap();
     assert!(done.action.target_user.is_unset() && done.action.target_withheld, "the answer does not name the author");
     assert_eq!(notifications_for(&app2, writer.id).await.len(), 1, "the author is told");
-    let logged: Option<Uuid> = sqlx::query_scalar("SELECT target_user_id FROM admin_audit_log WHERE action = 'content.removed' AND actor_id = $1")
-        .bind(moderator.id)
-        .fetch_one(&app2.core.db)
-        .await
-        .unwrap();
+    let logged: Option<Uuid> = sqlx::query_scalar(
+        "SELECT target_user_id FROM admin_audit_log WHERE action = 'content.removed' AND actor_id = $1",
+    )
+    .bind(moderator.id)
+    .fetch_one(&app2.core.db)
+    .await
+    .unwrap();
     assert_eq!(logged, Some(writer.id), "the audit log knows whose post was removed");
 }
 
@@ -499,14 +638,26 @@ async fn the_author_of_an_anonymous_post_is_withheld_from_moderators_who_are_inv
     let answered = app.user_with_roles("answered", &["moderator"]).await;
     let neutral = app.user_with_roles("neutral", &["moderator"]).await;
     let thread = Uuid::now_v7();
-    admin.set_hidden_owners(Arc::new(FakeAnonymousPosts { thread_id: thread, author_id: author.id, involved: vec![answered.id] }));
-    admin.handle_event(report_event(reporting.id, (THREAD, thread), Uuid::nil(), "HARASSMENT", "ひどい")).await.unwrap();
-    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
+    admin.set_hidden_owners(Arc::new(FakeAnonymousPosts {
+        thread_id: thread,
+        author_id: author.id,
+        involved: vec![answered.id],
+    }));
+    admin
+        .handle_event(report_event(reporting.id, (THREAD, thread), Uuid::nil(), "HARASSMENT", "ひどい"))
+        .await
+        .unwrap();
+    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(thread)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     let case_id = case_id.to_string();
 
     // No list names the author, whoever asks, and a list by owner does not find the case.
     for staff in [&reporting, &answered, &neutral] {
-        let listed: ListCasesResponse = app.call(&format!("{MODERATION}/ListCases"), Some(staff), &ListCasesRequest::default()).await.unwrap();
+        let listed: ListCasesResponse =
+            app.call(&format!("{MODERATION}/ListCases"), Some(staff), &ListCasesRequest::default()).await.unwrap();
         let case = listed.cases.iter().find(|case| case.id == case_id).expect("the case is in the queue");
         assert!(case.owner_withheld && case.subject_owner.is_unset() && !case.conflict_of_interest, "{}", staff.handle);
         assert!(case_of_owner(&app, staff, author.id).await.is_empty(), "{}", staff.handle);
@@ -516,18 +667,38 @@ async fn the_author_of_an_anonymous_post_is_withheld_from_moderators_who_are_inv
     for staff in [&reporting, &answered] {
         let opened = get_case(&app, staff, &case_id).await;
         let case = opened.moderation_case.as_option().unwrap();
-        assert!(case.owner_withheld && case.conflict_of_interest && !case.about_you && case.subject_owner.is_unset(), "{}", staff.handle);
+        assert!(
+            case.owner_withheld && case.conflict_of_interest && !case.about_you && case.subject_owner.is_unset(),
+            "{}",
+            staff.handle
+        );
         assert!(opened.owner_record.is_unset(), "{}", staff.handle);
-        for request in [resolution(case, DISMISS, ""), resolution(case, WARN, "x"), resolution(case, REMOVE_CONTENT, "x")] {
+        for request in
+            [resolution(case, DISMISS, ""), resolution(case, WARN, "x"), resolution(case, REMOVE_CONTENT, "x")]
+        {
             let refused = resolve(&app, staff, request).await.unwrap_err();
-            assert_eq!((refused.code.as_str(), refused.reason.as_str()), ("permission_denied", "CONFLICT_OF_INTEREST"), "{}", staff.handle);
+            assert_eq!(
+                (refused.code.as_str(), refused.reason.as_str()),
+                ("permission_denied", "CONFLICT_OF_INTEREST"),
+                "{}",
+                staff.handle
+            );
         }
         // Assigning it to themselves or noting something does not unmask anyone either.
-        let assigned: AssignCaseResponse =
-            app.call(&format!("{MODERATION}/AssignCase"), Some(staff), &AssignCaseRequest { case_id: case_id.clone(), ..Default::default() }).await.unwrap();
+        let assigned: AssignCaseResponse = app
+            .call(
+                &format!("{MODERATION}/AssignCase"),
+                Some(staff),
+                &AssignCaseRequest { case_id: case_id.clone(), ..Default::default() },
+            )
+            .await
+            .unwrap();
         assert!(assigned.moderation_case.owner_withheld && assigned.moderation_case.subject_owner.is_unset());
     }
-    assert!(audit_of_case(&app, &case_id, "case.author_revealed").await.is_empty(), "nobody has been shown the author yet");
+    assert!(
+        audit_of_case(&app, &case_id, "case.author_revealed").await.is_empty(),
+        "nobody has been shown the author yet"
+    );
 
     // The moderator who is not involved sees the author, and every look is on record.
     let opened = get_case(&app, &neutral, &case_id).await;
@@ -539,15 +710,19 @@ async fn the_author_of_an_anonymous_post_is_withheld_from_moderators_who_are_inv
     assert_eq!(audit_of_case(&app, &case_id, "case.author_revealed").await, vec![(neutral.id, Some(author.id)); 2]);
     let boss = app.user_with_roles("boss", &["admin"]).await;
     let entries = audit_by(&app, &boss, neutral.id).await;
-    let entry = entries.iter().find(|entry| entry.action == "case.author_revealed").expect("the reveal is in the audit log");
+    let entry =
+        entries.iter().find(|entry| entry.action == "case.author_revealed").expect("the reveal is in the audit log");
     assert_eq!((entry.target_id.as_str(), entry.created_at.is_set()), (case_id.as_str(), true));
 
     // And they handle it; once it is resolved the involved ones still learn nothing from it.
-    resolve(&app, &neutral, ResolveCaseRequest { remove_content: true, ..resolution(case, WARN, "嫌がらせ") }).await.unwrap();
+    resolve(&app, &neutral, ResolveCaseRequest { remove_content: true, ..resolution(case, WARN, "嫌がらせ") })
+        .await
+        .unwrap();
     let log = |staff: &tokuly_testkit::TestUser, request: ListModerationActionsRequest| {
         let (app, staff) = (&app, staff.clone());
         async move {
-            let listed: ListModerationActionsResponse = app.call(&format!("{MODERATION}/ListModerationActions"), Some(&staff), &request).await.unwrap();
+            let listed: ListModerationActionsResponse =
+                app.call(&format!("{MODERATION}/ListModerationActions"), Some(&staff), &request).await.unwrap();
             listed.actions
         }
     };
@@ -556,7 +731,10 @@ async fn the_author_of_an_anonymous_post_is_withheld_from_moderators_who_are_inv
     let staff_view = |staff: &tokuly_testkit::TestUser| {
         let (app, staff, user_id) = (&app, staff.clone(), author.id.to_string());
         async move {
-            let view: GetUserResponse = app.call(&format!("{USERS}/GetUser"), Some(&staff), &GetUserRequest { user_id, ..Default::default() }).await.unwrap();
+            let view: GetUserResponse = app
+                .call(&format!("{USERS}/GetUser"), Some(&staff), &GetUserRequest { user_id, ..Default::default() })
+                .await
+                .unwrap();
             view.recent_actions
         }
     };
@@ -564,12 +742,25 @@ async fn the_author_of_an_anonymous_post_is_withheld_from_moderators_who_are_inv
         let closed = get_case(&app, staff, &case_id).await;
         assert!(closed.moderation_case.subject_owner.is_unset() && closed.moderation_case.conflict_of_interest);
         assert_eq!(closed.actions.len(), 2, "{}", staff.handle);
-        assert!(closed.actions.iter().all(|action| action.target_user.is_unset() && action.target_withheld), "{}", staff.handle);
+        assert!(
+            closed.actions.iter().all(|action| action.target_user.is_unset() && action.target_withheld),
+            "{}",
+            staff.handle
+        );
         // The moderation log has the warning and the takedown, without whom they hit...
         let entries = log(staff, of_case.clone()).await;
         assert_eq!(entries.len(), 2, "{}", staff.handle);
-        assert!(entries.iter().all(|action| action.target_user.is_unset() && action.target_withheld), "{}", staff.handle);
-        assert!(log(staff, ListModerationActionsRequest::default()).await.iter().all(|action| action.target_user.is_unset() || action.case_id != case_id));
+        assert!(
+            entries.iter().all(|action| action.target_user.is_unset() && action.target_withheld),
+            "{}",
+            staff.handle
+        );
+        assert!(
+            log(staff, ListModerationActionsRequest::default())
+                .await
+                .iter()
+                .all(|action| action.target_user.is_unset() || action.case_id != case_id)
+        );
         // ...and the author's own history does not have them: there they would say whose post it was.
         assert!(log(staff, of_author.clone()).await.is_empty(), "{}", staff.handle);
         assert!(staff_view(staff).await.is_empty(), "{}", staff.handle);
@@ -577,7 +768,9 @@ async fn the_author_of_an_anonymous_post_is_withheld_from_moderators_who_are_inv
     // The moderator who is not involved sees whom they hit in the case itself, which is counted and on
     // record; the log and the account's history do not name the author to them either.
     let opened = get_case(&app, &neutral, &case_id).await;
-    assert!(opened.actions.iter().all(|action| action.target_user.id == author.id.to_string() && !action.target_withheld));
+    assert!(
+        opened.actions.iter().all(|action| action.target_user.id == author.id.to_string() && !action.target_withheld)
+    );
     let entries = log(&neutral, of_case.clone()).await;
     assert_eq!(entries.len(), 2);
     assert!(entries.iter().all(|action| action.target_user.is_unset() && action.target_withheld));
@@ -586,13 +779,20 @@ async fn the_author_of_an_anonymous_post_is_withheld_from_moderators_who_are_inv
 
     // A sanction that has nothing to do with the anonymous post is in everyone's view of the account.
     let _: WarnUserResponse = app
-        .call(&format!("{USERS}/WarnUser"), Some(&neutral), &WarnUserRequest { user_id: author.id.to_string(), reason: "別件".into(), ..Default::default() })
+        .call(
+            &format!("{USERS}/WarnUser"),
+            Some(&neutral),
+            &WarnUserRequest { user_id: author.id.to_string(), reason: "別件".into(), ..Default::default() },
+        )
         .await
         .unwrap();
     for staff in [&reporting, &answered] {
         let seen = staff_view(staff).await;
         assert_eq!(seen.len(), 1, "{}", staff.handle);
-        assert_eq!((seen[0].reason.as_str(), seen[0].target_user.id.as_str()), ("別件", author.id.to_string().as_str()));
+        assert_eq!(
+            (seen[0].reason.as_str(), seen[0].target_user.id.as_str()),
+            ("別件", author.id.to_string().as_str())
+        );
     }
     assert_eq!(staff_view(&neutral).await.len(), 1);
 }
@@ -610,44 +810,71 @@ async fn lists_never_name_a_hidden_author_and_a_dismissal_does_not_record_one() 
     for _ in 0..3 {
         let thread = Uuid::now_v7();
         admin.handle_event(report_event(reporter.id, (THREAD, thread), Uuid::nil(), "SPAM", "")).await.unwrap();
-        let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
-        let _: ResolveCaseResponse =
-            resolve(&app, &neutral, ResolveCaseRequest { case_id: case_id.to_string(), action: DISMISS.into(), ..Default::default() }).await.unwrap();
+        let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+            .bind(thread)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
+        let _: ResolveCaseResponse = resolve(
+            &app,
+            &neutral,
+            ResolveCaseRequest { case_id: case_id.to_string(), action: DISMISS.into(), ..Default::default() },
+        )
+        .await
+        .unwrap();
         cases.push(case_id);
     }
     // Nothing happened to the author, so nothing names them.
-    let named: i64 = sqlx::query_scalar("SELECT count(*) FROM moderation_actions WHERE case_id = ANY($1) AND target_user_id IS NOT NULL")
-        .bind(&cases)
-        .fetch_one(&app.core.db)
-        .await
-        .unwrap();
+    let named: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM moderation_actions WHERE case_id = ANY($1) AND target_user_id IS NOT NULL",
+    )
+    .bind(&cases)
+    .fetch_one(&app.core.db)
+    .await
+    .unwrap();
     assert_eq!(named, 0);
 
     // A warning by case names the author in no list, whoever reads it, and in no history.
     let thread = Uuid::now_v7();
     admin.handle_event(report_event(reporter.id, (THREAD, thread), Uuid::nil(), "HARASSMENT", "")).await.unwrap();
-    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
+    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(thread)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     let case = get_case(&app, &neutral, &case_id.to_string()).await.moderation_case.into_option().unwrap();
     resolve(&app, &neutral, resolution(&case, WARN, "嫌がらせ")).await.unwrap();
     for staff in [&neutral, &boss] {
-        let listed: ListModerationActionsResponse =
-            app.call(&format!("{MODERATION}/ListModerationActions"), Some(staff), &ListModerationActionsRequest::default()).await.unwrap();
-        let ours: Vec<&ModerationAction> = listed.actions.iter().filter(|a| a.target_withheld || a.target_user.id == author.id.to_string()).collect();
+        let listed: ListModerationActionsResponse = app
+            .call(&format!("{MODERATION}/ListModerationActions"), Some(staff), &ListModerationActionsRequest::default())
+            .await
+            .unwrap();
+        let ours: Vec<&ModerationAction> =
+            listed.actions.iter().filter(|a| a.target_withheld || a.target_user.id == author.id.to_string()).collect();
         assert!(!ours.is_empty() && ours.iter().all(|a| a.target_user.is_unset()), "{}", staff.handle);
-        let view: GetUserResponse =
-            app.call(&format!("{USERS}/GetUser"), Some(staff), &GetUserRequest { user_id: author.id.to_string(), ..Default::default() }).await.unwrap();
+        let view: GetUserResponse = app
+            .call(
+                &format!("{USERS}/GetUser"),
+                Some(staff),
+                &GetUserRequest { user_id: author.id.to_string(), ..Default::default() },
+            )
+            .await
+            .unwrap();
         assert!(view.recent_actions.is_empty());
         let record = view.moderation.into_option().unwrap();
         assert_eq!((record.reports_received, record.warnings), (0, 0));
     }
-    let audit: ListAuditLogResponse = app.call(&format!("{SYSTEM}/ListAuditLog"), Some(&boss), &ListAuditLogRequest::default()).await.unwrap();
+    let audit: ListAuditLogResponse =
+        app.call(&format!("{SYSTEM}/ListAuditLog"), Some(&boss), &ListAuditLogRequest::default()).await.unwrap();
     assert!(audit.entries.iter().all(|entry| entry.target_user.id != author.id.to_string()));
     // The one look at the case is the one record of the author being named.
-    let reveals: i64 = sqlx::query_scalar("SELECT count(*) FROM admin_audit_log WHERE action = 'case.author_revealed' AND target_user_id = $1")
-        .bind(author.id)
-        .fetch_one(&app.core.db)
-        .await
-        .unwrap();
+    let reveals: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM admin_audit_log WHERE action = 'case.author_revealed' AND target_user_id = $1",
+    )
+    .bind(author.id)
+    .fetch_one(&app.core.db)
+    .await
+    .unwrap();
     assert_eq!(reveals, 1);
 }
 
@@ -655,7 +882,8 @@ async fn lists_never_name_a_hidden_author_and_a_dismissal_does_not_record_one() 
 async fn without_a_lookup_nobody_is_shown_a_hidden_author() {
     // A case that was filed with a hidden owner, on a server that no longer has the lookup.
     let (app, admin) = start().await;
-    let (moderator, author, reporter) = (app.user_with_roles("mod", &["moderator"]).await, app.user("author").await, app.user("rep").await);
+    let (moderator, author, reporter) =
+        (app.user_with_roles("mod", &["moderator"]).await, app.user("author").await, app.user("rep").await);
     let thread = Uuid::now_v7();
     admin.handle_event(report_event(reporter.id, (THREAD, thread), Uuid::nil(), "SPAM", "")).await.unwrap();
     sqlx::query("UPDATE moderation_cases SET subject_owner_id = $2, owner_hidden = true WHERE subject_id = $1")
@@ -664,7 +892,11 @@ async fn without_a_lookup_nobody_is_shown_a_hidden_author() {
         .execute(&app.core.db)
         .await
         .unwrap();
-    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
+    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(thread)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     let opened = get_case(&app, &moderator, &case_id.to_string()).await;
     assert!(opened.moderation_case.owner_withheld && opened.moderation_case.conflict_of_interest);
     assert!(opened.moderation_case.subject_owner.is_unset());
@@ -696,15 +928,26 @@ async fn takedown_by_reference_without_a_report() {
     let moderator = app.user_with_roles("mod", &["moderator"]).await;
     let owner = app.user("owner").await;
     let video_id = Uuid::now_v7();
-    app.core.subjects.register(SubjectType::SUBJECT_TYPE_VIDEO, Arc::new(FakeVideos { id: video_id, owner_id: owner.id }));
+    app.core
+        .subjects
+        .register(SubjectType::SUBJECT_TYPE_VIDEO, Arc::new(FakeVideos { id: video_id, owner_id: owner.id }));
     let takedown = |subject: SubjectRef, reason: &str| {
         let (app, moderator) = (&app, &moderator);
-        let request = TakedownContentRequest { subject: subject.into(), reason: reason.into(), note: "DMCA #4411".into(), ..Default::default() };
-        async move { app.call::<_, TakedownContentResponse>(&format!("{MODERATION}/TakedownContent"), Some(moderator), &request).await }
+        let request = TakedownContentRequest {
+            subject: subject.into(),
+            reason: reason.into(),
+            note: "DMCA #4411".into(),
+            ..Default::default()
+        };
+        async move {
+            app.call::<_, TakedownContentResponse>(&format!("{MODERATION}/TakedownContent"), Some(moderator), &request)
+                .await
+        }
     };
 
     // By short ID: the owning domain's resolver supplies the UUID, owner and title.
-    let done = takedown(subject_ref(SubjectType::SUBJECT_TYPE_VIDEO, "dQw4w9WgXcQ"), "著作権侵害の申し立て").await.unwrap();
+    let done =
+        takedown(subject_ref(SubjectType::SUBJECT_TYPE_VIDEO, "dQw4w9WgXcQ"), "著作権侵害の申し立て").await.unwrap();
     assert!(done.resolved_case.is_unset());
     assert_eq!(done.action.kind, REMOVE_CONTENT);
     assert_eq!(done.action.subject.id, video_id.to_string());
@@ -731,7 +974,12 @@ async fn takedown_by_reference_without_a_report() {
     // Validation.
     let cases: Vec<(&str, &str, Option<SubjectRef>, &str)> = vec![
         ("invalid_argument", "SUBJECT_INVALID", None, "x"),
-        ("invalid_argument", "SUBJECT_INVALID", Some(SubjectRef { id: unknown_note.to_string(), ..Default::default() }), "x"),
+        (
+            "invalid_argument",
+            "SUBJECT_INVALID",
+            Some(SubjectRef { id: unknown_note.to_string(), ..Default::default() }),
+            "x",
+        ),
         ("invalid_argument", "SUBJECT_INVALID", Some(subject_ref(NOTE, "")), "x"),
         ("invalid_argument", "ACTION_NOT_APPLICABLE", Some(subject_ref(SubjectType::SUBJECT_TYPE_USER, owner.id)), "x"),
         ("not_found", "SUBJECT_NOT_FOUND", Some(subject_ref(NOTE, "shortid1234")), "x"),
@@ -740,7 +988,10 @@ async fn takedown_by_reference_without_a_report() {
     ];
     for (code, reason, subject, text) in cases {
         let request = TakedownContentRequest { subject: subject.into(), reason: text.into(), ..Default::default() };
-        let err = app.call::<_, TakedownContentResponse>(&format!("{MODERATION}/TakedownContent"), Some(&moderator), &request).await.unwrap_err();
+        let err = app
+            .call::<_, TakedownContentResponse>(&format!("{MODERATION}/TakedownContent"), Some(&moderator), &request)
+            .await
+            .unwrap_err();
         assert_eq!((err.code.as_str(), err.reason.as_str()), (code, reason), "{err}");
     }
 }
@@ -756,7 +1007,9 @@ async fn takedown_resolves_the_open_case_about_the_subject() {
         .call(
             &format!("{MODERATION}/TakedownContent"),
             Some(&moderator),
-            &TakedownContentRequest { subject: case.subject.clone(), reason: "規約違反".into(), ..Default::default() },
+            &TakedownContentRequest {
+                subject: case.subject.clone(), reason: "規約違反".into(), ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -791,16 +1044,24 @@ async fn a_moderator_does_not_read_staff_notes_about_themselves() {
     let boss = app.user_with_roles("boss", &["admin"]).await;
     let reporter = app.user("rep").await;
     let case = open_case(&app, &admin, &colleague, &reporter, &moderator).await;
-    resolve(&app, &boss, ResolveCaseRequest { note: "前にも同じ苦情あり".into(), ..resolution(&case, WARN, "言葉づかい") }).await.unwrap();
+    resolve(
+        &app,
+        &boss,
+        ResolveCaseRequest { note: "前にも同じ苦情あり".into(), ..resolution(&case, WARN, "言葉づかい") },
+    )
+    .await
+    .unwrap();
 
     let notes = |actions: &[ModerationAction]| actions.iter().map(|a| a.note.clone()).collect::<Vec<_>>();
     let by_case = ListModerationActionsRequest { case_id: case.id.clone(), ..Default::default() };
     let history = GetUserRequest { user_id: moderator.id.to_string(), ..Default::default() };
     let seen = |staff: &tokuly_testkit::TestUser| {
-        let (app, staff, by_case, history, case_id) = (&app, staff.clone(), by_case.clone(), history.clone(), case.id.clone());
+        let (app, staff, by_case, history, case_id) =
+            (&app, staff.clone(), by_case.clone(), history.clone(), case.id.clone());
         async move {
             let opened = get_case(app, &staff, &case_id).await;
-            let listed: ListModerationActionsResponse = app.call(&format!("{MODERATION}/ListModerationActions"), Some(&staff), &by_case).await.unwrap();
+            let listed: ListModerationActionsResponse =
+                app.call(&format!("{MODERATION}/ListModerationActions"), Some(&staff), &by_case).await.unwrap();
             let view: GetUserResponse = app.call(&format!("{USERS}/GetUser"), Some(&staff), &history).await.unwrap();
             [opened.actions, listed.actions, view.recent_actions]
         }
@@ -810,23 +1071,46 @@ async fn a_moderator_does_not_read_staff_notes_about_themselves() {
     }
     for actions in seen(&moderator).await {
         assert_eq!(actions.len(), 1);
-        assert_eq!((actions[0].reason.as_str(), actions[0].note.as_str()), ("言葉づかい", ""), "the reason is theirs, the note is not");
+        assert_eq!(
+            (actions[0].reason.as_str(), actions[0].note.as_str()),
+            ("言葉づかい", ""),
+            "the reason is theirs, the note is not"
+        );
     }
 }
 
 /// An anonymous thread by `author` in which `involved` took part, reported by
 /// someone else; returns the case's ID.
-async fn anonymous_case(app: &tokuly_testkit::TestApp, admin: &tokuly_admin::Admin, author: Uuid, involved: Vec<Uuid>) -> String {
+async fn anonymous_case(
+    app: &tokuly_testkit::TestApp,
+    admin: &tokuly_admin::Admin,
+    author: Uuid,
+    involved: Vec<Uuid>,
+) -> String {
     let thread = Uuid::now_v7();
     admin.set_hidden_owners(Arc::new(FakeAnonymousPosts { thread_id: thread, author_id: author, involved }));
     let reporter = app.user("rep").await;
     admin.handle_event(report_event(reporter.id, (THREAD, thread), Uuid::nil(), "HARASSMENT", "ひどい")).await.unwrap();
-    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
+    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(thread)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     case_id.to_string()
 }
 
-async fn staff_view_of(app: &tokuly_testkit::TestApp, staff: &tokuly_testkit::TestUser, user_id: Uuid) -> GetUserResponse {
-    app.call(&format!("{USERS}/GetUser"), Some(staff), &GetUserRequest { user_id: user_id.to_string(), ..Default::default() }).await.unwrap()
+async fn staff_view_of(
+    app: &tokuly_testkit::TestApp,
+    staff: &tokuly_testkit::TestUser,
+    user_id: Uuid,
+) -> GetUserResponse {
+    app.call(
+        &format!("{USERS}/GetUser"),
+        Some(staff),
+        &GetUserRequest { user_id: user_id.to_string(), ..Default::default() },
+    )
+    .await
+    .unwrap()
 }
 
 #[tokio::test]
@@ -845,7 +1129,9 @@ async fn an_involved_moderator_cannot_read_a_hidden_author_off_their_moderation_
     // The anonymous post is reported, then the author is warned and the post removed for it.
     let case_id = anonymous_case(&app, &admin, author.id, vec![involved.id]).await;
     let case = get_case(&app, &neutral, &case_id).await.moderation_case.into_option().unwrap();
-    resolve(&app, &neutral, ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "嫌がらせ") }).await.unwrap();
+    resolve(&app, &neutral, ResolveCaseRequest { remove_content: true, ..resolution(&case, WARN, "嫌がらせ") })
+        .await
+        .unwrap();
 
     // To the moderator involved in the post nothing about the author moved: not in the
     // staff view of the account, not in the owner record of the ordinary case.
@@ -873,8 +1159,14 @@ async fn an_involved_moderator_is_not_told_which_case_suspended_a_hidden_author(
     for staff in [&neutral, &involved] {
         let shown = suspension(staff_view_of(&app, staff, author.id).await.user.as_option());
         assert!(shown.case_id.is_empty() && shown.reason == "匿名スレッドでの嫌がらせ", "{shown:?}");
-        let searched: SearchUsersResponse =
-            app.call(&format!("{USERS}/SearchUsers"), Some(staff), &SearchUsersRequest { query: author.id.to_string(), ..Default::default() }).await.unwrap();
+        let searched: SearchUsersResponse = app
+            .call(
+                &format!("{USERS}/SearchUsers"),
+                Some(staff),
+                &SearchUsersRequest { query: author.id.to_string(), ..Default::default() },
+            )
+            .await
+            .unwrap();
         assert!(suspension(searched.users.first()).case_id.is_empty());
     }
 }
@@ -887,12 +1179,23 @@ async fn the_audit_log_does_not_name_a_hidden_author_to_an_involved_admin() {
     let neutral = app.user_with_roles("neutral", &["admin"]).await;
     let case_id = anonymous_case(&app, &admin, author.id, vec![involved.id]).await;
     let case = get_case(&app, &neutral, &case_id).await.moderation_case.into_option().unwrap();
-    resolve(&app, &neutral, ResolveCaseRequest { remove_content: true, suspension_seconds: 86_400, ..resolution(&case, SUSPEND, "嫌がらせ") }).await.unwrap();
+    resolve(
+        &app,
+        &neutral,
+        ResolveCaseRequest {
+            remove_content: true,
+            suspension_seconds: 86_400,
+            ..resolution(&case, SUSPEND, "嫌がらせ")
+        },
+    )
+    .await
+    .unwrap();
 
     let audit = |staff: &tokuly_testkit::TestUser, request: ListAuditLogRequest| {
         let (app, staff) = (&app, staff.clone());
         async move {
-            let listed: ListAuditLogResponse = app.call(&format!("{SYSTEM}/ListAuditLog"), Some(&staff), &request).await.unwrap();
+            let listed: ListAuditLogResponse =
+                app.call(&format!("{SYSTEM}/ListAuditLog"), Some(&staff), &request).await.unwrap();
             listed.entries
         }
     };
@@ -940,7 +1243,8 @@ impl HiddenOwners for EveryThreadBy {
 
 #[tokio::test]
 async fn a_moderator_can_unmask_only_so_many_anonymous_authors_an_hour() {
-    let (app, admin) = start_with(tokuly_admin::AdminConfig { moderator_reveals_per_hour: 2, ..Default::default() }).await;
+    let (app, admin) =
+        start_with(tokuly_admin::AdminConfig { moderator_reveals_per_hour: 2, ..Default::default() }).await;
     let moderator = app.user_with_roles("mod", &["moderator"]).await;
     let (author, reporter) = (app.user("author").await, app.user("rep").await);
     admin.set_hidden_owners(Arc::new(EveryThreadBy { author: author.id }));
@@ -948,11 +1252,16 @@ async fn a_moderator_can_unmask_only_so_many_anonymous_authors_an_hour() {
     for _ in 0..3 {
         let thread = Uuid::now_v7();
         admin.handle_event(report_event(reporter.id, (THREAD, thread), Uuid::nil(), "SPAM", "")).await.unwrap();
-        let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
+        let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+            .bind(thread)
+            .fetch_one(&app.core.db)
+            .await
+            .unwrap();
         cases.push(case_id.to_string());
     }
     let open = |case_id: &str| {
-        let (app, moderator, request) = (&app, moderator.clone(), GetCaseRequest { case_id: case_id.to_owned(), ..Default::default() });
+        let (app, moderator, request) =
+            (&app, moderator.clone(), GetCaseRequest { case_id: case_id.to_owned(), ..Default::default() });
         async move { app.call::<_, GetCaseResponse>(&format!("{MODERATION}/GetCase"), Some(&moderator), &request).await }
     };
 
@@ -978,24 +1287,47 @@ async fn nothing_shown_about_an_anonymous_post_lines_up_with_its_authors_suspens
     let neutral = app.user_with_roles("neutral", &["admin"]).await;
     let case_id = anonymous_case(&app, &admin, author.id, vec![involved.id]).await;
     let case = get_case(&app, &neutral, &case_id).await.moderation_case.into_option().unwrap();
-    resolve(&app, &neutral, ResolveCaseRequest { suspension_seconds: 86_400, ..resolution(&case, SUSPEND, "匿名スレッドでの嫌がらせ") }).await.unwrap();
+    resolve(
+        &app,
+        &neutral,
+        ResolveCaseRequest {
+            suspension_seconds: 86_400, ..resolution(&case, SUSPEND, "匿名スレッドでの嫌がらせ")
+        },
+    )
+    .await
+    .unwrap();
 
     // The author's suspension, as anyone listing suspended accounts finds it among the others.
     let suspended: SearchUsersResponse = app
-        .call(&format!("{USERS}/SearchUsers"), Some(&involved), &SearchUsersRequest { query: author.id.to_string(), ..Default::default() })
+        .call(
+            &format!("{USERS}/SearchUsers"),
+            Some(&involved),
+            &SearchUsersRequest { query: author.id.to_string(), ..Default::default() },
+        )
         .await
         .unwrap();
-    let suspensions: Vec<Suspension> = suspended.users.iter().filter_map(|user| user.suspension.clone().into_option()).collect();
+    let suspensions: Vec<Suspension> =
+        suspended.users.iter().filter_map(|user| user.suspension.clone().into_option()).collect();
     assert_eq!(suspensions.len(), 1);
 
     // 1. The moderation log's entry: no expiry, only the day, no reason to match.
     let opened = get_case(&app, &involved, &case_id).await;
     let listed: ListModerationActionsResponse = app
-        .call(&format!("{MODERATION}/ListModerationActions"), Some(&involved), &ListModerationActionsRequest { case_id: case_id.clone(), ..Default::default() })
+        .call(
+            &format!("{MODERATION}/ListModerationActions"),
+            Some(&involved),
+            &ListModerationActionsRequest { case_id: case_id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
     for action in listed.actions.iter().chain(&opened.actions) {
-        assert!(action.target_withheld && action.expires_at.is_unset() && action.reason.is_empty() && action.note.is_empty(), "{action:?}");
+        assert!(
+            action.target_withheld
+                && action.expires_at.is_unset()
+                && action.reason.is_empty()
+                && action.note.is_empty(),
+            "{action:?}"
+        );
         for suspension in &suspensions {
             assert_ne!(action.created_at.as_option(), suspension.started_at.as_option());
         }
@@ -1003,8 +1335,14 @@ async fn nothing_shown_about_an_anonymous_post_lines_up_with_its_authors_suspens
     // 2. The case: resolved on a day, for no reason it shows.
     let case = opened.moderation_case.into_option().unwrap();
     assert!(case.resolution_reason.is_empty());
-    let listed: ListCasesResponse =
-        app.call(&format!("{MODERATION}/ListCases"), Some(&neutral), &ListCasesRequest { status: CaseStatus::CASE_STATUS_RESOLVED.into(), ..Default::default() }).await.unwrap();
+    let listed: ListCasesResponse = app
+        .call(
+            &format!("{MODERATION}/ListCases"),
+            Some(&neutral),
+            &ListCasesRequest { status: CaseStatus::CASE_STATUS_RESOLVED.into(), ..Default::default() },
+        )
+        .await
+        .unwrap();
     let in_list = listed.cases.iter().find(|c| c.id == case_id).expect("listed");
     assert!(in_list.resolution_reason.is_empty());
     for shown in [&case, in_list] {
@@ -1014,14 +1352,21 @@ async fn nothing_shown_about_an_anonymous_post_lines_up_with_its_authors_suspens
     }
     // 3. The audit log: no suspension ID or expiry to look up, no exact time.
     let audit: ListAuditLogResponse = app
-        .call(&format!("{SYSTEM}/ListAuditLog"), Some(&involved), &ListAuditLogRequest { actor_id: neutral.id.to_string(), ..Default::default() })
+        .call(
+            &format!("{SYSTEM}/ListAuditLog"),
+            Some(&involved),
+            &ListAuditLogRequest { actor_id: neutral.id.to_string(), ..Default::default() },
+        )
         .await
         .unwrap();
     let suspended_entry = audit.entries.iter().find(|entry| entry.action == "user.suspended").expect("logged");
     for entry in &audit.entries {
         assert!(entry.target_withheld && entry.reason.is_empty(), "{entry:?}");
         for suspension in &suspensions {
-            assert!(!entry.after_json.contains(&suspension.id) && !entry.before_json.contains(&suspension.id), "{entry:?}");
+            assert!(
+                !entry.after_json.contains(&suspension.id) && !entry.before_json.contains(&suspension.id),
+                "{entry:?}"
+            );
             assert_ne!(entry.created_at.as_option(), suspension.started_at.as_option());
         }
     }
@@ -1063,7 +1408,12 @@ struct AsItsReporters {
 
 #[async_trait]
 impl ReportedSubjects for AsItsReporters {
-    async fn reported_subject(&self, staff_id: Uuid, subject_type: SubjectType, subject_id: Uuid) -> AppResult<Option<SubjectInfo>> {
+    async fn reported_subject(
+        &self,
+        staff_id: Uuid,
+        subject_type: SubjectType,
+        subject_id: Uuid,
+    ) -> AppResult<Option<SubjectInfo>> {
         let reporters: Vec<(Uuid, Option<Uuid>)> = sqlx::query_as(
             "SELECT r.reporter_id, c.subject_owner_id FROM moderation_reports r JOIN moderation_cases c ON c.id = r.case_id
              WHERE c.subject_type = $1 AND c.subject_id = $2 AND r.reporter_id IS NOT NULL",
@@ -1076,7 +1426,9 @@ impl ReportedSubjects for AsItsReporters {
             return Ok(None);
         }
         for (reporter, _) in reporters {
-            if let Ok(info) = self.core.subjects.resolve_for_report(subject_type, &subject_id.to_string(), Some(reporter)).await {
+            if let Ok(info) =
+                self.core.subjects.resolve_for_report(subject_type, &subject_id.to_string(), Some(reporter)).await
+            {
                 return Ok(Some(info));
             }
         }
@@ -1091,14 +1443,30 @@ async fn a_reported_video_made_private_still_shows_in_its_case() {
     let owner = app.user_with_roles("owner", &["moderator"]).await;
     let reporter = app.user("reporter").await;
     let video = Uuid::now_v7();
-    app.core.subjects.register(SubjectType::SUBJECT_TYPE_VIDEO, Arc::new(PrivateVideo { id: video, owner_id: owner.id, watched_by: reporter.id }));
+    app.core.subjects.register(
+        SubjectType::SUBJECT_TYPE_VIDEO,
+        Arc::new(PrivateVideo { id: video, owner_id: owner.id, watched_by: reporter.id }),
+    );
     admin.set_reported_subjects(Arc::new(AsItsReporters { core: app.core.clone() }));
-    admin.handle_event(report_event(reporter.id, (SubjectType::SUBJECT_TYPE_VIDEO, video), owner.id, "VIOLENCE", "")).await.unwrap();
-    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(video).fetch_one(&app.core.db).await.unwrap();
+    admin
+        .handle_event(report_event(reporter.id, (SubjectType::SUBJECT_TYPE_VIDEO, video), owner.id, "VIOLENCE", ""))
+        .await
+        .unwrap();
+    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(video)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
 
     // An uninvolved moderator sees the video as its reporter does, though
     // the normal lookup refuses it to them.
-    assert!(app.core.subjects.resolve(SubjectType::SUBJECT_TYPE_VIDEO, &video.to_string(), Some(moderator.id)).await.is_err());
+    assert!(
+        app.core
+            .subjects
+            .resolve(SubjectType::SUBJECT_TYPE_VIDEO, &video.to_string(), Some(moderator.id))
+            .await
+            .is_err()
+    );
     let opened = get_case(&app, &moderator, &case_id.to_string()).await;
     let current = opened.moderation_case.current_subject.as_option().expect("the video as its reporter sees it");
     assert_eq!((current.title.as_str(), current.path.as_str()), ("非公開にした動画", "/watch/private01"));
@@ -1117,7 +1485,8 @@ async fn a_reported_video_made_private_still_shows_in_its_case() {
         reason: "暴力的な内容".into(),
         ..Default::default()
     };
-    let done: TakedownContentResponse = app.call(&format!("{MODERATION}/TakedownContent"), Some(&moderator), &request).await.unwrap();
+    let done: TakedownContentResponse =
+        app.call(&format!("{MODERATION}/TakedownContent"), Some(&moderator), &request).await.unwrap();
     assert_eq!(done.action.subject_title, "非公開にした動画");
     assert_eq!(done.action.target_user.id, owner.id.to_string());
 }
@@ -1127,7 +1496,12 @@ struct AlwaysShows;
 
 #[async_trait]
 impl ReportedSubjects for AlwaysShows {
-    async fn reported_subject(&self, _staff_id: Uuid, _subject_type: SubjectType, subject_id: Uuid) -> AppResult<Option<SubjectInfo>> {
+    async fn reported_subject(
+        &self,
+        _staff_id: Uuid,
+        _subject_type: SubjectType,
+        subject_id: Uuid,
+    ) -> AppResult<Option<SubjectInfo>> {
         Ok(Some(SubjectInfo {
             id: subject_id,
             owner_id: Uuid::nil(),
@@ -1146,7 +1520,11 @@ async fn an_involved_moderator_gets_no_current_subject() {
     let involved = app.user_with_roles("involved", &["moderator"]).await;
     let neutral = app.user_with_roles("neutral", &["moderator"]).await;
     let thread = Uuid::now_v7();
-    admin.set_hidden_owners(Arc::new(FakeAnonymousPosts { thread_id: thread, author_id: author.id, involved: vec![involved.id] }));
+    admin.set_hidden_owners(Arc::new(FakeAnonymousPosts {
+        thread_id: thread,
+        author_id: author.id,
+        involved: vec![involved.id],
+    }));
     admin.set_reported_subjects(Arc::new(AlwaysShows));
     admin.handle_event(report_event(reporter.id, (THREAD, thread), Uuid::nil(), "SPAM", "")).await.unwrap();
     sqlx::query("UPDATE moderation_cases SET subject_owner_id = $2, owner_hidden = true WHERE subject_id = $1")
@@ -1155,7 +1533,11 @@ async fn an_involved_moderator_gets_no_current_subject() {
         .execute(&app.core.db)
         .await
         .unwrap();
-    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1").bind(thread).fetch_one(&app.core.db).await.unwrap();
+    let case_id: Uuid = sqlx::query_scalar("SELECT id FROM moderation_cases WHERE subject_id = $1")
+        .bind(thread)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
 
     let opened = get_case(&app, &involved, &case_id.to_string()).await;
     assert!(opened.moderation_case.conflict_of_interest);

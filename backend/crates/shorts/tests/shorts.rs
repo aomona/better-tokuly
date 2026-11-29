@@ -88,7 +88,7 @@ async fn a_short_from_a_processed_upload_is_published_at_once() {
     assert_eq!(short.short_id.len(), 11);
     assert_eq!(short.channel.as_option().unwrap().id, channel.summary.id);
     assert!(short.caption.starts_with("今日のダンス!") && short.caption.ends_with("@nobody_here_x"));
-    assert_eq!(short.hashtags, [tag.clone()], "hashtags are normalized and deduplicated");
+    assert_eq!(short.hashtags, [tag.as_str()], "hashtags are normalized and deduplicated");
     assert_eq!(short.mentions.len(), 1, "only handles that name an account are mentions");
     assert_eq!(
         (short.mentions[0].handle.as_str(), short.mentions[0].user_id.as_str()),
@@ -491,7 +491,7 @@ async fn editing_a_short_moves_everything_derived_from_it() {
         ..Default::default()
     };
     let edited = ctx.update(&alice, &rewrite).await.unwrap();
-    assert_eq!(edited.hashtags, [new_tag.clone()]);
+    assert_eq!(edited.hashtags, [new_tag.as_str()]);
     assert_eq!(edited.mentions.len(), 2);
     assert!(!edited.comments_enabled && !edited.allow_duet && edited.allow_remix);
     assert_eq!((hashtag_count(&ctx, &old_tag).await, hashtag_count(&ctx, &new_tag).await), (0, 1));

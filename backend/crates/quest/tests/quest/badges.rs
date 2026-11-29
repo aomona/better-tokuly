@@ -788,9 +788,19 @@ async fn signing_up_early_in_the_morning_is_not_being_an_early_bird() {
     let ctx = start().await;
     let (alice, bob) = (ctx.app.user("alice").await, ctx.app.user("bob").await);
     let zone = zone_where_it_is_six_am();
-    sqlx::query("UPDATE users SET time_zone = $2 WHERE id = ANY($1)").bind(vec![alice.id, bob.id]).bind(&zone).execute(&ctx.app.core.db).await.unwrap();
+    sqlx::query("UPDATE users SET time_zone = $2 WHERE id = ANY($1)")
+        .bind(vec![alice.id, bob.id])
+        .bind(&zone)
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
 
-    ctx.feed(event("identity.user.created", Some(alice.id), json!({ "user_id": alice.id, "handle": alice.handle, "invite_code": "" }))).await;
+    ctx.feed(event(
+        "identity.user.created",
+        Some(alice.id),
+        json!({ "user_id": alice.id, "handle": alice.handle, "invite_code": "" }),
+    ))
+    .await;
     ctx.flush(&[&alice]).await;
     let owned = ctx.badge_keys(&alice).await;
     assert!(owned.contains(&"welcome".to_owned()), "{owned:?}");

@@ -2,17 +2,17 @@
 mod common;
 
 use common::*;
-use tokuly_proto::{
-    common::PageRequest,
-    wallet::*,
-};
+use tokuly_proto::{common::PageRequest, wallet::*};
 use tokuly_testkit::TestUser;
 use tokuly_wallet::ledger;
 
 #[tokio::test]
 async fn balance_starts_at_zero_and_requires_sign_in() {
     let (app, _) = app().await;
-    let err = app.call::<_, GetBalanceResponse>(&format!("{WALLET}/GetBalance"), None, &GetBalanceRequest::default()).await.unwrap_err();
+    let err = app
+        .call::<_, GetBalanceResponse>(&format!("{WALLET}/GetBalance"), None, &GetBalanceRequest::default())
+        .await
+        .unwrap_err();
     assert_eq!((err.status, err.reason.as_str()), (401, "SIGN_IN_REQUIRED"));
 
     let user = app.user("newbie").await;
@@ -40,8 +40,21 @@ async fn history_shows_each_side_its_own_view() {
     let (app, _) = app().await;
     let (fan, streamer) = (app.user("fan").await, app.user("streamer").await);
     fund(&app, &fan, 1000).await;
-    ledger::spend(&app.core, fan.id, 120, "stamp.pack", &key("spend"), serde_json::json!({ "pack_id": "p1" })).await.unwrap();
-    let gift = ledger::transfer(&app.core, fan.id, streamer.id, 300, 30, "live.gift", &key("gift"), serde_json::json!({ "stream_id": "s1" })).await.unwrap();
+    ledger::spend(&app.core, fan.id, 120, "stamp.pack", &key("spend"), serde_json::json!({ "pack_id": "p1" }))
+        .await
+        .unwrap();
+    let gift = ledger::transfer(
+        &app.core,
+        fan.id,
+        streamer.id,
+        300,
+        30,
+        "live.gift",
+        &key("gift"),
+        serde_json::json!({ "stream_id": "s1" }),
+    )
+    .await
+    .unwrap();
 
     // The fan: newest first, coins going out, the streamer named on the gift.
     let entries = history(&app, &fan).await;
@@ -72,10 +85,16 @@ async fn history_shows_each_side_its_own_view() {
     let entries = history(&app, &fan).await;
     assert_eq!(entries.len(), 4);
     assert_eq!(entries[0].kind.as_known(), Some(EntryKind::ENTRY_KIND_REFUND));
-    assert_eq!((entries[0].coins_delta, entries[0].refund_of_entry_id.as_str(), entries[0].description.as_str()), (300, gift.entry_id.to_string().as_str(), "返金されました"));
+    assert_eq!(
+        (entries[0].coins_delta, entries[0].refund_of_entry_id.as_str(), entries[0].description.as_str()),
+        (300, gift.entry_id.to_string().as_str(), "返金されました")
+    );
     assert!(entries[1].refunded);
     let entries = history(&app, &streamer).await;
-    assert_eq!((entries[0].earnings_delta, entries[0].description.as_str()), (-210, "返金のため売上が取り消されました"));
+    assert_eq!(
+        (entries[0].earnings_delta, entries[0].description.as_str()),
+        (-210, "返金のため売上が取り消されました")
+    );
 }
 
 #[tokio::test]
@@ -103,7 +122,8 @@ async fn history_filters_by_account_and_paginates() {
         let creator = &creator;
         async move {
             let request = ListLedgerEntriesRequest { account: account.into(), page: page.into(), ..Default::default() };
-            app.call::<_, ListLedgerEntriesResponse>(&format!("{WALLET}/ListLedgerEntries"), Some(creator), &request).await
+            app.call::<_, ListLedgerEntriesResponse>(&format!("{WALLET}/ListLedgerEntries"), Some(creator), &request)
+                .await
         }
     };
 
@@ -115,11 +135,18 @@ async fn history_filters_by_account_and_paginates() {
     assert!(earnings.entries.iter().all(|entry| entry.earnings_delta == 70));
 
     // Two pages of two cover all four entries without overlap, newest first.
-    let first = list(LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED, Some(PageRequest { limit: 2, ..Default::default() })).await.unwrap();
+    let first = list(LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED, Some(PageRequest { limit: 2, ..Default::default() }))
+        .await
+        .unwrap();
     let info = first.page.as_option().unwrap();
     assert_eq!(first.entries.len(), 2);
     assert!(info.has_more && !info.next_cursor.is_empty());
-    let second = list(LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED, Some(PageRequest { limit: 2, cursor: info.next_cursor.clone(), ..Default::default() })).await.unwrap();
+    let second = list(
+        LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED,
+        Some(PageRequest { limit: 2, cursor: info.next_cursor.clone(), ..Default::default() }),
+    )
+    .await
+    .unwrap();
     assert_eq!(second.entries.len(), 2);
     assert!(!second.page.as_option().unwrap().has_more);
     let mut ids: Vec<String> = first.entries.iter().chain(&second.entries).map(|entry| entry.id.clone()).collect();
@@ -128,9 +155,21 @@ async fn history_filters_by_account_and_paginates() {
     assert_eq!(ids.len(), 4);
     assert_eq!(second.entries[1].kind.as_known(), Some(EntryKind::ENTRY_KIND_GRANT), "the oldest entry comes last");
 
-    let err = list(LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED, Some(PageRequest { cursor: "garbage!".into(), ..Default::default() })).await.unwrap_err();
+    let err = list(
+        LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED,
+        Some(PageRequest { cursor: "garbage!".into(), ..Default::default() }),
+    )
+    .await
+    .unwrap_err();
     assert_eq!(err.reason, "INVALID_CURSOR");
-    let err = app.call::<_, ListLedgerEntriesResponse>(&format!("{WALLET}/ListLedgerEntries"), None, &ListLedgerEntriesRequest::default()).await.unwrap_err();
+    let err = app
+        .call::<_, ListLedgerEntriesResponse>(
+            &format!("{WALLET}/ListLedgerEntries"),
+            None,
+            &ListLedgerEntriesRequest::default(),
+        )
+        .await
+        .unwrap_err();
     assert_eq!(err.reason, "SIGN_IN_REQUIRED");
 }
 
@@ -140,7 +179,10 @@ async fn transfer_with_fee_uses_the_configured_percentage() {
     let (fan, creator) = (app.user("fan").await, app.user("creator").await);
     fund(&app, &fan, 1000).await;
     assert_eq!(wallet.platform_fee_percent(), 30);
-    let receipt = wallet.transfer_with_fee(fan.id, creator.id, 200, "stamp.pack", &key("sale"), serde_json::json!({})).await.unwrap();
+    let receipt = wallet
+        .transfer_with_fee(fan.id, creator.id, 200, "stamp.pack", &key("sale"), serde_json::json!({}))
+        .await
+        .unwrap();
     assert_eq!((receipt.fee, receipt.net, receipt.applied), (60, 140, true));
     assert_eq!(balance(&app, &creator).await.earnings, 140);
 }
@@ -153,7 +195,8 @@ async fn an_entry_touching_both_balances_is_listed_once() {
     earn(&app, &creator, 100, "live.gift").await;
     // No wallet operation moves coins between a user's own balances today;
     // post such an entry by hand to pin down how history treats one.
-    let (coins_account, earnings_account) = (format!("user:{}:coins", creator.id), format!("user:{}:earnings", creator.id));
+    let (coins_account, earnings_account) =
+        (format!("user:{}:coins", creator.id), format!("user:{}:earnings", creator.id));
     let both: uuid::Uuid = sqlx::query_scalar(
         "WITH entry AS (
              INSERT INTO wallet_entries (kind, reason, idempotency_key, from_user_id, to_user_id, amount)
@@ -179,8 +222,13 @@ async fn an_entry_touching_both_balances_is_listed_once() {
         async move {
             let (mut entries, mut cursor) = (Vec::new(), String::new());
             loop {
-                let request = ListLedgerEntriesRequest { account: account.into(), page: Some(PageRequest { limit: 1, cursor, ..Default::default() }).into(), ..Default::default() };
-                let page: ListLedgerEntriesResponse = app.call(&format!("{WALLET}/ListLedgerEntries"), Some(creator), &request).await.unwrap();
+                let request = ListLedgerEntriesRequest {
+                    account: account.into(),
+                    page: Some(PageRequest { limit: 1, cursor, ..Default::default() }).into(),
+                    ..Default::default()
+                };
+                let page: ListLedgerEntriesResponse =
+                    app.call(&format!("{WALLET}/ListLedgerEntries"), Some(creator), &request).await.unwrap();
                 entries.extend(page.entries);
                 let info = page.page.into_option().unwrap();
                 if !info.has_more {
@@ -294,11 +342,22 @@ async fn a_hidden_recipient_is_not_shown_to_the_payer() {
 #[tokio::test]
 async fn staff_do_not_unmask_the_recipient_of_their_own_gift() {
     let (app, wallet) = app().await;
-    let (moderator, streamer, bystander) = (app.user_with_roles("mod", &["moderator"]).await, app.user("streamer").await, app.user("bystander").await);
+    let (moderator, streamer, bystander) =
+        (app.user_with_roles("mod", &["moderator"]).await, app.user("streamer").await, app.user("bystander").await);
     let colleague = app.user_with_roles("mod2", &["moderator"]).await;
     fund(&app, &moderator, 1000).await;
     fund(&app, &bystander, 500).await;
-    let gift = wallet.transfer_with_fee_hiding_recipient(moderator.id, streamer.id, 300, "live.gift", &key("gift"), serde_json::json!({ "channel_id": "c1" })).await.unwrap();
+    let gift = wallet
+        .transfer_with_fee_hiding_recipient(
+            moderator.id,
+            streamer.id,
+            300,
+            "live.gift",
+            &key("gift"),
+            serde_json::json!({ "channel_id": "c1" }),
+        )
+        .await
+        .unwrap();
     let streamer_id = streamer.id.to_string();
 
     // Their own wallet, through the staff tool, reads as it does for any payer.
@@ -306,16 +365,41 @@ async fn staff_do_not_unmask_the_recipient_of_their_own_gift() {
     let sent = own.iter().find(|entry| entry.id == gift.entry_id.to_string()).expect("the gift is in their history");
     assert!(sent.counterpart.as_option().is_none() && sent.counterpart_hidden);
     assert!(!serde_json::to_string(&own).unwrap().contains(&streamer_id));
-    let mine: GetUserWalletResponse = app.call(&format!("{ADMIN}/GetUserWallet"), Some(&moderator), &GetUserWalletRequest { user_id: moderator.id.to_string(), ..Default::default() }).await.unwrap();
+    let mine: GetUserWalletResponse = app
+        .call(
+            &format!("{ADMIN}/GetUserWallet"),
+            Some(&moderator),
+            &GetUserWalletRequest { user_id: moderator.id.to_string(), ..Default::default() },
+        )
+        .await
+        .unwrap();
     assert_eq!(mine.balance.as_option().unwrap().coins, 700);
 
     // Probing other wallets answers the same for the account they paid and for anyone else.
     let probe = |owner: &TestUser| {
         let (app, moderator, user_id) = (&app, &moderator, owner.id.to_string());
         async move {
-            let page = ListUserLedgerEntriesRequest { user_id: user_id.clone(), page: PageRequest { limit: 1, ..Default::default() }.into(), ..Default::default() };
-            let entries = app.call::<_, ListUserLedgerEntriesResponse>(&format!("{ADMIN}/ListUserLedgerEntries"), Some(moderator), &page).await.unwrap_err();
-            let wallet = app.call::<_, GetUserWalletResponse>(&format!("{ADMIN}/GetUserWallet"), Some(moderator), &GetUserWalletRequest { user_id, ..Default::default() }).await.unwrap_err();
+            let page = ListUserLedgerEntriesRequest {
+                user_id: user_id.clone(),
+                page: PageRequest { limit: 1, ..Default::default() }.into(),
+                ..Default::default()
+            };
+            let entries = app
+                .call::<_, ListUserLedgerEntriesResponse>(
+                    &format!("{ADMIN}/ListUserLedgerEntries"),
+                    Some(moderator),
+                    &page,
+                )
+                .await
+                .unwrap_err();
+            let wallet = app
+                .call::<_, GetUserWalletResponse>(
+                    &format!("{ADMIN}/GetUserWallet"),
+                    Some(moderator),
+                    &GetUserWalletRequest { user_id, ..Default::default() },
+                )
+                .await
+                .unwrap_err();
             [(entries.code, entries.reason, entries.message), (wallet.code, wallet.reason, wallet.message)]
         }
     };
@@ -325,7 +409,11 @@ async fn staff_do_not_unmask_the_recipient_of_their_own_gift() {
     assert_eq!(probe(&bystander).await, paid, "the refusal does not tell the paid account from any other");
     ledger::refund(&app.core, gift.entry_id, "live.gift.returned").await.unwrap();
     assert_eq!(probe(&streamer).await, paid, "nor does it change once the gift is refunded");
-    assert!(!serde_json::to_string(&staff_view(&app, &moderator, &moderator).await.unwrap()).unwrap().contains(&streamer_id));
+    assert!(
+        !serde_json::to_string(&staff_view(&app, &moderator, &moderator).await.unwrap())
+            .unwrap()
+            .contains(&streamer_id)
+    );
 
     // Any other staff member still traces both sides.
     let traced = staff_view(&app, &colleague, &moderator).await.unwrap();
@@ -333,8 +421,13 @@ async fn staff_do_not_unmask_the_recipient_of_their_own_gift() {
     assert_eq!(staff_view(&app, &colleague, &streamer).await.unwrap().len(), 2, "the gift and its refund");
 }
 
-async fn staff_view(app: &tokuly_testkit::TestApp, caller: &TestUser, owner: &TestUser) -> Result<Vec<LedgerEntry>, tokuly_testkit::RpcError> {
+async fn staff_view(
+    app: &tokuly_testkit::TestApp,
+    caller: &TestUser,
+    owner: &TestUser,
+) -> Result<Vec<LedgerEntry>, tokuly_testkit::RpcError> {
     let request = ListUserLedgerEntriesRequest { user_id: owner.id.to_string(), ..Default::default() };
-    let response: ListUserLedgerEntriesResponse = app.call(&format!("{ADMIN}/ListUserLedgerEntries"), Some(caller), &request).await?;
+    let response: ListUserLedgerEntriesResponse =
+        app.call(&format!("{ADMIN}/ListUserLedgerEntries"), Some(caller), &request).await?;
     Ok(response.entries)
 }

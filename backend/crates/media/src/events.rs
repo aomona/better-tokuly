@@ -34,7 +34,13 @@ pub struct AssetEvent {
 
 impl AssetEvent {
     pub fn of(row: &AssetRow) -> Self {
-        Self { asset_id: row.id, owner_id: row.owner_id, purpose: row.purpose, kind: row.kind, error: row.error.clone() }
+        Self {
+            asset_id: row.id,
+            owner_id: row.owner_id,
+            purpose: row.purpose,
+            kind: row.kind,
+            error: row.error.clone(),
+        }
     }
 }
 

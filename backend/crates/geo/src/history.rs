@@ -121,10 +121,10 @@ fn unavailable(context: &str, error: impl std::fmt::Display) -> AppError {
 impl Geo {
     /// Queues a point for the raw history. Never fails the caller.
     pub(crate) async fn record_point(&self, row: PointRow) {
-        if self.history.push(row) {
-            if let Err(e) = self.flush_history().await {
-                tracing::warn!(error = %e, "location history not written; will retry");
-            }
+        if self.history.push(row)
+            && let Err(e) = self.flush_history().await
+        {
+            tracing::warn!(error = %e, "location history not written; will retry");
         }
     }
 

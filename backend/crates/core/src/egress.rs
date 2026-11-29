@@ -584,10 +584,30 @@ mod tests {
         let base = Url::parse("http://lmstudio.local:1234/v1").unwrap();
         let allowance = HostAllowance::for_url(&base).unwrap();
         assert_eq!(allowance.host(), "lmstudio.local");
-        for ip in ["192.168.1.20", "10.0.0.5", "172.16.3.4", "100.100.1.1", "127.0.0.1", "::1", "fd12:3456::1", "::ffff:192.168.0.2", "8.8.8.8"] {
+        for ip in [
+            "192.168.1.20",
+            "10.0.0.5",
+            "172.16.3.4",
+            "100.100.1.1",
+            "127.0.0.1",
+            "::1",
+            "fd12:3456::1",
+            "::ffff:192.168.0.2",
+            "8.8.8.8",
+        ] {
             assert!(allowance.permits(ip.parse().unwrap()), "{ip} may be the operator's server");
         }
-        for ip in ["169.254.169.254", "fe80::1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "::ffff:169.254.169.254", "192.0.2.1", "ff02::1", "::"] {
+        for ip in [
+            "169.254.169.254",
+            "fe80::1",
+            "0.0.0.0",
+            "224.0.0.1",
+            "255.255.255.255",
+            "::ffff:169.254.169.254",
+            "192.0.2.1",
+            "ff02::1",
+            "::",
+        ] {
             assert!(!allowance.permits(ip.parse().unwrap()), "{ip} stays refused, allowance or not");
         }
         let check = |url: &str| check_url_allowing(&Url::parse(url).unwrap(), Policy::default(), Some(&allowance));
@@ -604,12 +624,19 @@ mod tests {
         assert_eq!(check("http://192.168.1.21/v1"), Err(Refusal::Address("192.168.1.21".parse().unwrap())));
         let metadata = HostAllowance::for_url(&Url::parse("http://169.254.169.254/").unwrap()).unwrap();
         assert_eq!(
-            check_url_allowing(&Url::parse("http://169.254.169.254/latest").unwrap(), Policy::default(), Some(&metadata)),
+            check_url_allowing(
+                &Url::parse("http://169.254.169.254/latest").unwrap(),
+                Policy::default(),
+                Some(&metadata)
+            ),
             Err(Refusal::Address("169.254.169.254".parse().unwrap())),
             "no allowance opens link-local addresses"
         );
         let v6 = HostAllowance::for_url(&Url::parse("http://[fd00::5]:1234/v1").unwrap()).unwrap();
-        assert_eq!(check_url_allowing(&Url::parse("http://[fd00::5]:1234/v1").unwrap(), Policy::default(), Some(&v6)), Ok(()));
+        assert_eq!(
+            check_url_allowing(&Url::parse("http://[fd00::5]:1234/v1").unwrap(), Policy::default(), Some(&v6)),
+            Ok(())
+        );
     }
 
     #[tokio::test]

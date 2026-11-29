@@ -110,7 +110,11 @@ fn convert_to_srgb(image: &mut DynamicImage, icc_profile: &[u8]) {
         DynamicImage::ImageRgba8(rgba) => (Layout::Rgba, &mut **rgba),
         _ => return,
     };
-    let Ok(transform) = source.create_transform_8bit(layout, &ColorProfile::new_srgb(), layout, TransformOptions::default()) else { return };
+    let Ok(transform) =
+        source.create_transform_8bit(layout, &ColorProfile::new_srgb(), layout, TransformOptions::default())
+    else {
+        return;
+    };
     let mut converted = vec![0u8; pixels.len()];
     if transform.transform(pixels, &mut converted).is_ok() {
         pixels.copy_from_slice(&converted);
@@ -134,7 +138,9 @@ pub fn scaled_dimensions(width: u32, height: u32, longest: u32) -> (u32, u32) {
     if longest >= current {
         return (width.max(1), height.max(1));
     }
-    let scale = |edge: u32| ((u64::from(edge) * u64::from(longest) + u64::from(current) / 2) / u64::from(current)).max(1) as u32;
+    let scale = |edge: u32| {
+        ((u64::from(edge) * u64::from(longest) + u64::from(current) / 2) / u64::from(current)).max(1) as u32
+    };
     (scale(width), scale(height))
 }
 
@@ -187,7 +193,8 @@ pub(crate) fn encode_webp(image: &DynamicImage, quality: f32) -> ProcessResult<V
         DynamicImage::ImageRgba8(rgba) => webp::Encoder::from_rgba(rgba.as_raw(), rgba.width(), rgba.height()),
         _ => return Err(ProcessError::transient("webp encoder needs 8-bit RGB(A)")),
     };
-    let encoded = encoder.encode_simple(false, quality).map_err(|e| ProcessError::transient(format!("webp encode: {e:?}")))?;
+    let encoded =
+        encoder.encode_simple(false, quality).map_err(|e| ProcessError::transient(format!("webp encode: {e:?}")))?;
     Ok(encoded.to_vec())
 }
 
@@ -284,7 +291,11 @@ mod tests {
         assert_eq!(variant_sizes(4000, LARGEST_EDGE), vec![2048, 1024, 512, 256, 96]);
         assert_eq!(variant_sizes(2048, LARGEST_EDGE), vec![2048, 1024, 512, 256, 96]);
         assert_eq!(variant_sizes(800, LARGEST_EDGE), vec![800, 512, 256, 96]);
-        assert_eq!(variant_sizes(530, LARGEST_EDGE), vec![530, 256, 96], "512 is too close to 530 to be worth a variant");
+        assert_eq!(
+            variant_sizes(530, LARGEST_EDGE),
+            vec![530, 256, 96],
+            "512 is too close to 530 to be worth a variant"
+        );
         assert_eq!(variant_sizes(96, LARGEST_EDGE), vec![96]);
         assert_eq!(variant_sizes(40, LARGEST_EDGE), vec![40]);
     }
@@ -308,7 +319,8 @@ mod tests {
 
     #[test]
     fn render_produces_decodable_webp_variants() {
-        let source = DynamicImage::ImageRgb8(RgbImage::from_fn(1200, 800, |x, y| Rgb([(x % 256) as u8, (y % 256) as u8, 90])));
+        let source =
+            DynamicImage::ImageRgb8(RgbImage::from_fn(1200, 800, |x, y| Rgb([(x % 256) as u8, (y % 256) as u8, 90])));
         let rendered = render(decode(&encode_png(&source)).unwrap(), LARGEST_EDGE).unwrap();
         let sizes: Vec<(u32, u32, u32)> = rendered.variants.iter().map(|v| (v.size, v.width, v.height)).collect();
         assert_eq!(sizes, vec![(1200, 1200, 800), (1024, 1024, 683), (512, 512, 341), (256, 256, 171), (96, 96, 64)]);
@@ -335,18 +347,27 @@ mod tests {
             assert!(pixel[0] > 235, "edge pixel darkened to {:?}", pixel);
         }
 
-        let source = RgbaImage::from_fn(300, 300, |x, _| if x < 150 { Rgba([200, 30, 30, 255]) } else { Rgba([0, 0, 0, 0]) });
+        let source =
+            RgbaImage::from_fn(300, 300, |x, _| if x < 150 { Rgba([200, 30, 30, 255]) } else { Rgba([0, 0, 0, 0]) });
         let rendered = render(DynamicImage::ImageRgba8(source), LARGEST_EDGE).unwrap();
-        let decoded = image::load_from_memory_with_format(&rendered.variants[0].webp, image::ImageFormat::WebP).unwrap().into_rgba8();
+        let decoded = image::load_from_memory_with_format(&rendered.variants[0].webp, image::ImageFormat::WebP)
+            .unwrap()
+            .into_rgba8();
         assert_eq!(decoded.get_pixel(290, 150)[3], 0);
         assert_eq!(decoded.get_pixel(10, 150)[3], 255);
     }
 
     #[test]
     fn dominant_color_prefers_the_majority_and_the_vivid() {
-        let mostly_red = RgbaImage::from_fn(50, 50, |x, _| if x < 35 { Rgba([220, 20, 30, 255]) } else { Rgba([20, 30, 220, 255]) });
+        let mostly_red =
+            RgbaImage::from_fn(50, 50, |x, _| if x < 35 { Rgba([220, 20, 30, 255]) } else { Rgba([20, 30, 220, 255]) });
         assert_eq!(dominant_color(&mostly_red), "#dc141e");
-        let grey_with_orange = RgbaImage::from_fn(100, 10, |x, _| if x < 55 { Rgba([128, 128, 128, 255]) } else { Rgba([250, 140, 10, 255]) });
+        let grey_with_orange =
+            RgbaImage::from_fn(
+                100,
+                10,
+                |x, _| if x < 55 { Rgba([128, 128, 128, 255]) } else { Rgba([250, 140, 10, 255]) },
+            );
         assert_eq!(dominant_color(&grey_with_orange), "#fa8c0a");
         let transparent = RgbaImage::from_pixel(10, 10, Rgba([255, 0, 0, 0]));
         assert_eq!(dominant_color(&transparent), "#000000");
@@ -366,7 +387,8 @@ mod tests {
     fn wide_gamut_images_are_converted_to_srgb() {
         // The same numbers mean a more saturated colour in Display P3, so
         // the sRGB equivalent pushes the channels further apart.
-        let p3 = decode(&png_with_profile([200, 100, 50], &moxcms::ColorProfile::new_display_p3())).unwrap().into_rgb8();
+        let p3 =
+            decode(&png_with_profile([200, 100, 50], &moxcms::ColorProfile::new_display_p3())).unwrap().into_rgb8();
         let [r, g, b] = p3.get_pixel(8, 8).0;
         assert!(r > 205 && g < 100 && b < 45, "P3 (200,100,50) became ({r},{g},{b})");
 

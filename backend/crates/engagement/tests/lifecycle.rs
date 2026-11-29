@@ -133,14 +133,18 @@ async fn content_its_owner_deleted_takes_what_was_attached_to_it() {
     let _: CreateReportResponse =
         ctx.call("ReportService", "CreateReport", Some(&carol), &report(video.subject_ref())).await.unwrap();
     // The author edited: the old text is kept for reports while the video is there.
-    let edit = UpdateCommentRequest { comment_id: top.id.clone(), text: "スレッド（編集）".into(), ..Default::default() };
+    let edit =
+        UpdateCommentRequest {
+            comment_id: top.id.clone(), text: "スレッド（編集）".into(), ..Default::default()
+        };
     let _: UpdateCommentResponse = ctx.call("CommentService", "UpdateComment", Some(&bob), &edit).await.unwrap();
 
     let deleted = serde_json::json!({ "subject_type": 5, "subject_id": video.id });
     ctx.videos.remove(video.id);
     ctx.deliver("subject.deleted", None, deleted.clone()).await;
 
-    for table in ["comments", "reactions", "reaction_emoji_counts", "subject_stats", "bookmarks", "comment_removed_texts"]
+    for table in
+        ["comments", "reactions", "reaction_emoji_counts", "subject_stats", "bookmarks", "comment_removed_texts"]
     {
         let left = count(&ctx, &format!("SELECT count(*) FROM {table} WHERE subject_id = $1"), video.id).await;
         assert_eq!(left, 0, "{table}");

@@ -26,8 +26,11 @@ async fn set_birthdate(app: &TestApp, user: &TestUser, birthdate: Option<NaiveDa
 }
 
 async fn stored(app: &TestApp, user: &TestUser) -> PrivacySettings {
-    let value: serde_json::Value =
-        sqlx::query_scalar("SELECT privacy FROM users WHERE id = $1").bind(user.id).fetch_one(&app.core.db).await.unwrap();
+    let value: serde_json::Value = sqlx::query_scalar("SELECT privacy FROM users WHERE id = $1")
+        .bind(user.id)
+        .fetch_one(&app.core.db)
+        .await
+        .unwrap();
     privacy_from_json(&value)
 }
 

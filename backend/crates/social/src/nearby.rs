@@ -60,8 +60,10 @@ fn coarse_distance(meters: f64) -> f64 {
     DISTANCE_BANDS.into_iter().find(|band| meters <= *band).unwrap_or(DISTANCE_BANDS[DISTANCE_BANDS.len() - 1])
 }
 
-const NEARBY_MINORS: LiveGeoSet = LiveGeoSet::new("social:nearby:minors:geo", "social:nearby:minors:seen", PRESENCE_TTL);
-const NEARBY_ADULTS: LiveGeoSet = LiveGeoSet::new("social:nearby:adults:geo", "social:nearby:adults:seen", PRESENCE_TTL);
+const NEARBY_MINORS: LiveGeoSet =
+    LiveGeoSet::new("social:nearby:minors:geo", "social:nearby:minors:seen", PRESENCE_TTL);
+const NEARBY_ADULTS: LiveGeoSet =
+    LiveGeoSet::new("social:nearby:adults:geo", "social:nearby:adults:seen", PRESENCE_TTL);
 /// The set of everyone from before the split: only pruned, it empties itself
 /// once no server of an older release checks anyone in.
 const NEARBY_BEFORE_AGE_GROUPS: LiveGeoSet = LiveGeoSet::new("social:nearby:geo", "social:nearby:seen", PRESENCE_TTL);
@@ -114,11 +116,22 @@ fn cell_and_neighbours(cell: (i64, i64)) -> impl Iterator<Item = (i64, i64)> {
 
 impl Social {
     /// Opens a nearby-discovery session for `user_id` at the given position.
-    pub(crate) async fn discover_nearby(&self, user_id: Uuid, lat: f64, lng: f64, accuracy_meters: f64) -> AppResult<ServiceStream<DiscoverNearbyResponse>> {
+    pub(crate) async fn discover_nearby(
+        &self,
+        user_id: Uuid,
+        lat: f64,
+        lng: f64,
+        accuracy_meters: f64,
+    ) -> AppResult<ServiceStream<DiscoverNearbyResponse>> {
         let core = &self.core;
         ensure!(geoindex::valid_coordinates(lat, lng), invalid, "INVALID_LOCATION", "a valid location is required");
         let privacy = settings::privacy_of(core, user_id).await?;
-        ensure!(privacy.nearby_discoverable, precondition, "NEARBY_DISCOVERY_DISABLED", "turn on nearby discovery in your privacy settings first");
+        ensure!(
+            privacy.nearby_discoverable,
+            precondition,
+            "NEARBY_DISCOVERY_DISABLED",
+            "turn on nearby discovery in your privacy settings first"
+        );
         core.cache.rate_limit(&format!("nearby:{user_id}"), MAX_SESSIONS, SESSION_WINDOW).await?;
         // Others are shown a distance to this point: it must be where the
         // user really is (see [`crate::claims`]).
@@ -128,7 +141,8 @@ impl Social {
         let session = new_id().to_string();
         core.cache.set_string(&session_key(user_id), &session, Some(SESSION_KEY_TTL)).await?;
 
-        let allowance = if accuracy_meters.is_finite() { accuracy_meters.clamp(0.0, MAX_ACCURACY_ALLOWANCE) } else { 0.0 };
+        let allowance =
+            if accuracy_meters.is_finite() { accuracy_meters.clamp(0.0, MAX_ACCURACY_ALLOWANCE) } else { 0.0 };
         let age_group = people::age_groups_among(core, &[user_id]).await?.remove(&user_id);
         let spot = Spot { user_id, age_group, lat, lng, radius_meters: self.cfg.nearby_radius_meters + allowance };
 
@@ -149,8 +163,13 @@ impl Social {
     /// Feeds one session until the client goes away, the session times out,
     /// a newer session of the user takes over or the server shuts down, then
     /// takes the user off the map (unless a newer session keeps them there).
-    async fn run_nearby_session<W, M>(&self, spot: Spot, session: String, mut wakeups: W, sender: mpsc::Sender<DiscoverNearbyResponse>)
-    where
+    async fn run_nearby_session<W, M>(
+        &self,
+        spot: Spot,
+        session: String,
+        mut wakeups: W,
+        sender: mpsc::Sender<DiscoverNearbyResponse>,
+    ) where
         W: Stream<Item = M> + Unpin,
     {
         let cache = &self.core.cache;
@@ -194,14 +213,19 @@ impl Social {
             if last_sent.as_ref() == Some(&seen_now) {
                 continue;
             }
-            let response = DiscoverNearbyResponse { users: users.into_iter().map(|(_, user)| user).collect(), ..Default::default() };
+            let response = DiscoverNearbyResponse {
+                users: users.into_iter().map(|(_, user)| user).collect(),
+                ..Default::default()
+            };
             if sender.send(response).await.is_err() {
                 break;
             }
             last_sent = Some(seen_now);
         }
         if let Some(group) = spot.age_group
-            && let Err(e) = nearby_set(group).leave_unless_taken_over(cache, spot.user_id, &session_key(spot.user_id), &session).await
+            && let Err(e) = nearby_set(group)
+                .leave_unless_taken_over(cache, spot.user_id, &session_key(spot.user_id), &session)
+                .await
         {
             tracing::warn!(error = %e, "could not leave nearby discovery; the entry expires by itself");
         }
@@ -259,8 +283,17 @@ impl Social {
             .filter_map(|(id, distance)| {
                 // Unknown or deleted accounts can linger in Valkey for a moment.
                 let user = summaries.get(&id).filter(|user| !user.deleted)?.clone();
-                let relationship = relationships.get(&id).copied().unwrap_or(tokuly_proto::identity::Relationship::RELATIONSHIP_NONE);
-                Some((id, NearbyUser { user: user.into(), distance_meters: coarse_distance(distance), relationship: relationship.into(), ..Default::default() }))
+                let relationship =
+                    relationships.get(&id).copied().unwrap_or(tokuly_proto::identity::Relationship::RELATIONSHIP_NONE);
+                Some((
+                    id,
+                    NearbyUser {
+                        user: user.into(),
+                        distance_meters: coarse_distance(distance),
+                        relationship: relationship.into(),
+                        ..Default::default()
+                    },
+                ))
             })
             .collect())
     }

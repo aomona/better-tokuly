@@ -380,8 +380,10 @@ mod tests {
             a.custom_colors = bad.into();
             assert!(validate_appearance(&a).is_err(), "{name}: {color}");
         }
-        let mut many = ThemeColors::default();
-        many.dark = (0..=MAX_THEME_COLORS).map(|i| (format!("t{i}"), "#000000".to_string())).collect();
+        let many = ThemeColors {
+            dark: (0..=MAX_THEME_COLORS).map(|i| (format!("t{i}"), "#000000".to_string())).collect(),
+            ..Default::default()
+        };
         a.custom_colors = many.into();
         assert!(validate_appearance(&a).is_err());
     }

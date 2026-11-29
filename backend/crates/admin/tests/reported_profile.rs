@@ -29,10 +29,10 @@ async fn an_open_case_about_an_account_shows_its_whole_profile_book_on_record() 
         "INSERT INTO profile_extras (user_id, long_bio, long_bio_visibility, pronouns, pronouns_visibility)
          VALUES ($1, 'ともだちにだけ', 4, 'ひみつ', 5)",
     )
-        .bind(owner.id)
-        .execute(&app.core.db)
-        .await
-        .unwrap();
+    .bind(owner.id)
+    .execute(&app.core.db)
+    .await
+    .unwrap();
 
     assert_role_gated(&app, &format!("{MODERATION}/GetReportedProfile"), &[&reporter]).await;
 
@@ -59,11 +59,20 @@ async fn an_open_case_about_an_account_shows_its_whole_profile_book_on_record() 
     let reporting_moderator = app.user_with_roles("mod2", &["moderator"]).await;
     let target = app.user("target").await;
     admin
-        .handle_event(report_event(reporting_moderator.id, (SubjectType::SUBJECT_TYPE_USER, target.id), target.id, "SPAM", "x"))
+        .handle_event(report_event(
+            reporting_moderator.id,
+            (SubjectType::SUBJECT_TYPE_USER, target.id),
+            target.id,
+            "SPAM",
+            "x",
+        ))
         .await
         .unwrap();
     let reported = case_of_owner(&app, &moderator, target.id).await.remove(0);
-    assert_eq!(reported_profile(&app, &reporting_moderator, &reported.id).await.unwrap_err().reason, "CONFLICT_OF_INTEREST");
+    assert_eq!(
+        reported_profile(&app, &reporting_moderator, &reported.id).await.unwrap_err().reason,
+        "CONFLICT_OF_INTEREST"
+    );
     assert!(reported_profile(&app, &moderator, &reported.id).await.is_ok(), "another moderator may");
 
     // Not for content cases, not for a case about oneself, not once resolved.

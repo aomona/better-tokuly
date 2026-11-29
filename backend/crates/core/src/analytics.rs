@@ -172,7 +172,14 @@ impl Analytics {
     pub async fn drain(&self) -> AppResult<usize> {
         let consumer = self
             .bus
-            .durable_consumer(STREAM_ANALYTICS, SINK_DURABLE, vec!["an.>".to_owned()], Duration::from_secs(60), 5, StartAt::All)
+            .durable_consumer(
+                STREAM_ANALYTICS,
+                SINK_DURABLE,
+                vec!["an.>".to_owned()],
+                Duration::from_secs(60),
+                5,
+                StartAt::All,
+            )
             .await?;
         let mut total = 0;
         loop {
@@ -247,11 +254,7 @@ pub async fn apply_schema(cfg: &Config, statements: &[(&str, &str)]) -> anyhow::
         .map_err(|e| anyhow::anyhow!("cannot create ClickHouse database: {e}"))?;
     let database = server.with_database(&cfg.clickhouse_database);
     for (name, sql) in statements {
-        database
-            .query(sql)
-            .execute()
-            .await
-            .map_err(|e| anyhow::anyhow!("ClickHouse schema {name} failed: {e}"))?;
+        database.query(sql).execute().await.map_err(|e| anyhow::anyhow!("ClickHouse schema {name} failed: {e}"))?;
     }
     Ok(())
 }

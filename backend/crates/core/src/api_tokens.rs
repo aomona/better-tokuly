@@ -320,8 +320,16 @@ impl ApiGate {
             secret,
             recheck: self.recheck,
         };
-        if let Some(cache) = self.limiter.as_ref().filter(|c| c.enforces_rate_limits() && admitted.token.rate.per_minute > 0) {
-            match count_per_minute(cache, &format!("api:{}", admitted.token.id.simple()), admitted.token.rate.per_minute).await {
+        if let Some(cache) =
+            self.limiter.as_ref().filter(|c| c.enforces_rate_limits() && admitted.token.rate.per_minute > 0)
+        {
+            match count_per_minute(
+                cache,
+                &format!("api:{}", admitted.token.id.simple()),
+                admitted.token.rate.per_minute,
+            )
+            .await
+            {
                 Ok(status) => admitted.rate = Some(status),
                 // A counter that cannot be reached must not take the API down with it.
                 Err(e) => tracing::warn!(error = %e, "API token rate limit could not be counted; request allowed"),

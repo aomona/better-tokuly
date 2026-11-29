@@ -92,7 +92,16 @@ mod tests {
     use super::*;
 
     fn production() -> OriginPolicy {
-        OriginPolicy::new(["https://tokuly.example", "wss://rt.tokuly.example/rt/ws", "https://studio.tokuly.example/", "", "not a url"], false)
+        OriginPolicy::new(
+            [
+                "https://tokuly.example",
+                "wss://rt.tokuly.example/rt/ws",
+                "https://studio.tokuly.example/",
+                "",
+                "not a url",
+            ],
+            false,
+        )
     }
 
     #[test]
@@ -123,7 +132,14 @@ mod tests {
     #[test]
     fn localhost_is_allowed_in_development_only() {
         let development = OriginPolicy::new(["http://localhost:8080"], true);
-        for origin in ["http://localhost:5173", "http://127.0.0.1:3000", "https://localhost", "tauri://localhost", "http://tauri.localhost", "http://[::1]:19006"] {
+        for origin in [
+            "http://localhost:5173",
+            "http://127.0.0.1:3000",
+            "https://localhost",
+            "tauri://localhost",
+            "http://tauri.localhost",
+            "http://[::1]:19006",
+        ] {
             assert!(development.allows(Some(origin), None), "{origin}");
             assert!(!production().allows(Some(origin), None), "{origin}");
         }

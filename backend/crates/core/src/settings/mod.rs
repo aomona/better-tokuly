@@ -130,7 +130,10 @@ impl Layers {
         self.cli = registry
             .defs()
             .iter()
-            .filter(|d| matches.try_contains_id(&d.id).unwrap_or(false) && matches.value_source(&d.id) == Some(ValueSource::CommandLine))
+            .filter(|d| {
+                matches.try_contains_id(&d.id).unwrap_or(false)
+                    && matches.value_source(&d.id) == Some(ValueSource::CommandLine)
+            })
             .filter_map(|d| {
                 let raw: Vec<String> = matches.get_raw(&d.id)?.map(|v| v.to_string_lossy().into_owned()).collect();
                 Some((d.id.clone(), raw.join(&d.delimiter.unwrap_or(',').to_string())))
@@ -167,7 +170,8 @@ pub fn apply(cmd: Command, registry: &Registry, layers: &Layers, with_cli: bool)
 pub fn check_section(registry: &Registry, layers: &Layers, section: &str, production: bool) -> anyhow::Result<()> {
     let spec = registry.section(section).ok_or_else(|| anyhow::anyhow!("unknown section [{section}]"))?;
     let cmd = apply((spec.augment)(Command::new(spec.name).no_binary_name(true)), registry, layers, true);
-    let matches = cmd.try_get_matches_from(Vec::<OsString>::new()).map_err(|e| anyhow::anyhow!(schema::clap_message(&e)))?;
+    let matches =
+        cmd.try_get_matches_from(Vec::<OsString>::new()).map_err(|e| anyhow::anyhow!(schema::clap_message(&e)))?;
     match spec.check {
         Some(check) => check(&matches, production),
         None => Ok(()),
@@ -175,7 +179,8 @@ pub fn check_section(registry: &Registry, layers: &Layers, section: &str, produc
 }
 
 /// Why a stored value of a setting the console may not change is not applied.
-const NOT_A_CONSOLE_SETTING: &str = "not a console setting: set it in tokuly.toml or the environment, and remove this value";
+const NOT_A_CONSOLE_SETTING: &str =
+    "not a console setting: set it in tokuly.toml or the environment, and remove this value";
 
 /// A console layer after [`admit_console`].
 #[derive(Debug, Default)]
@@ -190,7 +195,12 @@ pub struct Admitted {
 /// above them ([`check_section`]) and sets aside every console value of a
 /// section that fails: a mistake saved in the console must never stop the
 /// server. Each refusal is logged.
-pub fn admit_console(registry: &Registry, base: &Layers, console: HashMap<String, String>, production: bool) -> Admitted {
+pub fn admit_console(
+    registry: &Registry,
+    base: &Layers,
+    console: HashMap<String, String>,
+    production: bool,
+) -> Admitted {
     let mut by_section: BTreeMap<&str, HashMap<String, String>> = BTreeMap::new();
     let mut admitted = Admitted::default();
     for (id, value) in console {
@@ -199,7 +209,10 @@ pub fn admit_console(registry: &Registry, base: &Layers, console: HashMap<String
             by_section.entry(def.section).or_default().insert(id, value);
         } else {
             // Saved before its domain took it off the console's list, or by hand.
-            tracing::warn!(setting = def.name(), "settings: a console value of a setting the console may not change is ignored; remove it in サーバー設定");
+            tracing::warn!(
+                setting = def.name(),
+                "settings: a console value of a setting the console may not change is ignored; remove it in サーバー設定"
+            );
             admitted.rejected.insert(id, value);
         }
     }
@@ -241,13 +254,30 @@ pub struct State {
 
 impl State {
     pub fn new(registry: Arc<Registry>, layers: Layers, file: Option<PathBuf>, production: bool) -> Self {
-        let started = registry.defs().iter().map(|d| (d.id.clone(), layers.effective(d).0.map(str::to_owned))).collect();
-        Self { registry, layers, started, file, production, rejected: HashMap::new(), rejected_sections: BTreeMap::new(), without_console: false, generation: 0 }
+        let started =
+            registry.defs().iter().map(|d| (d.id.clone(), layers.effective(d).0.map(str::to_owned))).collect();
+        Self {
+            registry,
+            layers,
+            started,
+            file,
+            production,
+            rejected: HashMap::new(),
+            rejected_sections: BTreeMap::new(),
+            without_console: false,
+            generation: 0,
+        }
     }
 
     /// Like [`State::new`], with a console layer that is first checked
     /// section by section ([`admit_console`]): what the process starts with.
-    pub fn with_console(registry: Arc<Registry>, mut layers: Layers, console: HashMap<String, String>, file: Option<PathBuf>, production: bool) -> Self {
+    pub fn with_console(
+        registry: Arc<Registry>,
+        mut layers: Layers,
+        console: HashMap<String, String>,
+        file: Option<PathBuf>,
+        production: bool,
+    ) -> Self {
         layers.console = HashMap::new();
         let admitted = admit_console(&registry, &layers, console, production);
         layers.console = admitted.kept;
@@ -372,8 +402,17 @@ impl Settings {
         {
             return value.clone().and_then(|v| v.downcast::<C>().ok());
         }
-        let cmd = apply(C::augment_args(Command::new(section.to_owned()).no_binary_name(true)), &state.registry, &state.layers, true);
-        let parsed = match cmd.try_get_matches_from(Vec::<OsString>::new()).map_err(|e| schema::clap_message(&e)).and_then(|m| C::from_arg_matches(&m).map_err(|e| schema::clap_message(&e))) {
+        let cmd = apply(
+            C::augment_args(Command::new(section.to_owned()).no_binary_name(true)),
+            &state.registry,
+            &state.layers,
+            true,
+        );
+        let parsed = match cmd
+            .try_get_matches_from(Vec::<OsString>::new())
+            .map_err(|e| schema::clap_message(&e))
+            .and_then(|m| C::from_arg_matches(&m).map_err(|e| schema::clap_message(&e)))
+        {
             Ok(parsed) => Arc::new(parsed),
             Err(e) => {
                 self.0.failed_parses.fetch_add(1, Ordering::Relaxed);
@@ -410,7 +449,12 @@ mod tests {
     }
 
     fn registry() -> Arc<Registry> {
-        Arc::new(Registry::new(vec![SectionSpec::new("demoset", Demo::augment_args).live(&["limit"]).editable(&["limit", "hosts", "token"])]).unwrap())
+        Arc::new(
+            Registry::new(vec![
+                SectionSpec::new("demoset", Demo::augment_args).live(&["limit"]).editable(&["limit", "hosts", "token"]),
+            ])
+            .unwrap(),
+        )
     }
 
     fn def<'a>(r: &'a Registry, key: &str) -> &'a Def {
@@ -455,9 +499,14 @@ mod tests {
         assert!(!help.contains("from-console"), "a secret default must not show in --help");
         let matches = cmd.try_get_matches_from(["t"]).unwrap();
         let cli = Cli::from_arg_matches(&matches).unwrap();
-        assert_eq!((cli.demo.limit, cli.demo.hosts, cli.demo.token.as_str()), (6, vec!["x".to_owned(), "y".into(), "z".into()], "from-console"));
+        assert_eq!(
+            (cli.demo.limit, cli.demo.hosts, cli.demo.token.as_str()),
+            (6, vec!["x".to_owned(), "y".into(), "z".into()], "from-console")
+        );
         // The command line still wins over every layer.
-        let matches = apply(<Cli as clap::CommandFactory>::command(), &r, &layers, false).try_get_matches_from(["t", "--limit", "2"]).unwrap();
+        let matches = apply(<Cli as clap::CommandFactory>::command(), &r, &layers, false)
+            .try_get_matches_from(["t", "--limit", "2"])
+            .unwrap();
         assert_eq!(Cli::from_arg_matches(&matches).unwrap().demo.limit, 2);
     }
 

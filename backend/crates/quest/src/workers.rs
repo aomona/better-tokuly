@@ -180,8 +180,11 @@ impl Quest {
     pub async fn drain_analytics(&self) -> AppResult<usize> {
         let filters: Vec<String> =
             rules::topics(Feed::Analytics).into_iter().map(|name| format!("an.{name}")).collect();
-        let consumer =
-            self.core.bus.durable_consumer(STREAM_ANALYTICS, DURABLE, filters, Duration::from_secs(30), 8, StartAt::All).await?;
+        let consumer = self
+            .core
+            .bus
+            .durable_consumer(STREAM_ANALYTICS, DURABLE, filters, Duration::from_secs(30), 8, StartAt::All)
+            .await?;
         let mut handled = 0;
         loop {
             let mut batch = consumer

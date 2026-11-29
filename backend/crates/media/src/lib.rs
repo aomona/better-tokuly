@@ -54,8 +54,8 @@ pub use lifecycle::{JOB_PROCESS, JOB_TRANSCODE, ProcessJob};
 pub use link_preview::link_preview;
 
 use link_preview::Previews;
-use tokuly_core::egress::Policy;
 use process::ffmpeg::Ffmpeg;
+use tokuly_core::egress::Policy;
 
 /// How often the janitor sweeps.
 const JANITOR_INTERVAL: Duration = Duration::from_secs(300);
@@ -91,7 +91,14 @@ impl Media {
         let ffmpeg = Ffmpeg::new(cfg.ffmpeg_path.clone(), cfg.ffprobe_path.clone(), cfg.ffmpeg_threads);
         core.exporters.register(Arc::new(MediaExport { core: core.clone() }));
         let originals = store::OriginalStore::new(&core.cfg);
-        Ok(Self(Arc::new(MediaInner { core, cfg, originals, ffmpeg, previews, animation_slot: tokio::sync::Semaphore::new(1) })))
+        Ok(Self(Arc::new(MediaInner {
+            core,
+            cfg,
+            originals,
+            ffmpeg,
+            previews,
+            animation_slot: tokio::sync::Semaphore::new(1),
+        })))
     }
 
     /// The settings in force now. The upload and transcoding limits are
@@ -187,7 +194,11 @@ impl Media {
                 .run(queue, options, media.core.shutdown.clone(), move |job: ProcessJob| {
                     let media = handler.clone();
                     async move {
-                        if fair_turns { media.run_transcode_turn(job).await.map(|_| ()) } else { media.run_job(job).await }
+                        if fair_turns {
+                            media.run_transcode_turn(job).await.map(|_| ())
+                        } else {
+                            media.run_job(job).await
+                        }
                     }
                 })
                 .await;
@@ -207,13 +218,14 @@ impl DataExporter for MediaExport {
     }
 
     async fn export(&self, user_id: Uuid) -> AppResult<serde_json::Value> {
-        let rows: Vec<(Uuid, i32, i32, i32, String, i64, String, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-            "SELECT id, purpose, kind, status, content_type, size_bytes, file_name, url, created_at
+        let rows: Vec<(Uuid, i32, i32, i32, String, i64, String, String, chrono::DateTime<chrono::Utc>)> =
+            sqlx::query_as(
+                "SELECT id, purpose, kind, status, content_type, size_bytes, file_name, url, created_at
              FROM media_assets WHERE owner_id = $1 AND deleted_at IS NULL ORDER BY id",
-        )
-        .bind(user_id)
-        .fetch_all(&self.core.db)
-        .await?;
+            )
+            .bind(user_id)
+            .fetch_all(&self.core.db)
+            .await?;
         let assets: Vec<serde_json::Value> = rows
             .into_iter()
             .map(|(id, purpose, kind, status, content_type, size_bytes, file_name, url, created_at)| {

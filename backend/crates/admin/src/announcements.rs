@@ -92,7 +92,8 @@ impl AnnouncementRow {
 
     /// The summary in one language: the written one, or the start of the body.
     fn summary(&self, english: bool) -> String {
-        let (summary, body) = if english { (&self.summary_en, &self.body_en) } else { (&self.summary_ja, &self.body_ja) };
+        let (summary, body) =
+            if english { (&self.summary_en, &self.body_en) } else { (&self.summary_ja, &self.body_ja) };
         if summary.is_empty() { plain_excerpt(body, EXCERPT_CHARS) } else { summary.clone() }
     }
 
@@ -175,17 +176,29 @@ pub(crate) struct Texts {
 
 /// Validates a localized text: Japanese is required when `required`, both
 /// languages are limited to `max_chars`.
-pub(crate) fn localized_text(text: Option<&LocalizedText>, required: bool, max_chars: usize, reason: &'static str) -> AppResult<Texts> {
+pub(crate) fn localized_text(
+    text: Option<&LocalizedText>,
+    required: bool,
+    max_chars: usize,
+    reason: &'static str,
+) -> AppResult<Texts> {
     let (ja, en) = text.map(|t| (t.ja.trim(), t.en.trim())).unwrap_or_default();
     ensure!(!(required && ja.is_empty()), invalid, reason, "the Japanese text is required");
-    ensure!(ja.chars().count() <= max_chars && en.chars().count() <= max_chars, invalid, reason, "texts are at most {max_chars} characters per language");
+    ensure!(
+        ja.chars().count() <= max_chars && en.chars().count() <= max_chars,
+        invalid,
+        reason,
+        "texts are at most {max_chars} characters per language"
+    );
     Ok(Texts { ja: ja.to_owned(), en: en.to_owned() })
 }
 
 /// A category that can be stored: known and not UNSPECIFIED.
 pub(crate) fn validate_category(category: buffa::EnumValue<AnnouncementCategory>) -> AppResult<i32> {
     match category.as_known() {
-        Some(AnnouncementCategory::ANNOUNCEMENT_CATEGORY_UNSPECIFIED) | None => Err(AppError::invalid("CATEGORY_INVALID", "unknown announcement category")),
+        Some(AnnouncementCategory::ANNOUNCEMENT_CATEGORY_UNSPECIFIED) | None => {
+            Err(AppError::invalid("CATEGORY_INVALID", "unknown announcement category"))
+        }
         Some(known) => Ok(known as i32),
     }
 }
@@ -194,10 +207,17 @@ pub(crate) fn validate_category(category: buffa::EnumValue<AnnouncementCategory>
 /// picture through the media service and pass the resulting `Image`; since
 /// its URLs end up in every client, only http(s) URLs are accepted.
 pub(crate) fn validate_image(image: &Image) -> AppResult<serde_json::Value> {
-    let is_web_url =
-        |url: &str| url.len() <= IMAGE_URL_MAX_LEN && url::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some());
+    let is_web_url = |url: &str| {
+        url.len() <= IMAGE_URL_MAX_LEN
+            && url::Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host_str().is_some())
+    };
     ensure!(is_web_url(&image.url), invalid, "IMAGE_INVALID", "the image needs an http(s) URL");
-    ensure!(image.variants.iter().all(|v| is_web_url(&v.url)), invalid, "IMAGE_INVALID", "image variants need http(s) URLs");
+    ensure!(
+        image.variants.iter().all(|v| is_web_url(&v.url)),
+        invalid,
+        "IMAGE_INVALID",
+        "image variants need http(s) URLs"
+    );
     ensure!(image.width >= 0 && image.height >= 0, invalid, "IMAGE_INVALID", "image dimensions cannot be negative");
     serde_json::to_value(image).map_err(|e| AppError::internal(anyhow::anyhow!("image encode: {e}")))
 }
@@ -219,7 +239,11 @@ pub(crate) fn plain_excerpt(markdown: &str, max_chars: usize) -> String {
         }
         // Block markers: headings, quotes, bullets, rules.
         let line = line.trim_start_matches(['#', '>', ' ']);
-        let line = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")).or_else(|| line.strip_prefix("+ ")).unwrap_or(line);
+        let line = line
+            .strip_prefix("- ")
+            .or_else(|| line.strip_prefix("* "))
+            .or_else(|| line.strip_prefix("+ "))
+            .unwrap_or(line);
         if line.chars().all(|c| matches!(c, '-' | '*' | '_' | '=' | ' ')) {
             continue;
         }
@@ -309,7 +333,10 @@ impl Admin {
             // Enqueue first: a job without the mark is merely repeated (the
             // job is idempotent), a mark without a job would never be sent.
             self.core.jobs.enqueue_unique(BROADCAST_JOB, &publication, &BroadcastJob { announcement_id }).await?;
-            sqlx::query("UPDATE announcements SET broadcast_queued_at = now() WHERE id = $1").bind(announcement_id).execute(&self.core.db).await?;
+            sqlx::query("UPDATE announcements SET broadcast_queued_at = now() WHERE id = $1")
+                .bind(announcement_id)
+                .execute(&self.core.db)
+                .await?;
             queued += 1;
         }
         Ok(queued)
@@ -332,10 +359,11 @@ impl Admin {
     async fn broadcast_chunk(&self, announcement_id: Uuid) -> AppResult<Progress> {
         let mut tx = self.core.db.begin().await?;
         // The row lock makes concurrent copies of the job take turns.
-        let row: Option<AnnouncementRow> = sqlx::query_as(concat!("SELECT ", announcement_columns!(), " FROM announcements WHERE id = $1 FOR UPDATE"))
-            .bind(announcement_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        let row: Option<AnnouncementRow> =
+            sqlx::query_as(concat!("SELECT ", announcement_columns!(), " FROM announcements WHERE id = $1 FOR UPDATE"))
+                .bind(announcement_id)
+                .fetch_optional(&mut *tx)
+                .await?;
         let Some(row) = row else {
             return Ok(Progress::Done);
         };
@@ -360,7 +388,10 @@ impl Admin {
         .fetch_all(&mut *tx)
         .await?;
         let Some(last) = recipients.last().copied() else {
-            sqlx::query("UPDATE announcements SET notified_at = now() WHERE id = $1").bind(row.id).execute(&mut *tx).await?;
+            sqlx::query("UPDATE announcements SET notified_at = now() WHERE id = $1")
+                .bind(row.id)
+                .execute(&mut *tx)
+                .await?;
             tx.commit().await?;
             tracing::info!(announcement_id = %row.id, notified = row.notified_count, "announcement broadcast finished");
             return Ok(Progress::Done);
@@ -371,12 +402,14 @@ impl Admin {
             let request = notices::announcement(*user_id, row.id, title.clone(), summary.clone(), image.as_deref());
             outbound::notify(&mut *tx, &request).await?;
         }
-        sqlx::query("UPDATE announcements SET broadcast_cursor = $2, notified_count = notified_count + $3 WHERE id = $1")
-            .bind(row.id)
-            .bind(last)
-            .bind(recipients.len() as i32)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "UPDATE announcements SET broadcast_cursor = $2, notified_count = notified_count + $3 WHERE id = $1",
+        )
+        .bind(row.id)
+        .bind(last)
+        .bind(recipients.len() as i32)
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(Progress::More)
     }
@@ -426,7 +459,11 @@ mod tests {
         let title_only = AnnouncementRow { title_en: "Stamps!".into(), ..row() };
         assert_eq!(title_only.to_public("en").title, japanese_only.title_ja, "a half translation is not used");
 
-        let translated = AnnouncementRow { title_en: "Make your own stamps!".into(), body_en: "You can now **create** stamps.".into(), ..row() };
+        let translated = AnnouncementRow {
+            title_en: "Make your own stamps!".into(),
+            body_en: "You can now **create** stamps.".into(),
+            ..row()
+        };
         let english = translated.to_public("en-GB");
         assert_eq!((english.locale.as_str(), english.title.as_str()), ("en", "Make your own stamps!"));
         assert_eq!(english.summary, "You can now create stamps.");
@@ -445,7 +482,10 @@ mod tests {
     #[test]
     fn excerpt_strips_markdown() {
         let markdown = "## Title\n\n> quote with *emphasis* and `code`\n\n- item [link](https://example.com/a_b)\n* ![alt](https://example.com/i.png) after image\n\n---\n```\nlet hidden = 1;\n```\n~~gone~~ __bold__ [not a link] end";
-        assert_eq!(plain_excerpt(markdown, 500), "Title quote with emphasis and code item link after image gone bold [not a link] end");
+        assert_eq!(
+            plain_excerpt(markdown, 500),
+            "Title quote with emphasis and code item link after image gone bold [not a link] end"
+        );
         assert_eq!(plain_excerpt("あいうえおかきくけこ", 5), "あいうえ…");
         assert_eq!(plain_excerpt("", 10), "");
     }
@@ -453,22 +493,39 @@ mod tests {
     #[test]
     fn localized_text_requires_japanese_and_respects_the_limit() {
         let text = |ja: &str, en: &str| LocalizedText { ja: ja.into(), en: en.into(), ..Default::default() };
-        assert_eq!(localized_text(Some(&text(" こん ", " Hi ")), true, 10, "TITLE_INVALID").unwrap(), Texts { ja: "こん".into(), en: "Hi".into() });
+        assert_eq!(
+            localized_text(Some(&text(" こん ", " Hi ")), true, 10, "TITLE_INVALID").unwrap(),
+            Texts { ja: "こん".into(), en: "Hi".into() }
+        );
         assert_eq!(localized_text(None, true, 10, "TITLE_INVALID").unwrap_err().reason, "TITLE_INVALID");
-        assert_eq!(localized_text(Some(&text("", "English only")), true, 20, "BODY_INVALID").unwrap_err().reason, "BODY_INVALID");
-        assert_eq!(localized_text(Some(&text("あ", "toolongtext")), true, 10, "TITLE_INVALID").unwrap_err().reason, "TITLE_INVALID");
-        assert_eq!(localized_text(None, false, 10, "SUMMARY_TOO_LONG").unwrap(), Texts { ja: String::new(), en: String::new() });
+        assert_eq!(
+            localized_text(Some(&text("", "English only")), true, 20, "BODY_INVALID").unwrap_err().reason,
+            "BODY_INVALID"
+        );
+        assert_eq!(
+            localized_text(Some(&text("あ", "toolongtext")), true, 10, "TITLE_INVALID").unwrap_err().reason,
+            "TITLE_INVALID"
+        );
+        assert_eq!(
+            localized_text(None, false, 10, "SUMMARY_TOO_LONG").unwrap(),
+            Texts { ja: String::new(), en: String::new() }
+        );
     }
 
     #[test]
     fn images_need_web_urls() {
         let image = |url: &str| Image { url: url.into(), width: 1200, height: 630, ..Default::default() };
         assert!(validate_image(&image("https://cdn.tokuly.com/media/a.webp")).is_ok());
-        for bad in ["", "javascript:alert(1)", "data:image/png;base64,AAAA", "/relative.png", "ftp://example.com/a.png"] {
+        for bad in ["", "javascript:alert(1)", "data:image/png;base64,AAAA", "/relative.png", "ftp://example.com/a.png"]
+        {
             assert_eq!(validate_image(&image(bad)).unwrap_err().reason, "IMAGE_INVALID", "{bad:?}");
         }
         let mut with_bad_variant = image("https://cdn.tokuly.com/a.webp");
-        with_bad_variant.variants.push(tokuly_proto::common::ImageVariant { size: 320, url: "javascript:x".into(), ..Default::default() });
+        with_bad_variant.variants.push(tokuly_proto::common::ImageVariant {
+            size: 320,
+            url: "javascript:x".into(),
+            ..Default::default()
+        });
         assert_eq!(validate_image(&with_bad_variant).unwrap_err().reason, "IMAGE_INVALID");
     }
 

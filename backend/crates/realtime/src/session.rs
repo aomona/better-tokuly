@@ -723,8 +723,7 @@ impl<'g> Session<'g> {
         }
         let received_at = Utc::now();
         let sample = location::decode(sample, received_at)?;
-        let report =
-            LocationReport { user_id: auth.user_id, session_id: Some(auth.session_id), received_at, sample };
+        let report = LocationReport { user_id: auth.user_id, session_id: Some(auth.session_id), received_at, sample };
         presence::submit_location(&self.gateway.core.bus, &report).await.map_err(|_| BUS_UNAVAILABLE)?;
         self.gateway.counters.locations_forwarded.incr();
         Ok(())

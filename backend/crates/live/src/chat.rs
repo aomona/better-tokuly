@@ -232,10 +232,10 @@ pub async fn chat_block(
                 return Ok(Some(ChatBlock::new("MEMBERS_ONLY")));
             }
         }
-        Some(ChatAudience::CHAT_AUDIENCE_SUBSCRIBERS) => {
-            if !channels::is_subscribed(core, user_id, stream.channel_id).await? {
-                return Ok(Some(ChatBlock::new("SUBSCRIBERS_ONLY")));
-            }
+        Some(ChatAudience::CHAT_AUDIENCE_SUBSCRIBERS)
+            if !channels::is_subscribed(core, user_id, stream.channel_id).await? =>
+        {
+            return Ok(Some(ChatBlock::new("SUBSCRIBERS_ONLY")));
         }
         _ => {}
     }

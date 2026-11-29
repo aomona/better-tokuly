@@ -102,7 +102,11 @@ impl PaymentProvider for DevelopmentProvider {
     }
 
     async fn create_checkout(&self, order: &PurchaseOrder) -> AppResult<Checkout> {
-        Ok(Checkout { reference: format!("dev_{}", order.purchase_id.simple()), checkout_url: None, state: PaymentState::Paid })
+        Ok(Checkout {
+            reference: format!("dev_{}", order.purchase_id.simple()),
+            checkout_url: None,
+            state: PaymentState::Paid,
+        })
     }
 
     async fn confirm(&self, _order: &PurchaseOrder, _reference: &str, _client_proof: &str) -> AppResult<PaymentState> {

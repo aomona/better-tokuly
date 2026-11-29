@@ -132,7 +132,12 @@ impl Admin {
     /// for moderators — on other staff.
     pub(crate) fn check_may_sanction(staff: &Staff, target: &Target) -> AppResult<()> {
         ensure!(staff.id != target.id, denied, "CANNOT_SANCTION_SELF", "you cannot sanction your own account");
-        ensure!(staff.may_sanction(&target.roles), denied, "TARGET_IS_STAFF", "only admins can act against staff accounts");
+        ensure!(
+            staff.may_sanction(&target.roles),
+            denied,
+            "TARGET_IS_STAFF",
+            "only admins can act against staff accounts"
+        );
         Ok(())
     }
 
@@ -141,14 +146,28 @@ impl Admin {
         if staff.is_admin {
             return Ok(());
         }
-        self.core.cache.rate_limit(&format!("admin-sanction:{}", staff.id), self.cfg.moderator_sanctions_per_hour, std::time::Duration::from_secs(3600)).await
+        self.core
+            .cache
+            .rate_limit(
+                &format!("admin-sanction:{}", staff.id),
+                self.cfg.moderator_sanctions_per_hour,
+                std::time::Duration::from_secs(3600),
+            )
+            .await
     }
 
     /// Warns an account inside the caller's transaction: notification,
     /// moderation log entry and audit entry.
-    pub(crate) async fn warn(&self, conn: &mut PgConnection, staff: &Staff, target: &Target, sanction: Sanction<'_>) -> AppResult<ActionRow> {
+    pub(crate) async fn warn(
+        &self,
+        conn: &mut PgConnection,
+        staff: &Staff,
+        target: &Target,
+        sanction: Sanction<'_>,
+    ) -> AppResult<ActionRow> {
         outbound::notify(&mut *conn, &notices::warning(target.id, sanction.reason)).await?;
-        let action = sanction.action(ModerationActionKind::MODERATION_ACTION_KIND_WARN, staff, target).insert(conn).await?;
+        let action =
+            sanction.action(ModerationActionKind::MODERATION_ACTION_KIND_WARN, staff, target).insert(conn).await?;
         Audit::by(staff, "user.warned")
             .user(target.id)
             .for_case(sanction.case)
@@ -221,7 +240,10 @@ impl Admin {
         let mut tx = self.core.db.begin().await?;
         lock_sanctions(&mut tx, target.id).await?;
         // Re-read under the lock: the expiry worker may have lifted it already.
-        let banned: bool = sqlx::query_scalar("SELECT banned_at IS NOT NULL FROM users WHERE id = $1").bind(target.id).fetch_one(&mut *tx).await?;
+        let banned: bool = sqlx::query_scalar("SELECT banned_at IS NOT NULL FROM users WHERE id = $1")
+            .bind(target.id)
+            .fetch_one(&mut *tx)
+            .await?;
         ensure!(banned, precondition, "USER_NOT_SUSPENDED", "this account is not suspended");
         set_banned_on(&mut tx, target.id, None).await?;
         let ended: Option<Uuid> = sqlx::query_scalar(
@@ -232,7 +254,11 @@ impl Admin {
         .bind(staff.id)
         .fetch_optional(&mut *tx)
         .await?;
-        NewAction::new(ModerationActionKind::MODERATION_ACTION_KIND_UNSUSPEND, Some(staff.id)).target(Some(target.id)).texts("", note).insert(&mut tx).await?;
+        NewAction::new(ModerationActionKind::MODERATION_ACTION_KIND_UNSUSPEND, Some(staff.id))
+            .target(Some(target.id))
+            .texts("", note)
+            .insert(&mut tx)
+            .await?;
         Audit::by(staff, "user.unsuspended")
             .user(target.id)
             .reason(note)
@@ -270,10 +296,12 @@ impl Admin {
     async fn expire_suspension(&self, suspension_id: Uuid, user_id: Uuid) -> AppResult<bool> {
         let mut tx = self.core.db.begin().await?;
         lock_sanctions(&mut tx, user_id).await?;
-        let still_due: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM user_suspensions WHERE id = $1 AND ended_at IS NULL AND expires_at <= now())")
-            .bind(suspension_id)
-            .fetch_one(&mut *tx)
-            .await?;
+        let still_due: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM user_suspensions WHERE id = $1 AND ended_at IS NULL AND expires_at <= now())",
+        )
+        .bind(suspension_id)
+        .fetch_one(&mut *tx)
+        .await?;
         if !still_due {
             return Ok(false);
         }
@@ -317,7 +345,10 @@ impl Admin {
         if let Err(e) = self.identity.revoke_all_sessions(target.id, None).await {
             tracing::warn!(user_id = %target.id, error = %e, "signing a suspended account out failed");
         }
-        self.send_mail(target.email.clone(), notices::suspension_mail(&target.locale, &target.time_zone, reason, expires_at));
+        self.send_mail(
+            target.email.clone(),
+            notices::suspension_mail(&target.locale, &target.time_zone, reason, expires_at),
+        );
     }
 
     /// Sends a mail in the background; a delivery failure is logged and never

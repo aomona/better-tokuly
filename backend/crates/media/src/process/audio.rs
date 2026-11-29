@@ -96,7 +96,10 @@ pub fn waveform(peaks: &[u16], bars: usize) -> Vec<u8> {
     if loudest < SILENCE_FLOOR {
         return vec![0; bars];
     }
-    bar_peaks.into_iter().map(|peak| ((u32::from(peak) * 255 + u32::from(loudest) / 2) / u32::from(loudest)) as u8).collect()
+    bar_peaks
+        .into_iter()
+        .map(|peak| ((u32::from(peak) * 255 + u32::from(loudest) / 2) / u32::from(loudest)) as u8)
+        .collect()
 }
 
 /// Reads the last integrated-loudness value from the output of ffmpeg's
@@ -182,17 +185,34 @@ impl Media {
             duration_seconds: duration,
             has_audio: true,
             mp4_url: m4a_url.clone(),
-            renditions: vec![rendition("aac", AAC_BITRATE_KBPS, m4a_url.clone()), rendition("opus", OPUS_BITRATE_KBPS, storage.media_url(&webm_key))],
+            renditions: vec![
+                rendition("aac", AAC_BITRATE_KBPS, m4a_url.clone()),
+                rendition("opus", OPUS_BITRATE_KBPS, storage.media_url(&webm_key)),
+            ],
             loudness_lufs,
             ..Default::default()
         };
-        Ok(Processed { url: m4a_url, video: Some(info), waveform: Some(waveform(&peaks, WAVEFORM_BARS)), ..Default::default() })
+        Ok(Processed {
+            url: m4a_url,
+            video: Some(info),
+            waveform: Some(waveform(&peaks, WAVEFORM_BARS)),
+            ..Default::default()
+        })
     }
 
     /// Integrated loudness (LUFS, EBU R 128) of the first audio stream of
     /// `input`. 0 when it cannot be measured.
     pub(crate) async fn measure_loudness(&self, input: Args, timeout: Duration) -> ProcessResult<f64> {
-        let args = input.args(["-map", "0:a:0", "-vn", "-af", "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-", "-f", "null", "-"]);
+        let args = input.args([
+            "-map",
+            "0:a:0",
+            "-vn",
+            "-af",
+            "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=-",
+            "-f",
+            "null",
+            "-",
+        ]);
         // The filter prints a value for every 100 ms; only the last one
         // (the whole programme) matters, so keep just the tail.
         let mut tail: Vec<u8> = Vec::new();

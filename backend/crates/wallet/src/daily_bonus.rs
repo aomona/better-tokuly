@@ -84,7 +84,8 @@ fn status(row: &BonusRow, today: NaiveDate, tz: Tz, cycle: &[i64]) -> DailyBonus
     let streak = live_streak(row.last_claimed_on, row.streak, today);
     // What the next claim reaches: today's if it is still open, otherwise the
     // one that unlocks the day after the last claim.
-    let next_streak = if claimable { streak_after_claim(row.last_claimed_on, row.streak, today) } else { streak.saturating_add(1) };
+    let next_streak =
+        if claimable { streak_after_claim(row.last_claimed_on, row.streak, today) } else { streak.saturating_add(1) };
     let (next_cycle_day, next_coins) = reward(cycle, next_streak).unwrap_or((0, 0));
     let next_claim_at = match row.last_claimed_on {
         Some(last) if enabled && !claimable => last.succ_opt().map(|next_day| start_of_day(next_day, tz)),
@@ -107,32 +108,53 @@ impl Wallet {
     /// Where `user_id` stands with the daily bonus right now.
     pub(crate) async fn daily_bonus(&self, user_id: Uuid) -> AppResult<DailyBonus> {
         let tz = self.user_prefs(user_id).await?.time_zone;
-        let row: Option<BonusRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {BONUS_COLUMNS} FROM wallet_daily_bonuses WHERE user_id = $1")))
-            .bind(user_id)
-            .fetch_optional(&self.core.db)
-            .await?;
+        let row: Option<BonusRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {BONUS_COLUMNS} FROM wallet_daily_bonuses WHERE user_id = $1"
+        )))
+        .bind(user_id)
+        .fetch_optional(&self.core.db)
+        .await?;
         Ok(status(&row.unwrap_or_default(), local_date(now(), tz), tz, &self.daily_cycle))
     }
 
     /// Claims today's bonus: grants the coins and advances the streak in one
     /// transaction. Returns the coins granted and the state afterwards.
     pub(crate) async fn claim_bonus(&self, user_id: Uuid) -> AppResult<(i64, DailyBonus)> {
-        ensure!(!self.daily_cycle.is_empty(), precondition, "DAILY_BONUS_DISABLED", "the daily bonus is not available on this server");
+        ensure!(
+            !self.daily_cycle.is_empty(),
+            precondition,
+            "DAILY_BONUS_DISABLED",
+            "the daily bonus is not available on this server"
+        );
         let tz = self.user_prefs(user_id).await?.time_zone;
         let mut tx = self.core.db.begin().await?;
-        sqlx::query("INSERT INTO wallet_daily_bonuses (user_id) VALUES ($1) ON CONFLICT DO NOTHING").bind(user_id).execute(&mut *tx).await?;
-        let row: BonusRow = sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {BONUS_COLUMNS} FROM wallet_daily_bonuses WHERE user_id = $1 FOR UPDATE")))
+        sqlx::query("INSERT INTO wallet_daily_bonuses (user_id) VALUES ($1) ON CONFLICT DO NOTHING")
             .bind(user_id)
-            .fetch_one(&mut *tx)
+            .execute(&mut *tx)
             .await?;
+        let row: BonusRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT {BONUS_COLUMNS} FROM wallet_daily_bonuses WHERE user_id = $1 FOR UPDATE"
+        )))
+        .bind(user_id)
+        .fetch_one(&mut *tx)
+        .await?;
         // "Today" is read after the row lock is ours, so of two racing claims
         // the second one sees the first one's date.
         let today = local_date(now(), tz);
-        ensure!(can_claim(row.last_claimed_on, today), precondition, "DAILY_BONUS_ALREADY_CLAIMED", "today's bonus was already claimed");
+        ensure!(
+            can_claim(row.last_claimed_on, today),
+            precondition,
+            "DAILY_BONUS_ALREADY_CLAIMED",
+            "today's bonus was already claimed"
+        );
         let streak = streak_after_claim(row.last_claimed_on, row.streak, today);
-        let (_, coins) = reward(&self.daily_cycle, streak).ok_or_else(|| AppError::precondition("DAILY_BONUS_DISABLED", "the daily bonus is not available on this server"))?;
+        let (_, coins) = reward(&self.daily_cycle, streak).ok_or_else(|| {
+            AppError::precondition("DAILY_BONUS_DISABLED", "the daily bonus is not available on this server")
+        })?;
         let memo = serde_json::json!({ "date": today.to_string(), "streak": streak });
-        let granted = ledger_tx::grant(&mut tx, user_id, coins, "daily_bonus", &format!("daily_bonus:{user_id}:{today}"), &memo).await?;
+        let granted =
+            ledger_tx::grant(&mut tx, user_id, coins, "daily_bonus", &format!("daily_bonus:{user_id}:{today}"), &memo)
+                .await?;
         // The key names the day, so a grant that already exists means the day was paid.
         ensure!(granted.applied, precondition, "DAILY_BONUS_ALREADY_CLAIMED", "today's bonus was already claimed");
         let row: BonusRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -148,7 +170,15 @@ impl Wallet {
         .fetch_one(&mut *tx)
         .await?;
         tx.commit().await?;
-        self.core.analytics.track(AnalyticsEvent::new("wallet.daily_bonus").user(Some(user_id)).value(coins as f64).props(serde_json::json!({ "streak": streak }))).await;
+        self.core
+            .analytics
+            .track(
+                AnalyticsEvent::new("wallet.daily_bonus")
+                    .user(Some(user_id))
+                    .value(coins as f64)
+                    .props(serde_json::json!({ "streak": streak })),
+            )
+            .await;
         Ok((coins, status(&row, today, tz, &self.daily_cycle)))
     }
 }
@@ -198,7 +228,11 @@ mod tests {
         assert_eq!(streak_after_claim(None, 0, today), 1);
         assert_eq!(streak_after_claim(Some(day("2026-03-10")), 4, today), 5);
         assert_eq!(streak_after_claim(Some(day("2026-03-09")), 4, today), 1, "a missed day starts over");
-        assert_eq!(streak_after_claim(Some(day("2026-02-28")), 2, day("2026-03-01")), 3, "month boundaries are consecutive");
+        assert_eq!(
+            streak_after_claim(Some(day("2026-02-28")), 2, day("2026-03-01")),
+            3,
+            "month boundaries are consecutive"
+        );
     }
 
     #[test]
@@ -235,7 +269,11 @@ mod tests {
         let bonus = status(&row, day("2026-03-11"), chrono_tz::Asia::Tokyo, LADDER);
         assert!(!bonus.claimable);
         assert_eq!((bonus.streak, bonus.next_coins, bonus.next_cycle_day), (2, 15, 3));
-        assert_eq!(from_ts(bonus.next_claim_at.as_option().unwrap()), at("2026-03-11T15:00:00Z"), "midnight of the 12th in Tokyo");
+        assert_eq!(
+            from_ts(bonus.next_claim_at.as_option().unwrap()),
+            at("2026-03-11T15:00:00Z"),
+            "midnight of the 12th in Tokyo"
+        );
         assert_eq!((bonus.longest_streak, bonus.total_claims), (6, 9));
     }
 

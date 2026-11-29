@@ -123,7 +123,9 @@ impl EntryRow {
             id: self.id.to_string(),
             kind: describe::entry_kind(&self.kind).into(),
             reason: self.reason.clone(),
-            description: describe::describe(&self.kind, &self.reason, self.coins_delta, self.earnings_delta).pick(locale).to_owned(),
+            description: describe::describe(&self.kind, &self.reason, self.coins_delta, self.earnings_delta)
+                .pick(locale)
+                .to_owned(),
             coins_delta: self.coins_delta,
             earnings_delta: self.earnings_delta,
             amount: self.amount,
@@ -173,7 +175,14 @@ impl Scope {
 /// the newest). With `kept_from`, entries in which that user is a party and
 /// the other party is hidden from them are left out, inside the query, so a
 /// page stays full and its cursor comes from rows that are returned.
-pub(crate) async fn fetch_entries(db: &sqlx::PgPool, user_id: Uuid, scope: Scope, before: Option<i64>, limit: i64, kept_from: Option<Uuid>) -> AppResult<Vec<EntryRow>> {
+pub(crate) async fn fetch_entries(
+    db: &sqlx::PgPool,
+    user_id: Uuid,
+    scope: Scope,
+    before: Option<i64>,
+    limit: i64,
+    kept_from: Option<Uuid>,
+) -> AppResult<Vec<EntryRow>> {
     // One index range scan per account (`wallet_postings_account`), newest
     // first, merged. An entry appears once, at its last posting within the
     // scope — the NOT EXISTS skips any earlier posting of the same entry.
@@ -242,7 +251,14 @@ impl Wallet {
 
     /// One page of `user_id`'s history within `scope`, newest first, worded
     /// for `locale`.
-    pub(crate) async fn list_entries(&self, user_id: Uuid, reader: Reader, scope: Scope, page: &Page, locale: &str) -> AppResult<(Vec<LedgerEntry>, PageInfo)> {
+    pub(crate) async fn list_entries(
+        &self,
+        user_id: Uuid,
+        reader: Reader,
+        scope: Scope,
+        page: &Page,
+        locale: &str,
+    ) -> AppResult<(Vec<LedgerEntry>, PageInfo)> {
         let mut rows = fetch_entries(&self.core.db, user_id, scope, page.decode()?, page.fetch(), None).await?;
         let info = page.finish(&mut rows, |row| row.position);
         Ok((self.entries_to_proto(&rows, user_id, reader, locale).await?, info))
@@ -255,11 +271,19 @@ impl Wallet {
     /// refused to them altogether when they ever paid a hidden recipient
     /// (the caller checks [`Self::ensure_staff_may_look_into`] first), and
     /// the entries of such a payment are left out besides.
-    pub(crate) async fn list_entries_for_staff(&self, staff_id: Uuid, user_id: Uuid, scope: Scope, page: &Page, locale: &str) -> AppResult<(Vec<LedgerEntry>, PageInfo)> {
+    pub(crate) async fn list_entries_for_staff(
+        &self,
+        staff_id: Uuid,
+        user_id: Uuid,
+        scope: Scope,
+        page: &Page,
+        locale: &str,
+    ) -> AppResult<(Vec<LedgerEntry>, PageInfo)> {
         if staff_id == user_id {
             return self.list_entries(user_id, Reader::Owner, scope, page, locale).await;
         }
-        let mut rows = fetch_entries(&self.core.db, user_id, scope, page.decode()?, page.fetch(), Some(staff_id)).await?;
+        let mut rows =
+            fetch_entries(&self.core.db, user_id, scope, page.decode()?, page.fetch(), Some(staff_id)).await?;
         let info = page.finish(&mut rows, |row| row.position);
         Ok((self.entries_to_proto(&rows, user_id, Reader::Staff, locale).await?, info))
     }
@@ -291,16 +315,28 @@ impl Wallet {
 
     /// One entry as `user_id` sees it; `None` when it does not exist.
     pub(crate) async fn find_entry(&self, entry_id: Uuid, user_id: Uuid) -> AppResult<Option<EntryRow>> {
-        Ok(sqlx::query_as(concat!("SELECT ", entry_columns!(), ", COALESCE(p.revision, 0) AS position FROM wallet_entries e", viewer_postings!(), "WHERE e.id = $3"))
-            .bind(Account::Coins.of(user_id))
-            .bind(Account::Earnings.of(user_id))
-            .bind(entry_id)
-            .fetch_optional(&self.core.db)
-            .await?)
+        Ok(sqlx::query_as(concat!(
+            "SELECT ",
+            entry_columns!(),
+            ", COALESCE(p.revision, 0) AS position FROM wallet_entries e",
+            viewer_postings!(),
+            "WHERE e.id = $3"
+        ))
+        .bind(Account::Coins.of(user_id))
+        .bind(Account::Earnings.of(user_id))
+        .bind(entry_id)
+        .fetch_optional(&self.core.db)
+        .await?)
     }
 
     /// Converts rows to API entries, resolving every counterpart in one query.
-    pub(crate) async fn entries_to_proto(&self, rows: &[EntryRow], viewer: Uuid, reader: Reader, locale: &str) -> AppResult<Vec<LedgerEntry>> {
+    pub(crate) async fn entries_to_proto(
+        &self,
+        rows: &[EntryRow],
+        viewer: Uuid,
+        reader: Reader,
+        locale: &str,
+    ) -> AppResult<Vec<LedgerEntry>> {
         let counterparts: Vec<Uuid> = rows.iter().filter_map(|row| row.other_party(viewer)).collect();
         let users = tokuly_identity::summaries(&self.core, &counterparts).await?;
         Ok(rows.iter().map(|row| row.to_proto(viewer, reader, locale, &users)).collect())
@@ -363,7 +399,11 @@ mod tests {
         assert_eq!(transfer.counterpart_id(recipient), Some(payer));
         assert_eq!(transfer.counterpart_id(stranger), None);
         assert_eq!(row(Some(payer), None).counterpart_id(payer), None, "platform movements have no counterpart");
-        assert_eq!(row(None, Some(recipient)).counterpart_id(recipient), None, "an unlinked (deleted) payer is not named");
+        assert_eq!(
+            row(None, Some(recipient)).counterpart_id(recipient),
+            None,
+            "an unlinked (deleted) payer is not named"
+        );
     }
 
     #[test]
@@ -380,8 +420,14 @@ mod tests {
 
     #[test]
     fn the_account_filter_selects_the_scope() {
-        assert_eq!(Scope::from_filter(Some(LedgerAccount::LEDGER_ACCOUNT_COINS)), Scope { coins: true, earnings: false });
-        assert_eq!(Scope::from_filter(Some(LedgerAccount::LEDGER_ACCOUNT_EARNINGS)), Scope { coins: false, earnings: true });
+        assert_eq!(
+            Scope::from_filter(Some(LedgerAccount::LEDGER_ACCOUNT_COINS)),
+            Scope { coins: true, earnings: false }
+        );
+        assert_eq!(
+            Scope::from_filter(Some(LedgerAccount::LEDGER_ACCOUNT_EARNINGS)),
+            Scope { coins: false, earnings: true }
+        );
         assert_eq!(Scope::from_filter(Some(LedgerAccount::LEDGER_ACCOUNT_UNSPECIFIED)), Scope::ALL);
         assert_eq!(Scope::from_filter(None), Scope::ALL);
     }

@@ -9,11 +9,13 @@ use sha2::{Digest, Sha384};
 #[test]
 fn released_migrations_are_unchanged() {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
-    let table = std::fs::read_to_string(dir.join("frozen.sha384")).expect("backend/migrations/frozen.sha384 is readable");
+    let table =
+        std::fs::read_to_string(dir.join("frozen.sha384")).expect("backend/migrations/frozen.sha384 is readable");
     let mut changed = Vec::new();
     for line in table.lines().filter(|line| !line.trim().is_empty()) {
         let (sum, file) = line.split_once("  ").unwrap_or_else(|| panic!("not a `sha384sum` line: {line:?}"));
-        let sql = std::fs::read(dir.join(file)).unwrap_or_else(|e| panic!("{file} is released and cannot go away: {e}"));
+        let sql =
+            std::fs::read(dir.join(file)).unwrap_or_else(|e| panic!("{file} is released and cannot go away: {e}"));
         if hex::encode(Sha384::digest(&sql)) != sum {
             changed.push(file);
         }

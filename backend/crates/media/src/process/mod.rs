@@ -122,7 +122,11 @@ impl Progress {
             }
             *last = (percent, Instant::now());
         }
-        if lifecycle::report_progress(&self.core, self.asset_id, percent).await? { Ok(()) } else { Err(ProcessError::Cancelled) }
+        if lifecycle::report_progress(&self.core, self.asset_id, percent).await? {
+            Ok(())
+        } else {
+            Err(ProcessError::Cancelled)
+        }
     }
 
     /// Records a position within a stage that spans `from..to` percent.
@@ -253,7 +257,9 @@ impl Media {
             AssetKind::ASSET_KIND_VIDEO => self.process_video(asset, progress).await,
             AssetKind::ASSET_KIND_AUDIO => self.process_audio(asset, progress).await,
             AssetKind::ASSET_KIND_FILE => self.process_file(asset).await,
-            AssetKind::ASSET_KIND_UNSPECIFIED => Err(ProcessError::rejected("UNSUPPORTED_CONTENT", "asset has no kind")),
+            AssetKind::ASSET_KIND_UNSPECIFIED => {
+                Err(ProcessError::rejected("UNSUPPORTED_CONTENT", "asset has no kind"))
+            }
         }
     }
 
@@ -276,7 +282,10 @@ impl Media {
             return Ok(());
         }
         if !lifecycle::book_transcode(&self.core, asset, duration, budget).await? {
-            return Err(ProcessError::rejected("DAILY_TRANSCODE_LIMIT_EXCEEDED", format!("{duration:.0} s over the daily budget")));
+            return Err(ProcessError::rejected(
+                "DAILY_TRANSCODE_LIMIT_EXCEEDED",
+                format!("{duration:.0} s over the daily budget"),
+            ));
         }
         Ok(())
     }
@@ -301,7 +310,10 @@ impl Media {
         let path = dir.join("source");
         let downloaded = self.core.storage.download(Bucket::Private, &asset.original_key, &path).await?;
         if downloaded as i64 != asset.size_bytes {
-            return Err(ProcessError::rejected("SIZE_MISMATCH", format!("stored {downloaded} bytes, expected {}", asset.size_bytes)));
+            return Err(ProcessError::rejected(
+                "SIZE_MISMATCH",
+                format!("stored {downloaded} bytes, expected {}", asset.size_bytes),
+            ));
         }
         if checksum_deferred(asset) {
             let file = path.clone();

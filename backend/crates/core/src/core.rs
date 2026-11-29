@@ -11,8 +11,16 @@ use crate::{
     analytics::Analytics,
     api_tokens::ApiTokens,
     auth::{AuthLayer, Tokens},
-    bus::Bus, cache::Cache, config::Config, db,
-    error::AppResult, events, export::Exporters, flags::Flags, jobs::Jobs, keys::Keys,
+    bus::Bus,
+    cache::Cache,
+    config::Config,
+    db,
+    error::AppResult,
+    events,
+    export::Exporters,
+    flags::Flags,
+    jobs::Jobs,
+    keys::Keys,
     livekit::LiveKit,
     mail::Mailer,
     realtime::{Realtime, TopicGuards},
@@ -89,9 +97,13 @@ impl Core {
         let db = db::connect(&cfg.database_url, cfg.database_max_connections).await?;
         let cache = Cache::connect(&cfg.valkey_url).await?.with_rate_limits(cfg.rate_limits);
         if !cfg.rate_limits {
-            tracing::warn!("request rate limits are OFF (TOKULY_RATE_LIMITS=false): never expose this deployment to the internet");
+            tracing::warn!(
+                "request rate limits are OFF (TOKULY_RATE_LIMITS=false): never expose this deployment to the internet"
+            );
         }
-        let bus = Bus::connect(&cfg.nats_url, &cfg.nats_prefix).await?.with_dead_letter_retention(cfg.dead_letter_retention());
+        let bus = Bus::connect(&cfg.nats_url, &cfg.nats_prefix)
+            .await?
+            .with_dead_letter_retention(cfg.dead_letter_retention());
         bus.ensure_streams().await?;
         let tokens = Tokens::new(&keys)?.with_revocations(cache.clone()).in_namespace(&cfg.nats_prefix);
         let api_tokens = ApiTokens::default();
@@ -217,11 +229,7 @@ impl Core {
     /// ones (the realtime gateway checks only what it was told).
     pub async fn revoke_session(&self, session_id: Uuid) {
         self.tokens.revoke(session_id).await;
-        if let Err(e) = self
-            .bus
-            .publish(SESSION_REVOKED_SUBJECT, session_id.to_string())
-            .await
-        {
+        if let Err(e) = self.bus.publish(SESSION_REVOKED_SUBJECT, session_id.to_string()).await {
             tracing::warn!(error = %e, "session revocation broadcast failed");
         }
     }
@@ -284,12 +292,7 @@ impl Core {
 
     /// Emits a domain event outside of a transaction. Prefer
     /// [`events::emit`] with the open transaction when one exists.
-    pub async fn emit<T: Serialize + ?Sized>(
-        &self,
-        topic: &str,
-        actor_id: Option<Uuid>,
-        data: &T,
-    ) -> AppResult<()> {
+    pub async fn emit<T: Serialize + ?Sized>(&self, topic: &str, actor_id: Option<Uuid>, data: &T) -> AppResult<()> {
         events::emit(&self.db, topic, actor_id, data).await
     }
 

@@ -24,12 +24,14 @@ fn draft(title: &str) -> CreateAnnouncementRequest {
 }
 
 async fn create(app: &TestApp, boss: &TestUser, request: CreateAnnouncementRequest) -> ManagedAnnouncement {
-    let response: CreateAnnouncementResponse = app.call(&format!("{ANNOUNCEMENTS}/CreateAnnouncement"), Some(boss), &request).await.unwrap();
+    let response: CreateAnnouncementResponse =
+        app.call(&format!("{ANNOUNCEMENTS}/CreateAnnouncement"), Some(boss), &request).await.unwrap();
     response.announcement.into_option().unwrap()
 }
 
 async fn publish(app: &TestApp, boss: &TestUser, request: PublishAnnouncementRequest) -> ManagedAnnouncement {
-    let response: PublishAnnouncementResponse = app.call(&format!("{ANNOUNCEMENTS}/PublishAnnouncement"), Some(boss), &request).await.unwrap();
+    let response: PublishAnnouncementResponse =
+        app.call(&format!("{ANNOUNCEMENTS}/PublishAnnouncement"), Some(boss), &request).await.unwrap();
     response.announcement.into_option().unwrap()
 }
 
@@ -40,12 +42,22 @@ async fn publish_now(app: &TestApp, boss: &TestUser, id: &str) -> ManagedAnnounc
 /// The public feed as an anonymous visitor sees it (first 50 entries).
 async fn public_feed(app: &TestApp, request: ListAnnouncementsRequest) -> Vec<Announcement> {
     let request = ListAnnouncementsRequest { page: PageRequest { limit: 50, ..Default::default() }.into(), ..request };
-    let response: ListAnnouncementsResponse = app.call(&format!("{ANNOUNCEMENTS}/ListAnnouncements"), None, &request).await.unwrap();
+    let response: ListAnnouncementsResponse =
+        app.call(&format!("{ANNOUNCEMENTS}/ListAnnouncements"), None, &request).await.unwrap();
     response.announcements
 }
 
-async fn public_get(app: &TestApp, id: &str, locale: &str) -> Result<GetAnnouncementResponse, tokuly_testkit::RpcError> {
-    app.call(&format!("{ANNOUNCEMENTS}/GetAnnouncement"), None, &GetAnnouncementRequest { id: id.into(), locale: locale.into(), ..Default::default() }).await
+async fn public_get(
+    app: &TestApp,
+    id: &str,
+    locale: &str,
+) -> Result<GetAnnouncementResponse, tokuly_testkit::RpcError> {
+    app.call(
+        &format!("{ANNOUNCEMENTS}/GetAnnouncement"),
+        None,
+        &GetAnnouncementRequest { id: id.into(), locale: locale.into(), ..Default::default() },
+    )
+    .await
 }
 
 /// `announcement.published` requests in the outbox for one announcement.
@@ -54,7 +66,9 @@ async fn broadcast_recipients(app: &TestApp, announcement_id: &str) -> Vec<Notif
         .await
         .into_iter()
         .filter_map(|event| event.data::<NotificationRequest>().ok())
-        .filter(|request| request.kind == "announcement.published" && request.data["announcement_id"] == announcement_id)
+        .filter(|request| {
+            request.kind == "announcement.published" && request.data["announcement_id"] == announcement_id
+        })
         .collect()
 }
 
@@ -75,19 +89,37 @@ async fn editing_is_for_admins_and_reading_is_public() {
         assert_role_gated(&app, &format!("{ANNOUNCEMENTS}/{rpc}"), &[&user, &moderator]).await;
     }
     // The update log itself needs no account, and works with one.
-    let _: ListAnnouncementsResponse = app.call(&format!("{ANNOUNCEMENTS}/ListAnnouncements"), None, &ListAnnouncementsRequest::default()).await.unwrap();
-    let _: ListAnnouncementsResponse =
-        app.call(&format!("{ANNOUNCEMENTS}/ListAnnouncements"), Some(&user), &ListAnnouncementsRequest::default()).await.unwrap();
+    let _: ListAnnouncementsResponse = app
+        .call(&format!("{ANNOUNCEMENTS}/ListAnnouncements"), None, &ListAnnouncementsRequest::default())
+        .await
+        .unwrap();
+    let _: ListAnnouncementsResponse = app
+        .call(&format!("{ANNOUNCEMENTS}/ListAnnouncements"), Some(&user), &ListAnnouncementsRequest::default())
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
 async fn announcement_goes_from_draft_to_published_and_back() {
     let (app, _admin) = start().await;
     let boss = app.user_with_roles("boss", &["admin"]).await;
-    let image = Image { url: "https://cdn.tokuly.example/media/news/stamps.webp".into(), width: 1200, height: 630, ..Default::default() };
+    let image = Image {
+        url: "https://cdn.tokuly.example/media/news/stamps.webp".into(),
+        width: 1200,
+        height: 630,
+        ..Default::default()
+    };
 
-    let created =
-        create(&app, &boss, CreateAnnouncementRequest { image: image.clone().into(), pinned: true, ..draft("スタンプが作れるようになりました!") }).await;
+    let created = create(
+        &app,
+        &boss,
+        CreateAnnouncementRequest {
+            image: image.clone().into(),
+            pinned: true,
+            ..draft("スタンプが作れるようになりました!")
+        },
+    )
+    .await;
     assert_eq!(created.status, AnnouncementStatus::ANNOUNCEMENT_STATUS_DRAFT);
     assert_eq!(created.category, AnnouncementCategory::ANNOUNCEMENT_CATEGORY_UPDATE, "the default category");
     assert_eq!(created.author.id, boss.id.to_string());
@@ -126,7 +158,10 @@ async fn announcement_goes_from_draft_to_published_and_back() {
     // Public, in the reader's language. The test client sends `Accept-Language: ja`.
     let japanese = public_get(&app, &created.id, "").await.unwrap().announcement.into_option().unwrap();
     assert_eq!((japanese.locale.as_str(), japanese.title.as_str()), ("ja", "スタンプが作れるようになりました!"));
-    assert_eq!(japanese.summary, "スタンプを自分で作れます。", "the summary falls back to the start of the body, without Markdown");
+    assert_eq!(
+        japanese.summary, "スタンプを自分で作れます。",
+        "the summary falls back to the start of the body, without Markdown"
+    );
     assert_eq!(japanese.image.url, image.url);
     let english = public_get(&app, &created.id, "en-US").await.unwrap().announcement.into_option().unwrap();
     assert_eq!(
@@ -158,7 +193,11 @@ async fn announcement_goes_from_draft_to_published_and_back() {
         .unwrap();
     assert!(cleared.announcement.image.is_unset());
     let unpublished: UnpublishAnnouncementResponse = app
-        .call(&format!("{ANNOUNCEMENTS}/UnpublishAnnouncement"), Some(&boss), &UnpublishAnnouncementRequest { id: created.id.clone(), ..Default::default() })
+        .call(
+            &format!("{ANNOUNCEMENTS}/UnpublishAnnouncement"),
+            Some(&boss),
+            &UnpublishAnnouncementRequest { id: created.id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
     assert_eq!(unpublished.announcement.status, AnnouncementStatus::ANNOUNCEMENT_STATUS_DRAFT);
@@ -174,7 +213,11 @@ async fn announcement_goes_from_draft_to_published_and_back() {
     assert_eq!(twice.reason, "ANNOUNCEMENT_NOT_PUBLISHED");
 
     let _: DeleteAnnouncementResponse = app
-        .call(&format!("{ANNOUNCEMENTS}/DeleteAnnouncement"), Some(&boss), &DeleteAnnouncementRequest { id: created.id.clone(), ..Default::default() })
+        .call(
+            &format!("{ANNOUNCEMENTS}/DeleteAnnouncement"),
+            Some(&boss),
+            &DeleteAnnouncementRequest { id: created.id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
     let gone = app
@@ -191,7 +234,11 @@ async fn announcement_goes_from_draft_to_published_and_back() {
         .call(
             &format!("{SYSTEM}/ListAuditLog"),
             Some(&boss),
-            &ListAuditLogRequest { target_type: "announcement".into(), target_id: created.id.clone(), ..Default::default() },
+            &ListAuditLogRequest {
+                target_type: "announcement".into(),
+                target_id: created.id.clone(),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -218,20 +265,32 @@ async fn public_feed_puts_pinned_first_and_pages() {
     let pinned = create(
         &app,
         &boss,
-        CreateAnnouncementRequest { pinned: true, category: AnnouncementCategory::ANNOUNCEMENT_CATEGORY_IMPORTANT.into(), ..draft(&format!("{tag} 2")) },
+        CreateAnnouncementRequest {
+            pinned: true,
+            category: AnnouncementCategory::ANNOUNCEMENT_CATEGORY_IMPORTANT.into(),
+            ..draft(&format!("{tag} 2"))
+        },
     )
     .await;
     let newer = create(&app, &boss, draft(&format!("{tag} 3"))).await;
     for announcement in [&older, &pinned, &newer] {
         publish_now(&app, &boss, &announcement.id).await;
     }
-    let mine = |feed: &[Announcement]| feed.iter().filter(|a| a.title.starts_with(&tag)).map(|a| a.id.clone()).collect::<Vec<_>>();
+    let mine = |feed: &[Announcement]| {
+        feed.iter().filter(|a| a.title.starts_with(&tag)).map(|a| a.id.clone()).collect::<Vec<_>>()
+    };
 
     // Pinned first, then newest first.
     let feed = public_feed(&app, ListAnnouncementsRequest::default()).await;
     assert_eq!(mine(&feed), vec![pinned.id.clone(), newer.id.clone(), older.id.clone()]);
-    let important =
-        public_feed(&app, ListAnnouncementsRequest { category: AnnouncementCategory::ANNOUNCEMENT_CATEGORY_IMPORTANT.into(), ..Default::default() }).await;
+    let important = public_feed(
+        &app,
+        ListAnnouncementsRequest {
+            category: AnnouncementCategory::ANNOUNCEMENT_CATEGORY_IMPORTANT.into(),
+            ..Default::default()
+        },
+    )
+    .await;
     assert_eq!(mine(&important), vec![pinned.id.clone()]);
 
     // Walking the whole feed one entry per page visits each announcement once, in the same order.
@@ -242,7 +301,10 @@ async fn public_feed_puts_pinned_first_and_pages() {
             .call(
                 &format!("{ANNOUNCEMENTS}/ListAnnouncements"),
                 None,
-                &ListAnnouncementsRequest { page: PageRequest { limit: 1, cursor: cursor.clone(), ..Default::default() }.into(), ..Default::default() },
+                &ListAnnouncementsRequest {
+                    page: PageRequest { limit: 1, cursor: cursor.clone(), ..Default::default() }.into(),
+                    ..Default::default()
+                },
             )
             .await
             .unwrap();
@@ -272,7 +334,12 @@ async fn public_feed_puts_pinned_first_and_pages() {
                 )
                 .await
                 .unwrap();
-            response.announcements.into_iter().filter(|a| a.title.ja.starts_with(tag.as_str())).map(|a| a.id.clone()).collect::<Vec<_>>()
+            response
+                .announcements
+                .into_iter()
+                .filter(|a| a.title.ja.starts_with(tag.as_str()))
+                .map(|a| a.id.clone())
+                .collect::<Vec<_>>()
         }
     };
     assert_eq!(
@@ -294,7 +361,12 @@ async fn scheduled_announcements_stay_hidden_until_their_time() {
     let scheduled = publish(
         &app,
         &boss,
-        PublishAnnouncementRequest { id: created.id.clone(), publish_at: tokuly_core::time::ts(in_an_hour), notify_users: true, ..Default::default() },
+        PublishAnnouncementRequest {
+            id: created.id.clone(),
+            publish_at: tokuly_core::time::ts(in_an_hour),
+            notify_users: true,
+            ..Default::default()
+        },
     )
     .await;
     assert_eq!(scheduled.status, AnnouncementStatus::ANNOUNCEMENT_STATUS_SCHEDULED);
@@ -354,7 +426,14 @@ async fn announcement_input_is_validated() {
         ("IMAGE_INVALID", CreateAnnouncementRequest { image: bad_image.clone().into(), ..draft("x") }),
     ];
     for (reason, request) in creations {
-        let err = app.call::<_, CreateAnnouncementResponse>(&format!("{ANNOUNCEMENTS}/CreateAnnouncement"), Some(&boss), &request).await.unwrap_err();
+        let err = app
+            .call::<_, CreateAnnouncementResponse>(
+                &format!("{ANNOUNCEMENTS}/CreateAnnouncement"),
+                Some(&boss),
+                &request,
+            )
+            .await
+            .unwrap_err();
         assert_eq!((err.code.as_str(), err.reason.as_str()), ("invalid_argument", reason), "{err}");
     }
     // An unknown category number is refused (sent as raw JSON: the typed request cannot express it).
@@ -370,12 +449,35 @@ async fn announcement_input_is_validated() {
 
     let existing = create(&app, &boss, draft("検証用")).await;
     let updates: Vec<(&str, UpdateAnnouncementRequest)> = vec![
-        ("ANNOUNCEMENT_NOT_FOUND", UpdateAnnouncementRequest { id: Uuid::now_v7().to_string(), pinned: Some(true), ..Default::default() }),
+        (
+            "ANNOUNCEMENT_NOT_FOUND",
+            UpdateAnnouncementRequest { id: Uuid::now_v7().to_string(), pinned: Some(true), ..Default::default() },
+        ),
         ("INVALID_ID", UpdateAnnouncementRequest { id: "nope".into(), ..Default::default() }),
-        ("TITLE_INVALID", UpdateAnnouncementRequest { id: existing.id.clone(), title: text("", "").into(), ..Default::default() }),
-        ("BODY_INVALID", UpdateAnnouncementRequest { id: existing.id.clone(), body: text("", "only english").into(), ..Default::default() }),
-        ("SUMMARY_TOO_LONG", UpdateAnnouncementRequest { id: existing.id.clone(), summary: text("ok", &"x".repeat(301)).into(), ..Default::default() }),
-        ("IMAGE_INVALID", UpdateAnnouncementRequest { id: existing.id.clone(), image: bad_image.into(), ..Default::default() }),
+        (
+            "TITLE_INVALID",
+            UpdateAnnouncementRequest { id: existing.id.clone(), title: text("", "").into(), ..Default::default() },
+        ),
+        (
+            "BODY_INVALID",
+            UpdateAnnouncementRequest {
+                id: existing.id.clone(),
+                body: text("", "only english").into(),
+                ..Default::default()
+            },
+        ),
+        (
+            "SUMMARY_TOO_LONG",
+            UpdateAnnouncementRequest {
+                id: existing.id.clone(),
+                summary: text("ok", &"x".repeat(301)).into(),
+                ..Default::default()
+            },
+        ),
+        (
+            "IMAGE_INVALID",
+            UpdateAnnouncementRequest { id: existing.id.clone(), image: bad_image.into(), ..Default::default() },
+        ),
         (
             "CATEGORY_INVALID",
             UpdateAnnouncementRequest {
@@ -386,16 +488,33 @@ async fn announcement_input_is_validated() {
         ),
     ];
     for (reason, request) in updates {
-        let err = app.call::<_, UpdateAnnouncementResponse>(&format!("{ANNOUNCEMENTS}/UpdateAnnouncement"), Some(&boss), &request).await.unwrap_err();
+        let err = app
+            .call::<_, UpdateAnnouncementResponse>(
+                &format!("{ANNOUNCEMENTS}/UpdateAnnouncement"),
+                Some(&boss),
+                &request,
+            )
+            .await
+            .unwrap_err();
         assert_eq!(err.reason, reason, "{err}");
     }
     for rpc in ["PublishAnnouncement", "UnpublishAnnouncement", "DeleteAnnouncement"] {
-        let err =
-            app.call::<_, serde_json::Value>(&format!("{ANNOUNCEMENTS}/{rpc}"), Some(&boss), &serde_json::json!({ "id": Uuid::now_v7() })).await.unwrap_err();
+        let err = app
+            .call::<_, serde_json::Value>(
+                &format!("{ANNOUNCEMENTS}/{rpc}"),
+                Some(&boss),
+                &serde_json::json!({ "id": Uuid::now_v7() }),
+            )
+            .await
+            .unwrap_err();
         assert_eq!((err.code.as_str(), err.reason.as_str()), ("not_found", "ANNOUNCEMENT_NOT_FOUND"), "{rpc}");
     }
     let unchanged: GetManagedAnnouncementResponse = app
-        .call(&format!("{ANNOUNCEMENTS}/GetManagedAnnouncement"), Some(&boss), &GetManagedAnnouncementRequest { id: existing.id.clone(), ..Default::default() })
+        .call(
+            &format!("{ANNOUNCEMENTS}/GetManagedAnnouncement"),
+            Some(&boss),
+            &GetManagedAnnouncementRequest { id: existing.id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
     assert_eq!(unchanged.announcement.title.ja, "検証用");
@@ -410,7 +529,11 @@ async fn publishing_with_notify_reaches_every_active_user_exactly_once() {
     let signed_out = app.user("signed_out").await;
     app.identity.revoke_all_sessions(signed_out.id, None).await.unwrap();
     let dormant = app.user("dormant").await;
-    sqlx::query("UPDATE sessions SET last_active_at = now() - interval '90 days' WHERE user_id = $1").bind(dormant.id).execute(&app.core.db).await.unwrap();
+    sqlx::query("UPDATE sessions SET last_active_at = now() - interval '90 days' WHERE user_id = $1")
+        .bind(dormant.id)
+        .execute(&app.core.db)
+        .await
+        .unwrap();
     let banned = app.user("banned").await;
     app.identity.set_banned(banned.id, Some("test")).await.unwrap();
 
@@ -435,14 +558,27 @@ async fn publishing_with_notify_reaches_every_active_user_exactly_once() {
 
     // Republish with it; in production the queued job does what we run by hand here.
     let _: UnpublishAnnouncementResponse = app
-        .call(&format!("{ANNOUNCEMENTS}/UnpublishAnnouncement"), Some(&boss), &UnpublishAnnouncementRequest { id: created.id.clone(), ..Default::default() })
+        .call(
+            &format!("{ANNOUNCEMENTS}/UnpublishAnnouncement"),
+            Some(&boss),
+            &UnpublishAnnouncementRequest { id: created.id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
-    let published = publish(&app, &boss, PublishAnnouncementRequest { id: created.id.clone(), notify_users: true, ..Default::default() }).await;
+    let published = publish(
+        &app,
+        &boss,
+        PublishAnnouncementRequest { id: created.id.clone(), notify_users: true, ..Default::default() },
+    )
+    .await;
     assert!(published.notify_users && published.notified_at.is_unset());
     let queued_at = || async {
         let at: Option<chrono::DateTime<chrono::Utc>> =
-            sqlx::query_scalar("SELECT broadcast_queued_at FROM announcements WHERE id = $1").bind(announcement_id).fetch_one(&app.core.db).await.unwrap();
+            sqlx::query_scalar("SELECT broadcast_queued_at FROM announcements WHERE id = $1")
+                .bind(announcement_id)
+                .fetch_one(&app.core.db)
+                .await
+                .unwrap();
         at
     };
     let first_queued = queued_at().await;
@@ -468,7 +604,11 @@ async fn publishing_with_notify_reaches_every_active_user_exactly_once() {
     assert!(notice.inbox && notice.push);
 
     let finished: GetManagedAnnouncementResponse = app
-        .call(&format!("{ANNOUNCEMENTS}/GetManagedAnnouncement"), Some(&boss), &GetManagedAnnouncementRequest { id: created.id.clone(), ..Default::default() })
+        .call(
+            &format!("{ANNOUNCEMENTS}/GetManagedAnnouncement"),
+            Some(&boss),
+            &GetManagedAnnouncementRequest { id: created.id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
     assert!(finished.announcement.notified_at.is_set());
@@ -477,10 +617,19 @@ async fn publishing_with_notify_reaches_every_active_user_exactly_once() {
     // A duplicated or retried job, or publishing it again, never notifies twice.
     admin.run_broadcast(BroadcastJob { announcement_id }).await.unwrap();
     let _: UnpublishAnnouncementResponse = app
-        .call(&format!("{ANNOUNCEMENTS}/UnpublishAnnouncement"), Some(&boss), &UnpublishAnnouncementRequest { id: created.id.clone(), ..Default::default() })
+        .call(
+            &format!("{ANNOUNCEMENTS}/UnpublishAnnouncement"),
+            Some(&boss),
+            &UnpublishAnnouncementRequest { id: created.id.clone(), ..Default::default() },
+        )
         .await
         .unwrap();
-    publish(&app, &boss, PublishAnnouncementRequest { id: created.id.clone(), notify_users: true, ..Default::default() }).await;
+    publish(
+        &app,
+        &boss,
+        PublishAnnouncementRequest { id: created.id.clone(), notify_users: true, ..Default::default() },
+    )
+    .await;
     admin.run_broadcast(BroadcastJob { announcement_id }).await.unwrap();
     assert_eq!(broadcast_recipients(&app, &created.id).await.len(), sent.len());
 

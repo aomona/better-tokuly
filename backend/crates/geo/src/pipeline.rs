@@ -391,10 +391,10 @@ impl Geo {
                     if let Some(bucket) = state.odometer.add(position, at_ms, sample.accuracy, activity as i32, speed) {
                         self.store_hours(user_id, &bucket, &state.pin.area, &state.region).await?;
                     }
-                    if state.odometer.due(at_ms, ODOMETER_EVERY_MS) {
-                        if let Some(bucket) = state.odometer.take() {
-                            self.store_hours(user_id, &bucket, &state.pin.area, &state.region).await?;
-                        }
+                    if state.odometer.due(at_ms, ODOMETER_EVERY_MS)
+                        && let Some(bucket) = state.odometer.take()
+                    {
+                        self.store_hours(user_id, &bucket, &state.pin.area, &state.region).await?;
                     }
                     if !sample.mocked {
                         self.leave_footprint(user_id, ctx, state, position, at_ms, previous, effects).await?;

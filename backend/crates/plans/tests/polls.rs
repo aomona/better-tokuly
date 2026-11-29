@@ -437,7 +437,7 @@ async fn the_creator_runs_the_poll() {
     assert_eq!(first.polls.iter().map(|poll| poll.id.clone()).collect::<Vec<_>>(), [third.id.clone(), poll.id.clone()]);
     let rest: ListPollsResponse = ctx.call(POLLS, "ListPolls", mika, &page(&info.next_cursor)).await.unwrap();
     assert!(!rest.page.as_option().unwrap().has_more);
-    assert_eq!(rest.polls.iter().map(|poll| poll.id.clone()).collect::<Vec<_>>(), [second.id.clone()]);
+    assert_eq!(rest.polls.iter().map(|poll| poll.id.clone()).collect::<Vec<_>>(), [second.id.as_str()]);
     let yuis: ListPollsResponse = ctx.call(POLLS, "ListPolls", yui, &ListPollsRequest::default()).await.unwrap();
     assert_eq!(yuis.polls.iter().map(|poll| poll.id.clone()).collect::<Vec<_>>(), [poll.id.clone(), second.id.clone()]);
     assert!(yuis.polls[0].answered_by_me && !yuis.polls[0].mine);

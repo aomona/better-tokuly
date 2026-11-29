@@ -7,7 +7,8 @@ use tokuly_testkit::{RpcError, TestApp, TestUser};
 use tokuly_wallet::WalletConfig;
 
 async fn status(app: &TestApp, user: &TestUser) -> DailyBonus {
-    let response: GetDailyBonusResponse = app.call(&format!("{WALLET}/GetDailyBonus"), Some(user), &GetDailyBonusRequest::default()).await.unwrap();
+    let response: GetDailyBonusResponse =
+        app.call(&format!("{WALLET}/GetDailyBonus"), Some(user), &GetDailyBonusRequest::default()).await.unwrap();
     response.bonus.into_option().unwrap()
 }
 
@@ -31,7 +32,12 @@ async fn seed_streak(app: &TestApp, user: &TestUser, time_zone: &str, days_ago: 
 }
 
 async fn set_time_zone(app: &TestApp, user: &TestUser, time_zone: &str) {
-    sqlx::query("UPDATE users SET time_zone = $2 WHERE id = $1").bind(user.id).bind(time_zone).execute(&app.core.db).await.unwrap();
+    sqlx::query("UPDATE users SET time_zone = $2 WHERE id = $1")
+        .bind(user.id)
+        .bind(time_zone)
+        .execute(&app.core.db)
+        .await
+        .unwrap();
 }
 
 #[tokio::test]
@@ -49,10 +55,16 @@ async fn the_bonus_is_claimed_once_a_day() {
     assert_eq!(claimed.balance.as_option().unwrap().coins, 10);
     let after = claimed.bonus.as_option().unwrap();
     assert!(!after.claimable);
-    assert_eq!((after.streak, after.next_coins, after.next_cycle_day, after.longest_streak, after.total_claims), (1, 10, 2, 1, 1));
+    assert_eq!(
+        (after.streak, after.next_coins, after.next_cycle_day, after.longest_streak, after.total_claims),
+        (1, 10, 2, 1, 1)
+    );
     let next_claim_at = tokuly_core::time::from_ts(after.next_claim_at.as_option().expect("tomorrow is announced"));
     let wait = next_claim_at - chrono::Utc::now();
-    assert!(wait > chrono::Duration::zero() && wait <= chrono::Duration::hours(24), "the next bonus unlocks at the user's next midnight");
+    assert!(
+        wait > chrono::Duration::zero() && wait <= chrono::Duration::hours(24),
+        "the next bonus unlocks at the user's next midnight"
+    );
 
     let err = claim(&app, &user).await.unwrap_err();
     assert_eq!((err.code.as_str(), err.reason.as_str()), ("failed_precondition", "DAILY_BONUS_ALREADY_CLAIMED"));
@@ -61,13 +73,26 @@ async fn the_bonus_is_claimed_once_a_day() {
 
     let entries = history(&app, &user).await;
     assert_eq!(entries.len(), 1);
-    assert_eq!((entries[0].reason.as_str(), entries[0].description.as_str(), entries[0].coins_delta), ("daily_bonus", "ログインボーナス", 10));
+    assert_eq!(
+        (entries[0].reason.as_str(), entries[0].description.as_str(), entries[0].coins_delta),
+        ("daily_bonus", "ログインボーナス", 10)
+    );
     // Their own action: no "coins received" fuss.
     assert!(notifications(&app, &user, "wallet.received").await.is_empty());
 
-    let err = app.call::<_, ClaimDailyBonusResponse>(&format!("{WALLET}/ClaimDailyBonus"), None, &ClaimDailyBonusRequest::default()).await.unwrap_err();
+    let err = app
+        .call::<_, ClaimDailyBonusResponse>(
+            &format!("{WALLET}/ClaimDailyBonus"),
+            None,
+            &ClaimDailyBonusRequest::default(),
+        )
+        .await
+        .unwrap_err();
     assert_eq!(err.reason, "SIGN_IN_REQUIRED");
-    let err = app.call::<_, GetDailyBonusResponse>(&format!("{WALLET}/GetDailyBonus"), None, &GetDailyBonusRequest::default()).await.unwrap_err();
+    let err = app
+        .call::<_, GetDailyBonusResponse>(&format!("{WALLET}/GetDailyBonus"), None, &GetDailyBonusRequest::default())
+        .await
+        .unwrap_err();
     assert_eq!(err.reason, "SIGN_IN_REQUIRED");
 }
 
@@ -79,7 +104,11 @@ async fn consecutive_days_grow_the_streak_and_the_reward() {
 
     let before = status(&app, &user).await;
     assert!(before.claimable);
-    assert_eq!((before.streak, before.next_coins, before.next_cycle_day), (6, 50, 7), "yesterday's streak is alive; day 7 pays the most");
+    assert_eq!(
+        (before.streak, before.next_coins, before.next_cycle_day),
+        (6, 50, 7),
+        "yesterday's streak is alive; day 7 pays the most"
+    );
 
     let claimed = claim(&app, &user).await.unwrap();
     assert_eq!(claimed.coins, 50);

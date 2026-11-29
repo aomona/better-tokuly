@@ -148,13 +148,27 @@ fn provider_error(context: &'static str, error: AppError) -> AppError {
 impl Wallet {
     /// Starts buying `package_id` through the named provider (empty = the
     /// default one). See `WalletService.StartPurchase`.
-    pub(crate) async fn open_purchase(&self, user_id: Uuid, package_id: Uuid, provider_name: &str, idempotency_key: &str) -> AppResult<PurchaseRow> {
-        ensure!(idempotency_key.len() <= 200, invalid, "IDEMPOTENCY_KEY_INVALID", "an idempotency key is at most 200 characters");
+    pub(crate) async fn open_purchase(
+        &self,
+        user_id: Uuid,
+        package_id: Uuid,
+        provider_name: &str,
+        idempotency_key: &str,
+    ) -> AppResult<PurchaseRow> {
+        ensure!(
+            idempotency_key.len() <= 200,
+            invalid,
+            "IDEMPOTENCY_KEY_INVALID",
+            "an idempotency key is at most 200 characters"
+        );
         let provider = self.resolve_provider(provider_name)?;
         if let Some(existing) = purchase_by_key(&self.core.db, user_id, idempotency_key).await? {
             return self.resume_purchase(existing, package_id, provider).await;
         }
-        self.core.cache.rate_limit(&format!("wallet:purchase:{user_id}"), 30, std::time::Duration::from_secs(3600)).await?;
+        self.core
+            .cache
+            .rate_limit(&format!("wallet:purchase:{user_id}"), 30, std::time::Duration::from_secs(3600))
+            .await?;
         let package = self.package_on_sale(package_id).await?;
         let ceiling = spending::ceiling_for(&self.core, user_id).await?;
         // Under the account lock every charge of the user takes, so that two
@@ -166,7 +180,13 @@ impl Wallet {
             drop(tx);
             return self.resume_purchase(existing, package_id, provider).await;
         }
-        spending::check(&mut tx, user_id, ceiling, spending::purchase_yen(&package.currency, package.price_minor, package.coins)).await?;
+        spending::check(
+            &mut tx,
+            user_id,
+            ceiling,
+            spending::purchase_yen(&package.currency, package.price_minor, package.coins),
+        )
+        .await?;
         let purchase = self.insert_purchase(&mut tx, user_id, &package, provider.name(), idempotency_key).await?;
         tx.commit().await?;
         self.open_checkout(purchase, provider).await
@@ -175,7 +195,12 @@ impl Wallet {
     /// A start repeated with the key of an earlier one. Normally a retry has
     /// nothing left to do; only a start that died before its checkout
     /// existed is picked up where it stopped.
-    async fn resume_purchase(&self, existing: PurchaseRow, package_id: Uuid, provider: Arc<dyn PaymentProvider>) -> AppResult<PurchaseRow> {
+    async fn resume_purchase(
+        &self,
+        existing: PurchaseRow,
+        package_id: Uuid,
+        provider: Arc<dyn PaymentProvider>,
+    ) -> AppResult<PurchaseRow> {
         ensure!(
             existing.package_id == package_id && existing.provider == provider.name(),
             already_exists,
@@ -188,7 +213,14 @@ impl Wallet {
         Ok(existing)
     }
 
-    async fn insert_purchase(&self, tx: &mut Transaction<'_, Postgres>, user_id: Uuid, package: &PackageRow, provider: &str, idempotency_key: &str) -> AppResult<PurchaseRow> {
+    async fn insert_purchase(
+        &self,
+        tx: &mut Transaction<'_, Postgres>,
+        user_id: Uuid,
+        package: &PackageRow,
+        provider: &str,
+        idempotency_key: &str,
+    ) -> AppResult<PurchaseRow> {
         Ok(sqlx::query_as(concat!(
             "INSERT INTO wallet_purchases (user_id, package_id, sku, coins, bonus_coins, price_minor, currency, provider, idempotency_key, expires_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + make_interval(mins => $10))
@@ -217,7 +249,9 @@ impl Wallet {
             Ok(checkout) if !checkout.reference.is_empty() => checkout,
             failure => {
                 self.close_unpaid(purchase.id, "failed", "checkout_error").await?;
-                let error = failure.err().unwrap_or_else(|| AppError::internal(anyhow::anyhow!("provider returned an empty checkout reference")));
+                let error = failure.err().unwrap_or_else(|| {
+                    AppError::internal(anyhow::anyhow!("provider returned an empty checkout reference"))
+                });
                 return Err(provider_error("create a checkout", error));
             }
         };
@@ -240,10 +274,11 @@ impl Wallet {
                 if let Err(e) = provider.cancel_checkout(&order, &checkout.reference).await {
                     tracing::warn!(purchase_id = %purchase.id, error = %e, "provider could not void a duplicate checkout");
                 }
-                let current: PurchaseRow = sqlx::query_as(concat!("SELECT ", purchase_columns!(), " FROM wallet_purchases WHERE id = $1"))
-                    .bind(purchase.id)
-                    .fetch_one(&self.core.db)
-                    .await?;
+                let current: PurchaseRow =
+                    sqlx::query_as(concat!("SELECT ", purchase_columns!(), " FROM wallet_purchases WHERE id = $1"))
+                        .bind(purchase.id)
+                        .fetch_one(&self.core.db)
+                        .await?;
                 return Ok(current);
             }
             // The unique index on (provider, provider_ref): the provider reused a reference.
@@ -255,7 +290,12 @@ impl Wallet {
 
     /// Asks the provider about a purchase of `user_id` and acts on the answer.
     /// See `WalletService.ConfirmPurchase`.
-    pub(crate) async fn confirm_payment(&self, user_id: Uuid, purchase_id: Uuid, client_proof: &str) -> AppResult<PurchaseRow> {
+    pub(crate) async fn confirm_payment(
+        &self,
+        user_id: Uuid,
+        purchase_id: Uuid,
+        client_proof: &str,
+    ) -> AppResult<PurchaseRow> {
         let purchase = self.find_purchase(user_id, purchase_id).await?;
         // Only completed is final. A failed, cancelled or expired purchase is
         // asked about again: the buyer may have retried the payment or paid at
@@ -266,7 +306,10 @@ impl Wallet {
         let (Some(provider), Some(order)) = (self.provider(&purchase.provider), purchase.order(&self.core)) else {
             return Ok(purchase);
         };
-        let state = provider.confirm(&order, &purchase.provider_ref, client_proof).await.map_err(|e| provider_error("confirm a payment", e))?;
+        let state = provider
+            .confirm(&order, &purchase.provider_ref, client_proof)
+            .await
+            .map_err(|e| provider_error("confirm a payment", e))?;
         self.apply_payment_state(purchase, state, Trigger::Buyer).await
     }
 
@@ -274,21 +317,32 @@ impl Wallet {
     /// webhook). Safe to call any number of times for the same payment.
     /// Fails with `PURCHASE_NOT_FOUND` for a reference this wallet never issued.
     pub async fn settle_purchase(&self, provider: &str, reference: &str, state: PaymentState) -> AppResult<()> {
-        let purchase: Option<PurchaseRow> = sqlx::query_as(concat!("SELECT ", purchase_columns!(), " FROM wallet_purchases WHERE provider = $1 AND provider_ref = $2 AND provider_ref <> ''"))
-            .bind(provider)
-            .bind(reference)
-            .fetch_optional(&self.core.db)
-            .await?;
+        let purchase: Option<PurchaseRow> = sqlx::query_as(concat!(
+            "SELECT ",
+            purchase_columns!(),
+            " FROM wallet_purchases WHERE provider = $1 AND provider_ref = $2 AND provider_ref <> ''"
+        ))
+        .bind(provider)
+        .bind(reference)
+        .fetch_optional(&self.core.db)
+        .await?;
         let purchase = purchase.or_not_found("PURCHASE_NOT_FOUND", "no purchase has this checkout reference")?;
         self.apply_payment_state(purchase, state, Trigger::Background).await?;
         Ok(())
     }
 
-    async fn apply_payment_state(&self, purchase: PurchaseRow, state: PaymentState, trigger: Trigger) -> AppResult<PurchaseRow> {
+    async fn apply_payment_state(
+        &self,
+        purchase: PurchaseRow,
+        state: PaymentState,
+        trigger: Trigger,
+    ) -> AppResult<PurchaseRow> {
         match state {
             PaymentState::Paid => self.complete_purchase(purchase.id, trigger).await,
             // Only a purchase still waiting can fail; closed ones stay as they are.
-            PaymentState::Failed { reason } => Ok(self.close_unpaid(purchase.id, "failed", &reason).await?.unwrap_or(purchase)),
+            PaymentState::Failed { reason } => {
+                Ok(self.close_unpaid(purchase.id, "failed", &reason).await?.unwrap_or(purchase))
+            }
             PaymentState::Pending => Ok(purchase),
         }
     }
@@ -297,18 +351,22 @@ impl Wallet {
     /// transaction. Repeating it changes nothing.
     async fn complete_purchase(&self, purchase_id: Uuid, trigger: Trigger) -> AppResult<PurchaseRow> {
         let mut tx = self.core.db.begin().await?;
-        let purchase: PurchaseRow = sqlx::query_as(concat!("SELECT ", purchase_columns!(), " FROM wallet_purchases WHERE id = $1 FOR UPDATE"))
-            .bind(purchase_id)
-            .fetch_optional(&mut *tx)
-            .await?
-            .or_not_found("PURCHASE_NOT_FOUND", "purchase not found")?;
+        let purchase: PurchaseRow =
+            sqlx::query_as(concat!("SELECT ", purchase_columns!(), " FROM wallet_purchases WHERE id = $1 FOR UPDATE"))
+                .bind(purchase_id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .or_not_found("PURCHASE_NOT_FOUND", "purchase not found")?;
         if purchase.status == "completed" {
             return Ok(purchase);
         }
-        let user_id = purchase.user_id.ok_or_else(|| AppError::precondition("PURCHASE_ORPHANED", "the buyer's account no longer exists"))?;
+        let user_id = purchase
+            .user_id
+            .ok_or_else(|| AppError::precondition("PURCHASE_ORPHANED", "the buyer's account no longer exists"))?;
         let total = purchase.total_coins();
         let memo = serde_json::json!({ "purchase_id": purchase.id, "sku": purchase.sku, "provider": purchase.provider, "bonus_coins": purchase.bonus_coins });
-        let granted = ledger_tx::grant(&mut tx, user_id, total, "purchase", &format!("purchase:{}", purchase.id), &memo).await?;
+        let granted =
+            ledger_tx::grant(&mut tx, user_id, total, "purchase", &format!("purchase:{}", purchase.id), &memo).await?;
         let purchase: PurchaseRow = sqlx::query_as(concat!(
             "UPDATE wallet_purchases SET status = 'completed', completed_at = now(), entry_id = $2, failure_reason = '' WHERE id = $1 RETURNING ",
             purchase_columns!()
@@ -321,7 +379,10 @@ impl Wallet {
             user_id,
             "wallet.purchase",
             Localized::new("コインを購入しました!", "Coins purchased!"),
-            Localized::new(format!("{}コインがウォレットに追加されたよ!", format_coins(total)), format!("{} coins were added to your wallet.", format_coins(total))),
+            Localized::new(
+                format!("{}コインがウォレットに追加されたよ!", format_coins(total)),
+                format!("{} coins were added to your wallet.", format_coins(total)),
+            ),
             "/wallet",
         )
         .collapse(format!("wallet.purchase:{}", purchase.id))
@@ -334,7 +395,16 @@ impl Wallet {
         tx.commit().await?;
         tracing::info!(purchase_id = %purchase.id, %user_id, coins = total, provider = %purchase.provider, "purchase completed");
         let sale = serde_json::json!({ "sku": purchase.sku, "provider": purchase.provider, "price_minor": purchase.price_minor, "currency": purchase.currency });
-        self.core.analytics.track(AnalyticsEvent::new("wallet.purchase").user(Some(user_id)).subject("purchase", purchase.id).value(total as f64).props(sale)).await;
+        self.core
+            .analytics
+            .track(
+                AnalyticsEvent::new("wallet.purchase")
+                    .user(Some(user_id))
+                    .subject("purchase", purchase.id)
+                    .value(total as f64)
+                    .props(sale),
+            )
+            .await;
         self.push(user_id, Event::PurchaseUpdated(Box::new(purchase.to_proto()))).await;
         Ok(purchase)
     }
@@ -342,7 +412,12 @@ impl Wallet {
     /// Moves a still-pending purchase to a closed, unpaid status
     /// (`failed`, `cancelled` or `expired`) and voids its checkout. `None`
     /// when it was not pending.
-    async fn close_unpaid(&self, purchase_id: Uuid, status: &'static str, failure_reason: &str) -> AppResult<Option<PurchaseRow>> {
+    async fn close_unpaid(
+        &self,
+        purchase_id: Uuid,
+        status: &'static str,
+        failure_reason: &str,
+    ) -> AppResult<Option<PurchaseRow>> {
         let failure_reason: String = failure_reason.chars().take(200).collect();
         let closed: Option<PurchaseRow> = sqlx::query_as(concat!(
             "UPDATE wallet_purchases SET status = $2, failure_reason = $3 WHERE id = $1 AND status = 'pending' RETURNING ",
@@ -383,10 +458,12 @@ impl Wallet {
             tracing::warn!(purchase_id = %purchase.id, error = %e, "provider could not void the checkout of an unpaid purchase; will retry");
             return false;
         }
-        let recorded = sqlx::query("UPDATE wallet_purchases SET checkout_voided_at = now() WHERE id = $1 AND checkout_voided_at IS NULL")
-            .bind(purchase.id)
-            .execute(&self.core.db)
-            .await;
+        let recorded = sqlx::query(
+            "UPDATE wallet_purchases SET checkout_voided_at = now() WHERE id = $1 AND checkout_voided_at IS NULL",
+        )
+        .bind(purchase.id)
+        .execute(&self.core.db)
+        .await;
         if let Err(e) = recorded {
             tracing::warn!(purchase_id = %purchase.id, error = %e, "could not record a voided checkout; will retry");
             return false;
@@ -416,20 +493,30 @@ impl Wallet {
     /// The buyer abandons an unpaid purchase. See `WalletService.CancelPurchase`.
     pub(crate) async fn abandon_purchase(&self, user_id: Uuid, purchase_id: Uuid) -> AppResult<PurchaseRow> {
         let purchase = self.find_purchase(user_id, purchase_id).await?;
-        ensure!(purchase.is_pending(), precondition, "PURCHASE_NOT_PENDING", "only a pending purchase can be cancelled");
+        ensure!(
+            purchase.is_pending(),
+            precondition,
+            "PURCHASE_NOT_PENDING",
+            "only a pending purchase can be cancelled"
+        );
         let cancelled = self.close_unpaid(purchase.id, "cancelled", "").await?;
         // Its checkout was voided on the way (if the provider could not, it
         // still completes when paid, and counts as spending until voided).
-        cancelled.ok_or_else(|| AppError::precondition("PURCHASE_NOT_PENDING", "only a pending purchase can be cancelled"))
+        cancelled
+            .ok_or_else(|| AppError::precondition("PURCHASE_NOT_PENDING", "only a pending purchase can be cancelled"))
     }
 
     /// One of `user_id`'s purchases, or `PURCHASE_NOT_FOUND`.
     pub(crate) async fn find_purchase(&self, user_id: Uuid, purchase_id: Uuid) -> AppResult<PurchaseRow> {
-        let purchase: Option<PurchaseRow> = sqlx::query_as(concat!("SELECT ", purchase_columns!(), " FROM wallet_purchases WHERE id = $1 AND user_id = $2"))
-            .bind(purchase_id)
-            .bind(user_id)
-            .fetch_optional(&self.core.db)
-            .await?;
+        let purchase: Option<PurchaseRow> = sqlx::query_as(concat!(
+            "SELECT ",
+            purchase_columns!(),
+            " FROM wallet_purchases WHERE id = $1 AND user_id = $2"
+        ))
+        .bind(purchase_id)
+        .bind(user_id)
+        .fetch_optional(&self.core.db)
+        .await?;
         purchase.or_not_found("PURCHASE_NOT_FOUND", "purchase not found")
     }
 
@@ -475,32 +562,46 @@ impl Wallet {
 
     async fn expire_purchase(&self, purchase: PurchaseRow) -> AppResult<bool> {
         let last_look = match (self.provider(&purchase.provider), purchase.order(&self.core)) {
-            (Some(provider), Some(order)) if !purchase.provider_ref.is_empty() => provider.confirm(&order, &purchase.provider_ref, "").await,
+            (Some(provider), Some(order)) if !purchase.provider_ref.is_empty() => {
+                provider.confirm(&order, &purchase.provider_ref, "").await
+            }
             // Nobody left to ask (provider removed, checkout never created, buyer deleted).
             _ => Ok(PaymentState::Pending),
         };
         match last_look {
             Ok(PaymentState::Paid) => self.complete_purchase(purchase.id, Trigger::Background).await.map(|_| true),
-            Ok(PaymentState::Failed { reason }) => Ok(self.close_unpaid(purchase.id, "failed", &reason).await?.is_some()),
+            Ok(PaymentState::Failed { reason }) => {
+                Ok(self.close_unpaid(purchase.id, "failed", &reason).await?.is_some())
+            }
             Ok(PaymentState::Pending) => Ok(self.close_unpaid(purchase.id, "expired", "").await?.is_some()),
             // A provider that cannot be reached gets another chance next round,
             // but not forever.
-            Err(_) if now() - purchase.expires_at > UNREACHABLE_PROVIDER_GRACE => Ok(self.close_unpaid(purchase.id, "expired", "provider_unreachable").await?.is_some()),
+            Err(_) if now() - purchase.expires_at > UNREACHABLE_PROVIDER_GRACE => {
+                Ok(self.close_unpaid(purchase.id, "expired", "provider_unreachable").await?.is_some())
+            }
             Err(e) => Err(e),
         }
     }
 }
 
 /// `user_id`'s purchase started with `idempotency_key`; `None` for an empty key.
-async fn purchase_by_key(db: impl PgExecutor<'_>, user_id: Uuid, idempotency_key: &str) -> AppResult<Option<PurchaseRow>> {
+async fn purchase_by_key(
+    db: impl PgExecutor<'_>,
+    user_id: Uuid,
+    idempotency_key: &str,
+) -> AppResult<Option<PurchaseRow>> {
     if idempotency_key.is_empty() {
         return Ok(None);
     }
-    Ok(sqlx::query_as(concat!("SELECT ", purchase_columns!(), " FROM wallet_purchases WHERE user_id = $1 AND idempotency_key = $2"))
-        .bind(user_id)
-        .bind(idempotency_key)
-        .fetch_optional(db)
-        .await?)
+    Ok(sqlx::query_as(concat!(
+        "SELECT ",
+        purchase_columns!(),
+        " FROM wallet_purchases WHERE user_id = $1 AND idempotency_key = $2"
+    ))
+    .bind(user_id)
+    .bind(idempotency_key)
+    .fetch_optional(db)
+    .await?)
 }
 
 #[cfg(test)]

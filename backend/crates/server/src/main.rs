@@ -135,7 +135,10 @@ async fn revoke_all(core: &Core, domains: &app::Domains) -> anyhow::Result<()> {
     let sessions = domains.identity.sign_everyone_out(cut_off).await.map_err(failed)?;
     println!("sessions: {sessions} revoked (their accounts sign in again)");
     let tokens = domains.dev.revoke_every_token(cut_off).await.map_err(failed)?;
-    println!("API tokens: {} revoked; OAuth tokens: {} revoked (applications ask again)", tokens.api_tokens, tokens.oauth_tokens);
+    println!(
+        "API tokens: {} revoked; OAuth tokens: {} revoked (applications ask again)",
+        tokens.api_tokens, tokens.oauth_tokens
+    );
     Ok(())
 }
 
@@ -146,7 +149,8 @@ async fn dead_letters(core: &Core, action: DeadLettersAction) -> anyhow::Result<
     use tokuly_core::dead_letters::{list, redrive};
     match action {
         DeadLettersAction::List { consumer } => {
-            let buried = list(&core.bus, consumer.as_deref(), DEAD_LETTERS_PER_RUN).await.map_err(|e| anyhow::anyhow!("{e}"))?;
+            let buried =
+                list(&core.bus, consumer.as_deref(), DEAD_LETTERS_PER_RUN).await.map_err(|e| anyhow::anyhow!("{e}"))?;
             for item in &buried {
                 let letter = &item.letter;
                 println!(
@@ -162,7 +166,9 @@ async fn dead_letters(core: &Core, action: DeadLettersAction) -> anyhow::Result<
             eprintln!("{} dead letter(s)", buried.len());
         }
         DeadLettersAction::Redrive { consumer } => {
-            let done = redrive(&core.bus, consumer.as_deref(), DEAD_LETTERS_PER_RUN).await.map_err(|e| anyhow::anyhow!("{e}"))?;
+            let done = redrive(&core.bus, consumer.as_deref(), DEAD_LETTERS_PER_RUN)
+                .await
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
             println!("{} sent round again, {} could not be sent and stay buried", done.sent, done.failed);
             anyhow::ensure!(done.failed == 0, "some dead letters could not be sent");
         }
@@ -208,10 +214,14 @@ struct DemoCli {
 async fn demo(config: tokuly_demo::DemoConfig) -> anyhow::Result<()> {
     if config.operators().is_empty() {
         // Not an error: the profile may be on before the demo is configured.
-        eprintln!("tokuly demo: off. Set TOKULY_DEV_DEMO_OPERATORS and TOKULY_DEV_DEMO_PASSWORD (tools/demo-env.sh writes them to .env), restart the server and start the demo again.");
+        eprintln!(
+            "tokuly demo: off. Set TOKULY_DEV_DEMO_OPERATORS and TOKULY_DEV_DEMO_PASSWORD (tools/demo-env.sh writes them to .env), restart the server and start the demo again."
+        );
         return Ok(());
     }
-    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .init();
     tokuly_demo::run(config, shutdown_signal()).await.map(drop)
 }
 
@@ -219,7 +229,8 @@ async fn demo(config: tokuly_demo::DemoConfig) -> anyhow::Result<()> {
 async fn main() -> anyhow::Result<()> {
     let argv: Vec<OsString> = std::env::args_os().collect();
     if argv.get(1).is_some_and(|word| word == "demo") {
-        return demo(DemoCli::parse_from(std::iter::once(&OsString::from("tokuly demo")).chain(&argv[2..])).config).await;
+        return demo(DemoCli::parse_from(std::iter::once(&OsString::from("tokuly demo")).chain(&argv[2..])).config)
+            .await;
     }
     match early_command(&argv) {
         // The probe talks to a server that is already running: it needs none of the infrastructure.
@@ -251,9 +262,10 @@ async fn main() -> anyhow::Result<()> {
         Command::Worker => "tokuly-worker",
         Command::Migrate => "tokuly-migrate",
         Command::All => "tokuly-all",
-        Command::PromoteAdmin { .. } | Command::DeadLetters { .. } | Command::Rekey { .. } | Command::Sessions { .. } => {
-            "tokuly-admin"
-        }
+        Command::PromoteAdmin { .. }
+        | Command::DeadLetters { .. }
+        | Command::Rekey { .. }
+        | Command::Sessions { .. } => "tokuly-admin",
         Command::Healthcheck { .. } | Command::Config { .. } | Command::Demo(_) => unreachable!("handled above"),
     };
     let _telemetry = telemetry::init(&cli.core, service);
@@ -264,7 +276,11 @@ async fn main() -> anyhow::Result<()> {
         tracing::warn!("settings: {warning}");
     }
     for (section, reason) in &state.rejected_sections {
-        tracing::warn!(section, reason, "settings: the console values of this section are set aside; fix them in サーバー設定");
+        tracing::warn!(
+            section,
+            reason,
+            "settings: the console values of this section are set aside; fix them in サーバー設定"
+        );
     }
     // A mistake saved in the console must never stop the server: when it
     // does not start with the console values (and does without them), it
@@ -302,7 +318,8 @@ async fn main() -> anyhow::Result<()> {
     match cli.command {
         Command::Migrate => app::migrate(&core, &domains).await?,
         Command::PromoteAdmin { account } => {
-            let granted = domains.admin.ensure_admin(&account).await.map_err(|e| anyhow::anyhow!("promote-admin: {e}"))?;
+            let granted =
+                domains.admin.ensure_admin(&account).await.map_err(|e| anyhow::anyhow!("promote-admin: {e}"))?;
             if granted {
                 println!("{account} is an admin now (from its next sign-in or token refresh)");
             } else {
@@ -360,18 +377,27 @@ async fn rekey(core: &Core) -> anyhow::Result<()> {
     let mut unopened = 0;
     for column in SEALED.iter().copied().flatten() {
         let done = tokuly_core::rekey::rekey(&core.db, &core.keys, column).await?;
-        println!("{}.{}: {} sealed again, {} open with neither secret", column.table, column.column, done.resealed, done.unopened);
+        println!(
+            "{}.{}: {} sealed again, {} open with neither secret",
+            column.table, column.column, done.resealed, done.unopened
+        );
         unopened += done.unopened;
     }
     if unopened > 0 {
         println!("values that open with neither secret were sealed under another one; they stay unreadable");
     }
-    println!("done: TOKULY_SECRET_PREVIOUS can go once the tokens made before the change no longer matter (docs/configuration.md)");
+    println!(
+        "done: TOKULY_SECRET_PREVIOUS can go once the tokens made before the change no longer matter (docs/configuration.md)"
+    );
     Ok(())
 }
 
 /// Connects to the infrastructure and builds every domain.
-async fn start(cfg: Config, domains: app::DomainConfigs, state: tokuly_core::settings::State) -> anyhow::Result<(Core, app::Domains)> {
+async fn start(
+    cfg: Config,
+    domains: app::DomainConfigs,
+    state: tokuly_core::settings::State,
+) -> anyhow::Result<(Core, app::Domains)> {
     let core = Core::connect_with(cfg, Settings::new(state)).await?;
     match app::Domains::new(core.clone(), domains) {
         Ok(domains) => Ok((core, domains)),
@@ -397,7 +423,8 @@ async fn shutdown_signal() {
     let ctrl_c = tokio::signal::ctrl_c();
     #[cfg(unix)]
     {
-        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("install SIGTERM handler");
+        let mut term =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("install SIGTERM handler");
         tokio::select! {
             _ = ctrl_c => {}
             _ = term.recv() => {}
@@ -425,7 +452,10 @@ mod tests {
     #[test]
     fn without_file_or_console_nothing_changes() {
         let argv: Vec<std::ffi::OsString> =
-            ["tokuly", "--secret", "0123456789abcdef0123456789abcdef", "--max-video-hours", "4", "api"].iter().map(Into::into).collect();
+            ["tokuly", "--secret", "0123456789abcdef0123456789abcdef", "--max-video-hours", "4", "api"]
+                .iter()
+                .map(Into::into)
+                .collect();
         let plain = Cli::command().try_get_matches_from(&argv).unwrap();
         let resolved = crate::settings::Resolved {
             registry: std::sync::Arc::new(crate::settings::registry().unwrap()),
@@ -433,7 +463,9 @@ mod tests {
             file: None,
             console: Default::default(),
         };
-        let layered = tokuly_core::settings::apply(Cli::command(), &resolved.registry, &resolved.layers, false).try_get_matches_from(&argv).unwrap();
+        let layered = tokuly_core::settings::apply(Cli::command(), &resolved.registry, &resolved.layers, false)
+            .try_get_matches_from(&argv)
+            .unwrap();
         for def in resolved.registry.defs() {
             let raw = |m: &clap::ArgMatches| m.get_raw(&def.id).map(|v| v.map(|s| s.to_owned()).collect::<Vec<_>>());
             assert_eq!(raw(&plain), raw(&layered), "{}", def.env);

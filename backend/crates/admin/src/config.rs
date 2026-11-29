@@ -65,8 +65,14 @@ impl AdminConfig {
             "TOKULY_ADMIN_STATS_TIME_ZONE is not an IANA time zone: {}",
             self.stats_time_zone
         );
-        anyhow::ensure!(self.announcement_notify_active_days >= 1, "TOKULY_ANNOUNCEMENT_NOTIFY_ACTIVE_DAYS must be at least 1");
-        anyhow::ensure!((1..=5000).contains(&self.announcement_notify_chunk), "TOKULY_ANNOUNCEMENT_NOTIFY_CHUNK must be between 1 and 5000");
+        anyhow::ensure!(
+            self.announcement_notify_active_days >= 1,
+            "TOKULY_ANNOUNCEMENT_NOTIFY_ACTIVE_DAYS must be at least 1"
+        );
+        anyhow::ensure!(
+            (1..=5000).contains(&self.announcement_notify_chunk),
+            "TOKULY_ANNOUNCEMENT_NOTIFY_CHUNK must be between 1 and 5000"
+        );
         anyhow::ensure!(self.moderation_evidence_days >= 1, "TOKULY_MODERATION_EVIDENCE_DAYS must be at least 1");
         Ok(())
     }

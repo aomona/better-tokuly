@@ -200,6 +200,38 @@ jobs:
           done
           [ -z "$libs" ] || cargo test --locked --doc $libs
 
+  # The whole workspace is formatted and lint-free with the pinned toolchain: a warning
+  # anywhere fails, so none can pile up on main.
+  backend-lint:
+    name: "Backend: rustfmt and clippy"
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: clippy, rustfmt
+      - name: Formatting
+        working-directory: backend
+        run: cargo fmt --all --check
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1
+        with:
+          setup_only: true
+      # Clippy's artefacts are not the build's, so the cache has a key of its own; saved on main only.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: backend
+          shared-key: backend-lint
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Clippy
+        working-directory: backend
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
   # Keep the declared MSRV (`rust-version` in backend/Cargo.toml) working on every backend
   # change. The demo's picker inference differs between it and the pinned toolchain.
   backend-msrv-build:

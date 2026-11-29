@@ -43,7 +43,9 @@ async fn accepted(server: &TestApp, access_token: &str) -> bool {
 }
 
 async fn start_device_login(app: &TestApp) -> StartDeviceLoginResponse {
-    app.call("tokuly.identity.v1.AuthService/StartDeviceLogin", None, &StartDeviceLoginRequest::default()).await.unwrap()
+    app.call("tokuly.identity.v1.AuthService/StartDeviceLogin", None, &StartDeviceLoginRequest::default())
+        .await
+        .unwrap()
 }
 
 // One test: signing everyone out reaches every session of the database.
@@ -86,7 +88,11 @@ async fn everyone_signs_in_again_and_every_server_refuses_the_old_tokens_at_once
         .call(
             "tokuly.identity.v1.AuthService/ApproveDeviceLogin",
             Some(&alice),
-            &ApproveDeviceLoginRequest { user_code: approved_before.user_code.clone(), approve: true, ..Default::default() },
+            &ApproveDeviceLoginRequest {
+                user_code: approved_before.user_code.clone(),
+                approve: true,
+                ..Default::default()
+            },
         )
         .await
         .unwrap();

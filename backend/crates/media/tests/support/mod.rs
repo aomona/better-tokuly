@@ -3,7 +3,10 @@
 //! them, and fixtures generated on the fly.
 #![allow(dead_code)]
 
-use std::{io::Cursor, path::{Path, PathBuf}};
+use std::{
+    io::Cursor,
+    path::{Path, PathBuf},
+};
 
 use image::{ImageEncoder as _, Rgb, RgbImage, Rgba, RgbaImage};
 use serde::{Serialize, de::DeserializeOwned};
@@ -51,11 +54,23 @@ pub fn asset_id(asset: &Asset) -> Uuid {
 }
 
 impl Harness {
-    pub async fn rpc<Req: Serialize, Resp: DeserializeOwned>(&self, method: &str, user: Option<&TestUser>, request: &Req) -> Result<Resp, RpcError> {
+    pub async fn rpc<Req: Serialize, Resp: DeserializeOwned>(
+        &self,
+        method: &str,
+        user: Option<&TestUser>,
+        request: &Req,
+    ) -> Result<Resp, RpcError> {
         self.app.call(&format!("tokuly.media.v1.MediaService/{method}"), user, request).await
     }
 
-    pub async fn create_upload(&self, user: &TestUser, purpose: AssetPurpose, file_name: &str, content_type: &str, bytes: &[u8]) -> CreateUploadResponse {
+    pub async fn create_upload(
+        &self,
+        user: &TestUser,
+        purpose: AssetPurpose,
+        file_name: &str,
+        content_type: &str,
+        bytes: &[u8],
+    ) -> CreateUploadResponse {
         let request = CreateUploadRequest {
             purpose: purpose.into(),
             file_name: file_name.to_owned(),
@@ -85,7 +100,14 @@ impl Harness {
 
     /// CreateUpload + PUT (in one request or in parts, as the server
     /// decides) + CompleteUpload.
-    pub async fn upload(&self, user: &TestUser, purpose: AssetPurpose, file_name: &str, content_type: &str, bytes: Vec<u8>) -> Asset {
+    pub async fn upload(
+        &self,
+        user: &TestUser,
+        purpose: AssetPurpose,
+        file_name: &str,
+        content_type: &str,
+        bytes: Vec<u8>,
+    ) -> Asset {
         let upload = self.create_upload(user, purpose, file_name, content_type, &bytes).await;
         if upload.put_url.is_empty() {
             self.put_parts(user, &upload, &bytes).await;
@@ -98,8 +120,13 @@ impl Harness {
 
     /// Uploads every part of a multipart upload.
     pub async fn put_parts(&self, user: &TestUser, upload: &CreateUploadResponse, bytes: &[u8]) {
-        let request = GetUploadPartsRequest { upload_id: upload.upload_id.clone(), part_numbers: (1..=upload.part_count).collect(), ..Default::default() };
-        let signed: GetUploadPartsResponse = self.rpc("GetUploadParts", Some(user), &request).await.expect("GetUploadParts");
+        let request = GetUploadPartsRequest {
+            upload_id: upload.upload_id.clone(),
+            part_numbers: (1..=upload.part_count).collect(),
+            ..Default::default()
+        };
+        let signed: GetUploadPartsResponse =
+            self.rpc("GetUploadParts", Some(user), &request).await.expect("GetUploadParts");
         let part_size = upload.part_size_bytes as usize;
         for part in &signed.parts {
             let start = (part.part_number as usize - 1) * part_size;
@@ -110,14 +137,23 @@ impl Harness {
     }
 
     /// Uploads and runs the processing job in place; returns the final asset.
-    pub async fn upload_and_process(&self, user: &TestUser, purpose: AssetPurpose, file_name: &str, content_type: &str, bytes: Vec<u8>) -> Asset {
+    pub async fn upload_and_process(
+        &self,
+        user: &TestUser,
+        purpose: AssetPurpose,
+        file_name: &str,
+        content_type: &str,
+        bytes: Vec<u8>,
+    ) -> Asset {
         let asset = self.upload(user, purpose, file_name, content_type, bytes).await;
         self.media.process_now(asset_id(&asset)).await.expect("processing");
         self.get_asset(user, &asset.id).await.expect("GetAsset")
     }
 
     pub async fn get_asset(&self, user: &TestUser, id: &str) -> Result<Asset, RpcError> {
-        let response: GetAssetResponse = self.rpc("GetAsset", Some(user), &GetAssetRequest { asset_id: id.to_owned(), ..Default::default() }).await?;
+        let response: GetAssetResponse = self
+            .rpc("GetAsset", Some(user), &GetAssetRequest { asset_id: id.to_owned(), ..Default::default() })
+            .await?;
         Ok(response.asset.into_option().expect("asset in response"))
     }
 
@@ -140,12 +176,17 @@ impl Harness {
     /// store (what the edge would proxy), to inspect response headers.
     pub async fn media_response(&self, url: &str) -> reqwest::Response {
         let cfg = &self.app.core.cfg;
-        let direct = format!("{}/{}/{}", cfg.s3_endpoint.trim_end_matches('/'), cfg.s3_media_bucket, self.media_key(url));
+        let direct =
+            format!("{}/{}/{}", cfg.s3_endpoint.trim_end_matches('/'), cfg.s3_media_bucket, self.media_key(url));
         self.http.get(direct).send().await.expect("GET from object store")
     }
 
     pub async fn original_exists(&self, asset_id: Uuid) -> bool {
-        let key: String = sqlx::query_scalar("SELECT original_key FROM media_assets WHERE id = $1").bind(asset_id).fetch_one(&self.app.core.db).await.expect("asset row");
+        let key: String = sqlx::query_scalar("SELECT original_key FROM media_assets WHERE id = $1")
+            .bind(asset_id)
+            .fetch_one(&self.app.core.db)
+            .await
+            .expect("asset row");
         self.app.core.storage.head(Bucket::Private, &key).await.expect("head").is_some()
     }
 }
@@ -169,7 +210,12 @@ pub fn png(width: u32, height: u32) -> Vec<u8> {
 
 /// A PNG whose right half is fully transparent.
 pub fn png_with_alpha(width: u32, height: u32) -> Vec<u8> {
-    let image = RgbaImage::from_fn(width, height, |x, _| if x < width / 2 { Rgba([230, 60, 40, 255]) } else { Rgba([0, 0, 0, 0]) });
+    let image =
+        RgbaImage::from_fn(
+            width,
+            height,
+            |x, _| if x < width / 2 { Rgba([230, 60, 40, 255]) } else { Rgba([0, 0, 0, 0]) },
+        );
     let mut out = Cursor::new(Vec::new());
     image::DynamicImage::ImageRgba8(image).write_to(&mut out, image::ImageFormat::Png).expect("png");
     out.into_inner()
@@ -187,7 +233,9 @@ pub fn exif(orientation: u16) -> Vec<u8> {
         out.extend_from_slice(&count.to_le_bytes());
         out.extend_from_slice(&value);
     }
-    let rationals = |values: [(u32, u32); 3]| values.iter().flat_map(|(n, d)| [n.to_le_bytes(), d.to_le_bytes()].concat()).collect::<Vec<u8>>();
+    let rationals = |values: [(u32, u32); 3]| {
+        values.iter().flat_map(|(n, d)| [n.to_le_bytes(), d.to_le_bytes()].concat()).collect::<Vec<u8>>()
+    };
     let description = [GPS_MARKER, b"\0"].concat();
 
     // Layout: header (8) | IFD0 (2 + 3*12 + 4 = 42) | GPS IFD (2 + 4*12 + 4 = 54) | description | latitude | longitude
@@ -228,7 +276,10 @@ pub fn jpeg_with_exif(width: u32, height: u32, orientation: u16) -> Vec<u8> {
 
 /// An animated GIF: a red square moving over a blue background.
 pub fn gif(width: u32, height: u32, frames: u32) -> Vec<u8> {
-    use image::{Delay, Frame, codecs::gif::{GifEncoder, Repeat}};
+    use image::{
+        Delay, Frame,
+        codecs::gif::{GifEncoder, Repeat},
+    };
     let mut out = Vec::new();
     {
         let mut encoder = GifEncoder::new_with_speed(&mut out, 30);
@@ -236,7 +287,11 @@ pub fn gif(width: u32, height: u32, frames: u32) -> Vec<u8> {
         for index in 0..frames {
             let buffer = RgbaImage::from_fn(width, height, |x, y| {
                 let left = index * 6 % width;
-                if (left..left + 12).contains(&x) && y < 12 { Rgba([250, 40, 60, 255]) } else { Rgba([20, 90, 200, 255]) }
+                if (left..left + 12).contains(&x) && y < 12 {
+                    Rgba([250, 40, 60, 255])
+                } else {
+                    Rgba([20, 90, 200, 255])
+                }
             });
             encoder.encode_frame(Frame::from_parts(buffer, 0, 0, Delay::from_numer_denom_ms(100, 1))).expect("frame");
         }
@@ -292,7 +347,18 @@ pub async fn video(dir: &Path, name: &str, spec: VideoSpec<'_>) -> PathBuf {
     }
     let title = format!("title={marker}");
     let location = format!("location={marker}+35.6895+139.6917/");
-    args.extend(["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-metadata", &title, "-metadata", &location]);
+    args.extend([
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+        "-metadata",
+        &title,
+        "-metadata",
+        &location,
+    ]);
     let out = path.to_string_lossy().into_owned();
     args.push(&out);
     ffmpeg(&args).await;
@@ -304,7 +370,8 @@ pub async fn video(dir: &Path, name: &str, spec: VideoSpec<'_>) -> PathBuf {
 pub async fn rotated(source: &Path, degrees: i32) -> PathBuf {
     let path = source.with_file_name(format!("rotated-{degrees}.mp4"));
     let rotation = degrees.to_string();
-    ffmpeg(&["-display_rotation", &rotation, "-i", &source.to_string_lossy(), "-c", "copy", &path.to_string_lossy()]).await;
+    ffmpeg(&["-display_rotation", &rotation, "-i", &source.to_string_lossy(), "-c", "copy", &path.to_string_lossy()])
+        .await;
     path
 }
 
@@ -326,12 +393,22 @@ pub async fn read(path: &Path) -> Vec<u8> {
 /// short while it plays for as long as it did.
 pub fn forge_mp4_duration(mut bytes: Vec<u8>, seconds: u32) -> Vec<u8> {
     fn read(bytes: &[u8], at: usize, wide: bool) -> u64 {
-        if wide { u64::from_be_bytes(bytes[at..at + 8].try_into().unwrap()) } else { u64::from(u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap())) }
+        if wide {
+            u64::from_be_bytes(bytes[at..at + 8].try_into().unwrap())
+        } else {
+            u64::from(u32::from_be_bytes(bytes[at..at + 4].try_into().unwrap()))
+        }
     }
     fn write(bytes: &mut [u8], at: usize, wide: bool, value: u64) {
-        if wide { bytes[at..at + 8].copy_from_slice(&value.to_be_bytes()) } else { bytes[at..at + 4].copy_from_slice(&(value as u32).to_be_bytes()) }
+        if wide {
+            bytes[at..at + 8].copy_from_slice(&value.to_be_bytes())
+        } else {
+            bytes[at..at + 4].copy_from_slice(&(value as u32).to_be_bytes())
+        }
     }
-    let find = |bytes: &[u8], tag: &[u8]| -> Vec<usize> { bytes.windows(4).enumerate().filter(|(_, w)| *w == tag).map(|(i, _)| i).collect() };
+    let find = |bytes: &[u8], tag: &[u8]| -> Vec<usize> {
+        bytes.windows(4).enumerate().filter(|(_, w)| *w == tag).map(|(i, _)| i).collect()
+    };
     // Movie timescale first: tkhd and elst count in it.
     let mvhd = find(&bytes, b"mvhd")[0];
     let wide = bytes[mvhd + 4] == 1;

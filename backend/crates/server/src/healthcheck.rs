@@ -16,7 +16,9 @@ pub async fn run(url: &str) -> anyhow::Result<()> {
     let (authority, path) = split(url)?;
     let status_line = tokio::time::timeout(TIMEOUT, async {
         let mut stream = TcpStream::connect(authority).await?;
-        stream.write_all(format!("GET {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n").as_bytes()).await?;
+        stream
+            .write_all(format!("GET {path} HTTP/1.1\r\nHost: {authority}\r\nConnection: close\r\n\r\n").as_bytes())
+            .await?;
         let mut head = Vec::new();
         stream.take(64).read_to_end(&mut head).await?;
         std::io::Result::Ok(String::from_utf8_lossy(&head).lines().next().unwrap_or_default().to_owned())
@@ -59,7 +61,11 @@ mod tests {
             while let Ok((mut stream, _)) = listener.accept().await {
                 let mut request = [0u8; 512];
                 let _ = stream.read(&mut request).await;
-                let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes()).await;
+                let _ = stream
+                    .write_all(
+                        format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes(),
+                    )
+                    .await;
             }
         });
         format!("http://{address}/readyz")

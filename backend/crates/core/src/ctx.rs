@@ -24,14 +24,7 @@ pub trait CtxExt {
     /// The caller, who must hold `role` (admins hold every role).
     fn require_role(&self, role: &str) -> AppResult<&AuthContext> {
         let auth = self.auth()?;
-        if auth.has_role(role) {
-            Ok(auth)
-        } else {
-            Err(AppError::denied(
-                "FORBIDDEN",
-                format!("requires role {role}"),
-            ))
-        }
+        if auth.has_role(role) { Ok(auth) } else { Err(AppError::denied("FORBIDDEN", format!("requires role {role}"))) }
     }
     /// The caller, who must be signed in with a session: API tokens are
     /// turned away. The middleware already keeps tokens from the RPCs listed
@@ -51,33 +44,21 @@ impl CtxExt for RequestContext {
     fn auth(&self) -> AppResult<&AuthContext> {
         match self.extensions().get::<AuthState>() {
             Some(AuthState::Authenticated(ctx)) => Ok(ctx),
-            Some(AuthState::Invalid(reason)) => Err(AppError::unauthenticated(
-                *reason,
-                "access token is not valid",
-            )),
-            _ => Err(AppError::unauthenticated(
-                "SIGN_IN_REQUIRED",
-                "sign in required",
-            )),
+            Some(AuthState::Invalid(reason)) => Err(AppError::unauthenticated(*reason, "access token is not valid")),
+            _ => Err(AppError::unauthenticated("SIGN_IN_REQUIRED", "sign in required")),
         }
     }
 
     fn maybe_auth(&self) -> AppResult<Option<&AuthContext>> {
         match self.extensions().get::<AuthState>() {
             Some(AuthState::Authenticated(ctx)) => Ok(Some(ctx)),
-            Some(AuthState::Invalid(reason)) => Err(AppError::unauthenticated(
-                *reason,
-                "access token is not valid",
-            )),
+            Some(AuthState::Invalid(reason)) => Err(AppError::unauthenticated(*reason, "access token is not valid")),
             _ => Ok(None),
         }
     }
 
     fn client(&self) -> ClientMeta {
-        self.extensions()
-            .get::<ClientMeta>()
-            .cloned()
-            .unwrap_or_default()
+        self.extensions().get::<ClientMeta>().cloned().unwrap_or_default()
     }
 }
 
@@ -94,7 +75,14 @@ mod tests {
 
     #[test]
     fn a_session_is_required_where_a_handler_says_so() {
-        let session = AuthContext { user_id: Uuid::now_v7(), session_id: Uuid::now_v7(), roles: Vec::new(), expires_at: chrono::Utc::now(), api_token: None, too_young: false };
+        let session = AuthContext {
+            user_id: Uuid::now_v7(),
+            session_id: Uuid::now_v7(),
+            roles: Vec::new(),
+            expires_at: chrono::Utc::now(),
+            api_token: None,
+            too_young: false,
+        };
         assert!(context(AuthState::Authenticated(session)).require_session().is_ok());
 
         let token = ApiToken {
@@ -110,7 +98,10 @@ mod tests {
         // The token is the caller for everything else.
         assert_eq!(ctx.user_id().unwrap(), token.user_id);
         let denied = ctx.require_session().unwrap_err();
-        assert_eq!((denied.code, denied.reason.as_ref()), (connectrpc::ErrorCode::PermissionDenied, "SESSION_REQUIRED"));
+        assert_eq!(
+            (denied.code, denied.reason.as_ref()),
+            (connectrpc::ErrorCode::PermissionDenied, "SESSION_REQUIRED")
+        );
         // Tokens hold no role, so role-gated RPCs stay closed to them.
         assert_eq!(ctx.require_role("moderator").unwrap_err().reason, "FORBIDDEN");
 

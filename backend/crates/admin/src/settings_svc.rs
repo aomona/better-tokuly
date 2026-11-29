@@ -86,7 +86,11 @@ fn setting_pb(state: &State, def: &Def, secrets: &HashMap<String, store::SecretI
         source: source_pb(source).into(),
         secret: def.secret,
         secret_set: def.secret && value.is_some_and(|v| !v.is_empty()),
-        secret_last4: if def.secret && source == Source::Console { secrets.get(&def.id).map(|s| s.last4.clone()).unwrap_or_default() } else { String::new() },
+        secret_last4: if def.secret && source == Source::Console {
+            secrets.get(&def.id).map(|s| s.last4.clone()).unwrap_or_default()
+        } else {
+            String::new()
+        },
         lock: lock_of(def, source).into(),
         managed_at: def.managed_at.unwrap_or_default().to_owned(),
         live: def.live,
@@ -101,7 +105,10 @@ fn setting_pb(state: &State, def: &Def, secrets: &HashMap<String, store::SecretI
 
 impl Admin {
     fn settings_state(&self) -> AppResult<std::sync::Arc<State>> {
-        self.core.settings.state().ok_or_else(|| AppError::unavailable("SETTINGS_UNAVAILABLE", "this process has no settings registry"))
+        self.core
+            .settings
+            .state()
+            .ok_or_else(|| AppError::unavailable("SETTINGS_UNAVAILABLE", "this process has no settings registry"))
     }
 
     fn setting_def<'a>(state: &'a State, section: &str, key: &str) -> AppResult<&'a Def> {
@@ -110,7 +117,12 @@ impl Admin {
 
     /// Stores (or removes) a console value with its history, audit entry
     /// and event, applies it, and answers with the setting as it is now.
-    async fn save_setting(&self, staff: &Staff, def: &Def, value: Option<&str>) -> AppResult<UpdateServerSettingResponse> {
+    async fn save_setting(
+        &self,
+        staff: &Staff,
+        def: &Def,
+        value: Option<&str>,
+    ) -> AppResult<UpdateServerSettingResponse> {
         let mut tx = self.core.db.begin().await?;
         let change = store::write(&mut tx, &self.core.keys, def, value, staff.id).await?;
         if let Some(change) = &change {
@@ -120,7 +132,12 @@ impl Admin {
                 .after(serde_json::json!({ "value": change.new }))
                 .record(&mut *tx)
                 .await?;
-            let payload = ServerSettingChanged { section: def.section.to_owned(), key: def.key.clone(), secret: def.secret, live: def.live };
+            let payload = ServerSettingChanged {
+                section: def.section.to_owned(),
+                key: def.key.clone(),
+                secret: def.secret,
+                live: def.live,
+            };
             core_events::emit(&mut *tx, SERVER_SETTING_CHANGED, Some(staff.id), &payload).await?;
         }
         tx.commit().await?;
@@ -160,7 +177,14 @@ impl ServerSettingsService for Admin {
     ) -> ServiceResult<UpdateServerSettingResponse> {
         handle(async {
             let staff = Staff::admin(&ctx)?;
-            self.core.cache.rate_limit(&format!("admin:settings:{}", staff.id), UPDATES_PER_MINUTE, std::time::Duration::from_secs(60)).await?;
+            self.core
+                .cache
+                .rate_limit(
+                    &format!("admin:settings:{}", staff.id),
+                    UPDATES_PER_MINUTE,
+                    std::time::Duration::from_secs(60),
+                )
+                .await?;
             let state = self.settings_state()?;
             let def = Self::setting_def(&state, request.section, request.key)?;
             // Removing a stored value is always allowed: it may be one the
@@ -171,12 +195,28 @@ impl ServerSettingsService for Admin {
             if let Some(path) = def.managed_at {
                 bail!(precondition, "SETTING_MANAGED_ELSEWHERE", "{} is edited at {path}", def.name());
             }
-            ensure!(def.editable, precondition, "SETTING_FILE_ONLY", "this setting is set in tokuly.toml or the environment only");
+            ensure!(
+                def.editable,
+                precondition,
+                "SETTING_FILE_ONLY",
+                "this setting is set in tokuly.toml or the environment only"
+            );
             let (_, source) = state.layers.effective(def);
             if source.locks() {
-                bail!(precondition, "SETTING_LOCKED", "{} is set by {}, which wins over the console", def.name(), source.label());
+                bail!(
+                    precondition,
+                    "SETTING_LOCKED",
+                    "{} is set by {}, which wins over the console",
+                    def.name(),
+                    source.label()
+                );
             }
-            ensure!(request.value.chars().count() <= VALUE_MAX_CHARS, invalid, "SETTING_TOO_LONG", "values are at most {VALUE_MAX_CHARS} characters");
+            ensure!(
+                request.value.chars().count() <= VALUE_MAX_CHARS,
+                invalid,
+                "SETTING_TOO_LONG",
+                "values are at most {VALUE_MAX_CHARS} characters"
+            );
             let value = def.check_value(request.value).map_err(|e| AppError::invalid("SETTING_INVALID", e))?;
             // The domain's own rules, over the section as it would be: with
             // every console value it has, set-aside ones included.
@@ -220,7 +260,10 @@ impl ServerSettingsService for Admin {
                  Every key is described in tokuly.example.toml.",
                 now().format("%Y-%m-%d")
             );
-            ok(ExportServerSettingsResponse { toml: settings::file::export(&state.registry, &values, &header), ..Default::default() })
+            ok(ExportServerSettingsResponse {
+                toml: settings::file::export(&state.registry, &values, &header),
+                ..Default::default()
+            })
         })
         .await
     }
@@ -238,8 +281,13 @@ impl ServerSettingsService for Admin {
                 (section, key) => Some(Self::setting_def(&state, section, key)?),
             };
             let page = Page::from_view(request.page.as_option(), 100);
-            let mut rows =
-                store::changes(&self.core.db, setting.map(|d| (d.section, d.key.as_str())), page.decode::<Uuid>()?, page.fetch()).await?;
+            let mut rows = store::changes(
+                &self.core.db,
+                setting.map(|d| (d.section, d.key.as_str())),
+                page.decode::<Uuid>()?,
+                page.fetch(),
+            )
+            .await?;
             let info = page.finish(&mut rows, |r| r.id);
             let actors: Vec<Uuid> = rows.iter().filter_map(|r| r.actor_id).collect();
             let people = tokuly_identity::summaries(&self.core, &actors).await?;

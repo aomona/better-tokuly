@@ -12,9 +12,9 @@ use std::{
 use async_trait::async_trait;
 use sqlx::PgConnection;
 use tokuly_admin::{HiddenOwners, ReportEvidence, ReportedSubjects};
+use tokuly_chat::Chat;
 use tokuly_community::Community;
 use tokuly_core::{outbound::Localized, prelude::*, subject::SubjectInfo};
-use tokuly_chat::Chat;
 use tokuly_dev::{ConversationNotices, Friendships, ImageStore};
 use tokuly_engagement::{ChannelDirectory, Engagement};
 use tokuly_federation::{PublicNote, PublicNotes, RemoteAuthor, RemotePost, RemoteTimeline};
@@ -299,7 +299,13 @@ struct EvidenceOfReports;
 
 #[async_trait]
 impl ReportEvidence for EvidenceOfReports {
-    async fn hold(&self, conn: &mut PgConnection, subject_type: SubjectType, subject_id: Uuid, holder: &str) -> AppResult<()> {
+    async fn hold(
+        &self,
+        conn: &mut PgConnection,
+        subject_type: SubjectType,
+        subject_id: Uuid,
+        holder: &str,
+    ) -> AppResult<()> {
         if subject_type == SubjectType::SUBJECT_TYPE_CHAT_MESSAGE {
             tokuly_chat::hold_message_media(conn, subject_id, holder).await?;
         }

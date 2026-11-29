@@ -109,7 +109,7 @@ fn convert(document: ParsedDocument, thumbnails: Vec<Option<String>>, document_u
     }
     // Newest first (undated entries keep the feed's order, after dated ones
     // of the same position), then the cap.
-    articles.sort_by(|a, b| b.published_at.cmp(&a.published_at));
+    articles.sort_by_key(|article| std::cmp::Reverse(article.published_at));
     articles.truncate(MAX_ENTRIES);
     ParsedFeed { info, articles }
 }
@@ -207,7 +207,7 @@ fn entry_image(entry: &Entry, thumbnail: Option<&str>, html: Option<&str>, base:
     let media_content = entry.media.iter().flat_map(|media| media.content.iter()).find_map(|content| {
         let url = content.url.as_ref()?;
         let is_image = match &content.content_type {
-            Some(content_type) => is_image_type(&content_type.to_string()),
+            Some(content_type) => is_image_type(content_type.as_ref()),
             None => looks_like_image(url),
         };
         is_image.then(|| web_url(url.as_str(), base)).flatten()

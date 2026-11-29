@@ -58,10 +58,10 @@ impl SubscribedTypes {
 pub fn source_topics() -> Vec<&'static str> {
     let mut topics = vec![NOTIFY_TOPIC];
     for event_type in EVENT_TYPES {
-        if let Source::Topic { topic, .. } = event_type.source {
-            if !topics.contains(&topic) {
-                topics.push(topic);
-            }
+        if let Source::Topic { topic, .. } = event_type.source
+            && !topics.contains(&topic)
+        {
+            topics.push(topic);
         }
     }
     topics
@@ -90,10 +90,10 @@ fn types_for(topic: &str, notification_kind: Option<&str>) -> Vec<&'static Event
 fn accounts_in(data: &serde_json::Value, fields: &[&str]) -> Vec<Uuid> {
     let mut accounts = Vec::new();
     let mut add = |value: &serde_json::Value| {
-        if let Some(id) = value.as_str().and_then(|text| Uuid::parse_str(text).ok()) {
-            if !accounts.contains(&id) {
-                accounts.push(id);
-            }
+        if let Some(id) = value.as_str().and_then(|text| Uuid::parse_str(text).ok())
+            && !accounts.contains(&id)
+        {
+            accounts.push(id);
         }
     };
     for field in fields {

@@ -156,7 +156,10 @@ async fn loopback_harness() -> Harness {
 }
 
 async fn preview(h: &Harness, user: &tokuly_testkit::TestUser, url: &str) -> Option<LinkPreview> {
-    let response: GetLinkPreviewResponse = h.rpc("GetLinkPreview", Some(user), &GetLinkPreviewRequest { url: url.to_owned(), ..Default::default() }).await.expect("GetLinkPreview");
+    let response: GetLinkPreviewResponse = h
+        .rpc("GetLinkPreview", Some(user), &GetLinkPreviewRequest { url: url.to_owned(), ..Default::default() })
+        .await
+        .expect("GetLinkPreview");
     response.preview.into_option()
 }
 
@@ -173,7 +176,11 @@ async fn open_graph_metadata_is_fetched_and_cached() {
     assert_eq!(found.description, "友達と位置情報共有を楽しもう!");
     assert_eq!(found.site_name, "Example Times");
     let core = &h.app.core;
-    assert_eq!(found.image_url, proxy_url(core, Kind::Image, &site.url("/images/cover.jpg")), "relative URLs are resolved, and served by us");
+    assert_eq!(
+        found.image_url,
+        proxy_url(core, Kind::Image, &site.url("/images/cover.jpg")),
+        "relative URLs are resolved, and served by us"
+    );
     assert!(found.image_url.starts_with("http://localhost:8080/api/media/link-image/image/"), "{}", found.image_url);
     assert!(!found.image_url.contains("127.0.0.1"), "the other site's address is not handed out");
     assert_eq!((found.image_width, found.image_height), (1200, 630));
@@ -206,7 +213,11 @@ async fn redirects_charsets_and_size_limits() {
     let moved = preview(&h, &alice, &site.url("/moved")).await.expect("followed redirects");
     assert_eq!(moved.url, site.url("/moved"));
     assert_eq!(moved.title, "今日のおでかけ & ごはん");
-    assert_eq!(moved.image_url, proxy_url(&h.app.core, Kind::Image, &site.url("/images/cover.jpg")), "resolved against the final page");
+    assert_eq!(
+        moved.image_url,
+        proxy_url(&h.app.core, Kind::Image, &site.url("/images/cover.jpg")),
+        "resolved against the final page"
+    );
     assert_eq!(site.hits(), 3);
 
     // A redirect loop ends after the hop limit (first request + 3 redirects).
@@ -220,12 +231,19 @@ async fn redirects_charsets_and_size_limits() {
     // Only the first megabyte is read.
     let huge = preview(&h, &alice, &site.url("/huge")).await.expect("title within the cap");
     assert_eq!(huge.title, "Huge page");
-    assert_eq!(huge.favicon_url, proxy_url(&h.app.core, Kind::Icon, &site.url("/favicon.ico")), "the conventional icon location is assumed");
+    assert_eq!(
+        huge.favicon_url,
+        proxy_url(&h.app.core, Kind::Icon, &site.url("/favicon.ico")),
+        "the conventional icon location is assumed"
+    );
     assert_eq!(preview(&h, &alice, &site.url("/late-title")).await, None);
 
     // A link straight to an image previews as that image.
     let photo = preview(&h, &alice, &site.url("/photo.png")).await.expect("image preview");
-    assert_eq!((photo.title.as_str(), photo.image_url.as_str()), ("photo.png", proxy_url(&h.app.core, Kind::Image, &site.url("/photo.png")).as_str()));
+    assert_eq!(
+        (photo.title.as_str(), photo.image_url.as_str()),
+        ("photo.png", proxy_url(&h.app.core, Kind::Image, &site.url("/photo.png")).as_str())
+    );
 }
 
 #[tokio::test]
@@ -241,7 +259,13 @@ async fn requests_that_lead_inward_are_refused() {
         assert_eq!(preview(&h, &alice, &site.url(path)).await, None, "{path}");
         assert_eq!(site.hits(), before + 1, "only the redirecting page itself was requested");
     }
-    for url in ["http://10.0.0.1/", "http://169.254.169.254/latest/meta-data/", "http://192.168.1.1:8080/", "http://[fd00::1]/", "http://[::ffff:10.0.0.1]/"] {
+    for url in [
+        "http://10.0.0.1/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://192.168.1.1:8080/",
+        "http://[fd00::1]/",
+        "http://[::ffff:10.0.0.1]/",
+    ] {
         assert_eq!(preview(&h, &alice, url).await, None, "{url}");
     }
 
@@ -249,7 +273,13 @@ async fn requests_that_lead_inward_are_refused() {
     // outright: the local site is never contacted.
     let core = &h.app.core;
     let before = site.hits();
-    for url in [site.url("/article"), "http://127.0.0.1/".to_owned(), "http://localhost/".to_owned(), "http://[::1]/".to_owned(), "http://0x7f000001/".to_owned()] {
+    for url in [
+        site.url("/article"),
+        "http://127.0.0.1/".to_owned(),
+        "http://localhost/".to_owned(),
+        "http://[::1]/".to_owned(),
+        "http://0x7f000001/".to_owned(),
+    ] {
         assert_eq!(tokuly_media::link_preview(core, &url).await.unwrap(), None, "{url}");
     }
     assert_eq!(site.hits(), before);
@@ -264,15 +294,20 @@ async fn own_pages_are_embeds_and_input_is_validated() {
     // The test app's public URL is http://localhost:8080; its pages are
     // described without any request.
     let own = preview(&h, &alice, "http://localhost:8080/video/dQw4w9WgXcQ?t=42").await.expect("own page");
-    assert_eq!((own.embed_provider.as_str(), own.embed_id.as_str(), own.site_name.as_str()), ("tokuly", "video/dQw4w9WgXcQ", "Tokuly"));
+    assert_eq!(
+        (own.embed_provider.as_str(), own.embed_id.as_str(), own.site_name.as_str()),
+        ("tokuly", "video/dQw4w9WgXcQ", "Tokuly")
+    );
     assert_eq!(preview(&h, &alice, "http://localhost:8080/settings/privacy").await, None);
 
     let request = |url: &str| GetLinkPreviewRequest { url: url.to_owned(), ..Default::default() };
     for bad in ["", "not a url", "ftp://example.com/file", "javascript:alert(1)", "file:///etc/passwd"] {
-        let error = h.rpc::<_, GetLinkPreviewResponse>("GetLinkPreview", Some(&alice), &request(bad)).await.unwrap_err();
+        let error =
+            h.rpc::<_, GetLinkPreviewResponse>("GetLinkPreview", Some(&alice), &request(bad)).await.unwrap_err();
         assert_eq!((error.code.as_str(), error.reason.as_str()), ("invalid_argument", "URL_INVALID"), "{bad}");
     }
-    let anonymous = h.rpc::<_, GetLinkPreviewResponse>("GetLinkPreview", None, &request("https://example.com/")).await.unwrap_err();
+    let anonymous =
+        h.rpc::<_, GetLinkPreviewResponse>("GetLinkPreview", None, &request("https://example.com/")).await.unwrap_err();
     assert_eq!(anonymous.status, 401);
 }
 
@@ -342,7 +377,11 @@ async fn preview_pictures_are_served_by_this_instance() {
         .unwrap();
     assert!(h.media.sweep().await.unwrap().expired_link_images >= 1);
     assert!(core.storage.head(tokuly_core::storage::Bucket::Private, &object).await.unwrap().is_none());
-    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM link_preview_images WHERE cache_key = $1").bind(&cache_key).fetch_one(&core.db).await.unwrap();
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM link_preview_images WHERE cache_key = $1")
+        .bind(&cache_key)
+        .fetch_one(&core.db)
+        .await
+        .unwrap();
     assert_eq!(rows, 0);
     // Asked for again, it is fetched again.
     assert_eq!(h.http.get(local(&origin, &found.image_url)).send().await.unwrap().status(), 200);
@@ -360,8 +399,17 @@ async fn preview_pictures_are_served_by_this_instance() {
     let tampered = format!("{}x", &image_path[..image_path.len() - 1]);
     let other_kind = image_path.replace("/link-image/image/", "/link-image/icon/");
     let signature = image_path.rsplit('/').nth(1).unwrap();
-    let other_target = format!("{origin}/media/link-image/image/{signature}/{}", tokuly_core::keys::b64url(site.url("/photo.png").as_bytes()));
-    for url in [tampered, other_kind, other_target, format!("{origin}/media/link-image/image/x/y"), format!("{origin}/media/link-image/file/x/y")] {
+    let other_target = format!(
+        "{origin}/media/link-image/image/{signature}/{}",
+        tokuly_core::keys::b64url(site.url("/photo.png").as_bytes())
+    );
+    for url in [
+        tampered,
+        other_kind,
+        other_target,
+        format!("{origin}/media/link-image/image/x/y"),
+        format!("{origin}/media/link-image/file/x/y"),
+    ] {
         assert_eq!(h.http.get(&url).send().await.unwrap().status(), 404, "{url}");
     }
     assert_eq!(site.hits(), hits, "nothing was fetched for them");
@@ -397,11 +445,16 @@ async fn this_instances_own_media_is_never_copied() {
     assert_eq!(found.image_url, own);
     assert_eq!(found.favicon_url, "");
     assert_eq!(proxy_url(core, Kind::Icon, "http://localhost:8080/api/x.png"), "");
-    assert_eq!(proxy_url(core, Kind::Image, "http://localhost:8080/media/../api/x.png"), "", "normalised before it is judged");
+    assert_eq!(
+        proxy_url(core, Kind::Image, "http://localhost:8080/media/../api/x.png"),
+        "",
+        "normalised before it is judged"
+    );
 
     // A URL signed for an own file anyway (another media URL configured
     // back then) is refused without a request.
-    let signature = tokuly_core::keys::b64url(&core.keys.mac("media/link-image", format!("image\n{own}").as_bytes())[..18]);
+    let signature =
+        tokuly_core::keys::b64url(&core.keys.mac("media/link-image", format!("image\n{own}").as_bytes())[..18]);
     let origin = serve_routes(&h).await;
     let forged = format!("{origin}/media/link-image/image/{signature}/{}", tokuly_core::keys::b64url(own.as_bytes()));
     assert_eq!(h.http.get(&forged).send().await.unwrap().status(), 404);

@@ -7,7 +7,12 @@ use support::*;
 use tokuly_media::MediaConfig;
 use tokuly_proto::media::*;
 
-async fn processed(h: &Harness, user: &tokuly_testkit::TestUser, purpose: AssetPurpose, path: &std::path::Path) -> Asset {
+async fn processed(
+    h: &Harness,
+    user: &tokuly_testkit::TestUser,
+    purpose: AssetPurpose,
+    path: &std::path::Path,
+) -> Asset {
     let name = path.file_name().unwrap().to_string_lossy().into_owned();
     let uploaded = h.upload(user, purpose, &name, "video/mp4", read(path).await).await;
     h.media.process_now(asset_id(&uploaded)).await.unwrap();
@@ -30,7 +35,8 @@ async fn each_purpose_refuses_recordings_longer_than_it_takes() {
 
     // The limit is announced when the upload starts, and kept on the asset.
     let story = video(dir.path(), "story.mp4", tiny(62)).await;
-    let upload = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_STORY, "story.mp4", "video/mp4", &read(&story).await).await;
+    let upload =
+        h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_STORY, "story.mp4", "video/mp4", &read(&story).await).await;
     assert_eq!(upload.max_duration_seconds, 60);
     let photo = h.create_upload(&alice, AssetPurpose::ASSET_PURPOSE_STORY, "p.png", "image/png", &png(8, 8)).await;
     assert_eq!(photo.max_duration_seconds, 0, "a photo has no duration");
@@ -56,7 +62,9 @@ async fn each_purpose_refuses_recordings_longer_than_it_takes() {
 
     // Voice messages: five minutes.
     let long_voice = tone(dir.path(), "long.webm", 302).await;
-    let uploaded = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, "long.webm", "audio/webm", read(&long_voice).await).await;
+    let uploaded = h
+        .upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, "long.webm", "audio/webm", read(&long_voice).await)
+        .await;
     h.media.process_now(asset_id(&uploaded)).await.unwrap();
     let asset = h.get_asset(&alice, &uploaded.id).await.unwrap();
     assert!(failed_as(&asset, "MEDIA_TOO_LONG"), "{:?} {}", asset.status, asset.error);
@@ -80,13 +88,16 @@ async fn the_daily_transcoding_budget_is_per_account_and_cannot_be_raced() {
     let h = start_with(MediaConfig { daily_transcode_minutes: 1, ..MediaConfig::default() }).await;
     let (alice, bob) = (h.app.user("alice").await, h.app.user("bob").await);
     let dir = fixture_dir();
-    let clip = read(&video(dir.path(), "clip.mp4", VideoSpec { size: "64x64", seconds: 40, rate: 2, audio: false }).await).await;
+    let clip =
+        read(&video(dir.path(), "clip.mp4", VideoSpec { size: "64x64", seconds: 40, rate: 2, audio: false }).await)
+            .await;
     let mut ids = Vec::new();
     for _ in 0..2 {
         ids.push(h.upload(&alice, AssetPurpose::ASSET_PURPOSE_VIDEO, "clip.mp4", "video/mp4", clip.clone()).await.id);
     }
     // Both probed at the same moment: only one is booked.
-    let (first, second) = tokio::join!(h.media.process_now(ids[0].parse().unwrap()), h.media.process_now(ids[1].parse().unwrap()));
+    let (first, second) =
+        tokio::join!(h.media.process_now(ids[0].parse().unwrap()), h.media.process_now(ids[1].parse().unwrap()));
     first.unwrap();
     second.unwrap();
     let mut outcomes = Vec::new();
@@ -135,7 +146,8 @@ async fn a_header_that_lies_about_the_length_does_not_get_a_recording_through() 
     // The same for a voice message: 6 minutes claiming 10 s.
     let voice = tone(dir.path(), "voice.m4a", 360).await;
     let lying = forged(&voice, 10).await;
-    let uploaded = h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, "voice.m4a", "audio/mp4", read(&lying).await).await;
+    let uploaded =
+        h.upload(&alice, AssetPurpose::ASSET_PURPOSE_CHAT_AUDIO, "voice.m4a", "audio/mp4", read(&lying).await).await;
     h.media.process_now(asset_id(&uploaded)).await.unwrap();
     let asset = h.get_asset(&alice, &uploaded.id).await.unwrap();
     assert!(failed_as(&asset, "MEDIA_TOO_LONG"), "{:?} {}", asset.status, asset.error);

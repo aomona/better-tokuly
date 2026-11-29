@@ -15,7 +15,9 @@ async fn upload(h: &Harness, user: &tokuly_testkit::TestUser, clip: &[u8]) -> Uu
 async fn new_accounts_arriving_later_do_not_jump_a_returning_account() {
     let h = start().await;
     let dir = fixture_dir();
-    let clip = read(&video(dir.path(), "clip.mp4", VideoSpec { size: "160x90", seconds: 1, rate: 5, audio: false }).await).await;
+    let clip =
+        read(&video(dir.path(), "clip.mp4", VideoSpec { size: "160x90", seconds: 1, rate: 5, audio: false }).await)
+            .await;
 
     // Ren had a turn a moment ago.
     let ren = h.app.user("ren").await;
