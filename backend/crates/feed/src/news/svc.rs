@@ -505,6 +505,34 @@ impl NewsService for Feed {
         })
         .await
     }
+
+    async fn get_news_training_consent(
+        &self,
+        ctx: RequestContext,
+        _request: ServiceRequest<'_, GetNewsTrainingConsentRequest>,
+    ) -> ServiceResult<GetNewsTrainingConsentResponse> {
+        handle(async {
+            let consent = self.training_consent(ctx.user_id()?).await?;
+            ok(GetNewsTrainingConsentResponse { consent: consent.into(), ..Default::default() })
+        })
+        .await
+    }
+
+    async fn set_news_training_consent(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, SetNewsTrainingConsentRequest>,
+    ) -> ServiceResult<SetNewsTrainingConsentResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            let Some(enabled) = request.enabled else {
+                bail!(invalid, "NEWS_TRAINING_CHOICE_REQUIRED", "say whether it is on or off");
+            };
+            let consent = self.set_training_consent(user_id, enabled).await?;
+            ok(SetNewsTrainingConsentResponse { consent: consent.into(), ..Default::default() })
+        })
+        .await
+    }
 }
 
 #[cfg(test)]

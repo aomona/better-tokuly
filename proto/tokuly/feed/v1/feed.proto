@@ -390,6 +390,12 @@ service NewsService {
   rpc ResetNewsInterests(ResetNewsInterestsRequest) returns (ResetNewsInterestsResponse);
   // The sources articles come from, for filters. Public.
   rpc ListNewsSources(ListNewsSourcesRequest) returns (ListNewsSourcesResponse);
+  // Whether the reader lets their clicks train the recommender.
+  rpc GetNewsTrainingConsent(GetNewsTrainingConsentRequest) returns (GetNewsTrainingConsentResponse);
+  // Turns it on or off. Off holds for every export made afterwards; on again
+  // counts only the clicks from then on.
+  // Errors: NEWS_TRAINING_CHOICE_REQUIRED, NEWS_TRAINING_MINORS.
+  rpc SetNewsTrainingConsent(SetNewsTrainingConsentRequest) returns (SetNewsTrainingConsentResponse);
 }
 
 // Where an article comes from.
@@ -532,6 +538,35 @@ message ListNewsSourcesRequest {}
 message ListNewsSourcesResponse {
   // Enabled sources by name.
   repeated NewsSource sources = 1;
+}
+
+// Whether a reader's news clicks go into the data the recommender is trained
+// on (`tokuly news-training-export`): which articles they opened and when,
+// under a name that changes every export, nothing else about them. Off until
+// the reader turns it on; never for minors (by age today).
+message NewsTrainingConsent {
+  // The reader turned it on (always false for a minor).
+  bool enabled = 1;
+  // The reader may turn it on: false for minors.
+  bool available = 2;
+}
+
+message GetNewsTrainingConsentRequest {}
+
+message GetNewsTrainingConsentResponse {
+  NewsTrainingConsent consent = 1;
+}
+
+message SetNewsTrainingConsentRequest {
+  // On or off: required, so a client that leaves it out turns nothing off.
+  optional bool enabled = 1 [
+    (buf.validate.field).required = true,
+    (tokuly.common.v1.reason) = "NEWS_TRAINING_CHOICE_REQUIRED"
+  ];
+}
+
+message SetNewsTrainingConsentResponse {
+  NewsTrainingConsent consent = 1;
 }
 
 // News source management. Every RPC needs the `admin` role, except
