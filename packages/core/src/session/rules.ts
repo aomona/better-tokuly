@@ -62,3 +62,15 @@ export function birthdateRule(today: string) {
 }
 
 export const acceptTermsRule = v.literal(true, "TERMS_REQUIRED");
+
+/** A code of an authenticator app: six digits once spaces and the like are dropped (`totp::check`). */
+export const totpCodeRule = v.pipe(
+  v.string(),
+  v.check((text) => text.replace(/\D/g, "").length === 6, "INVALID_TOTP"),
+);
+
+/** A code of the app or a recovery code (`k3f9-x2mq`): the server tells which it is. */
+export const totpOrRecoveryCodeRule = v.pipe(v.string(), v.trim(), v.nonEmpty("INVALID_TOTP"));
+
+/** The current password, asked before a change that could lock the account. */
+export const currentPasswordRule = v.pipe(v.string(), v.nonEmpty("INVALID_CREDENTIALS"));
