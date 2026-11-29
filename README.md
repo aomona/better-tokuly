@@ -13,12 +13,16 @@ Bump（旧 Zenly）のような地図を中心に、初代 Tokuly の機能を�
 
 ## いま動くもの
 
-| | 状態 |
-|---|---|
-| バックエンド（全ドメイン） | 動作中 |
-| Web アプリ（全ドメインの画面、PWA） | 動作中 |
-| モバイルアプリ（Expo） | 地図・フレンド・チャット・通知・ストーリー・ショート・動画・ノート・ライブ。ほかはアプリ内の Web 画面（[#28](https://github.com/fa0311/better-tokuly/issues/28)） |
-| 配信スタジオ（Tauri） | ログイン・配信の作成・ストリームキー・チャット管理・いまの様子（[#29](https://github.com/fa0311/better-tokuly/issues/29)） |
+| 種別 | 状態 | 中身 |
+|---|---|---|
+| バックエンド（Rust） | 動作中 | 全ドメインの API とリアルタイム配信 |
+| Web アプリ（PWA） | 動作中 | 全ドメインの画面、デッキ表示、管理画面、開発者向けページ |
+| iOS / Android アプリ（Expo） | 動作中 | 主なドメインの画面。残りの画面はアプリ内の Web 画面 |
+| 配信スタジオ（Tauri） | 開発中 | ログイン、配信の作成、ストリームキー、チャット管理、いまの様子（[#29](https://github.com/fa0311/better-tokuly/issues/29)） |
+| ミニアプリ | 開発中 | チャット・コミュニティに埋め込むサードパーティのアプリ（[#41](https://github.com/fa0311/better-tokuly/issues/41)、[`docs/miniapps.md`](docs/miniapps.md)） |
+| 連合（ActivityPub） | 開発中 | Misskey / Mastodon とのフォロー・投稿・リアクション、管理者のモデレーション（[#16](https://github.com/fa0311/better-tokuly/issues/16)、[`docs/federation.md`](docs/federation.md)） |
+| Tokuly Bot | 開発中 | グループに入る AI エージェントの Bot（[#92](https://github.com/fa0311/better-tokuly/issues/92)） |
+| セルフホスト（Docker Compose） | 動作中 | `docker compose up -d` で全部入りの構成、[リリース](https://github.com/fa0311/better-tokuly/releases)ごとのイメージ |
 
 ## 構成
 
