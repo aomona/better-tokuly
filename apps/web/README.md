@@ -177,7 +177,7 @@ Primitives in `components/ui`: `Button`, `TextField` / `TextArea`,
 - Every page gets a Content-Security-Policy and a Permissions-Policy
   (`src/lib/security-headers.ts`, applied in `src/start.ts`): scripts run
   from this origin or with the response's nonce only, no inline handlers or
-  `eval`. A new site the browser must reach (a player, a service) or a new
+  `eval` (WebAssembly may compile, for the Lottie player). A new site the browser must reach (a player, a service) or a new
   browser feature is added there. The browser tests fail on any violation.
 - Addresses of the deployment (realtime, LiveKit, the media server,
   uploads) come from the backend's `TOKULY_*` variables, which Compose hands

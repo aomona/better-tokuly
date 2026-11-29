@@ -678,6 +678,9 @@ importers:
       '@fontsource/m-plus-rounded-1c':
         specifier: ^5.2.9
         version: 5.3.0
+      '@lottiefiles/dotlottie-web':
+        specifier: 0.83.2
+        version: 0.83.2
       '@simplewebauthn/browser':
         specifier: 'catalog:'
         version: 14.0.0
@@ -2128,6 +2131,10 @@ packages:
       livekit-client: ^2.20.0
       react: '*'
       react-native: '*'
+
+  '@lottiefiles/dotlottie-web@0.83.2':
+    resolution: {integrity: sha512-MMI4RVcFtB5Vjv9mwbP8oWsSqy4N7GO2P+jwHVLo4GjbYAdR4Z7seK3rR7YefpcfayWrsQogaORMBzv6YFWntQ==}
+    engines: {node: '>=18.17.0', npm: '>=9.5.0'}
 
   '@mapbox/jsonlint-lines-primitives@2.0.3':
     resolution: {integrity: sha512-0SElaV0uMxEnxzBhhX9WTuPyUeMsAN/SS0i16tjuba4/mio63MG9khjC1a0JAiPGXAwvwm4UfHJURCN7nyudQg==}
@@ -9451,6 +9458,8 @@ snapshots:
       - '@livekit/krisp-noise-filter'
       - react-dom
       - tslib
+
+  '@lottiefiles/dotlottie-web@0.83.2': {}
 
   '@mapbox/jsonlint-lines-primitives@2.0.3': {}
 

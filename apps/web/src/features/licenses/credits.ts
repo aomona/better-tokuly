@@ -129,6 +129,12 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("hls.js", "hls.js", "https://github.com/video-dev/hls.js", "Apache-2.0"),
         library("i18next", "i18next", "https://www.i18next.com/", "MIT"),
         library(
+          "dotLottie Web",
+          "@lottiefiles/dotlottie-web",
+          "https://github.com/LottieFiles/dotlottie-web",
+          "MIT",
+        ),
+        library(
           "mdast-util-to-string",
           "mdast-util-to-string",
           "https://github.com/syntax-tree/mdast-util-to-string",

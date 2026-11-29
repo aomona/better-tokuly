@@ -97,9 +97,13 @@ describe("contentSecurityPolicy", () => {
     loopbackMiniApps: false,
   };
 
-  it("runs scripts from this origin and with the nonce only", () => {
+  it("runs scripts from this origin and with the nonce only, and compiles WebAssembly", () => {
     const policy = contentSecurityPolicy(deployment, "abc");
-    expect(directive(policy, "script-src")).toEqual(["'self'", "'nonce-abc'"]);
+    expect(directive(policy, "script-src")).toEqual([
+      "'self'",
+      "'nonce-abc'",
+      "'wasm-unsafe-eval'",
+    ]);
     expect(directive(policy, "object-src")).toEqual(["'none'"]);
     expect(directive(policy, "base-uri")).toEqual(["'self'"]);
     expect(directive(policy, "connect-src")).toEqual(["'self'", "https://rt.tokuly.example:4433"]);

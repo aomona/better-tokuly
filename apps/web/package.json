@@ -23,6 +23,7 @@
     "@bufbuild/protobuf": "catalog:",
     "@connectrpc/connect": "catalog:",
     "@fontsource/m-plus-rounded-1c": "^5.2.9",
+    "@lottiefiles/dotlottie-web": "0.83.2",
     "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",

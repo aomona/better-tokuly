@@ -107,6 +107,26 @@ function zipArchive(files: Record<string, string>): Buffer {
   return Buffer.concat([...locals, ...directory, end]);
 }
 
+/** How many pixels of the pulsing disc a Lottie canvas shows. */
+function redPixels(canvas: Locator): Promise<number> {
+  return canvas.evaluate((element) => {
+    const target = element as HTMLCanvasElement;
+    const data =
+      target.getContext("2d")?.getImageData(0, 0, target.width, target.height).data ??
+      new Uint8ClampedArray();
+    let count = 0;
+    for (let offset = 0; offset < data.length; offset += 4) {
+      if (
+        (data[offset] ?? 0) > 180 &&
+        (data[offset + 1] ?? 255) < 90 &&
+        (data[offset + 3] ?? 0) > 200
+      )
+        count++;
+    }
+    return count;
+  });
+}
+
 /** A dotLottie animation: a red disc that pulses, two seconds long. */
 function pulsingLottie(name: string): TestFile {
   const animation = {
@@ -875,29 +895,34 @@ test.describe("studio", () => {
     // The tile draws the animation, and the picture changes from frame to frame.
     const canvas = stampTiles(page).locator("canvas");
     await expect(canvas).toHaveAttribute("data-ready", "");
-    const redPixels = () =>
-      canvas.evaluate((element) => {
-        const target = element as HTMLCanvasElement;
-        const data =
-          target.getContext("2d")?.getImageData(0, 0, target.width, target.height).data ??
-          new Uint8ClampedArray();
-        let count = 0;
-        for (let offset = 0; offset < data.length; offset += 4) {
-          if (
-            (data[offset] ?? 0) > 180 &&
-            (data[offset + 1] ?? 255) < 90 &&
-            (data[offset + 3] ?? 0) > 200
-          )
-            count++;
-        }
-        return count;
-      });
-    await expect.poll(redPixels).toBeGreaterThan(200);
+    await expect.poll(() => redPixels(canvas)).toBeGreaterThan(200);
     const sizes = new Set<number>();
     await expect(async () => {
-      sizes.add(await redPixels());
+      sizes.add(await redPixels(canvas));
       expect(sizes.size).toBeGreaterThan(2);
     }).toPass({ timeout: 10_000 });
+  });
+
+  test("a Lottie stamp rests on a still frame when motion is off", async ({
+    page,
+    request,
+    me,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const pack = await draftPack(request, me, { stamps: 0 });
+    await open(page, `/stamps/studio/${pack.shortId}`);
+    await page
+      .locator('input[type="file"][multiple]')
+      .setInputFiles(pulsingLottie("しずか.lottie"));
+    await expect(page.getByText("1個のスタンプを追加しました！")).toBeVisible({ timeout: 40_000 });
+
+    const canvas = stampTiles(page).locator("canvas");
+    await expect(canvas).toHaveAttribute("data-ready", "");
+    // The frame from the middle of the animation: the disc is there, and it stays the same.
+    await expect.poll(() => redPixels(canvas)).toBeGreaterThan(200);
+    const still = await redPixels(canvas);
+    await page.waitForTimeout(700);
+    expect(await redPixels(canvas)).toBe(still);
   });
 });
 

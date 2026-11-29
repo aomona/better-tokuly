@@ -113,7 +113,9 @@ export function contentSecurityPolicy(
 ): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", `'nonce-${nonce}'`],
+    // Lottie stamps play in LottieFiles' player, WebAssembly loaded from this origin; this
+    // allows compiling WebAssembly, not `eval` of JavaScript.
+    "script-src": ["'self'", `'nonce-${nonce}'`, "'wasm-unsafe-eval'"],
     // React renders `style` attributes and libraries add `<style>` elements.
     "style-src": ["'self'", "'unsafe-inline'"],
     // QR codes and pictures chosen for upload are `data:` and `blob:` URLs.

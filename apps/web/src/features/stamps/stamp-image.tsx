@@ -4,7 +4,7 @@ import { type CSSProperties, type RefObject, Suspense, useEffect, useRef, useSta
 import { onDemand } from "#/components/on-demand";
 import { cn } from "#/lib/cn";
 
-const LottiePlayer = onDemand(() => import("./lottie/player").then((module) => module.default));
+const LottiePlayer = onDemand(() => import("./lottie-player").then((module) => module.default));
 
 export interface StampImageProps {
   /** The stamp to show: the `StampRef` every domain embeds (messages, comments, notes, reactions). */
