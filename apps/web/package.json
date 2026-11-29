@@ -55,6 +55,7 @@
     "qrcode": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-easy-crop": "^6.2.5",
     "react-hotkeys-hook": "^5.4.0",
     "react-i18next": "catalog:",
     "react-markdown": "10.1.0",
@@ -67,6 +68,7 @@
     "unified": "11.0.5",
     "use-debounce": "catalog:",
     "valibot": "catalog:",
+    "yet-another-react-lightbox": "^3.33.1",
     "zustand": "catalog:"
   },
   "devDependencies": {

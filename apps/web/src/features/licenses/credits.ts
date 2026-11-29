@@ -178,6 +178,12 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("React", "react", "https://react.dev/", "MIT"),
         library("React DOM", "react-dom", "https://react.dev/", "MIT"),
         library(
+          "react-easy-crop",
+          "react-easy-crop",
+          "https://github.com/ValentinH/react-easy-crop",
+          "MIT",
+        ),
+        library(
           "react-hotkeys-hook",
           "react-hotkeys-hook",
           "https://react-hotkeys-hook.vercel.app/",
@@ -227,6 +233,12 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("unified", "unified", "https://unifiedjs.com/", "MIT"),
         library("Valibot", "valibot", "https://valibot.dev/", "MIT"),
         library("use-debounce", "use-debounce", "https://github.com/xnimorz/use-debounce", "MIT"),
+        library(
+          "Yet Another React Lightbox",
+          "yet-another-react-lightbox",
+          "https://yet-another-react-lightbox.com/",
+          "MIT",
+        ),
         library("Zustand", "zustand", "https://github.com/pmndrs/zustand", "MIT"),
       ],
     },

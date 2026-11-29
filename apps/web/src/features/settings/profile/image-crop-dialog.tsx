@@ -1,18 +1,21 @@
-import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import Cropper, { type Area } from "react-easy-crop";
+import "react-easy-crop/react-easy-crop.css";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
 import { Slider } from "#/components/ui/slider";
 import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { type CropFrame, type CropView, clampView, renderCrop, visibleRegion } from "./crop";
+import { type CropFrame, renderCrop } from "./crop";
 
 const MAX_ZOOM = 4;
 
 /**
- * Lets the person choose which part of a picked image is used: drag to move,
- * pinch / scroll / slide to zoom. What is inside the frame when they confirm
- * is rendered to a JPEG in the browser and handed to `onCropped`.
+ * Lets the person choose which part of a picked image is used, on
+ * react-easy-crop: drag (or the arrow keys) to move, pinch / scroll / slide to
+ * zoom; the picture always fills the frame. What is inside the frame when they
+ * confirm is rendered to a JPEG in the browser and handed to `onCropped`.
  */
 export function ImageCropDialog({
   file,
@@ -35,12 +38,12 @@ export function ImageCropDialog({
 }) {
   const { t } = useTranslation(["settings", "common"]);
   const [image, setImage] = useState<HTMLImageElement | null>(null);
-  const [view, setView] = useState<CropView>({ centerX: 0.5, centerY: 0.5, zoom: 1 });
-  const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
-  const frameRef = useRef<HTMLDivElement>(null);
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  /** The framed part, in image pixels. */
+  const [area, setArea] = useState<Area | null>(null);
 
-  // Decode the picked file.
+  // Decode the picked file: the cropper shows it, and the canvas draws from it.
   useEffect(() => {
     const url = URL.createObjectURL(file);
     const element = new Image();
@@ -56,101 +59,10 @@ export function ImageCropDialog({
     // `onUnreadable` is only called from the load handlers of this file.
   }, [file]);
 
-  // The frame is laid out by CSS; the maths needs its size in pixels.
-  useEffect(() => {
-    const element = frameRef.current;
-    if (!element) return;
-    const measure = () =>
-      setFrameSize({ width: element.clientWidth, height: element.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [image]);
-
-  const ready = image !== null && frameSize.width > 0;
-  const source = image
-    ? { width: image.naturalWidth, height: image.naturalHeight }
-    : { width: 1, height: 1 };
-  const update = (change: (current: CropView) => CropView) =>
-    setView((current) => clampView(change(current), source, frame.aspect, MAX_ZOOM));
-
-  // Scrolling over the frame zooms. A native listener, because React's wheel
-  // handler is passive and could not stop the dialog from scrolling.
-  useEffect(() => {
-    const element = frameRef.current;
-    if (!element) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      setView((current) =>
-        clampView(
-          { ...current, zoom: current.zoom * Math.exp(-event.deltaY * 0.0015) },
-          source,
-          frame.aspect,
-          MAX_ZOOM,
-        ),
-      );
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [source.width, source.height, frame.aspect]);
-
-  // Frame pixels per image pixel right now.
-  const region = visibleRegion(view, source, frame.aspect);
-  const scale = frameSize.width / region.width;
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  };
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const previous = pointers.current.get(event.pointerId);
-    if (!previous) return;
-    const position = { x: event.clientX, y: event.clientY };
-    const others = [...pointers.current.entries()]
-      .filter(([id]) => id !== event.pointerId)
-      .map(([, point]) => point);
-    pointers.current.set(event.pointerId, position);
-    const other = others[0];
-    if (other) {
-      // Two fingers: the change of their distance is the zoom.
-      const before = Math.hypot(previous.x - other.x, previous.y - other.y);
-      const after = Math.hypot(position.x - other.x, position.y - other.y);
-      if (before > 0) update((current) => ({ ...current, zoom: current.zoom * (after / before) }));
-      return;
-    }
-    const dx = (position.x - previous.x) / scale / source.width;
-    const dy = (position.y - previous.y) / scale / source.height;
-    update((current) => ({
-      ...current,
-      centerX: current.centerX - dx,
-      centerY: current.centerY - dy,
-    }));
-  };
-  const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
-    pointers.current.delete(event.pointerId);
-  };
-  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    const step = 0.03 / view.zoom;
-    const moves: Record<string, [number, number]> = {
-      ArrowLeft: [-step, 0],
-      ArrowRight: [step, 0],
-      ArrowUp: [0, -step],
-      ArrowDown: [0, step],
-    };
-    const move = moves[event.key];
-    if (!move) return;
-    event.preventDefault();
-    update((current) => ({
-      ...current,
-      centerX: current.centerX + move[0],
-      centerY: current.centerY + move[1],
-    }));
-  };
-
+  const ready = image !== null && area !== null;
   const confirm = async () => {
-    if (!image) return;
-    onCropped(await renderCrop(image, view, frame));
+    if (!image || !area) return;
+    onCropped(await renderCrop(image, area, frame));
   };
 
   return (
@@ -171,33 +83,30 @@ export function ImageCropDialog({
       }
     >
       <div
-        ref={frameRef}
         role="application"
         aria-label={t("settings:profile.crop.frame")}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: the frame is moved with the arrow keys.
-        tabIndex={0}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
-        onKeyDown={onKeyDown}
         className={cn(
-          "sticker relative mx-auto w-full cursor-grab touch-none select-none overflow-hidden bg-surface-3 active:cursor-grabbing",
+          "sticker relative mx-auto w-full overflow-hidden bg-surface-3",
           frame.shape === "avatar" ? "max-w-64 rounded-[27%]" : "rounded-2xl",
         )}
         style={{ aspectRatio: String(frame.aspect) }}
       >
-        {ready ? (
-          <img
-            src={image.src}
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute top-0 left-0 max-w-none origin-top-left"
-            style={{
-              width: source.width * scale,
-              height: source.height * scale,
-              transform: `translate(${-region.x * scale}px, ${-region.y * scale}px)`,
-            }}
+        {image ? (
+          <Cropper
+            image={image.src}
+            crop={crop}
+            zoom={zoom}
+            aspect={frame.aspect}
+            minZoom={1}
+            maxZoom={MAX_ZOOM}
+            objectFit="cover"
+            showGrid={false}
+            onCropChange={setCrop}
+            onZoomChange={setZoom}
+            onCropComplete={(_, pixels) => setArea(pixels)}
+            // Its styles come from the imported stylesheet, not a tag it writes into the page.
+            disableAutomaticStylesInjection
+            classes={{ cropAreaClassName: "border-0! text-transparent!" }}
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-ink-faint">
@@ -211,13 +120,13 @@ export function ImageCropDialog({
         </span>
         <Slider
           label={t("settings:profile.crop.zoom")}
-          value={view.zoom}
+          value={zoom}
           min={1}
           max={MAX_ZOOM}
           step={0.01}
-          valueText={`${Math.round(view.zoom * 100)}%`}
+          valueText={`${Math.round(zoom * 100)}%`}
           disabled={!ready || busy}
-          onChange={(zoom) => update((current) => ({ ...current, zoom }))}
+          onChange={setZoom}
         />
       </div>
     </Dialog>

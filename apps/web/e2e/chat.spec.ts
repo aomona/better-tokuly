@@ -468,9 +468,12 @@ test("a photo is attached, sent, and opens full screen", async ({ page, request,
   expect(sent.text).toBe("きれいだった！");
 
   await message.getByRole("button", { name: "写真をひらく" }).click();
-  await expect(page.getByTestId("lightbox")).toBeVisible();
-  await page.getByTestId("lightbox").getByRole("button", { name: "閉じる" }).click();
-  await expect(page.getByTestId("lightbox")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "写真・動画ビューア" })).toBeVisible();
+  await page
+    .getByRole("dialog", { name: "写真・動画ビューア" })
+    .getByRole("button", { name: "閉じる" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "写真・動画ビューア" })).toHaveCount(0);
 });
 
 test("a message is answered, reacted to, edited and unsent", async ({ page, request, me }) => {
@@ -1099,7 +1102,7 @@ test("the photos shared in a conversation are collected in its gallery", async (
     .getByRole("button", { name: "写真をひらく" });
   await expect(gallery).toHaveCount(2);
   await gallery.first().click();
-  await expect(page.getByTestId("lightbox")).toContainText("1 / 2");
+  await expect(page.getByRole("dialog", { name: "写真・動画ビューア" })).toContainText("1 / 2");
 });
 
 test("the AI assistant rewrites a draft, suggests replies and translates, once the person agreed", async ({
