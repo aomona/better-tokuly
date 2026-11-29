@@ -49,5 +49,13 @@ export {
   reportDecision,
   type SampleContext,
 } from "./reporting";
-export { type PinStack, pinStacks, STACK_POINTS, type StackPin } from "./stacks";
+export {
+  openStack,
+  type PinStack,
+  pinStacks,
+  type ScreenPin,
+  STACK_POINTS,
+  type StackPin,
+  screenStacks,
+} from "./stacks";
 export { buildMapStyle, type MapStyleId, TILE_ZOOMS, type TileConfig } from "./style";

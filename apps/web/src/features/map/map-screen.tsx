@@ -7,8 +7,12 @@ import {
   ghostRuleFor,
   ghostSummary,
   isBlurred,
+  openStack,
   pinStacks,
   pinState,
+  type ScreenPin,
+  type StackPin,
+  screenStacks,
   seeEachOther,
 } from "@tokuly/core/map";
 import { readStorage } from "@tokuly/core/stored";
@@ -75,6 +79,28 @@ import { useFocusedUserId, useMapUi } from "./ui-store";
 const MomentsOnMap = onDemand(() =>
   import("#/features/moments").then((module) => module.MomentsOnMap),
 );
+
+/** A stack drawn on the map, and the zoom at which its pins part (`Infinity`: not by zooming). */
+interface Stack {
+  ids: string[];
+  partsAt: number;
+}
+
+/**
+ * The stacks to draw. Flat, by distance on the map (supercluster). Pitched,
+ * the far side is drawn closer together than the ground is: then by the
+ * drawn points, with the zoom at which a stack parts only where it is also a
+ * stack on the ground.
+ */
+function stacksOf(pins: StackPin[], drawn: ScreenPin[], zoom: number, pitch: number): Stack[] {
+  const ground = pinStacks(pins, zoom);
+  if (pitch === 0) return ground.map(({ ids, partsAt }) => ({ ids, partsAt }));
+  return screenStacks(drawn).map((ids) => ({
+    ids,
+    partsAt:
+      ground.find((stack) => stack.ids.join() === ids.join())?.partsAt ?? Number.POSITIVE_INFINITY,
+  }));
+}
 
 /** Pins this far outside the screen are still drawn, so they are there when the map pans. */
 const OFFSCREEN_MARGIN = 160;
@@ -264,7 +290,7 @@ function FriendLayer() {
   const flyTo = useFlyTo();
   const flyToUser = useFlyToUser();
   const showNames = useMapValue((instance) => instance.getZoom() >= NAME_ZOOM, "zoom");
-  const [layout, setLayout] = useState<{ clusters: string[][]; onScreen: string[] }>({
+  const [layout, setLayout] = useState<{ clusters: Stack[]; onScreen: string[] }>({
     clusters: [],
     onScreen: [],
   });
@@ -296,6 +322,7 @@ function FriendLayer() {
       timer = undefined;
       const box = map.getContainer();
       const pins: { id: string; lng: number; lat: number }[] = [];
+      const drawn: { id: string; x: number; y: number }[] = [];
       const onScreen: string[] = [];
       for (const location of visible) {
         const point = map.project([location.position?.lng ?? 0, location.position?.lat ?? 0]);
@@ -313,9 +340,10 @@ function FriendLayer() {
             lng: location.position?.lng ?? 0,
             lat: location.position?.lat ?? 0,
           });
+          drawn.push({ id: location.userId, x: point.x, y: point.y });
         }
       }
-      const clusters = pinStacks(pins, map.getZoom()).map((stack) => stack.ids);
+      const clusters = stacksOf(pins, drawn, map.getZoom(), map.getPitch());
       const next = { clusters, onScreen: onScreen.sort() };
       setLayout((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
     };
@@ -351,7 +379,7 @@ function FriendLayer() {
   };
 
   const clusterOf = new Map<string, string>();
-  for (const ids of clusters) for (const id of ids) clusterOf.set(id, ids.join("+"));
+  for (const { ids } of clusters) for (const id of ids) clusterOf.set(id, ids.join("+"));
   const marker = (location: geo.FriendLocation, offset?: [number, number]) => {
     const friend = friends[location.userId];
     const user = friend?.user;
@@ -393,9 +421,9 @@ function FriendLayer() {
       {visible
         .filter((location) => onScreen.has(location.userId) && !clusterOf.has(location.userId))
         .map((location) => marker(location))}
-      {clusters.map((ids) => {
-        const key = ids.join("+");
-        const members = ids
+      {clusters.map((stack) => {
+        const key = stack.ids.join("+");
+        const members = stack.ids
           .map((id) => locations[id])
           .filter((location): location is geo.FriendLocation =>
             Boolean(location?.position && friends[location.userId]?.user),
@@ -418,17 +446,14 @@ function FriendLayer() {
               )}
               expanded={isOpen}
               onSelect={() => {
-                if (isOpen) setExpanded(null);
-                else if (members.length <= FAN_LIMIT) setExpanded(key);
-                else
-                  fitMapToPoints(
-                    map,
-                    members.map((location) => ({
-                      lat: location.position?.lat ?? 0,
-                      lng: location.position?.lng ?? 0,
-                    })),
-                    { maxZoom: 18 },
-                  );
+                if (isOpen) return setExpanded(null);
+                const open = openStack(
+                  { count: members.length, partsAt: stack.partsAt },
+                  map.getMaxZoom(),
+                  FAN_LIMIT,
+                );
+                if (open.kind === "fan") setExpanded(key);
+                else map.easeTo({ center: [lng, lat], zoom: open.zoom, duration: 700 });
               }}
             />
             {isOpen &&

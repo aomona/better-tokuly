@@ -18,7 +18,10 @@ export interface PinStack {
   /** Where the stack sits: the middle of its members. */
   lng: number;
   lat: number;
-  /** The zoom at which it parts; `Infinity` when its pins are in the same place and never part. */
+  /**
+   * The zoom at which it parts (fractional: the map's zoom, not supercluster's
+   * whole level); `Infinity` when its pins are in the same place and never part.
+   */
   partsAt: number;
 }
 
@@ -58,8 +61,55 @@ export function pinStacks(pins: StackPin[], zoom: number): PinStack[] {
           .sort(),
         lng,
         lat,
-        partsAt: partsAt > CLOSEST_ZOOM ? Number.POSITIVE_INFINITY : partsAt,
+        // The level where supercluster parts it, at the same fraction above it as `zoom`: there the
+        // radius is the one measured here. At the whole level the radius is 46 points again, which
+        // can still hold the pins together.
+        partsAt: partsAt > CLOSEST_ZOOM ? Number.POSITIVE_INFINITY : partsAt + (zoom - level),
       },
     ];
   });
+}
+
+export interface ScreenPin {
+  id: string;
+  /** Where the pin is drawn, in screen points. */
+  x: number;
+  y: number;
+}
+
+/** The zoom whose world is large enough to hold any screen: points are laid on it 1:1. */
+const SCREEN_ZOOM = 12;
+const SCREEN_WORLD = 512 * 2 ** SCREEN_ZOOM;
+
+/**
+ * The pins whose drawn markers overlap, by their screen points (a pitched
+ * map draws the far side closer together than the ground is). The points
+ * are laid 1:1 on the Web Mercator world of a fixed zoom, so supercluster
+ * measures the same 46 points between them.
+ */
+export function screenStacks(pins: ScreenPin[]): string[][] {
+  const lngOf = (x: number) => (x / SCREEN_WORLD) * 360 - 180;
+  const latOf = (y: number) =>
+    (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / SCREEN_WORLD))) * 180) / Math.PI;
+  // Centred on the world, so no screen reaches its edges.
+  const middle = SCREEN_WORLD / 2;
+  return pinStacks(
+    pins.map((pin) => ({ id: pin.id, lng: lngOf(middle + pin.x), lat: latOf(middle + pin.y) })),
+    SCREEN_ZOOM,
+  ).map((stack) => stack.ids);
+}
+
+/**
+ * What tapping a stack does: up to `fanLimit` members fan out around it; a
+ * bigger stack zooms in to where it parts, unless the map cannot zoom that
+ * far (pins in the same place, or closer than the map's last zoom shows
+ * apart): then it fans out too.
+ */
+export function openStack(
+  stack: { count: number; partsAt: number },
+  maxZoom: number,
+  fanLimit: number,
+): { kind: "fan" } | { kind: "zoom"; zoom: number } {
+  if (stack.count <= fanLimit || !(stack.partsAt <= maxZoom)) return { kind: "fan" };
+  return { kind: "zoom", zoom: stack.partsAt };
 }

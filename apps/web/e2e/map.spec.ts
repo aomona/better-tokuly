@@ -473,6 +473,32 @@ test("overlapping pins stack into one and fan out on tap", async ({ page, me, re
   ).toBeGreaterThan(50);
 });
 
+test("a stack too big to fan out zooms in to where its pins part", async ({
+  page,
+  me,
+  request,
+}) => {
+  // Nine friends a few metres apart: one stack at the zoom the map opens with.
+  const friends = [];
+  for (let index = 0; index < 9; index++)
+    friends.push(await friendAt(request, me, `Crowd ${index}`, -0.0015 + index * 0.00012, -0.002));
+  await openMap(page);
+  const stack = page.getByTestId("cluster-pin");
+  await expect(stack).toHaveAccessibleName(/9人がこのあたり/);
+
+  // Zoomed in to the stack's expansion zoom: the nine split into smaller stacks and pins. (A tap
+  // during the map's opening camera move is taken over by it, so the tap is tried again.)
+  await expect(async () => {
+    if (await stack.isVisible()) await stack.click();
+    await expect(page.getByRole("button", { name: /^9人がこのあたり/ })).toHaveCount(0, {
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(
+    page.getByRole("button", { name: /^[2-8]人がこのあたり|^Crowd \d$/ }).first(),
+  ).toBeVisible();
+});
+
 test("the friend list sorts, searches and opens a friend", async ({ page, me, request }) => {
   await friendAt(request, me, "Aoi", 0.02, 0.02);
   await friendAt(request, me, "Ren", 0.001, 0.001);
