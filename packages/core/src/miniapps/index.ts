@@ -6,11 +6,14 @@
  */
 
 export {
+  admit,
   cardMessage,
   type MiniAppLink,
   miniAppHref,
   nextStep,
+  opening,
   personOf,
+  QUIET_AFTER_NO_MS,
   readMiniAppLink,
   type Step,
 } from "./model";

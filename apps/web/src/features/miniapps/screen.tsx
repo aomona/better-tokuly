@@ -1,16 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { common } from "@tokuly/api";
-import { cardMessage, miniAppHref, miniAppKeys, nextStep, personOf } from "@tokuly/core/miniapps";
 import {
-  answer,
-  type Call,
-  type Card,
-  cardTarget,
-  type Launch,
-  refuse,
-  type Scope,
-} from "@tokuly/miniapp/protocol";
+  admit,
+  cardMessage,
+  miniAppHref,
+  miniAppKeys,
+  opening,
+  personOf,
+  QUIET_AFTER_NO_MS,
+} from "@tokuly/core/miniapps";
+import { answer, type Call, type Card, refuse, type Scope } from "@tokuly/miniapp/protocol";
 import { ArrowLeft, Flag, MoreHorizontal, RotateCw, ShieldOff } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -44,9 +44,6 @@ export interface MiniAppSearch {
   /** The approved origin, which the page's policy lets it frame. */
   o?: string;
 }
-
-/** How long a mini app may not open another sheet after the person closed one. */
-const QUIET_AFTER_NO_MS = 3000;
 
 /** A call that waits for the person. */
 type Waiting =
@@ -132,13 +129,14 @@ function Frame({
   }, [misnamed, miniApp.appId, miniApp.origin, search.p, conversationId]);
 
   const requested = miniApp.scopes.map((scope) => scope.scope);
-  const src = (search.p && cardTarget(miniApp.launchUrl, search.p)) || miniApp.launchUrl;
-  const launch: Launch = {
-    path: new URL(src).pathname + new URL(src).search,
-    language: i18n.language.startsWith("ja") ? "ja" : "en",
+  const { src, launch } = opening({
+    launchUrl: miniApp.launchUrl,
+    cardPath: search.p,
+    language: i18n.language,
     inConversation: Boolean(conversationId) && !conversation.isError,
-    grantedScopes: granted.filter((scope): scope is Scope => requested.includes(scope)),
-  };
+    requested,
+    granted,
+  });
 
   const send = (response: Parameters<typeof reply>[1]) => {
     if (frame.current) reply(frame.current, response);
@@ -179,17 +177,15 @@ function Frame({
   };
 
   const onCall = (id: string, call: Call) => {
-    // One question to the person at a time; the frame can ask again after.
-    if (waiting && call.method !== "hello")
-      return send(refuse(id, "BUSY", "another call is waiting for the person"));
-    const step = nextStep(call, { requested, granted, inConversation: launch.inConversation });
+    const step = admit(call, {
+      requested,
+      granted,
+      inConversation: launch.inConversation,
+      waiting: waiting !== null,
+      quietUntil: quietUntil.current,
+      now: Date.now(),
+    });
     if (step.kind === "refuse") return send(refuse(id, step.code, step.message));
-    // After a "no", no sheet for a moment: a mini app that asks again at once
-    // would keep the person from Tokuly's bar (back, report).
-    const asks =
-      step.kind === "ask" || call.method === "pickFriends" || call.method === "shareCard";
-    if (asks && Date.now() < quietUntil.current)
-      return send(refuse(id, "BUSY", "the person just said no; ask again later"));
     if (step.kind === "ask") return setWaiting({ id, kind: "consent", scope: step.scope, call });
     run(id, call);
   };

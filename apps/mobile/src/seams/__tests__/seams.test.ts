@@ -101,6 +101,7 @@ describe("the features on the seams", () => {
       "licenses",
       "live/[id]",
       "live/index",
+      "miniapps/[id]",
       "moments/calendar",
       "moments/friends/[momentId]",
       "moments/friends/index",
@@ -173,6 +174,10 @@ describe("the features on the seams", () => {
 
   it("the server's paths that have a screen here", () => {
     expect(screenFor("/chat/c1")).toBe("/chat/c1");
+    const app = "0193b7a2-1c2d-7e3f-8a9b-0c1d2e3f4a5b";
+    expect(screenFor(`/miniapps/${app}?p=%2F%3Ftotal%3D3600`)).toBe(
+      `/miniapps/${app}?p=%2F%3Ftotal%3D3600`,
+    );
     expect(screenFor("/u/alice")).toBe("/u/alice");
     expect(screenFor("/invite/abc")).toBe("/invite/abc");
     expect(screenFor("/friends/requests")).toBe("/friends");

@@ -46,6 +46,7 @@ against a real stack on Android and iOS.
 | `stamps` | adds a free pack from the store, sees it in マイスタンプ, sends one of its stamps in a chat and puts it on a note |
 | `emoji` | opens the emoji picker in a chat and in the note composer, the catalogue and the deck |
 | `wallet` | sees the balance, claims the login bonus with a double tap (one claim, the balance goes up once), opens the history and a movement, the purchases |
+| `miniapps` | opens the sample 割り勘 mini app from a friend's card, allows it, picks a friend (a 15-year-old is not offered) and shares a card back into the chat; skipped where the API refuses a loopback launch URL |
 | `web-screens` | opens a web-only feature from 「もっと見る」 and sees it signed in |
 
 Each flow makes its own accounts and data through the API (`maestro/scripts`), and waits

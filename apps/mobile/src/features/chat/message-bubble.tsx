@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
 import { useEmojiText } from "#/features/emoji/emoji-text";
+import { MessageMiniAppCard, miniAppLinkOf, openMiniApp } from "#/features/miniapps/card";
 import { StampImage } from "#/features/stamps/stamp-image";
 import { SERVER_URL } from "#/lib/config";
 import { BotMark } from "./bot";
@@ -15,7 +16,10 @@ const STAMP_SIZE = 140;
 
 const absolute = (url: string) => (url.startsWith("/") ? `${SERVER_URL}${url}` : url);
 
-/** The text of a message: links open in the in-app browser, mentions stand out, custom emoji are drawn. */
+/**
+ * The text of a message: links open in the in-app browser (a mini app's in
+ * its own screen), mentions stand out, custom emoji are drawn.
+ */
 function MessageText({ message, mine }: { message: chat.Message; mine: boolean }) {
   const tokens = tokenize(
     message.text,
@@ -34,7 +38,11 @@ function MessageText({ message, mine }: { message: chat.Message; mine: boolean }
           <Text
             key={index}
             className="underline"
-            onPress={() => void WebBrowser.openBrowserAsync(token.href)}
+            onPress={() => {
+              const miniApp = miniAppLinkOf(token.href);
+              if (miniApp) openMiniApp(miniApp, message.conversationId);
+              else void WebBrowser.openBrowserAsync(token.href);
+            }}
           >
             {token.text}
           </Text>
@@ -172,7 +180,10 @@ export function MessageBubble({
               {t("message.deleted")}
             </Text>
           ) : hasText ? (
-            <MessageText message={message} mine={mine} />
+            <>
+              <MessageText message={message} mine={mine} />
+              <MessageMiniAppCard message={message} mine={mine} />
+            </>
           ) : message.kind === chat.MessageKind.STAMP && !stamp ? (
             <Text className={`text-sm italic ${mine ? "text-on-brand" : "text-ink-soft"}`}>
               {t("message.stampGone")}

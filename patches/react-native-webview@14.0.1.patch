@@ -1,0 +1,138 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+index 1b5c4c9f83159f15f710851e52558944b592d113..bad9be42a1b7473d11a837ac73e0d9507ef40393 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+@@ -141,6 +141,10 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+ 
+     @Override
+     public void onPermissionRequest(final PermissionRequest request) {
++        if (mWebView.mediaCaptureDenied) {
++            request.deny();
++            return;
++        }
+ 
+         grantedPermissions = new ArrayList<>();
+ 
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+index 80c68034b193a47bedb56ca527352de9548e8ac6..bec0abaf58eb1fd797e545009f581a66bf16db64 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+@@ -64,6 +64,8 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+      * than the main frame, so these two properties are mostly here just for parity with iOS & macOS.
+      */
+     protected boolean injectedJavaScriptForMainFrameOnly = true;
++    /** `mediaCapturePermissionGrantType="deny"`: the page never gets the camera or the microphone. */
++    public boolean mediaCaptureDenied = false;
+     protected boolean injectedJavaScriptBeforeContentLoadedForMainFrameOnly = true;
+ 
+     protected boolean messagingEnabled = false;
+@@ -253,7 +255,7 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+             this.bridgeListener = new WebViewCompat.WebMessageListener() {
+               @Override
+               public void onPostMessage(@NonNull WebView view, @NonNull WebMessageCompat message, @NonNull Uri sourceOrigin, boolean isMainFrame, @NonNull JavaScriptReplyProxy replyProxy) {
+-                RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString());
++                RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString(), isMainFrame);
+               }
+             };
+             WebViewCompat.addWebMessageListener(
+@@ -325,6 +327,11 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+     }
+ 
+     public void onMessage(String message, String sourceUrl) {
++        onMessage(message, sourceUrl, null);
++    }
++
++    /** `isTopFrame` is known only with the web message listener: the fallback bridge cannot tell. */
++    public void onMessage(String message, String sourceUrl, @Nullable Boolean isTopFrame) {
+         ThemedReactContext reactContext = getThemedReactContext();
+         RNCWebView mWebView = this;
+ 
+@@ -338,6 +345,9 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+                     }
+                     WritableMap data = mRNCWebViewClient.createWebViewEvent(webView, sourceUrl);
+                     data.putString("data", message);
++                    if (isTopFrame != null) {
++                        data.putBoolean("isTopFrame", isTopFrame);
++                    }
+ 
+                     if (mMessagingJSModule != null) {
+                         dispatchDirectMessage(data);
+diff --git a/android/src/newarch/com/reactnativecommunity/webview/RNCWebViewManager.java b/android/src/newarch/com/reactnativecommunity/webview/RNCWebViewManager.java
+index fa8efb88e2b7c09afbfe473363cdb29af964563c..86d6a61a38f032a03c2b4d4db42e6502c1a672a7 100644
+--- a/android/src/newarch/com/reactnativecommunity/webview/RNCWebViewManager.java
++++ b/android/src/newarch/com/reactnativecommunity/webview/RNCWebViewManager.java
+@@ -427,7 +427,9 @@ public class RNCWebViewManager extends ViewGroupManager<RNCWebViewWrapper>
+     public void setHasOnFileDownload(RNCWebViewWrapper view, boolean value) {}
+ 
+     @Override
+-    public void setMediaCapturePermissionGrantType(RNCWebViewWrapper view, @Nullable String value) {}
++    public void setMediaCapturePermissionGrantType(RNCWebViewWrapper view, @Nullable String value) {
++        view.getWebView().mediaCaptureDenied = "deny".equals(value);
++    }
+ 
+     @Override
+     public void setFraudulentWebsiteWarningEnabled(RNCWebViewWrapper view, boolean value) {}
+diff --git a/apple/RNCWebView.mm b/apple/RNCWebView.mm
+index 2be787788bbfdfefe8e327f3aac3c86bf300874d..d1a12ee0ee8700ebd885c94d85d83ef31f33f980 100644
+--- a/apple/RNCWebView.mm
++++ b/apple/RNCWebView.mm
+@@ -154,7 +154,8 @@ static inline std::string nullSafeStringWithLength(id value) {
+                     .canGoBack = static_cast<bool>([[dictionary valueForKey:@"canGoBack"] boolValue]),
+                     .canGoForward = static_cast<bool>([[dictionary valueForKey:@"canGoForward"] boolValue]),
+                     .loading = static_cast<bool>([[dictionary valueForKey:@"loading"] boolValue]),
+-                    .data = nullSafeString([dictionary valueForKey:@"data"])
++                    .data = nullSafeString([dictionary valueForKey:@"data"]),
++                    .isTopFrame = static_cast<bool>([[dictionary valueForKey:@"isTopFrame"] boolValue])
+                 };
+                 webViewEventEmitter->onMessage(data);
+             }
+diff --git a/apple/RNCWebViewImpl.m b/apple/RNCWebViewImpl.m
+index 38904266dc37b006274104f4680778ffbfece369..763a18a0dc9d2e88251a8bb78a2a4f75e003da38 100644
+--- a/apple/RNCWebViewImpl.m
++++ b/apple/RNCWebViewImpl.m
+@@ -800,6 +800,7 @@ RCTAutoInsetsProtocol>
+       NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+       [event addEntriesFromDictionary: @{@"data": message.body}];
+       [event addEntriesFromDictionary: @{@"url": message.frameInfo.request.URL.absoluteString}];
++      [event addEntriesFromDictionary: @{@"isTopFrame": @(message.frameInfo.isMainFrame)}];
+       _onMessage(event);
+     }
+   }
+diff --git a/lib/WebViewTypes.d.ts b/lib/WebViewTypes.d.ts
+index f666e8142adcf0e976d60024065291fb291ec012..ed8d5f4d238df2f786e3252d445c83fbb4a7af77 100644
+--- a/lib/WebViewTypes.d.ts
++++ b/lib/WebViewTypes.d.ts
+@@ -68,6 +68,8 @@ export interface FileDownload {
+ export type DecelerationRateConstant = 'normal' | 'fast';
+ export interface WebViewMessage extends WebViewNativeEvent {
+     data: string;
++    /** Whether the main frame sent it; absent where the platform cannot tell (old Android web views). */
++    isTopFrame?: boolean;
+ }
+ export interface WebViewError extends WebViewNativeEvent {
+     /**
+diff --git a/src/RNCWebViewNativeComponent.ts b/src/RNCWebViewNativeComponent.ts
+index ca3af151a378c516266ae965a44898920e831172..2638b38a643c6cb34a65df8dcc03172f4f80e0a3 100644
+--- a/src/RNCWebViewNativeComponent.ts
++++ b/src/RNCWebViewNativeComponent.ts
+@@ -29,6 +29,7 @@ export type WebViewMessageEvent = Readonly<{
+   canGoForward: boolean;
+   lockIdentifier: Double;
+   data: string;
++  isTopFrame: boolean;
+ }>;
+ export type WebViewOpenWindowEvent = Readonly<{
+   targetUrl: string;
+diff --git a/src/WebViewTypes.ts b/src/WebViewTypes.ts
+index 4e7247f82e2bc418b495196132add7b416780a08..9a856bd203b7bc87d95b850cd3dbf2a0a12a8759 100644
+--- a/src/WebViewTypes.ts
++++ b/src/WebViewTypes.ts
+@@ -105,6 +105,8 @@ export type DecelerationRateConstant = 'normal' | 'fast';
+ 
+ export interface WebViewMessage extends WebViewNativeEvent {
+   data: string;
++  /** Whether the main frame sent it; absent where the platform cannot tell (old Android web views). */
++  isTopFrame?: boolean;
+ }
+ 
+ export interface WebViewError extends WebViewNativeEvent {

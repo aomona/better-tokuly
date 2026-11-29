@@ -101,3 +101,5 @@ minimumReleaseAgeExclude:
   - "@tanstack/start-plugin-core@1.172.0"
   - lucide-react@1.77.0
   - tailwind-merge@3.7.1
+patchedDependencies:
+  react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch

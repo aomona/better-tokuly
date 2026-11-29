@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { cardMessage, miniAppHref, nextStep, personOf, readMiniAppLink } from "./model";
+import {
+  admit,
+  cardMessage,
+  miniAppHref,
+  nextStep,
+  opening,
+  personOf,
+  QUIET_AFTER_NO_MS,
+  readMiniAppLink,
+} from "./model";
 
 const ID = "0193b7a2-1c2d-7e3f-8a9b-0c1d2e3f4a5b";
 const WEB = "https://tokuly.app";
@@ -84,5 +93,67 @@ describe("personOf", () => {
       avatarUrl: "",
     });
     expect(person).toEqual({ id: "k3x9AbQ2fT1mZ8pLw0sYvA", name: "ゆい", avatarUrl: "" });
+  });
+});
+
+describe("admit", () => {
+  const state = {
+    requested: ["profile", "friends"],
+    granted: ["profile"],
+    inConversation: true,
+    waiting: false,
+    quietUntil: 0,
+    now: 10_000,
+  };
+  const share = { method: "shareCard" as const, card: { title: "t", text: "", path: "/" } };
+
+  it("asks one question at a time; hello is always answered", () => {
+    expect(admit({ method: "getProfile" }, { ...state, waiting: true })).toMatchObject({
+      code: "BUSY",
+    });
+    expect(admit({ method: "hello" }, { ...state, waiting: true })).toEqual({ kind: "run" });
+  });
+
+  it("opens no sheet for a moment after a no, but answers what needs none", () => {
+    const quiet = { ...state, quietUntil: state.now + QUIET_AFTER_NO_MS };
+    for (const call of [{ method: "pickFriends" as const, max: 3 }, share])
+      expect(admit(call, quiet), call.method).toMatchObject({ code: "BUSY" });
+    expect(admit({ method: "getProfile" }, { ...quiet, granted: [] })).toMatchObject({
+      code: "BUSY",
+    });
+    expect(admit({ method: "getProfile" }, quiet)).toEqual({ kind: "run" });
+    expect(admit(share, { ...state, quietUntil: state.now })).toEqual({ kind: "run" });
+  });
+
+  it("keeps the refusals of nextStep", () => {
+    expect(admit(share, { ...state, inConversation: false })).toMatchObject({
+      code: "NOT_IN_CONVERSATION",
+    });
+  });
+});
+
+describe("opening", () => {
+  const base = {
+    launchUrl: "https://warikan.example/app/",
+    cardPath: undefined,
+    language: "ja-JP",
+    inConversation: true,
+    requested: ["profile"],
+    granted: ["profile", "friends"],
+  };
+
+  it("loads the launch URL and hands over the granted scopes still asked for", () => {
+    expect(opening(base)).toEqual({
+      src: "https://warikan.example/app/",
+      launch: { path: "/app/", language: "ja", inConversation: true, grantedScopes: ["profile"] },
+    });
+  });
+
+  it("loads a card's page on the approved origin only", () => {
+    expect(opening({ ...base, cardPath: "/?total=3600", language: "en" })).toMatchObject({
+      src: "https://warikan.example/?total=3600",
+      launch: { path: "/?total=3600", language: "en" },
+    });
+    expect(opening({ ...base, cardPath: "//evil.example/" }).src).toBe(base.launchUrl);
   });
 });

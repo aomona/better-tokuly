@@ -11,6 +11,7 @@ reaches Tokuly only through a message bridge.
 | SDK | `@tokuly/miniapp` |
 | Host logic shared by the apps | `@tokuly/core/miniapps` |
 | Web host | `apps/web/src/features/miniapps` (`/miniapps/<id>`, `/admin/mini-apps`), the manifest form on `/developers/apps/<id>` |
+| Mobile host | `apps/mobile/src/features/miniapps` (`/miniapps/<id>`), `patches/react-native-webview@14.0.1.patch` |
 | Sample (割り勘), development only | `apps/miniapp-sample` |
 
 ## Review
@@ -112,9 +113,33 @@ Request `{ protocol: "tokuly.miniapp.v1", id, call }`, answered once with
 Error codes: `INVALID_REQUEST`, `UNKNOWN_METHOD`, `SCOPE_NOT_REQUESTED`,
 `CONSENT_DENIED`, `CANCELLED`, `NOT_IN_CONVERSATION`, `BUSY`, `UNAVAILABLE`.
 
-In the mobile app's WebView the SDK sends through
-`window.ReactNativeWebView.postMessage` and reads messages that no window
-sent; the mobile host is not built yet.
+## In the mobile app
+
+The card opens a native screen: Tokuly's bar, the mini app in a web view,
+and the same bridge, rules (`@tokuly/core/miniapps`) and sheets as native
+sheets. The SDK sends through `window.ReactNativeWebView.postMessage` and
+reads messages that no window sent; the app answers by dispatching one in
+the main frame, only while it shows the approved origin.
+
+- **Pinned origin.** The page goes nowhere but the approved origin
+  (`mayLoad`; not by `originWhitelist`, which hands what it refuses to other
+  apps); a page that still ends up elsewhere is taken down as soon as its
+  address shows it (a form post Android does not ask about, a question it
+  stopped waiting for after 250 ms). Frames inside it load what it embeds, as
+  on the web; iOS only guesses which requests are frames, so a frame counts
+  as one only inside the mini app's page and never as a new window.
+- **Who is talking.** Any frame can reach `ReactNativeWebView`. A message
+  counts only from the main frame (`isTopFrame`, which the patch adds to
+  react-native-webview's messages on Android and iOS) of the approved origin
+  (the sender's origin on Android, its frame's URL on iOS); where the web
+  view cannot tell, nothing counts.
+- **Nothing of the app.** No injected script or object, no tokens; incognito,
+  no third-party cookies, no files, no location, no new windows; camera and
+  microphone are refused (`mediaCapturePermissionGrantType="deny"`, which
+  the patch makes work on Android too). The web views' data is emptied
+  before it opens and after the last web view closes, as for web screens.
+- Downloads are not stopped on Android (react-native-webview hands them to
+  the download manager).
 
 ## Development
 

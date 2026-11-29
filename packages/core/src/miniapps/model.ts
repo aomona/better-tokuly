@@ -2,7 +2,9 @@ import type * as dev from "@tokuly/api/gen/tokuly/dev/v1/dev_pb.js";
 import {
   type Call,
   type Card,
+  cardTarget,
   type ErrorCode,
+  type Launch,
   type Person,
   type Scope,
   scopeOf,
@@ -105,4 +107,67 @@ export function nextStep(
       message: `the manifest does not ask for ${scope}`,
     };
   return granted.includes(scope) ? { kind: "run" } : { kind: "ask", scope };
+}
+
+/** How long a mini app may not open another sheet after the person closed one. */
+export const QUIET_AFTER_NO_MS = 3000;
+
+/**
+ * What a host does with a call that just arrived: `nextStep`, behind the two
+ * rules of the sheets. One question to the person at a time (`BUSY` while
+ * one is `waiting`), and after a "no" (`quietUntil`) no sheet for a moment:
+ * a mini app that asks again at once would keep the person from Tokuly's
+ * bar (back, report).
+ */
+export function admit(
+  call: Call,
+  {
+    waiting,
+    quietUntil,
+    now,
+    ...state
+  }: Parameters<typeof nextStep>[1] & { waiting: boolean; quietUntil: number; now: number },
+): Step {
+  if (waiting && call.method !== "hello")
+    return { kind: "refuse", code: "BUSY", message: "another call is waiting for the person" };
+  const step = nextStep(call, state);
+  if (step.kind === "refuse") return step;
+  const asks = step.kind === "ask" || call.method === "pickFriends" || call.method === "shareCard";
+  if (asks && now < quietUntil)
+    return { kind: "refuse", code: "BUSY", message: "the person just said no; ask again later" };
+  return step;
+}
+
+/**
+ * What a host loads and tells the mini app at `hello`: the card's page on
+ * the approved origin (`cardPath`), or the launch URL when there is none or
+ * it would leave that origin; the scopes granted that the approved manifest
+ * still asks for.
+ */
+export function opening({
+  launchUrl,
+  cardPath,
+  language,
+  inConversation,
+  requested,
+  granted,
+}: {
+  launchUrl: string;
+  cardPath: string | undefined;
+  language: string;
+  inConversation: boolean;
+  requested: string[];
+  granted: string[];
+}): { src: string; launch: Launch } {
+  const src = (cardPath && cardTarget(launchUrl, cardPath)) || launchUrl;
+  const url = new URL(src);
+  return {
+    src,
+    launch: {
+      path: url.pathname + url.search,
+      language: language.startsWith("ja") ? "ja" : "en",
+      inConversation,
+      grantedScopes: granted.filter((scope): scope is Scope => requested.includes(scope)),
+    },
+  };
 }

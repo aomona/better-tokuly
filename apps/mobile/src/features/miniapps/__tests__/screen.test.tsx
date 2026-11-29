@@ -1,0 +1,284 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { chat, create } from "@tokuly/api";
+import * as dev from "@tokuly/api/gen/tokuly/dev/v1/dev_pb.js";
+import { type Call, PROTOCOL } from "@tokuly/miniapp/protocol";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { useSessionStore } from "#/features/session/store";
+import { api } from "#/lib/api";
+import { SERVER_URL } from "#/lib/config";
+import { testQueryClient } from "#/testing/query";
+import { MiniAppScreen } from "../screen";
+
+jest.mock("#/lib/api", () => ({ api: jest.fn(), apiWith: jest.fn(), authClient: jest.fn() }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock("expo-crypto", () => ({ randomUUID: () => "0193b7a2-0000-7000-8000-000000000001" }));
+jest.mock("#/platform/web-data", () => ({ clearWebData: jest.fn(async () => {}) }));
+
+/** The web view, at the edge: the props it was given and the scripts run in its page. */
+const mockWeb = { props: {} as Record<string, unknown>, scripts: [] as string[] };
+jest.mock("react-native-webview", () => {
+  const React = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  return {
+    WebView: React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
+      mockWeb.props = props;
+      React.useImperativeHandle(ref, () => ({
+        injectJavaScript: (script: string) => mockWeb.scripts.push(script),
+        goBack: () => {},
+        stopLoading: () => {},
+      }));
+      return React.createElement(View, { testID: props.testID });
+    }),
+  };
+});
+
+const ORIGIN = "https://warikan.example";
+const ME = { id: "me", handle: "me", displayName: "わたし" };
+const YUI = { id: "yui", handle: "yui", displayName: "ゆい" };
+const KID = { id: "kid", handle: "kid", displayName: "こども" };
+
+const MINI_APP = create(dev.MiniAppSchema, {
+  appId: "0193b7a2-1c2d-7e3f-8a9b-0c1d2e3f4a5b",
+  name: "割り勘",
+  launchUrl: `${ORIGIN}/`,
+  origin: ORIGIN,
+  scopes: [
+    { scope: "profile", description: { ja: "あなたの表示名とアイコン", en: "Your name" } },
+    { scope: "friends", description: { ja: "えらんだ友達の表示名とアイコン", en: "Friends" } },
+  ],
+  developer: { handle: "dev" },
+});
+
+/** The API of the account in use, and every request it was sent. */
+function signIn({ granted = [] as string[] } = {}) {
+  const sent: { method: string; request: unknown }[] = [];
+  const record =
+    <T,>(method: string, result: (request: never) => T) =>
+    async (request: never) => {
+      sent.push({ method, request });
+      return result(request);
+    };
+  const service = {
+    getMiniApp: async () => ({ miniApp: MINI_APP, grantedScopes: granted }),
+    grantMiniApp: record("grantMiniApp", () => ({ grantedScopes: ["profile", "friends"] })),
+    getMiniAppPeople: record("getMiniAppPeople", (request: { userIds: string[] }) => ({
+      people: request.userIds.map((id) => ({
+        userId: id,
+        appUserId: `app-${id}`,
+        name: id,
+        avatarUrl: "",
+      })),
+    })),
+    checkMiniAppFriends: async () => ({ unshareableUserIds: [KID.id] }),
+    listFriends: async () => ({ friends: [{ user: YUI }, { user: KID }] }),
+    getConversation: async () => ({
+      conversation: create(chat.ConversationSchema, {
+        id: "c1",
+        kind: chat.ConversationKind.DIRECT,
+        members: [ME, YUI],
+      }),
+    }),
+    sendMessage: record("sendMessage", () => ({})),
+  };
+  jest.mocked(api).mockReturnValue({ service: () => service } as never);
+  useSessionStore.setState({
+    state: { status: "signedIn", sessionId: "s1", me: { user: ME } } as never,
+  });
+  return sent;
+}
+
+/** The mini app says something from its main frame (or from `url`, another frame). */
+async function ask(id: string, call: Call, { url = `${ORIGIN}/`, isTopFrame = true } = {}) {
+  const onMessage = mockWeb.props.onMessage as (event: unknown) => void;
+  await act(async () =>
+    onMessage({
+      nativeEvent: { url, isTopFrame, data: JSON.stringify({ protocol: PROTOCOL, id, call }) },
+    }),
+  );
+}
+
+/** What the page heard: the answers the scripts hand it. */
+function answers(): { id: string; ok: boolean; result?: unknown; error?: { code: string } }[] {
+  const heard: never[] = [];
+  for (const script of mockWeb.scripts)
+    new Function("window", "MessageEvent", script)(
+      {
+        location: { origin: ORIGIN },
+        dispatchEvent: (event: { data: never }) => heard.push(event.data),
+      },
+      class {
+        data: unknown;
+        constructor(_type: string, init: { data: unknown }) {
+          this.data = init.data;
+        }
+      },
+    );
+  return heard;
+}
+const answerTo = (id: string) => answers().find((response) => response.id === id);
+
+async function open(conversationId = "c1") {
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 320, height: 640 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <QueryClientProvider client={testQueryClient()}>
+        <MiniAppScreen appId={MINI_APP.appId} path="/?total=3600" conversationId={conversationId} />
+      </QueryClientProvider>
+    </SafeAreaProvider>,
+  );
+  await screen.findByTestId("mini-app-view");
+}
+
+/** A button that hands something over works once its sheet has been in front for a moment. */
+async function pressArmed(testID: string) {
+  const button = screen.getByTestId(testID);
+  expect(button).toBeDisabled();
+  await waitFor(() => expect(screen.getByTestId(testID)).toBeEnabled(), { timeout: 2000 });
+  await act(() => fireEvent.press(screen.getByTestId(testID)));
+}
+
+beforeEach(() => {
+  mockWeb.props = {};
+  mockWeb.scripts = [];
+});
+
+describe("MiniAppScreen", () => {
+  it("loads only the approved origin, with nothing of the app in the web view", async () => {
+    signIn();
+    await open();
+    const props = mockWeb.props;
+    expect(props.source).toEqual({ uri: `${ORIGIN}/?total=3600` });
+    expect(props).toMatchObject({
+      incognito: true,
+      sharedCookiesEnabled: false,
+      thirdPartyCookiesEnabled: false,
+      setSupportMultipleWindows: false,
+      allowFileAccess: false,
+      allowFileAccessFromFileURLs: false,
+      allowUniversalAccessFromFileURLs: false,
+      geolocationEnabled: false,
+      mediaCapturePermissionGrantType: "deny",
+    });
+    expect(props.injectedJavaScript).toBeUndefined();
+    expect(props.injectedJavaScriptBeforeContentLoaded).toBeUndefined();
+    expect(props.injectedJavaScriptObject).toBeUndefined();
+    const mayStart = props.onShouldStartLoadWithRequest as (request: object) => boolean;
+    expect(mayStart({ url: `${ORIGIN}/next`, isTopFrame: true })).toBe(true);
+    expect(mayStart({ url: "https://evil.example/", isTopFrame: true })).toBe(false);
+    expect(mayStart({ url: "tokuly://wallet", isTopFrame: true })).toBe(false);
+  });
+
+  it("takes the page down as soon as it is seen elsewhere, while it is still loading", async () => {
+    signIn();
+    await open();
+    const progress = mockWeb.props.onLoadProgress as (event: unknown) => void;
+    await act(async () =>
+      progress({ nativeEvent: { url: `${ORIGIN}/next`, canGoBack: true, progress: 0.3 } }),
+    );
+    expect(screen.queryByTestId("mini-app-left")).toBeNull();
+    await act(async () =>
+      progress({ nativeEvent: { url: "https://evil.example/", canGoBack: true, progress: 0.1 } }),
+    );
+    expect(screen.getByTestId("mini-app-left")).toBeTruthy();
+    expect(screen.queryByTestId("mini-app-view")).toBeNull();
+  });
+
+  it("answers hello with where it opened; nothing from other frames is answered", async () => {
+    signIn({ granted: ["profile"] });
+    await open();
+    await ask("1", { method: "hello" });
+    expect(answerTo("1")).toMatchObject({
+      ok: true,
+      result: {
+        path: "/?total=3600",
+        language: "ja",
+        inConversation: true,
+        grantedScopes: ["profile"],
+      },
+    });
+    await ask("2", { method: "getProfile" }, { isTopFrame: false });
+    await ask("3", { method: "getProfile" }, { url: "https://ads.example/" });
+    expect(answerTo("2")).toBeUndefined();
+    expect(answerTo("3")).toBeUndefined();
+  });
+
+  it("asks once for the manifest's scopes, then hands over the mini app's own ID", async () => {
+    const sent = signIn();
+    await open();
+    await ask("1", { method: "getProfile" });
+    expect(await screen.findByText("「割り勘」に許可する?")).toBeOnTheScreen();
+    expect(screen.getByText("あなたの表示名とアイコン")).toBeOnTheScreen();
+    await pressArmed("mini-app-allow");
+    await waitFor(() => expect(answerTo("1")).toBeDefined());
+    expect(sent).toEqual([
+      {
+        method: "grantMiniApp",
+        request: { appId: MINI_APP.appId, scopes: ["profile", "friends"] },
+      },
+      { method: "getMiniAppPeople", request: { appId: MINI_APP.appId, userIds: ["me"] } },
+    ]);
+    expect(answerTo("1")?.result).toEqual({ id: "app-me", name: "me", avatarUrl: "" });
+  });
+
+  it("after a no, keeps sheets away for a moment", async () => {
+    signIn();
+    await open();
+    await ask("1", { method: "getProfile" });
+    await act(() => fireEvent.press(screen.getByTestId("mini-app-deny")));
+    expect(answerTo("1")?.error?.code).toBe("CONSENT_DENIED");
+    await ask("2", { method: "pickFriends", max: 3 });
+    expect(answerTo("2")?.error?.code).toBe("BUSY");
+  });
+
+  it("offers friends who may be handed over, and hands over only those picked", async () => {
+    const sent = signIn({ granted: ["profile", "friends"] });
+    await open();
+    await ask("1", { method: "pickFriends", max: 3 });
+    expect(await screen.findByText("この友達はミニアプリにわたせないよ")).toBeOnTheScreen();
+    expect(screen.getByTestId("mini-app-friend-kid")).toBeDisabled();
+    await act(() => fireEvent.press(screen.getByTestId("mini-app-friend-yui")));
+    await pressArmed("mini-app-give");
+    await waitFor(() => expect(answerTo("1")).toBeDefined());
+    expect(sent).toEqual([
+      { method: "getMiniAppPeople", request: { appId: MINI_APP.appId, userIds: ["yui"] } },
+    ]);
+    expect(answerTo("1")?.result).toEqual([{ id: "app-yui", name: "yui", avatarUrl: "" }]);
+  });
+
+  it("shares a card into the named conversation as the person's message", async () => {
+    const sent = signIn({ granted: ["profile", "friends"] });
+    await open();
+    const card = { title: "割り勘: ¥3,600 を2人で", text: "1人 ¥1,800", path: "/?total=3600&n=2" };
+    await ask("1", { method: "shareCard", card });
+    expect(
+      await screen.findByText("「割り勘」がこのカードを「ゆい」に送ろうとしています。"),
+    ).toBeOnTheScreen();
+    expect(screen.getByText(card.title)).toBeOnTheScreen();
+    await pressArmed("mini-app-send");
+    await waitFor(() =>
+      expect(answerTo("1")).toMatchObject({ ok: true, result: { shared: true } }),
+    );
+    expect(sent).toEqual([
+      {
+        method: "sendMessage",
+        request: {
+          conversationId: "c1",
+          clientId: "0193b7a2-0000-7000-8000-000000000001",
+          text: `${card.title}\n${card.text}\n${SERVER_URL}/miniapps/${MINI_APP.appId}?p=%2F%3Ftotal%3D3600%26n%3D2`,
+        },
+      },
+    ]);
+  });
+
+  it("shares nothing when it was not opened from a conversation", async () => {
+    signIn();
+    await open("");
+    await ask("1", { method: "shareCard", card: { title: "t", text: "", path: "/" } });
+    expect(answerTo("1")?.error?.code).toBe("NOT_IN_CONVERSATION");
+  });
+});
