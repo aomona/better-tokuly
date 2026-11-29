@@ -30,9 +30,9 @@ Copy the first rule into the brief word for word: a link to it is not enough, ag
   Do not wait for GitHub Actions.
 - **PR**: Draft with `agent:*` and area labels, `Fixes #n`; screenshots if the UI changed
   (`gh pr create --attach`, later `tools/agent/pr-images.sh`); when local checks pass, `gh pr ready` and `needs-review`.
-- **Libraries first**: before writing code for something general (parsing, sanitising, crypto, signatures,
-  dates, players, UI primitives…), search for a maintained library (crates.io, npm) and use it unless there is
-  a reason not to; name what you found and why you chose it in the PR. Licences must pass `backend/deny.toml`.
+- **No reinventing the wheel**, however thin: before writing code, search crates.io / npm for a maintained
+  library that does it and use it; hand-written code only where nothing fits, with the search named in the PR.
+  Licences must pass `backend/deny.toml`.
 - **Fixing a bug**: look for the same pattern elsewhere and fix it there too, or list where. A client state
   built from a fetched snapshot plus realtime pushes follows `docs/realtime-consistency.md` (once it exists);
   extend the contract rather than patching one race. A flaky test is first suspected to be an app bug.
