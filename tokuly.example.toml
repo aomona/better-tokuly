@@ -1802,6 +1802,11 @@
 # (TOKULY_DEV_WEBHOOK_ALLOW_PRIVATE; restart: api, worker)
 # webhook_allow_private = false
 
+# Development and tests: let a mini app's launch URL be `http://` on a loopback address. Refused in
+# production.
+# (TOKULY_DEV_MINI_APP_ALLOW_LOOPBACK; restart: api, worker)
+# mini_app_allow_loopback = false
+
 # E-mail addresses of the accounts the demo simulator (`tokuly demo`) signs up to own its bots,
 # comma-separated. Leave it unset unless the simulator runs against this server. Bots owned by these
 # accounts may be given tokens that write to every domain except the wallet, so they can move on the

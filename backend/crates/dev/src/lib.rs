@@ -18,6 +18,8 @@
 //! - **Webhooks** (`webhooks.rs` subscriptions and the event catalogue,
 //!   `fanout.rs` from domain events to deliveries, `delivery.rs` sending,
 //!   signing, retries and the guard against requests into private networks).
+//! - **Mini apps** (`mini_apps.rs`): an application's web page opened inside
+//!   Tokuly, its manifest, staff review and what each person granted it.
 //! - **API reference** (`reference.rs`, from the descriptor set the server
 //!   embeds) and usage statistics (`usage.rs`, from ClickHouse).
 //! - `cleanup.rs`: account bans and deletions, moderation takedowns, the
@@ -26,8 +28,8 @@
 //! Wiring, done by the server: [`Dev::new`], [`Dev::register`],
 //! [`Dev::http_routes`] merged into the HTTP router (inside the auth
 //! middleware), [`Dev::spawn_workers`], [`Dev::set_images`] bridged to
-//! the media domain and [`Dev::set_conversation_notices`] bridged to the
-//! chat domain. See `docs/events/dev.md`.
+//! the media domain, [`Dev::set_conversation_notices`] bridged to the
+//! chat domain and [`Dev::set_friendships`] bridged to the social domain. See `docs/events/dev.md`.
 use std::{ops::Deref, sync::Arc};
 
 use parking_lot::RwLock;
@@ -42,7 +44,9 @@ mod consent_svc;
 pub mod delivery;
 pub mod events;
 pub mod fanout;
+pub mod friends;
 pub mod images;
+pub mod mini_apps;
 pub mod notices;
 mod oauth;
 mod oauth_http;
@@ -57,6 +61,7 @@ pub mod webhooks;
 mod workers;
 
 pub use config::DevConfig;
+pub use friends::Friendships;
 pub use images::ImageStore;
 pub use notices::ConversationNotices;
 
@@ -70,6 +75,8 @@ pub struct DevInner {
     images: RwLock<Option<Arc<dyn ImageStore>>>,
     /// Tells a bot's conversations when it changes hands (see [`Dev::set_conversation_notices`]).
     notices: RwLock<Option<Arc<dyn ConversationNotices>>>,
+    /// Who is whose friend (see [`Dev::set_friendships`]).
+    friendships: RwLock<Option<Arc<dyn Friendships>>>,
     /// The API as its descriptor set describes it.
     reference: reference::Reference,
     /// Sends webhook deliveries; never follows redirects, never connects
@@ -102,6 +109,7 @@ impl Dev {
             webhook_http: delivery::http_client(&cfg)?,
             images: RwLock::new(None),
             notices: RwLock::new(None),
+            friendships: RwLock::new(None),
             subscribed: fanout::SubscribedTypes::default(),
             core,
             identity,
@@ -127,6 +135,13 @@ impl Dev {
         *self.notices.write() = Some(notices);
     }
 
+    /// Connects the friend list the mini-app bridge checks picked friends
+    /// against to the social domain. Until this is called no friend can be
+    /// handed to a mini app.
+    pub fn set_friendships(&self, friendships: Arc<dyn Friendships>) {
+        *self.friendships.write() = Some(friendships);
+    }
+
     pub(crate) fn images(&self) -> AppResult<Arc<dyn ImageStore>> {
         self.images
             .read()
@@ -137,8 +152,8 @@ impl Dev {
     /// Registers this domain's RPC services on the Connect router.
     pub fn register(&self, router: connectrpc::Router) -> connectrpc::Router {
         use tokuly_proto::dev::{
-            AppServiceExt, AuthorizationServiceExt, BotServiceExt, ReferenceServiceExt, TokenServiceExt,
-            UsageServiceExt, WebhookServiceExt,
+            AppServiceExt, AuthorizationServiceExt, BotServiceExt, MiniAppReviewServiceExt, MiniAppServiceExt,
+            ReferenceServiceExt, TokenServiceExt, UsageServiceExt, WebhookServiceExt,
         };
         let me = Arc::new(self.clone());
         let router = TokenServiceExt::register(me.clone(), router);
@@ -146,6 +161,8 @@ impl Dev {
         let router = AuthorizationServiceExt::register(me.clone(), router);
         let router = BotServiceExt::register(me.clone(), router);
         let router = WebhookServiceExt::register(me.clone(), router);
+        let router = MiniAppServiceExt::register(me.clone(), router);
+        let router = MiniAppReviewServiceExt::register(me.clone(), router);
         let router = ReferenceServiceExt::register(me.clone(), router);
         UsageServiceExt::register(me, router)
     }

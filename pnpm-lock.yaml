@@ -328,6 +328,19 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  apps/miniapp-sample:
+    dependencies:
+      '@tokuly/miniapp':
+        specifier: workspace:*
+        version: link:../../packages/miniapp
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   apps/mobile:
     dependencies:
       '@bufbuild/protobuf':
@@ -683,6 +696,9 @@ importers:
       '@tokuly/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@tokuly/miniapp':
+        specifier: workspace:*
+        version: link:../../packages/miniapp
       '@tokuly/realtime':
         specifier: workspace:*
         version: link:../../packages/realtime
@@ -832,6 +848,9 @@ importers:
       '@tokuly/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@tokuly/miniapp':
+        specifier: workspace:*
+        version: link:../miniapp
       i18next:
         specifier: 'catalog:'
         version: 27.2.5(typescript@7.0.2)
@@ -851,6 +870,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@types/node@26.6.6)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(terser@5.51.4))
+
+  packages/miniapp:
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

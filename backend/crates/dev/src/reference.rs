@@ -469,6 +469,8 @@ mod tests {
                 "tokuly.dev.v1.AppService",
                 "tokuly.dev.v1.AuthorizationService",
                 "tokuly.dev.v1.BotService",
+                "tokuly.dev.v1.MiniAppReviewService",
+                "tokuly.dev.v1.MiniAppService",
                 "tokuly.dev.v1.ReferenceService",
                 "tokuly.dev.v1.TokenService",
                 "tokuly.dev.v1.UsageService",

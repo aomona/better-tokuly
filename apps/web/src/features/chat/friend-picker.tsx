@@ -1,6 +1,6 @@
 import type { common } from "@tokuly/api";
 import { Check, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { EmptyState, Skeleton } from "#/components/ui/page";
 import { EmojiText } from "#/features/emoji";
@@ -19,12 +19,18 @@ export function FriendPicker({
   onChange,
   excludeIds = [],
   limit,
+  onCandidates,
+  unavailable,
 }: {
   selected: common.UserSummary[];
   onChange(selected: common.UserSummary[]): void;
   excludeIds?: string[];
   /** At most this many can be chosen. */
   limit?: number;
+  /** Told the IDs of the friends listed, whenever they change. */
+  onCandidates?(ids: string[]): void;
+  /** Friends listed but not to be chosen, and why. */
+  unavailable?: { ids: ReadonlySet<string>; reason: string };
 }) {
   const { t } = useTranslation("chat");
   const [query, setQuery] = useState("");
@@ -34,6 +40,10 @@ export function FriendPicker({
   );
   const isSelected = (user: common.UserSummary) => selected.some((chosen) => chosen.id === user.id);
   const full = limit !== undefined && selected.length >= limit;
+  const listed = candidates.map((user) => user.id).join(",");
+  useEffect(() => {
+    onCandidates?.(listed ? listed.split(",") : []);
+  }, [listed, onCandidates]);
   const toggle = (user: common.UserSummary) => {
     if (isSelected(user)) onChange(selected.filter((chosen) => chosen.id !== user.id));
     else if (!full) onChange([...selected, user]);
@@ -78,12 +88,13 @@ export function FriendPicker({
         <ul className="-mx-2 flex flex-col">
           {candidates.map((user) => {
             const chosen = isSelected(user);
+            const why = unavailable?.ids.has(user.id) ? unavailable.reason : undefined;
             return (
               <li key={user.id}>
                 <button
                   type="button"
                   aria-pressed={chosen}
-                  disabled={!chosen && full}
+                  disabled={(!chosen && full) || why !== undefined}
                   onClick={() => toggle(user)}
                   className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
                 >
@@ -92,7 +103,9 @@ export function FriendPicker({
                     <span className="block truncate font-bold">
                       <EmojiText text={displayName(user)} />
                     </span>
-                    <span className="block truncate text-sm text-ink-soft">@{user.handle}</span>
+                    <span className="block truncate text-sm text-ink-soft">
+                      {why ?? `@${user.handle}`}
+                    </span>
                   </span>
                   <span
                     className={cn(

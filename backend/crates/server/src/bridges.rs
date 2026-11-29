@@ -4,7 +4,10 @@
 //! graph defines a small trait for it; the bridge here implements that trait
 //! with the other domain's API. The server is the only crate that sees both
 //! sides, so the domains stay independent.
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use async_trait::async_trait;
 use sqlx::PgConnection;
@@ -12,7 +15,7 @@ use tokuly_admin::{HiddenOwners, ReportEvidence, ReportedSubjects};
 use tokuly_community::Community;
 use tokuly_core::{outbound::Localized, prelude::*, subject::SubjectInfo};
 use tokuly_chat::Chat;
-use tokuly_dev::{ConversationNotices, ImageStore};
+use tokuly_dev::{ConversationNotices, Friendships, ImageStore};
 use tokuly_engagement::{ChannelDirectory, Engagement};
 use tokuly_federation::{PublicNote, PublicNotes};
 use tokuly_media::assets;
@@ -35,6 +38,7 @@ pub fn connect(core: &Core, domains: &Domains) {
     domains.quest.set_direct_chats(Arc::new(DirectChatsForStreaks { core: core.clone() }));
     domains.dev.set_images(Arc::new(ImagesForDevelopers { core: core.clone() }));
     domains.dev.set_conversation_notices(Arc::new(NoticesForBots { core: core.clone(), chat: domains.chat.clone() }));
+    domains.dev.set_friendships(Arc::new(FriendsForMiniApps { core: core.clone() }));
     domains.admin.set_hidden_owners(Arc::new(AnonymousAuthors { community: domains.community.clone() }));
     domains.admin.set_report_evidence(Arc::new(EvidenceOfReports));
     domains.admin.set_reported_subjects(Arc::new(ReportedForModerators { engagement: domains.engagement.clone() }));
@@ -168,6 +172,20 @@ impl ConversationNotices for NoticesForBots {
         // asks is not held up by a bot with thousands of conversations.
         let conversations = tokuly_chat::direct_conversations_of(&self.core, account).await?;
         self.chat.queue_notices(&conversations, key, &notice).await
+    }
+}
+
+/// The friends a person hands to a mini app: the developer platform asks,
+/// the social domain knows.
+struct FriendsForMiniApps {
+    core: Core,
+}
+
+#[async_trait]
+impl Friendships for FriendsForMiniApps {
+    async fn friends_among(&self, user_id: Uuid, candidates: &[Uuid]) -> AppResult<HashSet<Uuid>> {
+        let friends: HashSet<Uuid> = tokuly_social::graph::friend_ids(&self.core, user_id).await?.into_iter().collect();
+        Ok(candidates.iter().copied().filter(|id| friends.contains(id)).collect())
     }
 }
 

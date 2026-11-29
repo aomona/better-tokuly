@@ -29,6 +29,7 @@ listed in its `package.json`), each with its own tests:
 | `@tokuly/core/footprints`    | footprint keys and options, region names, explorer and region levels, readable percentages, new level-ups                                   |
 | `@tokuly/core/search`        | search kinds and their names, hit fields, where a hit leads, trend and recent-search keys and options, tag queries, suggestion lists        |
 | `@tokuly/core/stories`       | story keys and options, story cache edits                                                                                                   |
+| `@tokuly/core/miniapps`      | mini-app keys and options, the mini-app page and card addresses, what a bridge call needs before it runs, a person as a mini app sees them |
 | `@tokuly/core/federation`    | federation keys and options, why the switch is unavailable                                                                                 |
 | `@tokuly/core/moments`       | moment keys and options, the day's phase and countdown, what a locked moment shows, RealMoji faces, lateness, moment cache edits           |
 | `@tokuly/core/shorts`        | shorts keys, captions, feed contexts, the slide window                                                                                      |

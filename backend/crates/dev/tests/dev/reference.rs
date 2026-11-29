@@ -30,10 +30,10 @@ async fn the_server_describes_its_own_api() {
         )
         .await
         .unwrap();
-    assert_eq!(dev.services.len(), 7);
+    assert_eq!(dev.services.len(), 9);
     assert!(dev.services.iter().all(|s| s.domain == "dev" && !s.description.is_empty()));
     let methods: usize = dev.services.iter().map(|s| s.methods.len()).sum();
-    assert_eq!(methods, 48, "every RPC of this domain is listed");
+    assert_eq!(methods, 60, "every RPC of this domain is listed");
 
     // What the reference says a token needs is what the middleware enforces.
     let identity: ListServicesResponse = ctx
@@ -98,6 +98,6 @@ async fn the_raw_descriptor_set_is_served_for_code_generators() {
         .iter()
         .find(|file| file.name.as_deref() == Some("tokuly/dev/v1/dev.proto"))
         .expect("this domain's file");
-    assert_eq!(dev.service.len(), 7);
+    assert_eq!(dev.service.len(), 9);
     assert!(dev.source_code_info.as_option().is_some_and(|info| !info.location.is_empty()), "comments are included");
 }
