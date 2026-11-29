@@ -10,23 +10,29 @@ import {
 import { cn } from "#/lib/cn";
 import { formatClock } from "../format";
 import { scriptUrl } from "./media-url";
-import { frameAt, parseStoryboard, type StoryboardFrame } from "./vtt";
+import { frameAt, type StoryboardFrame, storyboardFrames } from "./storyboard";
+import { loadTextTrack } from "./text-track";
 
 /** Loads the seek-preview track the first time it is wanted. */
-function useStoryboard(url: string, wanted: boolean): StoryboardFrame[] {
+function useStoryboard(
+  media: RefObject<HTMLVideoElement | null>,
+  url: string,
+  wanted: boolean,
+): StoryboardFrame[] {
   const [frames, setFrames] = useState<StoryboardFrame[]>([]);
   useEffect(() => {
-    if (!wanted || !url) return;
-    const abort = new AbortController();
+    const video = media.current;
+    if (!wanted || !url || !video) return;
     const trackUrl = new URL(scriptUrl(url), window.location.origin).href;
-    fetch(trackUrl, { signal: abort.signal })
-      .then((response) => (response.ok ? response.text() : ""))
-      .then((text) => setFrames(parseStoryboard(text, trackUrl)))
-      .catch(() => {
+    const { loaded, release } = loadTextTrack(video, trackUrl);
+    loaded.then(
+      (track) => setFrames(storyboardFrames(Array.from(track.cues ?? []) as VTTCue[], trackUrl)),
+      () => {
         // No previews; the time label still shows.
-      });
-    return () => abort.abort();
-  }, [url, wanted]);
+      },
+    );
+    return release;
+  }, [media, url, wanted]);
   return frames;
 }
 
@@ -67,7 +73,7 @@ export function Scrubber({
   const thumb = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ x: number; width: number; time: number } | null>(null);
   const [dragging, setDragging] = useState(false);
-  const frames = useStoryboard(storyboardUrl, hover !== null);
+  const frames = useStoryboard(media, storyboardUrl, hover !== null);
   const length = Math.max(duration, 0.001);
 
   // Between the element's own time updates (a few per second) the bar keeps moving every frame.

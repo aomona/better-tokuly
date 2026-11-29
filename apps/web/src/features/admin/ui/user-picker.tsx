@@ -2,12 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import type { admin } from "@tokuly/api";
 import { Search } from "lucide-react";
 import { useId, useState } from "react";
+import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/ui/avatar";
 import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { userAdminClient } from "../api";
-import { useDebounced } from "./hooks";
 
 /** Accounts that may work on cases: admins hold the moderator role implicitly. */
 const MODERATING_ROLES = ["moderator", "admin"] as const;
@@ -57,7 +57,7 @@ export function UserPicker({
   const listId = useId();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const query = useDebounced(text.trim(), 250);
+  const [query] = useDebounce(text.trim(), 250);
   const results = useQuery({
     queryKey: ["admin", "users", "picker", staffOnly, query],
     queryFn: () => searchAccounts(query, staffOnly),

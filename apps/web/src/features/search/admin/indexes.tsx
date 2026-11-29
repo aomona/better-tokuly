@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { search } from "@tokuly/api";
+import { byteSize } from "@tokuly/core/format/bytes";
 import { isKind, kindSlug, searchKeys } from "@tokuly/core/search";
 import { RefreshCw, RotateCw } from "lucide-react";
 import { useState } from "react";
@@ -10,7 +11,7 @@ import { EmptyState, Skeleton } from "#/components/ui/page";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { searchAdminClient } from "../api";
-import { formatBytes, formatDateTime, Pane, staffErrorMessage, type Tone, ToneChip } from "./parts";
+import { formatDateTime, Pane, staffErrorMessage, type Tone, ToneChip } from "./parts";
 
 /** How long the page keeps asking for fresh numbers after a rebuild was started. */
 const WATCH_MS = 90_000;
@@ -83,7 +84,7 @@ export function Indexes() {
           {data.healthy && (
             <div className="flex items-center gap-2">
               <dt className="text-xs font-bold text-ink-faint">{t("staff.indexes.size")}</dt>
-              <dd className="font-bold tabular-nums">{formatBytes(data.databaseSizeBytes)}</dd>
+              <dd className="font-bold tabular-nums">{byteSize(data.databaseSizeBytes)}</dd>
             </div>
           )}
           <Button

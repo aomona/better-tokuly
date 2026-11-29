@@ -14,8 +14,9 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
@@ -490,15 +491,6 @@ function Members({ list, own }: { list: notes.NoteList; own: boolean }) {
   );
 }
 
-function useDebounced(value: string, ms = 300): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value.trim()), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
-}
-
 /** The sheet for finding people by name and putting them on the list. */
 function AddMembers({
   list,
@@ -526,7 +518,7 @@ function UserSearchAdd({ list }: { list: notes.NoteList }) {
   const { t } = useTranslation("notelists");
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
-  const query = useDebounced(text);
+  const [query] = useDebounce(text.trim(), 300);
   const results = useUserSearch(query);
   const [added, setAdded] = useState<ReadonlySet<string>>(new Set());
   const add = useMutation({

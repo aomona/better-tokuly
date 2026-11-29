@@ -8,8 +8,8 @@ import {
 import { search } from "@tokuly/api";
 import { nextCursor } from "@tokuly/core/query";
 import { type Kind, searchKeys, searchQueries } from "@tokuly/core/search";
-import { useEffect, useState } from "react";
 import { Alert } from "react-native";
+import { useDebounce } from "use-debounce";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
 
@@ -20,16 +20,6 @@ const TYPEAHEAD_DELAY_MS = 150;
 
 const fail = (error: unknown) => Alert.alert(errorMessage(error, { namespace: "search" }));
 
-/** `value`, but only after it stopped changing for `delayMs`. */
-function useDebounced<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
-
 export const useTrending = () => useQuery(searchQueries.trending(searchClient));
 
 export const useRecentSearches = () => useQuery(searchQueries.recent(searchClient));
@@ -39,7 +29,7 @@ export const useRecentSearches = () => useQuery(searchQueries.recent(searchClien
  * request for superseded input is cancelled, so an old answer never shows.
  */
 export function useSuggest(text: string) {
-  const debounced = useDebounced(text.trim(), TYPEAHEAD_DELAY_MS);
+  const [debounced] = useDebounce(text.trim(), TYPEAHEAD_DELAY_MS);
   const kind = search.SearchKind.UNSPECIFIED;
   return useQuery({
     queryKey: searchKeys.suggest(debounced, kind),

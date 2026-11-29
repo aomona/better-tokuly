@@ -5,6 +5,7 @@ import { emojiKeys, emojiPageParam, shortcode, toCatalogEmoji } from "@tokuly/co
 import { MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Dialog } from "#/components/ui/dialog";
@@ -17,7 +18,7 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { EmojiImage } from "../emoji";
 import { LICENSE_MAX } from "../emoji-form";
-import { SearchBox, StateChip, useDebounced } from "../parts";
+import { SearchBox, StateChip } from "../parts";
 import { EmojiEditDialog, ReasonDialog } from "./dialogs";
 import { History } from "./queue";
 import { emojiAdminClient, UserLine, useAdminRefresh, useCategories } from "./shared";
@@ -51,7 +52,7 @@ export function AllEmoji({ initialQuery }: { initialQuery: string }) {
   const [adding, setAdding] = useState(false);
   const [bulk, setBulk] = useState<BulkChange | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const query = useDebounced(text.trim(), 250);
+  const [query] = useDebounce(text.trim(), 250);
   const filters = {
     state: STATE_VALUES[state],
     query,

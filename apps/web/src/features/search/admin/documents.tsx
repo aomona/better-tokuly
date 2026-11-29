@@ -4,13 +4,13 @@ import { isKind, KINDS, type Kind, kindSlug, searchKeys } from "@tokuly/core/sea
 import { Search, Trash2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { TextField } from "#/components/ui/field";
 import { EmptyState, Skeleton } from "#/components/ui/page";
 import { useTranslation } from "#/lib/use-translation";
 import { searchAdminClient, searchClient } from "../api";
-import { useDebounced } from "../hooks";
 import { KindTile } from "../kind-icon";
 import { Pane, staffErrorMessage } from "./parts";
 
@@ -30,7 +30,7 @@ export function Documents() {
   const { t } = useTranslation("search");
   const queryClient = useQueryClient();
   const [text, setText] = useState("");
-  const query = useDebounced(text.trim(), 250);
+  const [query] = useDebounce(text.trim(), 250);
   const [target, setTarget] = useState<Target>();
   const results = useQuery({
     queryKey: [...searchKeys.admin.all, "documents", query],

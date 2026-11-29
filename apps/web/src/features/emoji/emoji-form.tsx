@@ -4,6 +4,7 @@ import { emojiKeys } from "@tokuly/core/emoji";
 import { Check, ImagePlus, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Chip } from "#/components/ui/card";
 import { TextArea, TextField } from "#/components/ui/field";
 import { SelectField } from "#/components/ui/select";
@@ -15,7 +16,7 @@ import { uploadAndProcess } from "#/lib/upload";
 import { useTranslation } from "#/lib/use-translation";
 import { submissionClient } from "./api";
 import { useCatalog } from "./catalog";
-import { ThemePreview, useDebounced } from "./parts";
+import { ThemePreview } from "./parts";
 
 /** The longest licence note the server keeps. */
 export const LICENSE_MAX = 1024;
@@ -124,7 +125,7 @@ export function EmojiForm({
   // ── Name ──
   const name = draft.name;
   const wellFormed = NAME_PATTERN.test(name) && /[a-z0-9]/.test(name);
-  const settledName = useDebounced(name, 350);
+  const [settledName] = useDebounce(name, 350);
   const checkable = wellFormed && settledName === name && name !== currentName;
   const check = useQuery({
     queryKey: emojiKeys.nameCheck(name),

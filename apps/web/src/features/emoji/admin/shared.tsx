@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { common } from "@tokuly/api";
 import { emojiKeys } from "@tokuly/core/emoji";
 import { useState } from "react";
+import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/ui/avatar";
 import { TextField } from "#/components/ui/field";
 import { Spinner } from "#/components/ui/spinner";
@@ -9,7 +10,6 @@ import { profileClient } from "#/lib/api";
 import { useTranslation } from "#/lib/use-translation";
 import { emojiAdminClient, emojiClient } from "../api";
 import { syncCatalog } from "../catalog";
-import { useDebounced } from "../parts";
 
 /** After a moderator changed something: every staff list is read again and this browser's catalogue follows. */
 export function useAdminRefresh(): () => Promise<void> {
@@ -53,7 +53,7 @@ export function UserSearch({
 }) {
   const { t } = useTranslation("emoji");
   const [text, setText] = useState("");
-  const query = useDebounced(text.trim(), 250);
+  const [query] = useDebounce(text.trim(), 250);
   const results = useQuery({
     queryKey: ["identity", "users", "search", query],
     queryFn: async () =>

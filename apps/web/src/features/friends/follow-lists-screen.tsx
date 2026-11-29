@@ -10,6 +10,7 @@ import { errorReason, identity, social } from "@tokuly/api";
 import { profileQuery } from "@tokuly/core/profile";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { LoadMore } from "#/components/ui/load-more";
@@ -20,7 +21,7 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { FollowButton } from "./follow-button";
 import { followClient, followKeys, refreshFollows } from "./follow-data";
-import { RowsSkeleton, SearchInput, Tag, UserRow, useDebounced } from "./parts";
+import { RowsSkeleton, SearchInput, Tag, UserRow } from "./parts";
 
 /** The four lists of someone's follows, each at its own address under `/u/<handle>/`. */
 export type FollowListTab = "followers" | "following" | "mutuals" | "known-followers";
@@ -83,7 +84,7 @@ function FollowList({
   const { t } = useTranslation("follows");
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState("");
-  const query = useDebounced(filter);
+  const [query] = useDebounce(filter.trim(), 300);
   const key = followKeys.list(userId, LISTS[tab], query);
   const list = useInfiniteQuery({
     queryKey: key,

@@ -68,7 +68,7 @@ export {
 } from "./outgoing";
 export { type FetchPage, MessagePager, type Position } from "./pager";
 export { chatSentences } from "./preview";
-export { chatTimes, fileSize, mentionAt, playTime, type Token, tokenize } from "./text";
+export { chatTimes, mentionAt, playTime, type Token, tokenize } from "./text";
 export {
   buildRows,
   isBubble,

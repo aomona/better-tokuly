@@ -209,16 +209,6 @@ export function ThemePreview({ children, className }: { children: ReactNode; cla
   );
 }
 
-/** `value`, a moment after it stopped changing: for searching while typing. */
-export function useDebounced<T>(value: T, delay = 250): T {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
-}
-
 /**
  * For long lists drawn a part at a time: how many items to draw now, and a
  * sentinel to put after them. When the sentinel comes near the screen the

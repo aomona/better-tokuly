@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { emoji as emojiApi, media, toDate } from "@tokuly/api";
 import { emojiKeys } from "@tokuly/core/emoji";
+import { byteSize } from "@tokuly/core/format/bytes";
 import { Download, FileArchive, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -19,13 +20,6 @@ import { emojiAdminClient, useCategories } from "./shared";
 /** Select values of the export's scope (category names never start with a control character). */
 const WHOLE = "\u0001whole";
 const NONE = "\u0001none";
-
-function formatBytes(bytes: bigint): string {
-  const value = Number(bytes);
-  return value >= 1024 * 1024
-    ? `${(value / 1024 / 1024).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(value / 1024))} KB`;
-}
 
 function useDateTime() {
   const { i18n } = useTranslation();
@@ -117,7 +111,7 @@ function ImportForm({ onStarted }: { onStarted(importId: string): void }) {
             {file ? file.name : t("admin.importChoose")}
           </span>
           <span className="block text-xs text-ink-faint">
-            {file ? formatBytes(BigInt(file.size)) : t("admin.importChooseHint")}
+            {file ? byteSize(file.size) : t("admin.importChooseHint")}
           </span>
         </span>
       </button>
@@ -490,7 +484,7 @@ function Exports() {
                   <span className="block truncate text-xs text-ink-soft">
                     {dateTime(file.createdAt)}
                     {file.status === emojiApi.ExportStatus.READY &&
-                      ` · ${t("admin.exportMeta", { count: file.emojiCount, size: formatBytes(file.sizeBytes) })}`}
+                      ` · ${t("admin.exportMeta", { count: file.emojiCount, size: byteSize(file.sizeBytes) })}`}
                     {file.requestedBy && ` · @${file.requestedBy.handle}`}
                   </span>
                 </span>

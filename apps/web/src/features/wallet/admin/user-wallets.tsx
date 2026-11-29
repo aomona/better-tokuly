@@ -4,6 +4,7 @@ import { formatCoins, uniqueById, walletKeys } from "@tokuly/core/wallet";
 import { ArrowLeft, Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Coins } from "#/components/ui/coins";
@@ -20,7 +21,7 @@ import { parseCoins } from "../format";
 import { LedgerList } from "../ledger";
 import { Fact, Stat } from "../parts";
 import { AdjustmentRows } from "./adjustments";
-import { useDebounced, useIsWide, useWalletStaffAccess } from "./hooks";
+import { useIsWide, useWalletStaffAccess } from "./hooks";
 import { FilterChips, Pane, UserLine } from "./parts";
 
 const userAdminClient = () => api().service(admin.UserAdminService);
@@ -44,7 +45,7 @@ export function UserWallets({
   const { t } = useTranslation("wallet");
   const wide = useIsWide();
   const [text, setText] = useState("");
-  const query = useDebounced(text.trim());
+  const [query] = useDebounce(text.trim(), 300);
   const search = useQuery({
     queryKey: walletKeys.admin.userSearch(query),
     queryFn: () => userAdminClient().searchUsers({ query, page: { limit: query ? 25 : 10 } }),

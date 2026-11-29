@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useDebounce } from "use-debounce";
 
 /** Whether a CSS media query matches right now (console routes only render in the browser). */
 export function useMediaQuery(query: string): boolean {
@@ -19,16 +20,6 @@ export const useIsWide = () => useMediaQuery("(min-width: 1024px)");
 /** Room for a pane beside a two-column page (the queue next to a case). */
 export const useIsExtraWide = () => useMediaQuery("(min-width: 1536px)");
 
-/** `value`, but only after it stopped changing for `delayMs` (search-as-you-type). */
-export function useDebounced<T>(value: T, delayMs = 300): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
-
 /**
  * Search-as-you-type for a list whose filters live in the address: `text` is
  * what the field shows, `query` (debounced) is what the list asks the server
@@ -43,7 +34,8 @@ export function useSearchText(
   onCommit: (text: string | undefined) => void,
 ) {
   const [text, setText] = useState(applied ?? "");
-  const query = useDebounced(text.trim()) || undefined;
+  const [debounced] = useDebounce(text.trim(), 300);
+  const query = debounced || undefined;
   const commit = () => {
     const next = text.trim() || undefined;
     if (next !== applied) onCommit(next);

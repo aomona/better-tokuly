@@ -9,6 +9,7 @@ import type { social } from "@tokuly/api";
 import { BellOff, Check, Pencil, Plus, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
 import { LoadMore } from "#/components/ui/load-more";
@@ -18,7 +19,7 @@ import { useTranslation } from "#/lib/use-translation";
 import { CircleEditor } from "./circle-editor";
 import { CircleBadge, useCircleName } from "./circles-screen";
 import { circleClient, circleKeys } from "./follow-data";
-import { RowsSkeleton, SearchInput, Tag, UserRow, useDebounced } from "./parts";
+import { RowsSkeleton, SearchInput, Tag, UserRow } from "./parts";
 
 const NS = { namespace: "circles" };
 
@@ -198,7 +199,7 @@ function Candidates({ circleId }: { circleId: string }) {
   const { t } = useTranslation("circles");
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState("");
-  const query = useDebounced(filter);
+  const [query] = useDebounce(filter.trim(), 300);
   const key = circleKeys.candidates(circleId, query);
   const candidates = useInfiniteQuery({
     queryKey: key,

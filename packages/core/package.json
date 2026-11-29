@@ -8,6 +8,7 @@
   "sideEffects": false,
   "exports": {
     "./format": "./src/format/index.ts",
+    "./format/bytes": "./src/format/bytes.ts",
     "./errors": "./src/errors/index.ts",
     "./engagement": "./src/engagement/index.ts",
     "./query": "./src/query/index.ts",
@@ -68,6 +69,7 @@
     "date-fns": "4.4.0",
     "i18next": "catalog:",
     "linkifyjs": "4.4.0",
+    "pretty-bytes": "7.2.0",
     "valibot": "catalog:"
   },
   "devDependencies": {

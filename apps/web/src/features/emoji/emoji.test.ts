@@ -1,6 +1,9 @@
 import { type CatalogEmoji, searchEmoji } from "@tokuly/core/emoji";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCatalogStore, STORE_TIMEOUT_MS } from "./catalog-store";
+import { IDBFactory } from "fake-indexeddb";
+import type { IDBPDatabase } from "idb";
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type ConnectionEvents, createCatalogStore, STORE_TIMEOUT_MS } from "./catalog-store";
 import { UNICODE_EMOJI, UNICODE_GROUPS } from "./unicode-data";
 
 function custom(name: string, fields: Partial<CatalogEmoji> = {}): CatalogEmoji {
@@ -54,50 +57,38 @@ describe("the Unicode table", () => {
 });
 
 describe("the stored catalogue copy", () => {
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => vi.stubGlobal("indexedDB", new IDBFactory()));
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
-  /** An IndexedDB whose `open` hands out requests that the test settles by hand (or never). */
-  function fakeIndexedDb() {
-    const requests: Partial<IDBOpenDBRequest>[] = [];
-    const factory = {
-      open: vi.fn(() => {
-        const request: Partial<IDBOpenDBRequest> = {};
-        requests.push(request);
-        return request as IDBOpenDBRequest;
-      }),
-    } as unknown as IDBFactory;
-    return { factory, requests };
+  /** A `connect` the test answers by hand (or never), with what the store asked to hear about. */
+  function manualConnect() {
+    const calls: { events: ConnectionEvents; answer(db: IDBPDatabase): void }[] = [];
+    const connect = vi.fn(
+      (events: ConnectionEvents) =>
+        new Promise<IDBPDatabase>((resolve) => calls.push({ events, answer: resolve })),
+    );
+    return { connect, calls };
   }
 
-  /** A database with one record, the way the store reads and writes it. */
-  function fakeDatabase(record: unknown) {
-    const close = vi.fn();
-    const db = {
-      close,
-      transaction: () => {
-        const transaction: { oncomplete?: () => void; objectStore: () => unknown } = {
-          objectStore: () => ({
-            get: () => {
-              const request: { result?: unknown; onsuccess?: () => void } = { result: record };
-              queueMicrotask(() => request.onsuccess?.());
-              return request;
-            },
-            put: (value: unknown) => {
-              record = value;
-              queueMicrotask(() => transaction.oncomplete?.());
-            },
-          }),
-        };
-        return transaction;
-      },
-    } as unknown as IDBDatabase;
-    return { db, close, current: () => record };
-  }
+  it("keeps one copy, read back as written", async () => {
+    const store = createCatalogStore<string, string>();
+    await expect(store.read()).resolves.toBeUndefined();
+    await store.write({ version: "7", emojis: ["neko"], categories: [] });
+    await store.write({ version: "8", emojis: ["neko", "inu"], categories: [] });
+    await expect(createCatalogStore<string, string>().read()).resolves.toEqual({
+      version: "8",
+      emojis: ["neko", "inu"],
+      categories: [],
+    });
+  });
 
   it("gives up on an open that never answers, and tries again the next time", async () => {
     vi.useFakeTimers();
-    const { factory, requests } = fakeIndexedDb();
-    const store = createCatalogStore(() => factory);
+    const { connect, calls } = manualConnect();
+    const store = createCatalogStore(connect);
 
     const first = store.read();
     await vi.advanceTimersByTimeAsync(STORE_TIMEOUT_MS + 1);
@@ -107,62 +98,50 @@ describe("the stored catalogue copy", () => {
     const write = store.write({ version: "3", emojis: [], categories: [] });
     await vi.advanceTimersByTimeAsync(STORE_TIMEOUT_MS + 1);
     await expect(write).resolves.toBeUndefined();
-    expect(factory.open).toHaveBeenCalledTimes(2);
+    expect(connect).toHaveBeenCalledTimes(2);
 
     // An open that answers after everyone stopped waiting is closed again.
-    const late = fakeDatabase(undefined);
-    Object.assign(requests[0] as object, { result: late.db });
-    requests[0]?.onsuccess?.call(requests[0] as IDBOpenDBRequest, new Event("success"));
-    expect(late.close).toHaveBeenCalled();
+    const close = vi.fn();
+    calls[0]?.answer({ close } as unknown as IDBPDatabase);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(close).toHaveBeenCalled();
   });
 
   it("treats a blocked open as no stored copy", async () => {
-    const { factory, requests } = fakeIndexedDb();
-    const store = createCatalogStore(() => factory);
-    const reading = store.read();
-    requests[0]?.onblocked?.call(
-      requests[0] as IDBOpenDBRequest,
-      new Event("blocked") as IDBVersionChangeEvent,
-    );
+    const { connect, calls } = manualConnect();
+    const reading = createCatalogStore(connect).read();
+    calls[0]?.events.blocked();
     await expect(reading).resolves.toBeUndefined();
   });
 
   it("works without IndexedDB at all", async () => {
-    const store = createCatalogStore(() => undefined);
+    vi.stubGlobal("indexedDB", undefined);
+    const store = createCatalogStore();
     await expect(store.read()).resolves.toBeUndefined();
     await expect(
       store.write({ version: "1", emojis: [], categories: [] }),
     ).resolves.toBeUndefined();
   });
 
-  it("uses one connection for reads and writes, and lets go of it when another tab upgrades the database", async () => {
-    const { factory, requests } = fakeIndexedDb();
-    const store = createCatalogStore<string, string>(() => factory);
-    const database = fakeDatabase({ version: "7", emojis: ["neko"], categories: [] });
-    const answer = (index: number) => {
-      Object.assign(requests[index] as object, { result: database.db });
-      requests[index]?.onsuccess?.call(requests[index] as IDBOpenDBRequest, new Event("success"));
-    };
-
-    const reading = store.read();
-    answer(0);
-    await expect(reading).resolves.toEqual({ version: "7", emojis: ["neko"], categories: [] });
-    await store.write({ version: "8", emojis: ["neko", "inu"], categories: [] });
-    await expect(store.read()).resolves.toEqual({
-      version: "8",
-      emojis: ["neko", "inu"],
-      categories: [],
-    });
-    expect(factory.open).toHaveBeenCalledTimes(1);
-
-    database.db.onversionchange?.call(
-      database.db,
-      new Event("versionchange") as IDBVersionChangeEvent,
+  it("lets go of its connection when another tab upgrades the database", async () => {
+    const store = createCatalogStore<string, string>();
+    await store.write({ version: "8", emojis: ["neko"], categories: [] });
+    // Opening version 2 elsewhere finishes only once this store has closed its connection.
+    const newer = await withTimeoutForTest(
+      new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("tokuly.emoji", 2);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      }),
     );
-    expect(database.close).toHaveBeenCalled();
-    const again = store.read();
-    expect(factory.open).toHaveBeenCalledTimes(2);
-    answer(1);
-    await expect(again).resolves.toEqual({ version: "8", emojis: ["neko", "inu"], categories: [] });
+    newer.close();
+    await expect(store.read()).resolves.toBeUndefined();
   });
 });
+
+function withTimeoutForTest<T>(work: Promise<T>): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("still blocked")), 1000)),
+  ]);
+}

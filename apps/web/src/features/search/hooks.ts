@@ -1,14 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-
-/** `value`, but only after it stopped changing for `delayMs` (typeahead). */
-export function useDebounced<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
+import { useSyncExternalStore } from "react";
 
 /** Whether a CSS media query matches right now (search only renders in the browser). */
 export function useMediaQuery(query: string): boolean {

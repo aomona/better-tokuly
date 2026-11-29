@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { common } from "@tokuly/api";
 import { Search } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { ListRow, Skeleton } from "#/components/ui/page";
 import { EmojiText } from "#/features/emoji";
@@ -72,16 +72,6 @@ export function SearchInput({
       />
     </label>
   );
-}
-
-/** `value` once it has stopped changing for a moment (trimmed), for search-as-you-type. */
-export function useDebounced(value: string, ms = 300): string {
-  const [debounced, setDebounced] = useState(value.trim());
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value.trim()), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
 }
 
 /** A small label next to a name ("フォローされています", "友達"). */

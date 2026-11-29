@@ -1,11 +1,12 @@
 import { type common, media } from "@tokuly/api";
 import { waveformBars } from "@tokuly/core/chat";
+import { byteSize } from "@tokuly/core/format/bytes";
 import { CircleAlert, Download, FileText, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { fileSize, playTime } from "./text";
+import { playTime } from "./text";
 
 /** How attachments are drawn inside messages, the gallery and the composer. */
 
@@ -282,7 +283,7 @@ export function FileRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold">{name}</span>
         <span className={cn("block text-xs", own ? "text-on-brand/75" : "text-ink-soft")}>
-          {fileSize(Number(attachment.sizeBytes))}
+          {byteSize(Number(attachment.sizeBytes))}
         </span>
       </span>
       <Download

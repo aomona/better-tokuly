@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { byteSize } from "@tokuly/core/format/bytes";
 import {
   BellRing,
   ChevronRight,
@@ -35,7 +36,7 @@ import {
   pageIsBehind,
   useWorker,
 } from "./service-worker";
-import { formatBytes, offlineData, storageUse, usedPercent } from "./storage";
+import { offlineData, storageUse, usedPercent } from "./storage";
 
 /** Everything this page reads about the device; refetched after an action that changes it. */
 const pwaKeys = {
@@ -340,7 +341,7 @@ function StorageGroup() {
         <>
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-3xl font-black" data-testid="storage-used">
-              {formatBytes(use.data.usedBytes, i18n.language)}
+              {byteSize(use.data.usedBytes, i18n.language)}
             </span>
             <span className="text-sm font-bold text-ink-soft">{t("storage.used")}</span>
           </p>
@@ -358,7 +359,7 @@ function StorageGroup() {
             />
           </div>
           <p className="mt-2 text-sm text-ink-soft">
-            {t("storage.of", { quota: formatBytes(use.data.quotaBytes, i18n.language) })}
+            {t("storage.of", { quota: byteSize(use.data.quotaBytes, i18n.language) })}
           </p>
         </>
       ) : (

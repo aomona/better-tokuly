@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { useMe } from "#/stores/session";
 
 /** Whether a CSS media query matches right now (the staff page only renders in the browser). */
@@ -16,16 +16,6 @@ function useMediaQuery(query: string): boolean {
 
 /** Room for a list and its detail side by side. */
 export const useIsWide = () => useMediaQuery("(min-width: 1024px)");
-
-/** `value`, but only after it stopped changing for `delayMs` (search-as-you-type). */
-export function useDebounced<T>(value: T, delayMs = 300): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
 
 /**
  * What the signed-in account may do with other people's wallets. The API

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { common, fromDate, toMillis, video } from "@tokuly/api";
 import { CalendarClock, Eye, EyeOff, Play, Rocket, Trash2 } from "lucide-react";
+import pRetry from "p-retry";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -258,21 +259,24 @@ function ProcessingCard({ item, videoKey }: { item: video.Video; videoKey: strin
   useEffect(() => {
     if (!processing || !assetId) return;
     const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // The video follows its upload a moment later (and says so over realtime); ask again in case that push was missed.
-    const reread = (attempt = 0) => {
-      if (abort.signal.aborted) return;
-      void queryClient.invalidateQueries({ queryKey: videoKeys.video(videoKey) });
-      if (attempt < 4) timer = setTimeout(() => reread(attempt + 1), 1500 * (attempt + 1));
-    };
+    const queryKey = videoKeys.video(videoKey);
+    // The video follows its upload a moment later (and says so over realtime); read it again until
+    // it is no longer processing, in case that push was missed.
+    const reread = () =>
+      pRetry(
+        async () => {
+          await queryClient.invalidateQueries({ queryKey });
+          const current = queryClient.getQueryData<video.Video>(queryKey);
+          if (current?.summary?.processing === ProcessingState.PROCESSING)
+            throw new Error("still processing");
+        },
+        { retries: 4, minTimeout: 1500, factor: 1.5, signal: abort.signal },
+      ).catch(() => {});
     waitForAsset(assetId, (asset) => setProgress(asset.progress), abort.signal).then(
-      () => reread(),
-      () => reread(),
+      reread,
+      reread,
     );
-    return () => {
-      abort.abort();
-      clearTimeout(timer);
-    };
+    return () => abort.abort();
   }, [processing, assetId, queryClient, videoKey]);
 
   const failed = item.summary?.processing === ProcessingState.FAILED;

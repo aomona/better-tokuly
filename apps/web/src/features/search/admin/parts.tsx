@@ -101,18 +101,6 @@ export function formatDateTime(timestamp: Timestamp | undefined): string {
   }).format(date);
 }
 
-const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
-
-export function formatBytes(bytes: bigint | number): string {
-  let value = Number(bytes);
-  let unit = 0;
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${unit === 0 || value >= 100 ? Math.round(value) : value.toFixed(1)} ${BYTE_UNITS[unit]}`;
-}
-
 /**
  * The message for a failed staff action. Reasons of the search admin API are
  * looked up in this feature's strings first: other features use some of the

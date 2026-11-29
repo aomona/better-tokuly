@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { media } from "@tokuly/api";
+import { byteSize } from "@tokuly/core/format/bytes";
 import { CircleCheck, FileVideo, Plus, UploadCloud, X } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -31,12 +32,6 @@ function titleFromFile(name: string): string {
     .replace(/[_-]+/g, " ")
     .trim()
     .slice(0, 100);
-}
-
-function fileSize(bytes: number): string {
-  return bytes >= 1024 ** 3
-    ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
-    : `${Math.max(0.1, bytes / 1024 ** 2).toFixed(1)} MB`;
 }
 
 /**
@@ -235,10 +230,10 @@ export function UploadScreen() {
                     {upload.failed
                       ? upload.failed
                       : uploaded
-                        ? t("studio.upload.done", { size: fileSize(upload.file.size) })
+                        ? t("studio.upload.done", { size: byteSize(upload.file.size) })
                         : t("studio.upload.uploading", {
                             percent,
-                            size: fileSize(upload.file.size),
+                            size: byteSize(upload.file.size),
                           })}
                   </p>
                 </div>

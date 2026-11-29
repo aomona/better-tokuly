@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type admin, toDate } from "@tokuly/api";
+import { byteSize } from "@tokuly/core/format/bytes";
 import { CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/page";
@@ -9,7 +10,7 @@ import { compactDuration } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
 import { ADMIN_NAMESPACES, ADMIN_SECTIONS } from "#/seams/admin";
 import { systemClient } from "../api";
-import { formatBytes, formatCompact, formatCount, formatDateTime } from "../format";
+import { formatCompact, formatCount, formatDateTime } from "../format";
 import { useStaffAccess } from "../roles";
 import { ConsolePage, Section } from "../ui/console-page";
 import { ErrorState } from "../ui/states";
@@ -288,7 +289,7 @@ function StreamTable({ stream }: { stream: admin.StreamStats }) {
         <span className="text-xs text-ink-soft">
           {t("dashboard.queues.streamSize", {
             messages: formatCount(stream.messages),
-            bytes: formatBytes(stream.bytes),
+            bytes: byteSize(stream.bytes),
           })}
         </span>
         <span className="flex-1" />

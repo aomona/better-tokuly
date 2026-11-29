@@ -81,6 +81,8 @@ catalog:
   i18next: 27.2.5
   react-i18next: 18.0.3
   valibot: 1.5.0
+  use-debounce: 10.1.1
+  p-retry: 9.0.0
 
   # --- maps ---
   maplibre-gl: 6.19.0

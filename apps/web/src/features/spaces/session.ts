@@ -19,6 +19,7 @@ import {
   whyOutsideSpace,
 } from "@tokuly/core/spaces";
 import type { DisconnectReason, Room } from "livekit-client";
+import pRetry from "p-retry";
 import { toast } from "sonner";
 import { create } from "zustand";
 import { errorMessage } from "#/lib/errors";
@@ -315,27 +316,31 @@ async function disconnected(mine: number, reason: DisconnectReason | undefined):
     reason === DisconnectReason.PARTICIPANT_REMOVED || reason === DisconnectReason.ROOM_DELETED;
   const microphone = active.micOn;
   update({ phase: "reconnecting", micOn: false, micPublished: false });
-  for (let attempt = 0; attempt < MAX_REJOINS; attempt++) {
-    if (attempt > 0) await backOnline(attempt);
+  try {
+    await pRetry(
+      async (attempt) => {
+        if (attempt > 1) await backOnline(attempt - 1);
+        if (mine !== generation || !client) return;
+        const exit = await whyOutside(client, venue, cut);
+        if (mine !== generation) return;
+        if (exit) return void close({ ...venue, reason: exit });
+        const credentials = await freshCredentials(client, venue);
+        if (mine !== generation) return;
+        await connect(credentials, mine, { microphone });
+      },
+      // The wait between tries is `backOnline`'s: it ends early when the network is back.
+      { retries: MAX_REJOINS - 1, minTimeout: 0, shouldRetry: ({ error }) => !refused(error) },
+    );
+  } catch (error) {
     if (mine !== generation) return;
-    try {
-      const exit = await whyOutside(client, venue, cut);
-      if (mine !== generation) return;
-      if (exit) return void close({ ...venue, reason: exit });
-      const credentials = await freshCredentials(client, venue);
-      if (mine !== generation) return;
-      await connect(credentials, mine, { microphone });
-      return;
-    } catch (error) {
-      if (mine !== generation) return;
-      // Entering again was refused for good: the room is gone for this person.
-      if (isNotFound(error) || errorReason(error) === "BANNED_FROM_SPACE")
-        return void close({ ...venue, reason: goneReason(venue.kind) });
-      // The network, the API or LiveKit is not there yet: wait and try again.
-    }
+    // Entering again was refused for good, the room is gone for this person; or the network, the
+    // API or LiveKit did not come back in time.
+    void close({ ...venue, reason: refused(error) ? goneReason(venue.kind) : "lost" });
   }
-  if (mine === generation) void close({ ...venue, reason: "lost" });
 }
+
+/** Entering again was refused for good. */
+const refused = (error: unknown) => isNotFound(error) || errorReason(error) === "BANNED_FROM_SPACE";
 
 /** Asks the server whether the person is still inside; the reason they are not, otherwise. */
 async function whyOutside(

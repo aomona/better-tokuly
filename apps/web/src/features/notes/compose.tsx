@@ -38,6 +38,7 @@ import {
   useState,
 } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
@@ -83,20 +84,11 @@ interface Suggestion {
   user?: common.UserSummary;
 }
 
-function useDebounced<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return debounced;
-}
-
 /** Hashtags or people matching what is being typed at the caret. */
 function useSuggestions(completion: Completion | undefined): Suggestion[] {
   const { t } = useTranslation("notes");
   const kind = completion?.kind;
-  const query = useDebounced(completion?.query ?? "", 180);
+  const [query] = useDebounce(completion?.query ?? "", 180);
   const hashtags = useHashtagSearch(query, kind === "hashtag" && query !== "");
   const trending = useTrendingHashtags();
   const people = useQuery({

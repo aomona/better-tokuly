@@ -37,18 +37,6 @@ export function formatCompact(value: bigint | number): string {
   }).format(value);
 }
 
-const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
-
-export function formatBytes(bytes: bigint | number): string {
-  let value = Number(bytes);
-  let unit = 0;
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${unit === 0 || value >= 100 ? Math.round(value) : value.toFixed(1)} ${BYTE_UNITS[unit]}`;
-}
-
 /** The moment a `datetime-local` value names, or `undefined` when it is empty or malformed. */
 export function fromLocalInput(value: string): Date | undefined {
   if (!value) return undefined;

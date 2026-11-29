@@ -3,8 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { type common, notes } from "@tokuly/api";
 import { charCount, listKeys, notesKeys } from "@tokuly/core/notes";
 import { Plus, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
+import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
@@ -263,15 +264,6 @@ function AntennaForm({ antenna, onDone }: { antenna?: notes.Antenna; onDone(): v
   );
 }
 
-function useDebounced(value: string, ms = 300): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value.trim()), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
-}
-
 /** The accounts of a USERS antenna: chips of the chosen ones, and a search to add more. */
 function UsersPicker({
   users,
@@ -282,7 +274,8 @@ function UsersPicker({
 }) {
   const { t } = useTranslation("notelists");
   const [text, setText] = useState("");
-  const results = useUserSearch(useDebounced(text));
+  const [query] = useDebounce(text.trim(), 300);
+  const results = useUserSearch(query);
   const chosen = new Set(users.map((user) => user.id));
   return (
     <div className="flex flex-col gap-2">

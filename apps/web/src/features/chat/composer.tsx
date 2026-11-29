@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { chat, type common } from "@tokuly/api";
 import { isGroup } from "@tokuly/core/chat";
+import { byteSize } from "@tokuly/core/format/bytes";
 import {
   Camera,
   CornerUpLeft,
@@ -46,7 +47,7 @@ import { useHover } from "./parts";
 import { displayName } from "./people";
 import { contentText } from "./preview";
 import { canRecord } from "./recorder";
-import { fileSize, mentionAt, playTime } from "./text";
+import { mentionAt, playTime } from "./text";
 import { VoiceRecorderControl } from "./voice-recorder";
 
 /** While typing, the "is typing" signal is repeated this often (indicators expire after 6 s). */
@@ -648,7 +649,7 @@ function FileChip({ file }: { file: OutgoingFile }) {
       <FileText className="size-6 shrink-0 text-ink-soft" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-bold">{file.name}</span>
-        <span className="block text-[11px] text-ink-soft">{fileSize(file.file.size)}</span>
+        <span className="block text-[11px] text-ink-soft">{byteSize(file.file.size)}</span>
       </span>
     </span>
   );

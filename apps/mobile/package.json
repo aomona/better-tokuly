@@ -64,6 +64,7 @@
     "livekit-client": "catalog:",
     "lucide-react-native": "1.78.0",
     "nativewind": "4.2.7",
+    "p-retry": "catalog:",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-i18next": "catalog:",
@@ -80,6 +81,7 @@
     "react-native-webview": "14.0.1",
     "react-native-worklets": "0.13.0",
     "tailwindcss": "3.4.19",
+    "use-debounce": "catalog:",
     "valibot": "catalog:",
     "zustand": "catalog:"
   },

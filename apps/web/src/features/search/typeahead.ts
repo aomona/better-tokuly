@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { search } from "@tokuly/api";
 import { idleSuggestions, searchKeys, typedSuggestions } from "@tokuly/core/search";
+import { useDebounce } from "use-debounce";
 import { searchClient, useRecentSearches, useTrending } from "./api";
-import { useDebounced } from "./hooks";
 
 /** How long typing has to pause before the API is asked (the contract suggests ~150 ms). */
 const TYPEAHEAD_DELAY_MS = 150;
@@ -23,7 +23,7 @@ export function useSuggestions(
 ) {
   const { kind = search.SearchKind.UNSPECIFIED, idle = true, enabled = true } = options;
   const typed = text.trim();
-  const debounced = useDebounced(typed, TYPEAHEAD_DELAY_MS);
+  const [debounced] = useDebounce(typed, TYPEAHEAD_DELAY_MS);
   const suggest = useQuery({
     queryKey: searchKeys.suggest(debounced, kind),
     queryFn: ({ signal }) => searchClient().suggest({ query: debounced, kind }, { signal }),
