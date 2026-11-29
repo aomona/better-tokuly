@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { blinkingGif, discPicture, uploadPicture } from "./pictures";
+import { holdAnswers, pushes } from "./races";
 import {
   type Account,
   adminAccount,
@@ -134,6 +135,41 @@ test("an emoji reaction is added, joined by others live, listed and taken back",
   await expect
     .poll(async () => (await engagementOf(request, noteId, me)).reactions?.viewerReaction)
     .toBeUndefined();
+});
+
+test("a reaction counted while the note's numbers were being read is not lost to that read", async ({
+  page,
+  me,
+  request,
+}) => {
+  const text = `e2e よみこみ中のリアクション ${tag()}`;
+  const { friend, noteId } = await friendWithNote(request, me, text);
+  const connected = await pushes(page);
+  const aboutTheReaction = await pushes(page, "🎊");
+  const read = await holdAnswers(page, `${ENGAGEMENT}/BatchGetEngagement`);
+  await page.goto(`/notes/${noteId}`);
+  const note = card(page, text);
+  await expect(note).toBeVisible();
+  // Every read of its numbers is answered before the friend reacts; the count is pushed meanwhile.
+  await expect.poll(connected, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(read.answered, { timeout: 20_000 }).toBe(true);
+  // The card follows the note's topic a moment after it shows: react until the push arrives.
+  await expect(async () => {
+    await rpc(request, `${REACTIONS}/RemoveReaction`, { subject: subject(noteId) }, friend);
+    await rpc(
+      request,
+      `${REACTIONS}/SetReaction`,
+      { subject: subject(noteId), reaction: { kind: "REACTION_KIND_EMOJI", emoji: "🎊" } },
+      friend,
+    );
+    await expect.poll(aboutTheReaction, { timeout: 3_000 }).toBeGreaterThan(0);
+  }).toPass({ timeout: 30_000 });
+
+  await read.release();
+  const chip = note.getByRole("button", { name: /^🎊/ });
+  await expect(chip).toContainText("1");
+  await page.waitForTimeout(1000);
+  await expect(chip).toContainText("1");
 });
 
 test("a note is saved, found under bookmarks, filed into a collection and unsaved", async ({

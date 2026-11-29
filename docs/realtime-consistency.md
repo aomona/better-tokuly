@@ -92,7 +92,7 @@ found.
 | Ask (W M) | journal, every `Welcome` | — | |
 | Quest (W M) | journal, `totalXp`, every `Welcome` | — | |
 | Emoji catalogue (W M) | `version`, `onSubscribed` sync that follows one in flight | — | |
-| Engagement, counters (W) | `setQueryData`, every `Welcome` | counts go back to an older read | #541 |
+| Engagement, counters (W) | journal, every `Welcome` | — | |
 | Footprints, history (W) | invalidate / `resetQueries` | — | |
 
 ## Adopting it, smallest steps first

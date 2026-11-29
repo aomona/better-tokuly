@@ -17,6 +17,7 @@ import {
   withCounters,
   withReactionChange,
 } from "@tokuly/core/engagement";
+import { journal, pushToAll } from "@tokuly/core/query";
 import { toast } from "sonner";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
@@ -100,7 +101,10 @@ export function loadEngagement(subject: Subject): Promise<Engagement | null> {
 /**
  * Counts and the caller's own reaction and bookmark for a subject. Lists need
  * nothing special: their rows each call this and share one request. The
- * numbers stay live while a control using `useSubjectLive` is on screen.
+ * numbers stay live while a control using `useSubjectLive` is on screen; a
+ * read goes through the journal, so counts pushed while it was on its way
+ * are applied to its answer (`applyCounters`). Rows share one request, so a
+ * read that is replaced is not stopped, only no longer counted.
  */
 export function useEngagement(subject: Subject | undefined) {
   return useQuery({
@@ -108,6 +112,7 @@ export function useEngagement(subject: Subject | undefined) {
       ? engagementKeys.subject(subject)
       : (["engagement", "subject", "none"] as const),
     queryFn: () => loadEngagement(subject!),
+    persister: journal,
     enabled: Boolean(subject?.id),
     staleTime: 60_000,
   });
@@ -120,6 +125,7 @@ export function prefetchEngagement(queryClient: QueryClient, subjects: Subject[]
       queryClient.prefetchQuery({
         queryKey: engagementKeys.subject(subject),
         queryFn: () => loadEngagement(subject),
+        persister: journal,
         staleTime: 60_000,
       }),
     ),
@@ -136,17 +142,20 @@ function patch(
   );
 }
 
-/** A realtime `counters_changed`: applied to every cached entry of that subject (it may be cached under its short ID too). */
+/**
+ * A realtime `counters_changed`: applied to every cached entry of that subject
+ * (it may be cached under its short ID too), and to their reads in flight. A
+ * read that answers under the short ID is only known to be this subject once
+ * it lands, so the change is kept for every read of that type and checks then.
+ */
 export function applyCounters(
   queryClient: QueryClient,
   type: common.SubjectType,
   uuid: string,
   counters: engagement.CountersChanged,
 ): void {
-  queryClient.setQueriesData<Engagement | null>(
-    { queryKey: [...engagementKeys.subjects, type] },
-    (current) =>
-      current && current.subjectId === uuid ? withCounters(current, counters) : current,
+  pushToAll<Engagement | null>(queryClient, [...engagementKeys.subjects, type], (current) =>
+    current.subjectId === uuid ? withCounters(current, counters) : current,
   );
 }
 
