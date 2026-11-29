@@ -1,11 +1,5 @@
 import type { CatalogEmoji } from "./catalog";
-
-/** A Unicode emoji with the words it is found by; the first English word is its name. */
-export interface UnicodeEmoji {
-  emoji: string;
-  en: string[];
-  ja: string[];
-}
+import type { UnicodeEmoji } from "./unicode";
 
 /**
  * Makes two spellings of a word equal: case, width (ｎｅｋｏ → neko, ﾈｺ → ネコ)
@@ -47,7 +41,7 @@ export const customChoice = (custom: CatalogEmoji): EmojiChoice => ({
 export const unicodeChoice = (entry: UnicodeEmoji): EmojiChoice => ({
   kind: "unicode",
   emoji: entry.emoji,
-  name: entry.en[0] ?? entry.emoji,
+  name: entry.name,
 });
 
 /**
@@ -78,12 +72,8 @@ export function searchEmoji(
       hits.push({ choice: unicodeChoice(entry), score: 0 });
       continue;
     }
-    const score = Math.min(
-      ...[rank(entry.en, wanted), rank(entry.ja, wanted)]
-        .filter((value) => value >= 0)
-        .map((value) => value * 2 + 1.5),
-      99,
-    );
+    const found = rank(entry.words, wanted);
+    const score = found < 0 ? 99 : found * 2 + 1.5;
     if (score < 99) hits.push({ choice: unicodeChoice(entry), score });
   }
   // A stable sort keeps the catalogue's and the table's own order among equals.

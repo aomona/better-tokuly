@@ -8,7 +8,7 @@ import {
   befriend,
   createAccount,
   expect,
-  failToLoadPart,
+  failToLoadDependency,
   rpc,
   signInAs,
   test,
@@ -220,7 +220,7 @@ test("the picker's Unicode emoji that cannot load come once the device is back o
   me: _me,
 }) => {
   // The Unicode table fails to arrive, as when the connection drops right as the picker opens.
-  const letThrough = await failToLoadPart(page, "emoji", "unicode-data.ts");
+  const letThrough = await failToLoadDependency(page, "emojibase-data/en/shortcodes/github.json");
   await page.goto("/emoji/my-deck");
   await page.getByRole("button", { name: "追加" }).click();
   const picker = page.getByTestId("emoji-picker");

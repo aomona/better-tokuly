@@ -30,15 +30,6 @@ export default {
     custom: "Custom emoji",
     uncategorized: "Others",
     hint: "Arrow keys to move, Enter to pick!",
-    groups: {
-      smileys: "Smileys",
-      hearts: "Hearts",
-      hands: "Hands & body",
-      animals: "Animals & nature",
-      food: "Food",
-      fun: "Fun & places",
-      symbols: "Symbols",
-    },
   },
   browse: {
     search: "Search by name or alias",

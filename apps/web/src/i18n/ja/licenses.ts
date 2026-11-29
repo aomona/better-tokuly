@@ -19,6 +19,7 @@ export default {
     mapLabels: "地図の文字",
     appIcons: "アプリのアイコン",
     mapIcons: "地図のアイコン",
+    emojiNames: "絵文字の名前と検索ワード",
   },
   own: "Tokuly自体のソースコードはMITライセンスだよ。",
 };

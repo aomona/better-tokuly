@@ -84,6 +84,8 @@
   "devDependencies": {
     "@types/culori": "^4.0.1",
     "@types/node": "catalog:",
+    "emojibase": "18.0.0",
+    "emojibase-data": "18.0.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

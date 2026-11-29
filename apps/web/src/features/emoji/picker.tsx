@@ -339,7 +339,7 @@ function PickerPanel({
   const deckChoices = allowed(toChoices(deck.data?.items ?? [], catalog));
   const recentChoices = allowed(toChoices(recent.data ?? [], catalog)).slice(0, 24);
   const customTab = customTabs.find((entry) => entry.id === tab);
-  const unicodeGroup = unicode?.groups.find((group) => `unicode:${group.id}` === tab);
+  const unicodeGroup = unicode?.groups.find((group) => `unicode:${group.key}` === tab);
 
   return (
     <>
@@ -399,11 +399,7 @@ function PickerPanel({
               </TabButton>
             ))}
             {unicode?.groups.map((group) => (
-              <TabButton
-                key={group.id}
-                id={`unicode:${group.id}`}
-                label={t(`picker.groups.${group.id}`)}
-              >
+              <TabButton key={group.key} id={`unicode:${group.key}`} label={group.name}>
                 <span aria-hidden className="text-lg leading-none">
                   {group.icon}
                 </span>
@@ -446,12 +442,12 @@ function PickerPanel({
           />
         ) : unicodeGroup ? (
           <Grid
-            label={t(`picker.groups.${unicodeGroup.id}`)}
+            label={unicodeGroup.name}
             choices={allowed(
               unicodeGroup.emoji.map((entry) => ({
                 kind: "unicode" as const,
                 emoji: entry.emoji,
-                name: entry.en[0] ?? entry.emoji,
+                name: entry.name,
               })),
             )}
             first

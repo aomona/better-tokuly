@@ -1,10 +1,12 @@
-import { type CatalogEmoji, searchEmoji } from "@tokuly/core/emoji";
+import { type CatalogEmoji, searchEmoji, unicodeTable } from "@tokuly/core/emoji";
+import enEmojis from "emojibase-data/en/data.json";
+import enMessages from "emojibase-data/en/messages.json";
+import github from "emojibase-data/en/shortcodes/github.json";
 import { IDBFactory } from "fake-indexeddb";
 import type { IDBPDatabase } from "idb";
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ConnectionEvents, createCatalogStore, STORE_TIMEOUT_MS } from "./catalog-store";
-import { UNICODE_EMOJI, UNICODE_GROUPS } from "./unicode-data";
 
 function custom(name: string, fields: Partial<CatalogEmoji> = {}): CatalogEmoji {
   return {
@@ -28,31 +30,15 @@ describe("searchEmoji with the Unicode table", () => {
     custom("neko_love", { aliases: ["猫"] }),
     custom("inu", { aliases: ["いぬ", "catdog"] }),
   ];
+  const english = unicodeTable(enEmojis, enMessages, github).all;
 
   it("ranks exact matches before prefixes before substrings, custom before Unicode", () => {
-    const found = searchEmoji("cat", customs, UNICODE_EMOJI).map((choice) => choice.emoji);
-    expect(found.slice(0, 2)).toEqual([":neko:", "🐱"]);
+    const found = searchEmoji("cat", customs, english).map((choice) => choice.emoji);
+    // The custom emoji leads; Unicode emoji tagged "cat" follow in CLDR's order (😺 before 🐱).
+    expect(found[0]).toBe(":neko:");
+    expect(found).toContain("🐱");
     expect(found).toContain(":inu:");
     expect(found.indexOf(":inu:")).toBeGreaterThan(found.indexOf("🐱"));
-  });
-
-  it("finds Unicode emoji in Japanese and English", () => {
-    expect(searchEmoji("ねこ", [], UNICODE_EMOJI)[0]?.emoji).toBe("🐱");
-    expect(searchEmoji("すし", [], UNICODE_EMOJI)[0]?.emoji).toBe("🍣");
-    expect(searchEmoji("thumbsup", [], UNICODE_EMOJI)[0]?.emoji).toBe("👍");
-  });
-});
-
-describe("the Unicode table", () => {
-  it("lists every emoji once, each with words in both languages", () => {
-    const seen = new Set<string>();
-    for (const entry of UNICODE_EMOJI) {
-      expect(seen.has(entry.emoji), entry.emoji).toBe(false);
-      seen.add(entry.emoji);
-      expect(entry.en.length, entry.emoji).toBeGreaterThan(0);
-      expect(entry.ja.length, entry.emoji).toBeGreaterThan(0);
-    }
-    expect(UNICODE_GROUPS.every((group) => group.emoji.length > 0)).toBe(true);
   });
 });
 

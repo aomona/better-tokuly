@@ -156,11 +156,13 @@ export function Composer({
     onDone();
   };
 
-  // A custom emoji goes in where the caret is, as its `:name:`, while the message has room for it.
+  // An emoji goes in where the caret is (a custom one as its `:name:`, between spaces), while the message has room for it.
   const insertEmoji = (code: string) => {
     const at = Math.min(caret.current, text.length);
     const before = text.slice(0, at);
-    const spaced = `${before && !/\s$/.test(before) ? " " : ""}${code} `;
+    const spaced = code.startsWith(":")
+      ? `${before && !/\s$/.test(before) ? " " : ""}${code} `
+      : code;
     const next = before + spaced + text.slice(at);
     if (next.length > maxTextLength) return;
     change(next);

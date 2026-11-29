@@ -171,6 +171,18 @@ describe("EmojiPicker", () => {
     await fireEvent.press(screen.getByTestId("emoji-neko"));
     expect(onPick).toHaveBeenCalledWith(":neko:");
   });
+
+  it("offers Unicode emoji by their CLDR words and hands over the character", async () => {
+    server();
+    await syncCatalog();
+    const onPick = jest.fn();
+    await show(<EmojiPicker visible onPick={onPick} onClose={() => {}} />);
+    // CLDR's groups follow the custom categories, in the shown language.
+    expect(await screen.findByText("スマイリーと感情")).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByTestId("emoji-search"), "すし");
+    await fireEvent.press(await screen.findByTestId("emoji-🍣"));
+    expect(onPick).toHaveBeenCalledWith("🍣");
+  });
 });
 
 describe("DetailScreen", () => {

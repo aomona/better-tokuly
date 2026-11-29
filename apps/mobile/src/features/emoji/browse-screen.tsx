@@ -39,7 +39,7 @@ export function BrowseScreen() {
           ]}
         />
       </View>
-      {tab === "all" ? <EmojiPanel onPick={(entry) => openEmoji(entry.name)} /> : <Deck />}
+      {tab === "all" ? <EmojiPanel onPick={(choice) => openEmoji(choice.name)} /> : <Deck />}
     </SafeAreaView>
   );
 }

@@ -30,15 +30,6 @@ export default {
     custom: "カスタム絵文字",
     uncategorized: "そのほか",
     hint: "矢印キーで移動、Enterで決定！",
-    groups: {
-      smileys: "かお",
-      hearts: "ハート",
-      hands: "て・からだ",
-      animals: "どうぶつ・しぜん",
-      food: "たべもの",
-      fun: "あそび・おでかけ",
-      symbols: "きごう",
-    },
   },
   browse: {
     search: "なまえ・エイリアスでさがす",

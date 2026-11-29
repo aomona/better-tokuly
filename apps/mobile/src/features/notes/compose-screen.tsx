@@ -324,11 +324,13 @@ function Composer({
     setText(next);
     setTouched(true);
   };
-  // A custom emoji goes in where the caret is, as its `:name:`.
+  // An emoji goes in where the caret is (a custom one as its `:name:`, between spaces).
   const insertEmoji = (code: string) => {
     const at = Math.min(caret, text.length);
     const before = text.slice(0, at);
-    const spaced = `${before && !/\s$/.test(before) ? " " : ""}${code} `;
+    const spaced = code.startsWith(":")
+      ? `${before && !/\s$/.test(before) ? " " : ""}${code} `
+      : code;
     edit(before + spaced + text.slice(at));
     setCaret(at + spaced.length);
   };

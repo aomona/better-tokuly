@@ -19,6 +19,7 @@ export default {
     mapLabels: "Map labels",
     appIcons: "App icons",
     mapIcons: "Map icons",
+    emojiNames: "Emoji names and search words",
   },
   own: "Tokuly's own source code is MIT licensed.",
 };

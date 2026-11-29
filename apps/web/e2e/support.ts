@@ -323,6 +323,24 @@ export async function failToLoadStrings(
 }
 
 /**
+ * Makes a file of a dependency that the app imports on demand
+ * (`emojibase-data/en/shortcodes/github.json`) fail to arrive. The
+ * development server serves it under its path in `node_modules`; a build
+ * names its chunk after the file (`github-<hash>.js`), so pick a file whose
+ * name nothing else has.
+ * Returns what lets it through again.
+ */
+export async function failToLoadDependency(page: Page, file: string): Promise<() => Promise<void>> {
+  const base =
+    file
+      .split("/")
+      .pop()
+      ?.replace(/\.\w+$/, "") ?? file;
+  const chunk = new RegExp(`^/assets/${base}-[\\w-]{8}\\.js$`);
+  return blockCode(page, file, (path) => path.includes(`/${file}`) || chunk.test(path));
+}
+
+/**
  * Makes the code of an `onDemand` part, `features/<area>/<file>`, fail to
  * arrive. The development server serves the file under its own path; a
  * build names the part's chunk after the file (`<name>-<hash>.js`), so pick

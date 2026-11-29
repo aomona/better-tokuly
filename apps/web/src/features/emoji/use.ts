@@ -1,9 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { emojiKeys } from "@tokuly/core/emoji";
+import { emojiKeys, type UnicodeTable, unicodeTable } from "@tokuly/core/emoji";
 import { useEffect, useState } from "react";
+import { type Language, normalizeLanguage } from "#/lib/i18n";
 import { loadModule, loadNow } from "#/lib/load-module";
+import { useTranslation } from "#/lib/use-translation";
 import { emojiClient } from "./api";
-import type { UnicodeEmoji, UnicodeGroup } from "./unicode-data";
 
 // ───────────────────────────── Reporting use ─────────────────────────────
 
@@ -49,39 +50,61 @@ export function recordEmojiUse(emojis: Iterable<string>): void {
 
 // ───────────────────────────── The Unicode table, on demand ─────────────────────────────
 
-export interface UnicodeTable {
-  groups: UnicodeGroup[];
-  all: UnicodeEmoji[];
+/** Every Unicode emoji in the shown language (emojibase-data, CLDR), loaded when a picker or the autocomplete first wants it. */
+function loadData(language: Language) {
+  const github = loadNow(() => import("emojibase-data/en/shortcodes/github.json"));
+  return Promise.all(
+    language === "ja"
+      ? [
+          loadNow(() => import("emojibase-data/ja/data.json")),
+          loadNow(() => import("emojibase-data/ja/messages.json")),
+          github,
+        ]
+      : [
+          loadNow(() => import("emojibase-data/en/data.json")),
+          loadNow(() => import("emojibase-data/en/messages.json")),
+          github,
+        ],
+  ).then(([emojis, messages, shortcodes]) =>
+    unicodeTable(emojis.default, messages.default, shortcodes.default),
+  );
 }
 
-let table: UnicodeTable | undefined;
-let loading: Promise<UnicodeTable> | undefined;
+const tables = new Map<Language, UnicodeTable>();
+const loading = new Map<Language, Promise<UnicodeTable>>();
 
-/** Loads the table once; a load that failed is forgotten, so the next call loads again. */
-export function loadUnicodeTable(): Promise<UnicodeTable> {
-  loading ??= loadNow(() => import("./unicode-data")).then(
-    (module) => {
-      table = { groups: module.UNICODE_GROUPS, all: module.UNICODE_EMOJI };
-      return table;
-    },
-    (error: unknown) => {
-      loading = undefined;
-      throw error;
-    },
-  );
-  return loading;
+/** Loads the language's table once; a load that failed is forgotten, so the next call loads again. */
+export function loadUnicodeTable(language: Language): Promise<UnicodeTable> {
+  let pending = loading.get(language);
+  if (!pending) {
+    pending = loadData(language).then(
+      (table) => {
+        tables.set(language, table);
+        return table;
+      },
+      (error: unknown) => {
+        loading.delete(language);
+        throw error;
+      },
+    );
+    loading.set(language, pending);
+  }
+  return pending;
 }
 
 /**
- * The Unicode emoji with their search words; `undefined` for the instant it
- * takes to load them, or until the device is back online when they did not
- * arrive (`loadModule`).
+ * The Unicode emoji with their search words, in the shown language;
+ * `undefined` for the instant it takes to load them, or until the device is
+ * back online when they did not arrive (`loadModule`).
  */
 export function useUnicodeTable(enabled = true): UnicodeTable | undefined {
-  const [loaded, setLoaded] = useState(table);
+  const { i18n } = useTranslation();
+  const language = normalizeLanguage(i18n.language);
+  // Held in state, not read from `tables` on render: a render must see the table arrive.
+  const [loaded, setLoaded] = useState(() => tables.get(language));
   useEffect(() => {
-    if (!enabled || loaded) return;
-    return loadModule(loadUnicodeTable, setLoaded);
-  }, [enabled, loaded]);
-  return loaded;
+    if (!enabled) return;
+    return loadModule(() => loadUnicodeTable(language), setLoaded);
+  }, [enabled, language]);
+  return enabled ? loaded : undefined;
 }
