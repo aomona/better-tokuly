@@ -374,21 +374,29 @@ const SEALED: &[&[tokuly_core::rekey::Sealed]] = &[
 ];
 
 async fn rekey(core: &Core) -> anyhow::Result<()> {
-    let mut unopened = 0;
+    let (mut unopened, mut kept) = (0, 0);
     for column in SEALED.iter().copied().flatten() {
         let done = tokuly_core::rekey::rekey(&core.db, &core.keys, column).await?;
         println!(
-            "{}.{}: {} sealed again, {} open with neither secret",
-            column.table, column.column, done.resealed, done.unopened
+            "{}.{}: {} sealed again, {} open with neither secret, {} kept under the previous one",
+            column.table, column.column, done.resealed, done.unopened, done.kept
         );
         unopened += done.unopened;
+        kept += done.kept;
     }
     if unopened > 0 {
         println!("values that open with neither secret were sealed under another one; they stay unreadable");
     }
-    println!(
-        "done: TOKULY_SECRET_PREVIOUS can go once the tokens made before the change no longer matter (docs/configuration.md)"
-    );
+    if kept > 0 {
+        println!(
+            "{kept} values still need TOKULY_SECRET_PREVIOUS (their credential could not be read, or its new keyed \
+             hash is taken): do not remove it yet; run `tokuly rekey` again later, or wait until they have expired"
+        );
+    } else {
+        println!(
+            "done: TOKULY_SECRET_PREVIOUS can go once the tokens made before the change no longer matter (docs/configuration.md)"
+        );
+    }
     Ok(())
 }
 
