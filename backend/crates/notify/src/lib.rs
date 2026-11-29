@@ -99,16 +99,10 @@ impl Notify {
             endpoint_policy.clone(),
         ))];
         if cfg.fcm_enabled() {
-            channels.push(Arc::new(Fcm::from_service_account(&cfg.fcm_service_account_json, http.clone())?));
+            channels.push(Arc::new(Fcm::from_service_account(&cfg.fcm_service_account_json, http)?));
         }
         if cfg.apns_enabled() {
-            channels.push(Arc::new(Apns::new(
-                &cfg.apns_key_p8,
-                &cfg.apns_key_id,
-                &cfg.apns_team_id,
-                &cfg.apns_topic,
-                http,
-            )?));
+            channels.push(Arc::new(Apns::new(&cfg.apns_key_p8, &cfg.apns_key_id, &cfg.apns_team_id, &cfg.apns_topic)?));
         }
         let channels = channels.into_iter().map(|channel| (channel.kind() as i32, channel)).collect();
 

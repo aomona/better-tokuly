@@ -37,16 +37,20 @@ redis.workspace = true
 base64.workspace = true
 hex.workspace = true
 sha2.workspace = true
-# PEM parsing for the FCM service-account key (RSA) and the APNs .p8 key (EC).
-jsonwebtoken = { workspace = true, features = ["use_pem"] }
 # Web Push message encryption (RFC 8291 / 8188) and VAPID (RFC 8292); the
-# requests go out through our own guarded client.
-sad-web-push = { version = "0.12", default-features = false }
+# requests go out through our own guarded client. Pinned: first released 2026-11-21.
+sad-web-push = { version = "=0.12.0", default-features = false }
+# APNs over HTTP/2 with a provider token signed by the team's .p8 key.
+apns-h2 = { version = "0.11", default-features = false, features = ["aws-lc-rs"] }
+# The FCM access token from a service account (RFC 7523 JWT bearer assertion).
+gcp_auth = { version = "0.13", default-features = false, features = ["aws-lc-rs"] }
 
 [dev-dependencies]
 tokuly-testkit.workspace = true
 # A local HTTP server stands in for push services.
 axum.workspace = true
+# Verifies VAPID tokens as a push service would.
+jsonwebtoken.workspace = true
 # The receiving half of Web Push, Mozilla's: the tests decrypt what a browser would get.
 ece = "2.4"
 # Generates the throwaway RSA key the FCM tests sign with.

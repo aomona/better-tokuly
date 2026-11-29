@@ -255,20 +255,20 @@ fn pem(label: &str, der: &[u8]) -> String {
 pub struct RsaKey {
     /// PKCS#8, as found in a service-account file.
     pub private_pem: String,
-    pub public_pem: String,
+    /// PKCS#1 `RSAPublicKey`, DER.
+    pub public_key: Vec<u8>,
 }
 
 /// An RSA key pair made for this test run (nothing secret is checked in).
 pub static RSA_KEY: LazyLock<RsaKey> = LazyLock::new(|| {
     use aws_lc_rs::{
-        encoding::{AsDer, Pkcs8V1Der, PublicKeyX509Der},
+        encoding::{AsDer, Pkcs8V1Der},
         rsa::{KeyPair, KeySize},
         signature::KeyPair as _,
     };
     let key = KeyPair::generate(KeySize::Rsa2048).expect("RSA key generation");
     let private: Pkcs8V1Der = key.as_der().expect("PKCS#8 encoding");
-    let public: PublicKeyX509Der = key.public_key().as_der().expect("SPKI encoding");
-    RsaKey { private_pem: pem("PRIVATE KEY", private.as_ref()), public_pem: pem("PUBLIC KEY", public.as_ref()) }
+    RsaKey { private_pem: pem("PRIVATE KEY", private.as_ref()), public_key: key.public_key().as_ref().to_vec() }
 });
 
 /// The content of a Firebase service-account file for the test key.
@@ -284,22 +284,15 @@ pub fn fcm_service_account(token_uri: &str) -> String {
     .to_string()
 }
 
-pub struct EcKey {
-    /// Uncompressed P-256 point.
-    pub public: Vec<u8>,
-    /// PKCS#8 PEM, the format of an APNs `.p8` file.
-    pub p8: String,
-}
-
-pub static APNS_KEY: LazyLock<EcKey> = LazyLock::new(|| {
+/// A P-256 key in PKCS#8 PEM, the format of an APNs `.p8` file.
+pub static APNS_KEY_P8: LazyLock<String> = LazyLock::new(|| {
     use aws_lc_rs::{
         rand::SystemRandom,
-        signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair as _},
+        signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair},
     };
     let pkcs8 =
         EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &SystemRandom::new()).expect("P-256 key");
-    let key_pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, pkcs8.as_ref()).expect("PKCS#8");
-    EcKey { public: key_pair.public_key().as_ref().to_vec(), p8: pem("PRIVATE KEY", pkcs8.as_ref()) }
+    pem("PRIVATE KEY", pkcs8.as_ref())
 });
 
 /// A decoding key for ES256 tokens signed by `secret`.

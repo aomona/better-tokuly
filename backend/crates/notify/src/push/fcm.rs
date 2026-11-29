@@ -1,108 +1,51 @@
 //! Firebase Cloud Messaging through the HTTP v1 API (Android devices).
 //!
-//! Authentication is OAuth 2.0 with a service account: the server signs a
-//! short assertion with the account's RSA key, exchanges it for an access
-//! token at Google's token endpoint, and sends
-//! `POST /v1/projects/{project}/messages:send` with that token. Access tokens
-//! live an hour and are cached until shortly before they expire.
+//! Authentication is OAuth 2.0 with a service account: `gcp_auth` signs the
+//! assertion with the account's RSA key, exchanges it for an access token at
+//! the account's token endpoint (RFC 7523) and caches it until shortly before
+//! it expires. The send itself is one `POST /v1/projects/{project}/messages:send`
+//! with that token.
 //!
 //! Only enabled when `TOKULY_FCM_SERVICE_ACCOUNT_JSON` is set.
+use std::sync::Arc;
+
 use async_trait::async_trait;
-use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use serde::{Deserialize, Serialize};
+use gcp_auth::{CustomServiceAccount, TokenProvider as _};
+use parking_lot::Mutex;
 use serde_json::json;
-use tokuly_core::prelude::*;
 use tokuly_proto::notify::PushChannelKind;
 
 use super::{
     PushChannel, PushMessage, PushOutcome, PushTarget, Trim, collapse_id, fit_json, network_failure, read_response,
-    truncate_chars,
 };
 
 const DEFAULT_ENDPOINT: &str = "https://fcm.googleapis.com";
-const DEFAULT_TOKEN_URI: &str = "https://oauth2.googleapis.com/token";
 const SCOPE: &str = "https://www.googleapis.com/auth/firebase.messaging";
-const JWT_BEARER_GRANT: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
-/// Google caps assertions at one hour.
-const ASSERTION_LIFETIME_SECONDS: i64 = 3600;
-/// An access token is replaced once it has less than this left.
-const REFRESH_MARGIN_SECONDS: i64 = 120;
 /// FCM's limit for one message.
 const MAX_MESSAGE_BYTES: usize = 4096;
-
-/// The fields of a service-account key file this channel uses.
-#[derive(Deserialize)]
-struct ServiceAccount {
-    project_id: String,
-    client_email: String,
-    /// PKCS#8 PEM.
-    private_key: String,
-    #[serde(default)]
-    private_key_id: String,
-    #[serde(default = "default_token_uri")]
-    token_uri: String,
-}
-
-fn default_token_uri() -> String {
-    DEFAULT_TOKEN_URI.to_owned()
-}
-
-/// Claims of the assertion exchanged for an access token.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct AssertionClaims {
-    /// The service account's email.
-    pub iss: String,
-    pub scope: String,
-    /// The token endpoint.
-    pub aud: String,
-    pub iat: i64,
-    pub exp: i64,
-}
-
-#[derive(Deserialize)]
-struct TokenResponse {
-    access_token: String,
-    #[serde(default)]
-    expires_in: i64,
-}
-
-struct AccessToken {
-    value: String,
-    expires_at: i64,
-}
 
 pub struct Fcm {
     http: reqwest::Client,
     project_id: String,
-    client_email: String,
-    key_id: String,
-    signing_key: EncodingKey,
-    token_uri: String,
+    /// The key file, to start over with a fresh token cache.
+    service_account_json: String,
+    /// Holds the cached access token.
+    account: Mutex<Arc<CustomServiceAccount>>,
     endpoint: String,
-    /// Held across the refresh so concurrent sends share one token request.
-    access_token: tokio::sync::Mutex<Option<AccessToken>>,
 }
 
 impl Fcm {
     /// Builds the channel from the content of a service-account JSON file.
     pub fn from_service_account(json: &str, http: reqwest::Client) -> anyhow::Result<Self> {
-        let account: ServiceAccount = serde_json::from_str(json)
-            .map_err(|e| anyhow::anyhow!("TOKULY_FCM_SERVICE_ACCOUNT_JSON is not a service-account key file: {e}"))?;
-        anyhow::ensure!(
-            !account.project_id.is_empty() && !account.client_email.is_empty(),
-            "the FCM service account lacks project_id or client_email"
-        );
-        let signing_key = EncodingKey::from_rsa_pem(account.private_key.as_bytes())
-            .map_err(|e| anyhow::anyhow!("the FCM service account's private_key is not an RSA key in PEM form: {e}"))?;
+        let account = service_account(json)?;
+        let project_id = account.project_id().unwrap_or_default().to_owned();
+        anyhow::ensure!(!project_id.is_empty(), "the FCM service account lacks project_id");
         Ok(Self {
             http,
-            project_id: account.project_id,
-            client_email: account.client_email,
-            key_id: account.private_key_id,
-            signing_key,
-            token_uri: account.token_uri,
+            project_id,
+            service_account_json: json.to_owned(),
+            account: Mutex::new(Arc::new(account)),
             endpoint: DEFAULT_ENDPOINT.to_owned(),
-            access_token: tokio::sync::Mutex::new(None),
         })
     }
 
@@ -116,62 +59,28 @@ impl Fcm {
         format!("{}/v1/projects/{}/messages:send", self.endpoint, self.project_id)
     }
 
-    /// The signed assertion (RFC 7523) that proves we hold the account's key.
-    pub fn assertion(&self, now: i64) -> AppResult<String> {
-        let claims = AssertionClaims {
-            iss: self.client_email.clone(),
-            scope: SCOPE.to_owned(),
-            aud: self.token_uri.clone(),
-            iat: now,
-            exp: now + ASSERTION_LIFETIME_SECONDS,
-        };
-        let mut header = Header::new(Algorithm::RS256);
-        if !self.key_id.is_empty() {
-            header.kid = Some(self.key_id.clone());
-        }
-        jsonwebtoken::encode(&header, &claims, &self.signing_key)
-            .map_err(|e| AppError::internal(anyhow::anyhow!("FCM assertion signing failed: {e}")))
-    }
-
     /// A valid access token, fetched or refreshed when needed. An `Err` is
     /// the outcome to report for the message that needed it.
-    async fn access_token(&self) -> Result<String, PushOutcome> {
-        let mut cached = self.access_token.lock().await;
-        let now = chrono::Utc::now().timestamp();
-        if let Some(token) = cached.as_ref()
-            && token.expires_at - now > REFRESH_MARGIN_SECONDS
-        {
-            return Ok(token.value.clone());
-        }
-        let assertion = self.assertion(now).map_err(|e| PushOutcome::Rejected(e.to_string()))?;
-        let response = self
-            .http
-            .post(&self.token_uri)
-            .form(&[("grant_type", JWT_BEARER_GRANT), ("assertion", assertion.as_str())])
-            .send()
-            .await
-            .map_err(|e| network_failure(&e))?;
-        let (status, body) = read_response(response).await;
-        if status != 200 {
-            let detail = format!("FCM token endpoint answered {status}: {}", truncate_chars(body.trim(), 200));
-            // 4xx means Google refused our credentials; no retry fixes that.
-            return Err(if status == 429 || status >= 500 {
-                PushOutcome::Retry(detail)
-            } else {
-                PushOutcome::Rejected(detail)
-            });
-        }
-        let token: TokenResponse = serde_json::from_str(&body)
-            .map_err(|e| PushOutcome::Retry(format!("FCM token endpoint sent an unreadable answer: {e}")))?;
-        let lifetime = if token.expires_in > 0 { token.expires_in } else { ASSERTION_LIFETIME_SECONDS };
-        let value = token.access_token.clone();
-        *cached = Some(AccessToken { value: token.access_token, expires_at: now + lifetime });
-        Ok(value)
+    async fn access_token(&self) -> Result<Arc<gcp_auth::Token>, PushOutcome> {
+        let account = self.account.lock().clone();
+        // `gcp_auth` has already retried by the time it gives up, and its
+        // error does not tell refused credentials from an outage: the message
+        // is retried later either way.
+        account.token(&[SCOPE]).await.map_err(|e| PushOutcome::Retry(format!("FCM access token: {e}")))
     }
 
-    async fn forget_access_token(&self) {
-        *self.access_token.lock().await = None;
+    /// Drops the cached access token: the next message fetches a new one.
+    fn forget_access_token(&self) {
+        match service_account(&self.service_account_json) {
+            Ok(fresh) => *self.account.lock() = Arc::new(fresh),
+            Err(e) => tracing::error!(error = %e, "FCM service account could not be reloaded"),
+        }
     }
+}
+
+fn service_account(json: &str) -> anyhow::Result<CustomServiceAccount> {
+    CustomServiceAccount::from_json(json)
+        .map_err(|e| anyhow::anyhow!("TOKULY_FCM_SERVICE_ACCOUNT_JSON is not a usable service-account key file: {e}"))
 }
 
 #[async_trait]
@@ -189,7 +98,7 @@ impl PushChannel for Fcm {
         let response = self
             .http
             .post(self.send_url())
-            .bearer_auth(access_token)
+            .bearer_auth(access_token.as_str())
             .header("content-type", "application/json")
             .body(body)
             .send()
@@ -199,7 +108,7 @@ impl PushChannel for Fcm {
                 let (status, detail) = read_response(response).await;
                 if status == 401 {
                     // The token was revoked early; the retry fetches a new one.
-                    self.forget_access_token().await;
+                    self.forget_access_token();
                 }
                 classify(status, &detail)
             }
@@ -303,13 +212,18 @@ pub fn classify(status: u16, body: &str) -> PushOutcome {
 
 #[cfg(test)]
 mod tests {
+    use tokuly_core::prelude::Uuid;
+
     use super::*;
     use crate::push::{PushPriority, sample_message};
 
     #[test]
     fn bad_credentials_are_reported_at_startup() {
         assert!(Fcm::from_service_account("not json", reqwest::Client::new()).is_err());
-        let no_key = json!({ "project_id": "p", "client_email": "e", "private_key": "nope" }).to_string();
+        let no_key = json!({
+            "project_id": "p", "client_email": "e", "private_key": "nope", "token_uri": "https://oauth2.googleapis.com/token"
+        })
+        .to_string();
         assert!(Fcm::from_service_account(&no_key, reqwest::Client::new()).is_err());
     }
 

@@ -215,14 +215,26 @@ impl Trim {
 /// most trimmed one is too large (absurdly long paths), it is returned anyway
 /// and the push service's refusal is reported like any other.
 pub fn fit_json(max_bytes: usize, build: impl Fn(Trim) -> serde_json::Value) -> Vec<u8> {
-    let mut bytes = Vec::new();
+    fitted(max_bytes, build).1
+}
+
+/// [`fit_json`] for a client that serializes the payload itself.
+pub fn fit_value(max_bytes: usize, build: impl Fn(Trim) -> serde_json::Value) -> serde_json::Value {
+    fitted(max_bytes, build).0
+}
+
+fn fitted(max_bytes: usize, build: impl Fn(Trim) -> serde_json::Value) -> (serde_json::Value, Vec<u8>) {
+    let mut fitted = (serde_json::Value::Null, Vec::new());
     for level in 0..=Trim::LAST_LEVEL {
-        bytes = serde_json::to_vec(&build(Trim(level))).expect("JSON values serialize");
-        if bytes.len() <= max_bytes {
+        let value = build(Trim(level));
+        let bytes = serde_json::to_vec(&value).expect("JSON values serialize");
+        let fits = bytes.len() <= max_bytes;
+        fitted = (value, bytes);
+        if fits {
             break;
         }
     }
-    bytes
+    fitted
 }
 
 /// Shortens `text` to at most `max_chars` characters, ending with an ellipsis
