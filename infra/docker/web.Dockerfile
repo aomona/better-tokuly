@@ -7,6 +7,10 @@ ARG PNPM_VERSION=12.21.0
 
 FROM node:${NODE_VERSION}-trixie-slim AS build
 ARG PNPM_VERSION
+# buf fetches buf.lock's modules (protovalidate) from the Buf Schema Registry over TLS.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
 RUN npm install --global pnpm@${PNPM_VERSION}
 WORKDIR /src
 # Manifests first, so dependency installation is cached until they change.
