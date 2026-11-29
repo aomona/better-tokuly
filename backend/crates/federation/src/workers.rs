@@ -81,6 +81,9 @@ impl Federation {
                         if let Err(e) = federation.queue_due_deliveries().await {
                             tracing::warn!(error = %e, "federation retry sweep failed");
                         }
+                        if let Err(e) = federation.report_waiting_deliveries().await {
+                            tracing::debug!(error = %e, "federation delivery queue not measured");
+                        }
                     }
                     _ = housekeeping.tick() => {
                         if let Err(e) = federation.purge().await {

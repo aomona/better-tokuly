@@ -201,6 +201,7 @@ impl TestApp {
         cfg.database_max_connections = 5;
         cfg.smtp_url = String::new();
         cfg.otlp_endpoint = String::new();
+        cfg.otlp_metrics_endpoint = String::new();
         cfg.public_url = "http://localhost:8080".to_owned();
         configure(&mut cfg);
         let core = Core::connect(cfg).await.unwrap_or_else(|e| {

@@ -1,9 +1,15 @@
-//! Gateway counters: a cheap snapshot for health endpoints and tests, and a
-//! structured log line at intervals for operators.
+//! Gateway counters: a cheap snapshot for health endpoints and tests, a
+//! structured log line at intervals for operators, and OpenTelemetry metrics
+//! read from them when they are exported.
 use std::{
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
+
+use opentelemetry::KeyValue;
 
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
@@ -113,6 +119,37 @@ pub(crate) struct Counters {
 }
 
 impl Counters {
+    /// Reports the counters as OpenTelemetry metrics, read when they are
+    /// exported: `tokuly.realtime.connections` (attribute `transport`) and
+    /// `tokuly.realtime.frames` (attribute `direction`: in, out, dropped, rejected).
+    pub(crate) fn export(counters: Arc<Self>) {
+        let meter = opentelemetry::global::meter("tokuly");
+        let connections = counters.clone();
+        meter
+            .u64_observable_gauge("tokuly.realtime.connections")
+            .with_description("Open realtime connections")
+            .with_callback(move |observer| {
+                observer.observe(connections.websocket_connections.get(), &[KeyValue::new("transport", "websocket")]);
+                observer
+                    .observe(connections.webtransport_connections.get(), &[KeyValue::new("transport", "webtransport")]);
+            })
+            .build();
+        meter
+            .u64_observable_counter("tokuly.realtime.frames")
+            .with_description("Frames from and to clients")
+            .with_callback(move |observer| {
+                for (direction, counter) in [
+                    ("in", &counters.frames_in),
+                    ("out", &counters.frames_out),
+                    ("dropped", &counters.frames_dropped),
+                    ("rejected", &counters.frames_rejected),
+                ] {
+                    observer.observe(counter.get(), &[KeyValue::new("direction", direction)]);
+                }
+            })
+            .build();
+    }
+
     pub(crate) fn open_connections(&self) -> u64 {
         self.webtransport_connections.get() + self.websocket_connections.get()
     }

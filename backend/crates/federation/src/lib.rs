@@ -88,6 +88,8 @@ pub struct FederationInner {
     instance_key: tokio::sync::OnceCell<Arc<keys::SigningKey>>,
     /// `tokuly.federation.posts_dropped`: posts over an account's cap (`inbox`).
     dropped_posts: opentelemetry::metrics::Counter<u64>,
+    /// `tokuly.federation.deliveries.waiting` (`delivery`), measured by the retry sweep.
+    waiting_deliveries: opentelemetry::metrics::Gauge<u64>,
 }
 
 /// The federation domain. Cheap to clone.
@@ -120,6 +122,12 @@ impl Federation {
                 .u64_counter("tokuly.federation.posts_dropped")
                 .with_description(
                     "Posts from other servers dropped over their account's cap (attribute `cap`: minute, day)",
+                )
+                .build(),
+            waiting_deliveries: opentelemetry::global::meter("tokuly")
+                .u64_gauge("tokuly.federation.deliveries.waiting")
+                .with_description(
+                    "Deliveries to other servers waiting to be sent (attribute `status`: pending, retrying)",
                 )
                 .build(),
             core,

@@ -16,6 +16,7 @@
 use std::time::Duration;
 
 use axum::http::Method;
+use opentelemetry::KeyValue;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -294,6 +295,21 @@ impl Federation {
         .await?;
         self.dispatch(&due).await;
         Ok(due.len())
+    }
+
+    /// Records how many deliveries wait to be sent, by status (pending, retrying):
+    /// `tokuly.federation.deliveries.waiting`.
+    pub(crate) async fn report_waiting_deliveries(&self) -> AppResult<()> {
+        let waiting: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT status, count(*) FROM federation_deliveries WHERE status IN ('pending', 'retrying') GROUP BY status",
+        )
+        .fetch_all(&self.core.db)
+        .await?;
+        for status in ["pending", "retrying"] {
+            let count = waiting.iter().find(|(name, _)| name == status).map_or(0, |(_, count)| *count);
+            self.waiting_deliveries.record(u64::try_from(count).unwrap_or(0), &[KeyValue::new("status", status)]);
+        }
+        Ok(())
     }
 
     /// Drops settled deliveries after a week, accounts that were turned off

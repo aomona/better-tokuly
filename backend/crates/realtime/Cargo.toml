@@ -21,6 +21,7 @@ tokuly-core.workspace = true
 # friend's position is the one event that may be dropped under pressure.
 tokuly-proto = { workspace = true, features = ["common", "geo", "realtime"] }
 tokio.workspace = true
+opentelemetry.workspace = true
 tokio-util.workspace = true
 futures.workspace = true
 axum.workspace = true

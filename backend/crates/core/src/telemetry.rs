@@ -2,8 +2,10 @@
 //!
 //! Logs go to stdout (pretty for humans, JSON for collectors). When an OTLP
 //! endpoint is configured, spans and metrics are also exported to it (the
-//! bundled Grafana LGTM stack in the `observability` compose profile).
-use opentelemetry::trace::TracerProvider as _;
+//! bundled Grafana LGTM stack in the `observability` compose profile);
+//! metrics can go to an OTLP/HTTP endpoint of their own instead (Prometheus
+//! in the `monitoring` profile, docs/monitoring.md).
+use opentelemetry::{KeyValue, trace::TracerProvider as _};
 use opentelemetry_otlp::WithExportConfig as _;
 use opentelemetry_sdk::{Resource, metrics::SdkMeterProvider, trace::SdkTracerProvider};
 use tracing_subscriber::{EnvFilter, Layer as _, layer::SubscriberExt as _, util::SubscriberInitExt as _};
@@ -27,15 +29,23 @@ impl Drop for TelemetryGuard {
     }
 }
 
-/// Exports the metrics recorded through `opentelemetry::global::meter`
-/// (see [`crate::backlog::report`]).
-fn meter_provider(endpoint: &str, service: &str) -> Option<SdkMeterProvider> {
-    match opentelemetry_otlp::MetricExporter::builder().with_tonic().with_endpoint(endpoint.to_owned()).build() {
+/// Exports the metrics recorded through `opentelemetry::global::meter`: over
+/// OTLP/HTTP to `otlp_metrics_endpoint` when set (Prometheus 3 takes this),
+/// else over gRPC with the traces. `None` when neither is set.
+fn meter_provider(cfg: &Config, resource: Resource) -> Option<SdkMeterProvider> {
+    let exporter = if !cfg.otlp_metrics_endpoint.is_empty() {
+        opentelemetry_otlp::MetricExporter::builder()
+            .with_http()
+            .with_endpoint(cfg.otlp_metrics_endpoint.clone())
+            .build()
+    } else if !cfg.otlp_endpoint.is_empty() {
+        opentelemetry_otlp::MetricExporter::builder().with_tonic().with_endpoint(cfg.otlp_endpoint.clone()).build()
+    } else {
+        return None;
+    };
+    match exporter {
         Ok(exporter) => {
-            let provider = SdkMeterProvider::builder()
-                .with_periodic_exporter(exporter)
-                .with_resource(Resource::builder().with_service_name(service.to_owned()).build())
-                .build();
+            let provider = SdkMeterProvider::builder().with_periodic_exporter(exporter).with_resource(resource).build();
             opentelemetry::global::set_meter_provider(provider.clone());
             Some(provider)
         }
@@ -43,6 +53,16 @@ fn meter_provider(endpoint: &str, service: &str) -> Option<SdkMeterProvider> {
             eprintln!("telemetry: OTLP metrics disabled ({e})");
             None
         }
+    }
+}
+
+/// What every span and metric of this process carries: the service, and the
+/// instance (the container's host name) so that two replicas stay apart.
+fn resource(service: &str) -> Resource {
+    let builder = Resource::builder().with_service_name(service.to_owned());
+    match std::env::var("HOSTNAME") {
+        Ok(host) if !host.is_empty() => builder.with_attribute(KeyValue::new("service.instance.id", host)).build(),
+        _ => builder.build(),
     }
 }
 
@@ -66,10 +86,8 @@ pub fn init(cfg: &Config, service: &str) -> TelemetryGuard {
         match opentelemetry_otlp::SpanExporter::builder().with_tonic().with_endpoint(cfg.otlp_endpoint.clone()).build()
         {
             Ok(exporter) => {
-                let tracer_provider = SdkTracerProvider::builder()
-                    .with_batch_exporter(exporter)
-                    .with_resource(Resource::builder().with_service_name(service.to_owned()).build())
-                    .build();
+                let tracer_provider =
+                    SdkTracerProvider::builder().with_batch_exporter(exporter).with_resource(resource(service)).build();
                 let tracer = tracer_provider.tracer("tokuly");
                 provider = Some(tracer_provider);
                 Some(tracing_opentelemetry::layer().with_tracer(tracer))
@@ -81,7 +99,7 @@ pub fn init(cfg: &Config, service: &str) -> TelemetryGuard {
         }
     };
 
-    let meters = (!cfg.otlp_endpoint.is_empty()).then(|| meter_provider(&cfg.otlp_endpoint, service)).flatten();
+    let meters = meter_provider(cfg, resource(service));
 
     tracing_subscriber::registry().with(filter).with(fmt_layer).with(otel_layer).init();
     TelemetryGuard { provider, meters }

@@ -1,7 +1,12 @@
 //! Wiring: domains, the HTTP application, workers and setup tasks.
-use std::{net::SocketAddr, time::Duration};
+use std::{collections::HashSet, net::SocketAddr, time::Duration};
 
-use axum::{Json, extract::State, http::StatusCode, routing::get};
+use axum::{
+    Json,
+    extract::{MatchedPath, State},
+    http::StatusCode,
+    routing::get,
+};
 use clap::Args;
 use http::{HeaderName, HeaderValue, Method, header};
 use tokuly_admin::{Admin, AdminConfig};
@@ -406,9 +411,58 @@ pub async fn serve_worker_health(core: Core, worker: WorkerConfig) -> anyhow::Re
     Ok(())
 }
 
+/// Request count, duration and sizes per route (`http.server.request.duration`
+/// and its siblings, after the OpenTelemetry HTTP semantic conventions). The
+/// route is the axum route template, or the RPC's path when it is one of
+/// `rpcs`; anything else (a path nobody serves) has none, so the number of
+/// series stays bounded whatever callers send. Spans come from the tracing
+/// layer, not from here.
+fn request_metrics(
+    rpcs: HashSet<String>,
+) -> opentelemetry_instrumentation_tower::http::server::Layer<
+    impl opentelemetry_instrumentation_tower::http::extractors::RouteExtractor<axum::body::Body>,
+> {
+    opentelemetry_instrumentation_tower::http::server::LayerBuilder::builder()
+        .with_tracing(false)
+        .with_route_extractor_fn(move |request: &axum::extract::Request| {
+            let path = request.uri().path();
+            match request.extensions().get::<MatchedPath>() {
+                Some(matched) => Some(matched.as_str().to_owned()),
+                None => rpcs.contains(path).then(|| path.to_owned()),
+            }
+        })
+        .build()
+        .expect("the request metrics layer has nothing that can fail without custom options")
+}
+
+/// Refuses a request whose method is not one of HTTP's own (an extension
+/// method such as `FOO1`) before it is measured: the request metrics keep
+/// `http.request.method` as sent, so each made-up method would add series.
+/// No route of the API takes one.
+async fn standard_methods(request: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+    const STANDARD: [Method; 9] = [
+        Method::GET,
+        Method::POST,
+        Method::PUT,
+        Method::DELETE,
+        Method::HEAD,
+        Method::OPTIONS,
+        Method::PATCH,
+        Method::CONNECT,
+        Method::TRACE,
+    ];
+    if STANDARD.contains(request.method()) {
+        next.run(request).await
+    } else {
+        axum::response::IntoResponse::into_response(StatusCode::METHOD_NOT_ALLOWED)
+    }
+}
+
 pub fn api_router(core: Core, domains: &Domains, api: &ApiConfig) -> axum::Router {
     let connect = domains.connect_router();
     tracing::info!(methods = connect.methods().count(), "RPC methods registered");
+    let metrics =
+        request_metrics(connect.methods().map(|method| format!("/{}", method.trim_start_matches('/'))).collect());
     axum::Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
@@ -436,6 +490,8 @@ pub fn api_router(core: Core, domains: &Domains, api: &ApiConfig) -> axum::Route
         .merge(domains.spaces.http_routes())
         // The media server asking who may publish and watch a live stream:
         .nest("/hooks/live", domains.live.http_routes())
+        .layer(metrics)
+        .layer(axum::middleware::from_fn(standard_methods))
         .layer(TraceLayer::new_for_http())
         .layer(cors_layer(&core, api.cors_origins.clone()))
 }
@@ -476,6 +532,58 @@ mod tests {
         "0001", "0100", "0200", "0300", "0400", "0500", "0600", "0700", "0800", "0900", "1000", "1100", "1200", "1300",
         "1400", "1500", "1600", "1700", "1800", "1900", "2000", "2100", "2200", "2300", "2400",
     ];
+
+    /// Every request is measured; the route is named only for routes and RPCs
+    /// the server has, so a scan of random paths adds no series, and a made-up
+    /// method is refused before it is measured.
+    #[tokio::test]
+    async fn requests_are_measured_by_route_and_unknown_paths_by_none() {
+        use opentelemetry_sdk::metrics::{
+            InMemoryMetricExporter, PeriodicReader, SdkMeterProvider,
+            data::{AggregatedMetrics, MetricData},
+        };
+        let exporter = InMemoryMetricExporter::default();
+        let provider =
+            SdkMeterProvider::builder().with_reader(PeriodicReader::builder(exporter.clone()).build()).build();
+        opentelemetry::global::set_meter_provider(provider.clone());
+        let app = axum::Router::new()
+            .route("/healthz", get(|| async { "ok" }))
+            .fallback(|| async { StatusCode::NOT_FOUND })
+            .layer(request_metrics(HashSet::from(["/tokuly.demo.v1.DemoService/Ping".to_owned()])))
+            .layer(axum::middleware::from_fn(standard_methods));
+        for path in
+            ["/healthz", "/tokuly.demo.v1.DemoService/Ping", "/tokuly.demo.v1.DemoService/Nonsense", "/wp-login.php"]
+        {
+            let request = axum::http::Request::post(path).body(axum::body::Body::empty()).unwrap();
+            app.clone().oneshot(request).await.unwrap();
+        }
+        for method in ["FOO1", "FOO2"] {
+            let request = axum::http::Request::builder().method(method).uri("/healthz").body(axum::body::Body::empty());
+            let response = app.clone().oneshot(request.unwrap()).await.unwrap();
+            assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED, "{method}");
+        }
+        provider.force_flush().unwrap();
+
+        let mut routes: Vec<(Option<String>, u64)> = Vec::new();
+        for resource in exporter.get_finished_metrics().unwrap() {
+            for metric in resource.scope_metrics().flat_map(|scope| scope.metrics()) {
+                if metric.name() != "http.server.request.duration" {
+                    continue;
+                }
+                let AggregatedMetrics::F64(MetricData::Histogram(histogram)) = metric.data() else { continue };
+                for point in histogram.data_points() {
+                    let route =
+                        point.attributes().find(|kv| kv.key.as_str() == "http.route").map(|kv| kv.value.to_string());
+                    routes.push((route, point.count()));
+                }
+            }
+        }
+        routes.sort();
+        assert_eq!(
+            routes,
+            [(None, 2), (Some("/healthz".to_owned()), 1), (Some("/tokuly.demo.v1.DemoService/Ping".to_owned()), 1)]
+        );
+    }
 
     /// The worker is healthy once its outbox relay goes round, and only then.
     #[tokio::test]

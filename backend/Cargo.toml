@@ -190,6 +190,8 @@ tracing-opentelemetry = "0.34"
 opentelemetry = "0.33"
 opentelemetry_sdk = { version = "0.33", features = ["rt-tokio"] }
 opentelemetry-otlp = { version = "0.33", features = ["grpc-tonic"] }
+# Request metrics of the HTTP server (OpenTelemetry HTTP semantic conventions).
+opentelemetry-instrumentation-tower = { version = "0.19", features = ["axum"] }
 
 # ── misc ──
 dashmap = "6.2"

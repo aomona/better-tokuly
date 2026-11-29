@@ -5,10 +5,15 @@
 //! long transcodes are not redelivered while healthy, and failed jobs retry
 //! with exponential backoff up to `max_deliver` attempts. A job that failed
 //! its last attempt is buried ([`crate::dead_letters`]), not dropped.
-use std::{future::Future, sync::Arc, time::Duration};
+use std::{
+    future::Future,
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 
 use async_nats::jetstream::{self, AckKind};
 use futures::StreamExt as _;
+use opentelemetry::{KeyValue, metrics::Counter};
 use serde::{Serialize, de::DeserializeOwned};
 use tokio_util::sync::CancellationToken;
 
@@ -162,6 +167,7 @@ async fn run_one<T, F, Fut>(
     let payload: T = match serde_json::from_slice(&message.payload) {
         Ok(p) => p,
         Err(e) => {
+            count_run(name, "buried");
             dead_letters::bury_or_log(
                 bus,
                 durable,
@@ -190,20 +196,36 @@ async fn run_one<T, F, Fut>(
     };
     match result {
         Ok(()) => {
+            count_run(name, "ok");
             tracing::debug!(job = name, elapsed_ms = started.elapsed().as_millis() as u64, "job done");
             if let Err(e) = message.ack().await {
                 tracing::warn!(job = name, error = %e, "job ack failed");
             }
         }
         Err(e) if delivered >= options.max_deliver => {
+            count_run(name, "buried");
             dead_letters::bury_or_log(bus, durable, &message.subject, &message.payload, &e.to_string(), delivered)
                 .await;
             let _ = message.ack_with(AckKind::Term).await;
         }
         Err(e) => {
+            count_run(name, "retry");
             let delay = Duration::from_secs((5u64 << delivered.clamp(0, 6)).min(600));
             tracing::warn!(job = name, delivered, retry_in = ?delay, error = %e, "job failed; will retry");
             let _ = message.ack_with(AckKind::Nak(Some(delay))).await;
         }
     }
+}
+
+/// `tokuly.jobs.runs`: every run of a job, by job (`tokuly.job`) and how it
+/// ended (`outcome`: ok; retry, failed with attempts left; buried, failed for
+/// the last time or undecodable, now a dead letter).
+fn count_run(name: &str, outcome: &'static str) {
+    static RUNS: LazyLock<Counter<u64>> = LazyLock::new(|| {
+        opentelemetry::global::meter("tokuly")
+            .u64_counter("tokuly.jobs.runs")
+            .with_description("Runs of background jobs, by job and outcome")
+            .build()
+    });
+    RUNS.add(1, &[KeyValue::new("tokuly.job", name.to_owned()), KeyValue::new("outcome", outcome)]);
 }

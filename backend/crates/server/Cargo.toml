@@ -53,6 +53,7 @@ futures.workspace = true
 axum.workspace = true
 tower.workspace = true
 tower-http.workspace = true
+opentelemetry-instrumentation-tower.workspace = true
 http.workspace = true
 connectrpc.workspace = true
 clap.workspace = true
@@ -64,6 +65,8 @@ uuid.workspace = true
 sqlx.workspace = true
 
 [dev-dependencies]
+opentelemetry.workspace = true
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 tokuly-testkit.workspace = true
 sha2.workspace = true
 hex.workspace = true

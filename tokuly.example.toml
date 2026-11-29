@@ -185,6 +185,12 @@
 # (TOKULY_OTLP_ENDPOINT; restart: api, realtime, worker)
 # otlp_endpoint = ""
 
+# OTLP/HTTP endpoint for metrics only, the whole URL (e.g. Prometheus 3:
+# `http://prometheus:9090/api/v1/otlp/v1/metrics`). Takes metrics away from `otlp_endpoint`; empty
+# sends them there.
+# (TOKULY_OTLP_METRICS_ENDPOINT; restart: api, realtime, worker)
+# otlp_metrics_endpoint = ""
+
 # "pretty" | "json".
 # (TOKULY_LOG_FORMAT; restart: api, realtime, worker)
 # log_format = "pretty"

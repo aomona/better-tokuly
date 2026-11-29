@@ -182,6 +182,11 @@ pub struct Config {
     /// OTLP gRPC endpoint (e.g. `http://otel:4317`). Empty disables export.
     #[arg(long, env = "TOKULY_OTLP_ENDPOINT", default_value = "")]
     pub otlp_endpoint: String,
+    /// OTLP/HTTP endpoint for metrics only, the whole URL (e.g. Prometheus 3:
+    /// `http://prometheus:9090/api/v1/otlp/v1/metrics`). Takes metrics away
+    /// from `otlp_endpoint`; empty sends them there.
+    #[arg(long, env = "TOKULY_OTLP_METRICS_ENDPOINT", default_value = "")]
+    pub otlp_metrics_endpoint: String,
     /// "pretty" | "json".
     #[arg(long, env = "TOKULY_LOG_FORMAT", default_value = "pretty")]
     pub log_format: String,

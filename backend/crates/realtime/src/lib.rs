@@ -322,6 +322,7 @@ impl Gateway {
     /// Each cleans up after itself when `stop` is cancelled.
     fn spawn_helpers(&self, wt_listener: Option<Arc<WtListener>>, stop: &CancellationToken) -> Vec<JoinHandle<()>> {
         let mut tasks = Vec::new();
+        Counters::export(self.counters.clone());
         let (gateway, token) = (self.clone(), stop.clone());
         tasks.push(tokio::spawn(async move { gateway.presence.run(token).await }));
         let (gateway, token) = (self.clone(), stop.clone());
