@@ -13,16 +13,40 @@ Bump（旧 Zenly）のような地図を中心に、初代 Tokuly の機能を�
 
 ## いま動くもの
 
+アプリ:
+
 | 種別 | 状態 | 中身 |
 |---|---|---|
-| バックエンド（Rust） | 動作中 | 全ドメインの API とリアルタイム配信 |
-| Web アプリ（PWA） | 動作中 | 全ドメインの画面、デッキ表示、管理画面、開発者向けページ |
-| iOS / Android アプリ（Expo） | 動作中 | 主なドメインの画面。残りの画面はアプリ内の Web 画面 |
+| バックエンド（Rust） | 動作中 | 全機能の API とリアルタイム配信 |
+| Web アプリ（PWA） | 動作中 | 全機能の画面、デッキ表示、管理画面、開発者向けページ |
+| iOS / Android アプリ（Expo） | 動作中 | 下の機能の画面。一部の画面はアプリ内の Web 画面 |
 | 配信スタジオ（Tauri） | 開発中 | ログイン、配信の作成、ストリームキー、チャット管理、いまの様子（[#29](https://github.com/fa0311/better-tokuly/issues/29)） |
-| ミニアプリ | 開発中 | チャット・コミュニティに埋め込むサードパーティのアプリ（[#41](https://github.com/fa0311/better-tokuly/issues/41)、[`docs/miniapps.md`](docs/miniapps.md)） |
-| 連合（ActivityPub） | 開発中 | Misskey / Mastodon とのフォロー・投稿・リアクション、管理者のモデレーション（[#16](https://github.com/fa0311/better-tokuly/issues/16)、[`docs/federation.md`](docs/federation.md)） |
-| Tokuly Bot | 開発中 | グループに入る AI エージェントの Bot（[#92](https://github.com/fa0311/better-tokuly/issues/92)） |
 | セルフホスト（Docker Compose） | 動作中 | `docker compose up -d` で全部入りの構成、[リリース](https://github.com/fa0311/better-tokuly/releases)ごとのイメージ |
+
+機能（Web とモバイルの両方）:
+
+| 種別 | 状態 | 中身 |
+|---|---|---|
+| 位置情報共有 | 動作中 | フレンドの地図、ゴーストモード、足あと、よく行く場所 |
+| アカウント・プロフィール | 動作中 | パスキー・二段階認証、プロフ帳、フレンド・ブロック |
+| チャット・通話 | 動作中 | DM、グループ、音声・ビデオ通話 |
+| ノート・ストーリー | 動作中 | 投稿、ストーリー、マップストーリー |
+| モーメント | 動作中 | 1日1回、みんな同時に「いまの瞬間」を撮る |
+| ショート | 動作中 | 縦型の短い動画 |
+| 動画 | 動作中 | アップロード、再生、プレイリスト、コメント |
+| ライブ配信 | 動作中 | 配信、視聴、コメント・ギフト |
+| たまり場（音声ルーム） | 動作中 | 集まって話せる音声ルーム |
+| コミュニティ | 動作中 | 参加、スレッド、メンバー |
+| あそぶ予定 | 動作中 | ひま、予定、日程調整、記念日 |
+| 学校 | 動作中 | 時間割、勉強、テスト |
+| 質問箱・ほめ投票 | 動作中 | 匿名の質問、投票 |
+| ミッション・バッジ | 動作中 | ミッション、バッジ、レベル、ストリーク |
+| スタンプ・絵文字 | 動作中 | スタンプのパック、カスタム絵文字 |
+| コイン | 動作中 | ウォレット、ギフト |
+| 検索・ニュース・通知 | 動作中 | 検索、ニュース、アクティビティ、プッシュ通知 |
+| ミニアプリ | 開発中 | チャット・コミュニティに埋め込むサードパーティのアプリ（[#41](https://github.com/fa0311/better-tokuly/issues/41)、[`docs/miniapps.md`](docs/miniapps.md)） |
+| 連合（ActivityPub） | 開発中 | Misskey / Mastodon とのフォロー・投稿・リアクション（[#16](https://github.com/fa0311/better-tokuly/issues/16)、[`docs/federation.md`](docs/federation.md)） |
+| Tokuly Bot | 開発中 | グループに入る AI エージェントの Bot（[#92](https://github.com/fa0311/better-tokuly/issues/92)） |
 
 ## 構成
 
