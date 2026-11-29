@@ -38,8 +38,8 @@ export default defineConfig({
       },
     }),
     tanstackStart(),
-    // The service worker (`sw/sw.ts`) is built with the app, on Workbox: `/sw.js`, with the
-    // offline page precached at the build's revision. The app registers it itself
+    // The service worker (`sw/sw.ts`) is built with the app, on Workbox: `/sw.js`. Nothing is
+    // precached (its offline page is stored at install, best-effort). The app registers it itself
     // (`features/pwa/service-worker.ts`) and keeps its own manifest (`public/`).
     VitePWA({
       strategies: "injectManifest",
@@ -47,10 +47,9 @@ export default defineConfig({
       filename: "sw.ts",
       injectRegister: false,
       manifest: false,
-      // Next to the client build's files (TanStack Start's output); the offline page is read from
-      // `public/`, so every build environment writes the same worker.
+      // Next to the client build's files (TanStack Start's output).
       outDir: ".output/public",
-      injectManifest: { globDirectory: "public", globPatterns: ["offline.html"] },
+      injectManifest: { injectionPoint: undefined },
     }),
     viteReact(),
     // React Compiler: memoizes components automatically, so the code has no manual useMemo/useCallback.

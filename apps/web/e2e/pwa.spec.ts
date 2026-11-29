@@ -302,6 +302,24 @@ test("the service worker takes over the app and keeps only public, static files"
     expect(stored.filter((path) => path.startsWith("/assets/")).length).toBeGreaterThan(0);
 });
 
+test("the worker takes over even when the offline page cannot be fetched, and stores it later", async ({
+  page,
+  me: _me,
+}) => {
+  // Installing must not wait on the offline page: push and the rest of the worker come first.
+  await page.context().route("**/offline.html", (route) => route.abort());
+  await page.goto("/me");
+  await expect(page.getByRole("heading", { name: "じぶん" })).toBeVisible();
+  await controlled(page);
+  expect(await storedPaths(page)).not.toContain("/offline.html");
+
+  // Once it can be fetched, a page load catches up.
+  await page.context().unroute("**/offline.html");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "じぶん" })).toBeVisible();
+  await expect.poll(() => storedPaths(page)).toContain("/offline.html");
+});
+
 test("without a connection a page load ends on the offline page, which brings the app back by itself", async ({
   page,
   context,

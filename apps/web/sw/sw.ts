@@ -17,17 +17,13 @@
  *   { type: "SKIP_WAITING" }                 sent to a waiting worker: take over now
  *   { type: "tokuly:clear-offline-data" }    answered through the message port with { ok }
  */
-import { CacheableResponsePlugin } from "workbox-cacheable-response";
-import { cacheNames, setCacheNameDetails } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
 import * as navigationPreload from "workbox-navigation-preload";
-import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
 import { CacheFirst, NetworkOnly, StaleWhileRevalidate } from "workbox-strategies";
+import { fresh, keepFor, stamped, storable } from "./policy";
 
-declare const self: ServiceWorkerGlobalScope & {
-  __WB_MANIFEST: (string | { url: string; revision: string | null })[];
-};
+declare const self: ServiceWorkerGlobalScope;
 
 const APP_ICON = "/icons/icon-192.png";
 /** The small single-colour image next to a notification in the status bar (Android). */
@@ -45,7 +41,11 @@ const INBOX_PATH = "/notifications";
  * `SKIP_WAITING` when the person taps it (section 6), so nobody's page changes
  * its worker underneath them.
  */
-self.addEventListener("install", (event) => bypassWorker(event));
+self.addEventListener("install", (event) => {
+  bypassWorker(event);
+  // Not fatal: push must work even where the offline page cannot be fetched right now.
+  event.waitUntil(storeOfflinePage(event).catch(() => {}));
+});
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -93,14 +93,17 @@ function bypassWorker(event: RoutingInstallEvent): void {
 /*
  * What is kept, and only this:
  *
- *   precache        /offline.html, with the build's revision of it: stored when
- *                   the worker installs, replaced by the next worker that ships
- *                   a changed page
+ *   tokuly-shell    /offline.html, stored when the worker installs if it can be
+ *                   fetched then (installing never waits on it), and again
+ *                   after a page load once the stored copy is a day old
  *   tokuly-assets   /assets/*: the app's scripts, styles and fonts. Their names
  *                   carry a content hash, so a stored file never goes stale:
- *                   cache first.
+ *                   cache first, for 45 days.
  *   tokuly-map      /map-assets/*: map fonts and sprites. Answered from the
- *                   cache while a fresh copy is fetched for next time.
+ *                   cache while a fresh copy is fetched for next time; 30 days.
+ *
+ * Only complete answers of this origin itself are kept (`policy.ts`). A copy
+ * past its age is fetched again, and still answers when that fails.
  *
  * Navigations go to the network (with navigation preload); `/offline.html`
  * answers when it cannot be reached. Everything else is not touched at all:
@@ -111,17 +114,15 @@ function bypassWorker(event: RoutingInstallEvent): void {
  * Cache names start with `tokuly-` (the app's "clear offline data" relies on
  * it); bump a version when what is stored changes shape.
  */
-setCacheNameDetails({ prefix: "tokuly", suffix: "v1" });
 const OFFLINE_URL = "/offline.html";
+const SHELL_CACHE = "tokuly-shell-v1";
 const ASSETS_CACHE = "tokuly-assets-v1";
 const MAP_CACHE = "tokuly-map-v1";
-const DAY_SECONDS = 24 * 60 * 60;
+const DAY_MS = 24 * 60 * 60_000;
 
 /** Paths the worker never answers, not even for a navigation: they carry credentials or people's uploads. */
 const UNTOUCHED = ["/api/", "/media/", "/tiles/", "/rt/"];
 
-precacheAndRoute(self.__WB_MANIFEST);
-cleanupOutdatedCaches();
 navigationPreload.enable();
 
 const sameOrigin = (url: URL) => url.origin === self.location.origin;
@@ -129,20 +130,33 @@ const untouched = (url: URL) => UNTOUCHED.some((prefix) => url.pathname.startsWi
 // Signed requests and partial content are never stored.
 const plain = (request: Request) =>
   !request.headers.has("authorization") && !request.headers.has("range");
-
-/** Only complete, public answers are kept (a 404 of a build that is gone never is). */
-const storable = {
-  cacheWillUpdate: async ({ response }: { response: Response }) => {
-    if (/no-store|private/i.test(response.headers.get("cache-control") ?? "")) return null;
-    if (/\*|cookie|authorization/i.test(response.headers.get("vary") ?? "")) return null;
-    // A server that answers a missing file with the app's page (200, HTML) must not poison the cache.
-    if ((response.headers.get("content-type") ?? "").includes("text/html")) return null;
-    return response;
-  },
-};
-const complete = new CacheableResponsePlugin({ statuses: [200] });
 /** Here a URL names one file, whatever headers ask for it: `Vary` is not allowed to cause a miss. */
 const SAME_FILE = { ignoreVary: true };
+
+/** The offline page, fetched from the server (not the HTTP cache) and kept, stamped, when it is an answer worth keeping. */
+const offlinePage = new NetworkOnly({
+  plugins: [
+    {
+      fetchDidSucceed: async ({ response }: { response: Response }) => {
+        if (storable(response, self.location.origin))
+          await (await caches.open(SHELL_CACHE)).put(OFFLINE_URL, await stamped(response.clone()));
+        return response;
+      },
+    },
+  ],
+});
+/**
+ * Stores the offline page when none is stored or the stored copy is a day old (the age is the
+ * copy's, so a worker that was stopped and started again does not fetch it anew). Rejects when it
+ * cannot be fetched; what was stored stays.
+ */
+async function storeOfflinePage(event: ExtendableEvent): Promise<void> {
+  const stored = await (await caches.open(SHELL_CACHE)).match(OFFLINE_URL);
+  if (stored && fresh(stored, DAY_MS)) return;
+  await offlinePage.handle({ event, request: new Request(OFFLINE_URL, { cache: "reload" }) });
+}
+const storedOfflinePage = async () =>
+  (await (await caches.open(SHELL_CACHE)).match(OFFLINE_URL)) ?? bareOfflinePage();
 
 // A page load that is not the app's (a file opened by its address): the browser has already asked
 // for it (navigation preload), so that answer is used instead of asking a second time.
@@ -152,15 +166,15 @@ registerRoute(
 );
 
 /** A page load: always from the network, so nobody is served an old app; the offline page when there is none. */
+const pageLoad = new NetworkOnly({ plugins: [{ handlerDidError: storedOfflinePage }] });
 registerRoute(
   ({ request, url }) => request.mode === "navigate" && sameOrigin(url),
-  new NetworkOnly({
-    plugins: [
-      {
-        handlerDidError: async () => (await matchPrecache(OFFLINE_URL)) ?? bareOfflinePage(),
-      },
-    ],
-  }),
+  async (options) => {
+    const response = await pageLoad.handle(options);
+    // Catches up when the offline page could not be stored at install time, or is a day old.
+    options.event.waitUntil(storeOfflinePage(options.event).catch(() => {}));
+    return response;
+  },
 );
 
 registerRoute(
@@ -174,10 +188,9 @@ registerRoute(
     cacheName: ASSETS_CACHE,
     matchOptions: SAME_FILE,
     plugins: [
-      complete,
-      storable,
+      keepFor(45 * DAY_MS, () => caches.open(ASSETS_CACHE), self.location.origin, SAME_FILE),
       // A visit uses around a hundred of a build's files (most are font slices); this holds a few builds.
-      new ExpirationPlugin({ maxEntries: 500, maxAgeSeconds: 45 * DAY_SECONDS }),
+      new ExpirationPlugin({ maxEntries: 500 }),
     ],
   }),
 );
@@ -189,10 +202,9 @@ registerRoute(
     cacheName: MAP_CACHE,
     matchOptions: SAME_FILE,
     plugins: [
-      complete,
-      storable,
+      keepFor(30 * DAY_MS, () => caches.open(MAP_CACHE), self.location.origin, SAME_FILE),
       // Glyph ranges are around 100 KB each, and Japanese labels need many of them.
-      new ExpirationPlugin({ maxEntries: 150, maxAgeSeconds: 30 * DAY_SECONDS }),
+      new ExpirationPlugin({ maxEntries: 150 }),
     ],
   }),
 );
@@ -211,7 +223,7 @@ function bareOfflinePage(): Response {
 
 /** Caches of earlier versions of this worker (the hand-written one's shell cache among them). */
 async function dropForeignCaches(): Promise<void> {
-  const known = [cacheNames.precache, ASSETS_CACHE, MAP_CACHE];
+  const known = [SHELL_CACHE, ASSETS_CACHE, MAP_CACHE];
   const names = await caches.keys();
   await Promise.all(
     names
@@ -220,14 +232,13 @@ async function dropForeignCaches(): Promise<void> {
   );
 }
 
-/** Forgets everything stored for offline use; the offline page (precached) stays ready. */
-async function clearOfflineData(): Promise<void> {
+/** Forgets everything stored for offline use, then stores the offline page again. */
+async function clearOfflineData(event: ExtendableEvent): Promise<void> {
   const names = await caches.keys();
   await Promise.all(
-    names
-      .filter((name) => name.startsWith("tokuly-") && name !== cacheNames.precache)
-      .map((name) => caches.delete(name)),
+    names.filter((name) => name.startsWith("tokuly-")).map((name) => caches.delete(name)),
   );
+  await storeOfflinePage(event).catch(() => {});
 }
 
 // ── 3. Push ─────────────────────────────────────────────────────────
@@ -362,7 +373,7 @@ self.addEventListener("message", (event) => {
   } else if (type === "tokuly:clear-offline-data") {
     const reply = (ok: boolean) => event.ports[0]?.postMessage({ ok });
     event.waitUntil(
-      clearOfflineData().then(
+      clearOfflineData(event).then(
         () => reply(true),
         () => reply(false),
       ),
