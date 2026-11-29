@@ -8,6 +8,8 @@
  * development build (`pnpm dev`, `tauri dev`) talks to it, or to the web dev
  * server, without asking.
  */
+import { keptServer } from "@tokuly/core/server";
+
 const SERVER_KEY = "tokuly.studio.server";
 
 /** The address the server screen offers before anything is typed. */
@@ -20,7 +22,9 @@ export const ALLOW_LOCAL_HTTP = import.meta.env.DEV;
 
 function chosenServer(): string | null {
   try {
-    return window.localStorage.getItem(SERVER_KEY);
+    return keptServer(window.localStorage.getItem(SERVER_KEY), {
+      allowLocalHttp: ALLOW_LOCAL_HTTP,
+    });
   } catch {
     return null;
   }

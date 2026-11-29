@@ -1,5 +1,6 @@
 import { base64urlnopad } from "@scure/base";
 import { TILE_ZOOMS, type TileConfig } from "@tokuly/core/map";
+import { keptServer } from "@tokuly/core/server";
 import { readSecureNow } from "#/platform/secure-storage";
 
 /**
@@ -26,7 +27,7 @@ export const OFFERED_SERVER = BUILD_SERVER ?? (__DEV__ ? "http://localhost:3000"
 
 function chosenServer(): string | null {
   try {
-    return readSecureNow(CHOSEN_SERVER_KEY);
+    return keptServer(readSecureNow(CHOSEN_SERVER_KEY), { allowLocalHttp: ALLOW_LOCAL_HTTP });
   } catch {
     return null;
   }

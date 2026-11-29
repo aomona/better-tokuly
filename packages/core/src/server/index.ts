@@ -41,3 +41,18 @@ function isLocal(hostname: string): boolean {
   const address = ipaddr.process(host);
   return ["loopback", "private", "linkLocal", "uniqueLocal"].includes(address.range());
 }
+
+/**
+ * A kept server, read back through the checks it passed when it was chosen:
+ * an origin and nothing more, `https` unless the build takes local `http`.
+ * Anything else (edited by hand, corrupted, kept by a development build) is
+ * no server, and the person chooses one again.
+ */
+export function keptServer(
+  value: string | null,
+  options: { allowLocalHttp: boolean },
+): string | null {
+  if (!value) return null;
+  const address = serverAddress(value, options);
+  return "origin" in address && address.origin === value ? address.origin : null;
+}
