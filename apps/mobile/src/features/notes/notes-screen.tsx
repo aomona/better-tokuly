@@ -39,7 +39,7 @@ const sourceId = (shown: Shown) =>
 /**
  * The notes tab: friends' notes (home), the people followed, everyone, and
  * mentions, plus the viewer's lists and antennas to read. Writing is the
- * pen; drafts, clips and what stays on the web (channels, mutes, editing
+ * pen; drafts, clips, channels and what stays on the web (mutes, editing
  * lists and antennas) are in the sheet.
  */
 export function NotesScreen() {
@@ -72,8 +72,8 @@ export function NotesScreen() {
     { key: "clips", label: tm("notes.clips"), onPress: () => router.push("/notes/clips") },
     {
       key: "channels",
-      label: tm("notes.channels"),
-      onPress: () => router.push(webScreenHref("/notes/channels") as never),
+      label: t("channels:title"),
+      onPress: () => router.push("/notes/channels"),
     },
     {
       key: "edit-lists",

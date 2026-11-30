@@ -281,7 +281,6 @@ export default {
     sources: "見るタイムライン",
     noSources: "リストもアンテナもまだないよ。Webでつくれるよ！",
     clips: "クリップ",
-    channels: "チャンネル（Web）",
     editLists: "リストとアンテナを編集（Web）",
     react: "リアクション",
     share: "シェアする",

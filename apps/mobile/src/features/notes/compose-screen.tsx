@@ -13,6 +13,7 @@ import {
   type PollDraft,
   pollInput,
   pollReady,
+  refreshChannel,
   replyAudience,
 } from "@tokuly/core/notes";
 import { randomUUID } from "expo-crypto";
@@ -93,6 +94,7 @@ export function ComposeScreen(params: ComposeParams) {
       quote={quote.data ?? undefined}
       draft={draft.data ?? undefined}
       text={params.text}
+      channelId={params.channel}
     />
   );
 }
@@ -165,11 +167,14 @@ function Composer({
   quote,
   draft,
   text: startText,
+  channelId: forChannel,
 }: {
   replyTo?: notes.Note;
   quote?: notes.Note;
   draft?: notes.Draft;
   text?: string;
+  /** Posting into a channel: such a note is public, the audience does not apply. */
+  channelId?: string;
 }) {
   const { t } = useTranslation("notes");
   const { t: tm } = useTranslation("mobile");
@@ -177,6 +182,7 @@ function Composer({
   const queryClient = useQueryClient();
   const navigation = useNavigation();
   const content = draft?.content;
+  const channelId = forChannel || content?.channelId || "";
   const [text, setText] = useState(content?.text ?? startText ?? "");
   const [caret, setCaret] = useState(text.length);
   const [chosen, setChosen] = useState<Audience | undefined>(audienceOfDraft(content));
@@ -253,13 +259,13 @@ function Composer({
     text: text.trim(),
     assetIds: photos.assetIds,
     stampId: stampIdOverride,
-    ...audienceFields(chosen),
+    ...(channelId ? audienceFields(undefined) : audienceFields(chosen)),
     replyToId: replyTo?.id ?? content?.replyToId ?? "",
     quoteOfId: quote?.id ?? content?.quoteOfId ?? "",
     contentWarning: warning,
     contentWarningText: warning ? warningText : "",
     poll: poll ? pollInput(poll) : undefined,
-    channelId: content?.channelId ?? "",
+    channelId,
   });
 
   const leave = () => {
@@ -298,6 +304,7 @@ function Composer({
         idempotencyKey,
       });
       if (draft) await drafts.deleteDraft({ draftId: draft.id }).catch(() => {});
+      if (channelId) void refreshChannel(queryClient, channelId);
       leave();
     } catch (error) {
       Alert.alert(errorMessage(error, { namespace: "notes" }));
@@ -365,19 +372,21 @@ function Composer({
               <NoteRichText note={replyTo} numberOfLines={3} />
             </View>
           )}
-          <Pressable
-            testID="note-audience"
-            accessibilityRole="button"
-            onPress={() => setPicking(true)}
-            className="self-start rounded-full bg-surface px-3 py-1.5"
-          >
-            <Text className="text-sm font-black text-brand">
-              {shownAudience
-                ? t(`visibility.${shownAudience.key}.label`)
-                : tm("notes.defaultAudience")}{" "}
-              ▾
-            </Text>
-          </Pressable>
+          {!channelId && (
+            <Pressable
+              testID="note-audience"
+              accessibilityRole="button"
+              onPress={() => setPicking(true)}
+              className="self-start rounded-full bg-surface px-3 py-1.5"
+            >
+              <Text className="text-sm font-black text-brand">
+                {shownAudience
+                  ? t(`visibility.${shownAudience.key}.label`)
+                  : tm("notes.defaultAudience")}{" "}
+                ▾
+              </Text>
+            </Pressable>
+          )}
           <TextInput
             testID="note-text"
             value={text}

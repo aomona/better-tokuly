@@ -281,7 +281,6 @@ export default {
     sources: "Timelines to read",
     noSources: "No lists or antennas yet. You can make them on the web!",
     clips: "Clips",
-    channels: "Channels (web)",
     editLists: "Edit lists and antennas (web)",
     react: "React",
     share: "Share",

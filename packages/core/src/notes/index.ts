@@ -37,6 +37,19 @@ export {
   withToggle,
   withViewer,
 } from "./cache";
+export {
+  CHANNEL_COLORS,
+  CHANNEL_DESCRIPTION_MAX,
+  CHANNEL_FILTERS,
+  CHANNEL_NAME_MAX,
+  type ChannelTab,
+  type ChannelTimelinePage,
+  channelKeys,
+  channelQueries,
+  refreshChannel,
+  storeChannel,
+} from "./channels";
+export { editChanges, editRequest, noteEditsQuery } from "./edit";
 export { clipKeys, listKeys, notesKeys, type TimelineSource } from "./keys";
 export {
   applyNotesEvent,
@@ -78,4 +91,3 @@ export {
   timelineQuery,
   withFreshEntries,
 } from "./timeline";
-export { editChanges, editRequest, noteEditsQuery } from "./edit";

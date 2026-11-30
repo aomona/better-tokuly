@@ -10,6 +10,7 @@ export default function Compose() {
       quote={params.quote}
       draft={params.draft}
       text={params.text}
+      channel={params.channel}
     />
   );
 }

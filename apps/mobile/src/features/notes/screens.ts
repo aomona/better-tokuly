@@ -8,6 +8,12 @@ export default [
     // The title follows what is written (a note, a reply, a quote).
     options: () => ({ title: i18n.t("notes:compose.title.new"), presentation: "modal" }),
   },
+  { name: "notes/channels/index", options: () => ({ title: i18n.t("channels:title") }) },
+  { name: "notes/channels/[id]", options: () => ({ title: i18n.t("channels:title") }) },
+  {
+    name: "notes/new-channel",
+    options: () => ({ title: i18n.t("channels:form.createTitle"), presentation: "modal" }),
+  },
   { name: "notes/drafts", options: () => ({ title: i18n.t("notes:drafts.title") }) },
   { name: "notes/clips/index", options: () => ({ title: i18n.t("clips:mine") }) },
   { name: "notes/clips/[id]", options: () => ({ title: i18n.t("clips:title") }) },
