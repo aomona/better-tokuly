@@ -12,7 +12,7 @@ worktrees, logs, the Android SDK, secrets. Read `docs/collaboration.md` first (l
 |---|---|
 | What needs attention: open PRs, new issues and comments **with their authors**, main CI, services | `tools/agent/watchdog.sh` |
 | Quick GitHub inbox check: unread discussion notifications in this repo, without CI or other repositories | `tools/agent/github-inbox.sh` |
-| Merge a PR: ready → mergeable → squash at the reviewed head → delete the branch only after the merge | `tools/agent/merge-pr.sh <pr>` (`--merge` for a fix PR into a feature branch) |
+| Merge a PR: ready → mergeable → squash at the reviewed head → delete the branch only after the merge | `tools/agent/merge-pr.sh <pr> --sha <reviewed head>` (`--merge` for a fix PR into a feature branch) |
 | Android emulator (API 34, x86_64, needs KVM) | `tools/agent/android.sh start\|stop\|status\|env\|shot <png>`; installs and Maestro runs only through `android.sh use <command…>` (one agent at a time) |
 | Images in a PR | `gh pr create --attach <png>` when opening; later `tools/agent/pr-images.sh <pr> <png>...` (`gh pr edit --attach` needs read:org) |
 
