@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { live, toMillis } from "@tokuly/api";
 import { storeStream } from "@tokuly/core/live";
-import { ExternalLink, Play, Square, Swords, Wifi, WifiOff } from "lucide-react";
+import { ExternalLink, Pencil, Play, Square, Swords, Wifi, WifiOff } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -15,6 +15,7 @@ import { errorMessage } from "#/lib/errors";
 import { ChatPanel } from "../chat/chat-panel";
 import { useStudioRoom } from "../chat/room";
 import { PollsPanel } from "../polls/polls-panel";
+import { EditStreamDialog } from "./edit-dialog";
 import { IngestPanel } from "./ingest-panel";
 import { useStream } from "./queries";
 import { RaidDialog } from "./raid-dialog";
@@ -38,6 +39,7 @@ export function StreamView({ streamId }: { streamId: string }) {
 function Room({ stream }: { stream: live.Stream }) {
   const { t } = useTranslation("studio");
   useStudioRoom(stream);
+  const [editing, setEditing] = useState(false);
   const summary = stream.summary;
   if (!summary) return null;
   const ended = summary.status === StreamStatus.ENDED;
@@ -58,12 +60,16 @@ function Room({ stream }: { stream: live.Stream }) {
                 )}
               </div>
             </div>
+            <IconButton label={t("live:form.editTitle")} onClick={() => setEditing(true)}>
+              <Pencil />
+            </IconButton>
             <IconButton
               label={t("stream.openPage")}
               onClick={() => void openInBrowser(`${WEB_URL}/live/${summary.shortId}`)}
             >
               <ExternalLink />
             </IconButton>
+            <EditStreamDialog stream={stream} open={editing} onClose={() => setEditing(false)} />
           </header>
           <StatsBar stream={stream} />
           {!ended && <Controls stream={stream} />}
