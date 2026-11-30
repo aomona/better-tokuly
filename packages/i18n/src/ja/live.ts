@@ -181,6 +181,12 @@ export default {
     banner: "{{name}} へレイド中！",
     moving: "{{count}}秒後にいっしょに移動します",
     stay: "ここに残る",
+    settingsTitle: "レイドの受け入れ",
+    settingsLead:
+      "ほかの配信者が、視聴者をつれてあなたの配信に来るのをだれから受け入れるか選べます。1時間に{{max}}回までです。",
+    settingsLabel: "受け入れる相手",
+    from: { everyone: "だれからでも", friends: "ともだちだけ", nobody: "受け入れない" },
+    saved: "レイドの設定を保存しました",
   },
   chat: {
     title: "チャット",

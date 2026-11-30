@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { errorReason, identity, toMillis } from "@tokuly/api";
+import { errorReason, identity, type live, toMillis } from "@tokuly/api";
+import { liveQueries, RAID_POLICIES, raidPolicyKey } from "@tokuly/core/live";
 import { Plus, UserMinus, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,12 +9,13 @@ import { Button } from "#/components/ui/button";
 import { TextField } from "#/components/ui/field";
 import { LoadMore } from "#/components/ui/load-more";
 import { Page } from "#/components/ui/page";
+import { SelectField } from "#/components/ui/select";
 import { PaneSpinner } from "#/components/ui/spinner";
 import { EmojiText } from "#/features/emoji";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
-import { chatClient, liveKeys, nextCursor } from "../api";
+import { chatClient, liveKeys, nextCursor, streamClient } from "../api";
 import { formatMoment } from "../parts";
 import { LiveChannelPicker, NoChannel, Section, useLiveChannel } from "./shared";
 
@@ -256,6 +258,47 @@ function BannedWords({ channelId }: { channelId: string }) {
   );
 }
 
+/** Whose raids the channel takes (#978); the server's hourly limit is told with it. */
+function RaidSettings({ channelId }: { channelId: string }) {
+  const { t } = useTranslation("live");
+  const queryClient = useQueryClient();
+  const query = useQuery(liveQueries.raidSettings(streamClient, channelId));
+  const save = useMutation({
+    mutationFn: (acceptFrom: live.RaidPolicy) =>
+      streamClient().setRaidSettings({ channelId, acceptFrom }),
+    onSuccess: ({ settings }) => {
+      queryClient.setQueryData(liveKeys.raidSettings(channelId), settings ?? null);
+      toast.success(t("raid.saved"));
+    },
+    onError: fail,
+  });
+  const settings = query.data;
+  return (
+    <Section
+      title={t("raid.settingsTitle")}
+      lead={t("raid.settingsLead", { max: settings?.maxPerHour ?? 0 })}
+    >
+      {settings && (
+        <SelectField
+          label={t("raid.settingsLabel")}
+          // The choice being saved while it is; afterwards the stored one (a refused save keeps
+          // the old, though the mutation still holds what was asked).
+          value={raidPolicyKey(save.isPending ? save.variables : settings.acceptFrom)}
+          disabled={save.isPending}
+          onChange={(key) => {
+            const choice = RAID_POLICIES.find((option) => option.key === key);
+            if (choice) save.mutate(choice.value);
+          }}
+          options={RAID_POLICIES.map((option) => ({
+            value: option.key,
+            label: t(`raid.from.${option.key}`),
+          }))}
+        />
+      )}
+    </Section>
+  );
+}
+
 /** `/studio/live/moderation`: a channel's moderators, timeouts and bans, and banned words. */
 export function ModerationScreen() {
   const { t } = useTranslation("live");
@@ -273,6 +316,7 @@ export function ModerationScreen() {
           <Moderators channelId={channelId} />
           <Restrictions channelId={channelId} />
           <BannedWords channelId={channelId} />
+          <RaidSettings channelId={channelId} />
         </div>
       )}
     </Page>

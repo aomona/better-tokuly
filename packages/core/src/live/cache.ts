@@ -63,6 +63,13 @@ export const liveQueries = {
       (await client().listPolls({ streamId, page: { limit: 30 } }, { signal })).polls,
   }),
 
+  /** Whose raids a channel of the caller takes, and the server's hourly limit. */
+  raidSettings: (client: ClientSource<typeof live.LiveStreamService>, channelId: string) => ({
+    queryKey: liveKeys.raidSettings(channelId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await client().getRaidSettings({ channelId }, { signal })).settings ?? null,
+  }),
+
   /** The gift ladder. It never changes while the app is open. */
   tiers: (client: ClientSource<typeof live.LiveGiftService>) => ({
     queryKey: liveKeys.tiers,

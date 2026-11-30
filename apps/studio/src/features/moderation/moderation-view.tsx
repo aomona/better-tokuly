@@ -1,21 +1,22 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { errorReason, toMillis } from "@tokuly/api";
-import { liveKeys } from "@tokuly/core/live";
+import { errorReason, type live, toMillis } from "@tokuly/api";
+import { liveKeys, liveQueries, RAID_POLICIES, raidPolicyKey } from "@tokuly/core/live";
 import { Plus, UserMinus, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "#/components/button";
-import { chatClient, profileClient } from "#/lib/api";
+import { chatClient, profileClient, streamClient } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
-import { TextInput } from "../overlays/fields";
+import { SelectInput, TextInput } from "../overlays/fields";
 
 const fail = (error: unknown) => toast.error(errorMessage(error));
 
 /**
  * The channel's chat rules that outlast a stream: who helps moderate, who is
  * timed out or banned (and letting them back in), and the words its chats
- * refuse. Restricting someone happens on a chat line (`restrict-dialog`).
+ * refuse, and whose raids it takes. Restricting someone happens on a chat
+ * line (`restrict-dialog`).
  */
 export function ModerationView({ channelId }: { channelId: string }) {
   return (
@@ -24,6 +25,7 @@ export function ModerationView({ channelId }: { channelId: string }) {
         <Moderators channelId={channelId} />
         <Restrictions channelId={channelId} />
         <BannedWords channelId={channelId} />
+        <RaidSettings channelId={channelId} />
       </div>
     </div>
   );
@@ -300,6 +302,46 @@ function BannedWords({ channelId }: { channelId: string }) {
         !query.isPending && (
           <p className="text-sm font-bold text-ink-faint">{t("moderation.noWords")}</p>
         )
+      )}
+    </Section>
+  );
+}
+
+/** Whose raids the channel takes (#978); the server's hourly limit is told with it. */
+function RaidSettings({ channelId }: { channelId: string }) {
+  const { t } = useTranslation("live");
+  const queryClient = useQueryClient();
+  const query = useQuery(liveQueries.raidSettings(streamClient, channelId));
+  const save = useMutation({
+    mutationFn: (acceptFrom: live.RaidPolicy) =>
+      streamClient().setRaidSettings({ channelId, acceptFrom }),
+    onSuccess: ({ settings }) => {
+      queryClient.setQueryData(liveKeys.raidSettings(channelId), settings ?? null);
+      toast.success(t("raid.saved"));
+    },
+    onError: fail,
+  });
+  const settings = query.data;
+  return (
+    <Section
+      title={t("raid.settingsTitle")}
+      lead={t("raid.settingsLead", { max: settings?.maxPerHour ?? 0 })}
+    >
+      {settings && (
+        <SelectInput
+          label={t("raid.settingsLabel")}
+          // The choice being saved while it is; afterwards the stored one (a refused save keeps
+          // the old, though the mutation still holds what was asked).
+          value={raidPolicyKey(save.isPending ? save.variables : settings.acceptFrom)}
+          onChange={(key) => {
+            const choice = RAID_POLICIES.find((option) => option.key === key);
+            if (choice) save.mutate(choice.value);
+          }}
+          options={RAID_POLICIES.map((option) => ({
+            value: option.key,
+            label: t(`raid.from.${option.key}`),
+          }))}
+        />
       )}
     </Section>
   );

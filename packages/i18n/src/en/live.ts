@@ -182,6 +182,12 @@ export default {
     banner: "Raiding {{name}}!",
     moving: "Taking you along in {{count}}s",
     stay: "Stay here",
+    settingsTitle: "Incoming raids",
+    settingsLead:
+      "Choose whose raids you take: when another streamer brings their viewers to your stream. Up to {{max}} an hour.",
+    settingsLabel: "Take raids from",
+    from: { everyone: "Anyone", friends: "Friends only", nobody: "Nobody" },
+    saved: "Raid settings saved",
   },
   chat: {
     title: "Chat",
