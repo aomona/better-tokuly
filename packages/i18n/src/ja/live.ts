@@ -619,6 +619,7 @@ export default {
     net: "受け取り {{coins}}",
     viewers: "視聴者の推移",
     viewersChart: "視聴者数",
+    peakMark: "最大 {{formatted}}",
   },
   overlays: {
     title: "OBSオーバーレイ",

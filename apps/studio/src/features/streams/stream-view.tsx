@@ -16,6 +16,7 @@ import { ChatPanel } from "../chat/chat-panel";
 import { useStudioRoom } from "../chat/room";
 import { IngestPanel } from "./ingest-panel";
 import { useStream } from "./queries";
+import { ReportPanel } from "./report-panel";
 import { StatsBar } from "./stats-bar";
 import { StatusChip } from "./status-chip";
 
@@ -70,6 +71,8 @@ function Room({ stream }: { stream: live.Stream }) {
               <IngestPanel streamId={summary.id} />
             </section>
           )}
+          {/* A stream called off before it went on air has nothing to report. */}
+          {ended && summary.startedAt && <ReportPanel streamId={summary.id} />}
         </div>
       </div>
       <aside className="w-[26rem] shrink-0 border-l-2 border-line bg-surface">

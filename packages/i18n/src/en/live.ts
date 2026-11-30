@@ -619,6 +619,7 @@ export default {
     net: "you get {{coins}}",
     viewers: "Viewers over time",
     viewersChart: "Viewers",
+    peakMark: "Peak {{formatted}}",
   },
   overlays: {
     title: "OBS overlays",
