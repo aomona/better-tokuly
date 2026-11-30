@@ -337,6 +337,14 @@ export async function pauseRunning(): Promise<void> {
   await Promise.all(all.map(({ done }) => done));
 }
 
+/** The network came back: interrupted posts go on; refused ones still wait for a hand retry. */
+export function resumeInterrupted(): void {
+  const account = currentAccount();
+  for (const post of usePosts.getState().posts)
+    if (post.sessionId === account?.sessionId && post.status === "interrupted")
+      void runPost(post.id);
+}
+
 /**
  * Picks the queue up: on start, and whenever the app comes back to the
  * front. The active account's posts go on; those of accounts no longer on

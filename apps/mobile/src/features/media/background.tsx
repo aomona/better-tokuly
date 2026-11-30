@@ -1,10 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { shortKeys } from "@tokuly/core/shorts";
 import { storyKeys } from "@tokuly/core/stories";
+import { addNetworkStateListener } from "expo-network";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { accountsOnDevice } from "#/features/session/account";
-import { resumePosts, usePosts } from "./posts";
+import { resumeInterrupted, resumePosts, usePosts } from "./posts";
 
 /**
  * Runs while someone is signed in: posts on their way go on (at start, and
@@ -23,7 +24,20 @@ export default function PostsBackground() {
     const appState = AppState.addEventListener("change", (next) => {
       if (next === "active") resume();
     });
-    return () => appState.remove();
+    let networkDown = false;
+    const network = addNetworkStateListener((state) => {
+      if (state.isConnected === false) {
+        networkDown = true;
+        return;
+      }
+      if (!networkDown) return;
+      networkDown = false;
+      resumeInterrupted();
+    });
+    return () => {
+      appState.remove();
+      network.remove();
+    };
   }, []);
 
   useEffect(

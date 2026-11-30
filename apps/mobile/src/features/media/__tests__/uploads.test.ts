@@ -2,7 +2,14 @@ import { create, media, notes } from "@tokuly/api";
 import { useSessionStore } from "#/features/session/store";
 import { api } from "#/lib/api";
 import { forgetFiles, keepFile, putFile, slicePart, writeQueue } from "#/platform/transfer";
-import { pauseRunning, runPost, submitPost, usePosts } from "../posts";
+import {
+  type Post,
+  pauseRunning,
+  resumeInterrupted,
+  runPost,
+  submitPost,
+  usePosts,
+} from "../posts";
 import { uploadFile } from "../upload";
 
 // The edges: the device's file transfer and the API object of the active account.
@@ -72,6 +79,42 @@ beforeEach(() => {
 });
 
 describe("uploads", () => {
+  it("resumes interrupted posts only when the network comes back", async () => {
+    const a = account("a");
+    signIn("A", a.object);
+    const held = (id: string, status: Post["status"]): Post => ({
+      id,
+      sessionId: "A",
+      kind: "story",
+      story: {
+        title: "",
+        captions: [""],
+        audience: notes.StoryAudience.FRIENDS,
+        audienceUserIds: [],
+      },
+      media: [
+        {
+          kind: "image",
+          upload: { uri: "kept:photo", name: "photo.jpg", contentType: "image/jpeg", size: 10 },
+          assetId: "asset-1",
+        },
+      ],
+      status,
+      progress: 1,
+      createdAt: 1,
+    });
+    usePosts.setState({ posts: [held("again", "interrupted"), held("refused", "failed")] });
+
+    resumeInterrupted();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(usePosts.getState().posts).toEqual([
+      expect.objectContaining({ id: "again", status: "done" }),
+      expect.objectContaining({ id: "refused", status: "failed" }),
+    ]);
+    expect(a.calls).toEqual(["createStory"]);
+  });
+
   it("resume a multipart upload with the parts the store does not hold yet", async () => {
     const a = account("a");
     signIn("A", a.object);
