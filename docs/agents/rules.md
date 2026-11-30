@@ -57,3 +57,5 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
   jobs stay isolated per runner (11/26).
 - A prepaid Anthropic API key may be used up for the strongest model on reviews-with-fixes, design and
   architecture work; it is never stored in the repository (11/26).
+- 3 to 5 agents at once, reviewers included; more fought over memory, disk and the emulator (11/30).
+  Lower the count by not handing out the next item, never by cancelling work in flight.
