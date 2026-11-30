@@ -24,7 +24,7 @@ case "$max" in "30 GiB") ok "sccache cache limit $max";; *) bad "sccache cache l
 cmp -s "$HOME/.gradle/init.d/one-android-build.gradle" "$(dirname "$(readlink -f "$0")")/one-android-build.gradle" && ok "Gradle builds take the machine-wide lock" || bad "~/.gradle/init.d/one-android-build.gradle missing or not the repository's: run setup-android.sh"
 for n in "${TOKULY_DEV_HOME:-$HOME/tokuly-dev}"/android/cmake/*/bin/ninja; do
   [ -f "$n" ] || continue
-  grep -q NINJA_JOBS "$n" 2>/dev/null && ok "ninja capped: $n" || bad "ninja not capped: $n (run setup-android.sh)"
+  grep -q NINJA_JOBS "$n" 2>/dev/null && [ -x "$n.real" ] && ok "ninja capped: $n" || bad "ninja not capped: $n (run setup-android.sh)"
 done
 
 # Is it used? Every real compilation (`rustc --crate-name ...`) must run under sccache: its
