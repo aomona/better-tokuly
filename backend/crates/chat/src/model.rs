@@ -173,7 +173,7 @@ pub(crate) fn muted_now(muted: bool, muted_until: Option<Time>) -> bool {
 
 pub(crate) const MSG: &str = "x.id, x.conversation_id, x.seq, x.sender_id, x.kind, x.client_id, x.text, x.mentions, \
      x.mention_all, x.stamp_id, x.attachments, x.location, x.link_url, x.link_preview, x.link_checked_at, x.reply_to_id, \
-     x.forwarded, x.system, x.call_id, x.pov_request_id, x.edited_at, x.deleted_at, x.created_at";
+     x.forwarded, x.forwarded_sender_id, x.system, x.call_id, x.pov_request_id, x.edited_at, x.deleted_at, x.created_at";
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub(crate) struct MessageRow {
@@ -194,6 +194,8 @@ pub(crate) struct MessageRow {
     pub link_checked_at: Option<Time>,
     pub reply_to_id: Option<Uuid>,
     pub forwarded: bool,
+    /// Internal: the original author of a forwarded message, when known.
+    pub forwarded_sender_id: Option<Uuid>,
     pub system: Option<serde_json::Value>,
     pub call_id: Option<Uuid>,
     pub pov_request_id: Option<Uuid>,
@@ -215,6 +217,19 @@ impl MessageRow {
     /// The media message that answers a POV request.
     pub fn is_pov_reply(&self) -> bool {
         self.kind == msg::MEDIA && self.pov_request_id.is_some()
+    }
+
+    /// Everyone whose AI-use consent and blocks cover this message's words:
+    /// its sender, and for a forward also the original author. `None` when a
+    /// forward's original author is unknown (copies from before authorship
+    /// was recorded).
+    pub(crate) fn ai_consent_authors(&self) -> Option<Vec<Uuid>> {
+        let sender = self.sender_id?;
+        if !self.forwarded {
+            return Some(vec![sender]);
+        }
+        let original = self.forwarded_sender_id?;
+        Some(if original == sender { vec![sender] } else { vec![sender, original] })
     }
 
     pub fn mentions(&self) -> Vec<MentionRef> {

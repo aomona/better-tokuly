@@ -94,6 +94,8 @@ pub(crate) struct Draft {
     /// The answered message and its sender.
     pub reply_to: Option<(Uuid, Option<Uuid>)>,
     pub forwarded: bool,
+    /// Internal: who wrote the message this copy forwards, when known.
+    pub forwarded_sender_id: Option<Uuid>,
     pub system: Option<SystemPayload>,
     pub call_id: Option<Uuid>,
     pub pov_request_id: Option<Uuid>,
@@ -120,6 +122,7 @@ impl Draft {
             link_preview: None,
             reply_to: None,
             forwarded: false,
+            forwarded_sender_id: None,
             system: None,
             call_id: None,
             pov_request_id: None,
@@ -244,9 +247,9 @@ impl Chat {
         let row: MessageRow = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "INSERT INTO chat_messages AS x
                  (id, conversation_id, seq, sender_id, kind, client_id, text, mentions, mention_all, stamp_id, attachments,
-                  location, link_url, link_preview, link_checked_at, reply_to_id, forwarded, system, call_id, pov_request_id)
+                  location, link_url, link_preview, link_checked_at, reply_to_id, forwarded, forwarded_sender_id, system, call_id, pov_request_id)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CASE WHEN $14::jsonb IS NULL THEN NULL ELSE now() END,
-                     $15, $16, $17, $18, $19)
+                     $15, $16, $17, $18, $19, $20)
              RETURNING {MSG}"
         )))
         .bind(message_id)
@@ -265,6 +268,7 @@ impl Chat {
         .bind(&draft.link_preview)
         .bind(draft.reply_to.map(|(id, _)| id))
         .bind(draft.forwarded)
+        .bind(draft.forwarded_sender_id)
         .bind(system)
         .bind(draft.call_id)
         .bind(draft.pov_request_id)

@@ -377,6 +377,7 @@ mod tests {
             link_checked_at: None,
             reply_to_id: None,
             forwarded: false,
+            forwarded_sender_id: None,
             system: None,
             call_id: None,
             pov_request_id: None,
