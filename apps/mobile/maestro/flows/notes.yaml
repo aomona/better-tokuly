@@ -25,6 +25,18 @@ env:
 
 # Into a new clip from its sheet. The sheet stays above the keyboard with its title
 # in view, and the first tap on "create" counts though the keyboard is open (#975).
+# Close the action sheet immediately, reopen it, and close it again (#953).
+- tapOn: { id: "note-more" }
+- assertVisible: { id: "sheet-clip" }
+- tapOn:
+    point: 50%, 15%
+- tapOn: { id: "note-more" }
+- assertVisible: { id: "sheet-clip" }
+- tapOn:
+    point: 50%, 15%
+- waitForAnimationToEnd
+- assertNotVisible: { id: "sheet-clip" }
+
 - tapOn: { id: "note-more" }
 - tapOn: { id: "sheet-clip" }
 - tapOn: { id: "clip-new-name" }

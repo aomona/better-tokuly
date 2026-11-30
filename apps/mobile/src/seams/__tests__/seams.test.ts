@@ -62,6 +62,7 @@ describe("the features on the seams", () => {
       "federation",
       "notifications",
       "security",
+      "import",
       "accounts",
       "server",
       "web",

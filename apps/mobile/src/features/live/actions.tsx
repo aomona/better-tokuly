@@ -10,14 +10,6 @@ import { chatClient } from "./data";
 
 const { ReportCategory } = engagement;
 
-/**
- * Opens one sheet after another has gone: iOS does not present a modal while
- * the previous one is still sliding away.
- */
-export function afterSheet(open: () => void): void {
-  setTimeout(open, 400);
-}
-
 /** The categories in the order they are offered; their names are `live:app.report.categories.<key>`. */
 const REPORT_CATEGORIES = [
   ["SPAM", ReportCategory.SPAM],

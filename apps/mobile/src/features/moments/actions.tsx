@@ -33,16 +33,14 @@ export function MomentReportSheet({
     category: engagement.ReportCategory,
   ) => {
     const reason = tMobile(`ask.report.categories.${key}`);
-    setTimeout(() => {
-      Alert.alert(tMoments("report.confirmTitle"), tMoments("report.confirmBody", { reason }), [
-        { text: tMoments("report.cancel"), style: "cancel" },
-        {
-          text: tMoments("report.confirmSend"),
-          style: "destructive",
-          onPress: () => void send(id, category),
-        },
-      ]);
-    }, 400);
+    Alert.alert(tMoments("report.confirmTitle"), tMoments("report.confirmBody", { reason }), [
+      { text: tMoments("report.cancel"), style: "cancel" },
+      {
+        text: tMoments("report.confirmSend"),
+        style: "destructive",
+        onPress: () => void send(id, category),
+      },
+    ]);
   };
 
   const send = async (id: string, category: engagement.ReportCategory) => {

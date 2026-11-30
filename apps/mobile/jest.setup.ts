@@ -45,33 +45,81 @@ jest.mock("@react-native-segmented-control/segmented-control", () =>
 
 // The native bottom sheet (`@expo/ui`, Compose / SwiftUI): tests see its content while it is
 // open, and "sheet-outside" stands for a tap outside it (closes it when it may be closed).
+// By default close() runs the callbacks immediately; focused tests can defer onDismiss to model
+// the time between the platform's close notification and the completed dismissal.
 jest.mock("@expo/ui/community/bottom-sheet", () => {
-  const { createElement, Fragment } = jest.requireActual("react");
-  const { Pressable } = jest.requireActual("react-native");
+  const React = jest.requireActual<typeof import("react")>("react");
+  const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+  let deferNextDismissal = false;
+  const pendingDismissals: Array<() => void> = [];
+
   return {
     __esModule: true,
-    default: ({
-      index,
-      enablePanDownToClose,
-      onClose,
-      children,
-    }: {
-      index?: number;
-      enablePanDownToClose?: boolean;
-      onClose?(): void;
-      children: unknown;
-    }) =>
-      index === -1
+    __deferNextDismissal() {
+      deferNextDismissal = true;
+    },
+    __completeNextDismissal() {
+      pendingDismissals.shift()?.();
+    },
+    __pendingDismissalCount() {
+      return pendingDismissals.length;
+    },
+    __resetDismissals() {
+      deferNextDismissal = false;
+      pendingDismissals.length = 0;
+    },
+    default: React.forwardRef<
+      { close: () => void },
+      {
+        index?: number;
+        enablePanDownToClose?: boolean;
+        children: React.ReactNode;
+        onClose?: () => void;
+        onDismiss?: () => void;
+      }
+    >(function BottomSheet({ index, enablePanDownToClose, children, onClose, onDismiss }, ref) {
+      const closed = React.useRef(index === -1);
+      const onCloseRef = React.useRef(onClose);
+      onCloseRef.current = onClose;
+      const onDismissRef = React.useRef(onDismiss);
+      onDismissRef.current = onDismiss;
+
+      const dismiss = React.useCallback(() => {
+        if (closed.current) return;
+        closed.current = true;
+        onCloseRef.current?.();
+        if (deferNextDismissal) {
+          deferNextDismissal = false;
+          if (onDismissRef.current) {
+            pendingDismissals.push(() => onDismissRef.current?.());
+          }
+        } else {
+          onDismissRef.current?.();
+        }
+      }, []);
+
+      React.useEffect(() => {
+        if (index === -1) {
+          dismiss();
+        } else {
+          closed.current = false;
+        }
+      }, [index, dismiss]);
+
+      React.useImperativeHandle(ref, () => ({ close: dismiss }), [dismiss]);
+
+      return index === -1
         ? null
-        : createElement(
-            Fragment,
+        : React.createElement(
+            React.Fragment,
             null,
-            createElement(Pressable, {
+            React.createElement(Pressable, {
               testID: "sheet-outside",
-              onPress: enablePanDownToClose ? onClose : undefined,
+              onPress: enablePanDownToClose ? dismiss : undefined,
             }),
             children,
-          ),
+          );
+    }),
   };
 });
 

@@ -1,6 +1,16 @@
+import type { BottomSheetMethods } from "@expo/ui/community/bottom-sheet";
 import BottomSheet from "@expo/ui/community/bottom-sheet";
 import { Portal, PortalHost } from "@rn-primitives/portal";
-import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import {
+  forwardRef,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Keyboard, useWindowDimensions, View } from "react-native";
 
 import { AccountThemes, StageTheme, useTheme } from "#/lib/theme";
@@ -14,7 +24,7 @@ export const SheetHost = PortalHost;
  * down, closes on the back button and a tap outside, and fits its content
  * up to most of the space above the keyboard (a `ScrollView` inside scrolls
  * the rest). `onClose` is called when the person closes it, not when
- * `visible` turns false.
+ * `visible` turns false. `onDismiss` runs after the platform finishes closing.
  *
  * It is drawn at `SheetHost`, not where it is written: a sheet opened from a
  * list row would otherwise sit inside that list's `ScrollView`, which takes
@@ -27,7 +37,19 @@ export const SheetHost = PortalHost;
  * timeline's rows each hold sheets, and the host would otherwise draw all of
  * them again whenever one row changes (#1006).
  */
-export function Sheet(props: SheetProps) {
+export type SheetRef = Pick<BottomSheetMethods, "close">;
+
+interface SheetProps {
+  visible: boolean;
+  onClose(): void;
+  /** False while the person may not close it (an answer is on its way): no drag, back or tap outside. */
+  dismissible?: boolean;
+  onDismiss?(): void;
+  testID?: string;
+  children: ReactNode;
+}
+
+export const Sheet = forwardRef<SheetRef, SheetProps>(function Sheet(props, ref) {
   const name = useId();
   const themes = useContext(AccountThemes);
   const stage = useContext(StageTheme);
@@ -40,44 +62,51 @@ export function Sheet(props: SheetProps) {
     <Portal name={`sheet${name}`}>
       <AccountThemes.Provider key={name} value={themes}>
         <StageTheme.Provider value={stage}>
-          <SheetBody {...props} onClosed={() => setMounted(false)} />
+          <SheetBody {...props} ref={ref} onClosed={() => setMounted(false)} />
         </StageTheme.Provider>
       </AccountThemes.Provider>
     </Portal>
   );
-}
+});
 
-interface SheetProps {
-  visible: boolean;
-  onClose(): void;
-  /** False while the person may not close it (an answer is on its way): no drag, back or tap outside. */
-  dismissible?: boolean;
-  testID?: string;
-  children: ReactNode;
-}
-
-function SheetBody({
-  visible,
-  onClose,
-  onClosed,
-  dismissible = true,
-  testID,
-  children,
-}: SheetProps & { onClosed(): void }) {
+const SheetBody = forwardRef<SheetRef, SheetProps & { onClosed(): void }>(function SheetBody(
+  { visible, onClose, onDismiss, onClosed, dismissible = true, testID, children },
+  ref,
+) {
   const theme = useTheme();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
   // The sheet also reports closing when `visible` is taken away.
   const shown = useRef(visible);
+  const bottomSheet = useRef<BottomSheetMethods>(null);
   shown.current = visible;
+
+  useImperativeHandle(ref, () => ({
+    close: () => bottomSheet.current?.close(),
+  }));
+
   return (
     <BottomSheet
+      ref={bottomSheet}
       index={visible ? 0 : -1}
       enablePanDownToClose={dismissible}
       onClose={() => {
         if (shown.current) onClose();
-        onClosed();
+        // ActionSheet waits for onDismiss before closing its parent, so its native
+        // BottomSheet must stay mounted until that callback has run.
+        if (onDismiss === undefined) onClosed();
       }}
+      onDismiss={
+        onDismiss === undefined
+          ? undefined
+          : () => {
+              try {
+                onDismiss();
+              } finally {
+                onClosed();
+              }
+            }
+      }
       backgroundStyle={{ backgroundColor: theme.colors.surface }}
     >
       <View
@@ -89,7 +118,7 @@ function SheetBody({
       </View>
     </BottomSheet>
   );
-}
+});
 
 /** How much of the window the soft keyboard covers (0 while it is closed). */
 function useKeyboardHeight(): number {

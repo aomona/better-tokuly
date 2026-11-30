@@ -26,7 +26,7 @@ import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
 import { screenFor } from "#/seams/links";
-import { afterSheet, ReportSheet } from "./actions";
+import { ReportSheet } from "./actions";
 import { LiveChat } from "./chat-panel";
 import { shareStream, streamClient, useStream } from "./data";
 import {
@@ -389,10 +389,7 @@ function StreamInfo({ stream }: { stream: live.Stream }) {
             key: "report",
             label: t("app.report.stream"),
             destructive: true,
-            onPress: () =>
-              afterSheet(() =>
-                setReporting({ type: common.SubjectType.LIVE_STREAM, id: summary.id }),
-              ),
+            onPress: () => setReporting({ type: common.SubjectType.LIVE_STREAM, id: summary.id }),
           },
         ]),
   ];
