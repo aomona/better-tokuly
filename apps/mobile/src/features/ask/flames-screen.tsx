@@ -16,7 +16,7 @@ import { Sheet } from "#/components/sheet";
 import { useMe } from "#/features/session/store";
 import { api } from "#/lib/api";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
-import { boxClient, complimentClient } from "./data";
+import { asAccount, boxClient, complimentClient } from "./data";
 import { Age, MoreButton, showAskError } from "./parts";
 
 const walletClient = () => api().service(wallet.WalletService);
@@ -42,13 +42,13 @@ export function FlamesScreen() {
   const unseen = summary?.unseen ?? 0;
   useEffect(() => {
     if (unseen <= 0) return;
-    complimentClient()
-      .markFlamesSeen({ all: true })
-      .then((answer) =>
+    asAccount(() => complimentClient().markFlamesSeen({ all: true }))
+      .then((answer) => {
+        if (!answer) return;
         queryClient.setQueryData<ask.FlameSummary>(askKeys.flameSummary, (known) =>
           known ? { ...known, unseen: answer.unseen } : known,
-        ),
-      )
+        );
+      })
       .catch(() => {});
   }, [unseen, queryClient]);
 
@@ -177,9 +177,11 @@ function FlameRow({ flame }: { flame: ask.Flame }) {
         text: t("inbox.confirmBlock.confirm"),
         style: "destructive",
         onPress: () =>
-          void boxClient()
-            .blockSender({ target: { case: "flameId", value: flame.id } })
-            .then(() => {
+          void asAccount(() =>
+            boxClient().blockSender({ target: { case: "flameId", value: flame.id } }),
+          )
+            .then((answer) => {
+              if (!answer) return;
               void queryClient.invalidateQueries({ queryKey: askKeys.blocks });
               Alert.alert(t("inbox.toast.blocked"));
             })
@@ -285,8 +287,10 @@ function HintPurchase({ flame, onClose }: { flame: ask.Flame; onClose(): void })
   const coins = balance.data?.coins;
   const short = coins === undefined ? 0n : hintShortfall(coins, price);
   const buy = useMutation({
-    mutationFn: () => complimentClient().buyHint({ flameId: flame.id, idempotencyKey: key }),
+    mutationFn: () =>
+      asAccount(() => complimentClient().buyHint({ flameId: flame.id, idempotencyKey: key })),
     onSuccess: (answer) => {
+      if (!answer) return;
       if (answer.flame) rememberFlame(queryClient, answer.flame);
       void balance.refetch();
       // What was actually charged: nothing when this purchase had gone through already.

@@ -5,11 +5,13 @@ import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
 import { FlamesScreen } from "../flames-screen";
 
 jest.mock("#/lib/api", () => ({ api: jest.fn(), apiWith: jest.fn(), authClient: jest.fn() }));
+jest.mock("#/features/session/account", () => ({ currentAccount: jest.fn(), isActive: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "key-1" }));
 jest.mock("#/features/session/store", () => ({ useMe: () => ({ user: { id: "me" } }) }));
@@ -59,7 +61,18 @@ function flamesOf(coins: bigint) {
     }),
   };
   jest.mocked(api).mockReturnValue(client as never);
+  signedIn();
   return written;
+}
+
+/** Signed in as one account; `switchAfter` makes another take over once a write was sent. */
+function signedIn({ switchAfter = false } = {}) {
+  let switched = false;
+  jest.mocked(currentAccount).mockImplementation(() => {
+    if (switchAfter) switched = true;
+    return { sessionId: "s", userId: "me", api: jest.mocked(api)() } as never;
+  });
+  jest.mocked(isActive).mockImplementation(() => !switched);
 }
 
 function show(children: ReactNode) {
@@ -117,5 +130,17 @@ describe("flames", () => {
     await fireEvent.press(screen.getByTestId("hint-to-wallet"));
     expect(router.push).toHaveBeenCalledWith("/wallet");
     expect(written.some((entry) => entry.name === "buy")).toBe(false);
+  });
+
+  it("keeps a hint bought for an account that is no longer in use out of the list", async () => {
+    const written = flamesOf(100n);
+    await show(<FlamesScreen />);
+    await fireEvent.press(await screen.findByTestId("flame-buy-hint"));
+    await screen.findByTestId("hint-after");
+    signedIn({ switchAfter: true });
+    await fireEvent.press(screen.getByTestId("hint-confirm"));
+    await waitFor(() => expect(written.at(-1)?.name).toBe("buy"));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText("同じクラスの人だよ")).toBeNull();
   });
 });

@@ -28,6 +28,24 @@ export function boxAs(): { account: Account | null; client: ReturnType<typeof bo
 export const stillActive = (account: Account | null): boolean =>
   account !== null && isActive(account);
 
+/**
+ * One write as the account signed in now (`send` is called at once, before
+ * any await, so `api()` in it is that account's). Its answer, or its
+ * refusal, belongs to that account: once another took over it is
+ * `undefined`, so nothing of it is shown under the next one.
+ */
+export async function asAccount<T>(send: () => Promise<T>): Promise<T | undefined> {
+  const account = currentAccount();
+  if (!account) return undefined;
+  try {
+    const answer = await send();
+    return isActive(account) ? answer : undefined;
+  } catch (error) {
+    if (isActive(account)) throw error;
+    return undefined;
+  }
+}
+
 export function useSettings() {
   return useQuery(boxQueries.settings(boxClient));
 }

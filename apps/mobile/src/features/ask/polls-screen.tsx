@@ -22,7 +22,7 @@ import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { errorMessage } from "#/lib/errors";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
-import { complimentClient } from "./data";
+import { asAccount, complimentClient } from "./data";
 import { showAskError } from "./parts";
 
 /** Tile colours of the four choices, in order (the web's). */
@@ -144,10 +144,10 @@ function PollView({
     const hold = new Promise((resolve) => setTimeout(resolve, PICK_HOLD_MS));
     try {
       const [answer] = await Promise.all([
-        complimentClient().vote({ pollId: poll.id, userId: user.id }),
+        asAccount(() => complimentClient().vote({ pollId: poll.id, userId: user.id })),
         hold,
       ]);
-      onRound(answer.round);
+      if (answer) onRound(answer.round);
     } catch (error) {
       setPicked(null);
       fail(error);
@@ -157,11 +157,12 @@ function PollView({
     if (locked) return;
     setBusy(kind);
     try {
-      const answer =
+      const answer = await asAccount<{ round?: ask.Round }>(() =>
         kind === "shuffle"
-          ? await complimentClient().shufflePoll({ pollId: poll.id })
-          : await complimentClient().skipPoll({ pollId: poll.id });
-      onRound(answer.round);
+          ? complimentClient().shufflePoll({ pollId: poll.id })
+          : complimentClient().skipPoll({ pollId: poll.id }),
+      );
+      if (answer) onRound(answer.round);
     } catch (error) {
       // Everyone who could be shown is on screen already: nothing went wrong.
       if (kind === "shuffle" && errorReason(error) === "NOT_ENOUGH_FRIENDS")

@@ -25,7 +25,7 @@ import { EmptyState, Spinner } from "#/components/page";
 import { useMe } from "#/features/session/store";
 import { PullRefreshControl } from "#/lib/pull-refresh";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
-import { boxClient, promptClient } from "./data";
+import { asAccount, boxClient, promptClient } from "./data";
 import { Age, Counter, MoreButton, Picture, ReportSheet, Sender, showAskError } from "./parts";
 import { PromptState } from "./prompt-card";
 
@@ -110,9 +110,9 @@ function OwnerView({ prompt }: { prompt: ask.Prompt }) {
       {
         text: t("prompts.page.confirmClose.confirm"),
         onPress: () =>
-          void promptClient()
-            .closePrompt({ promptId: prompt.id })
-            .then(() => {
+          void asAccount(() => promptClient().closePrompt({ promptId: prompt.id }))
+            .then((answer) => {
+              if (!answer) return;
               refreshPrompt(queryClient, prompt.id);
               Alert.alert(t("prompts.page.closedToast"));
             })
@@ -126,9 +126,9 @@ function OwnerView({ prompt }: { prompt: ask.Prompt }) {
         text: t("prompts.page.confirmDelete.confirm"),
         style: "destructive",
         onPress: () =>
-          void promptClient()
-            .deletePrompt({ promptId: prompt.id })
-            .then(() => {
+          void asAccount(() => promptClient().deletePrompt({ promptId: prompt.id }))
+            .then((answer) => {
+              if (!answer) return;
               queryClient.removeQueries({ queryKey: askKeys.prompt(prompt.id) });
               void queryClient.invalidateQueries({ queryKey: askKeys.promptsAll });
               router.back();
@@ -236,13 +236,13 @@ function OwnerResponse({ response }: { response: ask.PromptResponse }) {
   const refresh = () => refreshPrompt(queryClient, response.promptId);
   const publish = useMutation({
     mutationFn: (published: boolean) =>
-      promptClient().setResponsePublished({ responseId: response.id, published }),
-    onSuccess: refresh,
+      asAccount(() => promptClient().setResponsePublished({ responseId: response.id, published })),
+    onSuccess: (answer) => answer && refresh(),
     onError: showAskError,
   });
   const release = useMutation({
-    mutationFn: () => promptClient().releaseResponse({ responseId: response.id }),
-    onSuccess: refresh,
+    mutationFn: () => asAccount(() => promptClient().releaseResponse({ responseId: response.id })),
+    onSuccess: (answer) => answer && refresh(),
     onError: showAskError,
   });
   const confirm = (
@@ -258,8 +258,9 @@ function OwnerResponse({ response }: { response: ask.PromptResponse }) {
         text: label,
         style: "destructive",
         onPress: () =>
-          void run()
-            .then(() => {
+          void asAccount(run)
+            .then((answer) => {
+              if (answer === undefined) return;
               refresh();
               Alert.alert(done);
             })
@@ -274,6 +275,7 @@ function OwnerResponse({ response }: { response: ask.PromptResponse }) {
       async () => {
         await boxClient().blockSender({ target: { case: "promptResponseId", value: response.id } });
         void queryClient.invalidateQueries({ queryKey: askKeys.blocks });
+        return true;
       },
       t("inbox.toast.blocked"),
     );
@@ -485,13 +487,16 @@ function RespondForm({ prompt }: { prompt: ask.Prompt }) {
   const name = prompt.owner?.displayName ?? "";
   const send = useMutation({
     mutationFn: () =>
-      promptClient().respondToPrompt({
-        promptId: prompt.id,
-        text: text.trim(),
-        signed,
-        imageAssetId: "",
-      }),
-    onSuccess: () => {
+      asAccount(() =>
+        promptClient().respondToPrompt({
+          promptId: prompt.id,
+          text: text.trim(),
+          signed,
+          imageAssetId: "",
+        }),
+      ),
+    onSuccess: (answer) => {
+      if (!answer) return;
       Alert.alert(t("prompts.page.responded"));
       refreshPrompt(queryClient, prompt.id);
     },

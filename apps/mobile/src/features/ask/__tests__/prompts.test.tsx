@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
 import { NewPromptScreen } from "../new-prompt-screen";
@@ -13,6 +14,7 @@ import { PromptScreen } from "../prompt-screen";
 import { PromptsScreen } from "../prompts-screen";
 
 jest.mock("#/lib/api", () => ({ api: jest.fn(), apiWith: jest.fn(), authClient: jest.fn() }));
+jest.mock("#/features/session/account", () => ({ currentAccount: jest.fn(), isActive: jest.fn() }));
 let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
@@ -74,7 +76,18 @@ function promptsOf() {
     }),
   };
   jest.mocked(api).mockReturnValue(client as never);
+  signedIn();
   return written;
+}
+
+/** Signed in as one account; `switchAfter` makes another take over once a write was sent. */
+function signedIn({ switchAfter = false } = {}) {
+  let switched = false;
+  jest.mocked(currentAccount).mockImplementation(() => {
+    if (switchAfter) switched = true;
+    return { sessionId: "s", userId: "me", api: jest.mocked(api)() } as never;
+  });
+  jest.mocked(isActive).mockImplementation(() => !switched);
 }
 
 function show(children: ReactNode, queryClient = testQueryClient()) {
@@ -180,5 +193,16 @@ describe("prompts", () => {
         },
       ]),
     );
+  });
+
+  it("opens no prompt made for an account that is no longer in use", async () => {
+    const written = promptsOf();
+    await show(<NewPromptScreen />);
+    await fireEvent.press(screen.getByText("私の好きなところは?"));
+    signedIn({ switchAfter: true });
+    await fireEvent.press(screen.getByTestId("prompt-submit"));
+    await waitFor(() => expect(written).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });

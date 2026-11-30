@@ -14,7 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "#/components/button";
 import { EmojiPicker } from "#/features/emoji/picker";
 import { sticker, useTheme } from "#/lib/theme";
-import { promptClient } from "./data";
+import { asAccount, promptClient } from "./data";
 import { Counter, showAskError } from "./parts";
 
 /**
@@ -35,13 +35,16 @@ export function NewPromptScreen() {
   const create = useMutation({
     mutationFn: async () =>
       (
-        await promptClient().createPrompt({
-          text: text.trim(),
-          emoji,
-          durationSeconds: PROMPT_DURATIONS[duration],
-        })
-      ).prompt!,
+        await asAccount(() =>
+          promptClient().createPrompt({
+            text: text.trim(),
+            emoji,
+            durationSeconds: PROMPT_DURATIONS[duration],
+          }),
+        )
+      )?.prompt,
     onSuccess: (prompt) => {
+      if (!prompt) return;
       void queryClient.invalidateQueries({ queryKey: askKeys.promptsAll });
       router.replace(`/ask/p/${prompt.id}`);
     },
