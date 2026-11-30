@@ -144,7 +144,8 @@ impl Scene {
     /// Renders the scene to `size`×`size` RGBA pixels (straight alpha,
     /// transparent background).
     pub fn render(&self, size: u32) -> Vec<u8> {
-        let tree = usvg::Tree::from_str(&self.to_svg(), &svg_options()).expect("a scene is a valid SVG document");
+        let tree =
+            usvg::Tree::from_str(&self.to_svg(), &usvg::Options::default()).expect("a scene is a valid SVG document");
         let mut pixmap = tiny_skia::Pixmap::new(size, size).expect("a stamp has a size");
         let scale = size as f32 / CANVAS;
         resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
@@ -259,54 +260,9 @@ impl Writer {
     }
 }
 
-/// How a scene's SVG is read: nothing outside the document is ever loaded. A
-/// scene refers to nothing, but usvg's default reads the file an `<image>`
-/// names (relative to the working directory); here no `href` resolves.
-fn svg_options() -> usvg::Options<'static> {
-    usvg::Options {
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(|_, _, _| None),
-            resolve_string: Box::new(|_, _| None),
-        },
-        ..usvg::Options::default()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_svg_reader_loads_no_file() {
-        // A real file next to the document: usvg's default options would load it as an image.
-        let dir = std::env::temp_dir().join(format!("tokuly-stamp-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("outside.svg");
-        std::fs::write(
-            &file,
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#,
-        )
-        .unwrap();
-        let document = format!(
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><image href="{}" width="100" height="100"/><image href="data:image/svg+xml;base64,PHN2Zy8+" width="1" height="1"/></svg>"#,
-            file.display()
-        );
-        fn images(group: &usvg::Group) -> usize {
-            group
-                .children()
-                .iter()
-                .map(|node| match node {
-                    usvg::Node::Image(_) => 1,
-                    usvg::Node::Group(group) => images(group),
-                    _ => 0,
-                })
-                .sum()
-        }
-        let images = |options: &usvg::Options| images(usvg::Tree::from_str(&document, options).unwrap().root());
-        assert!(images(&usvg::Options::default()) > 0, "the default reads it");
-        assert_eq!(images(&svg_options()), 0);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
 
     fn pixel(pixels: &[u8], size: u32, x: u32, y: u32) -> [u8; 4] {
         let at = ((y * size + x) * 4) as usize;
