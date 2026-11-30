@@ -12,7 +12,10 @@ vi.mock("@tokuly/realtime", () => ({
 }));
 vi.mock("#/lib/api", () => ({ api: () => ({ session: {} }) }));
 vi.mock("#/lib/realtime-identity", () => ({ restartWhenSessionChanges: () => {} }));
-vi.stubGlobal("window", { localStorage: { getItem: () => "device", setItem: () => {} } });
+vi.stubGlobal("window", {
+  addEventListener: () => {},
+  localStorage: { getItem: () => "device", setItem: () => {} },
+});
 vi.stubGlobal("document", { addEventListener: () => {} });
 
 const { onFramesLoading } = await import("./realtime");
