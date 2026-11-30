@@ -103,6 +103,12 @@ impl Notify {
         }
         if cfg.apns_enabled() {
             channels.push(Arc::new(Apns::new(&cfg.apns_key_p8, &cfg.apns_key_id, &cfg.apns_team_id, &cfg.apns_topic)?));
+            channels.push(Arc::new(Apns::voip(
+                &cfg.apns_key_p8,
+                &cfg.apns_key_id,
+                &cfg.apns_team_id,
+                &cfg.apns_topic,
+            )?));
         }
         let channels = channels.into_iter().map(|channel| (channel.kind() as i32, channel)).collect();
 

@@ -15,8 +15,12 @@ use std::{collections::HashSet, time::Duration};
 
 use redis::AsyncCommands as _;
 use serde::{Deserialize, Serialize};
-use tokuly_core::{jobs::JobOptions, outbound::Localized, prelude::*};
-use tokuly_proto::notify::PushPreview;
+use tokuly_core::{
+    jobs::JobOptions,
+    outbound::{CallSignal, Localized},
+    prelude::*,
+};
+use tokuly_proto::notify::{PushChannelKind, PushPreview};
 
 use crate::{
     Notify, blocks, categories,
@@ -68,6 +72,9 @@ pub struct PushJob {
     /// The producer's text does not name `actor_id`, so no rendering may.
     #[serde(default)]
     pub actor_unnamed: bool,
+    /// The notification rings a call on the device, or stops it ringing.
+    #[serde(default)]
+    pub call: Option<CallSignal>,
     pub created_at: Time,
 }
 
@@ -91,15 +98,37 @@ pub(crate) fn job_options() -> JobOptions {
     JobOptions { concurrency: 16, lease: Duration::from_secs(60), max_deliver: MAX_ATTEMPTS }
 }
 
-/// How insistently a job's notification is delivered: urgent requests at the
-/// top, then the time-critical categories, then everything else.
+/// How insistently a job's notification is delivered: urgent requests and
+/// calls at the top, then the time-critical categories, then everything else.
 fn priority_of(job: &PushJob) -> PushPriority {
-    if job.urgent {
+    if job.urgent || job.call.is_some() {
         PushPriority::Urgent
     } else if categories::find(&job.category).is_some_and(|c| c.high_priority) {
         PushPriority::High
     } else {
         PushPriority::Normal
+    }
+}
+
+/// Whether a registration on `channel` gets a push about a call (`call`).
+///
+/// A VoIP registration exists for ringing only: Apple ends an app that is
+/// woken by a VoIP push and does not show a call. Where a session has one, it
+/// rings instead of the session's ordinary APNs registration, so the phone
+/// does not ring and show a notification at once. A ring stopped by another
+/// device is told only to apps that run code for a push (FCM's data-only
+/// messages); an iOS app ringing through CallKit is running and hears of it
+/// from the server directly, and a browser has nothing ringing to stop.
+fn reaches(channel: i32, call: Option<CallSignal>, session_has_voip: bool) -> bool {
+    const FCM: i32 = PushChannelKind::PUSH_CHANNEL_KIND_FCM as i32;
+    const APNS: i32 = PushChannelKind::PUSH_CHANNEL_KIND_APNS as i32;
+    const APNS_VOIP: i32 = PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP as i32;
+    match (channel, call) {
+        (APNS_VOIP, call) => call == Some(CallSignal::Ring),
+        (APNS, Some(CallSignal::Ring)) => !session_has_voip,
+        (FCM, _) => true,
+        (_, Some(CallSignal::Stop)) => false,
+        _ => true,
     }
 }
 
@@ -176,6 +205,11 @@ impl Notify {
             _ => None,
         };
         let already_delivered = self.delivered_devices(job.id).await?;
+        let voip_sessions: HashSet<Uuid> = devices
+            .iter()
+            .filter(|device| device.channel == PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP as i32)
+            .map(|device| device.session_id)
+            .collect();
 
         let mut sends = Vec::new();
         for device in devices {
@@ -183,6 +217,9 @@ impl Notify {
                 // Signed out or revoked: this device must stay silent.
                 devices::delete(&self.core, device.id).await?;
                 report.removed += 1;
+                continue;
+            }
+            if !reaches(device.channel, job.call, voip_sessions.contains(&device.session_id)) {
                 continue;
             }
             if already_delivered.contains(&device.id) {
@@ -235,6 +272,7 @@ impl Notify {
             badge: job.badge,
             data: job.data.clone(),
             priority: priority_of(job),
+            call: job.call,
             ttl_seconds: self.cfg.push_ttl_seconds,
             sent_at: job.created_at,
         }
@@ -329,6 +367,7 @@ mod tests {
             refs: Vec::new(),
             urgent,
             actor_unnamed: false,
+            call: None,
             created_at: now(),
         }
     }
@@ -343,6 +382,39 @@ mod tests {
             PushPriority::Urgent,
             "urgency is the producer's call, whatever the category"
         );
+    }
+
+    #[test]
+    fn calls_are_delivered_at_the_highest_priority() {
+        let mut ring = job("chat", false);
+        ring.call = Some(CallSignal::Stop);
+        assert_eq!(priority_of(&ring), PushPriority::Urgent);
+    }
+
+    #[test]
+    fn a_ring_takes_the_voip_registration_and_a_silent_stop_only_android() {
+        let [web, fcm, apns, voip] = [
+            PushChannelKind::PUSH_CHANNEL_KIND_WEB_PUSH,
+            PushChannelKind::PUSH_CHANNEL_KIND_FCM,
+            PushChannelKind::PUSH_CHANNEL_KIND_APNS,
+            PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP,
+        ]
+        .map(|kind| kind as i32);
+        let (ring, missed, stop) = (Some(CallSignal::Ring), Some(CallSignal::Missed), Some(CallSignal::Stop));
+        // Everything but calls goes where it always went; never to VoIP.
+        assert!(reaches(web, None, false) && reaches(fcm, None, false) && reaches(apns, None, true));
+        assert!(!reaches(voip, None, true));
+        // A ring: VoIP instead of the alert where the session has both.
+        assert!(reaches(voip, ring, true));
+        assert!(!reaches(apns, ring, true));
+        assert!(reaches(apns, ring, false), "an app without PushKit still hears it ring");
+        assert!(reaches(fcm, ring, false) && reaches(web, ring, false));
+        // Missed: shown everywhere a notification can be, never through VoIP.
+        assert!(reaches(apns, missed, true) && reaches(fcm, missed, false) && reaches(web, missed, false));
+        assert!(!reaches(voip, missed, true));
+        // Answered elsewhere: only Android's app code needs telling.
+        assert!(reaches(fcm, stop, false));
+        assert!(!reaches(apns, stop, true) && !reaches(web, stop, false) && !reaches(voip, stop, true));
     }
 
     #[test]

@@ -11,7 +11,7 @@ use sqlx::{Postgres, Transaction};
 use tokuly_core::{keys::b64url_decode, prelude::*};
 use tokuly_proto::{
     common::Platform,
-    notify::{PushChannelKind, PushDevice, RegisterDeviceRequest, register_device_request::Token},
+    notify::{ApnsToken, PushChannelKind, PushDevice, RegisterDeviceRequest, register_device_request::Token},
 };
 
 use crate::{
@@ -49,6 +49,17 @@ pub fn validate(policy: &EndpointPolicy, request: RegisterDeviceRequest) -> AppR
         if platform == Platform::PLATFORM_UNSPECIFIED { default } else { platform }
     };
 
+    // An APNs device token, for alerts or (from PushKit) for VoIP pushes.
+    let apns_device = |channel: PushChannelKind, apns: Box<ApnsToken>| NewDevice {
+        channel,
+        platform: or_default(Platform::PLATFORM_IOS),
+        token: apns.token.trim().to_ascii_lowercase(),
+        p256dh: None,
+        auth: None,
+        apns_sandbox: apns.sandbox,
+        locale: locale.clone(),
+        device_name: device_name.clone(),
+    };
     let Some(token) = request.token else {
         bail!(invalid, "TOKEN_REQUIRED", "a push subscription or device token is required");
     };
@@ -95,19 +106,8 @@ pub fn validate(policy: &EndpointPolicy, request: RegisterDeviceRequest) -> AppR
                 device_name,
             }
         }
-        Token::Apns(apns) => {
-            let token = apns.token.trim().to_ascii_lowercase();
-            NewDevice {
-                channel: PushChannelKind::PUSH_CHANNEL_KIND_APNS,
-                platform: or_default(Platform::PLATFORM_IOS),
-                token,
-                p256dh: None,
-                auth: None,
-                apns_sandbox: apns.sandbox,
-                locale,
-                device_name,
-            }
-        }
+        Token::Apns(apns) => apns_device(PushChannelKind::PUSH_CHANNEL_KIND_APNS, apns),
+        Token::ApnsVoip(apns) => apns_device(PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP, apns),
     })
 }
 
@@ -240,6 +240,7 @@ pub async fn list(core: &Core, user_id: Uuid) -> AppResult<Vec<DeviceRow>> {
 #[derive(Debug, sqlx::FromRow)]
 pub struct DeliveryDevice {
     pub id: Uuid,
+    pub session_id: Uuid,
     pub channel: i32,
     pub token: String,
     pub p256dh: Option<Vec<u8>>,
@@ -265,7 +266,7 @@ impl DeliveryDevice {
 /// still alive.
 pub async fn for_delivery(core: &Core, user_id: Uuid) -> AppResult<Vec<DeliveryDevice>> {
     Ok(sqlx::query_as(
-        "SELECT d.id, d.channel, d.token, d.p256dh, d.auth, d.apns_sandbox, d.locale,
+        "SELECT d.id, d.session_id, d.channel, d.token, d.p256dh, d.auth, d.apns_sandbox, d.locale,
                 (s.revoked_at IS NOT NULL OR s.expires_at <= now()) AS session_ended
          FROM push_devices d JOIN sessions s ON s.id = d.session_id
          WHERE d.user_id = $1
@@ -369,13 +370,24 @@ mod tests {
         );
 
         let apns = |token: &str, sandbox: bool| RegisterDeviceRequest {
-            token: Some(Token::from(ApnsToken { token: token.into(), sandbox, ..Default::default() })),
+            token: Some(Token::Apns(Box::new(ApnsToken { token: token.into(), sandbox, ..Default::default() }))),
             ..Default::default()
         };
         let device = validate(&policy(), apns(&"AB".repeat(32), true)).unwrap();
         assert_eq!(
             (device.platform, device.token, device.apns_sandbox),
             (Platform::PLATFORM_IOS, "ab".repeat(32), true)
+        );
+
+        // PushKit's VoIP token: the same shape, a channel of its own.
+        let voip = RegisterDeviceRequest {
+            token: Some(Token::ApnsVoip(Box::new(ApnsToken { token: "CD".repeat(32), ..Default::default() }))),
+            ..Default::default()
+        };
+        let device = validate(&policy(), voip).unwrap();
+        assert_eq!(
+            (device.channel, device.platform, device.token),
+            (PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP, Platform::PLATFORM_IOS, "cd".repeat(32))
         );
     }
 

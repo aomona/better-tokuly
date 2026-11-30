@@ -82,6 +82,25 @@ pub struct NotificationRequest {
     /// for account deletion.
     #[serde(default)]
     pub actor_unnamed: bool,
+    /// The notification rings a call on the device, or stops it ringing.
+    #[serde(default)]
+    pub call: Option<CallSignal>,
+}
+
+/// What a notification does to an incoming call that the app shows on the
+/// system's call screen (CallKit, Android's ConnectionService). The app
+/// rings the device itself, so these pushes reach its code instead of
+/// the notification tray: Android gets them as data-only messages, iOS
+/// as VoIP pushes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CallSignal {
+    /// The call rings now.
+    Ring,
+    /// The call stopped ringing unanswered; the notification says the call was missed.
+    Missed,
+    /// The call was answered or declined on another device. Nothing is shown.
+    Stop,
 }
 
 impl NotificationRequest {
@@ -101,6 +120,7 @@ impl NotificationRequest {
             urgent: false,
             data: serde_json::Value::Null,
             actor_unnamed: false,
+            call: None,
         }
     }
 
@@ -151,6 +171,13 @@ impl NotificationRequest {
     /// Marks the notification urgent (see [`Self::urgent`]).
     pub fn urgent(mut self) -> Self {
         self.urgent = true;
+        self
+    }
+
+    /// Marks the notification as ringing a call, or stopping one ringing
+    /// (see [`CallSignal`]).
+    pub fn call(mut self, signal: CallSignal) -> Self {
+        self.call = Some(signal);
         self
     }
 }

@@ -7,7 +7,7 @@
 //! hours, mutes) and about retries lives in `delivery.rs`, not here.
 use async_trait::async_trait;
 use sha2::{Digest as _, Sha256};
-use tokuly_core::{egress, keys::b64url, prelude::*};
+use tokuly_core::{egress, keys::b64url, outbound::CallSignal, prelude::*};
 use tokuly_proto::notify::PushChannelKind;
 
 pub mod apns;
@@ -82,6 +82,18 @@ pub struct PushMessage {
     /// How long the push service keeps the message for an offline device.
     pub ttl_seconds: u32,
     pub sent_at: Time,
+    /// The message rings a call, or stops it ringing: it is for the app's
+    /// code, which shows the system's call screen (see [`CallSignal`]).
+    pub call: Option<CallSignal>,
+}
+
+/// How a call signal is named in a push's data.
+pub fn call_signal_name(signal: CallSignal) -> &'static str {
+    match signal {
+        CallSignal::Ring => "ring",
+        CallSignal::Missed => "missed",
+        CallSignal::Stop => "stop",
+    }
 }
 
 impl PushMessage {
@@ -266,6 +278,7 @@ pub(crate) fn sample_message() -> PushMessage {
         priority: PushPriority::High,
         ttl_seconds: 3600,
         sent_at: chrono::DateTime::from_timestamp(1_800_000_000, 0).expect("valid timestamp"),
+        call: None,
     }
 }
 

@@ -20,7 +20,7 @@ use serde::Serialize;
 use serde_json::json;
 use tokuly_proto::notify::PushChannelKind;
 
-use super::{PushChannel, PushMessage, PushOutcome, PushTarget, Trim, collapse_id, fit_value};
+use super::{PushChannel, PushMessage, PushOutcome, PushTarget, Trim, call_signal_name, collapse_id, fit_value};
 
 /// APNs' limit for a notification payload.
 const MAX_PAYLOAD_BYTES: usize = 4096;
@@ -58,8 +58,10 @@ impl Connection {
 
 pub struct Apns {
     credentials: Credentials,
-    /// The app's bundle ID.
+    /// The app's bundle ID; `<bundle ID>.voip` for VoIP pushes.
     topic: String,
+    /// Sends VoIP pushes (PushKit) to VoIP tokens rather than alerts.
+    voip: bool,
     production: Mutex<Connection>,
     /// Tokens issued to development builds only exist in the sandbox environment.
     sandbox: Mutex<Connection>,
@@ -69,6 +71,15 @@ impl Apns {
     /// `key_p8` is the content of the `.p8` file (PKCS#8 PEM). Environment
     /// variables often carry it on one line, so literal `\n` is accepted.
     pub fn new(key_p8: &str, key_id: &str, team_id: &str, topic: &str) -> anyhow::Result<Self> {
+        Self::build(key_p8, key_id, team_id, topic.trim().to_owned(), false)
+    }
+
+    /// The VoIP channel of the same app: ringing calls to PushKit tokens.
+    pub fn voip(key_p8: &str, key_id: &str, team_id: &str, topic: &str) -> anyhow::Result<Self> {
+        Self::build(key_p8, key_id, team_id, format!("{}.voip", topic.trim()), true)
+    }
+
+    fn build(key_p8: &str, key_id: &str, team_id: &str, topic: String, voip: bool) -> anyhow::Result<Self> {
         let credentials = Credentials {
             key_p8: key_p8.trim().replace("\\n", "\n"),
             key_id: key_id.trim().to_owned(),
@@ -78,7 +89,8 @@ impl Apns {
             production: Connection::new(credentials.client(Endpoint::Production)?),
             sandbox: Connection::new(credentials.client(Endpoint::Sandbox)?),
             credentials,
-            topic: topic.trim().to_owned(),
+            topic,
+            voip,
         })
     }
 
@@ -88,6 +100,16 @@ impl Apns {
 
     /// The delivery options: the `apns-*` request headers.
     pub fn options<'a>(&'a self, message: &PushMessage, collapse: Option<&'a str>) -> NotificationOptions<'a> {
+        if self.voip {
+            return NotificationOptions {
+                apns_topic: Some(&self.topic),
+                apns_push_type: Some(PushType::Voip),
+                apns_priority: Some(Priority::High),
+                // Now or never: a call that rings late has ended.
+                apns_expiration: Some(0),
+                ..Default::default()
+            };
+        }
         NotificationOptions {
             apns_topic: Some(&self.topic),
             apns_push_type: Some(PushType::Alert),
@@ -124,13 +146,14 @@ impl PayloadLike for Notification<'_> {
 #[async_trait]
 impl PushChannel for Apns {
     fn kind(&self) -> PushChannelKind {
-        PushChannelKind::PUSH_CHANNEL_KIND_APNS
+        if self.voip { PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP } else { PushChannelKind::PUSH_CHANNEL_KIND_APNS }
     }
 
     async fn send(&self, target: &PushTarget, message: &PushMessage) -> PushOutcome {
         let collapse = message.collapse_key.as_deref().map(collapse_id);
+        let build = if self.voip { voip_payload } else { payload };
         let notification = Notification {
-            payload: fit_value(MAX_PAYLOAD_BYTES, |trim| payload(message, trim)),
+            payload: fit_value(MAX_PAYLOAD_BYTES, |trim| build(message, trim)),
             device_token: &target.token,
             options: self.options(message, collapse.as_deref()),
         };
@@ -192,6 +215,27 @@ pub fn payload(message: &PushMessage, trim: Trim) -> serde_json::Value {
         payload["urgent"] = json!(true);
     }
     payload["aps"] = aps;
+    payload
+}
+
+/// A VoIP push: no `aps` dictionary (iOS shows nothing for it), only what
+/// the app reports to CallKit.
+pub fn voip_payload(message: &PushMessage, trim: Trim) -> serde_json::Value {
+    let mut payload = json!({
+        "kind": message.kind,
+        "category": message.category,
+        "path": message.path,
+        "url": message.url,
+        "title": trim.title(&message.title),
+        "body": trim.body(&message.body),
+        "sent_at": message.sent_at.timestamp(),
+    });
+    if let Some(signal) = message.call {
+        payload["call"] = json!(call_signal_name(signal));
+    }
+    if trim.keeps_extra_data() && !message.data.is_null() {
+        payload["data"] = message.data.clone();
+    }
     payload
 }
 
@@ -362,6 +406,26 @@ mod tests {
         let options = apns.options(&relaxed, None);
         assert!(matches!(options.apns_priority, Some(Priority::Normal)));
         assert!(options.apns_collapse_id.is_none());
+    }
+
+    #[test]
+    fn voip_pushes_ring_now_or_never_without_an_alert() {
+        use tokuly_core::outbound::CallSignal;
+        let voip = Apns::voip(&test_key(), "KEYID", "TEAMID", " app.tokuly ").unwrap();
+        assert_eq!(voip.kind(), PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP);
+        let ring = PushMessage { call: Some(CallSignal::Ring), ..sample_message() };
+        let options = voip.options(&ring, None);
+        assert_eq!(options.apns_topic, Some("app.tokuly.voip"));
+        assert!(matches!(options.apns_push_type, Some(PushType::Voip)));
+        assert!(matches!(options.apns_priority, Some(Priority::High)));
+        assert_eq!(options.apns_expiration, Some(0));
+
+        let payload = voip_payload(&ring, Trim::NONE);
+        assert!(payload.get("aps").is_none(), "iOS shows nothing for a VoIP push; CallKit does");
+        assert_eq!(payload["call"], "ring");
+        assert_eq!(payload["title"], "ありす");
+        assert_eq!(payload["data"], json!({ "conversation_id": "42" }));
+        assert_eq!(payload["sent_at"], 1_800_000_000);
     }
 
     #[test]

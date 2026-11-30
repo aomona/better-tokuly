@@ -431,6 +431,9 @@ enum PushChannelKind {
   PUSH_CHANNEL_KIND_FCM = 2;
   // Apple Push Notification service (iOS).
   PUSH_CHANNEL_KIND_APNS = 3;
+  // APNs VoIP pushes (iOS PushKit): incoming calls only, which the app
+  // reports to CallKit. Available whenever APNs is.
+  PUSH_CHANNEL_KIND_APNS_VOIP = 4;
 }
 
 message GetPushConfigRequest {}
@@ -476,6 +479,10 @@ message RegisterDeviceRequest {
       (tokuly.common.v1.reason) = "TOKEN_INVALID"
     ];
     ApnsToken apns = 3;
+    // PushKit's VoIP token: ringing calls come to it instead of `apns`
+    // (registered next to it, by the same session), and nothing else does.
+    // The app must report every VoIP push to CallKit as an incoming call.
+    ApnsToken apns_voip = 7;
   }
   tokuly.common.v1.Platform platform = 4;
   // BCP 47 language of the device; its notifications are written in it.

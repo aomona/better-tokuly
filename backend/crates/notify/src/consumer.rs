@@ -137,19 +137,18 @@ pub struct Plan {
 /// Applies the recipient's preferences to a request. Mutes are handled
 /// before this (they drop the request entirely).
 ///
-/// The push pause and quiet hours mean "not now", and a request the producer
-/// marked urgent (an incoming call, an SOS) is exactly what cannot wait: it
-/// is pushed regardless. A category switched off and a mute mean "never from
-/// this", so they hold for urgent requests too.
+/// The push pause and quiet hours mean "not now", and a request that
+/// [cannot wait](cannot_wait) is pushed regardless. A category switched off
+/// and a mute mean "never from this", so they hold for those requests too.
 pub fn plan(request: &NotificationRequest, category: &Category, recipient: &DeliveryContext, now: Time) -> Plan {
     let inbox = request.inbox && (recipient.inbox || category.inbox_locked);
     let push = if !request.push {
         Err(PushSkip::NotRequested)
     } else if !recipient.push {
         Err(PushSkip::CategoryOff)
-    } else if !request.urgent && recipient.push_paused_at(now) {
+    } else if !cannot_wait(request) && recipient.push_paused_at(now) {
         Err(PushSkip::Paused)
-    } else if !request.urgent && recipient.quiet_at(now) {
+    } else if !cannot_wait(request) && recipient.quiet_at(now) {
         Err(PushSkip::QuietHours)
     } else if !recipient.has_devices {
         Err(PushSkip::NoDevices)
@@ -157,6 +156,12 @@ pub fn plan(request: &NotificationRequest, category: &Category, recipient: &Deli
         Ok(())
     };
     Plan { inbox, push }
+}
+
+/// A request the producer marked urgent (an incoming call, an SOS), or one
+/// that stops a call ringing: the ring got through, so its end must too.
+pub fn cannot_wait(request: &NotificationRequest) -> bool {
+    request.urgent || request.call.is_some()
 }
 
 /// Records that an event is being handled. `false` when it already was.
@@ -222,6 +227,7 @@ fn push_job(
         refs: withdrawable_refs.to_vec(),
         urgent: request.urgent,
         actor_unnamed: request.actor_unnamed,
+        call: request.call,
         created_at: event.occurred_at,
     }
 }
@@ -391,13 +397,13 @@ impl Notify {
     async fn push_budget_left(&self, request: &NotificationRequest) -> AppResult<bool> {
         let user_id = request.user_id;
         if let Some(actor_id) = request.actor_id {
-            let kind = if request.urgent { "urgent" } else { "push" };
+            let kind = if cannot_wait(request) { "urgent" } else { "push" };
             let key = format!("notify-{kind}:{user_id}:{actor_id}");
             if !self.within_rate(&key, self.cfg.push_rate_per_sender_per_minute).await? {
                 return Ok(false);
             }
         }
-        if request.urgent {
+        if cannot_wait(request) {
             return Ok(true);
         }
         self.within_rate(&format!("notify-push:{user_id}"), self.cfg.push_rate_per_minute).await
@@ -530,6 +536,15 @@ mod tests {
         assert_eq!(plan(&urgent().inbox_only(), chat(), &silenced, night()).push, Err(PushSkip::NotRequested));
         let no_devices = DeliveryContext { has_devices: false, ..silenced };
         assert_eq!(plan(&urgent(), chat(), &no_devices, night()).push, Err(PushSkip::NoDevices));
+    }
+
+    #[test]
+    fn the_end_of_a_ring_gets_through_like_the_ring() {
+        use tokuly_core::outbound::CallSignal;
+        let silenced = DeliveryContext { push_paused: true, quiet_enabled: true, ..recipient() };
+        for signal in [CallSignal::Missed, CallSignal::Stop] {
+            assert_eq!(plan(&request().call(signal), chat(), &silenced, night()).push, Ok(()));
+        }
     }
 
     #[test]

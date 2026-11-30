@@ -46,6 +46,31 @@ and a category whose push is switched off stay silent. They are delivered at
 the highest priority of every channel (table below), and the inbox entry
 carries `urgent = true`.
 
+**Calls** (`NotificationRequest::call(CallSignal)`): a call the app shows
+on the system's call screen (CallKit, Android's ConnectionService) is rung
+by the app itself, so its pushes go to the app's code, not to the
+notification tray. `Ring` rings it; `Missed` stops it ringing and says it
+was missed; `Stop` stops it silently (answered or declined on another
+device). A request with a call signal passes rule 4 and the recipient's cap
+like an urgent one (the end of a ring has to follow the ring), and is
+delivered at the urgent priority.
+
+| Signal | FCM | APNs | APNs VoIP | Web Push |
+|---|---|---|---|---|
+| `Ring` | data-only | alert, only for a session without a VoIP registration | VoIP push | as usual |
+| `Missed` | data-only; the app posts the notification | alert | — | as usual |
+| `Stop` | data-only | — | — | — |
+
+A data-only FCM message carries `call` (`ring`, `missed`, `stop`), `title`,
+`body`, `channel_id` (the category), `tag` (the collapse ID), `path`,
+`sent_at` (Unix seconds) and the producer's `data` as JSON; its
+`collapse_key` makes a newer message of the call replace one still waiting
+for an offline phone. A VoIP push (`apns-push-type: voip`, topic
+`<bundle ID>.voip`, expiration 0) has no `aps` dictionary, only `call`,
+`title`, `body`, `kind`, `path`, `sent_at` and `data`: iOS ends an app that
+does not report it to CallKit. An iOS app ringing through CallKit is
+running, so it learns of a call answered elsewhere from the server itself.
+
 **Withdrawn content.** Every inbox entry records the IDs it refers to: its
 subject and every `*_id` value at the top level of its `data` (`comment_id`,
 `message_id`...), including those of events folded into it while unread.

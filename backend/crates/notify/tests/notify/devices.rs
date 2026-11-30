@@ -42,7 +42,7 @@ fn fcm_token(token: &str) -> RegisterDeviceRequest {
 
 fn apns_token(token: &str, sandbox: bool) -> RegisterDeviceRequest {
     RegisterDeviceRequest {
-        token: Some(Token::from(ApnsToken { token: token.into(), sandbox, ..Default::default() })),
+        token: Some(Token::Apns(Box::new(ApnsToken { token: token.into(), sandbox, ..Default::default() }))),
         ..Default::default()
     }
 }
@@ -82,7 +82,8 @@ async fn push_config_is_public_and_lists_configured_channels() {
         [
             PushChannelKind::PUSH_CHANNEL_KIND_WEB_PUSH,
             PushChannelKind::PUSH_CHANNEL_KIND_FCM,
-            PushChannelKind::PUSH_CHANNEL_KIND_APNS
+            PushChannelKind::PUSH_CHANNEL_KIND_APNS,
+            PushChannelKind::PUSH_CHANNEL_KIND_APNS_VOIP,
         ]
     );
 }

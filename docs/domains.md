@@ -276,8 +276,9 @@ Generic over `SubjectRef` (uses `core.subjects`).
 ## notify — 通知
 
 - Consumes `notify.requested`; stores an inbox entry (grouped by collapse
-  key) and delivers push: Web Push (VAPID), FCM, APNs (the latter two when
-  credentials are configured).
+  key) and delivers push: Web Push (VAPID), FCM, APNs and APNs VoIP (the
+  latter three when credentials are configured). Incoming calls ring the
+  app itself: data-only FCM messages, VoIP pushes.
 - Inbox: list, unread count, mark read/all read, delete.
 - Device push registrations per session.
 - Preferences: per kind category on/off for inbox and push, quiet hours,

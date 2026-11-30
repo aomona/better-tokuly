@@ -140,6 +140,7 @@ impl PushService for Notify {
                 refs: Vec::new(),
                 urgent: false,
                 actor_unnamed: false,
+                call: None,
                 created_at: now(),
             };
             self.enqueue_push(&job).await?;

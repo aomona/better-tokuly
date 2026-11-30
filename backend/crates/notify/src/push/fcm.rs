@@ -16,7 +16,8 @@ use serde_json::json;
 use tokuly_proto::notify::PushChannelKind;
 
 use super::{
-    PushChannel, PushMessage, PushOutcome, PushTarget, Trim, collapse_id, fit_json, network_failure, read_response,
+    PushChannel, PushMessage, PushOutcome, PushTarget, Trim, call_signal_name, collapse_id, fit_json, network_failure,
+    read_response,
 };
 
 const DEFAULT_ENDPOINT: &str = "https://fcm.googleapis.com";
@@ -121,8 +122,12 @@ impl PushChannel for Fcm {
 ///
 /// It is a notification message (the system tray shows it while the app is in
 /// the background) with a `data` block carrying what the app needs to route a
-/// tap. `data` values must be strings.
+/// tap. `data` values must be strings. A call is a data-only message instead
+/// ([`call_body`]).
 pub fn request_body(token: &str, message: &PushMessage, trim: Trim) -> serde_json::Value {
+    if message.call.is_some() {
+        return call_body(token, message, trim);
+    }
     let badge = message.badge.max(0);
     let mut data = json!({
         "kind": message.kind,
@@ -179,6 +184,43 @@ pub fn request_body(token: &str, message: &PushMessage, trim: Trim) -> serde_jso
             "apns": { "headers": apns_headers, "payload": { "aps": aps } },
         }
     })
+}
+
+/// A call ringing or ending: a data-only message, which Android hands to the
+/// app's code even while the app is closed (a notification message would go
+/// to the tray, and the app could not ring). The app shows the system's call
+/// screen, or ends it; for a missed call it posts the notification itself,
+/// from `title`, `body` and `channel_id`. A newer message of the same call
+/// replaces one still waiting for an offline device: a phone that comes back
+/// online after the call ended does not ring.
+pub fn call_body(token: &str, message: &PushMessage, trim: Trim) -> serde_json::Value {
+    let mut data = json!({
+        "kind": message.kind,
+        "category": message.category,
+        "channel_id": message.category,
+        "path": message.path,
+        "url": message.url,
+        "title": trim.title(&message.title),
+        "body": trim.body(&message.body),
+        "sent_at": message.sent_at.timestamp().to_string(),
+        "urgent": "true",
+    });
+    if let Some(signal) = message.call {
+        data["call"] = json!(call_signal_name(signal));
+    }
+    if let Some(id) = message.notification_id {
+        data["notification_id"] = json!(id.to_string());
+    }
+    if trim.keeps_extra_data() && !message.data.is_null() {
+        data["data"] = json!(message.data.to_string());
+    }
+    let mut android = json!({ "priority": "HIGH", "ttl": format!("{}s", message.ttl_seconds) });
+    if let Some(key) = &message.collapse_key {
+        let id = collapse_id(key);
+        android["collapse_key"] = json!(id);
+        data["tag"] = json!(id);
+    }
+    json!({ "message": { "token": token, "data": data, "android": android } })
 }
 
 /// What an FCM answer means. Errors look like
@@ -294,6 +336,30 @@ mod tests {
         assert_eq!(m["apns"]["headers"]["apns-priority"], "10");
         assert_eq!(m["apns"]["payload"]["aps"]["interruption-level"], "time-sensitive");
         assert_eq!(m["data"]["urgent"], "true");
+    }
+
+    #[test]
+    fn calls_are_data_only_so_the_app_can_ring() {
+        use tokuly_core::outbound::CallSignal;
+        let ring = PushMessage { call: Some(CallSignal::Ring), ..sample_message() };
+        let body = request_body("token-1", &ring, Trim::NONE);
+        let message = &body["message"];
+        assert!(message.get("notification").is_none(), "a notification message would go to the tray");
+        assert!(message.get("apns").is_none());
+        assert_eq!(message["android"]["priority"], "HIGH");
+        assert_eq!(message["android"]["collapse_key"], collapse_id("chat:42"));
+        assert!(message["android"].get("notification").is_none());
+        let data = &message["data"];
+        assert_eq!(data["call"], "ring");
+        assert_eq!((data["title"].as_str(), data["body"].as_str()), (Some("ありす"), Some("やっほー！")));
+        assert_eq!(data["channel_id"], "chat");
+        assert_eq!(data["tag"], collapse_id("chat:42"));
+        assert_eq!(data["sent_at"], "1800000000");
+        assert_eq!(data["data"], json!({ "conversation_id": "42" }).to_string());
+        assert!(data.as_object().unwrap().values().all(|value| value.is_string()), "FCM data values are strings");
+
+        let missed = PushMessage { call: Some(CallSignal::Missed), ..sample_message() };
+        assert_eq!(request_body("token-1", &missed, Trim::NONE)["message"]["data"]["call"], "missed");
     }
 
     #[test]

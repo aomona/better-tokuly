@@ -29,6 +29,7 @@ fn message() -> PushMessage {
         priority: PushPriority::High,
         ttl_seconds: 3600,
         sent_at: chrono::Utc::now(),
+        call: None,
     }
 }
 
