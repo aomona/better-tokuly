@@ -178,6 +178,7 @@ async fn a_deleted_comment_stays_reportable_by_those_who_received_it() {
     let events = ctx.app.events_by("engagement.report.created", bob.id).await;
     assert_eq!(events[0].data["subject_owner_id"], serde_json::json!(alice.id));
     assert_eq!(events[0].data["subject_title"], "コメント");
+    assert_eq!(events[0].data["forward_to_remote"], false, "only when asked");
     let stored: String = sqlx::query_scalar("SELECT subject_title FROM reports WHERE id = $1::uuid")
         .bind(&filed.id)
         .fetch_one(&ctx.app.core.db)
@@ -683,8 +684,11 @@ async fn moderators_resolve_a_reported_subject_like_its_reporters() {
     // Nobody reported them yet.
     assert!(lookup(moderator.id, SubjectType::SUBJECT_TYPE_VIDEO, &video_id).await.is_none());
 
-    let _: CreateReportResponse =
-        ctx.call("ReportService", "CreateReport", Some(&bob), &report(video.subject_ref())).await.unwrap();
+    // Asked to tell the subject's own server too: the event says so (the federation domain acts on it).
+    let forwarded = CreateReportRequest { forward_to_remote: true, ..report(video.subject_ref()) };
+    let _: CreateReportResponse = ctx.call("ReportService", "CreateReport", Some(&bob), &forwarded).await.unwrap();
+    let events = ctx.app.events_by("engagement.report.created", bob.id).await;
+    assert_eq!(events.last().unwrap().data["forward_to_remote"], true);
     ctx.report_comment(&bob, &comment.id).await.unwrap();
     // The owner hides the comment and makes the video private.
     let hide = HideCommentRequest { comment_id: comment.id.clone(), ..Default::default() };

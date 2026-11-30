@@ -137,6 +137,13 @@ follows both ways and its posts go at once, what it sends is acknowledged
 and dropped before anything is fetched for it, and it can no longer be
 looked up, followed or reported. Nothing is sent to its server.
 
+The reporter of an account elsewhere, or of one of its posts, may also ask
+for that server to be told (`forward_to_remote`, like Mastodon's "forward
+to the remote server"): this server sends it a `Flag` of its own (its
+instance actor, never the reporter) naming the account (and the post) with
+what the reporter wrote, once per report, while the server federates and
+the account is not suspended here.
+
 ## Likes, boosts, replies and mentions
 
 What accounts elsewhere do to a note of ours (`Like`, `Announce`, a public

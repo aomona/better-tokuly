@@ -46,26 +46,39 @@ export interface ReportDialogProps {
   onOpenChange(open: boolean): void;
   /** What the person is reporting, in words: "@handle のノート". Shown under the title. */
   label?: string;
+  /**
+   * The subject lives on another server (an account there, or its post):
+   * the person may ask for that server to be told too (`forwardToRemote`).
+   */
+  remote?: boolean;
 }
 
 /**
  * Reports a subject to the moderation team: pick what is wrong, optionally
  * say more. The report then shows up under "my reports" with its status.
  */
-export function ReportDialog({ subject, open, onOpenChange, label }: ReportDialogProps) {
+export function ReportDialog({ subject, open, onOpenChange, label, remote }: ReportDialogProps) {
   const { t } = useTranslation("engagement");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [category, setCategory] = useState<engagement.ReportCategory>();
   const [text, setText] = useState("");
+  const [forward, setForward] = useState(false);
 
   const close = () => {
     onOpenChange(false);
     setCategory(undefined);
     setText("");
+    setForward(false);
   };
   const send = useMutation({
-    mutationFn: () => reportClient().createReport({ subject, category, text: text.trim() }),
+    mutationFn: () =>
+      reportClient().createReport({
+        subject,
+        category,
+        text: text.trim(),
+        forwardToRemote: Boolean(remote) && forward,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: engagementKeys.reports });
       toast.success(t("report.sent"), {
@@ -138,6 +151,20 @@ export function ReportDialog({ subject, open, onOpenChange, label }: ReportDialo
         onChange={(event) => setText(event.target.value)}
         hint={t("report.detailsHint", { count: TEXT_MAX - text.length })}
       />
+      {remote && (
+        <label className="mt-3 flex items-start gap-2.5 rounded-2xl bg-surface-2 px-3 py-2.5">
+          <input
+            type="checkbox"
+            checked={forward}
+            onChange={(event) => setForward(event.target.checked)}
+            className="mt-1 size-4 shrink-0 accent-brand"
+          />
+          <span>
+            <span className="block text-sm font-bold">{t("report.forward")}</span>
+            <span className="block text-xs text-ink-soft">{t("report.forwardHint")}</span>
+          </span>
+        </label>
+      )}
     </Dialog>
   );
 }

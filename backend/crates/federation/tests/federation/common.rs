@@ -180,6 +180,10 @@ impl RemoteTimeline for TimelineBridge {
     async fn mutes(&self, user_id: Uuid, text: &str) -> AppResult<bool> {
         tokuly_notes::remote::mutes_words(&self.core, user_id, text).await
     }
+
+    async fn post_origin(&self, note_id: Uuid) -> AppResult<Option<(String, String)>> {
+        tokuly_notes::remote::origin(&self.core, note_id).await
+    }
 }
 
 pub struct Ctx {

@@ -296,6 +296,7 @@ export function RemoteAccountCard({
         open={reporting}
         onOpenChange={setReporting}
         label={account.address}
+        remote
       />
       <ConfirmDialog
         open={confirmBlock}

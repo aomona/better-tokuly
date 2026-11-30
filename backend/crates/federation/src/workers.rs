@@ -74,6 +74,23 @@ impl Federation {
         });
 
         let federation = self.clone();
+        let (bus, cancel) = (core.bus.clone(), core.shutdown.clone());
+        tokio::spawn(async move {
+            events::consume(
+                bus,
+                "federation-reports",
+                reports::REPORT_TOPICS,
+                ConsumeOptions::default(),
+                cancel,
+                move |event| {
+                    let federation = federation.clone();
+                    async move { federation.on_report_event(&event).await }
+                },
+            )
+            .await;
+        });
+
+        let federation = self.clone();
         tokio::spawn(async move {
             let options = JobOptions { concurrency: 16, lease: federation.delivery_lease(), max_deliver: 3 };
             let handler = federation.clone();

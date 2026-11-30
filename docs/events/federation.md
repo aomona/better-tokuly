@@ -54,8 +54,8 @@ server hidden.
 
 ## Events consumed
 
-Durable consumers `federation-notes`, `federation-accounts` and
-`federation-moderation`. Every
+Durable consumers `federation-notes`, `federation-accounts`,
+`federation-moderation` and `federation-reports`. Every
 handler reads the note or account as it is now, so a repeated or late event
 changes nothing. Withdrawals are handled while the server's switch is off
 too; publications are not.
@@ -69,6 +69,7 @@ too; publications are not.
 | `identity.user.deleted` | The account is taken off the fediverse like one turned off (`Delete(Person)`); its blocks, hidden servers and interactions go now, its key, publications and deliveries once nothing is left to deliver. |
 | `identity.user.banned` | The same farewell; the account stays off after the suspension is lifted until its owner turns it on. |
 | `admin.content.removed` | `SUBJECT_TYPE_REMOTE_ACCOUNT` only: the account elsewhere is suspended here (follows both ways and its posts go; it is no longer heard, looked up or followed). |
+| `engagement.report.created` | With `forward_to_remote`, for an account elsewhere or one of its posts: a `Flag` of this server's goes to that account's server (a `flag` delivery, signed with the server's key, once per report). |
 
 ## Metrics
 

@@ -349,6 +349,18 @@ pub async fn set_counts(tx: &mut PgConnection, note_id: Uuid, likes: i64, boosts
     Ok(())
 }
 
+/// Where a post from another server comes from: its author's actor and
+/// its object ID; `None` for a note of this server or one that is gone.
+pub async fn origin(core: &Core, note_id: Uuid) -> AppResult<Option<(String, String)>> {
+    Ok(sqlx::query_as(
+        "SELECT a.actor_uri, n.uri FROM note_remote_notes n JOIN note_remote_authors a ON a.id = n.author_id
+         WHERE n.id = $1 AND n.removed_at IS NULL",
+    )
+    .bind(note_id)
+    .fetch_optional(&core.db)
+    .await?)
+}
+
 /// Whether `text` holds one of `user_id`'s muted words (a reply or mention
 /// from another server is not announced to them then).
 pub async fn mutes_words(core: &Core, user_id: Uuid, text: &str) -> AppResult<bool> {

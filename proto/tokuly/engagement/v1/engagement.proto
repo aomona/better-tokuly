@@ -1137,6 +1137,10 @@ message CreateReportRequest {
   ReportCategory category = 2;
   // Optional details, up to 1000 characters.
   string text = 3;
+  // For an account or a post on another server: also tell that server's
+  // moderators (`Flag`, sent by this server, never naming the reporter, with
+  // `text`). Ignored for anything of this server.
+  bool forward_to_remote = 4;
 }
 
 message CreateReportResponse {

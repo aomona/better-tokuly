@@ -11,6 +11,7 @@ import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { currentAccount, isActive } from "#/features/session/account";
 import { errorMessage } from "#/lib/errors";
+import { askToForward } from "./forward";
 import { remoteEmojiText } from "./remote-emoji-text";
 
 const service = (from: Api) => from.service(federation.FederationService);
@@ -135,11 +136,13 @@ export function RemoteAccountView({
   const report = async (category: engagement.ReportCategory) => {
     const signedIn = currentAccount();
     if (!signedIn) return;
+    const forwardToRemote = await askToForward(t);
     try {
       await signedIn.api.service(engagement.ReportService).createReport({
         subject: { type: common.SubjectType.REMOTE_ACCOUNT, id: account.id },
         category,
         text: "",
+        forwardToRemote,
       });
       if (isActive(signedIn)) Alert.alert(t("report.sent"));
     } catch (error) {

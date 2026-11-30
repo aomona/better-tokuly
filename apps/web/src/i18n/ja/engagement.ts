@@ -101,6 +101,8 @@ export default {
     details: "くわしく (なくてもOK)",
     detailsPlaceholder: "何があったか、わかる範囲で教えてね",
     detailsHint: "あと{{count}}文字",
+    forward: "相手のサーバーにも知らせる",
+    forwardHint: "あなたの名前は伝わらないよ。くわしく書いたことはそのまま届くよ",
     cancel: "キャンセル",
     send: "通報する",
     sent: "通報を受け付けたよ。教えてくれてありがとう!",

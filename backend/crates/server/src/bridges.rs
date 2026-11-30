@@ -193,6 +193,10 @@ impl RemoteTimeline for PostsFromOtherServers {
     async fn mutes(&self, user_id: Uuid, text: &str) -> AppResult<bool> {
         tokuly_notes::remote::mutes_words(&self.core, user_id, text).await
     }
+
+    async fn post_origin(&self, note_id: Uuid) -> AppResult<Option<(String, String)>> {
+        tokuly_notes::remote::origin(&self.core, note_id).await
+    }
 }
 
 /// Stamps in watch-party chat: the video domain asks, the stamp domain decides.
