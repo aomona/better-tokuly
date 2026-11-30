@@ -196,13 +196,19 @@ export async function mailpitIsUp(request: APIRequestContext): Promise<boolean> 
 
 /**
  * The token of the newest link to `path` (a verification link unless told
- * otherwise) mailed to `to`, in a mail with `subject` when given.
+ * otherwise) mailed to `to`, in a mail with `subject` when given. With
+ * `mails`, once at least that many such mails arrived: only the newest token
+ * of a kind is valid, so a mail sent again is waited for rather than an
+ * older one taken.
  */
 export async function mailedVerificationToken(
   request: APIRequestContext,
   to: string,
-  subject?: string,
-  path = "verify-email",
+  {
+    subject,
+    path = "verify-email",
+    mails = 1,
+  }: { subject?: string; path?: string; mails?: number } = {},
 ): Promise<string> {
   let token = "";
   const query = subject ? `to:${to} subject:"${subject}"` : `to:${to}`;
@@ -210,6 +216,7 @@ export async function mailedVerificationToken(
     const found = (await (
       await request.get(`${MAILPIT}/api/v1/search`, { params: { query, limit: 5 } })
     ).json()) as { messages: { ID: string }[] };
+    expect(found.messages.length, `${mails} mails to ${to}`).toBeGreaterThanOrEqual(mails);
     for (const { ID } of found.messages) {
       const message = (await (await request.get(`${MAILPIT}/api/v1/message/${ID}`)).json()) as {
         Text?: string;

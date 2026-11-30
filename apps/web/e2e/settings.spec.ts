@@ -364,8 +364,9 @@ test("the verification mail can be sent again, and its link marks the email as v
   await expect(page.getByText(`${me.email} に確認メールを送りました！`)).toBeVisible();
 
   // Opening the mailed link is the sign-in pages' part; here the link's token is redeemed directly.
+  // The one sent again, not the sign-up mail's: only the newest token is valid (#1155).
   await rpc(request, `${AUTH}/VerifyEmail`, {
-    token: await mailedVerificationToken(request, me.email),
+    token: await mailedVerificationToken(request, me.email, { mails: 2 }),
   });
 
   await page.reload();
@@ -412,12 +413,10 @@ test("a new email address takes over once its verification link is opened", asyn
   await expect(page.getByText("確認済み", { exact: true })).toBeVisible();
 
   // The old address is told, and its link moves the account back, signing out everywhere.
-  const undo = await mailedVerificationToken(
-    request,
-    me.email,
-    "メールアドレスが変更されました",
-    "undo-email-change",
-  );
+  const undo = await mailedVerificationToken(request, me.email, {
+    subject: "メールアドレスが変更されました",
+    path: "undo-email-change",
+  });
   await page.goto(`/undo-email-change?token=${encodeURIComponent(undo)}`);
   await expect(page.getByText("メールアドレスを元に戻す？")).toBeVisible();
   // Opening the page did nothing yet.

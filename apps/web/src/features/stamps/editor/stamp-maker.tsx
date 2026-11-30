@@ -68,7 +68,9 @@ export function StampMaker({ open, onOpenChange, title, submitLabel, onSubmit }:
       return;
     }
     setFile(picked);
-    form.reset({ ...EMPTY_META, name: nameFromFile(picked.name) });
+    // The file's name as the starting name. Kept as the values only: were it the form's defaults,
+    // the next render (whose `defaultValues` are empty) would put the empty ones back.
+    form.reset({ ...EMPTY_META, name: nameFromFile(picked.name) }, { keepDefaultValues: true });
     setStep("edit");
   };
 
