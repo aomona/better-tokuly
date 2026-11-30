@@ -54,3 +54,41 @@ test("a streamer runs a poll and watches the votes come in", async ({ page, requ
   await expect(poll).toContainText("結果");
   await expect(polls.getByRole("button", { name: "アンケートをはじめる" })).toBeVisible();
 });
+
+test("a poll says what is wrong before it is sent, counting characters as the server does", async ({
+  page,
+  request,
+}) => {
+  const streamer = await createAccount(request, "pollrules");
+  await createChannel(request, streamer, "ルールてすと");
+  await signIn(page, request, streamer);
+  await page.getByRole("button", { name: "配信を作る" }).click();
+  const create = page.getByRole("dialog");
+  await create.getByLabel("タイトル").fill("ルールの配信");
+  await create.getByRole("button", { name: "配信を作る" }).click();
+  const polls = page.getByTestId("polls");
+  await polls.getByRole("button", { name: "アンケートをはじめる" }).click();
+  const dialog = page.getByRole("dialog", { name: "アンケートを作る" });
+  const start = dialog.getByRole("button", { name: "スタート！" });
+  const option = (number: number) =>
+    dialog.getByRole("textbox", { name: `選択肢 ${number}`, exact: true });
+
+  // The same option twice (the server compares them cleaned): said, and nothing to send.
+  await dialog.getByRole("textbox", { name: "質問" }).fill("どれにする？");
+  await option(1).fill("はい");
+  await option(2).fill(" はい ");
+  await expect(dialog.getByText("ほかの選択肢と同じだよ")).toBeVisible();
+  await expect(start).toBeDisabled();
+
+  // 50 emoji with their modifiers are 50 characters to the server (100 UTF-16 units each two).
+  await option(2).fill("👍🏽".repeat(50));
+  await expect(dialog.getByText("ほかの選択肢と同じだよ")).toHaveCount(0);
+  await expect(start).toBeEnabled();
+  await option(2).fill("👍🏽".repeat(51));
+  await expect(dialog.getByText("50文字までだよ")).toBeVisible();
+  await expect(start).toBeDisabled();
+  await option(2).fill("👍🏽".repeat(50));
+  await start.click();
+  await expect(page.getByText("アンケートをはじめたよ！")).toBeVisible();
+  await expect(polls.getByTestId("poll").first()).toContainText("👍🏽".repeat(50));
+});

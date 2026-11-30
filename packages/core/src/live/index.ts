@@ -59,3 +59,11 @@ export {
   overlayKindKey,
   overlaySettings,
 } from "./overlays";
+export {
+  checkPoll,
+  cleanPollText,
+  POLL_RULES,
+  type PollCheck,
+  type PollProblem,
+  pollTextLength,
+} from "./poll-rules";

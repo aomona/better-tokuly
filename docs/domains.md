@@ -92,7 +92,9 @@ See their proto files. Summary of behaviour that is not obvious from the API:
 - **geo**: location samples arrive over the realtime gateway or
   `ReportLocations`. Latest state per user is kept in Valkey and fanned out to
   the friends allowed to see it, honouring ghost mode (precise / blurred /
-  frozen, per friend, optionally timed). The pipeline derives stays → visits
+  frozen, per friend, optionally timed). History from before Tokuly
+  (Google Takeout, Google Maps Timeline, GPX) can be imported: footprints and
+  place suggestions, seen by the user alone unless they share them. The pipeline derives stays → visits
   (matched to places; home/work/school auto-detected), nights, gatherings
   (friends within 30 m: "N人が集合中!"), footprints (H3 cells; % explored per
   country / prefecture), trips with ETA, place alerts, SOS. Raw history goes to
@@ -392,6 +394,8 @@ what the other domains emit.
 - For a person's own assistant (Tokuly Bot, with their leave): their plans that
   are not over, as title, time, place and their own answer only
   (`Plans::plans_for_assistant`; no other people, descriptions or comments).
+  A plan keeps, per field, everyone who ever wrote its title or its place,
+  former organizers too, so their words leave only with all their consent.
 
 ## school — 時間割・勉強・テスト
 
