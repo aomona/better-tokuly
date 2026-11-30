@@ -50,8 +50,8 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
       {
         index?: number;
         children: React.ReactNode;
-        onClose?(): void;
-        onDismiss?(): void;
+        onClose?: () => void;
+        onDismiss?: () => void;
       }
     >(function BottomSheet({ index, children, onClose, onDismiss }, ref) {
       React.useImperativeHandle(
