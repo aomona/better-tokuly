@@ -165,6 +165,7 @@ describe("the timer's session", () => {
   });
 
   it("reminds before the server's limit only while the timer runs", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(T0);
     signIn(accountOf("s1").account);
     takeSession(session(PAUSED), { idleSeconds: 900 });
     await remindBeforeIdle();
