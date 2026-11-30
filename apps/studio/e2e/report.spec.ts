@@ -18,7 +18,7 @@ test("a streamer reads how an ended stream went", async ({ page, request }) => {
     );
     await rpc(request, "tokuly.live.v1.LiveStreamService/EndStream", { streamId }, streamer);
   } finally {
-    stop();
+    await stop();
   }
 
   await signIn(page, request, streamer);
