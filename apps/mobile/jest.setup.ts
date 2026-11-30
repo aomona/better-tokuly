@@ -39,12 +39,28 @@ jest.mock("@react-native-segmented-control/segmented-control", () =>
 );
 
 // The native bottom sheet (`@expo/ui`, Compose / SwiftUI): tests see its content while it is open.
-// Its imperative close() completes the same callbacks as a native dismissal.
+// By default close() runs the callbacks immediately; focused tests can defer onDismiss to model
+// the time between the platform's close notification and the completed dismissal.
 jest.mock("@expo/ui/community/bottom-sheet", () => {
   const React = jest.requireActual<typeof import("react")>("react");
+  let deferNextDismissal = false;
+  const pendingDismissals: Array<() => void> = [];
 
   return {
     __esModule: true,
+    __deferNextDismissal() {
+      deferNextDismissal = true;
+    },
+    __completeNextDismissal() {
+      pendingDismissals.shift()?.();
+    },
+    __pendingDismissalCount() {
+      return pendingDismissals.length;
+    },
+    __resetDismissals() {
+      deferNextDismissal = false;
+      pendingDismissals.length = 0;
+    },
     default: React.forwardRef<
       { close: () => void },
       {
@@ -59,7 +75,12 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
         () => ({
           close() {
             onClose?.();
-            onDismiss?.();
+            if (deferNextDismissal) {
+              deferNextDismissal = false;
+              if (onDismiss) pendingDismissals.push(onDismiss);
+            } else {
+              onDismiss?.();
+            }
           },
         }),
         [onClose, onDismiss],
