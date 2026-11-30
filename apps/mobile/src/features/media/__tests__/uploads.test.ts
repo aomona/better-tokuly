@@ -1,7 +1,7 @@
 import { create, media, notes } from "@tokuly/api";
 import { useSessionStore } from "#/features/session/store";
 import { api } from "#/lib/api";
-import { putFile, slicePart } from "#/platform/transfer";
+import { forgetFiles, keepFile, putFile, slicePart, writeQueue } from "#/platform/transfer";
 import { pauseRunning, runPost, submitPost, usePosts } from "../posts";
 import { uploadFile } from "../upload";
 
@@ -233,5 +233,50 @@ describe("uploads", () => {
       status: "done",
       resultId: `story-of-${id}`,
     });
+  });
+
+  it("cleans up once every copy settles when preparation fails", async () => {
+    const a = account("a");
+    signIn("A", a.object);
+    let finishSlowCopy = () => {};
+    let slowCopySettled = false;
+    const slowCopy = new Promise<{ uri: string; size: number }>((resolve) => {
+      finishSlowCopy = () => {
+        slowCopySettled = true;
+        resolve({ uri: "kept:slow", size: 10 });
+      };
+    });
+    jest.mocked(keepFile).mockImplementation((_post, uri) => {
+      if (uri.includes("gone")) return Promise.reject(new Error("provider took it back"));
+      return slowCopy;
+    });
+
+    const submission = submitPost(
+      {
+        kind: "story",
+        story: {
+          title: "",
+          captions: ["", ""],
+          audience: notes.StoryAudience.FRIENDS,
+          audienceUserIds: [],
+        },
+      },
+      [
+        { uri: "file:///gone.jpg", kind: "image", name: "gone.jpg", contentType: "image/jpeg" },
+        { uri: "file:///slow.jpg", kind: "image", name: "slow.jpg", contentType: "image/jpeg" },
+      ],
+    );
+    const failed = expect(submission).rejects.toThrow("provider took it back");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(forgetFiles).not.toHaveBeenCalled();
+
+    finishSlowCopy();
+    await failed;
+    expect(slowCopySettled).toBe(true);
+    expect(forgetFiles).toHaveBeenCalledTimes(1);
+    expect(forgetFiles).toHaveBeenCalledWith(jest.mocked(keepFile).mock.calls[0]?.[0]);
+    expect(usePosts.getState().posts).toEqual([]);
+    expect(writeQueue).not.toHaveBeenCalled();
+    expect(a.calls).toEqual([]);
   });
 });

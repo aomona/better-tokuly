@@ -271,7 +271,7 @@ export async function submitPost(
   const account = currentAccount();
   if (!account) throw new AccountChanged();
   const id = randomUUID();
-  const kept = await Promise.all(
+  const copies = await Promise.allSettled(
     files.map(async (file, index) => {
       const copy = await keepFile(id, file.uri, `${index}-${file.name}`);
       return {
@@ -280,6 +280,13 @@ export async function submitPost(
       };
     }),
   );
+  const failed = copies.find((copy): copy is PromiseRejectedResult => copy.status === "rejected");
+  if (failed) {
+    // Every sibling copy has settled here: the folder can go away as a whole.
+    forgetFiles(id);
+    throw failed.reason;
+  }
+  const kept = copies.flatMap((copy) => (copy.status === "fulfilled" ? [copy.value] : []));
   // Picking and copying took a moment: the post is only the account's if it is still the one in use.
   if (!isActive(account)) {
     forgetFiles(id);
