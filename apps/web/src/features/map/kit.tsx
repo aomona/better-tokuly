@@ -222,6 +222,4 @@ export function circlePolygon(
 }
 
 /** The zoom at which a circle of `radiusMeters` comfortably fills a small map. */
-export function zoomForRadius(radiusMeters: number): number {
-  return Math.max(11, Math.min(17, 16.5 - Math.log2(Math.max(25, radiusMeters) / 100)));
-}
+export { zoomForRadius } from "@tokuly/core/places";

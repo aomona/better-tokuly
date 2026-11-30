@@ -10,7 +10,7 @@ import {
   suggestionMark,
 } from "@tokuly/core/places";
 import { router } from "expo-router";
-import { FileUp, Plus } from "lucide-react-native";
+import { FileUp, MapPin, Plus } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, Text, View } from "react-native";
@@ -21,7 +21,6 @@ import { Tabs } from "#/components/tabs";
 import { TextField } from "#/components/text-field";
 import { GazetteerCredit } from "#/features/history/parts";
 import { useMe } from "#/features/session/store";
-import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import {
@@ -38,7 +37,8 @@ import { PlaceRow } from "./parts";
 
 type Tab = "mine" | "saved" | "search";
 
-const openWeb = (path: string) => router.push(webScreenHref(path) as never);
+/** The editor of a new place, with what is known of it already. */
+const newPlace = (query = "") => router.push(`/places/new${query}` as never);
 
 /** `/places`: the own places, the saved ones, and finding more. */
 export function PlacesScreen() {
@@ -46,6 +46,15 @@ export function PlacesScreen() {
   const [tab, setTab] = useState<Tab>("mine");
   return (
     <Page testID="places">
+      <Button
+        testID="places-check-in"
+        variant="lime"
+        block
+        icon={<MapPin size={18} color={INK_ON_BRIGHT} />}
+        onPress={() => router.push("/places/check-in")}
+      >
+        {t("checkIn.title")}
+      </Button>
       <Tabs<Tab>
         testID="places-tab"
         items={[
@@ -92,7 +101,7 @@ function MyPlaces() {
                 key={label}
                 testID={`places-add-${meta.key}`}
                 accessibilityRole="button"
-                onPress={() => openWeb(`/places/new?label=${meta.key}`)}
+                onPress={() => newPlace(`?label=${meta.key}`)}
                 className="flex-row items-center gap-3 rounded-card border-[2.5px] border-dashed border-line bg-surface p-3"
               >
                 <View className="size-12 items-center justify-center rounded-2xl bg-surface-2 opacity-60">
@@ -112,7 +121,7 @@ function MyPlaces() {
             testID="places-add"
             size="sm"
             icon={<Plus size={16} color={colors["on-brand"]} />}
-            onPress={() => openWeb("/places/new")}
+            onPress={() => newPlace()}
           >
             {t("actions.add")}
           </Button>
@@ -351,8 +360,8 @@ function PlaceSearch() {
                       variant="secondary"
                       icon={<Plus size={14} color={colors.ink} />}
                       onPress={() =>
-                        openWeb(
-                          `/places/new?lat=${position.lat}&lng=${position.lng}&name=${encodeURIComponent(result.name)}`,
+                        newPlace(
+                          `?lat=${position.lat}&lng=${position.lng}&name=${encodeURIComponent(result.name)}`,
                         )
                       }
                     >

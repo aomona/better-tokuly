@@ -410,7 +410,7 @@ export default {
     memoPhotos: "Its photos ({{count}}) stay as they are: add or remove them on the web",
   },
   places: {
-    editOnWeb: "Edit the place (web)",
+    pinHint: "Move the map to put the pin on the spot",
     talkOnWeb: "Reactions and comments (web)",
   },
   footprints: {

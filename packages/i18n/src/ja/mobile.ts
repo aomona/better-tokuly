@@ -415,7 +415,7 @@ export default {
     memoPhotos: "写真 {{count}}枚はそのままのこるよ（写真の追加・削除はWebで）",
   },
   places: {
-    editOnWeb: "場所を編集する（Web）",
+    pinHint: "マップを動かして、ピンを場所に合わせてね",
     talkOnWeb: "リアクション・コメント（Web）",
   },
   footprints: {

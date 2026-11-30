@@ -49,8 +49,9 @@ export function useSavedPlaces() {
   return useInfiniteQuery(placeQueries.saved(placeClient));
 }
 
+/** A place as the caller may see it (nothing asked without an ID). */
 export function usePlace(placeId: string) {
-  return useQuery(placeQueries.place(placeClient, placeId));
+  return useQuery({ ...placeQueries.place(placeClient, placeId), enabled: placeId !== "" });
 }
 
 /** The caller's own last visits to a place. */
