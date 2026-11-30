@@ -21,18 +21,25 @@ export const SheetHost = PortalHost;
  * the first tap while the keyboard is open to close it (#975), and goes when
  * the row is recycled. The colours of the place it was opened from come
  * along.
+ *
+ * Nothing of it exists until it opens, and it goes once it has closed: a
+ * timeline's rows each hold sheets, and the host would otherwise draw all of
+ * them again whenever one row changes (#1006).
  */
 export function Sheet(props: SheetProps) {
   const name = useId();
   const themes = useContext(AccountThemes);
   const stage = useContext(StageTheme);
+  const [mounted, setMounted] = useState(props.visible);
+  if (props.visible && !mounted) setMounted(true);
+  if (!mounted) return null;
   // The host draws every sheet in one list, and keys none of them: this key keeps each sheet
   // itself (and what is typed in it) when one before it goes, as a row leaving a list does.
   return (
     <Portal name={`sheet${name}`}>
       <AccountThemes.Provider key={name} value={themes}>
         <StageTheme.Provider value={stage}>
-          <SheetBody {...props} />
+          <SheetBody {...props} onClosed={() => setMounted(false)} />
         </StageTheme.Provider>
       </AccountThemes.Provider>
     </Portal>
@@ -48,7 +55,14 @@ interface SheetProps {
   children: ReactNode;
 }
 
-function SheetBody({ visible, onClose, dismissible = true, testID, children }: SheetProps) {
+function SheetBody({
+  visible,
+  onClose,
+  onClosed,
+  dismissible = true,
+  testID,
+  children,
+}: SheetProps & { onClosed(): void }) {
   const theme = useTheme();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight();
@@ -59,7 +73,10 @@ function SheetBody({ visible, onClose, dismissible = true, testID, children }: S
     <BottomSheet
       index={visible ? 0 : -1}
       enablePanDownToClose={dismissible}
-      onClose={() => shown.current && onClose()}
+      onClose={() => {
+        if (shown.current) onClose();
+        onClosed();
+      }}
       backgroundStyle={{ backgroundColor: theme.colors.surface }}
     >
       <View
