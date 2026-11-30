@@ -25,6 +25,21 @@ export {
   weekdayOf,
   ymd,
 } from "./dates";
+export {
+  cellName,
+  collides,
+  ERASER,
+  entryColor,
+  entryFor,
+  type GridEntry,
+  isPending,
+  type Paint,
+  paint,
+  pendingEntry,
+  type Slot,
+  slotKey,
+  slots,
+} from "./grid";
 export { refreshSchool, schoolKeys } from "./keys";
 export {
   classColor,
@@ -37,11 +52,24 @@ export {
   examCountdown,
   inkOn,
   lastCheerStillCounts,
+  nextSubjectColor,
+  SUBJECT_COLORS,
   takesPlace,
   untilText,
   urgencyKey,
 } from "./model";
 export { type AssignmentPage, loadedAssignments, schoolQueries } from "./queries";
+export {
+  draftPeriods,
+  newTermDraft,
+  type PeriodDraft,
+  type TermDraft,
+  termDraftOf,
+  termDraftValid,
+  termFields,
+  termSeason,
+  toPeriodDrafts,
+} from "./terms";
 export {
   clockOffset,
   isBreak,

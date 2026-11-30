@@ -136,3 +136,24 @@ export function dueLeftOut(
   const left = items.slice(limit);
   return { count: left.length, assignmentsOnly: left.every((item) => item.assignment) };
 }
+
+/** The colours offered for a subject (the server accepts any `#rrggbb`). */
+export const SUBJECT_COLORS: readonly string[] = [
+  "#ff7a59",
+  "#ffd23f",
+  "#c6f24e",
+  "#3ddc97",
+  "#4fc3ff",
+  "#7c5cff",
+  "#ff5c9d",
+  "#b98cff",
+  "#ffa94d",
+  "#63e6be",
+  "#74c0fc",
+  "#ced4da",
+];
+
+/** The colour offered for the next subject, once there are `count`: round the palette. */
+export function nextSubjectColor(count: number): string {
+  return SUBJECT_COLORS[count % SUBJECT_COLORS.length] ?? "#7c5cff";
+}

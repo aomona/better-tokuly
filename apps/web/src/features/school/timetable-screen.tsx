@@ -1,7 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { school } from "@tokuly/api";
-import { dayLabel, inkOn, refreshSchool, schoolKeys } from "@tokuly/core/school";
+import {
+  collides,
+  dayLabel,
+  ERASER,
+  entryFor,
+  type GridEntry,
+  inkOn,
+  isPending,
+  paint,
+  pendingEntry,
+  refreshSchool,
+  type Slot,
+  schoolKeys,
+} from "@tokuly/core/school";
 import {
   CalendarOff,
   Check,
@@ -29,12 +42,10 @@ import { useTranslation } from "#/lib/use-translation";
 import { timetableClient, toastError, useSubjects, useTerm, useTerms } from "./api";
 
 import { TimetableGrid } from "./grid";
-import { collides, entryFor, type GridEntry, type Slot } from "./grid-model";
 import { LoadFailed, SchoolPage, Segmented, SubjectPill } from "./parts";
 import { SubjectsDialog } from "./subjects-dialog";
 import { DayOverridesDialog, ShareDialog, TermDialog } from "./term-dialogs";
 
-const ERASER = "eraser";
 const PAINT = ["school", "timetable", "paint"] as const;
 
 type TermData = school.GetTermResponse;
@@ -49,7 +60,7 @@ interface UndoInput {
 const UNDO_TOAST = "school-timetable-undo";
 
 /** A class the server has (not one drawn ahead of its answer). */
-const isSaved = (entry: school.TimetableEntry) => !entry.id.startsWith("pending-");
+const isSaved = (entry: school.TimetableEntry) => !isPending(entry);
 
 /**
  * The caller's weekly timetable. Looking at it, a class opens its details;
@@ -149,18 +160,13 @@ export function TimetableScreen({
     onMutate: async (input) => {
       // A refetch that is on its way would paint the old grid over this tap.
       await queryClient.cancelQueries({ queryKey: schoolKeys.term(input.termId) });
-      const optimistic = {
-        id: `pending-${input.weekday}-${input.period}-${input.weekPattern}`,
-        termId: input.termId,
-        weekday: input.weekday,
-        period: input.period,
-        weekPattern: input.weekPattern,
-        subject: input.subject,
-        teacher: "",
-        room: "",
-        color: "",
-        memo: "",
-      } as school.TimetableEntry;
+      const optimistic = pendingEntry(
+        input.termId,
+        input.weekday,
+        input.period,
+        input.weekPattern,
+        input.subject,
+      );
       // What this tap pushes out of the slot: kept to put back if the server refuses, and for undo.
       const displaced = (
         queryClient.getQueryData<TermData>(schoolKeys.term(input.termId))?.entries ?? []
@@ -273,30 +279,11 @@ export function TimetableScreen({
       else setEditing(true);
       return;
     }
-    const inSlot = [slot?.every, slot?.a, slot?.b].filter((entry): entry is GridEntry =>
-      Boolean(entry),
-    );
-    const targets =
-      activePattern === school.WeekPattern.EVERY
-        ? inSlot
-        : inSlot.filter((entry) => collides(entry, weekday, period.number, activePattern));
-    const saved = targets
-      .filter((entry) => !entry.id.startsWith("pending-"))
-      .map((entry) => entry.id);
-    const subject = subjectList.find((item) => item.id === activeBrush);
-    const same =
-      subject &&
-      targets.length === 1 &&
-      targets[0]?.subject?.id === subject.id &&
-      (targets[0]?.weekPattern || school.WeekPattern.EVERY) === activePattern;
-    if (activeBrush === ERASER || same) {
-      if (saved.length > 0) erase.mutate({ termId: term.id, entryIds: saved });
-      return;
-    }
-    if (!subject) {
-      setDialog("newSubject");
-      return;
-    }
+    const action = paint(slot, weekday, period.number, activePattern, activeBrush, subjectList);
+    if (action.kind === "erase") erase.mutate({ termId: term.id, entryIds: action.entryIds });
+    if (action.kind === "needSubject") setDialog("newSubject");
+    if (action.kind !== "put") return;
+    const { subject } = action;
     put.mutate({
       termId: term.id,
       weekday,

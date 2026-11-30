@@ -28,24 +28,16 @@ export function useSchoolSettings() {
 
 /** The caller's subjects by name; archived ones only when asked for. */
 export function useSubjects(includeArchived = false, enabled = true) {
-  return useQuery({
-    queryKey: schoolKeys.subjects(includeArchived),
-    queryFn: async () => (await timetableClient().listSubjects({ includeArchived })).subjects,
-    enabled,
-  });
+  return useQuery({ ...schoolQueries.subjects(timetableClient, includeArchived), enabled });
 }
 
 export function useTerms() {
-  return useQuery({
-    queryKey: schoolKeys.terms,
-    queryFn: async () => (await timetableClient().listTerms({})).terms,
-  });
+  return useQuery(schoolQueries.terms(timetableClient));
 }
 
 export function useTerm(termId: string | undefined) {
   return useQuery({
-    queryKey: schoolKeys.term(termId ?? ""),
-    queryFn: () => timetableClient().getTerm({ termId: termId ?? "" }),
+    ...schoolQueries.term(timetableClient, termId ?? ""),
     enabled: Boolean(termId),
   });
 }

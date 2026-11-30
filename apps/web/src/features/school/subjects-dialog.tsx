@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { school } from "@tokuly/api";
-import { refreshSchool } from "@tokuly/core/school";
+import { nextSubjectColor, refreshSchool, SUBJECT_COLORS } from "@tokuly/core/school";
 import { ArchiveRestore, Check, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,22 +13,6 @@ import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { timetableClient, toastError, useSubjects } from "./api";
 import { RowsSkeleton, SubjectPill } from "./parts";
-
-/** The colours offered for a subject (the server accepts any `#rrggbb`). */
-export const SUBJECT_COLORS = [
-  "#ff7a59",
-  "#ffd23f",
-  "#c6f24e",
-  "#3ddc97",
-  "#4fc3ff",
-  "#7c5cff",
-  "#ff5c9d",
-  "#b98cff",
-  "#ffa94d",
-  "#63e6be",
-  "#74c0fc",
-  "#ced4da",
-];
 
 interface Draft {
   id?: string;
@@ -69,7 +53,7 @@ export function SubjectsDialog({
   const [draft, setDraft] = useState<Draft | undefined>(undefined);
   const [removing, setRemoving] = useState<school.Subject | undefined>(undefined);
   const list = subjects.data ?? [];
-  const nextColor = SUBJECT_COLORS[list.length % SUBJECT_COLORS.length] ?? "#7c5cff";
+  const nextColor = nextSubjectColor(list.length);
   // Opening on the form: a draft appears once per opening.
   const [seeded, setSeeded] = useState(false);
   if (open && startNew && !seeded) {

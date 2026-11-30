@@ -97,3 +97,24 @@ export function useProgress() {
 export function useStudyingFriends() {
   return useQuery(schoolQueries.studying(studyClient));
 }
+
+/** The caller's terms, the one in use marked. */
+export function useTerms() {
+  return useQuery(schoolQueries.terms(timetableClient));
+}
+
+/** A term with its classes (nothing asked while there is no term). */
+export function useTerm(termId: string | undefined) {
+  return useQuery({
+    ...schoolQueries.term(timetableClient, termId ?? ""),
+    enabled: Boolean(termId),
+  });
+}
+
+export function useSubjects() {
+  return useQuery(schoolQueries.subjects(timetableClient));
+}
+
+export function usePresets() {
+  return useQuery(schoolQueries.presets(timetableClient));
+}

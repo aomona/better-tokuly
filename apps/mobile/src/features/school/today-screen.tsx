@@ -18,11 +18,10 @@ import { Block, ClassNowCard, DayClasses, SeeAll } from "./parts";
 import { StudyingFriends } from "./studying-friends";
 import { TimerEntry } from "./timer-card";
 
-/** What stays on the web for now: rooms, exams, making the timetable, friends' timetables, settings. */
+/** What stays on the web for now: rooms, exams, friends' timetables, settings. */
 const ON_WEB = [
   { key: "rooms", path: "/school/rooms" },
   { key: "exams", path: "/school/exams" },
-  { key: "timetable", path: "/school/timetable" },
   { key: "friends", path: "/school/friends" },
   { key: "settings", path: "/school/settings" },
 ] as const;
@@ -60,6 +59,13 @@ export function SchoolScreen() {
         <Block title={t("study.friendsTitle")}>
           <StudyingFriends />
         </Block>
+        <Section>
+          <Row
+            testID="school-timetable"
+            label={t("mobile:school.timetableRow")}
+            onPress={() => router.push("/school/timetable")}
+          />
+        </Section>
         <Section lead={t("mobile:school.onWeb")}>
           {ON_WEB.map((item) => (
             <Row
@@ -159,10 +165,7 @@ function Classes() {
         <ErrorNote>{errorMessage(day.error, { namespace: NS })}</ErrorNote>
       )}
       {day.data?.kind === school.DayKind.OUT_OF_TERM && (
-        <Pressable
-          testID="school-setup-timetable"
-          onPress={() => router.push(webScreenHref("/school/timetable") as never)}
-        >
+        <Pressable testID="school-setup-timetable" onPress={() => router.push("/school/timetable")}>
           <Text className="py-2 text-center text-sm font-bold text-brand">
             {t("today.setUpTimetable")}
           </Text>

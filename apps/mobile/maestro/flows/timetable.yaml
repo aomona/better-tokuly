@@ -1,0 +1,81 @@
+appId: app.tokuly.mobile
+name: Make a timetable in the app, and see its class under today
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/timetable.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: school }
+- scrollUntilVisible:
+    element: { id: "school-timetable" }
+- tapOn: { id: "school-timetable" }
+
+# No timetable yet: a term first. Every weekday and no public holidays, so that today has classes.
+- tapOn: { id: "timetable-create-term" }
+- extendedWaitUntil:
+    visible: { id: "term-form" }
+    timeout: 15000
+- tapOn: { id: "term-weekday-6" }
+- tapOn: { id: "term-weekday-7" }
+- scrollUntilVisible:
+    element: { id: "term-holidays" }
+- tapOn: { id: "term-holidays" }
+- takeScreenshot: 43-school-term
+- scrollUntilVisible:
+    element: { id: "term-save" }
+- tapOn: { id: "term-save" }
+
+# A subject, then painted into today's first period.
+- extendedWaitUntil:
+    visible: { id: "timetable-grid" }
+    timeout: 15000
+- tapOn: { id: "timetable-edit" }
+- tapOn: { id: "timetable-brush-new" }
+- extendedWaitUntil:
+    visible: { id: "subject-form" }
+    timeout: 15000
+- tapOn: { id: "subject-name" }
+- inputText: "Math"
+- hideKeyboard
+- tapOn: { id: "subject-save" }
+- extendedWaitUntil:
+    visible: { id: "timetable-brush-Math" }
+    timeout: 15000
+- tapOn: { id: "timetable-today-1" }
+- tapOn: { id: "timetable-today-2" }
+- extendedWaitUntil:
+    visible: { id: "timetable-today-1", text: ".*Math.*" }
+    timeout: 15000
+- takeScreenshot: 44-school-timetable-edit
+- tapOn: { id: "timetable-edit" }
+
+# A class opens its details: the room is kept.
+- tapOn: { id: "timetable-today-1" }
+- extendedWaitUntil:
+    visible: { id: "entry-room" }
+    timeout: 15000
+- tapOn: { id: "entry-room" }
+- inputText: "3-A"
+- hideKeyboard
+- takeScreenshot: 45-school-timetable-class
+- tapOn: { id: "entry-save" }
+- extendedWaitUntil:
+    notVisible: { id: "entry-room" }
+    timeout: 15000
+- takeScreenshot: 46-school-timetable
+
+# Back on the school screen, today's classes are the timetable's.
+- runFlow: ../subflows/back.yaml
+- extendedWaitUntil:
+    visible: { id: "school" }
+    timeout: 15000
+- scrollUntilVisible:
+    element: ".*Math.*"
+- assertVisible: ".*3-A.*"

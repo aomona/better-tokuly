@@ -4,14 +4,22 @@ import { school } from "@tokuly/api";
 import {
   clockInput,
   dayLabel,
+  draftPeriods,
   isYmd,
   layoutWeekdays,
+  newTermDraft,
+  type PeriodDraft,
   parseClock,
   refreshSchool,
-  schoolKeys,
+  schoolQueries,
+  type TermDraft,
+  termDraftOf,
+  termDraftValid,
+  termFields,
+  termSeason,
+  toPeriodDrafts,
   WEEKDAYS,
 } from "@tokuly/core/school";
-import type { TFunction } from "i18next";
 import { Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -27,46 +35,6 @@ import { useTranslation } from "#/lib/use-translation";
 import { timetableClient, toastError } from "./api";
 
 import { FriendPicker, Segmented } from "./parts";
-
-interface PeriodDraft {
-  start: string;
-  end: string;
-}
-
-interface TermDraft {
-  name: string;
-  startDate: string;
-  endDate: string;
-  preset: school.LayoutPreset;
-  periods: PeriodDraft[];
-  weekdays: school.Weekday[];
-  alternating: boolean;
-  weekADate: string;
-  holidays: boolean;
-  current: boolean;
-}
-
-const toDrafts = (periods: school.Period[]): PeriodDraft[] =>
-  periods.map((period) => ({
-    start: clockInput(period.startMinute),
-    end: clockInput(period.endMinute),
-  }));
-
-/** A term's name for today: 前期 from April, 後期 from October. */
-function defaultTerm(
-  t: TFunction<"school">,
-  today: string,
-): Pick<TermDraft, "name" | "startDate" | "endDate"> {
-  const [year = 1970, month = 1] = today.split("-").map(Number);
-  const first = month >= 4 && month <= 9;
-  const schoolYear = month >= 4 ? year : year - 1;
-  const end = first ? `${schoolYear}-09-30` : `${schoolYear + 1}-03-31`;
-  return {
-    name: t(first ? "terms.defaultFirst" : "terms.defaultSecond", { year: schoolYear }),
-    startDate: today,
-    endDate: end,
-  };
-}
 
 /**
  * Creates a term or changes one: its name and dates, the period times (from
@@ -86,75 +54,35 @@ export function TermDialog({
 }) {
   const { t, i18n } = useTranslation("school");
   const queryClient = useQueryClient();
-  const presets = useQuery({
-    queryKey: schoolKeys.presets,
-    queryFn: async () => (await timetableClient().listLayoutPresets({})).presets,
-    enabled: open,
-  });
+  const presets = useQuery({ ...schoolQueries.presets(timetableClient), enabled: open });
   const [draft, setDraft] = useState<TermDraft | undefined>(undefined);
   const today = useAccountToday();
   const [deleting, setDeleting] = useState(false);
 
   // The form starts from the term (or the defaults) each time the dialog opens.
   if (open && !draft) {
+    const season = termSeason(today);
     setDraft(
       term
-        ? {
-            name: term.name,
-            startDate: term.startDate,
-            endDate: term.endDate,
-            preset: term.layout?.preset || school.LayoutPreset.CUSTOM,
-            periods: toDrafts(term.layout?.periods ?? []),
-            weekdays: layoutWeekdays(term.layout),
-            alternating: term.alternatingWeeks,
-            weekADate: term.weekADate || term.startDate,
-            holidays: term.observePublicHolidays,
-            current: term.current,
-          }
-        : {
-            ...defaultTerm(t, today),
-            preset: school.LayoutPreset.HIGH_SCHOOL_6,
-            periods: [],
-            weekdays: WEEKDAYS.slice(0, 5),
-            alternating: false,
-            weekADate: today,
-            holidays: true,
-            current: true,
-          },
+        ? termDraftOf(term)
+        : newTermDraft(
+            today,
+            t(season.first ? "terms.defaultFirst" : "terms.defaultSecond", {
+              year: season.schoolYear,
+            }),
+          ),
     );
   }
   if (!open && draft) setDraft(undefined);
 
   // A new term shows the periods of the chosen preset once the presets arrived.
   const presetPeriods = (preset: school.LayoutPreset) =>
-    toDrafts(presets.data?.find((info) => info.preset === preset)?.layout?.periods ?? []);
-  const periods =
-    draft && draft.periods.length === 0 && draft.preset !== school.LayoutPreset.CUSTOM
-      ? presetPeriods(draft.preset)
-      : (draft?.periods ?? []);
+    toPeriodDrafts(presets.data?.find((info) => info.preset === preset)?.layout?.periods ?? []);
+  const periods = draft ? draftPeriods(draft, presets.data) : [];
 
   const save = useMutation({
     mutationFn: async (input: TermDraft) => {
-      const layout = {
-        preset: input.preset,
-        periods: periods.flatMap((period, index) => {
-          const startMinute = parseClock(period.start);
-          const endMinute = parseClock(period.end);
-          return startMinute === undefined || endMinute === undefined
-            ? []
-            : [{ number: index + 1, startMinute, endMinute }];
-        }),
-        weekdays: input.weekdays,
-      };
-      const shared = {
-        name: input.name,
-        startDate: input.startDate,
-        endDate: input.endDate,
-        layout,
-        alternatingWeeks: input.alternating,
-        weekADate: input.alternating ? input.weekADate : "",
-        observePublicHolidays: input.holidays,
-      };
+      const shared = termFields(input, periods);
       if (term)
         return timetableClient().updateTerm({
           termId: term.id,
@@ -190,13 +118,7 @@ export function TermDialog({
   const update = (patch: Partial<TermDraft>) => setDraft({ ...draft, ...patch });
   const setPeriods = (next: PeriodDraft[]) =>
     update({ periods: next, preset: school.LayoutPreset.CUSTOM });
-  const valid =
-    draft.name.trim() &&
-    isYmd(draft.startDate) &&
-    isYmd(draft.endDate) &&
-    periods.length > 0 &&
-    draft.weekdays.length > 0 &&
-    (!draft.alternating || isYmd(draft.weekADate));
+  const valid = termDraftValid(draft, periods);
   const presetOptions = [
     ...(presets.data ?? []).map((info) => ({
       value: String(info.preset),

@@ -35,6 +35,26 @@ export function loadedAssignments(pages: readonly AssignmentPage[] | undefined) 
  * with the caller. Each app adds `enabled` and its hooks around them.
  */
 export const schoolQueries = {
+  /** The caller's terms, the one in use marked. */
+  terms: (client: Timetable) => ({
+    queryKey: keys.terms,
+    queryFn: async () => (await client().listTerms({})).terms,
+  }),
+  /** A term with its classes. */
+  term: (client: Timetable, termId: string) => ({
+    queryKey: keys.term(termId),
+    queryFn: () => client().getTerm({ termId }),
+  }),
+  /** The caller's subjects by name; archived ones only when asked for. */
+  subjects: (client: Timetable, includeArchived = false) => ({
+    queryKey: keys.subjects(includeArchived),
+    queryFn: async () => (await client().listSubjects({ includeArchived })).subjects,
+  }),
+  /** The period times a term can start from. */
+  presets: (client: Timetable) => ({
+    queryKey: keys.presets,
+    queryFn: async () => (await client().listLayoutPresets({})).presets,
+  }),
   /** The class in progress and the next one; asked again every minute while on screen. */
   now: (client: Timetable, userId = "") => ({
     queryKey: keys.now(userId),
