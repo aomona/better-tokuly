@@ -44,6 +44,15 @@ case "$(uname -s)" in
 esac
 echo "== services"; tools/dev/infra.sh status 2>&1 | grep -v ' up ' || true
 printf 'dev api %s\n' "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:58081/healthz)"
+# The Docker VM went down unnoticed (11/30), and with it every refresh of the dev API below failed silently.
+if [ "$(uname -s)" = Linux ]; then
+  dev_home=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}
+  timeout 20 "$dev_home/vm/ssh-vm.sh" true 2>/dev/null || echo "FAIL Docker VM unreachable: VM_CPUS=4 VM_MEM=8G $dev_home/vm/start-vm.sh"
+  refresh_log=$dev_home/run/dev-api-refresh.log
+  if [ -s "$refresh_log" ] && ! tail -1 "$refresh_log" | grep -q '^dev API now runs'; then
+    echo "FAIL last dev API refresh did not finish: $(tail -1 "$refresh_log")"
+  fi
+fi
 # The shared API must not be older than main's last backend change (a stale one made #430 and #474 chase ghosts).
 bin=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/target/main/debug/tokuly
 changed=$(git log -1 --format=%ct origin/main -- backend proto ':!*.md' 2>/dev/null || echo 0)
