@@ -25,31 +25,43 @@ function signUp(prefix) {
 
 // Missions are drawn per player and day, so the flow takes a new player whose draw holds
 // one that a request can finish, and finishes it. (The day's reroll is a second chance.)
-const RECIPES = {
-  daily_bonus: (me) => call("tokuly.wallet.v1.WalletService/ClaimDailyBonus", {}, me.token),
-  note_1: (me) => {
-    const rules = call("tokuly.notes.v1.NoteService/GetNoteRules", {}, me.token);
-    call("tokuly.notes.v1.NoteService/AgreeToNoteRules", { version: rules.version }, me.token);
-    call(
-      "tokuly.notes.v1.NoteService/CreateNote",
-      { text: "ミッションやるぞ〜！", visibility: "VISIBILITY_FRIENDS" },
-      me.token,
-    );
-  },
-  add_friend: (me) => {
-    const friend = signUp("fr");
-    const sent = call(
-      "tokuly.social.v1.FriendService/SendFriendRequest",
-      { userId: me.id, source: "FRIEND_SOURCE_HANDLE" },
-      friend.token,
-    );
-    call(
-      "tokuly.social.v1.FriendService/RespondFriendRequest",
-      { requestId: sent.request.id, accept: true },
-      me.token,
-    );
-  },
+const claimBonus = (account) =>
+  call("tokuly.wallet.v1.WalletService/ClaimDailyBonus", {}, account.token);
+const postNote = (account) => {
+  const rules = call("tokuly.notes.v1.NoteService/GetNoteRules", {}, account.token);
+  call("tokuly.notes.v1.NoteService/AgreeToNoteRules", { version: rules.version }, account.token);
+  call(
+    "tokuly.notes.v1.NoteService/CreateNote",
+    { text: "ミッションやるぞ〜！", visibility: "VISIBILITY_FRIENDS" },
+    account.token,
+  );
 };
+const addFriend = (account) => {
+  const friend = signUp("fr");
+  const sent = call(
+    "tokuly.social.v1.FriendService/SendFriendRequest",
+    { userId: account.id, source: "FRIEND_SOURCE_HANDLE" },
+    friend.token,
+  );
+  call(
+    "tokuly.social.v1.FriendService/RespondFriendRequest",
+    { requestId: sent.request.id, accept: true },
+    account.token,
+  );
+};
+const RECIPES = {
+  daily_bonus: claimBonus,
+  note_1: postNote,
+  add_friend: addFriend,
+};
+
+// A silent server offers only XP missions: a domain's missions appear once
+// that domain has fed the quest rules. Wake the three domains this script can
+// finish with a primer account, then draw the player the flow signs in as.
+const primer = signUp("prime");
+claimBonus(primer);
+postNote(primer);
+addFriend(primer);
 const MISSIONS = "tokuly.quest.v1.MissionService";
 const doable = (missions) => missions.daily.find((mission) => RECIPES[mission.key]);
 
@@ -60,8 +72,13 @@ for (let attempt = 0; attempt < 6 && !mission; attempt++) {
   const drawn = call(`${MISSIONS}/ListMissions`, {}, me.token);
   mission = doable(drawn);
   if (!mission) {
-    const swapped = call(`${MISSIONS}/RerollMission`, { missionId: drawn.daily[0].id }, me.token);
-    if (RECIPES[swapped.mission.key]) mission = swapped.mission;
+    try {
+      const swapped = call(`${MISSIONS}/RerollMission`, { missionId: drawn.daily[0].id }, me.token);
+      if (RECIPES[swapped.mission.key]) mission = swapped.mission;
+    } catch (error) {
+      // The primer's events can still be on their way; a fresh draw gets the next attempt.
+      if (!String(error).includes("NO_OTHER_MISSION")) throw error;
+    }
   }
 }
 if (!mission) throw new Error("no new player drew a mission this script can finish");
