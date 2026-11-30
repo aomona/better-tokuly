@@ -821,3 +821,63 @@ async fn a_redemption_racing_a_withdrawal_leaves_its_server_no_one_signed_in() {
         }
     }
 }
+
+#[tokio::test]
+async fn the_device_flow_never_grants_the_sign_in_scope() {
+    // The only guard on this path: the library does not compare scopes again when it redeems.
+    let ctx = start_with(tokuly_dev::DevConfig { device_poll_seconds: 0, ..config() }).await;
+    let (dana, mod_, eve) =
+        (ctx.app.user("dana").await, ctx.app.user_with_roles("mod", &["moderator"]).await, ctx.app.user("eve").await);
+    // A confidential application that may use the device flow, whose approved mini app signs people in:
+    // the one client the library lets ask for `miniapp:account`.
+    let request = CreateAppRequest {
+        device_flow: true,
+        ..app_request("Sign-in CLI", &["notes:read"], AppClientType::APP_CLIENT_TYPE_CONFIDENTIAL)
+    };
+    let created: CreateAppResponse =
+        ctx.app.call(&format!("{APP_SERVICE}/CreateApp"), Some(&dana), &request).await.expect("app is created");
+    let app = created.app.into_option().expect("app");
+    let app = OAuthApp { id: app.id.clone(), secret: created.client_secret, app };
+    let draft = set(&ctx, &dana, &manifest(&app.id, LAUNCH_URL, &["account"])).await;
+    submit(&ctx, &dana, &app.id).await.unwrap();
+    review(&ctx, &mod_, &app.id, draft.revision, true, "").await.unwrap();
+
+    let started = ctx
+        // A confidential client says who it is once, in the Basic header (RFC 6749 section 2.3).
+        .form("/oauth/device_authorization", app.basic(), &[("scope", "miniapp:account")])
+        .await;
+    assert_eq!(started.status, 200, "{}", String::from_utf8_lossy(&started.body));
+    let device = started.json();
+    let (device_code, user_code) =
+        (device["device_code"].as_str().unwrap().to_owned(), device["user_code"].as_str().unwrap().to_owned());
+
+    // The device page neither shows nor approves it.
+    let shown: Result<GetDeviceConsentResponse, RpcError> = ctx
+        .app
+        .call(
+            &format!("{AUTHORIZATION_SERVICE}/GetDeviceConsent"),
+            Some(&eve),
+            &GetDeviceConsentRequest { user_code: user_code.clone(), ..Default::default() },
+        )
+        .await;
+    assert_eq!(shown.unwrap_err().reason, "SCOPE_NOT_ALLOWED");
+    let approved: Result<ApproveDeviceResponse, RpcError> = ctx
+        .app
+        .call(
+            &format!("{AUTHORIZATION_SERVICE}/ApproveDevice"),
+            Some(&eve),
+            &ApproveDeviceRequest { user_code, ..Default::default() },
+        )
+        .await;
+    assert_eq!(approved.unwrap_err().reason, "SCOPE_NOT_ALLOWED");
+
+    // So the device never gets a token, with eve or anyone as its subject.
+    let poll = ctx
+        .form(
+            "/oauth/token",
+            app.basic(),
+            &[("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("device_code", &device_code)],
+        )
+        .await;
+    assert_eq!((poll.status, poll.error().as_str()), (400, "authorization_pending"));
+}
