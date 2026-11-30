@@ -139,6 +139,9 @@ case "${1:-}" in
     cd "$(git rev-parse --show-toplevel)/apps/web"; browser_addresses "$api"
     export TOKULY_DEV_API_URL=http://127.0.0.1:$api TOKULY_DEV_TILES_URL=http://127.0.0.1:58090 \
       TOKULY_DEV_MEDIA_URL=http://127.0.0.1:59000/tokuly-media
+    # The shared API links images on its public URL, the shared web's origin: this server's
+    # Content-Security-Policy has to allow it. A pair's API (`api-here`) links them on this origin.
+    if [ "$api" = 58081 ]; then export TOKULY_MEDIA_URL=http://localhost:53000/media; fi
     pnpm build >"$LOGS/web-$name-build.log" 2>&1 || { echo "build failed: $LOGS/web-$name-build.log"; exit 1; }
     PORT=$port HOST=127.0.0.1 nohup node .output/server/index.mjs >"$LOGS/web-$name.log" 2>&1 &
     echo $! >"$RUN/web-$name.pid" ;;
