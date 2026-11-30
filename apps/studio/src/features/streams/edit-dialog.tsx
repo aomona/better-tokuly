@@ -1,7 +1,7 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type common, live, toMillis } from "@tokuly/api";
-import { storeStream } from "@tokuly/core/live";
+import { type common, create, live, toMillis } from "@tokuly/api";
+import { parseStreamTags, storeStream } from "@tokuly/core/live";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -9,16 +9,17 @@ import { Button } from "#/components/button";
 import { Dialog } from "#/components/dialog";
 import { streamClient } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
+import { AboutFields, DeliveryFields, detailsOf } from "./details-fields";
 import { AUDIENCES, CONTROL, localInput, offeredAudience } from "./fields";
 
 const { StreamStatus } = live;
 
 /**
- * Changes what viewers read about a stream: its title, description and
- * audience, and while it has not started, when it starts. What the server
- * keeps fixed is not offered: the schedule once on air, everything but the
- * words and the audience once over. The rest (tags, thumbnail, delivery) is
- * on the web's form.
+ * Changes a stream: its title, description and audience, its genre, game,
+ * tags and thumbnail, its delivery options, and while it has not started,
+ * when and how it starts. What the server keeps fixed is not offered, as on
+ * the web's form: the schedule and auto-start once on air, everything but
+ * the words and the audience once over.
  */
 export function EditStreamDialog({
   stream,
@@ -43,6 +44,10 @@ function EditForm({ stream, onDone }: { stream: live.Stream; onDone(): void }) {
   const queryClient = useQueryClient();
   const summary = stream.summary;
   const upcoming = summary?.status === StreamStatus.UPCOMING;
+  const ended = summary?.status === StreamStatus.ENDED;
+  const [details, setDetails] = useState(() => detailsOf(stream));
+  const [uploading, setUploading] = useState(false);
+  const change = (patch: Partial<typeof details>) => setDetails((now) => ({ ...now, ...patch }));
   const scheduledMs = summary?.scheduledAt ? toMillis(summary.scheduledAt) : undefined;
   const [title, setTitle] = useState(summary?.title ?? "");
   const [description, setDescription] = useState(stream.description);
@@ -71,6 +76,20 @@ function EditForm({ stream, onDone }: { stream: live.Stream; onDone(): void }) {
               ? timestampFromMs(new Date(when).getTime())
               : undefined,
           clearSchedule: upcoming && !scheduled && scheduledMs !== undefined,
+          // Over: only the words and the audience change; the rest is history.
+          ...(ended
+            ? {}
+            : {
+                category: details.category,
+                game: details.game.trim(),
+                tags: create(live.TagListSchema, { tags: parseStreamTags(details.tags) }),
+                thumbnailAssetId: details.thumbnailAssetId,
+                lowLatency: details.lowLatency,
+                dvrEnabled: details.dvrEnabled,
+                autoArchive: details.autoArchive,
+                autoStart: upcoming ? details.autoStart : undefined,
+                giftsEnabled: details.giftsEnabled,
+              }),
         })
       ).stream,
     onSuccess: (saved) => {
@@ -86,7 +105,7 @@ function EditForm({ stream, onDone }: { stream: live.Stream; onDone(): void }) {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (title.trim()) save.mutate();
+        if (title.trim() && !uploading) save.mutate();
       }}
       data-testid="edit-stream"
     >
@@ -150,8 +169,19 @@ function EditForm({ stream, onDone }: { stream: live.Stream; onDone(): void }) {
           )}
         </>
       )}
+      {!ended && (
+        <>
+          <AboutFields value={details} onChange={change} onUploading={setUploading} />
+          <DeliveryFields
+            value={details}
+            onChange={change}
+            started={!upcoming}
+            giftsAgeRestricted={Boolean(stream.studio?.giftsAgeRestricted)}
+          />
+        </>
+      )}
       <footer className="flex justify-end">
-        <Button type="submit" disabled={title.trim() === ""} loading={save.isPending}>
+        <Button type="submit" disabled={title.trim() === "" || uploading} loading={save.isPending}>
           {t("live:form.save")}
         </Button>
       </footer>

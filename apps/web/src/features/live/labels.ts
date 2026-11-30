@@ -1,31 +1,11 @@
-import { common, live, video } from "@tokuly/api";
+import { common, live } from "@tokuly/api";
 import { CircleDot, EyeOff, Globe, Link2, Lock, Star, UserRoundCheck, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
-const { VideoCategory } = video;
 const { Visibility } = common;
 
-/** The genres a stream can have, in the order chips and menus list them. `key` is `category.<key>` in the strings. */
-export const CATEGORIES: { value: video.VideoCategory; key: string; emoji: string }[] = [
-  { value: VideoCategory.GAMING, key: "gaming", emoji: "🎮" },
-  { value: VideoCategory.TALK, key: "talk", emoji: "💬" },
-  { value: VideoCategory.MUSIC, key: "music", emoji: "🎵" },
-  { value: VideoCategory.ENTERTAINMENT, key: "entertainment", emoji: "🎉" },
-  { value: VideoCategory.DAILY_LIFE, key: "dailyLife", emoji: "☀️" },
-  { value: VideoCategory.TRAVEL, key: "travel", emoji: "✈️" },
-  { value: VideoCategory.FOOD, key: "food", emoji: "🍜" },
-  { value: VideoCategory.SPORTS, key: "sports", emoji: "⚽" },
-  { value: VideoCategory.EDUCATION, key: "education", emoji: "📚" },
-  { value: VideoCategory.TECH, key: "tech", emoji: "💻" },
-  { value: VideoCategory.ART, key: "art", emoji: "🎨" },
-  { value: VideoCategory.PETS, key: "pets", emoji: "🐾" },
-  { value: VideoCategory.NEWS, key: "news", emoji: "📰" },
-  { value: VideoCategory.OTHER, key: "other", emoji: "✨" },
-];
-
-export function categoryOf(category: video.VideoCategory) {
-  return CATEGORIES.find((entry) => entry.value === category);
-}
+/** The genres a stream can have, in the order chips and menus list them (`@tokuly/core/live`). */
+export { STREAM_CATEGORIES as CATEGORIES, streamCategoryOf as categoryOf } from "@tokuly/core/live";
 
 export interface VisibilityOption {
   value: common.Visibility;
