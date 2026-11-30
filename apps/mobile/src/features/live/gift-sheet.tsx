@@ -17,18 +17,9 @@ import { randomUUID } from "expo-crypto";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Button } from "#/components/button";
+import { Sheet } from "#/components/sheet";
 import { currentAccount, isActive } from "#/features/session/account";
 import { useMe } from "#/features/session/store";
 import { webScreenHref } from "#/features/web/handoff";
@@ -64,7 +55,6 @@ export function GiftSheet({
 }) {
   const { t, i18n } = useTranslation("live");
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const me = useMe();
   const tiersQuery = useGiftTiers();
@@ -174,157 +164,142 @@ export function GiftSheet({
   });
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <Pressable accessibilityRole="none" className="flex-1 bg-black/40" onPress={close} />
-      {/* Android draws edge to edge: the window is not resized for the keyboard, so both pad. */}
-      <KeyboardAvoidingView behavior="padding">
-        <View
-          testID="gift-sheet"
-          className="max-h-[560px] rounded-t-3xl bg-surface"
-          style={{ paddingBottom: insets.bottom + 12 }}
-        >
-          <ScrollView
-            contentContainerClassName="gap-4 px-4 pt-4"
-            keyboardShouldPersistTaps="handled"
-          >
-            <View className="gap-1">
-              <Text className="text-lg font-black text-ink">
-                {confirming ? t("gift.confirmTitle") : t("gift.title", { name: channelName })}
-              </Text>
-              <Text className="text-sm text-ink-soft">
-                {confirming ? t("gift.confirmLead") : t("gift.lead")}
-              </Text>
-            </View>
-            {confirming && repeating && !sending && (
-              <Text
-                accessibilityRole="alert"
-                className="rounded-2xl bg-sun px-4 py-3 text-sm font-bold text-[#17122b]"
-              >
-                {t("gift.retryHint")}
-              </Text>
-            )}
-            {!confirming && (
-              <>
-                <View className="flex-row items-center justify-between rounded-2xl bg-surface-2 px-4 py-2.5">
-                  <Text className="text-sm font-bold text-ink-soft">{t("gift.balance")}</Text>
-                  <Text testID="gift-balance" className="font-black text-ink">
-                    {balance.data === undefined ? "…" : `🪙 ${exact(balance.data)}`}
-                  </Text>
-                </View>
-                <View className="flex-row flex-wrap gap-1.5">
-                  {tiers.map((option) => {
-                    const look = tierColors(option);
-                    const selected = tier?.level === option.level;
-                    return (
-                      <Pressable
-                        key={option.level}
-                        testID={`gift-tier-${option.level}`}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        accessibilityLabel={t("gift.tierLabel", {
-                          level: option.level,
-                          coins: exact(option.minCoins),
-                        })}
-                        onPress={() => setAmountText(String(option.minCoins))}
-                        className={`h-10 w-[23%] items-center justify-center rounded-xl border-2 ${selected ? "border-ink" : "border-transparent"}`}
-                        style={{ backgroundColor: look.background }}
-                      >
-                        <Text className="text-xs font-black" style={{ color: look.text }}>
-                          {compact(option.minCoins)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <View className="gap-1">
-                  <Text className="px-1 text-sm font-bold text-ink-soft">{t("gift.amount")}</Text>
-                  <TextInput
-                    testID="gift-amount"
-                    value={amountText}
-                    onChangeText={setAmountText}
-                    keyboardType="number-pad"
-                    accessibilityLabel={t("gift.amount")}
-                    placeholderTextColor={colors["ink-faint"]}
-                    className="h-12 py-0 rounded-control border-2 border-line bg-surface px-4 text-base text-ink"
-                  />
-                  {amountText !== "" && !inRange ? (
-                    <Text className="px-1 text-sm font-bold text-danger">
-                      {t("gift.amountRange", { min: exact(minCoins), max: exact(maxCoins) })}
-                    </Text>
-                  ) : short ? (
-                    <Text className="px-1 text-sm font-bold text-danger">{t("gift.short")}</Text>
-                  ) : null}
-                </View>
-                {maxLength > 0 ? (
-                  <View className="gap-1">
-                    <Text className="px-1 text-sm font-bold text-ink-soft">
-                      {t("gift.message")}
-                    </Text>
-                    <TextInput
-                      testID="gift-message"
-                      value={message}
-                      onChangeText={setMessage}
-                      maxLength={maxLength}
-                      multiline
-                      accessibilityLabel={t("gift.message")}
-                      className="min-h-20 rounded-control border-2 border-line bg-surface px-4 py-3 text-base text-ink"
-                    />
-                    <Text className="px-1 text-xs text-ink-faint">
-                      {t("gift.messageHint", { count: message.length, max: maxLength })}
-                    </Text>
-                  </View>
-                ) : (
-                  inRange && (
-                    <Text className="px-1 text-sm text-ink-soft">{t("gift.noMessage")}</Text>
-                  )
-                )}
-              </>
-            )}
-            {inRange && tier && (
-              <View className="gap-2">
-                <Text className="px-1 text-sm font-bold text-ink-soft">{t("gift.preview")}</Text>
-                <GiftBubble message={preview} tiers={tiers} />
-                {tier.highlightSeconds > 0 && (
-                  <Text className="px-1 text-xs text-ink-faint">
-                    {t("gift.highlightFor", { count: Math.round(tier.highlightSeconds / 60) || 1 })}
-                  </Text>
-                )}
+    <Sheet visible={visible} onClose={close} testID="gift-sheet">
+      <View className="max-h-[560px] flex-shrink">
+        <ScrollView contentContainerClassName="gap-4 px-4 pt-4" keyboardShouldPersistTaps="handled">
+          <View className="gap-1">
+            <Text className="text-lg font-black text-ink">
+              {confirming ? t("gift.confirmTitle") : t("gift.title", { name: channelName })}
+            </Text>
+            <Text className="text-sm text-ink-soft">
+              {confirming ? t("gift.confirmLead") : t("gift.lead")}
+            </Text>
+          </View>
+          {confirming && repeating && !sending && (
+            <Text
+              accessibilityRole="alert"
+              className="rounded-2xl bg-sun px-4 py-3 text-sm font-bold text-[#17122b]"
+            >
+              {t("gift.retryHint")}
+            </Text>
+          )}
+          {!confirming && (
+            <>
+              <View className="flex-row items-center justify-between rounded-2xl bg-surface-2 px-4 py-2.5">
+                <Text className="text-sm font-bold text-ink-soft">{t("gift.balance")}</Text>
+                <Text testID="gift-balance" className="font-black text-ink">
+                  {balance.data === undefined ? "…" : `🪙 ${exact(balance.data)}`}
+                </Text>
               </View>
-            )}
-            <View className="flex-row justify-end gap-2 pb-2">
-              {confirming ? (
-                <>
-                  <Button variant="ghost" onPress={back} disabled={sending}>
-                    {t("gift.back")}
-                  </Button>
-                  <Button testID="gift-confirm" loading={sending} onPress={() => void send()}>
-                    {t("gift.confirm", { coins: exact(coins ?? 0n) })}
-                  </Button>
-                </>
-              ) : short ? (
-                <Button
-                  testID="gift-buy"
-                  variant="lime"
-                  onPress={() => {
-                    close();
-                    router.push(webScreenHref("/wallet/buy") as never);
-                  }}
-                >
-                  {t("gift.buyCoins")}
-                </Button>
+              <View className="flex-row flex-wrap gap-1.5">
+                {tiers.map((option) => {
+                  const look = tierColors(option);
+                  const selected = tier?.level === option.level;
+                  return (
+                    <Pressable
+                      key={option.level}
+                      testID={`gift-tier-${option.level}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={t("gift.tierLabel", {
+                        level: option.level,
+                        coins: exact(option.minCoins),
+                      })}
+                      onPress={() => setAmountText(String(option.minCoins))}
+                      className={`h-10 w-[23%] items-center justify-center rounded-xl border-2 ${selected ? "border-ink" : "border-transparent"}`}
+                      style={{ backgroundColor: look.background }}
+                    >
+                      <Text className="text-xs font-black" style={{ color: look.text }}>
+                        {compact(option.minCoins)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View className="gap-1">
+                <Text className="px-1 text-sm font-bold text-ink-soft">{t("gift.amount")}</Text>
+                <TextInput
+                  testID="gift-amount"
+                  value={amountText}
+                  onChangeText={setAmountText}
+                  keyboardType="number-pad"
+                  accessibilityLabel={t("gift.amount")}
+                  placeholderTextColor={colors["ink-faint"]}
+                  className="h-12 py-0 rounded-control border-2 border-line bg-surface px-4 text-base text-ink"
+                />
+                {amountText !== "" && !inRange ? (
+                  <Text className="px-1 text-sm font-bold text-danger">
+                    {t("gift.amountRange", { min: exact(minCoins), max: exact(maxCoins) })}
+                  </Text>
+                ) : short ? (
+                  <Text className="px-1 text-sm font-bold text-danger">{t("gift.short")}</Text>
+                ) : null}
+              </View>
+              {maxLength > 0 ? (
+                <View className="gap-1">
+                  <Text className="px-1 text-sm font-bold text-ink-soft">{t("gift.message")}</Text>
+                  <TextInput
+                    testID="gift-message"
+                    value={message}
+                    onChangeText={setMessage}
+                    maxLength={maxLength}
+                    multiline
+                    accessibilityLabel={t("gift.message")}
+                    className="min-h-20 rounded-control border-2 border-line bg-surface px-4 py-3 text-base text-ink"
+                  />
+                  <Text className="px-1 text-xs text-ink-faint">
+                    {t("gift.messageHint", { count: message.length, max: maxLength })}
+                  </Text>
+                </View>
               ) : (
-                <Button
-                  testID="gift-next"
-                  disabled={!inRange || !tier}
-                  onPress={() => setConfirming(true)}
-                >
-                  {t("gift.next")}
-                </Button>
+                inRange && <Text className="px-1 text-sm text-ink-soft">{t("gift.noMessage")}</Text>
+              )}
+            </>
+          )}
+          {inRange && tier && (
+            <View className="gap-2">
+              <Text className="px-1 text-sm font-bold text-ink-soft">{t("gift.preview")}</Text>
+              <GiftBubble message={preview} tiers={tiers} />
+              {tier.highlightSeconds > 0 && (
+                <Text className="px-1 text-xs text-ink-faint">
+                  {t("gift.highlightFor", { count: Math.round(tier.highlightSeconds / 60) || 1 })}
+                </Text>
               )}
             </View>
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+          )}
+          <View className="flex-row justify-end gap-2 pb-2">
+            {confirming ? (
+              <>
+                <Button variant="ghost" onPress={back} disabled={sending}>
+                  {t("gift.back")}
+                </Button>
+                <Button testID="gift-confirm" loading={sending} onPress={() => void send()}>
+                  {t("gift.confirm", { coins: exact(coins ?? 0n) })}
+                </Button>
+              </>
+            ) : short ? (
+              <Button
+                testID="gift-buy"
+                variant="lime"
+                onPress={() => {
+                  close();
+                  router.push(webScreenHref("/wallet/buy") as never);
+                }}
+              >
+                {t("gift.buyCoins")}
+              </Button>
+            ) : (
+              <Button
+                testID="gift-next"
+                disabled={!inRange || !tier}
+                onPress={() => setConfirming(true)}
+              >
+                {t("gift.next")}
+              </Button>
+            )}
+          </View>
+        </ScrollView>
+      </View>
+    </Sheet>
   );
 }
