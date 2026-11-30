@@ -372,7 +372,8 @@ export default {
     reminderTurnOn: "Turn on notifications",
     logOnWeb: "Log and charts (web)",
     timetableRow: "Timetable",
-    timetableEmptyBody: "Set the term and its times, then just tap the slots!",
+    timetableEmptyBody:
+      "Set the term and its times, then just tap the slots! Or copy a classmate's.",
     termTitle: "Term",
     saveTerm: "Save",
     deleteTerm: "Delete this term",
@@ -380,7 +381,7 @@ export default {
     onWeb: "Opens on the web",
     rooms: "Study rooms (web)",
     exams: "Exams (web)",
-    friends: "Friends' timetables (web)",
+    free: "Free periods (web)",
     settings: "School settings (web)",
     changeHint: "Tap a period to add a change for that day only (cancelled, another room…)",
     editOnWeb: "Edit details (web)",

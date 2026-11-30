@@ -60,6 +60,7 @@ export {
   dueItems,
   dueLeftOut,
   examCountdown,
+  friendNow,
   inkOn,
   lastCheerStillCounts,
   nextSubjectColor,

@@ -157,3 +157,21 @@ export const SUBJECT_COLORS: readonly string[] = [
 export function nextSubjectColor(count: number): string {
   return SUBJECT_COLORS[count % SUBJECT_COLORS.length] ?? "#7c5cff";
 }
+
+/**
+ * What a friend's row says about now: the class they are in (until it
+ * ends), else their next one if it is today, else nothing.
+ */
+export function friendNow(
+  now: school.ClassNow | undefined,
+  nowMs: number,
+  today: string,
+):
+  | { kind: "current"; item: school.ScheduledClass }
+  | { kind: "next"; item: school.ScheduledClass }
+  | { kind: "none" } {
+  if (now?.current && toMillis(now.current.endsAt) > nowMs)
+    return { kind: "current", item: now.current };
+  if (now?.next && now.next.date === today) return { kind: "next", item: now.next };
+  return { kind: "none" };
+}

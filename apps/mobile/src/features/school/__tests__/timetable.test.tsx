@@ -1,14 +1,17 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { create, school } from "@tokuly/api";
+import { Code, ConnectError, create, fromDate, school } from "@tokuly/api";
 import { weekdayOf } from "@tokuly/core/school";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
+import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
 import { ChangeSheet } from "../change-sheet";
+import { FriendScreen } from "../friend-screen";
+import { FriendsScreen } from "../friends-screen";
 import { TermScreen } from "../term-screen";
 import { TimetableScreen } from "../timetable-screen";
 
@@ -38,9 +41,25 @@ const term = create(school.TermSchema, {
   },
 });
 const monday = school.Weekday.MONDAY;
+const aoi = create(school.FriendTimetableSchema, {
+  user: { id: "u-aoi", handle: "aoi", displayName: "あおい" },
+  term,
+  now: {
+    current: {
+      period: 2,
+      subject: english,
+      endMinute: 630,
+      endsAt: fromDate(new Date(Date.now() + 600_000)),
+    },
+  },
+});
 
 /** The timetable services of one account; every write is listed. */
-function timetableOf({ terms = [term], entries = [] as school.TimetableEntry[] } = {}) {
+function timetableOf({
+  terms = [term],
+  entries = [] as school.TimetableEntry[],
+  friendShares = true,
+} = {}) {
   const written: { name: string; request: Record<string, unknown> }[] = [];
   const write =
     (name: string, answer: unknown = {}) =>
@@ -70,6 +89,16 @@ function timetableOf({ terms = [term], entries = [] as school.TimetableEntry[] }
       createTerm: write("createTerm", { term }),
       createTimetableChange: write("change", { change: {} }),
       deleteTimetableChange: write("undo"),
+      listFriendTimetables: async () => ({ timetables: [aoi] }),
+      getFriendTimetable: async () => {
+        if (!friendShares)
+          throw new ConnectError("", Code.PermissionDenied, {
+            "x-tokuly-error": "TIMETABLE_NOT_SHARED",
+          });
+        return { term, entries, otherTerms: [] };
+      },
+      getDay: async () => ({ day: create(school.TimetableDaySchema, { date: "2026-11-30" }) }),
+      copyFriendTimetable: write("copy", { copiedEntryCount: 12, skippedEntryCount: 0 }),
     }),
   };
   jest.mocked(api).mockReturnValue(client as never);
@@ -261,5 +290,53 @@ describe("a one-day change", () => {
       period: 2,
       subjectId: "s1",
     });
+  });
+});
+
+describe("friends' timetables", () => {
+  it("lists the friends who share one, with the class they are in now", async () => {
+    timetableOf();
+    await show(<FriendsScreen />);
+    expect(await screen.findByText("あおい")).toBeTruthy();
+    expect(screen.getByText("英語")).toBeTruthy();
+    expect(screen.getByText("〜10:30")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("school-friend-aoi"));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/school/friend",
+      params: { userId: "u-aoi" },
+    });
+  });
+
+  it("shows a friend's week, and copies it into a new term once confirmed", async () => {
+    const saved = create(school.TimetableEntrySchema, {
+      id: "e1",
+      termId: "t1",
+      weekday: monday,
+      period: 1,
+      subject: math,
+    });
+    const written = timetableOf({ entries: [saved] });
+    mockParams = { userId: "u-aoi" };
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    await show(<FriendScreen />);
+    expect(await screen.findByLabelText(/1限 数学/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("school-friend-copy"));
+    expect(written).toEqual([]);
+    const buttons = alert.mock.calls.at(-1)?.[2] as { text: string; onPress?(): void }[];
+    buttons.find((button) => button.text === "コピーする")?.onPress?.();
+    await waitFor(() =>
+      expect(written.at(-1)).toEqual({ name: "copy", request: { userId: "u-aoi", termId: "t1" } }),
+    );
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/school/timetable"));
+    alert.mockRestore();
+  });
+
+  it("says so when the friend does not share it", async () => {
+    timetableOf({ friendShares: false });
+    mockParams = { userId: "u-aoi" };
+    await show(<FriendScreen />);
+    expect(
+      await screen.findByText("ともだちが時間割を共有すると見られるようになるよ"),
+    ).toBeTruthy();
   });
 });

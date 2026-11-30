@@ -1,23 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { school } from "@tokuly/api";
 import {
-  cellName,
-  clock,
   collides,
   ERASER,
-  entryColor,
   entryFor,
   type GridEntry,
   inkOn,
-  layoutWeekdays,
   paint,
   pendingEntry,
   refreshSchool,
   type Slot,
   schoolKeys,
-  slotKey,
-  slots,
-  weekdayOf,
 } from "@tokuly/core/school";
 import { router } from "expo-router";
 import { Eraser, Plus } from "lucide-react-native";
@@ -29,16 +22,9 @@ import { Button } from "#/components/button";
 import { EmptyState, ErrorNote, Row, Section, Spinner } from "#/components/page";
 import { errorMessage } from "#/lib/errors";
 import { sticker, useTheme } from "#/lib/theme";
-import {
-  asAccount,
-  NS,
-  timetableClient,
-  useAccountNow,
-  useSubjects,
-  useTerm,
-  useTerms,
-} from "./data";
+import { asAccount, NS, timetableClient, useSubjects, useTerm, useTerms } from "./data";
 import { EntrySheet } from "./entry-sheet";
+import { WeekGrid } from "./week-grid";
 
 type TermData = school.GetTermResponse;
 
@@ -202,9 +188,20 @@ export function TimetableScreen() {
           title={t("timetable.empty")}
           body={t("mobile:school.timetableEmptyBody")}
           action={
-            <Button testID="timetable-create-term" onPress={() => router.push("/school/term")}>
-              {t("terms.create")}
-            </Button>
+            <View className="items-center gap-3">
+              <Button testID="timetable-create-term" onPress={() => router.push("/school/term")}>
+                {t("terms.create")}
+              </Button>
+              <Pressable
+                testID="timetable-copy-from-friend"
+                accessibilityRole="link"
+                onPress={() => router.push("/school/friends")}
+              >
+                <Text className="text-sm font-bold text-brand">
+                  {t("timetable.copyFromFriend")}
+                </Text>
+              </Pressable>
+            </View>
           }
         />
       </SafeAreaView>
@@ -241,7 +238,7 @@ export function TimetableScreen() {
         {detail.isPending ? (
           <Spinner />
         ) : (
-          <Grid term={term} entries={entries} pattern={activePattern} onCell={onCell} />
+          <WeekGrid term={term} entries={entries} pattern={activePattern} onCell={onCell} />
         )}
         {!editing && entries.length === 0 && !detail.isPending && (
           <Text className="px-1 text-center text-sm text-ink-soft">{t("timetable.emptyGrid")}</Text>
@@ -404,99 +401,6 @@ function Brushes({
           ))}
         </View>
       )}
-    </View>
-  );
-}
-
-/**
- * Weekdays across, periods down; today's weekday is marked. A slot shows the
- * class of the chosen weeks; with A/B weeks and no choice, both halves.
- */
-function Grid({
-  term,
-  entries,
-  pattern,
-  onCell,
-}: {
-  term: school.Term;
-  entries: school.TimetableEntry[];
-  pattern: school.WeekPattern;
-  onCell(weekday: school.Weekday, period: number, slot: Slot | undefined): void;
-}) {
-  const { t } = useTranslation(NS);
-  const { colors } = useTheme();
-  const { date: today } = useAccountNow(60_000);
-  const todayWeekday = weekdayOf(today);
-  const weekdays = layoutWeekdays(term.layout);
-  const periods = term.layout?.periods ?? [];
-  const bySlot = slots(entries);
-  return (
-    <View className="gap-1" testID="timetable-grid">
-      <View className="flex-row gap-1">
-        <View className="w-10" />
-        {weekdays.map((weekday) => (
-          <Text
-            key={weekday}
-            className={`flex-1 text-center text-xs font-black ${weekday === todayWeekday ? "text-brand" : "text-ink-soft"}`}
-          >
-            {t(`weekdays.short.${weekday}`)}
-          </Text>
-        ))}
-      </View>
-      {periods.map((period) => (
-        <View key={period.number} className="flex-row gap-1">
-          <View className="w-10 items-center justify-center">
-            <Text className="font-black text-ink">{period.number}</Text>
-            <Text className="text-[9px] text-ink-faint">{clock(period.startMinute)}</Text>
-          </View>
-          {weekdays.map((weekday) => {
-            const slot = bySlot.get(slotKey(weekday, period.number));
-            const halves =
-              term.alternatingWeeks && pattern === school.WeekPattern.EVERY && (slot?.a || slot?.b)
-                ? [slot?.a ?? slot?.every, slot?.b ?? slot?.every]
-                : [entryFor(slot, pattern)];
-            const shownEntries = halves.filter((entry): entry is GridEntry => Boolean(entry));
-            const label = t("timetable.slotLabel", {
-              weekday: t(`weekdays.short.${weekday}`),
-              period: period.number,
-            });
-            return (
-              <Pressable
-                key={weekday}
-                // Today's column is named for what it is, so a test can paint it whatever the date.
-                testID={
-                  weekday === todayWeekday
-                    ? `timetable-today-${period.number}`
-                    : `timetable-cell-${weekday}-${period.number}`
-                }
-                accessibilityRole="button"
-                accessibilityLabel={`${label} ${shownEntries.map((entry) => entry.subject?.name ?? "").join("・") || t("timetable.emptySlot")}`}
-                onPress={() => onCell(weekday, period.number, slot)}
-                className={`h-14 flex-1 overflow-hidden rounded-xl border-2 ${weekday === todayWeekday ? "border-brand" : "border-line"}`}
-                style={{ backgroundColor: colors.surface }}
-              >
-                {halves.map((entry, index) => (
-                  <View
-                    key={index}
-                    className="flex-1 items-center justify-center px-0.5"
-                    style={entry ? { backgroundColor: entryColor(entry) } : undefined}
-                  >
-                    {entry && (
-                      <Text
-                        numberOfLines={2}
-                        className="text-center text-[11px] font-black"
-                        style={{ color: inkOn(entryColor(entry)) }}
-                      >
-                        {cellName(entry.subject)}
-                      </Text>
-                    )}
-                  </View>
-                ))}
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
     </View>
   );
 }

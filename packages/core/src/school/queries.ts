@@ -50,6 +50,17 @@ export const schoolQueries = {
     queryKey: keys.subjects(includeArchived),
     queryFn: async () => (await client().listSubjects({ includeArchived })).subjects,
   }),
+  /** Friends who share a timetable with the caller, with what they are in now. */
+  friendTimetables: (client: Timetable) => ({
+    queryKey: keys.friendTimetables,
+    queryFn: async () => (await client().listFriendTimetables({ page: { limit: 100 } })).timetables,
+  }),
+  /** A friend's term as they share it (their current one when `termId` is empty), without memos. */
+  friendTimetable: (client: Timetable, userId: string, termId = "") => ({
+    queryKey: keys.friendTimetable(userId, termId),
+    queryFn: () => client().getFriendTimetable({ userId, termId }),
+    retry: false,
+  }),
   /** The period times a term can start from. */
   presets: (client: Timetable) => ({
     queryKey: keys.presets,

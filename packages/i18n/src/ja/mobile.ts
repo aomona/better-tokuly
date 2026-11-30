@@ -378,7 +378,8 @@ export default {
     reminderTurnOn: "通知をオンにする",
     logOnWeb: "記録・グラフを見る（Web）",
     timetableRow: "時間割",
-    timetableEmptyBody: "学期と時間をきめたら、あとはコマをタップするだけ!",
+    timetableEmptyBody:
+      "学期と時間をきめたら、あとはコマをタップするだけ! クラスの子のをコピーしてもOK!",
     termTitle: "学期",
     saveTerm: "保存する",
     deleteTerm: "この学期を削除",
@@ -386,7 +387,7 @@ export default {
     onWeb: "Webでひらくよ",
     rooms: "もくもく部屋（Web）",
     exams: "テスト（Web）",
-    friends: "ともだちの時間割（Web）",
+    free: "空きコマ（Web）",
     settings: "スクールの設定（Web）",
     changeHint: "コマをタップすると、その日だけの変更（休講・教室変更など）を入れられるよ",
     editOnWeb: "くわしく編集する（Web）",

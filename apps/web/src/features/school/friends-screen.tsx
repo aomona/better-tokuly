@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { errorReason, toMillis } from "@tokuly/api";
-import { clock, dayLabel, schoolKeys } from "@tokuly/core/school";
+import { clock, dayLabel, friendNow, schoolKeys, schoolQueries } from "@tokuly/core/school";
 import { ChevronRight, Copy, MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
@@ -25,11 +25,7 @@ import { CopyDialog } from "./term-dialogs";
 export type FriendsTab = "timetables" | "free";
 
 function useFriendTimetables() {
-  return useQuery({
-    queryKey: schoolKeys.friendTimetables,
-    queryFn: async () =>
-      (await timetableClient().listFriendTimetables({ page: { limit: 100 } })).timetables,
-  });
+  return useQuery(schoolQueries.friendTimetables(timetableClient));
 }
 
 /** Friends who share their timetable (with what they are in right now), and the free periods shared with them. */
@@ -69,11 +65,9 @@ function FriendTimetables() {
   return (
     <ul className="flex flex-col gap-2">
       {list.map((item) => {
-        const current =
-          item.now?.current && toMillis(item.now.current.endsAt) > now
-            ? item.now.current
-            : undefined;
-        const next = item.now?.next;
+        const shown = friendNow(item.now, now, today);
+        const current = shown.kind === "current" ? shown.item : undefined;
+        const next = shown.kind === "next" ? shown.item : undefined;
         return (
           <li key={item.user?.id}>
             <Link
@@ -98,7 +92,7 @@ function FriendTimetables() {
                       />
                       <span>〜{clock(current.endMinute)}</span>
                     </>
-                  ) : next && next.date === today ? (
+                  ) : next ? (
                     <>
                       <span>{t("now.next")}</span>
                       <SubjectPill
@@ -257,15 +251,9 @@ export function FriendTimetableScreen({ userId }: { userId: string }) {
   const [copying, setCopying] = useState(false);
   const now = useNow(30_000);
   const date = useAccountToday();
-  const timetable = useQuery({
-    queryKey: schoolKeys.friendTimetable(userId, termId),
-    queryFn: () => timetableClient().getFriendTimetable({ userId, termId }),
-    retry: false,
-  });
+  const timetable = useQuery(schoolQueries.friendTimetable(timetableClient, userId, termId));
   const friend = useQuery({
-    queryKey: schoolKeys.friendTimetables,
-    queryFn: async () =>
-      (await timetableClient().listFriendTimetables({ page: { limit: 100 } })).timetables,
+    ...schoolQueries.friendTimetables(timetableClient),
     select: (list) => list.find((item) => item.user?.id === userId)?.user,
   });
   const classNow = useQuery({

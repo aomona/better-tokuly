@@ -72,8 +72,9 @@ export function useClassNow() {
   return useQuery(schoolQueries.now(timetableClient));
 }
 
-export function useDay(date: string) {
-  return useQuery(schoolQueries.day(timetableClient, date));
+/** One date resolved: the caller's, or a friend's (`userId`) as they share it. */
+export function useDay(date: string, userId = "") {
+  return useQuery(schoolQueries.day(timetableClient, date, userId));
 }
 
 export function useWeek(monday: string, sunday: string) {
@@ -117,4 +118,13 @@ export function useSubjects() {
 
 export function usePresets() {
   return useQuery(schoolQueries.presets(timetableClient));
+}
+
+/** Friends who share a timetable with the caller, with what they are in now (asked again every minute). */
+export function useFriendTimetables() {
+  return useQuery({ ...schoolQueries.friendTimetables(timetableClient), refetchInterval: 60_000 });
+}
+
+export function useFriendTimetable(userId: string, termId = "") {
+  return useQuery(schoolQueries.friendTimetable(timetableClient, userId, termId));
 }

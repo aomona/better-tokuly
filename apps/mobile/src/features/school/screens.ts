@@ -4,6 +4,8 @@ import type { ScreenEntry } from "#/seams/screens";
 export default [
   { name: "school/index", options: () => ({ title: i18n.t("school:title") }) },
   { name: "school/study", options: () => ({ title: i18n.t("school:timer.title") }) },
+  { name: "school/friends", options: () => ({ title: i18n.t("school:friends.title") }) },
+  { name: "school/friend", options: () => ({ title: i18n.t("school:friends.title") }) },
   { name: "school/timetable", options: () => ({ title: i18n.t("school:timetable.grid") }) },
   {
     name: "school/term",
