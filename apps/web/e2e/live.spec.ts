@@ -549,6 +549,41 @@ test("a pin moved or deleted while the stream is read again stays as pushed", as
 
 // ───────────────────────────── Polls ─────────────────────────────
 
+test("a poll that opened and closed while the room was subscribing is listed once it is in place", async ({
+  page,
+  request,
+  me,
+}) => {
+  await createChannel(request, me);
+  const stream = await createStream(request, me);
+  const gate = await holdSubscription(page, `live:${stream.id}`);
+
+  await page.goto(`/studio/live/${stream.shortId}`);
+  await page.getByRole("tab", { name: "アンケート" }).click();
+  // The polls were read (none yet); the page asked for the topic, which the gateway has not heard yet.
+  await expect(page.getByText("アンケートはまだないよ")).toBeVisible();
+  await expect.poll(gate.asked).toBe(true);
+  const { poll } = await rpc<{ poll: { id: string } }>(
+    request,
+    `${POLLS}/CreatePoll`,
+    {
+      streamId: stream.id,
+      question: "すきまのアンケート",
+      options: ["はい", "いいえ"],
+      durationSeconds: 60,
+    },
+    me,
+  );
+  await rpc(request, `${POLLS}/EndPoll`, { pollId: poll.id }, me);
+
+  // The gateway answers once the subscription is in place; the room reads the polls again then.
+  gate.release();
+  await expect(
+    page.getByTestId("poll-card").filter({ hasText: "すきまのアンケート" }),
+  ).toBeVisible();
+  await expect(page.getByText("これまでのアンケート")).toBeVisible();
+});
+
 test("a poll round trip: the streamer opens it, a viewer votes, the results move for both", async ({
   page,
   request,
