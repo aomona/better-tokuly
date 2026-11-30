@@ -71,6 +71,14 @@ export function minLength(schema: DescMessage, name: string): number | undefined
     : undefined;
 }
 
+/** The fewest entries a list field takes. */
+export function minItems(schema: DescMessage, name: string): number | undefined {
+  const rules = rulesOf(schema, name)?.type;
+  return rules?.case === "repeated" && rules.value.minItems !== undefined
+    ? Number(rules.value.minItems)
+    : undefined;
+}
+
 /** The most entries a list field takes. */
 export function maxItems(schema: DescMessage, name: string): number | undefined {
   const rules = rulesOf(schema, name)?.type;

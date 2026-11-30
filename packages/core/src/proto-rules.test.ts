@@ -1,7 +1,7 @@
-import { identity, ruleKinds } from "@tokuly/api";
+import { community, identity, plans, ruleKinds } from "@tokuly/api";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
-import { protoItemsRule, protoStringRule, protoTrueRule } from "./proto-rules";
+import { protoItemsRule, protoMaxItems, protoStringRule, protoTrueRule } from "./proto-rules";
 
 const reason = (rule: v.GenericSchema, value: unknown) =>
   v.safeParse(rule, value).issues?.[0]?.message;
@@ -48,5 +48,15 @@ describe("rules read from the protos", () => {
       expect(() => protoStringRule(withPattern.schema, withPattern.field.localName)).toThrow(
         /string\.pattern/,
       );
+  });
+
+  it("read a list's least and most entries, and refuse to stand for a list with no limit", () => {
+    const slots = protoItemsRule(plans.CreatePollRequestSchema, "slots");
+    expect(reason(slots, [])).toBe("SLOTS_REQUIRED");
+    expect(reason(slots, Array.from({ length: 31 }))).toBe("TOO_MANY_SLOTS");
+    expect(protoMaxItems(community.CreateCommunityRequestSchema, "rules")).toBe(20);
+    expect(() => protoMaxItems(community.CreateCommunityRequestSchema, "tags")).toThrow(
+      /no repeated\.max_items/,
+    );
   });
 });

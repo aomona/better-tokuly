@@ -1,4 +1,6 @@
+import { plans } from "@tokuly/api";
 import * as v from "valibot";
+import { protoItemsRule } from "../proto-rules";
 
 /**
  * The rules of the date poll and plan forms as they check them before
@@ -11,7 +13,6 @@ import * as v from "valibot";
 
 export const POLL_TITLE_MAX = 80;
 export const POLL_DESCRIPTION_MAX = 1000;
-export const POLL_SLOTS_MAX = 30;
 const DEADLINE_DAYS_MAX = 366;
 
 /** Text as the server stores it (`input::clean`). */
@@ -35,12 +36,8 @@ export const pollDescriptionRule = v.pipe(
   v.maxGraphemes(POLL_DESCRIPTION_MAX, "DESCRIPTION_TOO_LONG"),
 );
 
-/** The candidates the picked days (and times) make: 1–30. */
-export const pollSlotsRule = v.pipe(
-  v.array(v.unknown()),
-  v.minLength(1, "SLOTS_REQUIRED"),
-  v.maxLength(POLL_SLOTS_MAX, "TOO_MANY_SLOTS"),
-);
+/** The candidates the picked days (and times) make, by `CreatePollRequest.slots`'s rules (1–30). */
+export const pollSlotsRule = protoItemsRule(plans.CreatePollRequestSchema, "slots");
 
 /** No deadline, or one after `now` and within a year (ms since epoch). */
 export function pollDeadlineRule(now: number) {
