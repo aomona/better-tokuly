@@ -216,9 +216,9 @@ describe("calls", () => {
         <CallHistoryScreen />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText(/不在着信/)).toBeOnTheScreen();
+    // 「不在着信」も分類タブの文字なので、行そのものが出るまで待つ。
+    expect((await screen.findAllByTestId("call-row")).length).toBe(2);
     expect(screen.getByText(/1:15/)).toBeOnTheScreen();
-    expect(screen.getAllByTestId("call-row")).toHaveLength(2);
 
     // The second row is my video call: calling back calls again, with video.
     const [, back] = await screen.findAllByTestId("call-back");
