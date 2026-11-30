@@ -32,6 +32,8 @@ const LOCATION_MAX_DELIVER: i64 = 5;
 const LANE_DEPTH: usize = 256;
 const FLUSH_EVERY: Duration = Duration::from_secs(2);
 const SWEEP_EVERY: Duration = Duration::from_secs(15);
+/// How often imports whose job died are failed and their files deleted.
+const STUCK_IMPORTS_EVERY: Duration = Duration::from_secs(600);
 const DAILY: Duration = Duration::from_secs(24 * 3600);
 /// The first daily pass waits a little so that a restart loop does not hammer ClickHouse.
 const DAILY_DELAY: Duration = Duration::from_secs(300);
@@ -111,6 +113,22 @@ impl Geo {
                 tokio::select! {
                     _ = geo.core.shutdown.cancelled() => break,
                     _ = tick.tick() => geo.sweep().await,
+                }
+            }
+        });
+
+        let geo = self.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(STUCK_IMPORTS_EVERY);
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    _ = geo.core.shutdown.cancelled() => break,
+                    _ = tick.tick() => match geo.expire_stuck_imports_everywhere().await {
+                        Ok(0) => {}
+                        Ok(ended) => tracing::warn!(ended, "imports whose job died were failed"),
+                        Err(e) => tracing::error!(error = %e, "failing stuck imports failed"),
+                    },
                 }
             }
         });

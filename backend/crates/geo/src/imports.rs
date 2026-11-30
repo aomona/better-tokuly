@@ -524,24 +524,40 @@ impl Geo {
         Ok(row.to_proto())
     }
 
-    /// Imports whose job died (still queued or reading after
+    /// Imports of `user_id` whose job died (still queued or reading after
     /// [`STUCK_AFTER`]) fail, so that they stop blocking the next one.
     async fn expire_stuck_imports(&self, user_id: Uuid) -> AppResult<()> {
+        self.expire_stuck(Some(user_id)).await.map(drop)
+    }
+
+    /// Everyone's imports whose job died fail, and their files go: an import
+    /// whose job was dead-lettered (a crashed worker, storage failing every
+    /// attempt) would otherwise keep the person's location history on the
+    /// server until they started another one. Run by the workers every few
+    /// minutes. Returns how many it ended.
+    pub async fn expire_stuck_imports_everywhere(&self) -> AppResult<usize> {
+        self.expire_stuck(None).await
+    }
+
+    async fn expire_stuck(&self, user_id: Option<Uuid>) -> AppResult<usize> {
         let stuck: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM geo_imports WHERE user_id = $1 AND status IN (1, 2) AND created_at < now() - $2::interval",
+            "SELECT id FROM geo_imports
+             WHERE ($1::uuid IS NULL OR user_id = $1) AND status IN (1, 2) AND created_at < now() - $2::interval",
         )
         .bind(user_id)
         .bind(format!("{} seconds", STUCK_AFTER.num_seconds()))
         .fetch_all(&self.core.db)
         .await?;
-        for import_id in stuck {
-            self.end_import(import_id, FAILED, "INTERNAL").await?;
+        for import_id in &stuck {
+            self.end_import(*import_id, FAILED, "INTERNAL").await?;
         }
-        Ok(())
+        Ok(stuck.len())
     }
 
     /// Ends an import that did not complete (failed or cancelled): what it
-    /// added goes, and so does the uploaded file.
+    /// added goes, and so does the uploaded file. Nothing happens to one that
+    /// ended meanwhile: a cancel or a sweep that loses the race to the
+    /// import's completion must not discard what it just added.
     async fn end_import(&self, import_id: Uuid, status: i16, error: &str) -> AppResult<()> {
         let mut tx = self.core.db.begin().await?;
         let asset_id: Option<Uuid> = sqlx::query_scalar(
@@ -553,12 +569,10 @@ impl Geo {
         .bind(error)
         .fetch_optional(&mut *tx)
         .await?;
+        let Some(asset_id) = asset_id else { return Ok(()) };
         discard(&mut tx, import_id).await?;
         tx.commit().await?;
-        if let Some(asset_id) = asset_id {
-            self.delete_upload(import_id, asset_id).await?;
-        }
-        Ok(())
+        self.delete_upload(import_id, asset_id).await
     }
 
     /// The uploaded file is not kept once it has been read.
