@@ -321,6 +321,13 @@ function Cooldown({
           </>
         )}
       </View>
+      <Button
+        testID="poll-see-flames"
+        variant="secondary"
+        onPress={() => router.push("/ask/flames")}
+      >
+        {t("polls.seeFlames")}
+      </Button>
     </View>
   );
 }

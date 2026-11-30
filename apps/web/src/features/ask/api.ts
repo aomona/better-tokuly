@@ -1,18 +1,12 @@
-import {
-  type InfiniteData,
-  type QueryClient,
-  useInfiniteQuery,
-  useQuery,
-} from "@tanstack/react-query";
+import { type QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ask } from "@tokuly/api";
-import { askKeys, boxQueries, PAGE_SIZE } from "@tokuly/core/ask";
+import { askKeys, boxQueries, flameQueries, PAGE_SIZE, rememberFlame } from "@tokuly/core/ask";
 import { api } from "#/lib/api";
 
 export const boxClient = () => api().service(ask.QuestionBoxService);
 export const promptClient = () => api().service(ask.PromptService);
 export const complimentClient = () => api().service(ask.ComplimentService);
 
-type Paged<T> = InfiniteData<T, string>;
 const cursorOf = (page: { page?: { nextCursor: string; hasMore: boolean } }) =>
   page.page?.hasMore ? page.page.nextCursor : undefined;
 const pageRequest = (cursor: string) => ({ cursor, limit: PAGE_SIZE });
@@ -105,44 +99,18 @@ export function refreshPrompt(queryClient: QueryClient, promptId: string): void 
 // ───────────────────────────── Compliment polls ─────────────────────────────
 
 export function useFlames() {
-  return useInfiniteQuery({
-    queryKey: askKeys.flames,
-    queryFn: ({ pageParam }) => complimentClient().listFlames({ page: pageRequest(pageParam) }),
-    initialPageParam: "",
-    getNextPageParam: cursorOf,
-  });
+  return useInfiniteQuery(flameQueries.flames(complimentClient));
 }
 
 export function useFlameSummary(enabled = true) {
-  return useQuery({
-    queryKey: askKeys.flameSummary,
-    queryFn: async () => (await complimentClient().getFlameSummary({})).summary!,
-    staleTime: 5 * 60_000,
-    enabled,
-  });
+  return useQuery({ ...flameQueries.summary(complimentClient), enabled });
 }
 
 export function useTopFlames() {
-  return useQuery({
-    queryKey: askKeys.topFlames,
-    queryFn: () => complimentClient().getTopFlames({}),
-  });
+  return useQuery(flameQueries.top(complimentClient));
 }
 
-/** Replaces one flame in the loaded list (a hint was bought). */
-export function rememberFlame(queryClient: QueryClient, flame: ask.Flame): void {
-  queryClient.setQueryData<Paged<ask.ListFlamesResponse>>(askKeys.flames, (data) =>
-    data
-      ? {
-          ...data,
-          pages: data.pages.map((page) => ({
-            ...page,
-            flames: page.flames.map((known) => (known.id === flame.id ? flame : known)),
-          })),
-        }
-      : data,
-  );
-}
+export { rememberFlame };
 
 /**
  * What waits in the question box and the flames inbox, for a badge on the

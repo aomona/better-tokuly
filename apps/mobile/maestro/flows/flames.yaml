@@ -1,0 +1,27 @@
+appId: app.tokuly.mobile
+name: Friends pick me in their compliment polls, and the flames reach my app
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/flames.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: ask }
+- scrollUntilVisible:
+    element: { id: "ask-flames-row" }
+- tapOn: { id: "ask-flames-row" }
+
+# The flames, new, with how many and who has the most this week (me, picked by everyone).
+- extendedWaitUntil:
+    visible: { id: "flame-row" }
+    timeout: 15000
+- assertVisible: { id: "flame-summary" }
+- assertVisible: { id: "flame-ranking" }
+- assertVisible: "NEW"
+- takeScreenshot: 53-ask-flames
