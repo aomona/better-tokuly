@@ -43,6 +43,14 @@ if [ -x "$bin" ] && [ "$(stat -c %Y "$bin")" -lt "$changed" ]; then
   echo "dev api older than main's backend: refreshing from CI in the background (run/dev-api-refresh.log)"
 fi
 
+# Overload: the machine hung at load 233 with swap full (11/30) before anyone looked.
+if [ "$(uname -s)" = Linux ]; then
+  load=$(cut -d' ' -f1 /proc/loadavg); cores=$(nproc)
+  swap=$(awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END { if (t > 0) printf "%d", (t - f) * 100 / t; else print 0 }' /proc/meminfo)
+  awk -v l="$load" -v c="$cores" 'BEGIN { exit !(l > 3 * c) }' && echo "FAIL load $load on $cores cores: find the build running too many jobs (ps -eo comm --sort=-pcpu)"
+  [ "$swap" -ge 90 ] && echo "FAIL swap ${swap}% used: the machine is about to hang; stop the biggest builds now"
+fi
+
 # Builds memguard killed in the last hour: agents fighting over memory, even if every thread is moving.
 memlog=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/logs/memguard.log
 if [ -f "$memlog" ]; then
