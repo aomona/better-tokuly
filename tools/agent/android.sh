@@ -32,9 +32,17 @@ hold() {
   done
   [ "${TOKULY_EMULATOR_LOCK:-}" = held ] && return
   mkdir -p "${LOCK%/*}"
-  exec 9>"$LOCK"
+  # Opened without truncating: a waiter must not wipe the holder's line.
+  exec 9<>"$LOCK"
   flock -n 9 || { echo "emulator in use by another agent; waiting…" >&2; flock 9; }
   export TOKULY_EMULATOR_LOCK=held
+  printf 'pid=%s since=%s worktree=%s command=%s\n' "$$" "$(date '+%F %T')" \
+    "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" "android.sh $*" >"$LOCK"
+}
+# Who holds the lock now, or who held it last.
+holder() {
+  [ -s "$LOCK" ] || { echo "lock: free"; return; }
+  if (exec 8<"$LOCK"; flock -n 8); then echo "lock: free (last: $(cat "$LOCK"))"; else echo "lock: held by $(cat "$LOCK")"; fi
 }
 # A cold boot on a busy machine can leave System UI "not responding", and its dialog covers
 # every flow: wait for the boot to settle, then restart a System UI that hangs.
@@ -47,6 +55,9 @@ settle() {
 }
 boot() { # <avd>
   [ -w /dev/kvm ] || { echo "no /dev/kvm: the emulator would be far too slow" >&2; exit 1; }
+  # The log of the emulator before stays (how it ended), and the one before that.
+  [ -f "$LOG.1" ] && mv -f "$LOG.1" "$LOG.2"
+  [ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
   nohup emulator -avd "$1" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
     -camera-back none -no-snapshot-save >"$LOG" 2>&1 9>&- &
   echo $! >"$PID"
@@ -72,13 +83,14 @@ case "${1:-status}" in
     if running; then echo "emulator already running (pid $(cat "$PID"))"; exit 0; fi
     boot tokuly ;;
   stop)
-    hold; halt; echo stopped ;;
+    hold stop; halt; echo stopped ;;
   status)
-    if running; then echo "running (pid $(cat "$PID"))"; adb devices | tail -n +2; else echo "stopped"; fi ;;
+    if running; then echo "running (pid $(cat "$PID"))"; adb devices | tail -n +2; else echo "stopped"; fi
+    holder ;;
   locale)
     # en-US (default, same as CI) for Maestro flows: with ja-JP, Gboard turns typed handles into kana.
     # For Japanese screenshots: sign in under en-US, then `locale ja-JP`; the app keeps its session.
-    hold
+    hold locale "${2:-}"
     adb root >/dev/null 2>&1; sleep 2
     adb shell "setprop persist.sys.locale ${2:?ja-JP|en-US}; setprop ctl.restart zygote"
     sleep 20; adb wait-for-device
@@ -86,12 +98,12 @@ case "${1:-status}" in
     echo "locale $(adb shell getprop persist.sys.locale | tr -d '\r')" ;;
   use)
     shift; [ $# -gt 0 ] || { echo "usage: android.sh use <command…>" >&2; exit 2; }
-    hold
+    hold use "$@"
     "$@" ;;
   small)
     shift; [ $# -gt 0 ] || { echo "usage: android.sh small <command…>" >&2; exit 2; }
     [ -d "$A/avd/tokuly-small.avd" ] || { echo "no AVD tokuly-small: run tools/agent/machine/setup-android.sh" >&2; exit 1; }
-    hold
+    hold small "$@"
     was_running=false; running && was_running=true
     trap 'halt; if $was_running; then boot tokuly; fi' EXIT
     halt; boot tokuly-small

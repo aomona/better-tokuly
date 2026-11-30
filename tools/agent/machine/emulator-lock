@@ -5,7 +5,11 @@
 # path. What changes the device for everyone waits for the lock, as `android.sh use` does:
 #   adb install / install-multiple / install-multi-package / uninstall,
 #   adb shell pm … / shell cmd package …, adb emu kill / reboot,
-#   adb root / unroot / kill-server (they drop every agent's connection); maestro test / record.
+#   adb shell setprop ctl.* (restarts a system service: `ctl.restart zygote` restarts the whole
+#   Android runtime), adb shell am force-stop, adb shell input (taps and keys in whatever is on
+#   screen), adb root / unroot / kill-server (they drop every agent's connection);
+#   maestro test / record.
+# Whoever holds the lock writes who they are into the lock file (`android.sh status` shows it).
 # Anything else (adb devices, shell getprop, reverse, logcat, maestro --version) runs at once.
 # Inside `android.sh use` (or a call already holding it) the lock is held: TOKULY_EMULATOR_LOCK=held.
 set -euo pipefail
@@ -37,9 +41,19 @@ changes_device() {
         shell)
           shift
           while [ "${1:-}" = "-t" ] || [ "${1:-}" = "-T" ] || [ "${1:-}" = "-x" ] || [ "${1:-}" = "-n" ]; do shift; done
-          # `adb shell pm clear x` and `adb shell "pm clear x"` alike.
-          read -r first second _ <<<"$*"
-          [ "${first:-}" = pm ] || { [ "${first:-}" = cmd ] && [ "${second:-}" = package ]; } ;;
+          # `adb shell pm clear x` and `adb shell "pm clear x"` alike; every command of a list
+          # (`adb shell "setprop persist.sys.locale ja-JP; setprop ctl.restart zygote"`), also
+          # one written over several lines.
+          local list="$*" part first second parts
+          list=${list//$'\n'/;} list=${list//&&/;} list=${list//||/;} list=${list//|/;} list=${list//&/;}
+          IFS=';' read -ra parts <<<"$list"
+          for part in "${parts[@]}"; do
+            read -r first second _ <<<"$part"
+            case "${first:-} ${second:-}" in
+              "pm "* | "cmd package" | "setprop ctl."* | "am force-stop" | "input "*) return 0 ;;
+            esac
+          done
+          return 1 ;;
         *) return 1 ;;
       esac ;;
     *) return 1 ;;
@@ -67,9 +81,12 @@ if [ "${TOKULY_EMULATOR_LOCK:-}" = held ] || [ ${#inherited[@]} -gt 0 ]; then
   exec "$real" "$@"
 fi
 changes_device "$@" || exec "$real" "$@"
-exec 9>"$lock"
+# Opened without truncating: a waiter must not wipe the holder's line.
+exec 9<>"$lock"
 flock -n 9 || { echo "emulator in use by another agent (android.sh use); waiting…" >&2; flock 9; }
 export TOKULY_EMULATOR_LOCK=held
+printf 'pid=%s since=%s worktree=%s command=%s\n' "$$" "$(date '+%F %T')" \
+  "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" "${self##*/} $*" >"$lock"
 # Maestro holds the lock itself, for exactly as long as its JVM runs: a `timeout` or Ctrl+C that
 # stops it frees the lock, never earlier (a JVM hands no descriptor to what it starts).
 [ "${self##*/}" = maestro ] && exec "$real" "$@"
