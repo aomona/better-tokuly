@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "catalog:",
+    "@config-plugins/react-native-callkeep": "14.0.2",
     "@connectrpc/connect": "catalog:",
     "@expo/ui": "~58.0.30",
     "@formatjs/intl-getcanonicallocales": "3.4.1",
@@ -82,6 +83,7 @@
     "react-dom": "19.3.0",
     "react-i18next": "catalog:",
     "react-native": "0.88.1",
+    "react-native-callkeep": "4.6.1",
     "react-native-css-interop": "0.2.7",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-nitro-image": "0.15.2",

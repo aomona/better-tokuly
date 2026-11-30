@@ -53,6 +53,13 @@ export const API_URL = `${SERVER_URL}/api`;
  */
 export const APNS_SANDBOX = process.env.EXPO_PUBLIC_APNS_ENV !== "production";
 
+/**
+ * A build for checking how calls ring while the app is closed, without a
+ * push service (`EXPO_PUBLIC_TOKULY_DEBUG_PUSH=1`): `tokuly://debug-ring`
+ * hands the push handler a ring. Never set for a release.
+ */
+export const DEBUG_PUSH = process.env.EXPO_PUBLIC_TOKULY_DEBUG_PUSH === "1";
+
 /** The web app, for what is not native yet. */
 export const WEB_URL = SERVER_URL;
 

@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 
 /**
@@ -179,4 +180,33 @@ export async function cancelReminder(id: string): Promise<void> {
     Notifications.cancelScheduledNotificationAsync(id),
     Notifications.dismissNotificationAsync(id),
   ]);
+}
+
+/** Shows `notice` now; one with the same `id` replaces it. */
+export async function showNotice(id: string, notice: LocalReminder): Promise<void> {
+  if ((await readPushPermission()) !== "granted") return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: { title: notice.title, body: notice.body, data: { path: notice.path } },
+    trigger: { channelId: notice.channel },
+  });
+}
+
+const PUSH_TASK = "tokuly-push";
+
+/**
+ * Runs `handler` with the data of every push that reaches the app's code: a
+ * data-only message, which Android hands over even while the app is closed
+ * (it starts the app's JavaScript without a screen for it). Defined when the
+ * bundle loads, before anything else needs to run.
+ */
+export function defineBackgroundPushTask(
+  handler: (data: Record<string, unknown>) => Promise<void>,
+): void {
+  TaskManager.defineTask<Notifications.NotificationTaskPayload>(PUSH_TASK, async ({ data }) => {
+    // A tap on a notification's action also comes here; those are not pushes.
+    if (!data || "actionIdentifier" in data) return;
+    await handler(data.data);
+  });
+  void Notifications.registerTaskAsync(PUSH_TASK).catch(() => {});
 }

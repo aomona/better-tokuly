@@ -309,6 +309,17 @@ export default {
     hangoutOnWeb: "さそう・設定する（Web）",
     hangoutMicHint: "入るとマイクがONになるよ。ミュートはいつでもできるよ",
   },
+  callScreen: {
+    title: "着信",
+    lead: "アプリを閉じていても、電話みたいに着信画面で鳴るよ",
+    row: "着信画面で受ける",
+    on: "オン：着信画面で鳴るよ",
+    off: "オフ：タップして「通話アカウント」でTokulyをオンにしてね",
+    alertTitle: "着信画面をつかう？",
+    alertBody:
+      "このあと開く「通話アカウント」でTokulyをオンにしてね。アプリを閉じていても電話みたいに着信するよ！",
+    alertOk: "設定をひらく",
+  },
   plans: {
     more: "もっと見る",
     onWeb: "Webでひらく",

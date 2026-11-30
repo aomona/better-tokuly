@@ -14,6 +14,7 @@ import { currentAccount, isActive } from "#/features/session/account";
 import { errorMessage } from "#/lib/errors";
 import { useRequestRules } from "#/lib/request-rules";
 import { useTheme } from "#/lib/theme";
+import { CallScreenSection } from "./call-screen-row";
 import { quietHoursOf, usePreferenceActions, usePreferences } from "./preferences";
 import { PushCard } from "./push-card";
 
@@ -29,6 +30,7 @@ export function NotificationSettingsScreen() {
   return (
     <Page testID="notification-settings">
       <PushCard />
+      <CallScreenSection />
       {preferences.data ? (
         <>
           <PreviewSection preferences={preferences.data} />

@@ -309,6 +309,17 @@ export default {
     hangoutOnWeb: "Invite & settings (web)",
     hangoutMicHint: "Your microphone turns on when you go in. You can mute it any time",
   },
+  callScreen: {
+    title: "Incoming calls",
+    lead: "Calls ring on the phone's call screen, even with the app closed",
+    row: "Ring on the call screen",
+    on: "On: calls ring on the call screen",
+    off: "Off: tap, then switch Tokuly on under Calling accounts",
+    alertTitle: "Use the call screen?",
+    alertBody:
+      "Switch Tokuly on under Calling accounts, which opens next. Calls then ring like phone calls, even with the app closed!",
+    alertOk: "Open settings",
+  },
   plans: {
     more: "Show more",
     onWeb: "Open on the web",

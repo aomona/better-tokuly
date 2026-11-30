@@ -105,6 +105,8 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       // Rooms and hangouts: LiveKit's WebRTC set up for voice chat.
       ["@livekit/react-native-expo-plugin", { android: { audioType: "communication" } }],
       ["expo-notifications", { mode: apnsMode, color: "#7c5cff" }],
+      // Calls ring on the system's call screen (Android's ConnectionService; CallKit on iOS).
+      "@config-plugins/react-native-callkeep",
       // The camera of stories and shorts is VisionCamera; these texts are the system's
       // prompts for it and for the library (the image picker's plugin writes them).
       [

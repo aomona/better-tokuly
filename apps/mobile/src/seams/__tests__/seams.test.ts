@@ -93,6 +93,7 @@ describe("the features on the seams", () => {
       "chat/calls",
       "communities",
       "create-account",
+      "debug-ring",
       "emoji/[name]",
       "emoji/index",
       "fediverse/[address]",
