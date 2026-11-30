@@ -22,6 +22,11 @@ updates:
     groups:
       rust-patch-and-minor:
         update-types: [minor, patch]
+    ignore:
+      # The CEL parser tokuly-proto's tests/cel_bounds.rs reads the rules with is pinned
+      # to the one protovalidate-buffa compiles them with: it moves together with
+      # protovalidate-buffa, by hand, never on its own (#1098).
+      - dependency-name: cel
     cooldown: { default-days: 7 }
 
   # The pnpm workspace: the catalog in pnpm-workspace.yaml and every package.json.
