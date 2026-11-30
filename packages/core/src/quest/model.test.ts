@@ -6,6 +6,7 @@ import {
   formatDay,
   formatShare,
   fraction,
+  milestoneProgress,
   nextInLine,
   remaining,
   restoreFailure,
@@ -196,5 +197,17 @@ describe("enqueue", () => {
 
   it("just appends below the limit", () => {
     expect(enqueue([1, 2], 3, 3)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("milestoneProgress", () => {
+  it("measures the way from the last milestone passed to the next", () => {
+    expect(milestoneProgress({ days: 5, nextMilestone: 7 })).toEqual({
+      next: 7,
+      left: 2,
+      fraction: 0.5,
+    });
+    expect(milestoneProgress({ days: 1, nextMilestone: 3 })?.fraction).toBeCloseTo(1 / 3);
+    expect(milestoneProgress({ days: 1000, nextMilestone: 0 })).toBeUndefined();
   });
 });

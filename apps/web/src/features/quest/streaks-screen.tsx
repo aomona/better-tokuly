@@ -3,11 +3,11 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { errorReason, type quest, toMillis } from "@tokuly/api";
 import {
   formatDay,
-  fraction,
+  milestoneProgress,
   questKeys,
+  questQueries,
   restoreFailure,
   restoreState,
-  STREAK_PAGE_SIZE,
   type StreakStatus,
   streakStatus,
 } from "@tokuly/core/quest";
@@ -30,8 +30,6 @@ import { useTranslation } from "#/lib/use-translation";
 import { streakClient } from "./api";
 import { ProgressBar, QuestNav, SectionTitle, useRemainingText } from "./parts";
 
-const MILESTONES = [3, 7, 30, 100, 365, 500, 1000];
-
 /**
  * `/quest/streaks`: every friend streak 🔥 — how many days, whose turn it is
  * today, the hourglass when one is about to end, the way to the next
@@ -47,13 +45,7 @@ export function StreaksScreen() {
   const { ms: now } = useAccountNow(30_000);
   const [restoring, setRestoring] = useState<quest.Streak | null>(null);
 
-  const query = useInfiniteQuery({
-    queryKey: [...questKeys.streaks, "pages"],
-    queryFn: ({ pageParam }) =>
-      streakClient().listStreaks({ page: { cursor: pageParam, limit: STREAK_PAGE_SIZE } }),
-    initialPageParam: "",
-    getNextPageParam: (last) => (last.page?.hasMore ? last.page.nextCursor : undefined),
-  });
+  const query = useInfiniteQuery(questQueries.streaks(streakClient));
 
   const restore = useMutation({
     mutationFn: (streak: quest.Streak) =>
@@ -251,8 +243,7 @@ function StreakRow({
   const name = friend.displayName;
   const expiring = status === "expiring";
   const myMove = status === "mine" || status === "both" || expiring;
-  const next = streak.nextMilestone;
-  const previous = MILESTONES.filter((days) => days <= streak.days).at(-1) ?? 0;
+  const milestone = milestoneProgress(streak);
   return (
     <li
       aria-label={t("streaks.rowLabel", { name, count: streak.days })}
@@ -282,16 +273,16 @@ function StreakRow({
         </p>
       </div>
 
-      {next > 0 && (
+      {milestone && (
         <div className="mt-3 flex items-center gap-2">
           <ProgressBar
             className={cn("h-2 flex-1 border-0", expiring ? "bg-surface" : "bg-surface-3")}
-            value={fraction(streak.days - previous, next - previous)}
+            value={milestone.fraction}
             label={t("streaks.milestoneBar", { name })}
-            valueText={t("streaks.toMilestone", { count: next - streak.days, days: next })}
+            valueText={t("streaks.toMilestone", { count: milestone.left, days: milestone.next })}
           />
           <span className="shrink-0 text-xs font-black tabular-nums">
-            {t("streaks.toMilestone", { count: next - streak.days, days: next })}
+            {t("streaks.toMilestone", { count: milestone.left, days: milestone.next })}
           </span>
         </div>
       )}

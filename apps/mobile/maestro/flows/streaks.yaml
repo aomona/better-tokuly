@@ -1,0 +1,33 @@
+appId: app.tokuly.mobile
+name: A streak with a friend shows in the app's streaks
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/streaks.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: quest }
+- scrollUntilVisible:
+    element: { id: "quest-streaks" }
+- tapOn: { id: "quest-streaks" }
+
+# The server turns the two messages into a streak a moment later: pull to read again until it is there.
+- repeat:
+    while:
+      notVisible: { id: "${'streak-' + output.friend}" }
+    times: 10
+    commands:
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 80%
+      - waitForAnimationToEnd:
+          timeout: 3000
+- assertVisible: { id: "${'streak-' + output.friend}" }
+- assertVisible: "🔥1"
+- takeScreenshot: 56-quest-streaks

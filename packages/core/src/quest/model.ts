@@ -229,3 +229,24 @@ export function restoreState({
 /** What a failed restore leads to: buying coins when there were too few, otherwise just the reason. */
 export const restoreFailure = (reason: string | undefined): "buy" | "explain" =>
   reason === "INSUFFICIENT_COINS" ? "buy" : "explain";
+
+/** The days a streak celebrates on its way. */
+export const STREAK_MILESTONES = [3, 7, 30, 100, 365, 500, 1000] as const;
+
+/**
+ * How far a streak is on its way to the next milestone the server names:
+ * from the last milestone it passed (0 before the first). `undefined` when
+ * there is none ahead.
+ */
+export function milestoneProgress(
+  streak: Pick<quest.Streak, "days" | "nextMilestone">,
+): { next: number; left: number; fraction: number } | undefined {
+  const next = streak.nextMilestone;
+  if (next <= 0) return undefined;
+  const previous = STREAK_MILESTONES.filter((days) => days <= streak.days).at(-1) ?? 0;
+  return {
+    next,
+    left: next - streak.days,
+    fraction: fraction(streak.days - previous, next - previous),
+  };
+}

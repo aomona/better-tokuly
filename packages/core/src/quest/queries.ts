@@ -79,4 +79,14 @@ export const questQueries = {
     queryKey: keys.streakList,
     queryFn: () => client().listStreaks({ page: { limit: STREAK_PAGE_SIZE } }),
   }),
+
+  /** Every streak of the caller, in pages; the first page also says what a restore costs. */
+  streaks: (client: Streaks) => ({
+    queryKey: [...keys.streaks, "pages"] as const,
+    queryFn: ({ pageParam }: { pageParam: string }) =>
+      client().listStreaks({ page: { cursor: pageParam, limit: STREAK_PAGE_SIZE } }),
+    initialPageParam: "",
+    getNextPageParam: (last: quest.ListStreaksResponse) =>
+      last.page?.hasMore ? last.page.nextCursor : undefined,
+  }),
 };
