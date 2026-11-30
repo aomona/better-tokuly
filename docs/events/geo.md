@@ -214,7 +214,8 @@ it, and deleted once the import has ended.
   - the parser's limits for archives, strings and GPX size.
 
   One import queued or reading per account, at most 5 a day. One left
-  queued or reading for 6 h is failed when the next one starts.
+  queued or reading for 6 h (its job died) is failed, and its file deleted,
+  by the workers' stuck-import sweep, or when the next one starts.
 - **History.** `DeleteHistory` with footprints deletes the imported cells
   first reached in its range too.
 
@@ -337,6 +338,7 @@ One job-queue job, `geo.import` (`Geo::run_import`, `TOKULY_GEO_IMPORT_CONCURREN
 | event consumer | on events | See "Events consumed". |
 | history flusher (`Geo::flush_history`) | every 2 s, and at shutdown | Writes buffered raw points to ClickHouse. `ReportLocations` also flushes before it returns; a ClickHouse outage keeps up to 200,000 rows buffered and never fails location sharing. |
 | sweeper (`Geo::sweep`) | every 15 s | Ends timed ghost rules (viewers get the live pin), live shares past their expiry, place alerts that waited too long, SOS older than the maximum, trips abandoned for 6 h or running for 24 h, and gathering members silent for 45 minutes. |
+| stuck-import sweep (`Geo::expire_stuck_imports_everywhere`) | every 10 minutes | Fails everyone's imports still queued or reading 6 h after they started (their job was dead-lettered) and deletes their uploads. |
 | daily pass (`Geo::enforce_retention`, `Geo::prune`) | 5 minutes after start, then every 24 h | Deletes raw points older than each user's `location_history_days` (0 = keep forever); deletes ended alerts (30 days), ended live shares (7 days), and gatherings, SOS and trips over for a year. |
 
 ## Valkey keys
