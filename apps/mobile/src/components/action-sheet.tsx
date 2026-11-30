@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { useRef } from "react";
 import { Pressable, Text } from "react-native";
 
-import { Sheet } from "./sheet";
+import { Sheet, type SheetRef } from "./sheet";
 
 export interface SheetAction {
   key: string;
@@ -28,8 +29,28 @@ export function ActionSheet({
   onClose(): void;
   children?: ReactNode;
 }) {
+  const sheet = useRef<SheetRef>(null);
+  const pendingAction = useRef<(() => void) | null>(null);
+
   return (
-    <Sheet visible={visible} onClose={onClose} testID="action-sheet">
+    <Sheet
+      ref={sheet}
+      visible={visible}
+      onClose={() => {
+        // Keep the parent mounted until the dismissal callback can run the
+        // selected action after the native transition finishes.
+        if (pendingAction.current === null) onClose();
+      }}
+      onDismiss={() => {
+        const action = pendingAction.current;
+        if (action === null) return;
+
+        pendingAction.current = null;
+        onClose();
+        action();
+      }}
+      testID="action-sheet"
+    >
       {title && (
         <Text numberOfLines={1} className="px-4 pb-2 text-center font-black text-ink-soft">
           {title}
@@ -42,8 +63,10 @@ export function ActionSheet({
           testID={`sheet-${action.key}`}
           accessibilityRole="button"
           onPress={() => {
-            onClose();
-            action.onPress();
+            if (pendingAction.current !== null) return;
+
+            pendingAction.current = action.onPress;
+            sheet.current?.close();
           }}
           className="rounded-2xl px-4 py-3.5 active:bg-surface-2"
         >

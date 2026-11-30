@@ -8,7 +8,7 @@ import { Alert, FlatList, Pressable, ScrollView, Text, View } from "react-native
 import { EmptyState, Spinner } from "#/components/page";
 import { useMe } from "#/features/session/store";
 import { errorMessage } from "#/lib/errors";
-import { afterSheet, MessageActions, ReportSheet } from "./actions";
+import { MessageActions, ReportSheet } from "./actions";
 import { ChatLine, GiftBubble } from "./chat-line";
 import { ChatComposer, type ComposerHandle } from "./composer";
 import { chatClient, useBlockedIds, useGiftTiers } from "./data";
@@ -186,9 +186,7 @@ export function LiveChat({ stream }: { stream: live.Stream }) {
         onClose={() => setSelected(null)}
         onMention={mention}
         onReport={(message) =>
-          afterSheet(() =>
-            setReporting({ type: common.SubjectType.LIVE_CHAT_MESSAGE, id: message.id }),
-          )
+          setReporting({ type: common.SubjectType.LIVE_CHAT_MESSAGE, id: message.id })
         }
       />
       <ReportSheet subject={reporting} onClose={() => setReporting(null)} />

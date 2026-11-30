@@ -151,11 +151,10 @@ export function useQuestionActions(
       ];
   actions.push(
     { key: "ask-block", label: t("inbox.actions.block"), onPress: block, destructive: true },
-    // iOS presents no modal while the sheet before it is still sliding away.
     {
       key: "ask-report",
       label: t("inbox.actions.report"),
-      onPress: () => setTimeout(() => setReporting(true), 400),
+      onPress: () => setReporting(true),
     },
     { key: "ask-delete", label: t("inbox.actions.delete"), onPress: remove, destructive: true },
   );
