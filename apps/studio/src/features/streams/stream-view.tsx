@@ -14,6 +14,7 @@ import { openInBrowser } from "#/lib/desktop";
 import { errorMessage } from "#/lib/errors";
 import { ChatPanel } from "../chat/chat-panel";
 import { useStudioRoom } from "../chat/room";
+import { PollsPanel } from "../polls/polls-panel";
 import { IngestPanel } from "./ingest-panel";
 import { useStream } from "./queries";
 import { RaidDialog } from "./raid-dialog";
@@ -74,6 +75,7 @@ function Room({ stream }: { stream: live.Stream }) {
           )}
           {/* A stream called off before it went on air has nothing to report. */}
           {ended && summary.startedAt && <ReportPanel streamId={summary.id} />}
+          <PollsPanel stream={stream} />
         </div>
       </div>
       <aside className="w-[26rem] shrink-0 border-l-2 border-line bg-surface">

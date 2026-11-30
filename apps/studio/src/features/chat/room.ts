@@ -37,7 +37,7 @@ export function useRealtimeStats(streamId: string, enabled: boolean) {
 /**
  * Keeps an open stream current while the studio shows it: subscribes to its
  * topic and applies what is pushed (numbers, chat, pins, settings, the end),
- * and reads the stream, its chat and its totals again whenever the
+ * and reads the stream, its chat, its totals and its polls again whenever the
  * subscription is in effect anew (`docs/realtime-consistency.md`).
  */
 export function useStudioRoom(stream: live.Stream): void {
@@ -59,7 +59,12 @@ export function useStudioRoom(stream: live.Stream): void {
     const { release } = realtime.subscribe(topic, {
       onSubscribed: () => {
         refreshStream(queryClient, streamId);
-        void reread(queryClient, [liveKeys.chat(streamId), liveKeys.realtimeStats(streamId)]);
+        // The polls too: one may have opened or closed while the subscription was away.
+        void reread(queryClient, [
+          liveKeys.chat(streamId),
+          liveKeys.realtimeStats(streamId),
+          liveKeys.polls(streamId),
+        ]);
       },
       onRevoked: () => refreshStream(queryClient, streamId),
     });

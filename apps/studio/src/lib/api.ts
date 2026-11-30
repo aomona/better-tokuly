@@ -23,5 +23,6 @@ export const streamClient = () => api.service(live.LiveStreamService);
 export const chatClient = () => api.service(live.LiveChatService);
 export const analyticsClient = () => api.service(live.LiveAnalyticsService);
 export const overlayClient = () => api.service(live.OverlayService);
+export const pollClient = () => api.service(live.LivePollService);
 export const friendClient = () => api.service(social.FriendService);
 export const profileClient = () => api.service(identity.ProfileService);

@@ -445,10 +445,7 @@ function PollsPane({ stream }: { stream: live.Stream }) {
   const { t } = useTranslation("live");
   const streamId = stream.summary?.id ?? "";
   const [creating, setCreating] = useState(false);
-  const query = useQuery({
-    queryKey: liveKeys.polls(streamId),
-    queryFn: async () => (await pollClient().listPolls({ streamId, page: { limit: 30 } })).polls,
-  });
+  const query = useQuery(liveQueries.polls(pollClient, streamId));
   const open = stream.activePoll && !stream.activePoll.endedAt ? stream.activePoll : undefined;
   const past = (query.data ?? []).filter((poll) => poll.id !== open?.id);
   const writable = stream.summary?.status !== StreamStatus.ENDED;

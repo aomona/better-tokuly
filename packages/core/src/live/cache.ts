@@ -53,6 +53,16 @@ export const liveQueries = {
     },
   }),
 
+  /**
+   * A stream's polls, newest first (the open one among them). Read again
+   * whenever one is pushed or answered (`apply`, `storePoll`).
+   */
+  polls: (client: ClientSource<typeof live.LivePollService>, streamId: string) => ({
+    queryKey: liveKeys.polls(streamId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await client().listPolls({ streamId, page: { limit: 30 } }, { signal })).polls,
+  }),
+
   /** The gift ladder. It never changes while the app is open. */
   tiers: (client: ClientSource<typeof live.LiveGiftService>) => ({
     queryKey: liveKeys.tiers,
