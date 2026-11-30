@@ -8553,6 +8553,7 @@ dependencies = [
  "connectrpc-build",
  "protoc-gen-protovalidate-buffa",
  "protovalidate-buffa",
+ "protovalidate-buffa-protos",
  "serde",
  "serde_json",
 ]
