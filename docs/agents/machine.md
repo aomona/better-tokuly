@@ -18,6 +18,10 @@ tools/agent/machine/env-check.sh                 # every line must be ok
 
 `dev.sh api fresh` recreates the dev database (needed after a migration was edited in place).
 Map tiles for the web: `pmtiles serve $TOKULY_DEV_HOME/data/tiles --port 58090 --cors='*'`.
+Browser tests from a worktree run against its production build, as CI's do:
+`dev.sh web-build-here <name> <port> [<api port>]` (stop: `web-here-stop <name>`). A development
+server (`web-here`) is for looking at changes: it sends a page's hundreds of modules one by one on
+the first visit, often longer than the tests wait (#1039).
 
 ## What keeps parallel agents from breaking the machine
 

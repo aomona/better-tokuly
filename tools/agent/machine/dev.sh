@@ -114,7 +114,21 @@ case "${1:-}" in
     TOKULY_DEV_API_URL=http://127.0.0.1:$api TOKULY_DEV_TILES_URL=http://127.0.0.1:58090 \
       TOKULY_DEV_MEDIA_URL=http://127.0.0.1:59000/tokuly-media \
       nohup pnpm exec vite dev --port "$port" --strictPort --host 127.0.0.1 >"$LOGS/web-$name.log" 2>&1 & echo $! >"$RUN/web-$name.pid" ;;
+  web-build-here)
+    # A production build of the checkout you are in, served as CI's browser tests use it. Run the
+    # browser tests against this: a development server sends a page's hundreds of modules one by
+    # one on its first visit, which often takes longer than the tests wait (#1039).
+    #   dev.sh web-build-here <name> <port> [<api port>]     builds, then serves; stop: web-here-stop
+    # logs: $TOKULY_DEV_HOME/logs/web-<name>-build.log, web-<name>.log
+    name=${2:?name}; port=${3:?port}; api=${4:-58081}
+    stop_one "web-$name"
+    cd "$(git rev-parse --show-toplevel)/apps/web"; browser_addresses "$api"
+    export TOKULY_DEV_API_URL=http://127.0.0.1:$api TOKULY_DEV_TILES_URL=http://127.0.0.1:58090 \
+      TOKULY_DEV_MEDIA_URL=http://127.0.0.1:59000/tokuly-media
+    pnpm build >"$LOGS/web-$name-build.log" 2>&1 || { echo "build failed: $LOGS/web-$name-build.log"; exit 1; }
+    PORT=$port HOST=127.0.0.1 nohup node .output/server/index.mjs >"$LOGS/web-$name.log" 2>&1 &
+    echo $! >"$RUN/web-$name.pid" ;;
   web-here-stop) stop_one "web-${2:?name}" ;;
   stop) stop_one api; stop_one web ;;
-  *) echo "usage: dev.sh api [fresh] | web | api-here <name> <api port> <web port> | api-here-stop <name> | web-here <name> <port> [<api port>] | web-here-stop <name> | stop"; exit 1 ;;
+  *) echo "usage: dev.sh api [fresh] | web | api-here <name> <api port> <web port> | api-here-stop <name> | web-here <name> <port> [<api port>] | web-build-here <name> <port> [<api port>] | web-here-stop <name> | stop"; exit 1 ;;
 esac
