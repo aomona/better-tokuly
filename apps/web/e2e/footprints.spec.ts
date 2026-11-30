@@ -384,6 +384,11 @@ test("an import being read shows how far it is, and can be stopped", async ({ pa
   await expect(page.getByRole("button", { name: "ファイルをえらぶ" })).toBeDisabled();
 
   await card.getByRole("button", { name: "中止する" }).click();
+  // What was read so far goes too: it asks first.
+  const confirm = page.getByRole("dialog", { name: "読みこみを中止する?" });
+  await expect(confirm).toContainText("ここまでにとりこんだマスと場所の候補も消える");
+  expect(cancelled).toEqual([]);
+  await confirm.getByRole("button", { name: "中止する" }).click();
   await expect(page.getByText("読みこみを中止したよ")).toBeVisible();
   expect(cancelled).toEqual([importId]);
   await expect(card).toHaveAttribute("data-status", "cancelled");

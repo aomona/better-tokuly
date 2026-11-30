@@ -147,6 +147,9 @@ export default {
     span: "{{from}} 〜 {{to}} の記録",
     shareSaved: "公開範囲を変えたよ",
     cancel: "中止する",
+    cancelTitle: "読みこみを中止する?",
+    cancelBody:
+      "ここまでにとりこんだマスと場所の候補も消えるよ。もう一度とりこむときは、ファイルをえらびなおしてね。",
     cancelled: "読みこみを中止したよ",
     undo: "このインポートを取り消す",
     undoTitle: "このインポートを取り消す?",

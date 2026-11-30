@@ -202,6 +202,7 @@ function ImportCard({ item }: { item: geo.Import }) {
   const day = (at: Timestamp | undefined) => dayOf(at, i18n.language);
   const queryClient = useQueryClient();
   const [undoing, setUndoing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const running = importRunning(item);
   const completed = item.status === geo.ImportStatus.COMPLETED;
   const formats = [...new Set(item.formats.map(importFormatKey))];
@@ -224,6 +225,7 @@ function ImportCard({ item }: { item: geo.Import }) {
   const cancel = useMutation({
     mutationFn: () => importClient().cancelImport({ importId: item.id }),
     onSuccess: () => {
+      setCancelling(false);
       toast.success(t("import.cancelled"));
       return refresh();
     },
@@ -270,11 +272,20 @@ function ImportCard({ item }: { item: geo.Import }) {
             variant="secondary"
             size="sm"
             className="mt-2"
-            loading={cancel.isPending}
-            onClick={() => cancel.mutate()}
+            onClick={() => setCancelling(true)}
           >
             {t("import.cancel")}
           </Button>
+          <ConfirmDialog
+            open={cancelling}
+            onOpenChange={setCancelling}
+            title={t("import.cancelTitle")}
+            description={t("import.cancelBody")}
+            confirmLabel={t("import.cancel")}
+            danger
+            loading={cancel.isPending}
+            onConfirm={() => cancel.mutate()}
+          />
         </div>
       )}
 

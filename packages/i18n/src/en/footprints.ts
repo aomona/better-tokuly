@@ -144,6 +144,9 @@ export default {
     span: "From {{from}} to {{to}}",
     shareSaved: "Who can see it is updated",
     cancel: "Stop",
+    cancelTitle: "Stop reading this file?",
+    cancelBody:
+      "The squares and place suggestions read so far go too. To import it later, choose the file again.",
     cancelled: "Reading stopped",
     undo: "Undo this import",
     undoTitle: "Undo this import?",
