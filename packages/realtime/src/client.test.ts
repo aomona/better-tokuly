@@ -539,6 +539,16 @@ describe("back in front", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(sentFrames().filter((frame) => frame.body.case === "hello")).toHaveLength(1);
   });
+
+  it("tries at once when the network comes back", async () => {
+    const client = await connectedClient();
+    vi.useFakeTimers();
+    wire.close?.("the train went into a tunnel");
+    expect(client.connectionStatus).toBe("reconnecting");
+    client.networkRestored();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sentFrames().filter((frame) => frame.body.case === "hello")).toHaveLength(1);
+  });
 });
 
 describe("the order of frames", () => {

@@ -1,5 +1,6 @@
 import { realtime as rt } from "@tokuly/api";
 import { RealtimeClient } from "@tokuly/realtime";
+import { addNetworkStateListener } from "expo-network";
 import { AppState } from "react-native";
 import { api } from "#/lib/api";
 import { appVersion, deviceId, platform } from "#/platform/device";
@@ -43,3 +44,14 @@ export function resetRealtime(): void {
 }
 
 AppState.addEventListener("change", (state) => client?.setForeground(state === "active"));
+
+let networkDown = false;
+addNetworkStateListener((state) => {
+  if (state.isConnected === false) {
+    networkDown = true;
+    return;
+  }
+  if (!networkDown) return;
+  networkDown = false;
+  client?.networkRestored();
+});

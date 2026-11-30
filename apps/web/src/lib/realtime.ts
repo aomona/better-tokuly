@@ -41,6 +41,7 @@ export function realtime(): RealtimeClient {
     document.addEventListener("visibilitychange", () => {
       client?.setForeground(document.visibilityState === "visible");
     });
+    window.addEventListener("online", () => connection.networkRestored());
     // Development aid: inspect the connection from the browser console.
     if (import.meta.env.DEV)
       (window as unknown as { __tokulyRealtime?: RealtimeClient }).__tokulyRealtime = client;

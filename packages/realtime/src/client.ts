@@ -674,6 +674,14 @@ export class RealtimeClient {
     this.checkConnection();
   }
 
+  /**
+   * The device says the network is back. Like coming back to the foreground,
+   * a connection waiting out its backoff tries now, and an open one is checked.
+   */
+  networkRestored(): void {
+    this.checkConnection();
+  }
+
   private checkConnection(): void {
     if (!this.wanted) return;
     if (this.reconnectTimer) {
