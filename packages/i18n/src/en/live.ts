@@ -256,6 +256,7 @@ export default {
     emptyTitle: "Nobody is here yet",
     emptyBody: "Share the stream and call your friends over!",
     endedTitle: "The stream has ended",
+    notYetTitle: "Once you're on air, the people watching show up here",
   },
   moderation: {
     title: "Chat moderation",
