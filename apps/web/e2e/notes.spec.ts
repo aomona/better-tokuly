@@ -334,6 +334,43 @@ async function inGlobalTimeline(
   return false;
 }
 
+// #1171: the card reads its note again once its topic is in effect. When that read starts after
+// the tap and before the like is written, it brings the note back unliked; the like's answer has
+// the last word. Made to happen here: the topic waits for the tap, the like for the read.
+test("a like stays on when the card reads its note again in between", async ({
+  page,
+  me,
+  request,
+}) => {
+  await agree(request, me);
+  const friend = await friendOf(request, me);
+  const note = await post(request, friend, { text: `e2e 読み直し ${tag()}` });
+  let openRealtime = () => {};
+  const realtime = new Promise<void>((resolve) => (openRealtime = resolve));
+  await page.route("**/*.RealtimeService/GetEndpoints", async (route) => {
+    await realtime;
+    await route.continue();
+  });
+  let readDone = () => {};
+  const read = new Promise<void>((resolve) => (readDone = resolve));
+  await page.route(`**/*.NoteService/LikeNote`, async (route) => {
+    await read;
+    await route.continue();
+  });
+
+  await page.goto(`/notes/${note.id}`);
+  const like = action(cardById(page, note.id), "いいね");
+  const likeSent = page.waitForRequest(/NoteService\/LikeNote/);
+  await like.click();
+  await likeSent;
+  const reread = page.waitForResponse(/NoteService\/BatchGetNotes/);
+  openRealtime();
+  await reread;
+  readDone();
+  await expect(like).toHaveAttribute("aria-pressed", "true");
+  await expect(like).toHaveText("1");
+});
+
 test("likes, renotes, quotes and replies move the counters, live for everyone looking", async ({
   page,
   me,
