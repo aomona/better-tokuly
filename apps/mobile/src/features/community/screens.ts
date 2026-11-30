@@ -11,5 +11,9 @@ export default [
     name: "g/[handle]/new",
     options: () => ({ title: i18n.t("community:compose.threadTitle"), presentation: "modal" }),
   },
+  {
+    name: "new-community",
+    options: () => ({ title: i18n.t("community:create.title"), presentation: "modal" }),
+  },
   { name: "g/join/[code]", options: () => ({ title: i18n.t("community:invite.action") }) },
 ] satisfies ScreenEntry[];

@@ -1,0 +1,39 @@
+appId: app.tokuly.mobile
+name: Make a community in the app and land on it
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/new-community.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: community }
+- extendedWaitUntil:
+    visible: { id: "communities" }
+    timeout: 15000
+- tapOn: { id: "community-create" }
+- extendedWaitUntil:
+    visible: { id: "create-community" }
+    timeout: 15000
+- tapOn: { id: "community-name" }
+- inputText: "Tennis club"
+- tapOn: { id: "community-handle" }
+- inputText: ${output.handle}
+- hideKeyboard
+- tapOn: { id: "community-category-game" }
+- takeScreenshot: 58-community-create
+- scrollUntilVisible:
+    element: { id: "community-create-submit" }
+- tapOn: { id: "community-create-submit" }
+
+# The new community opens, with its creator a member already.
+- extendedWaitUntil:
+    visible: { id: "community-screen" }
+    timeout: 15000
+- assertVisible: "Tennis club"
+- takeScreenshot: 59-community-created

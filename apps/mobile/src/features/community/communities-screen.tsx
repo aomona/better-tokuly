@@ -16,7 +16,6 @@ import {
 import { Button } from "#/components/button";
 import { EmptyState, ErrorNote, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
-import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
 import {
@@ -30,9 +29,6 @@ import {
 import { CommunityIcon, CommunityRow } from "./parts";
 
 type Tab = "my" | "find";
-
-/** Making a community is the web's (its form, pictures and rules); the rest is here. */
-const CREATE_HREF = webScreenHref("/communities/new");
 
 /** `/communities`: the caller's communities, and finding more. */
 export function CommunitiesScreen() {
@@ -56,7 +52,7 @@ export function CommunitiesScreen() {
           size="sm"
           variant="secondary"
           icon={<Plus size={16} color={colors.ink} />}
-          onPress={() => router.push(CREATE_HREF as never)}
+          onPress={() => router.push("/new-community")}
         >
           {t("create.short")}
         </Button>

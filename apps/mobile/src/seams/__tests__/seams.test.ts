@@ -118,6 +118,7 @@ describe("the features on the seams", () => {
       "moments/recap",
       "more",
       "new-chat",
+      "new-community",
       "notes/[id]",
       "notes/antenna/[id]",
       "notes/clips/[id]",

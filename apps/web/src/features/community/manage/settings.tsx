@@ -2,7 +2,18 @@ import { useStore } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { community } from "@tokuly/api";
-import { can, communityKeys, refreshMembership, storeCommunity } from "@tokuly/core/community";
+import {
+  can,
+  communityKeys,
+  draftFields,
+  draftOf,
+  draftQuestions,
+  draftRules,
+  draftTags,
+  FIELD_OF_REASON,
+  refreshMembership,
+  storeCommunity,
+} from "@tokuly/core/community";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -12,15 +23,7 @@ import { refuseFields, useAppForm } from "#/components/ui/form";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { communityClient, NS } from "../api";
-import {
-  CommunityFields,
-  draftFields,
-  draftOf,
-  draftQuestions,
-  draftRules,
-  draftTags,
-  FIELD_OF_REASON,
-} from "../community-form";
+import { CommunityFields } from "../community-form";
 import { Notice, SectionTitle } from "../parts";
 
 /** The community's profile, rules, join questions, visibility and switches; closing it for good. */

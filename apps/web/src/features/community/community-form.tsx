@@ -1,6 +1,13 @@
 import { useStore } from "@tanstack/react-form";
 import { community, media } from "@tokuly/api";
-import { CATEGORIES, imageUrl, VISIBILITY_KEYS } from "@tokuly/core/community";
+import {
+  type ArtDraft,
+  CATEGORIES,
+  emptyDraft,
+  imageUrl,
+  usesSchool,
+  VISIBILITY_KEYS,
+} from "@tokuly/core/community";
 import {
   COMMUNITY_NAME_MAX,
   communityDescriptionRule,
@@ -13,7 +20,6 @@ import {
   RULES_MAX,
   ruleBodyRule,
   ruleTitleRule,
-  tagsOf,
 } from "@tokuly/core/community/rules";
 import { SCHOOL_NAME_MAX, schoolNameRule } from "@tokuly/core/profile/rules";
 import { Plus, Trash2 } from "lucide-react";
@@ -31,99 +37,6 @@ import { communityClient, NS } from "./api";
 import { SectionTitle } from "./parts";
 
 const V = community.CommunityVisibility;
-const C = community.CommunityCategory;
-
-/** A picture being chosen: unchanged (`undefined`), replaced, or removed (`null`). */
-export type ArtDraft = { assetId: string; preview: string } | null | undefined;
-
-/** Everything the creation form and the settings page edit. */
-export interface CommunityDraft {
-  name: string;
-  handle: string;
-  description: string;
-  category: community.CommunityCategory;
-  visibility: community.CommunityVisibility;
-  tags: string;
-  schoolName: string;
-  rules: { title: string; body: string }[];
-  questions: string[];
-  icon: ArtDraft;
-  banner: ArtDraft;
-  membersCanInvite: boolean;
-  membersCanCreateEvents: boolean;
-}
-
-export function emptyDraft(): CommunityDraft {
-  return {
-    name: "",
-    handle: "",
-    description: "",
-    category: C.CLUB,
-    visibility: V.PUBLIC,
-    tags: "",
-    schoolName: "",
-    rules: [],
-    questions: [],
-    icon: undefined,
-    banner: undefined,
-    membersCanInvite: true,
-    membersCanCreateEvents: false,
-  };
-}
-
-export function draftOf(c: community.Community): CommunityDraft {
-  return {
-    name: c.name,
-    handle: c.handle,
-    description: c.description,
-    category: c.category,
-    visibility: c.visibility,
-    tags: c.tags.map((tag) => `#${tag}`).join(" "),
-    schoolName: c.schoolName,
-    rules: c.rules.map((rule) => ({ title: rule.title, body: rule.body })),
-    questions: [...c.joinQuestions],
-    icon: undefined,
-    banner: undefined,
-    membersCanInvite: c.settings?.membersCanInvite ?? false,
-    membersCanCreateEvents: c.settings?.membersCanCreateEvents ?? false,
-  };
-}
-
-/** The parts of a draft both CreateCommunity and UpdateCommunity take as they are. */
-export function draftFields(draft: CommunityDraft) {
-  return {
-    name: draft.name.trim(),
-    handle: draft.handle.trim().toLowerCase(),
-    description: draft.description.trim(),
-    category: draft.category,
-    visibility: draft.visibility,
-    schoolName: usesSchool(draft.category) ? draft.schoolName.trim() : "",
-    settings: {
-      membersCanInvite: draft.membersCanInvite,
-      membersCanCreateEvents: draft.membersCanCreateEvents,
-    },
-  };
-}
-export const draftTags = (draft: CommunityDraft) => tagsOf(draft.tags);
-export const draftRules = (draft: CommunityDraft) =>
-  draft.rules.map((rule) => ({ title: rule.title.trim(), body: rule.body.trim() }));
-export const draftQuestions = (draft: CommunityDraft) =>
-  draft.questions.map((question) => question.trim());
-
-/** Which field a refusal of the server belongs under. */
-export const FIELD_OF_REASON = {
-  NAME_INVALID: "name",
-  HANDLE_INVALID: "handle",
-  HANDLE_RESERVED: "handle",
-  HANDLE_TAKEN: "handle",
-  DESCRIPTION_TOO_LONG: "description",
-  TAG_INVALID: "tags",
-  TOO_MANY_TAGS: "tags",
-  SCHOOL_NAME_INVALID: "schoolName",
-} as const;
-
-const usesSchool = (category: community.CommunityCategory) =>
-  category === C.SCHOOL || category === C.CLUB;
 
 /** Whether a community handle is free (its own namespace): the reason it is not. */
 const communityHandle: HandleCheck = async (handle, signal) => {

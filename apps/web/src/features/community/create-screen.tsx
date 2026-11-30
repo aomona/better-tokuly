@@ -1,20 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { refreshMembership, storeCommunity } from "@tokuly/core/community";
-import { toast } from "sonner";
-import { refuseFields, useAppForm } from "#/components/ui/form";
-import { Page } from "#/components/ui/page";
-import { useTranslation } from "#/lib/use-translation";
-import { communityClient, NS, useMyCommunities } from "./api";
 import {
-  CommunityFields,
   draftFields,
   draftQuestions,
   draftRules,
   draftTags,
   emptyDraft,
   FIELD_OF_REASON,
-} from "./community-form";
+  refreshMembership,
+  storeCommunity,
+} from "@tokuly/core/community";
+import { toast } from "sonner";
+import { refuseFields, useAppForm } from "#/components/ui/form";
+import { Page } from "#/components/ui/page";
+import { useTranslation } from "#/lib/use-translation";
+import { communityClient, NS, useMyCommunities } from "./api";
+import { CommunityFields } from "./community-form";
 import { Notice } from "./parts";
 
 /** Starting a community: the person becomes its owner and lands on its front page. */
