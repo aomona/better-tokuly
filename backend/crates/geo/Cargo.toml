@@ -32,7 +32,7 @@ clickhouse.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 # Positions round-trip through JSON (Valkey state, frozen pins in jsonb): they must come back bit for bit.
-serde_json = { workspace = true, features = ["float_roundtrip"] }
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
 uuid.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
