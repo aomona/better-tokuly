@@ -22,17 +22,21 @@ const aoi = () =>
     note: "カラオケ行きたい〜",
   });
 
-function server() {
+function server(start?: plans.FreeStatus) {
   const calls: string[] = [];
-  let mine: plans.FreeStatus | undefined;
+  let mine: plans.FreeStatus | undefined = start;
   const service = {
     listFreeFriends: async () => ({ statuses: [aoi()], mine, page: { nextCursor: "" } }),
     answerFreeStatus: async (request: { userId: string }) => {
       calls.push(`answer:${request.userId}`);
       return { status: { ...aoi(), answeredByMe: true } };
     },
-    setFreeStatus: async (request: { window: plans.FreeWindow; audience: plans.FreeAudience }) => {
-      calls.push(`set:${request.window}:${request.audience}`);
+    setFreeStatus: async (request: {
+      window: plans.FreeWindow;
+      audience: plans.FreeAudience;
+      chosenUserIds: string[];
+    }) => {
+      calls.push(`set:${request.window}:${request.audience}:${request.chosenUserIds.join(",")}`);
       mine = create(plans.FreeStatusSchema, {
         user: user("me"),
         startsAt: fromDate(new Date()),
@@ -81,7 +85,24 @@ describe("ひま", () => {
     await strip();
     await act(() => fireEvent.press(screen.getByTestId("free-set")));
     await act(() => fireEvent.press(screen.getByTestId("free-window-tonight")));
-    expect(calls).toEqual([`set:${plans.FreeWindow.TONIGHT}:${plans.FreeAudience.FRIENDS}`]);
+    expect(calls).toEqual([`set:${plans.FreeWindow.TONIGHT}:${plans.FreeAudience.FRIENDS}:`]);
     expect(await screen.findByTestId("free-mine")).toBeOnTheScreen();
+  });
+
+  it("keeps the chosen friends when ひま is changed", async () => {
+    const calls = server(
+      create(plans.FreeStatusSchema, {
+        user: user("me"),
+        startsAt: fromDate(new Date()),
+        endsAt: fromDate(new Date(Date.now() + hour)),
+        audience: plans.FreeAudience.CHOSEN,
+        chosen: [user("aoi")],
+      }),
+    );
+    await strip();
+    await act(async () => fireEvent.press(await screen.findByTestId("free-mine")));
+    expect(screen.getByText("えらんだ1人")).toBeOnTheScreen();
+    await act(() => fireEvent.press(screen.getByTestId("free-window-today")));
+    expect(calls).toEqual([`set:${plans.FreeWindow.TODAY}:${plans.FreeAudience.CHOSEN}:aoi`]);
   });
 });

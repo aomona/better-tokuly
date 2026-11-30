@@ -2,6 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { fromDate, plans, toDate } from "@tokuly/api";
 import {
+  ANSWER_MARK,
+  buildSlots,
+  slotDay,
+  slotLabel,
+  slotText,
+  takesAnswers,
+} from "@tokuly/core/plans";
+import {
   BellRing,
   Crown,
   DoorOpen,
@@ -35,11 +43,17 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { answerPoll, keys, nameOf, pollClient, rememberPlan, usePoll } from "../api";
-import { formatDay, formatTime, fromDateTimeInput, toDateTimeInput, ymd } from "../dates";
+import {
+  formatDay,
+  formatTime,
+  fromDateTimeInput,
+  planTimeZone,
+  toDateTimeInput,
+  ymd,
+} from "../dates";
 import { FriendPicker } from "../friend-picker";
 import { SectionTitle, useNow } from "../parts";
 import { DatePicker } from "./date-picker";
-import { ANSWER_MARK, buildSlots, slotDay, slotLabel, slotText, takesAnswers } from "./model";
 import { PollStatusChip } from "./poll-card";
 
 const ANSWERS = [
@@ -292,7 +306,9 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
                 data-testid="poll-final"
               >
                 <p className="text-sm font-black">🎉 {t("poll.finalTitle")}</p>
-                <p className="text-xl font-black">{slotText(final, i18n.language)}</p>
+                <p className="text-xl font-black">
+                  {slotText(final, i18n.language, planTimeZone())}
+                </p>
                 {poll.planId && (
                   <Link
                     to="/plans/$planId"
@@ -312,7 +328,9 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
                   <Crown className="size-4" />
                   {t("poll.bestTitle")}
                 </p>
-                <p className="text-xl font-black">{slotText(best, i18n.language)}</p>
+                <p className="text-xl font-black">
+                  {slotText(best, i18n.language, planTimeZone())}
+                </p>
                 <p className="text-sm font-bold">
                   ○{best.yesCount} △{best.maybeCount} ×{best.noCount}
                 </p>
@@ -520,7 +538,7 @@ function AnswerPanel({ poll, open }: { poll: plans.Poll; open: boolean }) {
       </SectionTitle>
       <ul className="flex flex-col gap-2">
         {poll.slots.map((slot) => {
-          const label = slotLabel(slot, i18n.language);
+          const label = slotLabel(slot, i18n.language, planTimeZone());
           const isBest = slot.id === (poll.finalSlotId || poll.bestSlotId);
           return (
             <li
@@ -549,7 +567,7 @@ function AnswerPanel({ poll, open }: { poll: plans.Poll; open: boolean }) {
               </div>
               <div
                 role="radiogroup"
-                aria-label={slotText(slot, i18n.language)}
+                aria-label={slotText(slot, i18n.language, planTimeZone())}
                 className="flex shrink-0 gap-1.5"
               >
                 {ANSWERS.map((choice) => {
@@ -659,7 +677,7 @@ function ResultsGrid({ poll }: { poll: plans.Poll }) {
             </thead>
             <tbody>
               {poll.slots.map((slot) => {
-                const label = slotLabel(slot, i18n.language);
+                const label = slotLabel(slot, i18n.language, planTimeZone());
                 const top = slot.id === topSlot;
                 return (
                   <tr
@@ -818,7 +836,7 @@ function FinalizeDialog({
               >
                 <span className="min-w-0 flex-1 truncate font-black">
                   {slot.id === poll.bestSlotId && "👑 "}
-                  {slotText(slot, i18n.language)}
+                  {slotText(slot, i18n.language, planTimeZone())}
                 </span>
                 <span className="shrink-0 text-sm font-bold">
                   ○{slot.yesCount} △{slot.maybeCount} ×{slot.noCount}
@@ -905,7 +923,7 @@ function EditPollDialog({
           openToFriends,
           deadline: deadlineAt ? fromDate(deadlineAt) : undefined,
           clearDeadline: !deadline,
-          addSlots: buildSlots(addDays, null),
+          addSlots: buildSlots(addDays, null, planTimeZone()),
           removeSlotIds: removeIds,
         }),
       ),
@@ -974,7 +992,7 @@ function EditPollDialog({
                       removed && "text-ink-faint line-through",
                     )}
                   >
-                    {slotText(slot, i18n.language)}
+                    {slotText(slot, i18n.language, planTimeZone())}
                   </span>
                   <Button
                     variant="ghost"
@@ -999,7 +1017,11 @@ function EditPollDialog({
           {dayPoll && (
             <div className="rounded-card border-2 border-line p-2">
               <p className="px-1 pb-1 text-sm font-bold text-ink-soft">{t("poll.addSlots")}</p>
-              <DatePicker value={addDays} onChange={setAddDays} taken={poll.slots.map(slotDay)} />
+              <DatePicker
+                value={addDays}
+                onChange={setAddDays}
+                taken={poll.slots.map((slot) => slotDay(slot, planTimeZone()))}
+              />
             </div>
           )}
         </div>

@@ -322,6 +322,10 @@ export default {
     hour: "時",
     minute: "分",
     inviteToPlan: "予定にさそう",
+    newPollOnWeb: "日程調整をつくる（Web）",
+    sharePoll: "リンクを送る",
+    pollOnWeb: "決める・編集・さそう",
+    pollOnWebHint: "この日程調整のWeb画面でできるよ",
   },
   ask: {
     onWeb: "Webでひらくよ",

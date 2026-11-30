@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { plans, toDate } from "@tokuly/api";
+import { slotText } from "@tokuly/core/plans";
 import { Chip } from "#/components/ui/card";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { nameOf } from "../api";
-import { formatDay, formatTime, ymd } from "../dates";
-import { slotText } from "./model";
+import { formatDay, formatTime, planTimeZone, ymd } from "../dates";
 
 export function PollStatusChip({ poll }: { poll: plans.Poll }) {
   const { t } = useTranslation("plans");
@@ -55,7 +55,7 @@ export function PollCard({ poll }: { poll: plans.Poll }) {
         </span>
         {best && (
           <span className="mt-1 block truncate text-sm font-bold">
-            {poll.finalSlotId ? "🎉" : "👑"} {slotText(best, i18n.language)}
+            {poll.finalSlotId ? "🎉" : "👑"} {slotText(best, i18n.language, planTimeZone())}
           </span>
         )}
         {open && deadline && (

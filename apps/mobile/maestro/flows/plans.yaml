@@ -1,5 +1,5 @@
 appId: app.tokuly.mobile
-name: Answer a friend's plan and see its place on the map; make a plan and invite the friend
+name: Answer a friend's plan and date poll and see the plan's place on the map; make a plan and invite the friend
 env:
   PASSWORD: tokuly-e2e-pass
 ---
@@ -36,6 +36,34 @@ env:
 - extendedWaitUntil:
     visible: { id: "free-mine" }
     timeout: 10000
+
+# 日程調整: the friend's date poll waits for ○△× per day, sent together.
+- tapOn: { id: "plans-tab-polls" }
+- extendedWaitUntil:
+    visible: ".*${output.pollTitle}.*"
+    timeout: 15000
+- tapOn: ".*${output.pollTitle}.*"
+- extendedWaitUntil:
+    visible: { id: "poll-best" }
+    timeout: 15000
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: poll-slot-0-yes }
+- tapOn: { id: "poll-slot-1-yes" }
+- tapOn: { id: "poll-slot-2-maybe" }
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: poll-send }
+- extendedWaitUntil:
+    visible: { id: "poll-send", enabled: false }
+    timeout: 10000
+- runFlow:
+    file: ../subflows/scroll-to.yaml
+    env: { ID: poll-grid }
+- waitForAnimationToEnd
+- takeScreenshot: 31-poll
+- runFlow: ../subflows/back.yaml
+- tapOn: { id: "plans-tab-plans" }
 
 - tapOn: { id: "plans-filter-invited" }
 - extendedWaitUntil:

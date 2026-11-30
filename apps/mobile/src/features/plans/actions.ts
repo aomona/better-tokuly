@@ -1,23 +1,36 @@
+import type { DescService } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import { plans } from "@tokuly/api";
 import { Alert } from "react-native";
 import { AccountChanged, currentAccount, isActive } from "#/features/session/account";
 import { errorMessage } from "#/lib/errors";
 
-type PlanService = Client<typeof plans.PlanService>;
-
 /**
  * Sends one request about a plan as the account in use when it was asked,
  * and hands back its answer — or its refusal — only while that account
  * still is (`null` otherwise: whoever took over sees nothing of it).
  */
-export async function asViewer<R>(
-  request: (service: PlanService) => Promise<R>,
+export function asViewer<R>(
+  request: (service: Client<typeof plans.PlanService>) => Promise<R>,
+): Promise<R | null> {
+  return asAccountInUse(plans.PlanService, request);
+}
+
+/** [`asViewer`] for a date poll. */
+export function asPollViewer<R>(
+  request: (service: Client<typeof plans.PollService>) => Promise<R>,
+): Promise<R | null> {
+  return asAccountInUse(plans.PollService, request);
+}
+
+async function asAccountInUse<S extends DescService, R>(
+  service: S,
+  request: (client: Client<S>) => Promise<R>,
 ): Promise<R | null> {
   const account = currentAccount();
   if (!account) return null;
   try {
-    const answer = await request(account.api.service(plans.PlanService));
+    const answer = await request(account.api.service(service));
     return isActive(account) ? answer : null;
   } catch (error) {
     if (isActive(account)) throw error;

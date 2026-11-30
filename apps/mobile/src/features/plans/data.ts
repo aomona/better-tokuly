@@ -20,6 +20,7 @@ import { errorMessage } from "#/lib/errors";
  */
 export const planClient = () => api().service(plans.PlanService);
 export const freeClient = () => api().service(plans.FreeService);
+export const pollClient = () => api().service(plans.PollService);
 
 /**
  * The time zone plans are read and written in: the account's, wherever the
@@ -38,6 +39,17 @@ export function usePlan(planId: string) {
 export function usePlanList(filter: plans.PlanListFilter) {
   const query = useInfiniteQuery(planQueries.list(planClient, filter));
   return { plans: query.data?.pages.flatMap((page) => page.plans), paging: query };
+}
+
+/** One date poll by its ID or the short ID of its link; `null` when the viewer may not see it. */
+export function usePoll(pollId: string) {
+  return useQuery({ ...planQueries.poll(pollClient, pollId), enabled: pollId !== "" });
+}
+
+/** The viewer's date polls, open ones first, as far as they are loaded. */
+export function usePolls() {
+  const query = useInfiniteQuery(planQueries.polls(pollClient));
+  return { polls: query.data?.pages.flatMap((page) => page.polls), paging: query };
 }
 
 /** Who is free (ひま) among the friends, and the viewer's own status, kept current by plans events. */

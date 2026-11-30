@@ -144,7 +144,7 @@ function SetFreeSheet({
   const end = useEndFree();
   const [note, setNote] = useState(current?.note ?? "");
   const [audience, setAudience] = useState(current?.audience || plans.FreeAudience.FRIENDS);
-  const [chosen, setChosen] = useState<common.UserSummary[]>([]);
+  const [chosen, setChosen] = useState<common.UserSummary[]>(current?.chosen ?? []);
   const [picking, setPicking] = useState(false);
   const needsPeople = audience === plans.FreeAudience.CHOSEN && chosen.length === 0;
   const publish = (window: plans.FreeWindow) =>

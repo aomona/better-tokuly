@@ -1,6 +1,6 @@
 import { plans } from "@tokuly/api";
 import { router } from "expo-router";
-import { CalendarDays, Hourglass, Plus, Vote } from "lucide-react-native";
+import { CalendarDays, Hourglass, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -9,10 +9,12 @@ import { EmptyState, Page, Row, Section, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
-import { usePlanList, usePlanZone } from "./data";
+import { usePlanList, usePlanZone, usePolls } from "./data";
 import { FreeStrip } from "./free";
 import { PlanCard } from "./plan-card";
+import { PollList } from "./polls/poll-list";
 
+type Tab = "plans" | "polls";
 type Filter = "upcoming" | "invited" | "past";
 const FILTERS: Record<Filter, plans.PlanListFilter> = {
   upcoming: plans.PlanListFilter.UPCOMING,
@@ -23,17 +25,57 @@ const EMPTY_EMOJI: Record<Filter, string> = { upcoming: "🎈", invited: "💌",
 
 /** The rest of "あそぶ", on the web for now. */
 const WEB_TOOLS = [
-  { key: "polls", label: "tabs.polls", path: "/plans?tab=polls", Icon: Vote },
   { key: "moments", label: "tabs.moments", path: "/plans?tab=moments", Icon: Hourglass },
   { key: "calendar", label: "calendar.title", path: "/plans/calendar", Icon: CalendarDays },
 ] as const;
+
+/**
+ * "あそぶ": who is free right now, then the viewer's plans or their date
+ * polls (with how many wait for an answer), and the rest on the web.
+ */
+export function PlansScreen() {
+  const { t } = useTranslation(["plans", "mobile"]);
+  const { colors } = useTheme();
+  const [tab, setTab] = useState<Tab>("plans");
+  const { polls } = usePolls();
+  const waiting = polls?.filter(
+    (poll) => poll.status === plans.PollStatus.OPEN && !poll.answeredByMe,
+  ).length;
+
+  return (
+    <Page testID="plans-screen">
+      <FreeStrip />
+      <Tabs<Tab>
+        testID="plans-tab"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: "plans", label: t("plans:tabs.plans") },
+          { value: "polls", label: t("plans:tabs.polls"), badge: waiting },
+        ]}
+      />
+      {tab === "plans" ? <PlanList /> : <PollList />}
+      <Section title={t("mobile:plans.onWeb")}>
+        {WEB_TOOLS.map(({ key, label, path, Icon }) => (
+          <Row
+            key={key}
+            testID={`plans-web-${key}`}
+            icon={<Icon size={20} color={colors.ink} />}
+            label={t(`plans:${label}`)}
+            onPress={() => router.push(webScreenHref(path) as never)}
+          />
+        ))}
+      </Section>
+    </Page>
+  );
+}
 
 /**
  * The viewer's plans — what is coming (their own and the ones friends asked
  * them to), invitations waiting for an answer, what is over — and the way
  * to a new one.
  */
-export function PlansScreen() {
+function PlanList() {
   const { t } = useTranslation(["plans", "mobile"]);
   const { colors } = useTheme();
   const zone = usePlanZone();
@@ -42,8 +84,7 @@ export function PlansScreen() {
   const list = usePlanList(FILTERS[filter]);
 
   return (
-    <Page testID="plans-screen">
-      <FreeStrip />
+    <View className="gap-4">
       <Button
         testID="plans-new"
         icon={<Plus size={18} color={colors["on-brand"]} />}
@@ -90,17 +131,6 @@ export function PlansScreen() {
           body={t(`plans:plan.emptyBody.${filter}`)}
         />
       )}
-      <Section title={t("mobile:plans.onWeb")}>
-        {WEB_TOOLS.map(({ key, label, path, Icon }) => (
-          <Row
-            key={key}
-            testID={`plans-web-${key}`}
-            icon={<Icon size={20} color={colors.ink} />}
-            label={t(`plans:${label}`)}
-            onPress={() => router.push(webScreenHref(path) as never)}
-          />
-        ))}
-      </Section>
-    </Page>
+    </View>
   );
 }

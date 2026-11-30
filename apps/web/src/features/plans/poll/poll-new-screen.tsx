@@ -2,6 +2,7 @@ import { useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type common, fromDate } from "@tokuly/api";
+import { buildSlots, type TimeRange } from "@tokuly/core/plans";
 import {
   POLL_TITLE_MAX,
   pollDeadlineRule,
@@ -22,11 +23,10 @@ import { formatDay, fromDateTimeInput, planTimeZone } from "../dates";
 import { FriendChips } from "../friend-picker";
 import { ChoiceChips } from "../parts";
 import { DatePicker } from "./date-picker";
-import { buildSlots, type TimeRange } from "./model";
 
 /** The candidates a poll form makes: the days, as whole days or at each of the times. */
 const slotsOf = (days: string[], timed: boolean, times: TimeRange[]) =>
-  buildSlots(days, timed ? times : null);
+  buildSlots(days, timed ? times : null, planTimeZone());
 
 /** The deadline field as a moment (ms, on the account's clock), or none while it is empty. */
 const deadlineOf = (deadline: string) =>

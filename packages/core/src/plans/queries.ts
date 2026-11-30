@@ -3,6 +3,7 @@ import { type ClientSource, journal } from "../query";
 import { planKeys as keys } from "./keys";
 
 type Plans = ClientSource<typeof plans.PlanService>;
+type Polls = ClientSource<typeof plans.PollService>;
 
 /** How many plans a list asks for at a time. */
 const PAGE_SIZE = 30;
@@ -10,6 +11,12 @@ const PAGE_SIZE = 30;
 /** One page of a list of plans, as it is cached. */
 export interface PlanPage {
   plans: plans.Plan[];
+  nextCursor: string;
+}
+
+/** One page of the caller's date polls, as it is cached. */
+export interface PollPage {
+  polls: plans.Poll[];
   nextCursor: string;
 }
 
@@ -39,5 +46,26 @@ export const planQueries = {
     },
     initialPageParam: "",
     getNextPageParam: (page: PlanPage) => page.nextCursor || undefined,
+  }),
+  /**
+   * One date poll by its ID or the short ID of its link; `null` when the
+   * caller may not see it. Pushes reach it through `pushTo`.
+   */
+  poll: (client: Polls, pollId: string) => ({
+    queryKey: keys.poll(pollId),
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await client().getPoll({ pollId }, { signal })).poll ?? null,
+    persister: journal,
+  }),
+
+  /** The polls the caller created or takes part in, open ones first, in pages. */
+  polls: (client: Polls) => ({
+    queryKey: keys.polls,
+    queryFn: async ({ pageParam }: { pageParam: string }): Promise<PollPage> => {
+      const response = await client().listPolls({ page: { limit: PAGE_SIZE, cursor: pageParam } });
+      return { polls: response.polls, nextCursor: response.page?.nextCursor ?? "" };
+    },
+    initialPageParam: "",
+    getNextPageParam: (page: PollPage) => page.nextCursor || undefined,
   }),
 };

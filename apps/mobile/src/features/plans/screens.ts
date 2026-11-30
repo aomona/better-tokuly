@@ -8,6 +8,7 @@ export default [
     options: () => ({ title: i18n.t("plans:plan.newTitle"), presentation: "modal" }),
   },
   { name: "plans/[id]/index", options: () => ({ title: "" }) },
+  { name: "plans/polls/[id]", options: () => ({ title: i18n.t("plans:poll.title") }) },
   {
     name: "plans/[id]/edit",
     options: () => ({ title: i18n.t("plans:plan.editTitle"), presentation: "modal" }),

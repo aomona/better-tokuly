@@ -107,27 +107,12 @@ export function usePlanList(filter: plans.PlanListFilter) {
 
 /** One poll by its ID or the short ID of its link; pushes reach it through `pushTo` (`applyPlansEvent`). */
 export function usePoll(pollId: string) {
-  return useQuery({
-    queryKey: keys.poll(pollId),
-    queryFn: async ({ signal }) =>
-      (await pollClient().getPoll({ pollId }, { signal })).poll ?? null,
-    persister: journal,
-  });
+  return useQuery(planQueries.poll(pollClient, pollId));
 }
 
 /** The polls the caller created or takes part in, as far as they are loaded. */
 export function usePolls() {
-  const query = useInfiniteQuery({
-    queryKey: keys.polls,
-    queryFn: async ({ pageParam }) => {
-      const response = await pollClient().listPolls({
-        page: { limit: PAGE_SIZE, cursor: pageParam },
-      });
-      return { polls: response.polls, nextCursor: response.page?.nextCursor ?? "" };
-    },
-    initialPageParam: "",
-    getNextPageParam: nextCursorOf,
-  });
+  const query = useInfiniteQuery(planQueries.polls(pollClient));
   return {
     data: query.data?.pages.flatMap((page) => page.polls),
     isPending: query.isPending,

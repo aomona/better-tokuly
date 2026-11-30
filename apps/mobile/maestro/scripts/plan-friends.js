@@ -61,6 +61,34 @@ call(
   { window: "FREE_WINDOW_NOW", note: "カラオケ行きたい〜", audience: "FREE_AUDIENCE_FRIENDS" },
   friend.token,
 );
+// The friend asks which of three days next week suits (a date poll), and says ○ to the first.
+const day = (ahead) =>
+  new Date(Date.now() + 9 * 3600 * 1000 + ahead * 24 * 3600 * 1000).toISOString().slice(0, 10);
+const pollTitle = `e2e poll ${Date.now().toString(36)}`;
+const poll = call(
+  "tokuly.plans.v1.PollService/CreatePoll",
+  {
+    title: pollTitle,
+    description: "どの日がいい？",
+    slots: [{ date: day(5) }, { date: day(6) }, { date: day(7) }],
+    inviteeIds: [me.id],
+    timeZone: "Asia/Tokyo",
+  },
+  friend.token,
+).poll;
+call(
+  "tokuly.plans.v1.PollService/AnswerPoll",
+  {
+    pollId: poll.id,
+    answers: poll.slots.map((slot, index) => ({
+      slotId: slot.id,
+      answer: ["POLL_ANSWER_YES", "POLL_ANSWER_MAYBE", "POLL_ANSWER_NO"][index],
+    })),
+    comment: "土曜がいいな",
+  },
+  friend.token,
+);
 output.me = me.handle;
+output.pollTitle = pollTitle;
 output.friend = friend.handle;
 output.title = title;
