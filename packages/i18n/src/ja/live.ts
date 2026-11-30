@@ -361,6 +361,8 @@ export default {
     option: "選択肢 {{number}}",
     addOption: "選択肢をふやす",
     removeOption: "選択肢 {{number}} を消す",
+    tooLong: "{{max}}文字までだよ",
+    duplicate: "ほかの選択肢と同じだよ",
     duration: "受付時間",
     seconds: "{{count}}秒",
     minutes: "{{count}}分",

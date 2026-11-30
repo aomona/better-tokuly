@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { live, toMillis } from "@tokuly/api";
 import { durationClock } from "@tokuly/core/format";
-import { liveQueries, pollShares, storePoll } from "@tokuly/core/live";
+import {
+  checkPoll,
+  liveQueries,
+  POLL_RULES,
+  type PollProblem,
+  pollShares,
+  storePoll,
+} from "@tokuly/core/live";
 import { formatCount } from "@tokuly/core/video";
 import { BarChart3, Plus, X } from "lucide-react";
 import { useState } from "react";
@@ -149,13 +156,16 @@ function CreatePollDialog({
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [duration, setDuration] = useState<number>(60);
-  const filled = options.map((option) => option.trim()).filter(Boolean);
+  // The server's rules, checked as the streamer types (graphemes, repeated options).
+  const check = checkPoll(question, options);
+  const problem = (kind: PollProblem | undefined, max: number) =>
+    kind === "tooLong" ? t("poll.tooLong", { max }) : kind ? t(`poll.${kind}`) : undefined;
   const create = useMutation({
     mutationFn: () =>
       pollClient().createPoll({
         streamId,
-        question: question.trim(),
-        options: filled,
+        question: check.question,
+        options: check.options,
         durationSeconds: duration,
       }),
     onSuccess: ({ poll }) => {
@@ -174,11 +184,7 @@ function CreatePollDialog({
       title={t("poll.createTitle")}
       description={t("poll.createLead")}
       footer={
-        <Button
-          loading={create.isPending}
-          disabled={!question.trim() || filled.length < 2}
-          onClick={() => create.mutate()}
-        >
+        <Button loading={create.isPending} disabled={!check.ready} onClick={() => create.mutate()}>
           {t("poll.start")}
         </Button>
       }
@@ -187,16 +193,17 @@ function CreatePollDialog({
         <TextInput
           label={t("poll.question")}
           value={question}
-          maxLength={100}
+          error={problem(check.questionProblem, POLL_RULES.maxQuestion)}
           onChange={(event) => setQuestion(event.target.value)}
         />
         {options.map((option, index) => (
-          <div key={index} className="flex items-end gap-2">
+          // Aligned to the top: a message under a field must not move the remove button.
+          <div key={index} className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <TextInput
                 label={t("poll.option", { number: index + 1 })}
                 value={option}
-                maxLength={50}
+                error={problem(check.optionProblems[index], POLL_RULES.maxOption)}
                 onChange={(event) =>
                   setOptions(
                     options.map((value, at) => (at === index ? event.target.value : value)),
@@ -207,7 +214,8 @@ function CreatePollDialog({
             {options.length > 2 && (
               <IconButton
                 label={t("poll.removeOption", { number: index + 1 })}
-                className="mb-1.5"
+                // The label's line and gap above the input, then centred on it.
+                className="mt-8"
                 onClick={() => setOptions(options.filter((_, at) => at !== index))}
               >
                 <X />
@@ -215,7 +223,7 @@ function CreatePollDialog({
             )}
           </div>
         ))}
-        {options.length < 5 && (
+        {options.length < POLL_RULES.maxOptions && (
           <Button
             variant="ghost"
             size="sm"

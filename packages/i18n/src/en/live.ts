@@ -362,6 +362,8 @@ export default {
     option: "Option {{number}}",
     addOption: "Add an option",
     removeOption: "Remove option {{number}}",
+    tooLong: "Up to {{max}} characters",
+    duplicate: "Same as another option",
     duration: "Open for",
     seconds: "{{count}} s",
     minutes: "{{count}} min",

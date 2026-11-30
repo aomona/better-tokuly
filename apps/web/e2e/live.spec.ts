@@ -584,6 +584,36 @@ test("a poll that opened and closed while the room was subscribing is listed onc
   await expect(page.getByText("これまでのアンケート")).toBeVisible();
 });
 
+test("a poll says what is wrong before it is sent, counting characters as the server does", async ({
+  page,
+  request,
+  me,
+}) => {
+  await createChannel(request, me);
+  const stream = await createStream(request, me);
+  await page.goto(`/live/${stream.shortId}`);
+  await page.getByRole("button", { name: "アンケートをはじめる" }).click();
+  const dialog = page.getByRole("dialog");
+  const start = dialog.getByRole("button", { name: "スタート！" });
+  const option = (number: number) => dialog.getByLabel(`選択肢 ${number}`, { exact: true });
+
+  // The same option twice (the server compares them cleaned): said, and nothing to send.
+  await dialog.getByLabel("質問").fill("どれにする？");
+  await option(1).fill("はい");
+  await option(2).fill(" はい ");
+  await expect(dialog.getByText("ほかの選択肢と同じだよ")).toBeVisible();
+  await expect(start).toBeDisabled();
+
+  // 50 emoji with their modifiers are 50 characters to the server, though 200 UTF-16 units.
+  await option(2).fill("👍🏽".repeat(51));
+  await expect(dialog.getByText("50文字までだよ")).toBeVisible();
+  await expect(start).toBeDisabled();
+  await option(2).fill("👍🏽".repeat(50));
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page.getByTestId("poll-card")).toContainText("👍🏽".repeat(50));
+});
+
 test("a poll round trip: the streamer opens it, a viewer votes, the results move for both", async ({
   page,
   request,
