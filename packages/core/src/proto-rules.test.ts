@@ -1,6 +1,6 @@
 import { community, identity, plans, ruleKinds } from "@tokuly/api";
 import * as v from "valibot";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { protoItemsRule, protoMaxItems, protoStringRule, protoTrueRule } from "./proto-rules";
 
 const reason = (rule: v.GenericSchema, value: unknown) =>
@@ -58,5 +58,28 @@ describe("rules read from the protos", () => {
     expect(() => protoMaxItems(community.CreateCommunityRequestSchema, "tags")).toThrow(
       /no repeated\.max_items/,
     );
+  });
+
+  it("only log an unread rule in a production build, where a page must keep working", () => {
+    const field = Object.values(identity)
+      .filter(
+        (value): value is typeof identity.SignUpRequestSchema =>
+          typeof value === "object" &&
+          value !== null &&
+          "kind" in value &&
+          value.kind === "message",
+      )
+      .flatMap((schema) => schema.fields.map((f) => ({ schema, name: f.localName })))
+      .find(({ schema, name }) => ruleKinds(schema, name).includes("string.pattern"));
+    if (!field) throw new Error("no field with a pattern to try");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      expect(() => protoStringRule(field.schema, field.name)).not.toThrow();
+      expect(logged).toHaveBeenCalledWith(expect.stringMatching(/string\.pattern/));
+    } finally {
+      vi.unstubAllEnvs();
+      logged.mockRestore();
+    }
   });
 });

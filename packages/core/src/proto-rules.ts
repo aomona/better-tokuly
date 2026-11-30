@@ -18,21 +18,29 @@ import * as v from "valibot";
  * A field with any other rule (`ignore`, `required`, a byte length, a
  * pattern, a CEL expression…) is refused when its rule is built: the form
  * would be looser or stricter than the server without anyone seeing it, so
- * the module fails to load, and its tests with it, until the adapter reads
- * that rule too or the form checks the field another way.
+ * in development and tests the module fails to load, and its tests with it,
+ * until the adapter reads that rule too or the form checks the field another
+ * way. A production build logs it instead (`readsAll`).
  */
 
 type Schema = Parameters<typeof maxLength>[0];
 
 const chars = (text: string) => Array.from(text).length;
 
-/** Throws unless every rule the field sets is one of `reads`. */
+/**
+ * Every rule the field sets must be one of `reads`. One that is not throws in
+ * development and in tests, where it fails loudly; in a production build it
+ * is logged instead: changes merge before their checks finish, so a new rule
+ * in a proto must not blank a page that would still work as before (the
+ * server refuses what the form let through). The bundlers (Vite, Metro, and
+ * vitest's "test") replace `process.env.NODE_ENV` as written here.
+ */
 function readsAll(schema: Schema, name: string, reads: readonly string[]) {
   const unread = ruleKinds(schema, name).filter((kind) => !reads.includes(kind));
-  if (unread.length > 0)
-    throw new Error(
-      `proto-rules: ${schema.typeName}.${name} has rules the form would not run: ${unread.join(", ")}`,
-    );
+  if (unread.length === 0) return;
+  const message = `proto-rules: ${schema.typeName}.${name} has rules the form would not run: ${unread.join(", ")}`;
+  if (process.env.NODE_ENV === "production") console.error(message);
+  else throw new Error(message);
 }
 
 /** The reason for `rule`, or a generic one when the proto names none (a test then fails). */
