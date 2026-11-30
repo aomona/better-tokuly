@@ -1,7 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { community, fromDate, media } from "@tokuly/api";
-import { can, communityKeys, imageUrl, placesLeft } from "@tokuly/core/community";
+import { community, media } from "@tokuly/api";
+import {
+  can,
+  communityKeys,
+  type EventDraft,
+  eventDraftReady,
+  eventFields,
+  imageUrl,
+  placesLeft,
+} from "@tokuly/core/community";
 import { minuteClock } from "@tokuly/core/format";
 import { CalendarPlus, MapPin, Video } from "lucide-react";
 import { Suspense, useRef, useState } from "react";
@@ -16,7 +24,7 @@ import { EmptyState, Skeleton } from "#/components/ui/page";
 import { SwitchRow } from "#/components/ui/switch";
 import { Tabs } from "#/components/ui/tabs";
 import { EmojiText } from "#/features/emoji";
-import { useAccountTimeZone, zonedMoment, zonedTime } from "#/lib/account-time";
+import { useAccountTimeZone, zonedTime } from "#/lib/account-time";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { uploadAndProcess } from "#/lib/upload";
@@ -174,10 +182,6 @@ export function EventsTab({ community: c }: { community: community.Community }) 
 }
 
 const clock = (minute: number) => minuteClock(minute);
-const minuteOf = (time: string) => {
-  const [hours = 0, minutes = 0] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-};
 
 /** Creating or editing an event. Dates and times are on the account's clock. */
 export function EventFormDialog({
@@ -222,10 +226,20 @@ export function EventFormDialog({
   const [uploading, setUploading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  const startMs = date && time ? zonedMoment(date, minuteOf(time), zone) : 0;
-  const endMs = endDate && endTime ? zonedMoment(endDate, minuteOf(endTime), zone) : 0;
-  const ready =
-    Boolean(title.trim()) && startMs > 0 && (online || Boolean(placeName.trim())) && !uploading;
+  const draft: EventDraft = {
+    title,
+    description,
+    date,
+    time,
+    endDate,
+    endTime,
+    online,
+    onlineUrl,
+    placeName,
+    address,
+    capacity,
+  };
+  const ready = eventDraftReady(draft, zone) && !uploading;
 
   const pickCover = async (picked: File) => {
     setUploading(true);
@@ -243,17 +257,10 @@ export function EventFormDialog({
 
   const save = useMutation({
     mutationFn: async () => {
-      const place = online
-        ? undefined
-        : { name: placeName.trim(), address: address.trim(), location: pinning ? pin : undefined };
+      const fields = eventFields(draft, zone);
       const shared = {
-        title: title.trim(),
-        description: description.trim(),
-        startsAt: fromDate(new Date(startMs)),
-        endsAt: endMs ? fromDate(new Date(endMs)) : undefined,
-        place,
-        onlineUrl: online ? onlineUrl.trim() : "",
-        capacity: Math.max(0, Number(capacity) || 0),
+        ...fields,
+        place: fields.place && { ...fields.place, location: pinning ? pin : undefined },
       };
       if (event) {
         const response = await eventClient().updateEvent({

@@ -156,7 +156,7 @@ function Links({ community: c }: { community: community.Community }) {
           testID="community-events"
           icon={<CalendarDays size={20} color={colors.ink} />}
           label={t("tabs.events")}
-          onPress={() => router.push(webScreenHref(`/g/${c.handle}/events`) as never)}
+          onPress={() => router.push(`/g/${c.handle}/events`)}
         />
         {isStaff(c) && (
           <Row

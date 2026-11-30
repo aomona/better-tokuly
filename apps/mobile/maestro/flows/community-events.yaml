@@ -1,0 +1,49 @@
+appId: app.tokuly.mobile
+name: Make an event in one's community, answer going, and be among those going
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/community-events.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: community }
+- extendedWaitUntil:
+    visible: { id: "${'community-' + output.handle}" }
+    timeout: 15000
+- tapOn: { id: "${'community-' + output.handle}" }
+- extendedWaitUntil:
+    visible: { id: "community-screen" }
+    timeout: 15000
+- scrollUntilVisible:
+    element: { id: "community-events" }
+- tapOn: { id: "community-events" }
+
+# A new event: tomorrow at 18:00 unless changed, at the tennis court.
+- tapOn: { id: "event-create" }
+- extendedWaitUntil:
+    visible: { id: "new-event" }
+    timeout: 15000
+- tapOn: { id: "event-title" }
+- inputText: "Morning practice"
+- tapOn: { id: "event-place" }
+- inputText: "Tennis court"
+- hideKeyboard
+- scrollUntilVisible:
+    element: { id: "event-save" }
+- tapOn: { id: "event-save" }
+
+# Its page: answering going puts me among those going.
+- extendedWaitUntil:
+    visible: { id: "community-event" }
+    timeout: 15000
+- tapOn: { id: "event-going" }
+- scrollUntilVisible:
+    element: { id: "${'attendee-' + output.me}" }
+    timeout: 15000
+- takeScreenshot: 60-community-event

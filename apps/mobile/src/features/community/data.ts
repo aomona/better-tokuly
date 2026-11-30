@@ -17,6 +17,7 @@ import { api } from "#/lib/api";
 export const communityClient = () => api().service(community.CommunityService);
 export const boardClient = () => api().service(community.CommunityBoardService);
 export const discoveryClient = () => api().service(community.CommunityDiscoveryService);
+export const eventClient = () => api().service(community.CommunityEventService);
 
 /**
  * One write as the account signed in now (`send` is called at once, before
@@ -116,4 +117,29 @@ export function useReplies(threadUuid: string, enabled = true) {
 /** Every item of a paged list. */
 export function itemsOf<T>(data: { pages: { items: T[] }[] } | undefined): T[] {
   return data?.pages.flatMap((page) => page.items) ?? [];
+}
+
+/** A community's events: the coming ones, or the ones that are over. */
+export function useEvents(communityId: string, past: boolean) {
+  return useInfiniteQuery({
+    ...communityQueries.events(eventClient, communityId, past),
+    enabled: communityId !== "",
+  });
+}
+
+/** One event; `null` when it was removed or is not the caller's to read. */
+export function useEvent(eventId: string) {
+  return useQuery(communityQueries.event(eventClient, eventId));
+}
+
+/** Who answered an event one way (members only). */
+export function useAttendees(
+  eventId: string,
+  status: community.AttendanceStatus,
+  enabled: boolean,
+) {
+  return useInfiniteQuery({
+    ...communityQueries.attendees(eventClient, eventId, status, false),
+    enabled,
+  });
 }

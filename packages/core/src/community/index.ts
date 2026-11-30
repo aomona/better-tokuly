@@ -29,6 +29,13 @@ export {
   FIELD_OF_REASON,
   usesSchool,
 } from "./draft";
+export {
+  type EventDraft,
+  eventDraftReady,
+  eventFields,
+  eventMoment,
+  newEventDraft,
+} from "./event-draft";
 export { communityKeys, type DirectoryOptions, type ThreadListOptions } from "./keys";
 export {
   appPathOf,

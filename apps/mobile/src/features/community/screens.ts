@@ -7,6 +7,12 @@ export default [
   { name: "g/[handle]/index", options: () => ({ title: i18n.t("community:title") }) },
   { name: "g/[handle]/t/[id]", options: () => ({ title: "" }) },
   { name: "g/[handle]/members", options: () => ({ title: i18n.t("community:tabs.members") }) },
+  { name: "g/[handle]/events", options: () => ({ title: i18n.t("community:event.title") }) },
+  { name: "g/[handle]/e/[id]", options: () => ({ title: i18n.t("community:event.title") }) },
+  {
+    name: "g/[handle]/new-event",
+    options: () => ({ title: i18n.t("community:event.create"), presentation: "modal" }),
+  },
   {
     name: "g/[handle]/new",
     options: () => ({ title: i18n.t("community:compose.threadTitle"), presentation: "modal" }),
