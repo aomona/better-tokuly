@@ -1,8 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { combine, timeOf, ymd } from "@tokuly/core/plans";
 import { type ReactNode, useEffect, useRef } from "react";
-import { Modal, Platform, Pressable, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Platform, Pressable, Text, View } from "react-native";
+import { Sheet } from "#/components/sheet";
 
 /** A sheet around iOS's native picker; Android presents its native dialog instead. */
 function PickerSheet({
@@ -135,7 +135,7 @@ function IOSPickerSheet({
   onClose(): void;
 }) {
   return (
-    <PickerModal
+    <PickerFrame
       title={title}
       confirmLabel={confirmLabel}
       onConfirm={() => {
@@ -156,11 +156,11 @@ function IOSPickerSheet({
         onValueChange={(_event, selectedDate) => onSelect(selectedDate)}
         style={{ width: "100%" }}
       />
-    </PickerModal>
+    </PickerFrame>
   );
 }
 
-function PickerModal({
+function PickerFrame({
   title,
   confirmLabel,
   onConfirm,
@@ -173,15 +173,9 @@ function PickerModal({
   onClose(): void;
   children: ReactNode;
 }) {
-  const insets = useSafeAreaInsets();
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityRole="none" className="flex-1 bg-black/40" onPress={onClose} />
-      <View
-        testID="plan-picker-sheet"
-        className="gap-3 rounded-t-3xl bg-surface px-4 pt-4"
-        style={{ paddingBottom: insets.bottom + 16 }}
-      >
+    <Sheet visible onClose={onClose} testID="plan-picker-sheet">
+      <View className="gap-3 px-2 pt-1">
         <Text className="text-center font-black text-ink-soft">{title}</Text>
         {children}
         <Pressable
@@ -193,7 +187,7 @@ function PickerModal({
           <Text className="font-black text-on-brand">{confirmLabel}</Text>
         </Pressable>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 

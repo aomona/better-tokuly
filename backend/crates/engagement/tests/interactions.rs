@@ -883,6 +883,7 @@ async fn a_report_reaches_the_moderation_team() {
             "subject_title": "あやしい動画",
             "subject_path": video.path,
             "reported_content": "あやしい動画",
+            "forward_to_remote": false,
         })
     );
 

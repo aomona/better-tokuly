@@ -1,3 +1,8 @@
+// Hermes has none of the Intl parts the app polyfills (#/lib/intl): tests run without Node's
+// own `Intl.Segmenter`, on the app's, so a part the app forgets throws here as on a phone (#1048).
+delete (Intl as { Segmenter?: unknown }).Segmenter;
+require("#/lib/intl");
+
 // Device modules the screens touch, mocked at the edge.
 jest.mock("expo-secure-store", () => {
   const store = new Map<string, string>();
@@ -38,11 +43,13 @@ jest.mock("@react-native-segmented-control/segmented-control", () =>
   jest.requireActual("@react-native-segmented-control/segmented-control/js/SegmentedControl.js"),
 );
 
-// The native bottom sheet (`@expo/ui`, Compose / SwiftUI): tests see its content while it is open.
+// The native bottom sheet (`@expo/ui`, Compose / SwiftUI): tests see its content while it is
+// open, and "sheet-outside" stands for a tap outside it (closes it when it may be closed).
 // By default close() runs the callbacks immediately; focused tests can defer onDismiss to model
 // the time between the platform's close notification and the completed dismissal.
 jest.mock("@expo/ui/community/bottom-sheet", () => {
   const React = jest.requireActual<typeof import("react")>("react");
+  const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
   let deferNextDismissal = false;
   const pendingDismissals: Array<() => void> = [];
 
@@ -65,28 +72,53 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
       { close: () => void },
       {
         index?: number;
+        enablePanDownToClose?: boolean;
         children: React.ReactNode;
         onClose?: () => void;
         onDismiss?: () => void;
       }
-    >(function BottomSheet({ index, children, onClose, onDismiss }, ref) {
-      React.useImperativeHandle(
-        ref,
-        () => ({
-          close() {
-            onClose?.();
-            if (deferNextDismissal) {
-              deferNextDismissal = false;
-              if (onDismiss) pendingDismissals.push(onDismiss);
-            } else {
-              onDismiss?.();
-            }
-          },
-        }),
-        [onClose, onDismiss],
-      );
+    >(function BottomSheet({ index, enablePanDownToClose, children, onClose, onDismiss }, ref) {
+      const closed = React.useRef(index === -1);
+      const onCloseRef = React.useRef(onClose);
+      onCloseRef.current = onClose;
+      const onDismissRef = React.useRef(onDismiss);
+      onDismissRef.current = onDismiss;
 
-      return index === -1 ? null : children;
+      const dismiss = React.useCallback(() => {
+        if (closed.current) return;
+        closed.current = true;
+        onCloseRef.current?.();
+        if (deferNextDismissal) {
+          deferNextDismissal = false;
+          if (onDismissRef.current) {
+            pendingDismissals.push(() => onDismissRef.current?.());
+          }
+        } else {
+          onDismissRef.current?.();
+        }
+      }, []);
+
+      React.useEffect(() => {
+        if (index === -1) {
+          dismiss();
+        } else {
+          closed.current = false;
+        }
+      }, [index, dismiss]);
+
+      React.useImperativeHandle(ref, () => ({ close: dismiss }), [dismiss]);
+
+      return index === -1
+        ? null
+        : React.createElement(
+            React.Fragment,
+            null,
+            React.createElement(Pressable, {
+              testID: "sheet-outside",
+              onPress: enablePanDownToClose ? dismiss : undefined,
+            }),
+            children,
+          );
     }),
   };
 });

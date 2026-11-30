@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Keyboard, Text, TextInput, View } from "react-native";
 import { Sheet, SheetHost } from "../sheet";
 
 // The real portal: what this checks is how its host keeps each sheet apart.
@@ -40,5 +40,31 @@ describe("Sheet", () => {
     // The first row leaves the list (scrolled out of its window, or the data changed).
     await rerender(app(false));
     expect(screen.getByTestId("typed").props.value).toBe("favorites");
+  });
+
+  it("is nothing until it opens, and goes once it has closed (#1006)", async () => {
+    // A timeline: every row holds a sheet. Closed, they cost the host nothing.
+    const listeners = jest.spyOn(Keyboard, "addListener");
+    const app = (open: boolean) => (
+      <>
+        {Array.from({ length: 50 }, (_, n) => (
+          <Sheet key={n} visible={open && n === 7} onClose={() => {}}>
+            <Text>{`renote ${n}`}</Text>
+          </Sheet>
+        ))}
+        <SheetHost />
+      </>
+    );
+    const { rerender } = await render(app(false));
+    expect(listeners).not.toHaveBeenCalled();
+    expect(screen.queryByText(/renote/)).toBeNull();
+
+    await rerender(app(true));
+    expect(screen.getByText("renote 7")).toBeOnTheScreen();
+    expect(screen.queryByText("renote 8")).toBeNull();
+
+    await act(async () => rerender(app(false)));
+    expect(screen.queryByText(/renote/)).toBeNull();
+    listeners.mockRestore();
   });
 });

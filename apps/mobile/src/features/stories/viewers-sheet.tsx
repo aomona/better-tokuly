@@ -2,10 +2,10 @@ import { FlashList } from "@shopify/flash-list";
 import { toMillis } from "@tokuly/api";
 import { compactAge } from "@tokuly/core/format";
 import { useTranslation } from "react-i18next";
-import { Modal, Pressable, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Text, useWindowDimensions, View } from "react-native";
 import { Avatar } from "#/components/avatar";
 import { EmptyState, Spinner } from "#/components/page";
+import { Sheet } from "#/components/sheet";
 import i18n from "#/lib/i18n";
 import { useStoryViewers } from "./data";
 
@@ -20,18 +20,13 @@ export function ViewersSheet({
   onClose(): void;
 }) {
   const { t } = useTranslation("stories");
-  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const viewers = useStoryViewers(storyId, visible);
   const rows = viewers.data?.pages.flatMap((page) => page.viewers) ?? [];
   const first = viewers.data?.pages[0];
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityRole="none" className="flex-1 bg-black/40" onPress={onClose} />
-      <View
-        testID="story-viewers-sheet"
-        className="h-[60%] rounded-t-3xl bg-surface pt-4"
-        style={{ paddingBottom: insets.bottom }}
-      >
+    <Sheet visible={visible} onClose={onClose} testID="story-viewers-sheet">
+      <View className="-mx-2 flex-shrink" style={{ height: height * 0.6 }}>
         <Text className="px-5 text-lg font-black text-ink">{t("viewers.title")}</Text>
         {first && (
           <Text className="px-5 pb-2 text-sm text-ink-soft">
@@ -71,6 +66,6 @@ export function ViewersSheet({
           />
         )}
       </View>
-    </Modal>
+    </Sheet>
   );
 }

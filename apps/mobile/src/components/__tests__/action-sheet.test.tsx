@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { useState } from "react";
 
-import { ActionSheet } from "../action-sheet";
+import { ActionSheet, type SheetAction } from "../action-sheet";
 
 const bottomSheet = jest.requireMock("@expo/ui/community/bottom-sheet") as {
   __deferNextDismissal(): void;
@@ -8,6 +9,20 @@ const bottomSheet = jest.requireMock("@expo/ui/community/bottom-sheet") as {
   __pendingDismissalCount(): number;
   __resetDismissals(): void;
 };
+
+function StatefulActionSheet({ actions, onClose }: { actions: SheetAction[]; onClose(): void }) {
+  const [visible, setVisible] = useState(true);
+  return (
+    <ActionSheet
+      visible={visible}
+      actions={actions}
+      onClose={() => {
+        onClose();
+        setVisible(false);
+      }}
+    />
+  );
+}
 
 describe("ActionSheet", () => {
   beforeEach(() => bottomSheet.__resetDismissals());
@@ -19,8 +34,7 @@ describe("ActionSheet", () => {
     bottomSheet.__deferNextDismissal();
 
     await render(
-      <ActionSheet
-        visible
+      <StatefulActionSheet
         actions={[{ key: "report", label: "Report", onPress: onAction }]}
         onClose={onClose}
       />,
@@ -30,11 +44,13 @@ describe("ActionSheet", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(onAction).not.toHaveBeenCalled();
     expect(bottomSheet.__pendingDismissalCount()).toBe(1);
+    expect(screen.getByTestId("sheet-report")).toBeOnTheScreen();
 
     await act(async () => bottomSheet.__completeNextDismissal());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(order).toEqual(["close", "action"]);
+    expect(screen.queryByTestId("sheet-report")).toBeNull();
   });
 
   it("ignores repeated choices while native dismissal is in progress", async () => {
@@ -44,8 +60,7 @@ describe("ActionSheet", () => {
     bottomSheet.__deferNextDismissal();
 
     await render(
-      <ActionSheet
-        visible
+      <StatefulActionSheet
         actions={[
           { key: "first", label: "First", onPress: firstAction },
           { key: "second", label: "Second", onPress: secondAction },

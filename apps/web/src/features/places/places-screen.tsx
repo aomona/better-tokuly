@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { common, geo } from "@tokuly/api";
+import { staySuggestions } from "@tokuly/core/footprints";
 import {
   LABELS,
   labelMeta,
@@ -8,7 +9,7 @@ import {
   shownSuggestions,
   suggestionMark,
 } from "@tokuly/core/places";
-import { MapPinCheck, Plus, Search } from "lucide-react";
+import { FileUp, MapPinCheck, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/ui/avatar";
@@ -166,6 +167,7 @@ function MyPlaces() {
 /** "よく行く場所を登録しますか?": spots the server noticed the person keeps staying at. */
 function Suggestions() {
   const { t } = useTranslation("places");
+  const { t: footprints } = useTranslation("footprints");
   const queryClient = useQueryClient();
   const userId = useMe()?.user?.id ?? "";
   const [dismissed, setDismissed] = useState(() => readDismissed(userId));
@@ -187,13 +189,31 @@ function Suggestions() {
   });
   // The server keeps suggesting a spot until it is a place, so "not now" is remembered on this device.
   const dismiss = (suggestion: geo.PlaceSuggestion) =>
-    setDismissed(dismissSuggestion(userId, suggestion, data?.suggestions ?? []));
+    setDismissed(dismissSuggestion(userId, suggestion, stays));
 
-  const shown = shownSuggestions(userId, data?.suggestions ?? [], dismissed);
-  if (shown.length === 0) return null;
+  // Frequent stays here; an import's visits (up to thousands) are reviewed on its own screen.
+  const all = data?.suggestions ?? [];
+  const stays = staySuggestions(all);
+  const imported = all.length - stays.length;
+  const shown = shownSuggestions(userId, stays, dismissed);
+  if (shown.length === 0 && imported === 0) return null;
   return (
     <section aria-label={t("suggestions.title")}>
       <h2 className="text-lg font-black">{t("suggestions.title")}</h2>
+      {imported > 0 && (
+        <Link
+          to="/settings/import"
+          className="pressable mt-3 flex items-center gap-3 rounded-card bg-surface p-4"
+        >
+          <FileUp className="size-6 shrink-0 text-brand" />
+          <span className="min-w-0 flex-1 font-bold">
+            {footprints("import.placesHint", { count: imported })}
+          </span>
+          <span className="shrink-0 text-sm font-black text-brand">
+            {footprints("import.placesOpen")}
+          </span>
+        </Link>
+      )}
       <ul className="mt-3 flex flex-col gap-3">
         {shown.map((suggestion) => {
           const meta = labelMeta(suggestion.suggestedLabel);

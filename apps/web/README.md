@@ -221,6 +221,10 @@ Primitives in `components/ui`: `Button`, `TextField` / `TextArea`,
   `e2e/support.ts`): they sign up their own accounts, arrange state through
   the API with `rpc(...)`, and drive the real UI at phone and desktop size.
   `TOKULY_WEB_URL` points them at the stack (default http://localhost:3000).
+  Point them at a production build, as CI does (on the agents' machine:
+  `tools/agent/machine/dev.sh web-build-here <name> <port>`): a development
+  server sends a page's hundreds of modules one by one on its first visit,
+  often longer than the tests wait.
 - Look at your screens in a real browser at phone and desktop width, light
   and dark: `node tools/dev/shot.mjs --url /stamps --user demo --signup --out shot.png`
   (repo root) saves a screenshot. The map needs WebGL2.

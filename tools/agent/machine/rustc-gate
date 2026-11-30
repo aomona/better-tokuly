@@ -6,7 +6,8 @@
 # cores, and the generated API crate alone takes 3-6 GB per compilation: the machine ran out
 # of memory and rebooted. With it, compilations beyond the limits wait their turn:
 #   - big ones (the API crate, test binaries, binaries) until there is memory for them,
-#   - HEAVY_SLOTS at a time for the huge crates (the API crate takes up to 13 GB: one),
+#   - HEAVY_SLOTS at a time for the huge crates (the API crate of a branch from before #1025
+#     takes up to 13 GB: one),
 #   - SLOTS at a time for everything else.
 # A slot is a flock(2) lock held by this process's `flock` child, so a build that is killed
 # frees its slot by itself; nothing can leak.
@@ -60,9 +61,10 @@ for arg in "$@"; do
   [ "$prev" = --out-dir ] && out_dir=$arg
   prev=$arg
 done
+# readlink -f prints nothing when target/ itself is missing (a fresh machine): then nothing is in it.
 main_dir=$(readlink -f "${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/target/main")
 case "$(readlink -f "${out_dir:-.}")/" in
-  "$main_dir"/*)
+  "${main_dir:-/nonexistent-target-main}"/*)
     if [ -z "${RUSTC_GATE_BYPASS:-}" ]; then
       echo "rustc-gate: target/main is the lead's; set CARGO_TARGET_DIR to your own (~/tokuly-dev/target/<task>)" >&2
       exit 1
@@ -78,9 +80,14 @@ esac
 # memory: five of them started together, and memguard killed one after another, each after ten
 # minutes of work. So they wait for memory instead of a slot, before they start (admit).
 # There is no cgroup or systemd in this container to do it (/sys/fs/cgroup is read-only).
+# Since #1025 every proto package is a crate of its own (the largest takes about 2 GB) and
+# tokuly_proto only puts them together (0.7 GB): an ordinary compilation. A branch from before
+# the split still compiles the whole API as tokuly_proto (13 GB): that one stays heavy.
+monolithic_api() { [ ! -d "${CARGO_MANIFEST_DIR:-.}/packages" ]; }
+
 is_big() {
   case "$1" in
-    *" --crate-name tokuly_proto "*) return 0 ;;
+    *" --crate-name tokuly_proto "*) monolithic_api ;;
     *" --crate-name build_script_"*) return 1 ;;
     *" --test "* | *" --crate-type bin "*) [[ $1 =~ \ --emit[=\ ][a-z,-]*link ]] ;;
     *) return 1 ;;
@@ -134,7 +141,8 @@ admit() {
 
 # The API crate waits for memory and then for its slot; the other big ones only for memory.
 case " $* " in
-  *" --crate-name tokuly_proto "*) admit "$@"; dir="$SLOTS_DIR/heavy"; count=$HEAVY_SLOTS ;;
+  *" --crate-name tokuly_proto "*) if monolithic_api; then admit "$@"; dir="$SLOTS_DIR/heavy"; count=$HEAVY_SLOTS
+                                   else dir="$SLOTS_DIR/normal"; count=$SLOTS; fi ;;
   *) is_big " $* " && { admit "$@"; exec "$REAL" "$@"; }
      dir="$SLOTS_DIR/normal"; count=$SLOTS ;;
 esac

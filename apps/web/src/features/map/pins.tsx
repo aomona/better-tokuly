@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { cn } from "#/lib/cn";
-import { compactAge, compactDuration, kmh } from "#/lib/format";
+import { compactAge, compactDuration, kmh, pinAge } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
 import { useNow } from "./data";
 import { type MapGeoJson, MapPin, useMap, useMapLayer } from "./map-view";
@@ -127,7 +127,7 @@ export function usePinCaption(
     };
   const stay = stayMillis(location, now);
   if (stay !== null) return { text: compactDuration(stay), tone: "calm" };
-  return { text: compactAge(recordedAt, now), tone: "live" };
+  return { text: pinAge(recordedAt, now), tone: "live" };
 }
 
 export interface FriendMarkerProps {

@@ -364,13 +364,14 @@ async function blockCode(
   learn?: (body: string) => void,
 ): Promise<() => Promise<void>> {
   let failed = 0;
+  let released = false;
   const handler = async (route: Route) => {
     const path = new URL(route.request().url()).pathname;
-    if (blocked(path)) {
+    if (!released && blocked(path)) {
       failed += 1;
       return route.abort("internetdisconnected");
     }
-    if (!learn || !path.startsWith("/assets/")) return route.fallback();
+    if (released || !learn || !path.startsWith("/assets/")) return route.fallback();
     const response = await route.fetch().catch(() => null);
     // A connection the server dropped: the browser asks again by itself.
     if (!response) return route.fallback();
@@ -379,9 +380,11 @@ async function blockCode(
     return route.fulfill({ response, body });
   };
   await page.context().route(/\.(js|ts|tsx)(\?|$)/, handler);
+  // Let through by switching the block off, not by removing the handler: a chunk it is reading
+  // for `learn` right then would be answered twice ("Route is already handled", #1016).
   return async () => {
     await expect.poll(() => failed, { message: `the app asks for ${file}` }).toBeGreaterThan(0);
-    await page.context().unroute(/\.(js|ts|tsx)(\?|$)/, handler);
+    released = true;
   };
 }
 

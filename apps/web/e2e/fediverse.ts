@@ -29,10 +29,20 @@ export interface Fediverse {
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const PUBLIC_PEM = publicKey.export({ type: "spki", format: "pem" }).toString();
-const PICTURES: Record<string, Buffer> = {
-  "/avatar.jpg": readFileSync(new URL("./fixtures/remote-avatar.jpg", import.meta.url)),
-  "/photo.jpg": readFileSync(new URL("./fixtures/remote-photo.jpg", import.meta.url)),
-  "/emoji.png": readFileSync(new URL("./fixtures/remote-emoji.png", import.meta.url)),
+const FILES: Record<string, [string, Buffer]> = {
+  "/avatar.jpg": [
+    "image/jpeg",
+    readFileSync(new URL("./fixtures/remote-avatar.jpg", import.meta.url)),
+  ],
+  "/photo.jpg": [
+    "image/jpeg",
+    readFileSync(new URL("./fixtures/remote-photo.jpg", import.meta.url)),
+  ],
+  "/clip.mp4": ["video/mp4", readFileSync(new URL("./fixtures/remote-clip.mp4", import.meta.url))],
+  "/emoji.png": [
+    "image/png",
+    readFileSync(new URL("./fixtures/remote-emoji.png", import.meta.url)),
+  ],
 };
 
 export async function startFediverse(apiUrl: string, appHost: string): Promise<Fediverse> {
@@ -60,10 +70,10 @@ export async function startFediverse(apiUrl: string, appHost: string): Promise<F
           "application/jrd+json",
         );
       }
-      const picture = PICTURES[url.pathname];
-      if (picture) {
-        outgoing.setHeader("content-type", "image/jpeg");
-        return outgoing.end(picture);
+      const file = FILES[url.pathname];
+      if (file) {
+        outgoing.setHeader("content-type", file[0]);
+        return outgoing.end(file[1]);
       }
       const name = url.pathname.match(/^\/users\/([^/]+)(\/inbox)?$/);
       if (name && incoming.method === "POST") {
@@ -176,6 +186,18 @@ export function photo(fediverse: Fediverse, alt: string) {
     name: alt,
     width: 960,
     height: 640,
+  };
+}
+
+/** The stand-in's video clip as a post's attachment, described by `alt`. */
+export function clip(fediverse: Fediverse, alt: string) {
+  return {
+    type: "Document",
+    mediaType: "video/mp4",
+    url: `http://${fediverse.host}/clip.mp4`,
+    name: alt,
+    width: 480,
+    height: 320,
   };
 }
 

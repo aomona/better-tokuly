@@ -70,7 +70,21 @@ case "${1:-}" in
     export TOKULY_RT_PUBLIC_WT_URL=https://127.0.0.1:54433/rt TOKULY_RT_PUBLIC_WS_URL=ws://localhost:58082/rt/ws
     # Web engineers in their own checkouts run dev servers on 53010-53039 against this API.
     export TOKULY_RT_ALLOWED_ORIGINS="$(for p in $(seq 53010 53039); do printf 'http://localhost:%s,' "$p"; done | sed 's/,$//')"
-    nohup "$BIN" all >"$LOGS/tokuly.log" 2>&1 & echo $! >"$RUN/api.pid" ;;
+    nohup "$BIN" all >"$LOGS/tokuly.log" 2>&1 & echo $! >"$RUN/api.pid"
+    # Until the first stable release migrations are edited in place (backend/README.md), and the kept
+    # database then refuses the new binary (0900 and 0300 on 11/30, with the dev API down for hours):
+    # recreate it once, as `dev.sh api fresh` would.
+    if [ "${2:-}" != fresh ]; then
+      for _ in $(seq 1 60); do
+        curl -fs -o /dev/null http://127.0.0.1:58081/healthz && break
+        if grep -q 'was previously applied but has been modified' "$LOGS/tokuly.log"; then
+          echo "dev API: a migration it had applied was edited; recreating the dev database" >&2
+          exec "$(readlink -f "$0")" api fresh
+        fi
+        kill -0 "$(cat "$RUN/api.pid")" 2>/dev/null || break
+        sleep 1
+      done
+    fi ;;
   web)
     stop_one web
     cd "$REPO/apps/web"; browser_addresses 58081
@@ -114,7 +128,24 @@ case "${1:-}" in
     TOKULY_DEV_API_URL=http://127.0.0.1:$api TOKULY_DEV_TILES_URL=http://127.0.0.1:58090 \
       TOKULY_DEV_MEDIA_URL=http://127.0.0.1:59000/tokuly-media \
       nohup pnpm exec vite dev --port "$port" --strictPort --host 127.0.0.1 >"$LOGS/web-$name.log" 2>&1 & echo $! >"$RUN/web-$name.pid" ;;
+  web-build-here)
+    # A production build of the checkout you are in, served as CI's browser tests use it. Run the
+    # browser tests against this: a development server sends a page's hundreds of modules one by
+    # one on its first visit, which often takes longer than the tests wait (#1039).
+    #   dev.sh web-build-here <name> <port> [<api port>]     builds, then serves; stop: web-here-stop
+    # logs: $TOKULY_DEV_HOME/logs/web-<name>-build.log, web-<name>.log
+    name=${2:?name}; port=${3:?port}; api=${4:-58081}
+    stop_one "web-$name"
+    cd "$(git rev-parse --show-toplevel)/apps/web"; browser_addresses "$api"
+    export TOKULY_DEV_API_URL=http://127.0.0.1:$api TOKULY_DEV_TILES_URL=http://127.0.0.1:58090 \
+      TOKULY_DEV_MEDIA_URL=http://127.0.0.1:59000/tokuly-media
+    # The shared API links images on its public URL, the shared web's origin: this server's
+    # Content-Security-Policy has to allow it. A pair's API (`api-here`) links them on this origin.
+    if [ "$api" = 58081 ]; then export TOKULY_MEDIA_URL=http://localhost:53000/media; fi
+    pnpm build >"$LOGS/web-$name-build.log" 2>&1 || { echo "build failed: $LOGS/web-$name-build.log"; exit 1; }
+    PORT=$port HOST=127.0.0.1 nohup node .output/server/index.mjs >"$LOGS/web-$name.log" 2>&1 &
+    echo $! >"$RUN/web-$name.pid" ;;
   web-here-stop) stop_one "web-${2:?name}" ;;
   stop) stop_one api; stop_one web ;;
-  *) echo "usage: dev.sh api [fresh] | web | api-here <name> <api port> <web port> | api-here-stop <name> | web-here <name> <port> [<api port>] | web-here-stop <name> | stop"; exit 1 ;;
+  *) echo "usage: dev.sh api [fresh] | web | api-here <name> <api port> <web port> | api-here-stop <name> | web-here <name> <port> [<api port>] | web-build-here <name> <port> [<api port>] | web-here-stop <name> | stop"; exit 1 ;;
 esac

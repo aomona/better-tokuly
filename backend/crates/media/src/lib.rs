@@ -20,6 +20,8 @@
 //! - [`assets`] to resolve asset IDs received from clients ([`assets::require_ready`]…);
 //! - [`link_preview`] for link metadata in messages and notes (its pictures
 //!   are served by [`Media::http_routes`]);
+//! - [`remote_av`] for videos and recordings of other servers' posts,
+//!   streamed by [`Media::http_routes`];
 //! - [`create_asset_from_file`] for media the server produces itself;
 //! - [`events`] for the payload of `media.asset.*` events.
 use std::{ops::Deref, sync::Arc, time::Duration};
@@ -43,6 +45,7 @@ mod lifecycle;
 pub mod link_preview;
 mod process;
 mod recipe;
+pub mod remote_av;
 mod service;
 mod store;
 pub mod testing;
@@ -67,6 +70,7 @@ pub struct MediaInner {
     pub(crate) originals: store::OriginalStore,
     pub(crate) ffmpeg: Ffmpeg,
     pub(crate) previews: Previews,
+    pub(crate) streams: remote_av::Streams,
     /// Animations are decoded into memory frame by frame; processing one at
     /// a time keeps a burst of large GIFs from exhausting the worker.
     pub(crate) animation_slot: tokio::sync::Semaphore,
@@ -89,6 +93,7 @@ impl Media {
         cfg.validate()?;
         let policy = Policy { allow_loopback: cfg.link_preview_allow_loopback };
         let previews = Previews::new(policy, core.cfg.public_url())?;
+        let streams = remote_av::Streams::new(policy)?;
         let ffmpeg = Ffmpeg::new(cfg.ffmpeg_path.clone(), cfg.ffprobe_path.clone(), cfg.ffmpeg_threads);
         core.exporters.register(Arc::new(MediaExport { core: core.clone() }));
         let originals = store::OriginalStore::new(&core.cfg);
@@ -98,6 +103,7 @@ impl Media {
             originals,
             ffmpeg,
             previews,
+            streams,
             animation_slot: tokio::sync::Semaphore::new(1),
         })))
     }
@@ -120,7 +126,7 @@ impl Media {
     /// (`link_preview::image_proxy`). Mount them inside the auth layer, which
     /// tells them the client's address.
     pub fn http_routes(&self) -> axum::Router {
-        link_preview::image_proxy::routes(self.clone())
+        link_preview::image_proxy::routes(self.clone()).merge(remote_av::routes(self.clone()))
     }
 
     /// Starts the processing workers, the janitor and the account-deletion

@@ -103,6 +103,7 @@ impl Engagement {
         shown_title: &str,
         category: ReportCategory,
         text: &str,
+        forward_to_remote: bool,
     ) -> AppResult<ReportRow> {
         let text = text::report_text(text)?;
         ensure!(
@@ -166,6 +167,7 @@ impl Engagement {
             subject_title: shown_title.to_owned(),
             subject_path: subject.info.path.clone(),
             reported_content: subject.info.title.clone(),
+            forward_to_remote,
         };
         events::emit(&mut *tx, REPORT_CREATED, Some(reporter_id), &event).await?;
         tx.commit().await?;

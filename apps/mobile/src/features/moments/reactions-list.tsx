@@ -4,11 +4,11 @@ import { errorReason, type moments } from "@tokuly/api";
 import { realmojiGlyph } from "@tokuly/core/moments";
 import { X } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Modal, Pressable, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { EmptyState, ErrorNote, Spinner } from "#/components/page";
+import { Sheet } from "#/components/sheet";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
 import { momentKeys, useMomentReactions } from "./data";
@@ -28,7 +28,7 @@ export function MomentReactionsSheet({
 }) {
   const { t } = useTranslation("moments");
   const queryClient = useQueryClient();
-  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { colors } = useTheme();
   const reactions = useMomentReactions(moment.id, visible && !moment.locked);
   const close = () => {
@@ -57,13 +57,8 @@ export function MomentReactionsSheet({
   ) : null;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <Pressable accessibilityRole="none" className="flex-1 bg-black/40" onPress={close} />
-      <View
-        testID="moment-reactions-sheet"
-        className="h-[68%] rounded-t-3xl bg-surface pt-4"
-        style={{ paddingBottom: insets.bottom }}
-      >
+    <Sheet visible={visible} onClose={close} testID="moment-reactions-sheet">
+      <View className="-mx-2 flex-shrink" style={{ height: height * 0.68 }}>
         <View className="flex-row items-center justify-between px-5 pb-2">
           <View>
             <Text accessibilityRole="header" className="text-lg font-black text-ink">
@@ -119,7 +114,7 @@ export function MomentReactionsSheet({
           />
         )}
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 

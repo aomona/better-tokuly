@@ -101,6 +101,8 @@ export default {
     details: "Details (optional)",
     detailsPlaceholder: "What happened, as far as you can tell",
     detailsHint: "{{count}} characters left",
+    forward: "Tell their server too",
+    forwardHint: "Your name is not passed on. What you write in the details is",
     cancel: "Cancel",
     send: "Report",
     sent: "Report received. Thanks for telling us!",

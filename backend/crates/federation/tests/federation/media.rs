@@ -40,13 +40,19 @@ async fn avatars_and_pictures_come_through_the_proxy() {
     let post = &ctx.timeline(&yui).await[0];
     proxied(&post["author"]["avatar"]["url"], &remote);
     let images = post["remote"]["images"].as_array().unwrap();
-    assert_eq!(images.len(), 4, "four pictures at most");
+    // Four attachments at most, in the post's order: three pictures and the video.
+    assert_eq!(images.len(), 3);
+    let media = post["remote"]["media"].as_array().unwrap();
+    assert_eq!(media.len(), 1);
+    assert_eq!(media[0]["kind"], "REMOTE_MEDIA_KIND_VIDEO");
+    let video = media[0]["url"].as_str().unwrap();
+    assert!(video.contains("/media/remote-av/video/") && !video.contains(&remote.host()), "{video}");
     for image in images {
         proxied(&image["image"]["url"], &remote);
     }
     assert_eq!(images[0]["alt"], "写真1", "plain, without the direction override");
     assert_eq!((&images[0]["image"]["width"], &images[0]["image"]["height"]), (&json!(1200), &json!(800)));
-    // The video and the fifth picture stay a link.
+    // The pictures beyond stay a link.
     assert_eq!(post["remote"]["hasMedia"], true);
 }
 
@@ -195,4 +201,76 @@ async fn profiles_elsewhere_show_their_header_fields_and_emoji() {
     let author_emojis = post["remote"]["authorEmojis"].as_array().unwrap();
     assert_eq!(author_emojis[0]["name"], "wave");
     proxied(&author_emojis[0]["image"]["url"], &remote);
+}
+
+/// `engagement.report.created` of `subject`, as the engagement domain emits it.
+fn report(subject_type: SubjectType, subject_id: &str, forward: bool) -> Event {
+    Event {
+        id: Uuid::now_v7(),
+        topic: "engagement.report.created".into(),
+        actor_id: None,
+        occurred_at: chrono::Utc::now(),
+        data: json!({
+            "report_id": Uuid::now_v7(),
+            "reporter_id": Uuid::now_v7(),
+            "subject_type": subject_type as i32,
+            "subject_id": subject_id,
+            "category": "SPAM",
+            "text": "宣伝ばかり",
+            "forward_to_remote": forward,
+        }),
+    }
+}
+
+/// The flags this server queued, oldest first.
+async fn flags(ctx: &Ctx) -> Vec<(Uuid, Value)> {
+    sqlx::query_as(
+        "SELECT id, activity FROM federation_deliveries WHERE user_id IS NULL AND kind = 'flag' ORDER BY created_at, id",
+    )
+    .fetch_all(&ctx.app.core.db)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_report_goes_to_the_other_server_when_the_reporter_asks() {
+    let ctx = start().await;
+    let remote = Remote::start().await;
+    let yui = ctx.federating("yui").await;
+    ctx.follow_accepted(&yui, &remote, "spammer").await;
+    let post = remote.note("spammer", "<p>買って!</p>");
+    ctx.send(remote.signed("spammer", "/ap/inbox", &remote.activity("spammer", "Create", &post))).await;
+    let note_id = ctx.timeline(&yui).await[0]["id"].as_str().unwrap().to_owned();
+    let found =
+        ctx.rpc("LookUpRemoteAccount", Some(&yui), json!({ "address": remote.actor("spammer") })).await.unwrap();
+    let account_id = found["account"]["id"].as_str().unwrap().to_owned();
+
+    // Not asked, or about something of this server: nothing leaves.
+    ctx.fed.on_report_event(&report(SubjectType::SUBJECT_TYPE_REMOTE_ACCOUNT, &account_id, false)).await.unwrap();
+    ctx.fed.on_report_event(&report(SubjectType::SUBJECT_TYPE_NOTE, &Uuid::now_v7().to_string(), true)).await.unwrap();
+    ctx.fed.on_report_event(&report(SubjectType::SUBJECT_TYPE_USER, &yui.id.to_string(), true)).await.unwrap();
+    assert!(flags(&ctx).await.is_empty());
+
+    // The account: once per report, by this server, naming nobody here.
+    let event = report(SubjectType::SUBJECT_TYPE_REMOTE_ACCOUNT, &account_id, true);
+    ctx.fed.on_report_event(&event).await.unwrap();
+    ctx.fed.on_report_event(&event).await.unwrap();
+    // The post: the account and the post.
+    ctx.fed.on_report_event(&report(SubjectType::SUBJECT_TYPE_NOTE, &note_id, true)).await.unwrap();
+    let queued = flags(&ctx).await;
+    assert_eq!(queued.len(), 2);
+    let (first, flag) = &queued[0];
+    assert_eq!(flag["type"], "Flag");
+    assert_eq!(flag["actor"], format!("{HERE}/ap/actor"));
+    assert_eq!(flag["object"], json!([remote.actor("spammer")]));
+    assert_eq!(flag["content"], "宣伝ばかり");
+    let id = flag["id"].as_str().unwrap();
+    assert!(id.starts_with(&format!("{HERE}/ap/flags/")) && !id.contains(&yui.id.to_string()));
+    assert_eq!(queued[1].1["object"], json!([remote.actor("spammer"), post["id"]]));
+
+    // Sent signed with this server's own key.
+    ctx.fed.deliver(*first).await.unwrap();
+    let received = remote.received().into_iter().rev().find(|got| got.activity()["type"] == "Flag").unwrap();
+    let server = ctx.get("/ap/actor").await.body;
+    assert!(received.signed_by(server["publicKey"]["publicKeyPem"].as_str().unwrap()));
 }

@@ -1,16 +1,19 @@
-import { engagement, type notes, toMillis } from "@tokuly/api";
+import { engagement, notes, toMillis } from "@tokuly/api";
 import { hostOf } from "@tokuly/core/federation";
 import { Image } from "expo-image";
+import { Music, Play } from "lucide-react-native";
 import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
 import { ActionSheet } from "#/components/action-sheet";
 import { Avatar } from "#/components/avatar";
+import { askToForward } from "#/features/federation/forward";
 import { openRemoteProfile } from "#/features/federation/remote-account";
 import { remoteEmojiText } from "#/features/federation/remote-emoji-text";
 import { currentAccount, isActive } from "#/features/session/account";
 import { errorMessage } from "#/lib/errors";
 import { noteSubject } from "./actions";
+import { PlayerModal } from "./media";
 import { noteAge } from "./note-card";
 import { NoteRichText } from "./rich-text";
 
@@ -41,10 +44,11 @@ export const RemoteNoteCard = memo(function RemoteNoteCard({ note }: { note: not
   const report = async (category: engagement.ReportCategory) => {
     const account = currentAccount();
     if (!account) return;
+    const forwardToRemote = await askToForward(t);
     try {
       await account.api
         .service(engagement.ReportService)
-        .createReport({ subject: noteSubject(note.id), category, text: "" });
+        .createReport({ subject: noteSubject(note.id), category, text: "", forwardToRemote });
       if (isActive(account)) Alert.alert(t("report.sent"));
     } catch (error) {
       if (isActive(account)) Alert.alert(errorMessage(error, { namespace: "federation" }));
@@ -100,6 +104,7 @@ export const RemoteNoteCard = memo(function RemoteNoteCard({ note }: { note: not
             <>
               <NoteRichText note={note} />
               {origin.images.length > 0 && <RemoteImages images={origin.images} onOpen={open} />}
+              {origin.media.length > 0 && <RemoteMediaList media={origin.media} />}
               {origin.hasMedia && (
                 <Pressable
                   accessibilityRole="link"
@@ -172,6 +177,47 @@ function RemoteImages({ images, onOpen }: { images: notes.RemoteImage[]; onOpen(
           />
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+/**
+ * A post's videos and recordings, streamed by this server (never loaded
+ * from the other one): a tile each that plays full screen.
+ */
+function RemoteMediaList({ media }: { media: notes.RemoteMedia[] }) {
+  const { t } = useTranslation("federation");
+  const [playing, setPlaying] = useState<string>();
+  return (
+    <View testID="remote-media" className="gap-1.5">
+      {media.map((item, index) => {
+        const audio = item.kind === notes.RemoteMediaKind.AUDIO;
+        const label = item.alt || t(audio ? "remote.audio" : "remote.video");
+        return (
+          <Pressable
+            key={`${item.url}-${index}`}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            onPress={() => setPlaying(item.url)}
+            className="flex-row items-center gap-3 rounded-2xl bg-ink px-4 py-3"
+            style={
+              !audio && item.width && item.height
+                ? { aspectRatio: Math.max(item.width / item.height, 1) }
+                : undefined
+            }
+          >
+            {audio ? (
+              <Music color="#ffffff" size={20} />
+            ) : (
+              <Play color="#ffffff" fill="#ffffff" size={22} />
+            )}
+            <Text numberOfLines={2} className="flex-1 text-sm font-bold text-white">
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+      {playing && <PlayerModal source={playing} onClose={() => setPlaying(undefined)} />}
     </View>
   );
 }

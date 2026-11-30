@@ -31,12 +31,18 @@ export const SheetHost = PortalHost;
  * the first tap while the keyboard is open to close it (#975), and goes when
  * the row is recycled. The colours of the place it was opened from come
  * along.
+ *
+ * Nothing of it exists until it opens, and it goes once it has closed: a
+ * timeline's rows each hold sheets, and the host would otherwise draw all of
+ * them again whenever one row changes (#1006).
  */
 export type SheetRef = Pick<BottomSheetMethods, "close">;
 
 interface SheetProps {
   visible: boolean;
   onClose(): void;
+  /** False while the person may not close it (an answer is on its way): no drag, back or tap outside. */
+  dismissible?: boolean;
   onDismiss?(): void;
   testID?: string;
   children: ReactNode;
@@ -46,21 +52,24 @@ export const Sheet = forwardRef<SheetRef, SheetProps>(function Sheet(props, ref)
   const name = useId();
   const themes = useContext(AccountThemes);
   const stage = useContext(StageTheme);
+  const [mounted, setMounted] = useState(props.visible);
+  if (props.visible && !mounted) setMounted(true);
+  if (!mounted) return null;
   // The host draws every sheet in one list, and keys none of them: this key keeps each sheet
   // itself (and what is typed in it) when one before it goes, as a row leaving a list does.
   return (
     <Portal name={`sheet${name}`}>
       <AccountThemes.Provider key={name} value={themes}>
         <StageTheme.Provider value={stage}>
-          <SheetBody {...props} ref={ref} />
+          <SheetBody {...props} ref={ref} onClosed={() => setMounted(false)} />
         </StageTheme.Provider>
       </AccountThemes.Provider>
     </Portal>
   );
 });
 
-const SheetBody = forwardRef<SheetRef, SheetProps>(function SheetBody(
-  { visible, onClose, onDismiss, testID, children },
+const SheetBody = forwardRef<SheetRef, SheetProps & { onClosed(): void }>(function SheetBody(
+  { visible, onClose, onDismiss, onClosed, dismissible = true, testID, children },
   ref,
 ) {
   const theme = useTheme();
@@ -79,9 +88,24 @@ const SheetBody = forwardRef<SheetRef, SheetProps>(function SheetBody(
     <BottomSheet
       ref={bottomSheet}
       index={visible ? 0 : -1}
-      enablePanDownToClose
-      onClose={() => shown.current && onClose()}
-      onDismiss={onDismiss}
+      enablePanDownToClose={dismissible}
+      onClose={() => {
+        if (shown.current) onClose();
+        // ActionSheet waits for onDismiss before closing its parent, so its native
+        // BottomSheet must stay mounted until that callback has run.
+        if (onDismiss === undefined) onClosed();
+      }}
+      onDismiss={
+        onDismiss === undefined
+          ? undefined
+          : () => {
+              try {
+                onDismiss();
+              } finally {
+                onClosed();
+              }
+            }
+      }
       backgroundStyle={{ backgroundColor: theme.colors.surface }}
     >
       <View

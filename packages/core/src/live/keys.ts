@@ -41,4 +41,5 @@ export const liveKeys = {
   moderators: (channelId: string) => ["live", "moderation", channelId, "moderators"] as const,
   restrictions: (channelId: string) => ["live", "moderation", channelId, "restrictions"] as const,
   bannedWords: (channelId: string) => ["live", "moderation", channelId, "words"] as const,
+  raidSettings: (channelId: string) => ["live", "moderation", channelId, "raids"] as const,
 };

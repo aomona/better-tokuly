@@ -26,6 +26,20 @@ env:
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: 23-spaces
+
+# The sheet to open one's own room: its title field above the keyboard; a tap above
+# the sheet closes it without starting anything.
+- tapOn: { id: "spaces-create" }
+- extendedWaitUntil:
+    visible: { id: "spaces-create-sheet" }
+    timeout: 10000
+- tapOn: { id: "spaces-create-title" }
+- inputText: "study room"
+- assertVisible: { id: "spaces-create-start" }
+- tapOn:
+    point: 50%, 10%
+- waitForAnimationToEnd
+- assertNotVisible: { id: "spaces-create-sheet" }
 - tapOn: ${output.title}
 
 # Its screen. Entering connects the audio (LiveKit) as a listener; on Android 12+ it first

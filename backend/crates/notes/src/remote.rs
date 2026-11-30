@@ -21,11 +21,15 @@
 //! see `subjects`) and taken down by a moderator.
 use sqlx::PgConnection;
 use tokuly_core::prelude::*;
-use tokuly_media::link_preview::image_proxy::{self, Kind};
+use tokuly_media::{
+    link_preview::image_proxy::{self, Kind},
+    remote_av,
+};
 use tokuly_proto::{
     common::{Image, UserSummary, Visibility},
     notes::{
-        Note, RemoteImage as ProtoRemoteImage, RemoteOrigin, RichText, TextBlock, TextEmoji, TextInline, TextLink,
+        Note, RemoteImage as ProtoRemoteImage, RemoteMedia as ProtoRemoteMedia,
+        RemoteMediaKind as ProtoRemoteMediaKind, RemoteOrigin, RichText, TextBlock, TextEmoji, TextInline, TextLink,
         TextParagraph, text_block::Block, text_inline::Inline,
     },
 };
@@ -73,6 +77,45 @@ pub struct RemoteImage {
     pub alt: String,
     pub width: u32,
     pub height: u32,
+}
+
+/// A video or a recording of a post from another server: its address there,
+/// never played as it is (the media domain streams it, [`remote_av`]).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RemoteMedia {
+    pub kind: RemoteMediaKind,
+    pub url: String,
+    /// Its description, plain.
+    pub alt: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RemoteMediaKind {
+    Video,
+    Audio,
+}
+
+impl RemoteMedia {
+    /// As clients get it: streamed by this server; `None` when there is
+    /// nothing to stream.
+    fn to_proto(&self, core: &Core) -> Option<ProtoRemoteMedia> {
+        let (kind, proto) = match self.kind {
+            RemoteMediaKind::Video => (remote_av::Kind::Video, ProtoRemoteMediaKind::REMOTE_MEDIA_KIND_VIDEO),
+            RemoteMediaKind::Audio => (remote_av::Kind::Audio, ProtoRemoteMediaKind::REMOTE_MEDIA_KIND_AUDIO),
+        };
+        let url = remote_av::proxy_url(core, kind, &self.url);
+        (!url.is_empty()).then(|| ProtoRemoteMedia {
+            kind: proto.into(),
+            url,
+            alt: self.alt.clone(),
+            width: self.width,
+            height: self.height,
+            ..Default::default()
+        })
+    }
 }
 
 /// A picture of another server as clients get it: through the media
@@ -127,10 +170,11 @@ pub struct RemotePost {
     /// The content warning's line when it is folded behind one (may be empty).
     pub content_warning: Option<String>,
     pub language: String,
-    /// Videos or audio (or pictures beyond `images`), linked, not shown.
+    /// Attachments beyond `images` and `media` (more, or of another kind), linked, not shown.
     pub has_media: bool,
-    /// Its pictures, at most 4.
+    /// Its pictures, and its videos and recordings: at most 4 in all.
     pub images: Vec<RemoteImage>,
+    pub media: Vec<RemoteMedia>,
     pub published_at: Time,
     pub edited_at: Option<Time>,
 }
@@ -259,14 +303,14 @@ pub async fn store(tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppR
     let stored = if edit {
         sqlx::query(
             "UPDATE note_remote_notes SET url = $3, text = $4, body = $5, content_warning = $6, content_warning_text = $7,
-                    language = $8, has_media = $9, edited_at = $10, images = $12
+                    language = $8, has_media = $9, edited_at = $10, images = $12, media = $13
              WHERE uri = $1 AND author_id = $2 AND removed_at IS NULL",
         )
     } else {
         sqlx::query(
             "INSERT INTO note_remote_notes (uri, author_id, url, text, body, content_warning, content_warning_text,
-                                            language, has_media, edited_at, published_at, images)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                                            language, has_media, edited_at, published_at, images, media)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              ON CONFLICT (author_id, uri) DO NOTHING",
         )
     }
@@ -282,6 +326,7 @@ pub async fn store(tx: &mut PgConnection, post: &RemotePost, edit: bool) -> AppR
     .bind(post.edited_at)
     .bind(post.published_at)
     .bind(to_json(&post.images)?)
+    .bind(to_json(&post.media)?)
     .execute(&mut *tx)
     .await?;
     Ok(stored.rows_affected() > 0)
@@ -302,6 +347,18 @@ pub async fn set_counts(tx: &mut PgConnection, note_id: Uuid, likes: i64, boosts
     .execute(&mut *tx)
     .await?;
     Ok(())
+}
+
+/// Where a post from another server comes from: its author's actor and
+/// its object ID; `None` for a note of this server or one that is gone.
+pub async fn origin(core: &Core, note_id: Uuid) -> AppResult<Option<(String, String)>> {
+    Ok(sqlx::query_as(
+        "SELECT a.actor_uri, n.uri FROM note_remote_notes n JOIN note_remote_authors a ON a.id = n.author_id
+         WHERE n.id = $1 AND n.removed_at IS NULL",
+    )
+    .bind(note_id)
+    .fetch_optional(&core.db)
+    .await?)
 }
 
 /// Whether `text` holds one of `user_id`'s muted words (a reply or mention
@@ -336,6 +393,7 @@ pub(crate) struct RemoteRow {
     pub language: String,
     pub has_media: bool,
     pub images: serde_json::Value,
+    pub media: serde_json::Value,
     pub published_at: Time,
     pub edited_at: Option<Time>,
     pub actor_uri: String,
@@ -346,7 +404,8 @@ pub(crate) struct RemoteRow {
 }
 
 const REMOTE_COLUMNS: &str = "n.id, n.url, n.text, n.body, n.content_warning, n.content_warning_text, n.language, \
-     n.has_media, n.images, n.published_at, n.edited_at, a.actor_uri, a.address, a.display_name, a.avatar_url, a.emojis";
+     n.has_media, n.images, n.media, n.published_at, n.edited_at, a.actor_uri, a.address, a.display_name, a.avatar_url, \
+     a.emojis";
 
 impl RemoteRow {
     pub(crate) fn title(&self) -> String {
@@ -355,9 +414,10 @@ impl RemoteRow {
     }
 
     /// The post as a note for clients; its pictures and its author's
-    /// avatar through the image proxy.
+    /// avatar through the image proxy, its videos and recordings streamed.
     pub(crate) fn to_note(&self, core: &Core) -> Note {
         let images: Vec<RemoteImage> = serde_json::from_value(self.images.clone()).unwrap_or_default();
+        let media: Vec<RemoteMedia> = serde_json::from_value(self.media.clone()).unwrap_or_default();
         Note {
             id: self.id.to_string(),
             author: UserSummary {
@@ -395,6 +455,7 @@ impl RemoteRow {
                         Some(ProtoRemoteImage { image: shown.into(), alt: image.alt.clone(), ..Default::default() })
                     })
                     .collect(),
+                media: media.iter().filter_map(|item| item.to_proto(core)).collect(),
                 ..Default::default()
             }
             .into(),

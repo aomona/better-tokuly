@@ -21,18 +21,29 @@ export function relativeTime(
 }
 
 /**
- * "NOW" within 10 s like the original marker pill, "たった今" within the
- * minute (our own words), then a compact age: "3分前", "5時間前", "2日前".
+ * How long ago, in the language shown: "たった今" / "just now" within the
+ * minute, then a compact age: "3分前", "5時間前", "2日前". A time a little
+ * ahead (another clock) is "just now" too.
  */
 export function compactAge(i18n: I18n, fromMs: number, nowMs = Date.now()): string {
   const seconds = Math.max(0, Math.floor((nowMs - fromMs) / 1000));
-  if (seconds <= 10) return i18n.t("time.now");
   if (seconds < 60) return i18n.t("time.justNow");
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return relativeTime(i18n.language, minutes, "minute");
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return relativeTime(i18n.language, hours, "hour");
   return relativeTime(i18n.language, Math.floor(hours / 24), "day");
+}
+
+/**
+ * The age under a friend's pin on the map: "NOW" within 10 s, like the
+ * original marker pill (a label of the pin's look, the same in every
+ * language), then as `compactAge`. Nowhere else: on a note or a comment
+ * "NOW" reads as English on a Japanese screen.
+ */
+export function pinAge(i18n: I18n, fromMs: number, nowMs = Date.now()): string {
+  if (nowMs - fromMs <= 10_000) return i18n.t("time.now");
+  return compactAge(i18n, fromMs, nowMs);
 }
 
 /** A duration like "45分" / "3時間" / "2日" (ja) or "45m" / "3h" / "2d" (en). */

@@ -8,6 +8,7 @@ import {
   formatDistance,
   kmh,
   minuteClock,
+  pinAge,
   relativeTime,
 } from "./index";
 import { polylinePoints } from "./polyline";
@@ -31,13 +32,22 @@ describe("format", () => {
     expect(minuteClock(23 * 60 + 59)).toBe("23:59");
   });
 
-  it("shows NOW for fresh positions, then growing units", () => {
-    expect(compactAge(i18n, now - 3_000, now)).toBe("NOW");
+  it("says how long ago in the language shown, from just now to growing units", () => {
+    // Within the minute, a note posted a moment ago included: never the pin's English "NOW".
+    expect(compactAge(i18n, now - 3_000, now)).toBe("たった今");
     expect(compactAge(i18n, now - 30_000, now)).toBe("たった今");
+    expect(compactAge(i18n, now + 5_000, now)).toBe("たった今");
     expect(compactAge(i18n, now - 12 * 60_000, now)).toBe("12分前");
     expect(compactAge(i18n, now - 3 * 3_600_000, now)).toBe("3時間前");
     expect(compactAge(i18n, now - 50 * 3_600_000, now)).toBe("2日前");
-    expect(compactAge(i18n, now + 5_000, now)).toBe("NOW");
+    expect(compactAge(testI18n("en"), now - 3_000, now)).toBe("just now");
+  });
+
+  it("shows NOW under a fresh pin only, like the original marker pill", () => {
+    expect(pinAge(i18n, now - 3_000, now)).toBe("NOW");
+    expect(pinAge(i18n, now + 5_000, now)).toBe("NOW");
+    expect(pinAge(i18n, now - 30_000, now)).toBe("たった今");
+    expect(pinAge(i18n, now - 12 * 60_000, now)).toBe("12分前");
   });
 
   it("formats stay durations compactly", () => {

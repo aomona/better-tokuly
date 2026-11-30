@@ -90,19 +90,24 @@ them, and only:
   (`Emoji` in its `tag`: a shortcode of letters, digits, `_ + -`, at most
   64 of them) are drawn where the text names them, their pictures through
   the image proxy;
-- with up to four of its pictures (attachments whose media type is an
-  image, any `https` host the egress guard admits), their descriptions
-  cleaned like display names (1500 characters) and their sizes as given.
-  Videos, audio and more pictures stay on the original: the post says it
-  has some.
+- with up to four of its attachments (pictures, videos and recordings by
+  their media type, in the post's order, any `https` host the egress guard
+  admits), their descriptions cleaned like display names (1500 characters)
+  and their sizes as given. More, or other kinds, stay on the original: the
+  post says it has some.
 
 Pictures, and avatars of accounts elsewhere, never reach clients from the
 other server: clients get a URL of this server's image proxy (the media
 domain's `link_preview::image_proxy`, signed per URL), which fetches through
 the egress guard, takes only what the `image` crate recognises as a picture
 by its bytes, within its size and pixel caps, re-encodes it (metadata such
-as EXIF goes) and caches it a day. The original addresses stay in the rows
-of the post or actor and go with them.
+as EXIF goes) and caches it a day. Videos and recordings are streamed by
+this server (the media domain's `remote_av`, signed per URL): fetched through
+the egress guard with the viewer's byte range, served only when their first
+bytes are a video or audio container (`infer`), under that type, at most
+256 MB. They are not copied or transcoded, so nobody elsewhere can make this
+server transcode by posting. The original addresses stay in the rows of the
+post or actor and go with them.
 
 They are the notes domain's to keep (`tokuly_notes::remote`, handed over
 through a bridge in the same transaction), shown in the followers'
@@ -132,6 +137,13 @@ follows both ways and its posts go at once, what it sends is acknowledged
 and dropped before anything is fetched for it, and it can no longer be
 looked up, followed or reported. Nothing is sent to its server.
 
+The reporter of an account elsewhere, or of one of its posts, may also ask
+for that server to be told (`forward_to_remote`, like Mastodon's "forward
+to the remote server"): this server sends it a `Flag` of its own (its
+instance actor, never the reporter) naming the account (and the post) with
+what the reporter wrote, once per report, while the server federates and
+the account is not suspended here.
+
 ## Likes, boosts, replies and mentions
 
 What accounts elsewhere do to a note of ours (`Like`, `Announce`, a public
@@ -154,7 +166,9 @@ public; deleting the note, or the account elsewhere going, drops it.
   not follow the account, not when a reply or mention holds one of their
   muted words. A reply or mention is not shown here, only quoted in the
   notification (100 characters; behind a content warning only the warning
-  is quoted) and linked on its server.
+  is quoted) and linked on its server. Deleted or narrowed there, its
+  notifications go; edited there, they quote it as it reads now (a warning
+  added covers the text), never older than what they quote.
 - Each one kept counts towards the account's cap of posts (below).
 
 ## Servers

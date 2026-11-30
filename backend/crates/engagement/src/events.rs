@@ -68,6 +68,10 @@ pub struct ReportCreated {
     /// shown to the reporter, and how long it is kept is the admin
     /// domain's decision.
     pub reported_content: String,
+    /// The reporter asked for an account or a post on another server to be
+    /// reported to that server too (the federation domain sends it).
+    #[serde(default)]
+    pub forward_to_remote: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -245,6 +249,7 @@ mod tests {
             subject_title: "今日のランチ".into(),
             subject_path: "/notes/abc".into(),
             reported_content: "[2版] 今日のランチ → 昨日のランチ".into(),
+            forward_to_remote: false,
         };
         assert_eq!(
             serde_json::to_value(&event).unwrap(),
@@ -259,6 +264,7 @@ mod tests {
                 "subject_title": "今日のランチ",
                 "subject_path": "/notes/abc",
                 "reported_content": "[2版] 今日のランチ → 昨日のランチ",
+                "forward_to_remote": false,
             })
         );
         let ownerless = ReportCreated { subject_owner_id: None, ..event };

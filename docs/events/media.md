@@ -182,6 +182,21 @@ rows, link preview cache rows (30 days) and cached preview pictures (a day).
 - Clients show a preview picture only when it is a proxy URL or one of this
   instance's own `/media/` files.
 
+### Videos and recordings of other servers (`remote_av`)
+
+Posts from elsewhere in the fediverse (`tokuly_notes::remote`) carry their
+videos and recordings as
+`{TOKULY_PUBLIC_URL}{TOKULY_API_PATH_PREFIX}/media/remote-av/{video|audio}/{signature}/{base64url of the URL}`
+(`remote_av::proxy_url`). The route streams the file instead of copying or
+transcoding it: only URLs the server signed; fetched through
+`tokuly_core::egress` with the viewer's one `bytes=start-[end]` range passed
+on (others, and suffixes, get the whole file); served only when its first
+4 KB are a video or audio container (`infer`) of the kind the URL names,
+under that type (remembered a day per URL), at most 256 MB in all, with
+`nosniff` and a sandboxing CSP. 600 requests a minute per client address,
+1200 a minute per site, 64 streams at once per API process; beyond that
+`503`.
+
 ## Configuration (`MediaConfig`)
 
 | Variable | Default | Meaning |

@@ -52,6 +52,7 @@ mod cleanup;
 pub mod config;
 pub mod delivery;
 pub mod documents;
+pub mod events;
 mod following;
 pub mod html;
 mod http;
@@ -70,7 +71,10 @@ mod workers;
 
 pub use config::FederationConfig;
 pub use delivery::DELIVER_JOB;
-pub use notes::{PublicNote, PublicNotes, RemoteAuthor, RemoteEmoji, RemoteImage, RemotePost, RemoteTimeline};
+pub use notes::{
+    PublicNote, PublicNotes, RemoteAuthor, RemoteEmoji, RemoteImage, RemoteMedia, RemoteMediaKind, RemotePost,
+    RemoteTimeline,
+};
 
 /// The columns this domain seals with the server secret (`tokuly rekey`).
 pub const SEALED: &[tokuly_core::rekey::Sealed] = &[

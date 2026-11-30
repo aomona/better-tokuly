@@ -97,7 +97,10 @@ export default {
   remote: {
     badge: "Other server",
     open: "Open the original",
-    media: "Videos and audio are on the original post",
+    media: "More attachments are on the original post",
+    video: "Video",
+    audio: "Audio",
+    unplayable: "This could not be played. See it on the original post",
     report: "Report",
     reportLabel: "a post by {{address}}",
     sensitive: "Sensitive content",
@@ -106,6 +109,10 @@ export default {
   report: {
     title: "Why are you reporting this?",
     sent: "Reported. Thanks for letting us know!",
+    forwardTitle: "Tell their server too?",
+    forwardBody: "Your name is not passed on",
+    forward: "Tell them",
+    onlyHere: "Only this server",
     categories: {
       SPAM: "Spam or ads",
       HARASSMENT: "Harassment or bullying",

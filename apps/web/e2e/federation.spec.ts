@@ -1,4 +1,4 @@
-import { activity, photo, publicNote, startFediverse } from "./fediverse";
+import { activity, clip, photo, publicNote, startFediverse } from "./fediverse";
 import { adminAccount, expect as baseExpect, rpc, signInAs, test } from "./support";
 
 // Following an account on another server: found by address, followed, and
@@ -82,7 +82,7 @@ test("an account elsewhere is found, followed, and its post reaches the followin
         "bob",
         '<p>ほかのサーバーから<b>やっほー</b>!<script>alert(1)</script> <a href="https://example.org/">リンク</a></p>',
       ),
-      attachment: [photo(fediverse, "夕焼けの山")],
+      attachment: [photo(fediverse, "夕焼けの山"), clip(fediverse, "夕焼けの動画")],
     };
     expect(await fediverse.post("bob", activity(fediverse, "bob", "Create", note))).toBe(202);
 
@@ -100,12 +100,27 @@ test("an account elsewhere is found, followed, and its post reaches the followin
     // proxy does not reach the stand-in on loopback: the description stays).
     await expect(post).toContainText("夕焼けの山");
     await expect(post.locator(`img[src*="${fediverse.host}"]`)).toHaveCount(0);
+    // Its video is streamed by this server too, never loaded from bob's (the
+    // stream does not reach the stand-in on loopback either).
+    await expect(post.locator(`video[src*="${fediverse.host}"]`)).toHaveCount(0);
     const timeline = await rpc<{
-      entries: { note: { remote?: { images: { image: { url: string }; alt: string }[] } } }[];
+      entries: {
+        note: {
+          remote?: {
+            images: { image: { url: string }; alt: string }[];
+            media: { kind: string; url: string; alt: string }[];
+          };
+        };
+      }[];
     }>(request, "tokuly.notes.v1.NoteService/GetFollowingTimeline", {}, me);
     const images = timeline.entries[0]?.note.remote?.images ?? [];
     expect(images.map((image) => image.alt)).toEqual(["夕焼けの山"]);
     expect(images[0]?.image.url).toMatch(/\/media\/link-image\//);
+    const media = timeline.entries[0]?.note.remote?.media ?? [];
+    expect(media.map((item) => [item.kind, item.alt])).toEqual([
+      ["REMOTE_MEDIA_KIND_VIDEO", "夕焼けの動画"],
+    ]);
+    expect(media[0]?.url).toMatch(/\/media\/remote-av\/video\//);
     // Read-only: no like or renote here.
     await expect(post.getByRole("button", { name: /いいね/ })).toHaveCount(0);
   } finally {

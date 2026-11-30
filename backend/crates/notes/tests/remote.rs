@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use serde_json::{Value, json};
 use tokuly_core::{events::Event, prelude::*};
-use tokuly_notes::remote::{self, RemoteAuthor, RemoteImage, RemoteInline, RemotePost};
+use tokuly_notes::remote::{self, RemoteAuthor, RemoteImage, RemoteInline, RemoteMedia, RemoteMediaKind, RemotePost};
 use tokuly_proto::common::SubjectType;
 use tokuly_testkit::TestUser;
 
@@ -40,6 +40,7 @@ fn post(name: &str, text: &str) -> RemotePost {
         language: "ja".into(),
         has_media: false,
         images: Vec::new(),
+        media: Vec::new(),
         published_at: chrono::Utc::now(),
         edited_at: None,
     }
@@ -333,4 +334,36 @@ async fn pictures_and_avatars_reach_clients_only_through_the_proxy() {
     }
     assert_eq!(image["alt"], "海の写真");
     assert_eq!((&image["image"]["width"], &image["image"]["height"]), (&json!(1200), &json!(800)));
+}
+
+#[tokio::test]
+async fn videos_and_recordings_reach_clients_only_through_this_server() {
+    let ctx = start().await;
+    let me = ctx.member("me").await;
+    let name = unique("bob");
+    reads(&ctx, &me, &name).await;
+    let mut with_media = post(&name, "動画");
+    let item = |kind, file: &str| RemoteMedia {
+        kind,
+        url: format!("https://files.m.example/media/{file}"),
+        alt: "波の音".into(),
+        width: 640,
+        height: 360,
+    };
+    with_media.media = vec![item(RemoteMediaKind::Video, "1.mp4"), item(RemoteMediaKind::Audio, "2.mp3")];
+    store(&ctx, &with_media, false).await;
+    let page = timeline(&ctx, &me, 10, "").await;
+    let media = page["entries"][0]["note"]["remote"]["media"].as_array().unwrap().clone();
+    assert_eq!(media.len(), 2);
+    assert_eq!(media[0]["kind"], "REMOTE_MEDIA_KIND_VIDEO");
+    assert_eq!(media[1]["kind"], "REMOTE_MEDIA_KIND_AUDIO");
+    for (item, segment) in media.iter().zip(["/media/remote-av/video/", "/media/remote-av/audio/"]) {
+        let url = item["url"].as_str().unwrap();
+        assert!(url.contains(segment), "{url}");
+        assert!(!url.contains("files.m.example"), "the other server's address is not handed out: {url}");
+    }
+    assert_eq!(
+        (&media[0]["alt"], &media[0]["width"], &media[0]["height"]),
+        (&json!("波の音"), &json!(640), &json!(360))
+    );
 }

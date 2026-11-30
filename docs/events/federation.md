@@ -27,12 +27,19 @@ posts of accounts elsewhere that people here follow go out through
 
 ## Events emitted
 
-None.
+In the transaction of the change (`tokuly_federation::events`).
+
+| Topic | Payload | When |
+|---|---|---|
+| `federation.interaction.withdrawn` | `{ interaction_id, user_id }` | a reply or mention from elsewhere no longer counts: its post was deleted or narrowed there, or its account or server is gone |
+| `federation.interaction.edited` | `{ interaction_id, user_id, body, edited_at }` | the post of a reply or mention was edited there and is still public: `body` is what its notifications quote now, `edited_at` the post's `updated` (never later than its arrival) |
 
 ## Notification kinds
 
 Through `outbound::notify`, in the notes category, subject the note
-(`SUBJECT_TYPE_NOTE`) where there is one; `data = { actor_url, address, url }`.
+(`SUBJECT_TYPE_NOTE`) where there is one; `data = { actor_url, address, url }`,
+and for a reply or mention also `interaction_id` (what the events above
+name) and `edited_at` (the post's `updated`, `null` if never edited).
 
 | Kind | To | When |
 |---|---|---|
@@ -47,8 +54,8 @@ server hidden.
 
 ## Events consumed
 
-Durable consumers `federation-notes`, `federation-accounts` and
-`federation-moderation`. Every
+Durable consumers `federation-notes`, `federation-accounts`,
+`federation-moderation` and `federation-reports`. Every
 handler reads the note or account as it is now, so a repeated or late event
 changes nothing. Withdrawals are handled while the server's switch is off
 too; publications are not.
@@ -62,6 +69,7 @@ too; publications are not.
 | `identity.user.deleted` | The account is taken off the fediverse like one turned off (`Delete(Person)`); its blocks, hidden servers and interactions go now, its key, publications and deliveries once nothing is left to deliver. |
 | `identity.user.banned` | The same farewell; the account stays off after the suspension is lifted until its owner turns it on. |
 | `admin.content.removed` | `SUBJECT_TYPE_REMOTE_ACCOUNT` only: the account elsewhere is suspended here (follows both ways and its posts go; it is no longer heard, looked up or followed). |
+| `engagement.report.created` | With `forward_to_remote`, for an account elsewhere or one of its posts: a `Flag` of this server's goes to that account's server (a `flag` delivery, signed with the server's key, once per report). |
 
 ## Metrics
 

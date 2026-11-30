@@ -57,8 +57,9 @@ transaction) for the people who follow their authors there
 (`note_remote_notes`, one per author and object ID), shown only in their
 readers' following timelines as `Note.remote`, read-only, never to a reader
 who is a minor today. Their pictures (`Note.remote.images`) and their
-authors' avatars are served through the media domain's image proxy, never
-from the other server. They go when nobody reads their author, and
+authors' avatars are served through the media domain's image proxy, their
+videos and recordings (`Note.remote.media`) streamed by its `remote_av`,
+never from the other server. They go when nobody reads their author, and
 `remote_retention_days` after they arrived (an hourly pass; a taken-down
 post stays, emptied, so it is never taken again).
 What accounts elsewhere did to a note of ours (likes, boosts, replies) is
