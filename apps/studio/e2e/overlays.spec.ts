@@ -31,6 +31,14 @@ test("a streamer adds an OBS widget, copies its URL and sees a test alert in its
   expect(copied).toContain("/overlay/");
 
   // The preview is the widget's own page, the one OBS shows; a test alert pops up in it.
+  // The studio shows only pages of its own server, and the server links them on its public URL.
+  const elsewhere = page.getByTestId("overlay-preview-elsewhere");
+  await expect(page.getByTestId("overlay-preview").or(elsewhere)).toBeVisible();
+  await expect(
+    elsewhere,
+    `the server links widgets on ${new URL(copied).origin}, the studio talks to another server: ` +
+      "set VITE_TOKULY_URL to the server's public URL (TOKULY_PUBLIC_URL)",
+  ).toHaveCount(0);
   await expect(page.getByTestId("overlay-preview")).toHaveAttribute("src", copied);
   const preview = page.frameLocator('[data-testid="overlay-preview"]');
   await expect(preview.getByTestId("overlay-root")).toBeAttached();

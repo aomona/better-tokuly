@@ -13,6 +13,12 @@ pnpm --filter @tokuly/studio tauri build --no-bundle   # a release binary (bundl
 pnpm --filter @tokuly/studio e2e                       # the front end in Chrome against a running stack
 ```
 
+The e2e tests take `VITE_TOKULY_URL` to be the server's public URL (its
+`TOKULY_PUBLIC_URL`): the studio previews only widget pages on its own server,
+and the server links them on its public URL. Run them against a production
+build of the web (`tools/agent/machine/dev.sh web-build-here`, with its own API
+from `api-here`), since the preview loads the web's widget page.
+
 Linux needs the webview's development packages (`webkit2gtk-4.1`, `libsoup-3.0`,
 `librsvg`, `libayatana-appindicator3`; `tools/agent/machine/provision.sh` installs them).
 

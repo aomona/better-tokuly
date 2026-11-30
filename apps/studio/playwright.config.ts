@@ -6,6 +6,10 @@ import { defineConfig } from "@playwright/test";
  * studio keeps nothing between starts; the shell's keychain is not there.
  * The tests make their own accounts.
  *
+ * `VITE_TOKULY_URL` is the server's public URL (`TOKULY_PUBLIC_URL`): the server links
+ * widget pages there, and the studio previews only pages of its own server. Use a
+ * production build of the web: the preview loads its widget page.
+ *
  *   VITE_TOKULY_URL=http://localhost:3000 pnpm --filter @tokuly/studio e2e
  */
 const port = Number(process.env.TOKULY_STUDIO_PORT ?? 1420);
