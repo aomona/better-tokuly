@@ -65,23 +65,41 @@ addFriend(primer);
 const MISSIONS = "tokuly.quest.v1.MissionService";
 const doable = (missions) => missions.daily.find((mission) => RECIPES[mission.key]);
 
+// A reroll that finds nothing else that suits is refused as a precondition (the reason,
+// NO_OTHER_MISSION, is only in the x-tokuly-error header, not in the body): the next new
+// player draws again. The primer's events reach the quest rules through the worker, a
+// moment later, so the players are tried for a while rather than all at once.
+function reroll(missionId, token) {
+  const response = http.post(`${SERVER}/api/${MISSIONS}/RerollMission`, {
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ missionId }),
+  });
+  if (response.ok) return json(response.body).mission;
+  if (response.status === 400 && json(response.body).code === "failed_precondition") {
+    refused = response.body;
+    return null;
+  }
+  throw new Error(`RerollMission: ${response.status} ${response.body}`);
+}
+
 let me;
 let mission;
-for (let attempt = 0; attempt < 6 && !mission; attempt++) {
+// The last refusal, for the failure below should no player draw a mission.
+let refused = "";
+const drawUntil = Date.now() + 60000;
+while (!mission && Date.now() < drawUntil) {
   me = signUp("me");
   const drawn = call(`${MISSIONS}/ListMissions`, {}, me.token);
   mission = doable(drawn);
   if (!mission) {
-    try {
-      const swapped = call(`${MISSIONS}/RerollMission`, { missionId: drawn.daily[0].id }, me.token);
-      if (RECIPES[swapped.mission.key]) mission = swapped.mission;
-    } catch (error) {
-      // The primer's events can still be on their way; a fresh draw gets the next attempt.
-      if (!String(error).includes("NO_OTHER_MISSION")) throw error;
-    }
+    const swapped = reroll(drawn.daily[0].id, me.token);
+    if (swapped && RECIPES[swapped.key]) mission = swapped;
   }
+  // Maestro's scripts have no timers: a short pause before the next player.
+  if (!mission) for (const until = Date.now() + 1000; Date.now() < until; );
 }
-if (!mission) throw new Error("no new player drew a mission this script can finish");
+if (!mission)
+  throw new Error(`no new player drew a mission this script can finish (last refusal: ${refused})`);
 RECIPES[mission.key](me);
 
 // Progress is counted from the events the recipe caused, a moment later (later still on a
