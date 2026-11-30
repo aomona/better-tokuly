@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { live, toMillis } from "@tokuly/api";
 import { storeStream } from "@tokuly/core/live";
-import { ExternalLink, Play, Square, Wifi, WifiOff } from "lucide-react";
+import { ExternalLink, Play, Square, Swords, Wifi, WifiOff } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { ChatPanel } from "../chat/chat-panel";
 import { useStudioRoom } from "../chat/room";
 import { IngestPanel } from "./ingest-panel";
 import { useStream } from "./queries";
+import { RaidDialog } from "./raid-dialog";
 import { ReportPanel } from "./report-panel";
 import { StatsBar } from "./stats-bar";
 import { StatusChip } from "./status-chip";
@@ -105,6 +106,7 @@ function Controls({ stream }: { stream: live.Stream }) {
   const onAir = summary?.status === StreamStatus.LIVE;
   const connected = Boolean(stream.studio?.encoderConnected);
   const [ending, setEnding] = useState(false);
+  const [raiding, setRaiding] = useState(false);
   const start = useMutation({
     mutationFn: () => streamClient().startStream({ streamId }),
     onSuccess: ({ stream: started }) => {
@@ -150,6 +152,11 @@ function Controls({ stream }: { stream: live.Stream }) {
           {t("stream.goLive")}
         </Button>
       )}
+      {onAir && (
+        <Button variant="secondary" icon={<Swords />} onClick={() => setRaiding(true)}>
+          {t("live:raid.action")}
+        </Button>
+      )}
       <Button
         variant={onAir ? "danger" : "secondary"}
         icon={onAir ? <Square className="fill-current" /> : undefined}
@@ -166,6 +173,7 @@ function Controls({ stream }: { stream: live.Stream }) {
         loading={end.isPending}
         onConfirm={() => end.mutate()}
       />
+      <RaidDialog streamId={streamId} open={raiding} onClose={() => setRaiding(false)} />
     </div>
   );
 }

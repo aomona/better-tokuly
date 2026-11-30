@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { live, toMillis } from "@tokuly/api";
+import { liveQueries, raidTargetGone } from "@tokuly/core/live";
 import {
   BarChart3,
   ChevronLeft,
@@ -488,19 +489,7 @@ function RaidDialog({
   const streamId = stream.summary?.id ?? "";
   const [target, setTarget] = useState<live.StreamSummary | null>(null);
   const candidates = useQuery({
-    queryKey: ["live", "list", "raid-targets"],
-    queryFn: async () => {
-      const [friends, everyone] = await Promise.all([
-        streamClient().listFriendStreams({ page: { limit: 20 } }),
-        streamClient().listLiveStreams({ page: { limit: 30 } }),
-      ]);
-      const seen = new Set<string>();
-      return [...friends.streams, ...everyone.streams].filter((candidate) => {
-        if (candidate.status !== StreamStatus.LIVE || seen.has(candidate.id)) return false;
-        seen.add(candidate.id);
-        return candidate.id !== streamId;
-      });
-    },
+    ...liveQueries.raidTargets(streamClient, streamId),
     enabled: open,
   });
   const raid = useMutation({
@@ -515,7 +504,14 @@ function RaidDialog({
       );
       onOpenChange(false);
     },
-    onError: (error) => toast.error(errorMessage(error, { namespace: "live" })),
+    onError: (error) => {
+      toast.error(errorMessage(error, { namespace: "live" }));
+      // It went off air since the list was read: not offered again.
+      if (raidTargetGone(error)) {
+        setTarget(null);
+        void queryClient.invalidateQueries({ queryKey: liveKeys.raidTargets(streamId) });
+      }
+    },
   });
   return (
     <Dialog

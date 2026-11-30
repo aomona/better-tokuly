@@ -11,6 +11,7 @@ export {
   LiveChats,
   liveQueries,
   patchStream,
+  raidTargetGone,
   refreshStream,
   storePoll,
   storeStream,
