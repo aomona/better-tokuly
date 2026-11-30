@@ -131,6 +131,12 @@ test("a streamer adds an OBS widget, copies its URL and sees a test alert in its
     streamer,
   );
   await signIn(page, request, streamer);
+  // The widget's page reads itself once on load and again once its realtime subscription is in
+  // place (`onSubscribed`): only from the second read on does a test alert reach it.
+  let widgetReads = 0;
+  page.on("response", (response) => {
+    if (response.url().endsWith("/tokuly.live.v1.OverlayService/GetOverlay")) widgetReads += 1;
+  });
 
   await page.getByRole("button", { name: "OBSオーバーレイ" }).click();
   await expect(page.getByText("ウィジェットはまだないよ")).toBeVisible();
@@ -150,7 +156,8 @@ test("a streamer adds an OBS widget, copies its URL and sees a test alert in its
   // The preview is the widget's own page, the one OBS shows; a test alert pops up in it.
   await expect(page.getByTestId("overlay-preview")).toHaveAttribute("src", copied);
   const preview = page.frameLocator('[data-testid="overlay-preview"]');
-  await expect(preview.locator("body")).toBeAttached();
+  await expect(preview.getByTestId("overlay-root")).toBeAttached();
+  await expect.poll(() => widgetReads, { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
   await editor.getByRole("button", { name: "ギフトをテスト" }).click();
   await expect(page.getByText("テストアラートを 1個のアラートに送りました")).toBeVisible();
   await expect(preview.getByText(/コイン/)).toBeVisible();
