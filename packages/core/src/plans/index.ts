@@ -75,10 +75,15 @@ export {
   ANSWER_MARK,
   buildSlots,
   deadlineText,
+  EMPTY_POLL_FORM,
+  type PollFormValue,
+  pollFormProblem,
+  pollFormSlots,
   slotDay,
   slotLabel,
   slotText,
   type TimeRange,
   takesAnswers,
+  toCreatePollRequest,
 } from "./poll";
 export { type PlanPage, type PollPage, planQueries } from "./queries";

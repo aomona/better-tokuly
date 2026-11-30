@@ -9,29 +9,32 @@ import {
   takesAnswers,
 } from "@tokuly/core/plans";
 import { router, Stack } from "expo-router";
-import { Crown, MoreHorizontal } from "lucide-react-native";
+import { Crown, MoreHorizontal, PartyPopper, UserMinus } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Share, Text, View } from "react-native";
+import { Alert, Pressable, Share, Text, View } from "react-native";
 import { ActionSheet, type SheetAction } from "#/components/action-sheet";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { IconButton } from "#/components/icon-button";
-import { EmptyState, Page, Row, Section, Spinner } from "#/components/page";
+import { EmptyState, Page, Spinner } from "#/components/page";
+import { FriendPicker } from "#/features/friends/friend-picker";
 import { useNow } from "#/features/map/clock";
-import { webScreenHref } from "#/features/web/handoff";
+import { useMe } from "#/features/session/store";
 import { webLink } from "#/lib/config";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import { asPollViewer, showPlanError } from "../actions";
 import { usePlanZone, usePoll } from "../data";
 import { AnswerPanel } from "./answer-panel";
+import { EditPollSheet, FinalizeSheet } from "./manage";
 import { PollStatusChip } from "./poll-card";
 import { ResultsGrid } from "./results-grid";
 
 /**
  * A date poll (`/plans/polls/<id or short id>`): the best day so far, the
- * viewer's ○△×, everyone's answers and who is in it. Deciding, editing and
- * inviting are on the web screen of the poll for now.
+ * viewer's ○△×, everyone's answers and who is in it. Its creator decides
+ * the day (and the poll becomes a plan), edits it, invites friends and
+ * takes people out.
  */
 export function PollScreen({ pollId }: { pollId: string }) {
   const { t } = useTranslation("plans");
@@ -59,7 +62,9 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
   const zone = usePlanZone();
   const queryClient = useQueryClient();
   const now = useNow(30_000);
+  const myId = useMe()?.user?.id ?? "";
   const [menu, setMenu] = useState(false);
+  const [sheet, setSheet] = useState<"finalize" | "edit" | "invite" | null>(null);
 
   const open = takesAnswers(poll, now);
   const finalized = poll.status === plans.PollStatus.FINALIZED;
@@ -103,6 +108,27 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
     onSuccess: (response) => response && gone(),
     onError: showPlanError,
   });
+  const invite = useMutation({
+    mutationFn: (userIds: string[]) =>
+      asPollViewer((service) => answered(service.inviteToPoll({ pollId: poll.id, userIds }))),
+    onSuccess: (response) => {
+      if (!response) return;
+      setSheet(null);
+      Alert.alert(
+        response.invitedCount > 0
+          ? t("plans:people.invited", { count: response.invitedCount })
+          : t("plans:people.invitedNone"),
+      );
+    },
+    onError: showPlanError,
+  });
+  const remove = useMutation({
+    mutationFn: (userId: string) =>
+      asPollViewer((service) =>
+        answered(service.removePollParticipant({ pollId: poll.id, userId })),
+      ),
+    onError: showPlanError,
+  });
   const destroy = useMutation({
     mutationFn: () => asPollViewer((service) => service.deletePoll({ pollId: poll.id })),
     onSuccess: (response) => response && gone(),
@@ -123,18 +149,15 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
     { key: "share", label: t("mobile:plans.sharePoll"), onPress: share },
     ...(poll.mine && status === plans.PollStatus.OPEN
       ? [
+          { key: "invite", label: t("plans:poll.menu.invite"), onPress: () => setSheet("invite") },
           { key: "remind", label: t("plans:poll.menu.remind"), onPress: () => remind.mutate() },
+          { key: "edit", label: t("plans:poll.menu.edit"), onPress: () => setSheet("edit") },
           { key: "close", label: t("plans:poll.menu.close"), onPress: () => close.mutate() },
         ]
       : []),
     ...(poll.mine && status === plans.PollStatus.CLOSED
       ? [{ key: "reopen", label: t("plans:poll.menu.reopen"), onPress: () => reopen.mutate() }]
       : []),
-    {
-      key: "web",
-      label: t("mobile:plans.openOnWeb"),
-      onPress: () => router.push(webScreenHref(webPage) as never),
-    },
     poll.mine
       ? {
           key: "delete",
@@ -250,6 +273,18 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
             {t("plans:poll.noAnswersYet")}
           </Text>
         )}
+        {poll.mine && !finalized && (
+          <Button
+            testID="poll-finalize-open"
+            variant="lime"
+            block
+            icon={<PartyPopper size={18} color={INK_ON_BRIGHT} />}
+            disabled={poll.answeredCount === 0}
+            onPress={() => setSheet("finalize")}
+          >
+            {t("plans:poll.finalize")}
+          </Button>
+        )}
       </View>
 
       <AnswerPanel key={poll.id} poll={poll} open={open} zone={zone} />
@@ -278,21 +313,50 @@ function LoadedPoll({ poll }: { poll: plans.Poll }) {
                       : t("plans:poll.notAnswered")}
                 </Text>
               </View>
+              {poll.mine && participant.user && participant.user.id !== myId && (
+                <Pressable
+                  testID={`poll-remove-${participant.user.handle}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("plans:people.removeFrom", {
+                    name: nameOf(participant.user),
+                  })}
+                  onPress={() => {
+                    const user = participant.user;
+                    if (!user) return;
+                    confirm(
+                      t("plans:people.removeTitle", { name: nameOf(user) }),
+                      t("plans:poll.removeBody"),
+                      t("plans:people.remove"),
+                      () => remove.mutate(user.id),
+                    );
+                  }}
+                  className="size-10 items-center justify-center rounded-full active:bg-surface-2"
+                >
+                  <UserMinus size={18} color={colors["ink-soft"]} />
+                </Pressable>
+              )}
             </View>
           ))}
         </View>
       </View>
 
-      {poll.mine && !finalized && (
-        <Section title={t("mobile:plans.onWeb")}>
-          <Row
-            testID="poll-web"
-            label={t("mobile:plans.pollOnWeb")}
-            hint={t("mobile:plans.pollOnWebHint")}
-            onPress={() => router.push(webScreenHref(webPage) as never)}
-          />
-        </Section>
-      )}
+      {sheet === "finalize" && <FinalizeSheet poll={poll} onClose={() => setSheet(null)} />}
+      {sheet === "edit" && <EditPollSheet poll={poll} onClose={() => setSheet(null)} />}
+      <FriendPicker
+        testID="poll-invite"
+        visible={sheet === "invite"}
+        title={t("plans:poll.inviteTitle")}
+        initial={[]}
+        taken={poll.participants.flatMap((participant) =>
+          participant.user ? [participant.user.id] : [],
+        )}
+        confirmLabel={t("plans:people.inviteConfirm")}
+        busy={invite.isPending}
+        onConfirm={(users) =>
+          users.length > 0 ? invite.mutate(users.map((user) => user.id)) : setSheet(null)
+        }
+        onClose={() => setSheet(null)}
+      />
 
       <ActionSheet
         visible={menu}

@@ -4,12 +4,11 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
-import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
 import { usePlanZone, usePolls } from "../data";
 import { PollCard } from "./poll-card";
 
-/** The viewer's date polls, open ones first, and the way to a new one (on the web for now). */
+/** The viewer's date polls, open ones first, and the way to a new one. */
 export function PollList() {
   const { t } = useTranslation(["plans", "mobile"]);
   const { colors } = useTheme();
@@ -19,11 +18,10 @@ export function PollList() {
     <View testID="poll-list" className="gap-3">
       <Button
         testID="polls-new"
-        variant="secondary"
-        icon={<Plus size={18} color={colors.ink} />}
-        onPress={() => router.push(webScreenHref("/plans/polls/new") as never)}
+        icon={<Plus size={18} color={colors["on-brand"]} />}
+        onPress={() => router.push("/plans/polls/new")}
       >
-        {t("mobile:plans.newPollOnWeb")}
+        {t("plans:poll.new")}
       </Button>
       {paging.isPending ? (
         <Spinner />

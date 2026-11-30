@@ -25,7 +25,7 @@ import { usePlanZone } from "./data";
 import { DaySheet, TimeSheet } from "./when-sheets";
 
 /** A few emoji to stand for a plan in one tap; the field takes any other. */
-const EMOJI = ["🎤", "🍜", "🎮", "🏖️", "🎬", "☕", "⚽", "🎉"];
+export const PLAN_EMOJI = ["🎤", "🍜", "🎮", "🏖️", "🎬", "☕", "⚽", "🎉"];
 const WHEN: WhenKind[] = ["tbd", "date", "time"];
 
 type Picking = "date" | "time" | "endDate" | "endTime" | "invitees" | null;
@@ -61,7 +61,7 @@ export function PlanForm({
       <View className="gap-1.5">
         <Text className="px-1 text-sm font-bold text-ink-soft">{t("plans:plan.form.emoji")}</Text>
         <View className="flex-row flex-wrap gap-2">
-          {EMOJI.map((emoji) => {
+          {PLAN_EMOJI.map((emoji) => {
             const chosen = value.emoji === emoji;
             return (
               <Pressable

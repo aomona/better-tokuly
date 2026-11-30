@@ -90,5 +90,7 @@ call(
 );
 output.me = me.handle;
 output.pollTitle = pollTitle;
+// Today on the account's clock: a candidate of the poll the flow makes, always on the calendar's first page.
+output.today = day(0);
 output.friend = friend.handle;
 output.title = title;

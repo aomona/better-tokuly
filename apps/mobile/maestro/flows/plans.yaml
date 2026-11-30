@@ -1,5 +1,5 @@
 appId: app.tokuly.mobile
-name: Answer a friend's plan and date poll and see the plan's place on the map; make a plan and invite the friend
+name: Answer a friend's plan and date poll, make a poll, see the plan's place on the map; make a plan and invite the friend
 env:
   PASSWORD: tokuly-e2e-pass
 ---
@@ -62,6 +62,26 @@ env:
     env: { ID: poll-grid }
 - waitForAnimationToEnd
 - takeScreenshot: 31-poll
+- runFlow: ../subflows/back.yaml
+
+# A poll of one's own: a title and a day from the calendar.
+- tapOn: { id: "polls-new" }
+- tapOn: { id: "poll-form-title" }
+- inputText: "e2e poll"
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - hideKeyboard
+- tapOn: { id: "${'poll-day-picker.day_' + output.today}" }
+- assertVisible: { id: "${'poll-form-day-' + output.today}" }
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: poll-create }
+- extendedWaitUntil:
+    visible: { id: "poll-screen" }
+    timeout: 15000
+- assertVisible: ".*e2e poll.*"
+- assertVisible: { id: "poll-finalize-open" }
 - runFlow: ../subflows/back.yaml
 - tapOn: { id: "plans-tab-plans" }
 
