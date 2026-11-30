@@ -379,6 +379,9 @@ importers:
       '@formatjs/intl-relativetimeformat':
         specifier: 13.0.3
         version: 13.0.3
+      '@formatjs/intl-segmenter':
+        specifier: 12.3.4
+        version: 12.3.4
       '@livekit/react-native':
         specifier: 3.2.0
         version: 3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(supports-color@8.1.1))(livekit-client@2.25.0(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(tslib@2.9.1)
@@ -2509,6 +2512,9 @@ packages:
   '@formatjs/fast-memoize@3.1.7':
     resolution: {integrity: sha512-zXfhLpvA6T7+efdt9JLbBwZ00tT7NsBMDVnDu8rpHeNNv8KfRZAMo2gkG0k9lK/Nzc//3kJ9pImsfuJxk3KhUA==}
 
+  '@formatjs/fast-memoize@3.1.8':
+    resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
+
   '@formatjs/intl-getcanonicallocales@3.4.0':
     resolution: {integrity: sha512-7VfxOKr+ZUL4r5XO+LWiabp+m5595LacC+upPqSYf5RXxY5NDWEs/DJfHrjv59SWXt6UicKZbtNuHcAUZ45AEw==}
 
@@ -2518,11 +2524,17 @@ packages:
   '@formatjs/intl-localematcher@0.10.1':
     resolution: {integrity: sha512-gBqglQK9rXuHsLmM8wzTMBy4Xo4d0jamirIVKuEL8F1rwbskWdpMA1kZarSkny+uvr5q/K6GSzE0Rcq1wZLl3g==}
 
+  '@formatjs/intl-localematcher@0.10.3':
+    resolution: {integrity: sha512-qHGNMjYbewa1uteT7VFPot2+q9glcBMVRQhmQNXgNYia35Arzln7vJ4Zyj6ktm6POzRc3SW/CTAhhSnMQSFvJg==}
+
   '@formatjs/intl-pluralrules@7.1.0':
     resolution: {integrity: sha512-4uPvqKd9uke8VuimXDbPlK8jEdqpH9q0wFTCOtth15F2xtjLOOfadnCxBNn5eZjOt/7dbTmMCsN8W6FGSDftzg==}
 
   '@formatjs/intl-relativetimeformat@13.0.3':
     resolution: {integrity: sha512-5nyIp4F/59A5hcfU6lZphSslpildVSirqudWfygBENGdGSHmggZVjhoad458XWEgtUd6d0JoiwsiUBFLfbqJ9Q==}
+
+  '@formatjs/intl-segmenter@12.3.4':
+    resolution: {integrity: sha512-p3kBH2FsygwXa3xfK4KmATTF8nN52SxCAZtQw3JWxcornSXS/85OkLuntqjTpBmk8LNxtMTnyNZgtKT6AOkpLg==}
 
   '@formatjs/intl-supportedvaluesof@3.1.0':
     resolution: {integrity: sha512-JPnyvQq+ze3ek7A4xqjYUDaOLT9uE2OGnovxdkDHPoKHTz2MuxuuMyDyv37jrSn6NJgbR3vtu2VFTvBUdql99Q==}
@@ -10862,6 +10874,8 @@ snapshots:
 
   '@formatjs/fast-memoize@3.1.7': {}
 
+  '@formatjs/fast-memoize@3.1.8': {}
+
   '@formatjs/intl-getcanonicallocales@3.4.0': {}
 
   '@formatjs/intl-locale@5.5.0':
@@ -10873,6 +10887,10 @@ snapshots:
     dependencies:
       '@formatjs/fast-memoize': 3.1.7
 
+  '@formatjs/intl-localematcher@0.10.3':
+    dependencies:
+      '@formatjs/fast-memoize': 3.1.8
+
   '@formatjs/intl-pluralrules@7.1.0':
     dependencies:
       '@formatjs/bigdecimal': 0.2.10
@@ -10881,6 +10899,10 @@ snapshots:
   '@formatjs/intl-relativetimeformat@13.0.3':
     dependencies:
       '@formatjs/intl-localematcher': 0.10.1
+
+  '@formatjs/intl-segmenter@12.3.4':
+    dependencies:
+      '@formatjs/intl-localematcher': 0.10.3
 
   '@formatjs/intl-supportedvaluesof@3.1.0':
     dependencies:

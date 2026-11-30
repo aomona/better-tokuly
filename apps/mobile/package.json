@@ -27,6 +27,7 @@
     "@formatjs/intl-locale": "5.5.0",
     "@formatjs/intl-pluralrules": "7.1.0",
     "@formatjs/intl-relativetimeformat": "13.0.3",
+    "@formatjs/intl-segmenter": "12.3.4",
     "@livekit/react-native": "3.2.0",
     "@livekit/react-native-expo-plugin": "1.2.0",
     "@livekit/react-native-webrtc": "150.2.0",

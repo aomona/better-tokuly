@@ -1,3 +1,8 @@
+// Hermes has none of the Intl parts the app polyfills (#/lib/intl): tests run without Node's
+// own `Intl.Segmenter`, on the app's, so a part the app forgets throws here as on a phone (#1048).
+delete (Intl as { Segmenter?: unknown }).Segmenter;
+require("#/lib/intl");
+
 // Device modules the screens touch, mocked at the edge.
 jest.mock("expo-secure-store", () => {
   const store = new Map<string, string>();
