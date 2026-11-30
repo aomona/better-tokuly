@@ -24,3 +24,4 @@ export const chatClient = () => api.service(live.LiveChatService);
 export const analyticsClient = () => api.service(live.LiveAnalyticsService);
 export const overlayClient = () => api.service(live.OverlayService);
 export const friendClient = () => api.service(social.FriendService);
+export const profileClient = () => api.service(identity.ProfileService);
