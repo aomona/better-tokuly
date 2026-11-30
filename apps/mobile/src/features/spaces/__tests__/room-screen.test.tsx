@@ -30,7 +30,7 @@ jest.mock("livekit-client", () => ({
   RoomEvent: new Proxy({}, { get: (_target, name) => String(name) }),
   DisconnectReason: {},
 }));
-jest.mock("../livekit", () => ({
+jest.mock("#/lib/livekit", () => ({
   openRoom: async () => {
     const room = {
       on: () => {},

@@ -166,9 +166,11 @@ export default {
     sending: "Sending…",
     uploading: "Uploading {{percent}}%",
     loadingOlder: "Loading earlier messages…",
-    calls: {
-      title: "Calls are on the web for now!",
-      body: "Calling from the app is coming soon. For now, call from Tokuly on the web.",
+    call: {
+      choose: "How do you want to call?",
+      flip: "Switch camera",
+      noMicrophone: "Couldn't use the microphone. Allow it for Tokuly in the Settings app",
+      noCamera: "Couldn't use the camera. Allow it for Tokuly in the Settings app",
     },
     assist: {
       title: "The AI assistant is on the web",

@@ -25,7 +25,7 @@ import { create } from "zustand";
 import { type Account, currentAccount, isActive } from "#/features/session/account";
 import { errorMessage } from "#/lib/errors";
 import i18n from "#/lib/i18n";
-import { closeRoom, openRoom } from "./livekit";
+import { closeRoom, openRoom } from "#/lib/livekit";
 import { microphoneAllowed } from "./microphone";
 
 /**
@@ -132,7 +132,14 @@ async function connect(
   room = null;
   if (previous) await closeRoom(previous);
   if (mine !== generation) return;
-  const session = await openRoom();
+  // A call the person is in ends first: one microphone, one audio session (`lib/livekit.ts`).
+  const session = await openRoom({
+    name: "space",
+    letGo: () => {
+      const account = owner;
+      return account ? leaveAs(account) : undefined;
+    },
+  });
   if (mine !== generation) return void closeRoom(session);
   room = session;
   const current = () => room === session && mine === generation;

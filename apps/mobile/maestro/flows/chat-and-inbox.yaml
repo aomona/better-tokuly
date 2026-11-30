@@ -41,10 +41,41 @@ env:
     visible: "いいね、またあとで！"
     timeout: 20000
 
-# Read now: the unread count is gone from the list.
+# A voice call: it rings until the friend answers, and hanging up closes it.
 - tapOn: { id: "conversation-call" }
-- assertVisible: "(通話はWebでできるよ！|Calls are on the web for now!)"
-- tapOn: "(キャンセル|Cancel|CANCEL)"
+- tapOn: { id: "sheet-call-voice" }
+- extendedWaitUntil:
+    visible: { id: "call-screen" }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: { id: "call-status", text: "(呼び出し中…|Calling…)" }
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 03b-call
+- runScript:
+    file: ../scripts/friend-call.js
+    env: { ACTION: answer }
+- extendedWaitUntil:
+    notVisible: { id: "call-status", text: "(呼び出し中…|Calling…)" }
+    timeout: 20000
+- tapOn: { id: "call-hangup" }
+- extendedWaitUntil:
+    notVisible: { id: "call-screen" }
+    timeout: 10000
+
+# The friend calls back: the call rings over the app, and declining stops it.
+- runScript:
+    file: ../scripts/friend-call.js
+    env: { ACTION: ring }
+- extendedWaitUntil:
+    visible: { id: "incoming-call" }
+    timeout: 20000
+- tapOn: { id: "call-decline" }
+- extendedWaitUntil:
+    notVisible: { id: "incoming-call" }
+    timeout: 10000
+
+# Read now: the unread count is gone from the list.
 - runFlow: ../subflows/back.yaml
 - extendedWaitUntil:
     notVisible: { id: "${'unread-' + output.friendName}" }

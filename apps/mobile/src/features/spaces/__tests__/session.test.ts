@@ -25,7 +25,7 @@ interface MockRoom {
 const mockRooms: MockRoom[] = [];
 /** Whether the next room the server lets in may send the microphone. */
 let mockCanPublish = true;
-jest.mock("../livekit", () => ({
+jest.mock("#/lib/livekit", () => ({
   openRoom: async () => {
     const room: MockRoom & Record<string, unknown> = {
       handlers: new Map(),

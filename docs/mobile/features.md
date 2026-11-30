@@ -9,7 +9,7 @@ where the code is. The rules a contributor follows are in
 |---|---|---|---|
 | Sessions | sign-in, several accounts, switching, sign-out | — | `features/session` (`vault.ts`, `store.ts`, `session.ts`) |
 | Location | sharing on screen at the server's cadence; in the background with "always" allowed (50 m filter, paused while still) | — | `features/map/sharing.ts`, `@tokuly/core/map` |
-| Chat | conversations, timelines, unread totals, typing, read cursors, photos, an outbox (in order, idempotency key, retried by hand) | calls, the AI assistant | `features/chat`, `@tokuly/core/chat` |
+| Chat | conversations, timelines, unread totals, typing, read cursors, photos, an outbox (in order, idempotency key, retried by hand); voice and video calls while the app is open (starting, the incoming banner, the call screen over every screen; one call at a time, and an audio room the person is in ends first) | the call history, the system's incoming-call screen while the app is closed, the AI assistant | `features/chat` (`calls/`), `@tokuly/core/chat`, `lib/livekit.ts` |
 | Camera and uploads | photo and video (VisionCamera), trimming on the device (`modules/tokuly-trim`, no FFmpeg), resumable uploads | — | `features/media` (`camera-screen.tsx`, `posts.ts`, `upload.ts`) |
 | Stories | tray, viewer, reactions, replies (as DMs), who watched, friends or chosen close friends | — | `features/stories`, `@tokuly/core/stories` |
 | Shorts | the three feeds, likes, comments, sharing, hashtag and sound pages, posting with every audience, the creator's list | — | `features/shorts`, `@tokuly/core/shorts` |

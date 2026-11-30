@@ -166,9 +166,11 @@ export default {
     sending: "送信中…",
     uploading: "アップロード中 {{percent}}%",
     loadingOlder: "前のメッセージを読み込み中…",
-    calls: {
-      title: "通話はWebでできるよ！",
-      body: "アプリからの通話はもうすぐ！いまはWebのTokulyからかけてね。",
+    call: {
+      choose: "どっちでかける？",
+      flip: "カメラを切りかえる",
+      noMicrophone: "マイクを使えなかったよ。設定アプリでTokulyにマイクを許可してね",
+      noCamera: "カメラを使えなかったよ。設定アプリでTokulyにカメラを許可してね",
     },
     assist: {
       title: "AIアシスタントはWebで使えるよ",

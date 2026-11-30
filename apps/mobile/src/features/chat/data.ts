@@ -29,6 +29,7 @@ import { useLive } from "./live";
 
 export const conversationClient = () => api().service(chat.ConversationService);
 export const messageClient = () => api().service(chat.MessageService);
+export const callClient = () => api().service(chat.CallService);
 
 /** Conversations per list page, messages per timeline page. */
 const LIST_PAGE = 30;

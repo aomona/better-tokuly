@@ -17,6 +17,7 @@ import { errorMessage } from "#/lib/errors";
 import { realtime } from "#/lib/realtime";
 import { useTheme } from "#/lib/theme";
 import { BotMark } from "./bot";
+import { joinCall, startCall, useCallSession } from "./calls/session";
 import { Composer } from "./composer";
 import { ConversationAvatar } from "./conversation-row";
 import {
@@ -143,16 +144,59 @@ function Header({ conversation, myId }: { conversation: chat.Conversation; myId:
       >
         <Sparkles size={22} color={colors.ink} />
       </Pressable>
+      <CallButton conversation={conversation} />
+    </View>
+  );
+}
+
+/**
+ * Starts a voice or video call, or joins the one running in the
+ * conversation. Not there where calls are off, or before a request is
+ * accepted; idle while the person is in a call already.
+ */
+function CallButton({ conversation }: { conversation: chat.Conversation }) {
+  const { t } = useTranslation("chat");
+  const { t: tm } = useTranslation("mobile");
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const { callsEnabled } = useCapabilities();
+  const inCall = useCallSession((state) => state.active !== null);
+  const running = useLive((state) =>
+    conversation.activeCallId ? state.calls[conversation.activeCallId] : undefined,
+  );
+  const [choosing, setChoosing] = useState(false);
+  const accepted = conversation.viewer?.requestState === chat.RequestState.ACCEPTED;
+  if (!callsEnabled || !canWrite(conversation) || !accepted) return null;
+  return (
+    <>
       <Pressable
         testID="conversation-call"
         accessibilityRole="button"
-        accessibilityLabel={tm("chat.calls.title")}
-        onPress={() => onWeb(tm("chat.calls.title"), tm("chat.calls.body"))}
-        className="p-2"
+        accessibilityLabel={running ? t("call.join") : t("call.startVoice")}
+        disabled={inCall}
+        onPress={() => (running ? void joinCall(queryClient, running) : setChoosing(true))}
+        className={`p-2 ${inCall ? "opacity-40" : ""}`}
       >
-        <Phone size={22} color={colors.ink} />
+        <Phone size={22} color={running ? colors.success : colors.ink} />
       </Pressable>
-    </View>
+      <ActionSheet
+        visible={choosing}
+        title={tm("chat.call.choose")}
+        onClose={() => setChoosing(false)}
+        actions={[
+          {
+            key: "call-voice",
+            label: t("call.startVoice"),
+            onPress: () => void startCall(queryClient, conversation.id, false),
+          },
+          {
+            key: "call-video",
+            label: t("call.startVideo"),
+            onPress: () => void startCall(queryClient, conversation.id, true),
+          },
+        ]}
+      />
+    </>
   );
 }
 

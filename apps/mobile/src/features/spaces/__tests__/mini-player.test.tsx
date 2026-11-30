@@ -25,7 +25,7 @@ jest.mock("livekit-client", () => ({
   RoomEvent: new Proxy({}, { get: (_target, name) => String(name) }),
   DisconnectReason: {},
 }));
-jest.mock("../livekit", () => ({ openRoom: jest.fn(), closeRoom: jest.fn() }));
+jest.mock("#/lib/livekit", () => ({ openRoom: jest.fn(), closeRoom: jest.fn() }));
 
 const HANGOUT: ActiveVenue = {
   kind: "hangout",

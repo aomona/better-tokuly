@@ -1,15 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { chat } from "@tokuly/api";
+import { chat } from "@tokuly/api";
 import { applyChatEvent, resynchronize } from "@tokuly/core/chat";
 import { useEffect } from "react";
 import { useMe } from "#/features/session/store";
 import { realtime } from "#/lib/realtime";
 import { useAfterFirstScreen } from "#/seams/background";
-import { chatSync, useConversationList } from "./data";
+import { callEnded } from "./calls/session";
+import { callClient, chatSync, useConversationList } from "./data";
 import { useLive } from "./live";
 import { clearOutbox, settle } from "./outbox";
 
-/** What an event says that no query holds: typing, read cursors, the message this phone was sending. */
+/** What an event says that no query holds: typing, read cursors, calls, the message this phone was sending. */
 function noteLive(event: chat.ChatEvent["event"], myId: string): void {
   const live = useLive.getState();
   switch (event.case) {
@@ -25,6 +26,13 @@ function noteLive(event: chat.ChatEvent["event"], myId: string): void {
     case "typing":
       live.setTyping(event.value.conversationId, event.value.userId, event.value.typing);
       break;
+    case "call": {
+      const call = event.value.call;
+      if (!call) break;
+      live.setCall(call);
+      if (call.state === chat.CallState.ENDED) callEnded(call.id);
+      break;
+    }
     default:
       break;
   }
@@ -40,7 +48,7 @@ export function useChatSync(): void {
   const queryClient = useQueryClient();
   const myId = useMe()?.user?.id ?? "";
   // Loaded ahead of the chat tab (it opens without a spinner), once the first screen is up.
-  useConversationList("inbox", { enabled: useAfterFirstScreen() });
+  const inbox = useConversationList("inbox", { enabled: useAfterFirstScreen() });
   useEffect(() => {
     if (!myId) return;
     const client = realtime();
@@ -67,4 +75,21 @@ export function useChatSync(): void {
       useLive.getState().reset();
     };
   }, [queryClient, myId]);
+
+  // A call that was already ringing or running when the app connected was announced before it
+  // listened: ask for it.
+  const withCall = (inbox.data?.pages ?? [])
+    .flatMap((page) => page.conversations)
+    .map((conversation) => conversation.activeCallId)
+    .filter(Boolean)
+    .join(",");
+  useEffect(() => {
+    for (const callId of withCall ? withCall.split(",") : []) {
+      if (useLive.getState().calls[callId]) continue;
+      void callClient()
+        .getCall({ callId })
+        .then((response) => response.call && useLive.getState().setCall(response.call))
+        .catch(() => {});
+    }
+  }, [withCall]);
 }
