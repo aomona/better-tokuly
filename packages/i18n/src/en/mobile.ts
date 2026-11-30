@@ -331,10 +331,8 @@ export default {
     hour: "Hour",
     minute: "Minute",
     inviteToPlan: "Invite to a plan",
-    newPollOnWeb: "Make a date poll (web)",
+    noDeadline: "No deadline",
     sharePoll: "Send the link",
-    pollOnWeb: "Decide, edit, invite",
-    pollOnWebHint: "On this poll's web page",
   },
   ask: {
     onWeb: "Opens on the web",

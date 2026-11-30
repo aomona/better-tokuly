@@ -1,5 +1,7 @@
-import { fromDate, type MessageInitShape, plans, toDate } from "@tokuly/api";
+import { type common, fromDate, type MessageInitShape, plans, toDate } from "@tokuly/api";
+import * as v from "valibot";
 import { combine, formatDay, formatTime, todayYmd, ymd } from "./dates";
+import { pollDeadlineRule, pollDescriptionRule, pollSlotsRule, pollTitleRule } from "./rules";
 
 /**
  * A date poll's candidates, as every app builds and reads them. Days and
@@ -96,4 +98,63 @@ export const ANSWER_MARK: Record<number, string> = {
 export function takesAnswers(poll: plans.Poll, now: number): boolean {
   const deadline = toDate(poll.deadline);
   return poll.status === plans.PollStatus.OPEN && (!deadline || deadline.getTime() > now);
+}
+
+/** What the new-poll form holds. */
+export interface PollFormValue {
+  title: string;
+  description: string;
+  /** Candidate days, `YYYY-MM-DD` on the account's clock. */
+  days: string[];
+  /** Each day at each of `times`, or each day as a whole day. */
+  timed: boolean;
+  times: TimeRange[];
+  invitees: common.UserSummary[];
+  openToFriends: boolean;
+  /** When answers stop; `null` for no deadline. */
+  deadline: Date | null;
+}
+
+export const EMPTY_POLL_FORM: PollFormValue = {
+  title: "",
+  description: "",
+  days: [],
+  timed: false,
+  times: [{ start: "18:00", end: "" }],
+  invitees: [],
+  openToFriends: true,
+  deadline: null,
+};
+
+/** The candidates the form makes. */
+export function pollFormSlots(value: PollFormValue, zone: string) {
+  return buildSlots(value.days, value.timed ? value.times : null, zone);
+}
+
+/** The first thing the server would refuse in the form, as its reason (`TITLE_REQUIRED`…); `null` when it can be sent. */
+export function pollFormProblem(value: PollFormValue, zone: string, now: number): string | null {
+  const checks = [
+    v.safeParse(pollTitleRule, value.title),
+    v.safeParse(pollDescriptionRule, value.description),
+    v.safeParse(pollSlotsRule, pollFormSlots(value, zone)),
+    v.safeParse(pollDeadlineRule(now), value.deadline?.getTime()),
+  ];
+  for (const check of checks) if (!check.success) return check.issues[0].message;
+  return null;
+}
+
+/** The request that creates the poll the form describes. */
+export function toCreatePollRequest(
+  value: PollFormValue,
+  zone: string,
+): MessageInitShape<typeof plans.CreatePollRequestSchema> {
+  return {
+    title: value.title.trim(),
+    description: value.description.trim(),
+    slots: pollFormSlots(value, zone),
+    inviteeIds: value.invitees.map((user) => user.id),
+    openToFriends: value.openToFriends,
+    deadline: value.deadline ? fromDate(value.deadline) : undefined,
+    timeZone: zone,
+  };
 }
