@@ -45,6 +45,8 @@ interface Stream {
   id: string;
   shortId: string;
   status: string;
+  title?: string;
+  scheduledAt?: string;
 }
 
 interface StreamPage {
@@ -198,6 +200,26 @@ test("a stream scheduled in the studio shows under scheduled with a countdown fo
   await viewer.getByRole("button", { name: "通知を受け取る" }).click();
   await expect(viewer.getByRole("button", { name: "通知オン" })).toBeVisible();
   await viewer.context().close();
+});
+
+test("editing only the title leaves a planned start as it was, seconds included", async ({
+  page,
+  request,
+  me,
+}) => {
+  await createChannel(request, me);
+  // A start with seconds, as an API client may set it: the form's fields show minutes only.
+  const at = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 2 * 3_600_000 + 30_000);
+  const stream = await createStream(request, me, { scheduledAt: at.toISOString() });
+
+  await page.goto(`/studio/live/${stream.shortId}/edit`);
+  await page.getByLabel("タイトル", { exact: true }).fill("ちょっと遅れます！");
+  await page.getByRole("button", { name: "保存する" }).click();
+  await expect(page.getByText("配信を保存しました")).toBeVisible();
+
+  const read = await getStream(request, stream.id, me);
+  baseExpect(read.summary.title).toBe("ちょっと遅れます！");
+  baseExpect(read.summary.scheduledAt).toBe(at.toISOString().replace(".000Z", "Z"));
 });
 
 // ───────────────────────────── Going live ─────────────────────────────
