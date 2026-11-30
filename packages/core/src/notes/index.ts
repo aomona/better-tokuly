@@ -33,6 +33,7 @@ export {
   prependNote,
   settleDeletedNote,
   type ThreadData,
+  withConfirmed,
   withCounters,
   withToggle,
   withViewer,

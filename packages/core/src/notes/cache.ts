@@ -108,6 +108,22 @@ export function withToggle(note: notes.Note, kind: "like" | "renote", on: boolea
   );
 }
 
+/**
+ * A like or a renote the server confirmed: its counters, and the viewer's
+ * mark as the tap left it. A read that started before the write landed may
+ * have put the old mark back in the meantime (#1171); the confirmation
+ * settles it.
+ */
+export function withConfirmed(
+  note: notes.Note,
+  kind: "like" | "renote",
+  on: boolean,
+  counters: notes.NoteCounters | undefined,
+): notes.Note {
+  const counted = counters ? withCounters(note, counters) : note;
+  return withViewer(counted, kind === "like" ? { liked: on } : { renoted: on });
+}
+
 /** The timeline without the rows `drop` picks and without the pinned notes `unpin` picks; the same timeline when that is nothing. */
 function withoutEntries(
   data: TimelineData,
