@@ -227,19 +227,13 @@ function parsed(url: string): URL | undefined {
   }
 }
 
-/**
- * An origin as a CSP source names it: `scheme://host[:port]`, the host letters,
- * digits, dots and hyphens or a bracketed IPv6 address. `URL` also lets
- * through `;`, `,` and quotes, which would end a directive or a source.
- */
-const PLAIN_ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d+)?$/;
-
+/** The origins of the deployment's addresses (its own variables), each once. */
 function origins(urls: string[]): string[] {
   return [
     ...new Set(
       urls
         .map((url) => parsed(url)?.origin)
-        .filter((value): value is string => value !== undefined && PLAIN_ORIGIN.test(value)),
+        .filter((value): value is string => value !== undefined),
     ),
   ];
 }

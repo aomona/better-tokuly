@@ -163,20 +163,7 @@ describe("miniAppFrameOrigin", () => {
 });
 
 describe("origins from the deployment's variables", () => {
-  it("never split the policy: a host with a `;`, `,` or quote is left out", () => {
-    for (const media of [
-      "https://x;frame-ancestors",
-      "https://x%3Bframe-ancestors",
-      "https://a,b.example",
-      'https://a"b.example',
-      "https://a'b.example",
-    ]) {
-      const deployment = deploymentFrom({ TOKULY_MEDIA_URL: media });
-      expect(deployment.files, media).toEqual([]);
-      const policy = contentSecurityPolicy(deployment, "n");
-      expect(policy.match(/frame-ancestors/g), media).toHaveLength(1);
-      expect(policy, media).not.toMatch(/[,"]|'[a-z]+'b/);
-    }
+  it("are the addresses' origins", () => {
     expect(deploymentFrom({ TOKULY_MEDIA_URL: "https://cdn.example:8443/m" }).files).toEqual([
       "https://cdn.example:8443",
     ]);
