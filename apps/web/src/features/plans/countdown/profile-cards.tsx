@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { common, identity } from "@tokuly/api";
+import { freeClock, freeExpiry, freeWhen, hasFreeEnded } from "@tokuly/core/plans";
 import { useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -7,10 +8,9 @@ import { useOpenTargetPath } from "#/features/notifications";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { nameOf, useFreeStatus } from "../api";
-import { daysBetween, formatDay, todayYmd } from "../dates";
+import { daysBetween, formatDay, planTimeZone, todayYmd } from "../dates";
 import { useAnswerFree } from "../free/answer";
 import { FreeFriendSheet } from "../free/friend-sheet";
-import { clock, expiryText, hasEnded, whenText } from "../free/model";
 import { useNow } from "../parts";
 import { countdownParts, localized, tintOf } from "./model";
 
@@ -143,16 +143,16 @@ function FreeCard({
   ];
   // Over by the card's own clock, or ended early since the profile was read.
   if ((Number.isFinite(endsAt) && endsAt <= now) || status.data === null) return null;
-  const live = status.data && !hasEnded(status.data, now) ? status.data : undefined;
+  const live = status.data && !hasFreeEnded(status.data, now) ? status.data : undefined;
   if (status.data && !live) return null;
   const note = live?.note ?? card.data.note ?? "";
   const areaName = live?.areaName ?? card.data.area_name ?? "";
   const when = live
-    ? `${whenText(live, now, i18n.language, t)} · ${expiryText(live, now, t)}`
+    ? `${freeWhen(i18n, live, planTimeZone(), now)} · ${freeExpiry(i18n, live, now)}`
     : Number.isFinite(endsAt)
       ? Number.isFinite(startsAt) && startsAt > now
-        ? t("free.from", { time: clock(new Date(startsAt), i18n.language, now) })
-        : t("free.until", { time: clock(new Date(endsAt), i18n.language, now) })
+        ? t("free.from", { time: freeClock(i18n, new Date(startsAt), planTimeZone(), now) })
+        : t("free.until", { time: freeClock(i18n, new Date(endsAt), planTimeZone(), now) })
       : "";
 
   return (

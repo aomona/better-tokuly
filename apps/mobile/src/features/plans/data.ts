@@ -1,9 +1,17 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { plans } from "@tokuly/api";
 import { DEFAULT_TIME_ZONE } from "@tokuly/core/format";
-import { planQueries } from "@tokuly/core/plans";
+import {
+  answerFreeStatus,
+  type FreeBoardPage,
+  patchFreeStatuses,
+  planKeys,
+  planQueries,
+} from "@tokuly/core/plans";
+import { Alert } from "react-native";
 import { useMe } from "#/features/session/store";
 import { api } from "#/lib/api";
+import { errorMessage } from "#/lib/errors";
 
 /**
  * Plans in the query cache. The keys, query options, rules and cache edits
@@ -11,6 +19,7 @@ import { api } from "#/lib/api";
  * (`api()` when called: whoever is signed in now) and the account's clock.
  */
 export const planClient = () => api().service(plans.PlanService);
+export const freeClient = () => api().service(plans.FreeService);
 
 /**
  * The time zone plans are read and written in: the account's, wherever the
@@ -29,4 +38,90 @@ export function usePlan(planId: string) {
 export function usePlanList(filter: plans.PlanListFilter) {
   const query = useInfiniteQuery(planQueries.list(planClient, filter));
   return { plans: query.data?.pages.flatMap((page) => page.plans), paging: query };
+}
+
+/** Who is free (ひま) among the friends, and the viewer's own status, kept current by plans events. */
+export function useFreeBoard() {
+  const query = useInfiniteQuery({
+    queryKey: planKeys.freeFriends,
+    queryFn: async ({ pageParam }): Promise<FreeBoardPage> => {
+      const response = await freeClient().listFreeFriends({
+        page: { limit: 50, cursor: pageParam },
+      });
+      return {
+        statuses: response.statuses,
+        mine: response.mine,
+        nextCursor: response.page?.nextCursor ?? "",
+      };
+    },
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor || undefined,
+  });
+  const pages = query.data?.pages;
+  return {
+    statuses: pages?.flatMap((page) => page.statuses) ?? [],
+    mine: pages?.[0]?.mine,
+    isPending: query.isPending,
+  };
+}
+
+/** Says ひま (or changes it): the board shows it at once. */
+export function useSetFree() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (request: {
+      window: plans.FreeWindow;
+      note: string;
+      audience: plans.FreeAudience;
+      chosenUserIds: string[];
+    }) =>
+      (
+        await answerFreeStatus(
+          queryClient,
+          freeClient().setFreeStatus({ ...request, note: request.note.trim() }),
+          (answer) => answer.status,
+        )
+      ).status,
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: planKeys.free }),
+    onError: (error) => Alert.alert(errorMessage(error, { namespace: "plans" })),
+  });
+}
+
+/** Ends the viewer's ひま before its time. */
+export function useEndFree() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      answerFreeStatus(queryClient, freeClient().clearFreeStatus({}), () => undefined),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: planKeys.free }),
+    onError: (error) => Alert.alert(errorMessage(error, { namespace: "plans" })),
+  });
+}
+
+/**
+ * "あそぼ!" to a friend's status. The face shows it as sent at once; the
+ * answer comes back with the friend's status as the server has it.
+ */
+export function useAnswerFree() {
+  const queryClient = useQueryClient();
+  const mark = (userId: string, answered: boolean) =>
+    patchFreeStatuses(queryClient, (statuses) =>
+      statuses.map((status) =>
+        status.user?.id === userId ? { ...status, answeredByMe: answered } : status,
+      ),
+    );
+  return useMutation({
+    mutationFn: (status: plans.FreeStatus) =>
+      freeClient().answerFreeStatus({ userId: status.user?.id ?? "", message: "" }),
+    onMutate: (status) => {
+      if (status.user) mark(status.user.id, true);
+      return { before: status.answeredByMe };
+    },
+    onError: (error, status, context) => {
+      if (status.user) mark(status.user.id, context?.before ?? false);
+      Alert.alert(errorMessage(error, { namespace: "plans" }));
+      // A status that is gone should leave the strip.
+      void queryClient.invalidateQueries({ queryKey: planKeys.freeFriends });
+    },
+  });
 }

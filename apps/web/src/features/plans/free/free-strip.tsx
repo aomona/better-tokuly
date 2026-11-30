@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { plans } from "@tokuly/api";
+import { freeBadge, freeExpiry, hasFreeEnded, isFreeRunning } from "@tokuly/core/plans";
 import { Check, ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
@@ -10,11 +11,11 @@ import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { nameOf, useFreeBoard } from "../api";
+import { planTimeZone } from "../dates";
 import type { PlanDraft } from "../draft";
 import { useNow } from "../parts";
 import { useAnswerFree } from "./answer";
 import { FreeFriendSheet } from "./friend-sheet";
-import { badgeText, expiryText, hasEnded, isRunning } from "./model";
 import { SetFreeSheet } from "./set-free-sheet";
 
 export interface FreeFriendsStripProps {
@@ -36,7 +37,7 @@ export interface FreeFriendsStripProps {
  * It keeps itself current and drops statuses the moment they run out.
  */
 export function FreeFriendsStrip({ bare, quiet, className }: FreeFriendsStripProps) {
-  const { t } = useTranslation("plans");
+  const { t, i18n } = useTranslation("plans");
   const me = useMe();
   const now = useNow(15_000);
   const board = useFreeBoard();
@@ -45,9 +46,10 @@ export function FreeFriendsStrip({ bare, quiet, className }: FreeFriendsStripPro
   const [opened, setOpened] = useState<{ userId: string; draft?: PlanDraft }>();
 
   const statuses = (board.data?.statuses ?? []).filter(
-    (status) => status.user && !hasEnded(status, now),
+    (status) => status.user && !hasFreeEnded(status, now),
   );
-  const mine = board.data?.mine && !hasEnded(board.data.mine, now) ? board.data.mine : undefined;
+  const mine =
+    board.data?.mine && !hasFreeEnded(board.data.mine, now) ? board.data.mine : undefined;
   const openedStatus = opened && statuses.find((status) => status.user?.id === opened.userId);
 
   const asobo = (status: plans.FreeStatus) => {
@@ -123,10 +125,10 @@ export function FreeFriendsStrip({ bare, quiet, className }: FreeFriendsStripPro
               to="/plans/free"
               className="pressable sticker flex h-44 w-32 flex-col items-center gap-1 rounded-card bg-lime p-3 text-center text-[#17122b]"
             >
-              <PulseFace user={me?.user} live={isRunning(mine, now)} />
+              <PulseFace user={me?.user} live={isFreeRunning(mine, now)} />
               <span className="mt-1 text-sm font-black">{t("free.strip.mine")}</span>
               <span className="line-clamp-2 text-xs font-bold opacity-80">
-                {mine.note || expiryText(mine, now, t)}
+                {mine.note || freeExpiry(i18n, mine, now)}
               </span>
               {mine.answerCount > 0 && (
                 <span className="mt-auto rounded-full bg-pink px-2 py-0.5 text-xs font-black text-white">
@@ -195,7 +197,7 @@ function FriendTile({
   onAsobo(): void;
 }) {
   const { t, i18n } = useTranslation("plans");
-  const live = isRunning(status, now);
+  const live = isFreeRunning(status, now);
   return (
     <div
       className="sticker flex h-44 w-32 flex-col items-center rounded-card bg-surface p-3 text-center"
@@ -217,7 +219,7 @@ function FriendTile({
             live ? "bg-lime text-[#17122b]" : "bg-surface-2 text-ink-soft",
           )}
         >
-          {badgeText(status, now, i18n.language, t)}
+          {freeBadge(i18n, status, planTimeZone(), now)}
         </span>
         {status.note && (
           <span className="line-clamp-1 w-full text-xs font-bold text-ink-soft">{status.note}</span>

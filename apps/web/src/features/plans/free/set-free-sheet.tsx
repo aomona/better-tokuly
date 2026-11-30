@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type common, fromDate, plans, toDate } from "@tokuly/api";
+import { freeClock } from "@tokuly/core/plans";
 import { CalendarClock, ChevronDown, Moon, PartyPopper, Sun, Zap } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -12,10 +13,10 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { answerFreeStatus, freeClient, keys, useFriends } from "../api";
-import { fromDateTimeInput, toDateTimeInput } from "../dates";
+import { fromDateTimeInput, planTimeZone, toDateTimeInput } from "../dates";
 import { FriendChips } from "../friend-picker";
 import { ChoiceChips } from "../parts";
-import { clock, rememberAudience, rememberedAudience } from "./model";
+import { rememberAudience, rememberedAudience } from "./model";
 
 /** A `datetime-local` value as the API's timestamp, read on the account's clock. */
 function fromInput(value: string) {
@@ -114,7 +115,7 @@ export function SetFreeSheet({
       const end = toDate(status?.endsAt);
       toast.success(t("free.published"), {
         description: end
-          ? t("free.publishedUntil", { time: clock(end, i18n.language, Date.now()) })
+          ? t("free.publishedUntil", { time: freeClock(i18n, end, planTimeZone(), Date.now()) })
           : undefined,
       });
       onOpenChange(false);

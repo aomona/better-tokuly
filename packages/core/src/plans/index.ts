@@ -34,6 +34,15 @@ export {
   weekdayLabels,
   ymd,
 } from "./dates";
+export {
+  draftFromFreeStatus,
+  freeBadge,
+  freeClock,
+  freeExpiry,
+  freeWhen,
+  hasFreeEnded,
+  isFreeRunning,
+} from "./free";
 export { planKeys } from "./keys";
 export {
   canInvite,

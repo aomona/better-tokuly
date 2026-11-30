@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { plans, toMillis } from "@tokuly/api";
+import { freeBadge, freeExpiry, freeWhen, hasFreeEnded, isFreeRunning } from "@tokuly/core/plans";
 import { BellPlus, BellRing, CalendarPlus, MapPin, MessageCircle, Pencil, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -16,13 +17,13 @@ import { compactAge } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { answerFreeStatus, freeClient, keys, nameOf, useFreeAnswers, useFreeBoard } from "../api";
+import { planTimeZone } from "../dates";
 import { type PlanDraft, setPlanDraft } from "../draft";
 import { FriendPicker } from "../friend-picker";
 import { AvatarStack, SectionTitle, useNow } from "../parts";
 import { useAnswerFree, useFreeAlerts } from "./answer";
 import { PulseFace } from "./free-strip";
 import { FreeFriendSheet } from "./friend-sheet";
-import { badgeText, expiryText, hasEnded, isRunning, whenText } from "./model";
 import { SetFreeSheet } from "./set-free-sheet";
 
 /** `/plans/free`: the person's own status with its answers, and every friend who is free. */
@@ -31,9 +32,10 @@ export function FreeScreen() {
   const now = useNow(15_000);
   const board = useFreeBoard();
   const [setting, setSetting] = useState(false);
-  const mine = board.data?.mine && !hasEnded(board.data.mine, now) ? board.data.mine : undefined;
+  const mine =
+    board.data?.mine && !hasFreeEnded(board.data.mine, now) ? board.data.mine : undefined;
   const statuses = (board.data?.statuses ?? []).filter(
-    (status) => status.user && !hasEnded(status, now),
+    (status) => status.user && !hasFreeEnded(status, now),
   );
 
   return (
@@ -116,12 +118,12 @@ function MyStatus({
   return (
     <Card className="bg-lime text-[#17122b]" data-testid="my-free-status">
       <div className="flex items-center gap-4">
-        <PulseFace user={me?.user} live={isRunning(status, now)} />
+        <PulseFace user={me?.user} live={isFreeRunning(status, now)} />
         <div className="min-w-0 flex-1">
           <p className="text-2xl font-black">
-            {isRunning(status, now) ? t("free.mine.now") : t("free.mine.soon")}
+            {isFreeRunning(status, now) ? t("free.mine.now") : t("free.mine.soon")}
           </p>
-          <p className="font-bold">{whenText(status, now, i18n.language, t)}</p>
+          <p className="font-bold">{freeWhen(i18n, status, planTimeZone(), now)}</p>
         </div>
       </div>
       {status.note && (
@@ -139,7 +141,7 @@ function MyStatus({
           </span>
         )}
       </div>
-      <p className="mt-3 text-sm font-black">⏳ {expiryText(status, now, t)}</p>
+      <p className="mt-3 text-sm font-black">⏳ {freeExpiry(i18n, status, now)}</p>
       <div className="mt-4 flex gap-2">
         <Button variant="secondary" size="sm" icon={<Pencil className="size-4" />} onClick={onEdit}>
           {t("free.mine.edit")}
@@ -239,17 +241,19 @@ function FriendList({ statuses, now }: { statuses: plans.FreeStatus[]; now: numb
                 className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 onClick={() => setOpened({ userId })}
               >
-                <PulseFace user={status.user} live={isRunning(status, now)} />
+                <PulseFace user={status.user} live={isFreeRunning(status, now)} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-black">
                     <EmojiText text={nameOf(status.user)} />
                   </span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                    <Chip className={isRunning(status, now) ? "bg-lime text-[#17122b]" : undefined}>
-                      {badgeText(status, now, i18n.language, t)}
+                    <Chip
+                      className={isFreeRunning(status, now) ? "bg-lime text-[#17122b]" : undefined}
+                    >
+                      {freeBadge(i18n, status, planTimeZone(), now)}
                     </Chip>
                     <span className="text-xs font-bold text-ink-soft">
-                      {whenText(status, now, i18n.language, t)}
+                      {freeWhen(i18n, status, planTimeZone(), now)}
                     </span>
                   </span>
                   {status.note && (

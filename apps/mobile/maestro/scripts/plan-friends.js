@@ -55,6 +55,12 @@ call(
   },
   friend.token,
 );
+// The friend is free right now (ひま), for their friends to see.
+call(
+  "tokuly.plans.v1.FreeService/SetFreeStatus",
+  { window: "FREE_WINDOW_NOW", note: "カラオケ行きたい〜", audience: "FREE_AUDIENCE_FRIENDS" },
+  friend.token,
+);
 output.me = me.handle;
 output.friend = friend.handle;
 output.title = title;

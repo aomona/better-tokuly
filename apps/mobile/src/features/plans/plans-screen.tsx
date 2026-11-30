@@ -1,6 +1,6 @@
 import { plans } from "@tokuly/api";
 import { router } from "expo-router";
-import { CalendarDays, CalendarHeart, Hourglass, Plus, Vote } from "lucide-react-native";
+import { CalendarDays, Hourglass, Plus, Vote } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -10,6 +10,7 @@ import { Tabs } from "#/components/tabs";
 import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
 import { usePlanList, usePlanZone } from "./data";
+import { FreeStrip } from "./free";
 import { PlanCard } from "./plan-card";
 
 type Filter = "upcoming" | "invited" | "past";
@@ -22,7 +23,6 @@ const EMPTY_EMOJI: Record<Filter, string> = { upcoming: "🎈", invited: "💌",
 
 /** The rest of "あそぶ", on the web for now. */
 const WEB_TOOLS = [
-  { key: "free", label: "free.title", path: "/plans/free", Icon: CalendarHeart },
   { key: "polls", label: "tabs.polls", path: "/plans?tab=polls", Icon: Vote },
   { key: "moments", label: "tabs.moments", path: "/plans?tab=moments", Icon: Hourglass },
   { key: "calendar", label: "calendar.title", path: "/plans/calendar", Icon: CalendarDays },
@@ -43,6 +43,7 @@ export function PlansScreen() {
 
   return (
     <Page testID="plans-screen">
+      <FreeStrip />
       <Button
         testID="plans-new"
         icon={<Plus size={18} color={colors["on-brand"]} />}

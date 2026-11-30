@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { plans } from "@tokuly/api";
+import { draftFromFreeStatus, freeExpiry, freeWhen } from "@tokuly/core/plans";
 import { BellRing, CalendarPlus, MapPin, MessageCircle, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -11,10 +12,10 @@ import { SwitchRow } from "#/components/ui/switch";
 import { openDirectChat } from "#/features/chat";
 import { useTranslation } from "#/lib/use-translation";
 import { nameOf } from "../api";
+import { planTimeZone } from "../dates";
 import { type PlanDraft, setPlanDraft } from "../draft";
 import { useNow } from "../parts";
 import { useAnswerFree, useFreeAlerts } from "./answer";
-import { draftFromStatus, expiryText, whenText } from "./model";
 
 /**
  * A friend's status up close: what they wrote, until when, and what to do
@@ -64,7 +65,7 @@ export function FreeFriendSheet({
       },
     );
   const startPlan = () => {
-    setPlanDraft(serverDraft ?? draft ?? draftFromStatus(shown, now));
+    setPlanDraft(serverDraft ?? draft ?? draftFromFreeStatus(shown, now));
     onOpenChange(false);
     void navigate({ to: "/plans/new" });
   };
@@ -79,8 +80,8 @@ export function FreeFriendSheet({
         <div className="flex items-center gap-4">
           <Avatar user={user} size="lg" outlined />
           <div className="min-w-0 flex-1">
-            <p className="text-lg font-black">{whenText(shown, now, i18n.language, t)}</p>
-            <p className="text-sm font-bold text-ink-soft">⏳ {expiryText(shown, now, t)}</p>
+            <p className="text-lg font-black">{freeWhen(i18n, shown, planTimeZone(), now)}</p>
+            <p className="text-sm font-bold text-ink-soft">⏳ {freeExpiry(i18n, shown, now)}</p>
             {shown.areaName && (
               <p className="mt-0.5 flex items-center gap-1 truncate text-sm font-bold text-ink-soft">
                 <MapPin className="size-4 shrink-0" />

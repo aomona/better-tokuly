@@ -19,6 +19,24 @@ env:
 - extendedWaitUntil:
     visible: { id: "plans-screen" }
     timeout: 15000
+
+# ひま: the friend is free; one tap answers "あそぼ！", and saying ひま oneself is a tap on when.
+- extendedWaitUntil:
+    visible: { id: "${'free-friend-' + output.friend}" }
+    timeout: 15000
+- tapOn: { id: "${'free-asobo-' + output.friend}" }
+- extendedWaitUntil:
+    visible: { id: "free-answered" }
+    timeout: 10000
+- tapOn:
+    point: 50%, 10%
+- waitForAnimationToEnd
+- tapOn: { id: "free-set" }
+- tapOn: { id: "free-window-now" }
+- extendedWaitUntil:
+    visible: { id: "free-mine" }
+    timeout: 10000
+
 - tapOn: { id: "plans-filter-invited" }
 - extendedWaitUntil:
     visible: ".*${output.title}.*"
