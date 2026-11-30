@@ -311,10 +311,15 @@ test("a page whose code cannot load says so inside the app, with the navigation,
   await expect(page.getByRole("heading", { name: "じぶん" })).toBeVisible();
   // The page's code fails to arrive, as when the connection drops right as it is opened.
   const letThrough = await failToLoadPage(page, "announcements.index.tsx");
+  let navigations = 0;
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations += 1;
+  });
 
   await page.getByRole("main").getByRole("link", { name: "アップデート情報" }).click();
   await expect(page.getByRole("heading", { name: "うまくいきませんでした" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "main" })).toBeVisible();
+  expect(navigations).toBe(0);
 
   await letThrough();
   await page.getByRole("button", { name: "もう一度ためす" }).click();

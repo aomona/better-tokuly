@@ -20,6 +20,30 @@ const tiles = process.env.TOKULY_DEV_TILES_URL ?? "http://127.0.0.1:8090";
 const mapAssets =
   process.env.TOKULY_DEV_MAP_ASSETS_URL ?? "https://protomaps.github.io/basemaps-assets";
 
+/**
+ * The router's generated route modules import its `lazyRouteComponent`, which
+ * reloads the document when a route chunk is missing. Offline that loses the
+ * app to the offline page, so the generated import is pointed at the app's
+ * copy without the reload (`lib/lazy-route-component.tsx`).
+ */
+function withoutRouterReload() {
+  return {
+    name: "tokuly-without-router-reload",
+    enforce: "post" as const,
+    transform(code: string, id: string) {
+      if (!id.replaceAll("\\", "/").includes("/src/routes/")) return;
+      const replaced = code.replace(
+        /import\s*{\s*lazyRouteComponent\s*}\s*from\s*(["'])@tanstack\/react-router\1\s*;?/,
+        'import { lazyRouteComponent } from "#/lib/lazy-route-component";',
+      );
+      if (replaced !== code) return { code: replaced, map: null };
+      if (code.includes("lazyRouteComponent"))
+        throw new Error(`TanStack Router's lazyRouteComponent import changed shape in ${id}`);
+      return undefined;
+    },
+  };
+}
+
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   // Module workers (the map's tile worker).
@@ -53,6 +77,7 @@ export default defineConfig({
       },
     }),
     tanstackStart(),
+    withoutRouterReload(),
     // The service worker (`sw/sw.ts`) is built with the app, on Workbox: `/sw.js`. Nothing is
     // precached (its offline page is stored at install, best-effort). The app registers it itself
     // (`features/pwa/service-worker.ts`) and keeps its own manifest (`public/`).
