@@ -763,3 +763,88 @@ async fn a_raid_sends_the_audience_to_another_stream() {
         "STREAM_NOT_LIVE"
     );
 }
+
+#[tokio::test]
+async fn a_channel_says_whose_raids_it_takes() {
+    let ctx = start().await;
+    let alice = ctx.app.user("alice").await;
+    let bob = ctx.app.user("bob").await;
+    let carol = ctx.app.user("carol").await;
+    let bob_channel = ctx.channel(&bob, "レイドを受ける側").await;
+    let target = ctx.on_air(&bob, &bob_channel, "受ける配信").await;
+    let raid_from = |source: &Stream| RaidStreamRequest {
+        stream_id: card(source).id.clone(),
+        target_stream_id: card(&target).id.clone(),
+        ..Default::default()
+    };
+    let set = |policy: RaidPolicy| SetRaidSettingsRequest {
+        channel_id: bob_channel.summary.id.clone(),
+        accept_from: policy.into(),
+        ..Default::default()
+    };
+    let get = GetRaidSettingsRequest { channel_id: bob_channel.summary.id.clone(), ..Default::default() };
+
+    // Everyone's by default, and the server's hourly limit is told with it.
+    let read: GetRaidSettingsResponse = ctx.call(STREAMS, "GetRaidSettings", Some(&bob), &get).await.unwrap();
+    let settings = read.settings.as_option().unwrap();
+    assert_eq!(settings.accept_from, RaidPolicy::RAID_POLICY_EVERYONE);
+    assert_eq!(settings.max_per_hour, 3);
+    // Only the channel's streamer reads or changes it, and a policy is one of the three.
+    assert_eq!(ctx.reason(STREAMS, "GetRaidSettings", Some(&alice), &get).await, "CHANNEL_NOT_FOUND");
+    assert_eq!(
+        ctx.reason(STREAMS, "SetRaidSettings", Some(&alice), &set(RaidPolicy::RAID_POLICY_NOBODY)).await,
+        "CHANNEL_NOT_FOUND"
+    );
+    assert_eq!(
+        ctx.reason(STREAMS, "SetRaidSettings", Some(&bob), &set(RaidPolicy::RAID_POLICY_UNSPECIFIED)).await,
+        "RAID_POLICY_INVALID"
+    );
+
+    // Nobody's: refused, and the raider's stream stays on air.
+    let _: SetRaidSettingsResponse =
+        ctx.call(STREAMS, "SetRaidSettings", Some(&bob), &set(RaidPolicy::RAID_POLICY_NOBODY)).await.unwrap();
+    let alice_stream = ctx.on_air(&alice, &ctx.channel(&alice, "ありす").await, "ありすの配信").await;
+    assert_eq!(ctx.reason(STREAMS, "RaidStream", Some(&alice), &raid_from(&alice_stream)).await, "RAID_REFUSED");
+
+    // Friends': a stranger is refused, a friend gets through.
+    let done: SetRaidSettingsResponse =
+        ctx.call(STREAMS, "SetRaidSettings", Some(&bob), &set(RaidPolicy::RAID_POLICY_FRIENDS)).await.unwrap();
+    assert_eq!(done.settings.as_option().unwrap().accept_from, RaidPolicy::RAID_POLICY_FRIENDS);
+    assert_eq!(ctx.reason(STREAMS, "RaidStream", Some(&alice), &raid_from(&alice_stream)).await, "RAID_REFUSED");
+    ctx.befriend(&alice, &bob).await;
+    let _: RaidStreamResponse = ctx.call(STREAMS, "RaidStream", Some(&alice), &raid_from(&alice_stream)).await.unwrap();
+    let carol_stream = ctx.on_air(&carol, &ctx.channel(&carol, "きゃろる").await, "きゃろるの配信").await;
+    assert_eq!(ctx.reason(STREAMS, "RaidStream", Some(&carol), &raid_from(&carol_stream)).await, "RAID_REFUSED");
+}
+
+#[tokio::test]
+async fn a_channel_takes_only_so_many_raids_in_an_hour() {
+    let ctx = start_with(LiveConfig { raids_received_per_hour: 2, ..test_config() }).await;
+    let bob = ctx.app.user("bob").await;
+    let bob_channel = ctx.channel(&bob, "人気の配信者").await;
+    let target = ctx.on_air(&bob, &bob_channel, "大人気の配信").await;
+    let mut raiders = Vec::new();
+    for name in ["r1", "r2", "r3"] {
+        let raider = ctx.app.user(name).await;
+        let channel = ctx.channel(&raider, name).await;
+        let stream = ctx.on_air(&raider, &channel, name).await;
+        raiders.push((raider, stream));
+    }
+    let raid_from = |source: &Stream| RaidStreamRequest {
+        stream_id: card(source).id.clone(),
+        target_stream_id: card(&target).id.clone(),
+        ..Default::default()
+    };
+    for (raider, stream) in &raiders[..2] {
+        let _: RaidStreamResponse = ctx.call(STREAMS, "RaidStream", Some(raider), &raid_from(stream)).await.unwrap();
+    }
+    let (third, third_stream) = &raiders[2];
+    assert_eq!(ctx.reason(STREAMS, "RaidStream", Some(third), &raid_from(third_stream)).await, "RAID_LIMIT_REACHED");
+    // An hour later the raids count no more.
+    sqlx::query("UPDATE live_streams SET ended_at = now() - interval '61 minutes' WHERE raid_target_id = $1")
+        .bind(sid(&target))
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
+    let _: RaidStreamResponse = ctx.call(STREAMS, "RaidStream", Some(third), &raid_from(third_stream)).await.unwrap();
+}

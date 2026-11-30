@@ -1462,6 +1462,11 @@
 # (TOKULY_LIVE_MAX_OPEN_STREAMS; console; restart: api, worker)
 # max_open_streams = 20
 
+# Raids a channel takes in an hour at most; more are refused
+# (`RAID_LIMIT_REACHED`), whoever sends them.
+# (TOKULY_LIVE_RAIDS_RECEIVED_PER_HOUR; console; restart: api, worker)
+# raids_received_per_hour = 3
+
 # How often players report that they are watching, in seconds.
 # (TOKULY_LIVE_REPORT_INTERVAL_SECONDS; console; restart: api, worker)
 # report_interval_seconds = 15

@@ -15,7 +15,7 @@ use crate::{
     access::{self, Viewer, in_feed, listed, public_stream},
     audience::{self, ViewerKey},
     chat::{self, NewMessage},
-    gifts, polls,
+    gifts, polls, raids,
     streams::{self, StreamEdit, StreamRow, stream_columns},
 };
 
@@ -802,6 +802,8 @@ impl LiveStreamService for Live {
                 .ok_or_else(|| AppError::not_found("RAID_TARGET_NOT_FOUND", "the stream to raid was not found"))?;
             ensure!(target.channel_id != stream.channel_id, invalid, "RAID_SELF", "a channel cannot raid itself");
             ensure!(target.is_live(), precondition, "RAID_TARGET_NOT_LIVE", "the stream to raid is not on air");
+            raids::check_incoming(core, target.channel_id, target.owner_id, user_id, self.cfg.raids_received_per_hour)
+                .await?;
             core.cache.rate_limit(&format!("live-raid:{user_id}"), 5, Duration::from_secs(3600)).await?;
 
             let viewers = stream.viewer_count;
@@ -870,5 +872,48 @@ impl LiveStreamService for Live {
             })
         })
         .await
+    }
+
+    async fn get_raid_settings(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetRaidSettingsRequest>,
+    ) -> ServiceResult<GetRaidSettingsResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            let channel = channels::require_owned_ref(&self.core, user_id, request.channel_id).await?;
+            let policy = raids::policy(&self.core, channel.id).await?;
+            ok(GetRaidSettingsResponse { settings: Some(self.raid_settings(policy)).into(), ..Default::default() })
+        })
+        .await
+    }
+
+    async fn set_raid_settings(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, SetRaidSettingsRequest>,
+    ) -> ServiceResult<SetRaidSettingsResponse> {
+        handle(async {
+            let core = &self.core;
+            let user_id = ctx.user_id()?;
+            let channel = channels::require_owned_ref(core, user_id, request.channel_id).await?;
+            // The request's rules leave a known policy other than UNSPECIFIED.
+            let policy = request.accept_from.as_known().unwrap_or(RaidPolicy::RAID_POLICY_EVERYONE);
+            core.cache.rate_limit(&format!("live-raid-settings:{user_id}"), 30, Duration::from_secs(60)).await?;
+            raids::set_policy(core, channel.id, channel.owner_id, policy).await?;
+            ok(SetRaidSettingsResponse { settings: Some(self.raid_settings(policy)).into(), ..Default::default() })
+        })
+        .await
+    }
+}
+
+impl Live {
+    /// A channel's raid settings as clients read them.
+    fn raid_settings(&self, policy: RaidPolicy) -> RaidSettings {
+        RaidSettings {
+            accept_from: policy.into(),
+            max_per_hour: self.cfg.raids_received_per_hour,
+            ..Default::default()
+        }
     }
 }
