@@ -78,6 +78,9 @@ export function changeSettings<G extends Group>(
   group: G,
   patch: Partial<GroupValue<G>>,
 ): Promise<boolean> {
+  // A read already on its way (a refetch on focus) began before this change and would answer
+  // with the value from before it, over the one shown now. Cancelled here, at once.
+  void queryClient.cancelQueries({ queryKey: keys.settings });
   const current = queryClient.getQueryData<identity.Settings>(keys.settings);
   const stored = current?.[group];
   if (!current || !stored) return Promise.resolve(false);
