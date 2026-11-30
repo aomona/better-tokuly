@@ -1,15 +1,17 @@
-import { type QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ask } from "@tokuly/api";
-import { askKeys, boxQueries, flameQueries, PAGE_SIZE, rememberFlame } from "@tokuly/core/ask";
+import {
+  boxQueries,
+  flameQueries,
+  promptQueries,
+  refreshPrompt,
+  rememberFlame,
+} from "@tokuly/core/ask";
 import { api } from "#/lib/api";
 
 export const boxClient = () => api().service(ask.QuestionBoxService);
 export const promptClient = () => api().service(ask.PromptService);
 export const complimentClient = () => api().service(ask.ComplimentService);
-
-const cursorOf = (page: { page?: { nextCursor: string; hasMore: boolean } }) =>
-  page.page?.hasMore ? page.page.nextCursor : undefined;
-const pageRequest = (cursor: string) => ({ cursor, limit: PAGE_SIZE });
 
 // ───────────────────────────── Question box ─────────────────────────────
 
@@ -54,47 +56,22 @@ export function useSenderBlocks() {
 
 /** A person's prompts: the viewer's own when `user` is empty. */
 export function usePromptsOf(user: string, enabled = true) {
-  return useInfiniteQuery({
-    queryKey: askKeys.promptsOf(user),
-    queryFn: ({ pageParam }) => promptClient().listPrompts({ user, page: pageRequest(pageParam) }),
-    initialPageParam: "",
-    getNextPageParam: cursorOf,
-    enabled,
-  });
+  return useInfiniteQuery({ ...promptQueries.of(promptClient, user), enabled });
 }
 
 export function useFriendPrompts() {
-  return useInfiniteQuery({
-    queryKey: askKeys.friendPrompts,
-    queryFn: ({ pageParam }) => promptClient().listFriendPrompts({ page: pageRequest(pageParam) }),
-    initialPageParam: "",
-    getNextPageParam: cursorOf,
-  });
+  return useInfiniteQuery(promptQueries.friends(promptClient));
 }
 
 export function usePrompt(id: string) {
-  return useQuery({
-    queryKey: askKeys.prompt(id),
-    queryFn: () => promptClient().getPrompt({ promptId: id }),
-  });
+  return useQuery(promptQueries.prompt(promptClient, id));
 }
 
 export function usePromptResponses(promptId: string, filter: ask.ResponseFilter, enabled: boolean) {
-  return useInfiniteQuery({
-    queryKey: askKeys.responses(promptId, filter),
-    queryFn: ({ pageParam }) =>
-      promptClient().listPromptResponses({ promptId, filter, page: pageRequest(pageParam) }),
-    initialPageParam: "",
-    getNextPageParam: cursorOf,
-    enabled,
-  });
+  return useInfiniteQuery({ ...promptQueries.responses(promptClient, promptId, filter), enabled });
 }
 
-export function refreshPrompt(queryClient: QueryClient, promptId: string): void {
-  void queryClient.invalidateQueries({ queryKey: askKeys.prompt(promptId) });
-  void queryClient.invalidateQueries({ queryKey: askKeys.responsesAll(promptId) });
-  void queryClient.invalidateQueries({ queryKey: askKeys.promptsAll });
-}
+export { refreshPrompt };
 
 // ───────────────────────────── Compliment polls ─────────────────────────────
 

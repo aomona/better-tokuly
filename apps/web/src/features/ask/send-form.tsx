@@ -1,14 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ask } from "@tokuly/api";
-import { askKeys, charCount, QUESTION_MAX } from "@tokuly/core/ask";
+import { askKeys, charCount, QUESTION_MAX, signature } from "@tokuly/core/ask";
 import { Send } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import { useBurst } from "#/features/engagement";
 import { useTranslation } from "#/lib/use-translation";
 import { boxClient } from "./api";
-import { signature } from "./model";
 import { Counter, ImageAttachmentField, Segmented, toastError, useImageAttachment } from "./parts";
 
 export interface SendFormProps {

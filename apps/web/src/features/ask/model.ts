@@ -3,7 +3,6 @@ import * as shared from "@tokuly/core/ask";
 
 /** Limits of the API, for counters and `maxLength` (the question's and the answer's are `@tokuly/core/ask`). */
 export const BOX_PROMPT_MAX = 80;
-export const PROMPT_MAX = 100;
 export const MUTED_WORD_MAX = 30;
 export const MUTED_WORDS_MAX = 100;
 
@@ -25,26 +24,6 @@ export function answerShareUrl(
   origin: string = window.location.origin,
 ): string {
   return shared.answerShareUrl(handle, questionId, origin);
-}
-
-/**
- * Whether something sent to a person goes out under the sender's name.
- * Anonymous by default; signed when the sender chooses it, or when it was the
- * only way in from the start. A recipient who stops hiding senders while one
- * is writing (read again after they lost a friend) signs nothing by itself:
- * the sender keeps the choice, and sending waits (`allowed`) until they sign.
- */
-export function signature(input: {
-  allowSigned: boolean;
-  anonymousAvailable: boolean;
-  /** Whether anonymity was available when the sender began writing. */
-  beganAnonymous: boolean;
-  wantSigned: boolean;
-}): { choice: boolean; signed: boolean; allowed: boolean } {
-  const { allowSigned, anonymousAvailable, beganAnonymous, wantSigned } = input;
-  const choice = allowSigned && (anonymousAvailable || beganAnonymous);
-  const signed = allowSigned && (wantSigned || !choice);
-  return { choice, signed, allowed: signed || anonymousAvailable };
 }
 
 /**

@@ -1,7 +1,13 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ask, common, toMillis } from "@tokuly/api";
-import { askKeys, PAGE_SIZE } from "@tokuly/core/ask";
+import { type ask, common, toMillis } from "@tokuly/api";
+import {
+  askKeys,
+  promptQueries,
+  RESPONSE_FILTERS,
+  type ResponseTab,
+  responseTabs,
+} from "@tokuly/core/ask";
 import { Flag, Lock, MoreHorizontal, ShieldBan, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -28,13 +34,6 @@ import {
 import { Picture, SectionTitle, Sender, toastError } from "./parts";
 import { PromptState } from "./prompt-card";
 import { SendForm } from "./send-form";
-
-const FILTERS = {
-  received: ask.ResponseFilter.RECEIVED,
-  published: ask.ResponseFilter.PUBLISHED,
-  held: ask.ResponseFilter.HELD,
-} as const;
-type FilterTab = keyof typeof FILTERS;
 
 /** A prompt's page: its owner collects and publishes responses here, their friends respond and read what was published. */
 export function PromptScreen({ promptId }: { promptId: string }) {
@@ -103,9 +102,9 @@ function OwnerView({ prompt }: { prompt: ask.Prompt }) {
   const { t } = useTranslation("ask");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<FilterTab>("received");
+  const [tab, setTab] = useState<ResponseTab>("received");
   const [confirm, setConfirm] = useState<"close" | "delete" | null>(null);
-  const query = usePromptResponses(prompt.id, FILTERS[tab], true);
+  const query = usePromptResponses(prompt.id, RESPONSE_FILTERS[tab], true);
   const responses = query.data?.pages.flatMap((page) => page.responses) ?? [];
 
   // Listing the received responses marks them as seen: the counters elsewhere follow.
@@ -135,10 +134,7 @@ function OwnerView({ prompt }: { prompt: ask.Prompt }) {
     onError: toastError,
   });
 
-  const tabs: FilterTab[] =
-    prompt.heldCount > 0 || tab === "held"
-      ? ["received", "published", "held"]
-      : ["received", "published"];
+  const tabs = responseTabs(prompt, tab);
   const emptyKey =
     tab === "received" ? "emptyReceived" : tab === "published" ? "emptyPublished" : "emptyHeld";
 
@@ -178,7 +174,7 @@ function OwnerView({ prompt }: { prompt: ask.Prompt }) {
         🔒 {t("prompts.page.ownerNote")}
       </p>
 
-      <Tabs<FilterTab>
+      <Tabs<ResponseTab>
         className="mt-4"
         value={tab}
         onChange={setTab}
@@ -384,16 +380,7 @@ function FriendView({
   const owner = prompt.owner!;
   // Whether the owner takes pictures is a setting of their box.
   const box = useBox(owner.id);
-  const published = useInfiniteQuery({
-    queryKey: [...askKeys.responsesAll(prompt.id), "page"],
-    queryFn: ({ pageParam }) =>
-      promptClient().listPublishedResponses({
-        promptId: prompt.id,
-        page: { cursor: pageParam, limit: PAGE_SIZE },
-      }),
-    initialPageParam: "",
-    getNextPageParam: (page) => (page.page?.hasMore ? page.page.nextCursor : undefined),
-  });
+  const published = useInfiniteQuery(promptQueries.published(promptClient, prompt.id));
   const responses = published.data?.pages.flatMap((page) => page.responses) ?? [];
 
   return (

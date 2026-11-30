@@ -25,3 +25,23 @@ export function boxShareUrl(handle: string, origin: string): string {
 export function answerShareUrl(handle: string, questionId: string, origin: string): string {
   return `${boxShareUrl(handle, origin)}?a=${questionId}`;
 }
+
+/**
+ * Whether something sent to a person goes out under the sender's name.
+ * Anonymous by default; signed when the sender chooses it, or when it was the
+ * only way in from the start. A recipient who stops hiding senders while one
+ * is writing (read again after they lost a friend) signs nothing by itself:
+ * the sender keeps the choice, and sending waits (`allowed`) until they sign.
+ */
+export function signature(input: {
+  allowSigned: boolean;
+  anonymousAvailable: boolean;
+  /** Whether anonymity was available when the sender began writing. */
+  beganAnonymous: boolean;
+  wantSigned: boolean;
+}): { choice: boolean; signed: boolean; allowed: boolean } {
+  const { allowSigned, anonymousAvailable, beganAnonymous, wantSigned } = input;
+  const choice = allowSigned && (anonymousAvailable || beganAnonymous);
+  const signed = allowSigned && (wantSigned || !choice);
+  return { choice, signed, allowed: signed || anonymousAvailable };
+}

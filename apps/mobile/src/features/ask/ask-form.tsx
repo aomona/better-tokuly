@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { ask } from "@tokuly/api";
-import { askKeys, charCount, QUESTION_MAX } from "@tokuly/core/ask";
+import { askKeys, charCount, QUESTION_MAX, signature } from "@tokuly/core/ask";
 import { router } from "expo-router";
 import { Send } from "lucide-react-native";
 import { useState } from "react";
@@ -28,15 +28,15 @@ export function AskForm({ box }: { box: ask.QuestionBox }) {
   const owner = box.owner!;
   const name = owner.displayName;
 
-  // Anonymous by default; signed when the asker chooses it, or when it was the
-  // only way in from the start. A box that stops hiding its askers while one
-  // is writing (read again after its owner lost a friend) signs nothing by
-  // itself: the asker keeps the choice, and sending waits until they sign.
+  // A box that stops hiding its askers while one is writing signs nothing by itself (`signature`).
   const [beganAnonymous] = useState(box.anonymousAvailable);
-  const choice = box.allowSigned && (box.anonymousAvailable || beganAnonymous);
-  const signed = box.allowSigned && (wantSigned || !choice);
+  const { choice, signed, allowed } = signature({
+    allowSigned: box.allowSigned,
+    anonymousAvailable: box.anonymousAvailable,
+    beganAnonymous,
+    wantSigned,
+  });
   const possible = box.anonymousAvailable || box.allowSigned;
-  const allowed = signed || box.anonymousAvailable;
   const length = charCount(text.trim());
 
   const send = async () => {

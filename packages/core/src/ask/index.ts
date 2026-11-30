@@ -2,8 +2,8 @@
  * Question-box logic every app shares: query keys of the ask domain, query
  * options of the box, the inbox and the Q&A page, cache edits after a move
  * or an answer, what a pushed `AskEvent` changes, the limits and the share
- * links; compliment polls (`./polls`) and flames (`./flames`). Prompts and
- * the share card stay in the web app until another app has them.
+ * links; compliment polls (`./polls`), flames (`./flames`) and prompts
+ * (`./prompts`). The share card stays in the web app.
  */
 
 /** A text the server sends in both languages (a poll's question), in the app's. */
@@ -26,6 +26,7 @@ export {
   hasEngagement,
   QUESTION_MAX,
   questionSubject,
+  signature,
 } from "./model";
 export {
   complimentQueries,
@@ -36,4 +37,15 @@ export {
   STILL_COOLING_MS,
   stillCooling,
 } from "./polls";
+export {
+  PROMPT_DURATIONS,
+  PROMPT_MAX,
+  type PromptDuration,
+  promptQueries,
+  promptTimeLeft,
+  RESPONSE_FILTERS,
+  type ResponseTab,
+  refreshPrompt,
+  responseTabs,
+} from "./prompts";
 export { boxQueries, PAGE_SIZE } from "./queries";

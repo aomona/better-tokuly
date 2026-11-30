@@ -13,6 +13,7 @@ import { api } from "#/lib/api";
  */
 export const boxClient = () => api().service(ask.QuestionBoxService);
 export const complimentClient = () => api().service(ask.ComplimentService);
+export const promptClient = () => api().service(ask.PromptService);
 
 /**
  * The account a change to the box is made as, taken before anything awaits:

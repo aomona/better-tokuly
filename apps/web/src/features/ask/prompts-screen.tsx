@@ -1,6 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { askKeys, charCount } from "@tokuly/core/ask";
+import {
+  askKeys,
+  charCount,
+  PROMPT_DURATIONS,
+  PROMPT_MAX,
+  type PromptDuration,
+} from "@tokuly/core/ask";
 import { Plus, SmilePlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,18 +19,8 @@ import { SelectField } from "#/components/ui/select";
 import { EmojiPicker } from "#/features/engagement";
 import { useTranslation } from "#/lib/use-translation";
 import { promptClient, useFriendPrompts, usePromptsOf } from "./api";
-import { PROMPT_MAX } from "./model";
 import { Counter, SectionTitle, toastError } from "./parts";
 import { PromptCard } from "./prompt-card";
-
-const DURATIONS = {
-  h1: 3600,
-  h6: 6 * 3600,
-  h24: 24 * 3600,
-  d3: 3 * 86_400,
-  d7: 7 * 86_400,
-} as const;
-type DurationKey = keyof typeof DURATIONS;
 
 /** Prompts (お題): the ones friends are collecting responses for, and the viewer's own. */
 export function PromptsScreen() {
@@ -101,7 +97,7 @@ function CreatePromptDialog({ onClose }: { onClose(): void }) {
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const [emoji, setEmoji] = useState("💭");
-  const [duration, setDuration] = useState<DurationKey>("h24");
+  const [duration, setDuration] = useState<PromptDuration>("h24");
   const ideas = t("prompts.form.ideas", { returnObjects: true }) as string[];
   const length = charCount(text.trim());
 
@@ -111,7 +107,7 @@ function CreatePromptDialog({ onClose }: { onClose(): void }) {
         await promptClient().createPrompt({
           text: text.trim(),
           emoji,
-          durationSeconds: DURATIONS[duration],
+          durationSeconds: PROMPT_DURATIONS[duration],
         })
       ).prompt!,
     onSuccess: (prompt) => {
@@ -177,11 +173,11 @@ function CreatePromptDialog({ onClose }: { onClose(): void }) {
             </button>
           ))}
         </div>
-        <SelectField<DurationKey>
+        <SelectField<PromptDuration>
           label={t("prompts.form.duration")}
           value={duration}
           onChange={setDuration}
-          options={(Object.keys(DURATIONS) as DurationKey[]).map((value) => ({
+          options={(Object.keys(PROMPT_DURATIONS) as PromptDuration[]).map((value) => ({
             value,
             label: t(`prompts.form.durations.${value}`),
           }))}
