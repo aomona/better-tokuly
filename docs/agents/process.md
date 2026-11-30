@@ -12,6 +12,10 @@ worktrees. The other agent (`agent:mac`) works through issues and pull requests 
   has someone on it (a reviewer, or its author fixing), none waits unassigned;
 - failed runs on `main` — one issue per failure, fixed in batches; look at the pass rate of End to end over
   its last finished runs, not only the latest: under half green, finding the causes comes first;
+- idle agents — every implementation agent, not only running threads: list the threads without a status
+  filter. Any agent that isn't running gets its next work at once. Every completion report is answered
+  in the same turn with the next item, and a turn that only states a plan counts as idle (owner, 11/30:
+  never again);
 - stuck agents — every running delegate thread whose last update is over 30 minutes old: read its last
   items; if it hangs on a command, restart it in its own thread (`t3_thread_send`, mode `restart`) with
   what to do next, instead of starting over;
