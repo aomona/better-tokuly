@@ -125,6 +125,20 @@ fn remote_post(post: &RemotePost) -> tokuly_notes::remote::RemotePost {
                 height: image.height,
             })
             .collect(),
+        media: post
+            .media
+            .iter()
+            .map(|item| tokuly_notes::remote::RemoteMedia {
+                kind: match item.kind {
+                    tokuly_federation::RemoteMediaKind::Video => tokuly_notes::remote::RemoteMediaKind::Video,
+                    tokuly_federation::RemoteMediaKind::Audio => tokuly_notes::remote::RemoteMediaKind::Audio,
+                },
+                url: item.url.clone(),
+                alt: item.alt.clone(),
+                width: item.width,
+                height: item.height,
+            })
+            .collect(),
         published_at: post.published_at,
         edited_at: post.edited_at,
     }

@@ -272,13 +272,17 @@ message RemoteOrigin {
   string address = 2;
   // The post on its own server.
   string url = 3;
-  // The post has videos or audio (or pictures beyond `images`), which are
-  // not shown here: clients link to `url` instead.
+  // The post has attachments beyond those of `images` and `media` (more
+  // than four, or of another kind), which are not shown here: clients link
+  // to `url` for them.
   bool has_media = 4;
-  // Its pictures (at most 4), served by this server: fetched from the other
-  // server through the egress guard, re-encoded, cached for a day. Shown
-  // behind the content warning like the text.
+  // Its pictures, served by this server: fetched from the other server
+  // through the egress guard, re-encoded, cached for a day. Shown behind
+  // the content warning like the text.
   repeated RemoteImage images = 5;
+  // Its videos and recordings, streamed by this server (never loaded from
+  // the other one). With `images`, at most 4 attachments in the post's order.
+  repeated RemoteMedia media = 6;
   // The custom emoji of the author's display name (`Note.author`): drawn
   // where `:name:` appears in it. In the text they are `TextEmoji` already.
   repeated TextEmoji author_emojis = 7;
@@ -289,6 +293,25 @@ message RemoteImage {
   tokuly.common.v1.Image image = 1;
   // Its description, as plain text (at most 1500 characters).
   string alt = 2;
+}
+
+// A video or a recording of a post from another server.
+message RemoteMedia {
+  RemoteMediaKind kind = 1;
+  // This server's stream of it: plays in a video or audio element as it is
+  // (byte ranges work); answers 404 when it turns out not to be one.
+  string url = 2;
+  // Its description, as plain text (at most 1500 characters).
+  string alt = 3;
+  // Its size as its server gives it (0 when unknown): for the player's shape.
+  uint32 width = 4;
+  uint32 height = 5;
+}
+
+enum RemoteMediaKind {
+  REMOTE_MEDIA_KIND_UNSPECIFIED = 0;
+  REMOTE_MEDIA_KIND_VIDEO = 1;
+  REMOTE_MEDIA_KIND_AUDIO = 2;
 }
 
 // The alt text and sensitive mark of one attachment of a note.

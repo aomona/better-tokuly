@@ -96,7 +96,10 @@ export default {
   remote: {
     badge: "ほかのサーバー",
     open: "元の投稿を開く",
-    media: "動画や音声は元の投稿で見てね",
+    media: "ほかの添付は元の投稿で見てね",
+    video: "動画",
+    audio: "音声",
+    unplayable: "再生できなかったよ。元の投稿で見てね",
     report: "通報する",
     reportLabel: "{{address}} の投稿",
     sensitive: "センシティブな内容",

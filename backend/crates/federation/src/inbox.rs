@@ -35,7 +35,7 @@ use serde_json::Value;
 use tokuly_core::prelude::*;
 
 use crate::{
-    Federation, RemoteImage, RemotePost,
+    Federation, RemoteImage, RemoteMedia, RemoteMediaKind, RemotePost,
     as2::{self, id_of, ids_of, is_public, time_of},
     delivery::{self, Outgoing},
     documents, html,
@@ -75,38 +75,58 @@ const ACTIVITIES: &[&str] =
     &["Follow", "Undo", "Like", "Announce", "Accept", "Reject", "Block", "Create", "Update", "Delete"];
 const ACTORS: &[&str] = &["Person", "Service", "Application", "Group", "Organization"];
 
-/// The most pictures of one post that are shown; the rest stay a link.
-pub(crate) const MAX_IMAGES: usize = 4;
-/// The longest description of a picture kept.
+/// The most attachments of one post that are shown (pictures, videos and
+/// recordings together, as Mastodon takes them); the rest stay a link.
+pub(crate) const MAX_ATTACHMENTS: usize = 4;
+/// The longest description of an attachment kept.
 const MAX_ALT_CHARS: usize = 1500;
-/// The largest width or height believed of a picture (the proxy decides anyway).
+/// The largest width or height believed of an attachment (the proxy decides anyway).
 const MAX_SIDE: u64 = 16_384;
 
-/// A post's attachments as pictures to show (at most [`MAX_IMAGES`], each
-/// an image by its media type, its URL one `checked` accepts) and whether
-/// anything else is left that only its server shows (videos, audio, more).
-fn images_of(attachment: &Value, checked: impl Fn(&str) -> Option<String>) -> (Vec<RemoteImage>, bool) {
-    let mut images = Vec::new();
-    let mut rest = false;
+/// What a post's attachments are, as shown here.
+#[derive(Debug, Default, PartialEq)]
+struct Attachments {
+    images: Vec<RemoteImage>,
+    media: Vec<RemoteMedia>,
+    /// Something is left that only its server shows (more, or of another kind).
+    rest: bool,
+}
+
+/// A post's attachments (at most [`MAX_ATTACHMENTS`] shown), each a
+/// picture, a video or a recording by its media type (or its type, without
+/// one), at a URL `checked` accepts.
+fn attachments_of(attachment: &Value, checked: impl Fn(&str) -> Option<String>) -> Attachments {
+    let mut found = Attachments::default();
     for item in as2::values(attachment) {
         let media_type = item["mediaType"].as_str().unwrap_or_default();
-        let is_image = media_type.starts_with("image/") || (media_type.is_empty() && as2::has_type(item, "Image"));
+        let is = |prefix: &str, kind: &str| {
+            media_type.starts_with(prefix) || (media_type.is_empty() && as2::has_type(item, kind))
+        };
+        let kind = if is("image/", "Image") {
+            None
+        } else if is("video/", "Video") {
+            Some(RemoteMediaKind::Video)
+        } else if is("audio/", "Audio") {
+            Some(RemoteMediaKind::Audio)
+        } else {
+            found.rest = true;
+            continue;
+        };
         // An attachment by IRI alone is something only its server shows.
         let url = as2::urls(item).into_iter().find_map(&checked);
-        match url {
-            Some(url) if is_image && images.len() < MAX_IMAGES => {
-                let side = |value: &Value| value.as_u64().filter(|side| *side <= MAX_SIDE).unwrap_or(0) as u32;
-                images.push(RemoteImage {
-                    url,
-                    alt: remote::clean_text(as2::text(item, "name").map_or("", |(name, _)| name), MAX_ALT_CHARS),
-                    width: side(&item["width"]),
-                    height: side(&item["height"]),
-                });
-            }
-            _ => rest = true,
+        let (Some(url), true) = (url, found.images.len() + found.media.len() < MAX_ATTACHMENTS) else {
+            found.rest = true;
+            continue;
+        };
+        let side = |value: &Value| value.as_u64().filter(|side| *side <= MAX_SIDE).unwrap_or(0) as u32;
+        let alt = remote::clean_text(as2::text(item, "name").map_or("", |(name, _)| name), MAX_ALT_CHARS);
+        let (width, height) = (side(&item["width"]), side(&item["height"]));
+        match kind {
+            None => found.images.push(RemoteImage { url, alt, width, height }),
+            Some(kind) => found.media.push(RemoteMedia { kind, url, alt, width, height }),
         }
     }
-    (images, rest)
+    found
 }
 
 /// A post's content warning, as Mastodon writes it: the line in `summary`
@@ -497,8 +517,8 @@ impl Federation {
             .map(|language| language.split('-').next().unwrap_or_default().to_ascii_lowercase())
             .filter(|language| language.len() == 2 && language.chars().all(|c| c.is_ascii_lowercase()))
             .unwrap_or_default();
-        let (images, has_media) =
-            images_of(&object["attachment"], |url| self.check_remote_url(url).ok().map(|url| url.to_string()));
+        let attachments =
+            attachments_of(&object["attachment"], |url| self.check_remote_url(url).ok().map(|url| url.to_string()));
         RemotePost {
             author: signer.author(),
             uri: uri.to_owned(),
@@ -507,8 +527,9 @@ impl Federation {
             text: text.plain,
             content_warning,
             language,
-            has_media,
-            images,
+            has_media: attachments.rest,
+            images: attachments.images,
+            media: attachments.media,
             // A server's clock is not ours: never in the future.
             published_at: time_of(&object["published"]).map_or(now, |time| time.min(now)),
             edited_at: edited_at(object),
@@ -671,40 +692,60 @@ mod tests {
     #[test]
     fn pictures_are_taken_by_media_type_and_the_rest_stays_a_link() {
         let picture = |n: usize| json!({ "type": "Document", "mediaType": "image/webp", "url": format!("https://m.example/{n}.webp") });
-        let (images, rest) = images_of(&json!([picture(1), picture(2), picture(3), picture(4)]), https);
+        let Attachments { images, rest, .. } =
+            attachments_of(&json!([picture(1), picture(2), picture(3), picture(4)]), https);
         assert_eq!(images.len(), 4);
         assert!(!rest);
-        let (images, rest) = images_of(&json!([picture(1), picture(2), picture(3), picture(4), picture(5)]), https);
+        let Attachments { images, rest, .. } =
+            attachments_of(&json!([picture(1), picture(2), picture(3), picture(4), picture(5)]), https);
         assert_eq!((images.len(), rest), (4, true), "a fifth picture is left to its server");
 
-        let (images, rest) = images_of(
+        // Videos and recordings are taken too, in the same four; other kinds stay a link.
+        let found = attachments_of(
             &json!([
-                { "type": "Document", "mediaType": "video/mp4", "url": "https://m.example/v.mp4" },
+                { "type": "Document", "mediaType": "video/mp4", "url": "https://m.example/v.mp4", "name": "猫", "width": 640, "height": 360 },
                 { "type": "Audio", "url": "https://m.example/a.ogg" },
+                { "type": "Document", "mediaType": "application/pdf", "url": "https://m.example/a.pdf" },
+                picture(1), picture(2), picture(3),
             ]),
             https,
         );
-        assert!(images.is_empty() && rest);
+        assert_eq!(found.media.len(), 2);
+        assert_eq!(
+            found.media[0],
+            RemoteMedia {
+                kind: RemoteMediaKind::Video,
+                url: "https://m.example/v.mp4".into(),
+                alt: "猫".into(),
+                width: 640,
+                height: 360
+            }
+        );
+        assert_eq!(found.media[1].kind, RemoteMediaKind::Audio);
+        assert_eq!(found.images.len(), 2, "four attachments in all");
+        assert!(found.rest, "the PDF and the fourth picture");
     }
 
     #[test]
     fn picture_forms_of_other_servers_are_read() {
         // One object, a link object, a list of links, a type without a media type.
-        let (images, _) = images_of(&json!({ "type": "Image", "url": { "href": "https://m.example/a.png" } }), https);
+        let Attachments { images, .. } =
+            attachments_of(&json!({ "type": "Image", "url": { "href": "https://m.example/a.png" } }), https);
         assert_eq!(images[0].url, "https://m.example/a.png");
-        let (images, _) = images_of(
+        let Attachments { images, .. } = attachments_of(
             &json!([{ "mediaType": "image/png", "url": [{ "type": "Link", "href": "https://m.example/b.png" }] }]),
             https,
         );
         assert_eq!(images[0].url, "https://m.example/b.png");
         // A URL the check refuses is not a picture.
-        let (images, rest) = images_of(&json!([{ "type": "Image", "url": "http://10.0.0.1/c.png" }]), https);
+        let Attachments { images, rest, .. } =
+            attachments_of(&json!([{ "type": "Image", "url": "http://10.0.0.1/c.png" }]), https);
         assert!(images.is_empty() && rest);
-        assert_eq!(images_of(&Value::Null, https), (Vec::new(), false));
+        assert_eq!(attachments_of(&Value::Null, https), Attachments::default());
         // An attachment by IRI alone stays on its server.
-        assert_eq!(images_of(&json!("https://m.example/x"), https), (Vec::new(), true));
+        assert!(attachments_of(&json!("https://m.example/x"), https).rest);
         // A description written as a language map reads the same.
-        let (images, _) = images_of(
+        let Attachments { images, .. } = attachments_of(
             &json!([{ "type": "Image", "url": "https://m.example/f.png", "nameMap": { "ja": "海" } }]),
             https,
         );
@@ -713,7 +754,7 @@ mod tests {
 
     #[test]
     fn descriptions_and_sizes_are_kept_safe() {
-        let (images, _) = images_of(
+        let Attachments { images, .. } = attachments_of(
             &json!([{
                 "mediaType": "image/jpeg",
                 "url": "https://m.example/d.jpg",
@@ -726,8 +767,8 @@ mod tests {
         assert_eq!(images[0].alt, "海の写真 です");
         assert_eq!((images[0].width, images[0].height), (1600, 0), "an impossible side is unknown");
         let long = "あ".repeat(MAX_ALT_CHARS + 10);
-        let (images, _) =
-            images_of(&json!([{ "type": "Image", "url": "https://m.example/e.png", "name": long }]), https);
+        let Attachments { images, .. } =
+            attachments_of(&json!([{ "type": "Image", "url": "https://m.example/e.png", "name": long }]), https);
         assert_eq!(images[0].alt.chars().count(), MAX_ALT_CHARS);
     }
 }

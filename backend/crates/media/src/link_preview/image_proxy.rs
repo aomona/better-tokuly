@@ -132,8 +132,8 @@ fn signature_matches(core: &Core, kind: Kind, target: &str, signed: &str) -> boo
     })
 }
 
-/// Where a picture lives, seen from this instance.
-enum Origin {
+/// Where a picture (or a remote video, [`crate::remote_av`]) lives, seen from this instance.
+pub(crate) enum Origin {
     /// This instance's public media: served as it is (and gone when it is).
     OwnMedia,
     /// Anything else of this instance: never shown, never fetched.
@@ -141,7 +141,7 @@ enum Origin {
     Elsewhere,
 }
 
-fn origin_of(core: &Core, url: &Url) -> Origin {
+pub(crate) fn origin_of(core: &Core, url: &Url) -> Origin {
     let media = format!("{}/", core.cfg.media_url());
     if url.as_str().starts_with(&media) {
         return Origin::OwnMedia;
@@ -463,7 +463,7 @@ pub(crate) async fn expire(core: &Core, limit: i64) -> AppResult<u64> {
 
 /// What the per-client limit counts: the address, or its /64 for IPv6
 /// (one subscriber usually has a whole /64). `None` when unknown.
-fn client_key(ip: &str) -> Option<String> {
+pub(crate) fn client_key(ip: &str) -> Option<String> {
     match ip.parse::<IpAddr>().ok()? {
         IpAddr::V4(v4) => Some(v4.to_string()),
         IpAddr::V6(v6) => match v6.to_ipv4_mapped() {

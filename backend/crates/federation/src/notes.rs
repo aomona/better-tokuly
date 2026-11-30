@@ -91,6 +91,23 @@ pub struct RemoteImage {
     pub height: u32,
 }
 
+/// A video or a recording of a post from another server: its address there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteMedia {
+    pub kind: RemoteMediaKind,
+    pub url: String,
+    /// Its description, plain.
+    pub alt: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RemoteMediaKind {
+    Video,
+    Audio,
+}
+
 /// A public post from another server, its text sanitised ([`crate::html`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RemotePost {
@@ -104,10 +121,12 @@ pub struct RemotePost {
     /// The content warning's line when it is folded behind one (may be empty).
     pub content_warning: Option<String>,
     pub language: String,
-    /// It has videos or audio, or more pictures than are taken (linked, not shown).
+    /// It has attachments beyond those taken (more, or of another kind): linked, not shown.
     pub has_media: bool,
-    /// Its pictures, at most [`crate::inbox::MAX_IMAGES`].
+    /// Its pictures, and its videos and recordings: at most
+    /// [`crate::inbox::MAX_ATTACHMENTS`] in all.
     pub images: Vec<RemoteImage>,
+    pub media: Vec<RemoteMedia>,
     pub published_at: Time,
     pub edited_at: Option<Time>,
 }

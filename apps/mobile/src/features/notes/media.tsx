@@ -176,10 +176,15 @@ function VideoTile({ attachment }: { attachment: media.Attachment }) {
 }
 
 function VideoModal({ attachment, onClose }: { attachment: media.Attachment; onClose(): void }) {
+  const source = attachment.video?.hlsUrl || attachment.video?.mp4Url || attachment.url;
+  return <PlayerModal source={absolute(source)} onClose={onClose} />;
+}
+
+/** A video (or a recording) playing full screen with the native controls. */
+export function PlayerModal({ source, onClose }: { source: string; onClose(): void }) {
   const { t } = useTranslation("notes");
   const insets = useSafeAreaInsets();
-  const source = attachment.video?.hlsUrl || attachment.video?.mp4Url || attachment.url;
-  const player = useVideoPlayer(absolute(source), (created) => created.play());
+  const player = useVideoPlayer(source, (created) => created.play());
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <View className="flex-1 bg-black">

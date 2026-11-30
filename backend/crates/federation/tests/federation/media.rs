@@ -40,13 +40,19 @@ async fn avatars_and_pictures_come_through_the_proxy() {
     let post = &ctx.timeline(&yui).await[0];
     proxied(&post["author"]["avatar"]["url"], &remote);
     let images = post["remote"]["images"].as_array().unwrap();
-    assert_eq!(images.len(), 4, "four pictures at most");
+    // Four attachments at most, in the post's order: three pictures and the video.
+    assert_eq!(images.len(), 3);
+    let media = post["remote"]["media"].as_array().unwrap();
+    assert_eq!(media.len(), 1);
+    assert_eq!(media[0]["kind"], "REMOTE_MEDIA_KIND_VIDEO");
+    let video = media[0]["url"].as_str().unwrap();
+    assert!(video.contains("/media/remote-av/video/") && !video.contains(&remote.host()), "{video}");
     for image in images {
         proxied(&image["image"]["url"], &remote);
     }
     assert_eq!(images[0]["alt"], "写真1", "plain, without the direction override");
     assert_eq!((&images[0]["image"]["width"], &images[0]["image"]["height"]), (&json!(1200), &json!(800)));
-    // The video and the fifth picture stay a link.
+    // The pictures beyond stay a link.
     assert_eq!(post["remote"]["hasMedia"], true);
 }
 

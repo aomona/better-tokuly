@@ -8396,6 +8396,7 @@ dependencies = [
  "content_disposition",
  "encoding_rs",
  "futures",
+ "headers",
  "hex",
  "image",
  "infer",
