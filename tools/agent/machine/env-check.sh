@@ -52,7 +52,8 @@ pkg-config --exists webkit2gtk-4.1 libsoup-3.0 dbus-1 && ok "Tauri build deps in
 pgrep -f 'memguard.sh' >/dev/null && ok "memguard running" || bad "memguard not running (see docs/agents/machine.md)"
 pgrep -f 'diskguard.sh' >/dev/null && ok "diskguard running" || bad "diskguard not running"
 
-# The prepaid API key (claude-api wrapper): private file, spending under the cap, never in the repo.
+# The prepaid API key file: no longer used (no Fable, rules.md 11/30), but while it is on disk it stays
+# private and out of the repo.
 key="${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/secrets/anthropic-api-key"
 if [ -f "$key" ]; then
   [ "$(stat -c %a "$key")" = 600 ] && ok "API key file is private (600)" || bad "API key file mode is $(stat -c %a "$key"), expected 600"
