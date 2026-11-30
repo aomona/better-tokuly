@@ -605,9 +605,13 @@ async fn heartbeats_make_the_audience_the_viewer_count_and_the_viewer_list() {
     assert_eq!(ctx.reason(STREAMS, "ReportWatching", None, &watch(&"x".repeat(65))).await, "CLIENT_ID_INVALID");
 
     // The next sample makes it the viewer count (the largest of the sources) and the peak, and tells the viewers.
+    // Other tests' samples go over every stream on the air, this one too, and one taken while the
+    // heartbeats above were coming in told the viewers a smaller audience (#1015): the push that
+    // counts is the one with all four. When such a sample got there after the four, it sent that
+    // push, and this one, finding nothing changed, sends none.
     ctx.live.sample_viewers(&[(sid(&stream), 2)].into_iter().collect()).await.unwrap();
     let stats = wait_for(&mut topic, |push| match push {
-        Push::Stats(stats) => Some(stats),
+        Push::Stats(stats) if stats.viewer_count == 4 => Some(stats),
         _ => None,
     })
     .await;
