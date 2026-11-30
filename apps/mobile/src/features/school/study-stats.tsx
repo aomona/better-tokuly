@@ -78,14 +78,17 @@ export function Summary() {
                   accessibilityLabel={`${dayLabel(day.date, i18n.language)} ${studyTime(day.seconds, i18n.language)}`}
                   className="h-full flex-1 items-center justify-end gap-1"
                 >
-                  <View
-                    className={`w-full max-w-8 rounded-t-md ${
-                      day.seconds > 0
-                        ? `border-2 border-b-0 border-ink ${day.date === today ? "bg-lime" : "bg-brand"}`
-                        : "h-0.5 bg-surface-3"
-                    }`}
-                    style={day.seconds > 0 ? { height: `${day.percent}%` } : undefined}
-                  />
+                  {/* The bar's own space: its height is a share of what the weekday leaves. */}
+                  <View className="w-full flex-1 items-center justify-end">
+                    <View
+                      className={`w-full max-w-8 rounded-t-md ${
+                        day.seconds > 0
+                          ? `border-2 border-b-0 border-ink ${day.date === today ? "bg-lime" : "bg-brand"}`
+                          : "h-0.5 bg-surface-3"
+                      }`}
+                      style={day.seconds > 0 ? { height: `${day.percent}%` } : undefined}
+                    />
+                  </View>
                   {data.days.length <= 7 && (
                     <Text
                       className={`text-[10px] font-black ${day.date === today ? "text-ink" : "text-ink-faint"}`}

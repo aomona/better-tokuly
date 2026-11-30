@@ -1,0 +1,61 @@
+appId: app.tokuly.mobile
+name: The study log and its totals; log time afterwards, change a session, delete it
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/study-log.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+
+- tapOn: { id: "tab-me" }
+- scrollUntilVisible:
+    element: { id: "me-school" }
+- tapOn: { id: "me-school" }
+- tapOn: { id: "school-timer-entry" }
+
+# This week's totals by day and subject, then the year's calendar.
+- scrollUntilVisible:
+    element: { id: "school-summary" }
+- tapOn: { id: "summary-period-month" }
+- assertVisible: { id: "summary-total" }
+- scrollUntilVisible:
+    element: { id: "school-heatmap" }
+
+# Time the timer missed, logged afterwards: an hour that ends now, for 数学.
+- scrollUntilVisible:
+    element: { id: "log-add" }
+- tapOn: { id: "log-add" }
+- extendedWaitUntil:
+    visible: { id: "log-save" }
+    timeout: 15000
+- tapOn: "数学"
+- tapOn: { id: "log-save" }
+- tapOn: "OK"
+
+# The newest session now is the hour by hand: its memo changes, then it goes.
+- scrollUntilVisible:
+    element: "手入力|Logged by hand"
+- tapOn: "手入力|Logged by hand"
+- extendedWaitUntil:
+    visible: { id: "session-memo" }
+    timeout: 15000
+- tapOn: { id: "session-memo" }
+- inputText: "past paper"
+- hideKeyboard
+- tapOn: { id: "session-save" }
+- extendedWaitUntil:
+    visible: ".*past paper.*"
+    timeout: 15000
+- tapOn: ".*past paper.*"
+- extendedWaitUntil:
+    visible: { id: "session-delete" }
+    timeout: 15000
+- tapOn: { id: "session-delete" }
+- tapOn: "削除する|Delete"
+- extendedWaitUntil:
+    notVisible: ".*past paper.*"
+    timeout: 15000
