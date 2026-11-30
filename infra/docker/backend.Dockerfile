@@ -35,7 +35,7 @@ RUN cargo install cargo-about --version "${CARGO_ABOUT_VERSION}" --locked --feat
 # layer cache (CI keeps one in the registry) skips what did not change:
 #
 #   1. third-party dependencies   change with Cargo.lock
-#   2. the generated API crate    changes with proto/ (and is the slowest crate)
+#   2. the generated API crates   change with proto/ (and are the slowest)
 #   3. everything else            changes with every commit
 #
 # cargo-chef writes the recipe for layer 1: the manifests with every crate of
@@ -53,10 +53,9 @@ FROM toolchain AS build
 # `release` for the published images, `ci` for the ones CI tests against
 # (see backend/Cargo.toml).
 ARG PROFILE=release
-# Parallel Rust jobs for regular builds. The generated API compile gets a tighter cap below, since
-# its release-mode LTO can exceed the 16 GiB CI runner's memory.
+# Parallel Rust jobs. The generated API is one crate per package (#1025): its largest compile
+# takes under 2 GiB, so its layer needs no tighter cap on the 16 GiB CI runner.
 ARG CARGO_BUILD_JOBS=default
-ARG CARGO_BUILD_JOBS_API=2
 COPY --from=planner /recipe.json /recipe.json
 RUN cargo chef cook --profile "$PROFILE" --locked -p tokuly-server --recipe-path /recipe.json
 
@@ -66,7 +65,7 @@ COPY proto /src/proto
 COPY backend/crates/proto ./crates/proto
 # Newer than the stub that cargo-chef compiled in its place.
 RUN find crates/proto /src/proto /src/buf.yaml /src/buf.lock -exec touch {} + \
- && cargo build --profile "$PROFILE" --locked --jobs "$CARGO_BUILD_JOBS_API" -p tokuly-server
+ && cargo build --profile "$PROFILE" --locked --jobs "$CARGO_BUILD_JOBS" -p tokuly-server
 
 COPY backend ./
 # Cargo decides by modification time what to rebuild. The API crate's inputs
