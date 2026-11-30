@@ -39,8 +39,33 @@ jest.mock("@react-native-segmented-control/segmented-control", () =>
 );
 
 // The native bottom sheet (`@expo/ui`, Compose / SwiftUI): tests see its content while it is open.
-jest.mock("@expo/ui/community/bottom-sheet", () => ({
-  __esModule: true,
-  default: ({ index, children }: { index?: number; children: unknown }) =>
-    index === -1 ? null : children,
-}));
+// Its imperative close() completes the same callbacks as a native dismissal.
+jest.mock("@expo/ui/community/bottom-sheet", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+
+  return {
+    __esModule: true,
+    default: React.forwardRef<
+      { close(): void },
+      {
+        index?: number;
+        children: React.ReactNode;
+        onClose?(): void;
+        onDismiss?(): void;
+      }
+    >(function BottomSheet({ index, children, onClose, onDismiss }, ref) {
+      React.useImperativeHandle(
+        ref,
+        () => ({
+          close() {
+            onClose?.();
+            onDismiss?.();
+          },
+        }),
+        [onClose, onDismiss],
+      );
+
+      return index === -1 ? null : children;
+    }),
+  };
+});
