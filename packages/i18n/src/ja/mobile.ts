@@ -285,7 +285,6 @@ export default {
     editLists: "リストとアンテナを編集（Web）",
     react: "リアクション",
     share: "シェアする",
-    editOnWeb: "編集する（Web）",
     reportOnWeb: "通報する（Web）",
     defaultAudience: "いつもの公開範囲",
     leaveTitle: "書きかけのノート、どうする？",

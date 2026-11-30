@@ -285,7 +285,6 @@ export default {
     editLists: "Edit lists and antennas (web)",
     react: "React",
     share: "Share",
-    editOnWeb: "Edit (web)",
     reportOnWeb: "Report (web)",
     defaultAudience: "Your usual audience",
     leaveTitle: "What about this note?",

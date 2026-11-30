@@ -78,3 +78,4 @@ export {
   timelineQuery,
   withFreshEntries,
 } from "./timeline";
+export { editChanges, editRequest, noteEditsQuery } from "./edit";

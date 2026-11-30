@@ -1,7 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type notes, toMillis } from "@tokuly/api";
-import { charCount, NOTE_MAX_CHARS, notesKeys, patchNote } from "@tokuly/core/notes";
+import {
+  charCount,
+  editChanges,
+  editRequest,
+  NOTE_MAX_CHARS,
+  noteEditsQuery,
+  notesKeys,
+  patchNote,
+} from "@tokuly/core/notes";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -19,18 +27,7 @@ export function EditDialog({ note, onClose }: { note: notes.Note; onClose(): voi
   const [text, setText] = useState(note.text);
   const [warning, setWarning] = useState(note.contentWarningText);
   const save = useMutation({
-    mutationFn: () =>
-      noteClient().editNote({
-        noteId: note.id,
-        text,
-        contentWarning: note.contentWarning,
-        contentWarningText: warning,
-        attachmentDetails: note.attachmentDetails.map(({ assetId, altText, sensitive }) => ({
-          assetId,
-          altText,
-          sensitive,
-        })),
-      }),
+    mutationFn: () => noteClient().editNote(editRequest(note, text, warning)),
     onSuccess: (response) => {
       const updated = response.note;
       if (updated)
@@ -54,7 +51,7 @@ export function EditDialog({ note, onClose }: { note: notes.Note; onClose(): voi
             {t("visibility.cancel")}
           </Button>
           <Button
-            disabled={over || (text === note.text && warning === note.contentWarningText)}
+            disabled={over || !editChanges(note, text, warning)}
             loading={save.isPending}
             onClick={() => save.mutate()}
           >
@@ -87,10 +84,7 @@ export function EditDialog({ note, onClose }: { note: notes.Note; onClose(): voi
 /** The earlier versions of an edited note, newest first. */
 export function HistoryDialog({ note, onClose }: { note: notes.Note; onClose(): void }) {
   const { t, i18n } = useTranslation("notes");
-  const query = useQuery({
-    queryKey: notesKeys.edits(note.id),
-    queryFn: async () => (await noteClient().listNoteEdits({ noteId: note.id })).edits,
-  });
+  const query = useQuery(noteEditsQuery(noteClient, note.id));
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()} title={t("edit.history")}>
       <ol className="flex flex-col gap-3" data-testid="note-history">
