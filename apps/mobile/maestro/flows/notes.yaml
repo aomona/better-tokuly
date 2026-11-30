@@ -13,9 +13,7 @@ env:
       PASSWORD: ${PASSWORD}
 
 # The friends' timeline has the friend's note; a like shows at once.
-- runFlow:
-    file: ../subflows/open-tab.yaml
-    env: { TAB: tab-notes }
+- tapOn: { id: "tab-notes" }
 - extendedWaitUntil:
     visible: ${output.friendNote}
     timeout: 30000
