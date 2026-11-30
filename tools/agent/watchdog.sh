@@ -6,6 +6,14 @@ repo="fa0311/better-tokuly"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 repo_root="$(git -C "$script_dir" rev-parse --show-toplevel)" || exit 1
 cd "$repo_root" || exit 1
+# The hourly checks run from this checkout (~/tokuly-dev/bin links into it): a checkout left behind
+# main checked the machine against old rules (#1001 sat unused for a while). Clean main follows origin.
+if [ "$(git branch --show-current)" = main ] && [ -z "$(git status --porcelain)" ]; then
+  before=$(git rev-parse HEAD)
+  git pull -q --ff-only origin main 2>/dev/null || echo "FAIL this checkout cannot fast-forward to origin/main"
+  # Rerun as the version just pulled, once.
+  [ "$(git rev-parse HEAD)" != "$before" ] && [ -z "${WATCHDOG_PULLED:-}" ] && WATCHDOG_PULLED=1 exec "$0" "$@"
+fi
 state=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/run/watchdog.since
 mkdir -p "$(dirname "$state")" || exit 1
 since=$(cat "$state" 2>/dev/null || true)
