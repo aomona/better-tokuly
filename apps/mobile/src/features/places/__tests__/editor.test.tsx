@@ -20,6 +20,7 @@ jest.mock("#/features/session/store", () => ({
 }));
 jest.mock("#/platform/location", () => ({
   positionSoon: jest.fn(),
+  RECENT_FIX_MS: 3 * 60_000,
   readLocationAccess: async () => ({ servicesEnabled: true, foreground: "granted" }),
   askForegroundAccess: jest.fn(),
 }));
@@ -96,7 +97,11 @@ async function show(children: ReactNode) {
 beforeEach(() => {
   mockParams = {};
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  jest.mocked(positionSoon).mockResolvedValue({ ...here, accuracyMeters: 10 } as never);
+  jest.mocked(positionSoon).mockResolvedValue({
+    ...here,
+    accuracyMeters: 10,
+    recordedAt: Date.now(),
+  } as never);
 });
 afterEach(() => jest.clearAllMocks());
 
@@ -191,11 +196,26 @@ describe("checking in", () => {
     expect(written[0]?.request).toMatchObject({ where: { case: "position", value: here } });
   });
 
-  it("says so when the phone cannot tell where it is", async () => {
-    jest.mocked(positionSoon).mockResolvedValue(null);
+  it("says so when the phone cannot tell where it is now, and asks again", async () => {
+    jest.mocked(positionSoon).mockResolvedValueOnce(null);
+    const written = signIn();
+    await show(<CheckInScreen />);
+    expect(await screen.findByText(/いまどこにいるか、わからなかったよ/)).toBeTruthy();
+    expect(screen.getByTestId("check-in-submit").props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId("check-in-retry-position"));
+    await fireEvent.press(await screen.findByTestId("check-in-submit"));
+    await waitFor(() => expect(written).toHaveLength(1));
+    expect(written[0]?.request).toMatchObject({ where: { case: "position", value: here } });
+  });
+
+  it("takes no position from longer ago than a few minutes", async () => {
+    jest.mocked(positionSoon).mockResolvedValue({
+      ...here,
+      accuracyMeters: 10,
+      recordedAt: Date.now() - 10 * 60_000,
+    } as never);
     signIn();
     await show(<CheckInScreen />);
-    expect(await screen.findByText(/現在地がわかりませんでした/)).toBeTruthy();
-    expect(screen.getByTestId("check-in-submit").props.accessibilityState.disabled).toBe(true);
+    expect(await screen.findByText(/いまどこにいるか、わからなかったよ/)).toBeTruthy();
   });
 });

@@ -93,12 +93,19 @@ export async function currentPosition(): Promise<OwnPosition | null> {
   }
 }
 
+/** How old a fix may be to stand for where the phone is now. */
+export const RECENT_FIX_MS = 3 * 60_000;
+
 /**
  * A fix for a screen that waits on it: a fresh one if it comes within
- * `withinMs`, else the last one the device knows, else `null`. (A fresh fix
- * can take as long as the device likes to find one.)
+ * `withinMs`, else the last one the device knows if it is recent
+ * (`maxAgeMs`), else `null`. (A fresh fix can take as long as the device
+ * likes to find one, and the last one may be from the morning.)
  */
-export async function positionSoon(withinMs = 8_000): Promise<OwnPosition | null> {
+export async function positionSoon(
+  withinMs = 8_000,
+  maxAgeMs = RECENT_FIX_MS,
+): Promise<OwnPosition | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), withinMs);
@@ -107,8 +114,9 @@ export async function positionSoon(withinMs = 8_000): Promise<OwnPosition | null
   clearTimeout(timer);
   if (fresh) return fresh;
   try {
-    const last = await Location.getLastKnownPositionAsync();
-    return last ? toOwnPosition(last) : null;
+    const last = await Location.getLastKnownPositionAsync({ maxAge: maxAgeMs });
+    // Checked here as well: the option is the platform's to honour.
+    return last && Date.now() - last.timestamp <= maxAgeMs ? toOwnPosition(last) : null;
   } catch {
     return null;
   }

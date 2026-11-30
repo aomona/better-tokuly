@@ -15,7 +15,7 @@ import { FriendPicker } from "#/features/friends/friend-picker";
 import { GazetteerCredit } from "#/features/history/parts";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
-import { asAccount, NS, placeClient, useDevicePosition, usePlace } from "./data";
+import { asAccount, isRecent, NS, placeClient, useDevicePosition, usePlace } from "./data";
 import { PlaceBubble } from "./parts";
 
 const MAX_MESSAGE = 200;
@@ -155,8 +155,9 @@ function TagIcon() {
 /** Where the phone is, what the spot is called, and the places around it. */
 function useHere(enabled: boolean) {
   const { i18n } = useTranslation(NS);
-  const position = useDevicePosition(enabled);
-  const at = position.data ?? null;
+  // Asked again every minute: "here" is where the phone is now, not where it was.
+  const position = useDevicePosition(enabled, 60_000);
+  const at = isRecent(position.data) ? (position.data ?? null) : null;
   const area = useQuery({
     queryKey: at ? placeKeys.reverse(at, i18n.language) : ["geo", "reverse", "none"],
     queryFn: () => placeClient().reverseGeocode({ position: at!, language: i18n.language }),
@@ -173,6 +174,8 @@ function useHere(enabled: boolean) {
   });
   return {
     pending: position.isPending,
+    refreshing: position.isFetching,
+    retry: () => void position.refetch(),
     position: at,
     areaName: area.data?.result?.name ?? "",
     nearby: at ? nearbyPlaces(around.data?.results ?? [], at) : [],
@@ -191,7 +194,20 @@ function HerePicker({
 }) {
   const { t } = useTranslation(NS);
   if (here.pending) return <Spinner />;
-  if (!here.position) return <ErrorNote>{t("checkIn.noPosition")}</ErrorNote>;
+  if (!here.position)
+    return (
+      <View className="gap-2">
+        <ErrorNote>{t("mobile:places.noRecentPosition")}</ErrorNote>
+        <Button
+          testID="check-in-retry-position"
+          variant="secondary"
+          loading={here.refreshing}
+          onPress={here.retry}
+        >
+          {t("common:actions.retry")}
+        </Button>
+      </View>
+    );
   const choices = [
     {
       id: null,

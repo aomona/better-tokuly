@@ -7,8 +7,11 @@ jest.mock("expo-location", () => ({
   getLastKnownPositionAsync: jest.fn(),
 }));
 
-const fix = (latitude: number) =>
-  ({ coords: { latitude, longitude: 139.7, accuracy: 20 }, timestamp: 0 }) as never;
+const fix = (latitude: number, ageMs = 0) =>
+  ({
+    coords: { latitude, longitude: 139.7, accuracy: 20 },
+    timestamp: Date.now() - ageMs,
+  }) as never;
 
 describe("positionSoon", () => {
   it("takes a fresh fix that comes in time", async () => {
@@ -20,6 +23,13 @@ describe("positionSoon", () => {
     jest.mocked(Location.getCurrentPositionAsync).mockReturnValue(new Promise(() => {}));
     jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(fix(35.2));
     expect((await positionSoon(10))?.lat).toBe(35.2);
+  });
+
+  it("takes no last fix older than a few minutes", async () => {
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValue(new Promise(() => {}));
+    jest.mocked(Location.getLastKnownPositionAsync).mockResolvedValue(fix(35.2, 4 * 60_000));
+    expect(await positionSoon(10)).toBeNull();
+    expect(Location.getLastKnownPositionAsync).toHaveBeenLastCalledWith({ maxAge: 3 * 60_000 });
   });
 
   it("is null when the device knows nothing", async () => {

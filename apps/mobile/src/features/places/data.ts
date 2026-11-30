@@ -4,7 +4,12 @@ import { historyQueries } from "@tokuly/core/history";
 import { type LatLng, placeKeys, placeQueries, withDismissed } from "@tokuly/core/places";
 import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
-import { askForegroundAccess, positionSoon, readLocationAccess } from "#/platform/location";
+import {
+  askForegroundAccess,
+  positionSoon,
+  RECENT_FIX_MS,
+  readLocationAccess,
+} from "#/platform/location";
 
 /**
  * Places in the query cache. The keys, query options and rules are
@@ -102,21 +107,34 @@ export function useDismissed(userId: string) {
  * permission is asked for if it never was); `null` when the phone cannot
  * or may not tell. Nothing sends it anywhere by itself.
  */
-export async function devicePosition(): Promise<LatLng | null> {
+export async function devicePosition(): Promise<DevicePosition | null> {
   let access = await readLocationAccess();
   if (access.foreground === "undetermined") access = await askForegroundAccess();
   if (access.foreground !== "granted" || !access.servicesEnabled) return null;
   const fix = await positionSoon();
-  return fix ? { lat: fix.lat, lng: fix.lng } : null;
+  return fix ? { lat: fix.lat, lng: fix.lng, at: fix.recordedAt } : null;
 }
 
-/** The phone's position, once for a while (`devicePosition`). */
-export function useDevicePosition(enabled = true) {
+/** Where the phone was, and when (ms) the fix was taken. */
+export interface DevicePosition extends LatLng {
+  at: number;
+}
+
+/** Whether a position still stands for where the phone is now (`RECENT_FIX_MS`). */
+export const isRecent = (position: DevicePosition | null | undefined, now = Date.now()) =>
+  Boolean(position && now - position.at <= RECENT_FIX_MS);
+
+/**
+ * The phone's position (`devicePosition`). `everyMs` asks again that often
+ * while the screen is open: a screen that acts on "here" keeps it recent.
+ */
+export function useDevicePosition(enabled = true, everyMs?: number) {
   return useQuery({
     queryKey: ["geo", "device-position"],
     queryFn: devicePosition,
     enabled,
     staleTime: 30_000,
+    refetchInterval: everyMs,
     retry: false,
   });
 }

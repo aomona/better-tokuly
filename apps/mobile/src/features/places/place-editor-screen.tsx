@@ -52,6 +52,10 @@ import { asAccount, devicePosition, NS, placeClient, useDevicePosition, usePlace
 
 const NO_CATEGORY = "none";
 
+/** Only the spot of the phone's position: a place has no "when". */
+const spotOf = (position: { lat: number; lng: number } | null | undefined): LatLng | null =>
+  position ? { lat: position.lat, lng: position.lng } : null;
+
 /**
  * `/places/new`: a new place, pin first. A suggestion or a search hit
  * gives it a spot, a name or a kind (`lat`, `lng`, `name`, `label`);
@@ -76,7 +80,7 @@ export function NewPlaceScreen() {
   if (!given && here.isPending) return <Spinner />;
   return (
     <PlaceEditor
-      initial={newPlaceForm(draft, given ?? here.data ?? DEFAULT_CENTER, (label) =>
+      initial={newPlaceForm(draft, given ?? spotOf(here.data) ?? DEFAULT_CENTER, (label) =>
         t(`labels.${labelMeta(label).key}`),
       )}
     />
@@ -396,7 +400,7 @@ function EditorMap({ form, onMove }: { form: PlaceForm; onMove(center: LatLng): 
       Alert.alert(t("editor.noPosition"));
       return;
     }
-    onMove(position);
+    onMove(spotOf(position)!);
     camera.current?.easeTo({ center: [position.lng, position.lat], duration: 600 });
   };
 
