@@ -1,6 +1,6 @@
 import { Check, ChevronDown } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, ScrollView, Switch, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { useTheme } from "#/lib/theme";
 import { Sheet } from "./sheet";
 
@@ -70,7 +70,6 @@ export function ChoiceRow<T extends string>({
   testID?: string;
 }) {
   const { colors } = useTheme();
-  const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const current = choices.find((choice) => choice.value === value);
   return (
@@ -90,33 +89,31 @@ export function ChoiceRow<T extends string>({
         <ChevronDown size={18} color={colors["ink-faint"]} />
       </Pressable>
       <Sheet visible={open} onClose={() => setOpen(false)}>
-        <View style={{ maxHeight: height * 0.8 }}>
-          <Text className="px-4 pb-2 text-center font-black text-ink-soft">{label}</Text>
-          <ScrollView>
-            {choices.map((choice) => {
-              const selected = choice.value === value;
-              return (
-                <Pressable
-                  key={choice.value}
-                  testID={testID && `${testID}-${choice.value}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    setOpen(false);
-                    if (!selected) onChange(choice.value);
-                  }}
-                  className={`flex-row items-center gap-3 rounded-2xl px-4 py-3 ${selected ? "bg-brand-soft" : "active:bg-surface-2"}`}
-                >
-                  <View className="flex-1">
-                    <Text className="text-base font-black text-ink">{choice.label}</Text>
-                    {choice.hint && <Text className="text-xs text-ink-soft">{choice.hint}</Text>}
-                  </View>
-                  {selected && <Check size={20} color={colors.brand} />}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
+        <Text className="px-4 pb-2 text-center font-black text-ink-soft">{label}</Text>
+        <ScrollView>
+          {choices.map((choice) => {
+            const selected = choice.value === value;
+            return (
+              <Pressable
+                key={choice.value}
+                testID={testID && `${testID}-${choice.value}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  setOpen(false);
+                  if (!selected) onChange(choice.value);
+                }}
+                className={`flex-row items-center gap-3 rounded-2xl px-4 py-3 ${selected ? "bg-brand-soft" : "active:bg-surface-2"}`}
+              >
+                <View className="flex-1">
+                  <Text className="text-base font-black text-ink">{choice.label}</Text>
+                  {choice.hint && <Text className="text-xs text-ink-soft">{choice.hint}</Text>}
+                </View>
+                {selected && <Check size={20} color={colors.brand} />}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </Sheet>
     </>
   );
