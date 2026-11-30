@@ -70,6 +70,11 @@ else bad "/dev/kvm missing or not writable: check the agent container's compose 
 [ -x "${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/android/emulator/emulator" ] && [ -x "$HOME/.maestro/bin/maestro" ] \
   && ok "Android SDK, emulator and Maestro installed (tools/agent/android.sh)" \
   || bad "Android tooling missing ($TOKULY_DEV_HOME/android, ~/.maestro)"
+# One emulator for every agent: adb and maestro wait for its lock (machine/emulator-lock).
+for program in "${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/android/platform-tools/adb" "$HOME/.maestro/bin/maestro"; do
+  cmp -s "$program" "$(dirname "$(readlink -f "$0")")/emulator-lock" && [ -x "$program.real" ] \
+    && ok "${program##*/} takes the emulator's lock" || bad "${program##*/} is not wrapped by emulator-lock: run setup-android.sh"
+done
 note "emulator: $("${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/bin/android.sh" status 2>/dev/null | head -1)"
 note "virtualisation: $(systemd-detect-virt 2>/dev/null || echo unknown)"
 exit $fail

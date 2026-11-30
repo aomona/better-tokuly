@@ -27,6 +27,16 @@ c=$ANDROID_AVD_HOME/tokuly-small.avd/config.ini
 sed -i '/^hw\.\(lcd\.width\|lcd\.height\|lcd\.density\|ramSize\)=/d' "$c"
 printf 'hw.lcd.width=320\nhw.lcd.height=640\nhw.lcd.density=160\nhw.ramSize=1536M\n' >>"$c"
 [ -x "$HOME/.maestro/bin/maestro" ] || curl -fsSL https://get.maestro.mobile.dev | bash
+# Agents share one emulator: adb and maestro are wrapped so that installs and Maestro runs wait
+# for its lock wherever they are called from (an APK installed over another agent's run during
+# its screenshots, 11/30). The real programs stay next to them as `<name>.real`; rerun after an
+# SDK or Maestro update replaced one.
+for program in "$ANDROID_HOME/platform-tools/adb" "$HOME/.maestro/bin/maestro"; do
+  if ! cmp -s "$program" "$(dirname "$0")/emulator-lock"; then
+    [ -e "$program.real" ] && grep -q TOKULY_EMULATOR_LOCK "$program" 2>/dev/null || mv "$program" "$program.real"
+    cp "$(dirname "$0")/emulator-lock" "$program" && chmod +x "$program"
+  fi
+done
 echo "ready: $(dirname "$0")/../android.sh start"
 
 # Local Android builds share 16 cores with every agent's Rust build: one ABI (the emulator's) and
