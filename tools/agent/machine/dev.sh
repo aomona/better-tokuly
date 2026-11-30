@@ -70,7 +70,21 @@ case "${1:-}" in
     export TOKULY_RT_PUBLIC_WT_URL=https://127.0.0.1:54433/rt TOKULY_RT_PUBLIC_WS_URL=ws://localhost:58082/rt/ws
     # Web engineers in their own checkouts run dev servers on 53010-53039 against this API.
     export TOKULY_RT_ALLOWED_ORIGINS="$(for p in $(seq 53010 53039); do printf 'http://localhost:%s,' "$p"; done | sed 's/,$//')"
-    nohup "$BIN" all >"$LOGS/tokuly.log" 2>&1 & echo $! >"$RUN/api.pid" ;;
+    nohup "$BIN" all >"$LOGS/tokuly.log" 2>&1 & echo $! >"$RUN/api.pid"
+    # Until the first stable release migrations are edited in place (backend/README.md), and the kept
+    # database then refuses the new binary (0900 and 0300 on 11/30, with the dev API down for hours):
+    # recreate it once, as `dev.sh api fresh` would.
+    if [ "${2:-}" != fresh ]; then
+      for _ in $(seq 1 60); do
+        curl -fs -o /dev/null http://127.0.0.1:58081/healthz && break
+        if grep -q 'was previously applied but has been modified' "$LOGS/tokuly.log"; then
+          echo "dev API: a migration it had applied was edited; recreating the dev database" >&2
+          exec "$(readlink -f "$0")" api fresh
+        fi
+        kill -0 "$(cat "$RUN/api.pid")" 2>/dev/null || break
+        sleep 1
+      done
+    fi ;;
   web)
     stop_one web
     cd "$REPO/apps/web"; browser_addresses 58081
