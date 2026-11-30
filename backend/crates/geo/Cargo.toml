@@ -48,6 +48,10 @@ polyline.workspace = true
 tzf-rs.workspace = true
 # Bundled boundary and gazetteer data is gzip-compressed.
 flate2 = "1.1"
+# Location history imports: GPX files, and Takeout archives.
+gpx.workspace = true
+time.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 # A gateway and a WebSocket client, to see subscriptions end.
