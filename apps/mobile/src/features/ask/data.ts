@@ -12,7 +12,7 @@ import { api } from "#/lib/api";
  * and item IDs, and what is cached is what the server returned.
  */
 export const boxClient = () => api().service(ask.QuestionBoxService);
-const complimentClient = () => api().service(ask.ComplimentService);
+export const complimentClient = () => api().service(ask.ComplimentService);
 
 /**
  * The account a change to the box is made as, taken before anything awaits:
@@ -57,7 +57,7 @@ export function useQuestion(id: string) {
   return useQuery({ ...boxQueries.question(boxClient, id), enabled: id !== "" });
 }
 
-/** Flames the viewer has not looked at yet (the polls themselves are on the web). */
+/** Flames the viewer has not looked at yet. */
 export function useUnseenFlames(): number {
   return (
     useQuery({

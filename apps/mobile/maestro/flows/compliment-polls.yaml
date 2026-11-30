@@ -1,0 +1,46 @@
+appId: app.tokuly.mobile
+name: Play a round of compliment polls to the end, and see its reward
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/compliment-polls.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: ask }
+- scrollUntilVisible:
+    element: { id: "ask-polls-row" }
+- tapOn: { id: "ask-polls-row" }
+- extendedWaitUntil:
+    visible: { id: "poll-progress", text: "1 / 12" }
+    timeout: 15000
+- takeScreenshot: 51-ask-poll
+
+# Shuffle brings in someone else, skip moves on without a flame.
+- tapOn: { id: "poll-shuffle" }
+- tapOn: { id: "poll-skip" }
+- extendedWaitUntil:
+    visible: { id: "poll-progress", text: "2 / 12" }
+    timeout: 15000
+
+# Every other poll answered with the first friend shown, until the round is over.
+- repeat:
+    while:
+      notVisible: { id: "poll-cooldown" }
+    times: 20
+    commands:
+      - tapOn:
+          id: "poll-choice-0"
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 2000
+- extendedWaitUntil:
+    visible: { id: "poll-reward" }
+    timeout: 15000
+- assertVisible: { id: "poll-countdown" }
+- takeScreenshot: 52-ask-poll-done

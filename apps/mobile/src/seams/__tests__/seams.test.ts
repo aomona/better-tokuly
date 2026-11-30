@@ -80,6 +80,7 @@ describe("the features on the seams", () => {
       "ask/answer/[id]",
       "ask/inbox",
       "ask/index",
+      "ask/polls",
       "ask/q/[id]",
       "ask/sent",
       "ask/u/[handle]",

@@ -327,7 +327,6 @@ export default {
     onWeb: "Opens on the web",
     settingsOnWeb: "Intro line, muted words and blocks (web)",
     prompts: "Prompts (web)",
-    polls: "Compliment polls (web)",
     flames: "Flames you got (web)",
     more: "Show more",
     actions: "What you can do with this question",

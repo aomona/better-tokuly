@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePendingAsk } from "./guest-return";
-import { countdownClock, localized, parseMutedWords, signature, wrapText } from "./model";
+import { localized, parseMutedWords, signature, wrapText } from "./model";
 import { noteServerTime, serverNow } from "./server-clock";
 
 describe("localized", () => {
@@ -12,18 +12,6 @@ describe("localized", () => {
   it("falls back to the other language, and to nothing", () => {
     expect(localized({ ja: "", en: "Only English" } as never, "ja")).toBe("Only English");
     expect(localized(undefined, "ja")).toBe("");
-  });
-});
-
-describe("countdownClock", () => {
-  it("shows minutes and seconds, then hours", () => {
-    expect(countdownClock(59_000)).toBe("00:59");
-    expect(countdownClock(3_599_000)).toBe("59:59");
-    expect(countdownClock(3_723_000)).toBe("1:02:03");
-  });
-  it("rounds a started second up and never goes below zero", () => {
-    expect(countdownClock(1)).toBe("00:01");
-    expect(countdownClock(-5000)).toBe("00:00");
   });
 });
 

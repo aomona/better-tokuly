@@ -1,7 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ask, type common, errorReason, toMillis } from "@tokuly/api";
-import { askKeys } from "@tokuly/core/ask";
+import { ask, type common, errorReason } from "@tokuly/api";
+import {
+  askKeys,
+  complimentQueries,
+  countdownClock,
+  PICK_HOLD_MS,
+  roundFinished,
+  roundOpensAt,
+  stillCooling,
+} from "@tokuly/core/ask";
 import { Flame, Shuffle, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -15,18 +23,12 @@ import { dopamineFactor } from "#/lib/appearance";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { complimentClient } from "./api";
-import { countdownClock, localized } from "./model";
+import { localized } from "./model";
 import { askError, toastError } from "./parts";
 import { serverNow } from "./server-clock";
 
 /** Tile colours of the four choices, in order. */
 const TINTS = ["bg-sky", "bg-pink", "bg-lime", "bg-sun"] as const;
-
-/** How long the pick is celebrated before the next poll comes in, at ドパガキ度 3. */
-const PICK_HOLD_MS = 650;
-
-/** After the server answered "still cooling down" to a start, the clock stays up at least this long before start is offered again. */
-const STILL_COOLING_MS = 3000;
 
 /** The server's time, ticking once a second until `until` has passed (for a countdown on screen). */
 function useServerNow(until: number): number {
@@ -52,12 +54,7 @@ function useServerNow(until: number): number {
 export function PollsScreen() {
   const { t } = useTranslation("ask");
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: askKeys.round,
-    queryFn: async () => (await complimentClient().getRound({})).round!,
-    staleTime: 0,
-    gcTime: 0,
-  });
+  const query = useQuery(complimentQueries.round(complimentClient));
   // Set when this visit finished a round: the reward is celebrated once.
   const [finishedNow, setFinishedNow] = useState(false);
   // Server time until which the countdown stays, whatever this device believes: set when a start was answered with "not yet".
@@ -66,14 +63,14 @@ export function PollsScreen() {
     setFinishedNow(false);
     const answer = await query.refetch();
     if (answer.data?.state === ask.RoundState.COOLDOWN)
-      setCoolingUntil(Math.max(toMillis(answer.data.nextRoundAt), serverNow() + STILL_COOLING_MS));
+      setCoolingUntil(stillCooling(answer.data, serverNow()));
   };
   const round = query.data;
   const reason = query.isError ? errorReason(query.error) : undefined;
 
   const apply = (next: ask.Round | undefined) => {
     if (!next) return;
-    if (next.state === ask.RoundState.COOLDOWN && round?.state === ask.RoundState.ACTIVE) {
+    if (roundFinished(round, next)) {
       setFinishedNow(true);
       void queryClient.invalidateQueries({ queryKey: askKeys.topFlames });
     }
@@ -344,7 +341,7 @@ function Cooldown({
 }) {
   const { t } = useTranslation("ask");
   // Counted against the server's clock: the round opens when the server says so, not when this device thinks it is time.
-  const opensAt = Math.max(toMillis(round.nextRoundAt), coolingUntil);
+  const opensAt = roundOpensAt(round, coolingUntil);
   const left = opensAt - useServerNow(opensAt);
   const reward = round.rewardCoins;
   const { fire, burst } = useBurst(["🎉", "✨", "🪙", "🔥"]);

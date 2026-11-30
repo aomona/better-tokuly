@@ -4,6 +4,7 @@ import type { ScreenEntry } from "#/seams/screens";
 export default [
   { name: "ask/index", options: () => ({ title: i18n.t("ask:title") }) },
   { name: "ask/inbox", options: () => ({ title: i18n.t("ask:inbox.title") }) },
+  { name: "ask/polls", options: () => ({ title: i18n.t("ask:polls.title") }) },
   { name: "ask/sent", options: () => ({ title: i18n.t("ask:sent.title") }) },
   { name: "ask/u/[handle]", options: () => ({ title: i18n.t("ask:title") }) },
   { name: "ask/q/[id]", options: () => ({ title: i18n.t("ask:question.title") }) },

@@ -17,8 +17,8 @@ const open = (href: string) => router.push(href as Href);
 
 /**
  * `/ask`: the viewer's own question box — open or not, its line, sharing it —
- * and the ways to the inbox, the Q&A page and the questions they sent.
- * Prompts, compliment polls and the box's settings open on the web.
+ * and the ways to the inbox, the Q&A page, the questions they sent and the
+ * compliment polls. Prompts, flames and the box's settings open on the web.
  */
 export function HubScreen() {
   const { t } = useTranslation("ask");
@@ -115,6 +115,12 @@ export function HubScreen() {
           hint={t("hub.sentLead")}
           onPress={() => open("/ask/sent")}
         />
+        <Row
+          testID="ask-polls-row"
+          label={t("polls.title")}
+          hint={t("hub.pollsLead")}
+          onPress={() => open("/ask/polls")}
+        />
       </Section>
 
       <Section lead={tm("ask.onWeb")}>
@@ -122,11 +128,6 @@ export function HubScreen() {
           label={tm("ask.prompts")}
           hint={t("hub.promptsLead")}
           onPress={() => open(webScreenHref("/ask/prompts"))}
-        />
-        <Row
-          label={tm("ask.polls")}
-          hint={t("hub.pollsLead")}
-          onPress={() => open(webScreenHref("/ask/polls"))}
         />
         <Row
           label={tm("ask.flames")}
