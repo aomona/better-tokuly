@@ -202,12 +202,12 @@ impl Geo {
             kept.push(region.id.clone());
             batch.push(region);
             if batch.len() == SEED_BATCH {
-                insert_regions(&mut *tx, &batch).await?;
+                insert_regions(&mut tx, &batch).await?;
                 batch.clear();
             }
         }
         if !batch.is_empty() {
-            insert_regions(&mut *tx, &batch).await?;
+            insert_regions(&mut tx, &batch).await?;
         }
         // Regions that disappeared from the data (their statistics go with them).
         sqlx::query("DELETE FROM geo_regions WHERE id <> ALL($1)").bind(&kept).execute(&mut *tx).await?;
