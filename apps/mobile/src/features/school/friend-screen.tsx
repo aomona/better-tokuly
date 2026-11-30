@@ -41,6 +41,9 @@ export function FriendScreen() {
   const { ms: now, date: today } = useAccountNow(30_000);
   const day = useDay(today, userId);
   const name = friend?.displayName || t("friends.someone");
+  const hidden =
+    (timetable.isError && errorReason(timetable.error) === "TIMETABLE_NOT_SHARED") ||
+    (day.isError && errorReason(day.error) === "TIMETABLE_NOT_SHARED");
 
   const copy = useMutation({
     mutationFn: (fromTerm: string) =>
@@ -64,17 +67,31 @@ export function FriendScreen() {
       { text: t("copy.action"), onPress: () => copy.mutate(fromTerm) },
     ]);
 
-  if (timetable.isPending) return <Spinner />;
-  if (timetable.isError || !timetable.data?.term) {
-    const hidden = !timetable.error || errorReason(timetable.error) === "TIMETABLE_NOT_SHARED";
-    return hidden ? (
-      <EmptyState
-        emoji="🙈"
-        title={t("errors:TIMETABLE_NOT_SHARED")}
-        body={t("friends.notSharedBody")}
-      />
-    ) : (
-      <ErrorNote>{errorMessage(timetable.error, { namespace: NS })}</ErrorNote>
+  if (timetable.isPending && !hidden) return <Spinner />;
+  if (hidden || timetable.isError || !timetable.data?.term) {
+    const notShared = hidden || !timetable.error;
+    return (
+      <SafeAreaView edges={["bottom"]} className="flex-1 bg-bg">
+        {notShared ? (
+          <EmptyState
+            emoji="🙈"
+            title={t("errors:TIMETABLE_NOT_SHARED")}
+            body={t("friends.notSharedBody")}
+          />
+        ) : (
+          <View className="flex-1 items-center justify-center gap-3 px-4">
+            <ErrorNote>{errorMessage(timetable.error, { namespace: NS })}</ErrorNote>
+            <Button
+              testID="school-friend-timetable-retry"
+              variant="secondary"
+              loading={timetable.isFetching}
+              onPress={() => void timetable.refetch()}
+            >
+              {t("common:actions.retry")}
+            </Button>
+          </View>
+        )}
+      </SafeAreaView>
     );
   }
   const term = timetable.data.term;
@@ -128,6 +145,20 @@ export function FriendScreen() {
         <Block title={t("friends.todayOf", { date: dayLabel(today, i18n.language) })}>
           {day.isPending ? (
             <Spinner />
+          ) : day.isError ? (
+            <View className="gap-2">
+              {day.data && <DayClasses day={day.data} nowMs={now} />}
+              <ErrorNote>{errorMessage(day.error, { namespace: NS })}</ErrorNote>
+              <Button
+                testID="school-friend-day-retry"
+                size="sm"
+                variant="secondary"
+                loading={day.isFetching}
+                onPress={() => void day.refetch()}
+              >
+                {t("common:actions.retry")}
+              </Button>
+            </View>
           ) : day.data ? (
             <DayClasses day={day.data} nowMs={now} />
           ) : (
