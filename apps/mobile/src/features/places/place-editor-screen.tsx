@@ -443,13 +443,14 @@ function EditorMap({ form, onMove }: { form: PlaceForm; onMove(center: LatLng): 
       {/* The pin: its tip on the middle of the map. */}
       <View
         pointerEvents="none"
-        className="absolute inset-0 items-center justify-center"
+        // Its bottom on the middle, less half the dot: the dot is on the spot.
+        style={{ position: "absolute", left: 0, right: 0, bottom: "50%", marginBottom: -4 }}
+        className="items-center"
         accessible
         accessibilityRole="image"
         accessibilityLabel={t("editor.pin")}
       >
-        {/* Twice the pin's height, the pin at its top: its tip is the middle. */}
-        <View className="h-[152px] items-center">
+        <View className="items-center">
           <View
             className={`size-14 items-center justify-center rounded-[20px] ${labelMeta(form.label).tint}`}
             style={sticker(theme.colors)}
