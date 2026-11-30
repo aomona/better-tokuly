@@ -255,6 +255,7 @@ export default {
     emptyTitle: "まだだれも来ていないみたい",
     emptyBody: "配信をシェアして、ともだちを呼んでみよう！",
     endedTitle: "配信は終了しました",
+    notYetTitle: "配信がはじまると、ここに見ている人が出るよ！",
   },
   moderation: {
     title: "チャットの管理",

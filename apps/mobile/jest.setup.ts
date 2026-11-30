@@ -69,3 +69,9 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
     }),
   };
 });
+
+// Sheets go to a portal host in the root layout; tests render them where they are written.
+jest.mock("@rn-primitives/portal", () => ({
+  Portal: ({ children }: { children: unknown }) => children,
+  PortalHost: () => null,
+}));

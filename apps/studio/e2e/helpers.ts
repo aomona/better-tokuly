@@ -110,13 +110,15 @@ export const hasFfmpeg = () => spawnSync("ffmpeg", ["-version"]).status === 0;
 
 /**
  * Makes a public stream of `as` and puts it on air from a real encoder
- * (ffmpeg's test pattern over RTMP); `stop` cuts the encoder.
+ * (ffmpeg's test pattern over RTMP). `stop` cuts the encoder and ends the
+ * stream (if it still runs), so that no stream of a test stays listed as on
+ * air for the next one.
  */
 export async function goLive(
   request: APIRequestContext,
   as: Account,
   title: string,
-): Promise<{ streamId: string; stop(): void }> {
+): Promise<{ streamId: string; stop(): Promise<void> }> {
   const created = await rpc<{ stream: { summary: { id: string } } }>(
     request,
     "tokuly.live.v1.LiveStreamService/CreateStream",
@@ -140,14 +142,19 @@ export async function goLive(
     ],
     { stdio: "ignore" },
   );
-  const stop = () => encoder.kill();
+  const stop = async () => {
+    encoder.kill();
+    await rpc(request, "tokuly.live.v1.LiveStreamService/EndStream", { streamId }, as).catch(
+      () => {},
+    );
+  };
   try {
     // On air by itself once the video arrives (auto-start).
     await expect
       .poll(async () => await streamStatus(request, as, streamId), { timeout: 45_000 })
       .toBe("STREAM_STATUS_LIVE");
   } catch (error) {
-    stop();
+    await stop();
     throw error;
   }
   return { streamId, stop };
@@ -166,4 +173,22 @@ export async function streamStatus(
     as,
   );
   return read.stream.summary.status;
+}
+
+/** Gives `to` 100 coins: buys the seeded 100-coin package with the development payment provider. */
+export async function grantCoins(request: APIRequestContext, to: Account): Promise<void> {
+  const shop = await rpc<{ packages: { id: string; sku: string }[] }>(
+    request,
+    "tokuly.wallet.v1.WalletService/ListCoinPackages",
+    {},
+    to,
+  );
+  const hundred = shop.packages.find((candidate) => candidate.sku === "coins_100");
+  expect(hundred, "the seeded coins_100 package").toBeTruthy();
+  await rpc(
+    request,
+    "tokuly.wallet.v1.WalletService/StartPurchase",
+    { packageId: hundred?.id },
+    to,
+  );
 }

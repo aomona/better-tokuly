@@ -43,6 +43,7 @@ export function useRealtimeStats(streamId: string, enabled: boolean) {
 export function useStudioRoom(stream: live.Stream): void {
   const queryClient = useQueryClient();
   const streamId = stream.summary?.id ?? "";
+  const channelId = stream.summary?.channel?.id ?? "";
   const topic = stream.realtimeTopic;
   // Pushed lines of people the streamer blocked stay out (`LiveChats.apply`).
   useQuery(liveQueries.blocked(friendClient));
@@ -54,16 +55,20 @@ export function useStudioRoom(stream: live.Stream): void {
       const event = frame.body.value.event;
       liveChats.apply(queryClient, streamId, event);
       if (event.case === "chatMessage" && event.value.kind === ChatMessageKind.GIFT)
-        void reread(queryClient, [liveKeys.realtimeStats(streamId)]);
+        void reread(queryClient, [
+          liveKeys.realtimeStats(streamId),
+          liveKeys.receivedGifts(channelId, streamId),
+        ]);
     });
     const { release } = realtime.subscribe(topic, {
       onSubscribed: () => {
         refreshStream(queryClient, streamId);
-        // The polls too: one may have opened or closed while the subscription was away.
+        // The polls and gifts too: some may have come or gone while the subscription was away.
         void reread(queryClient, [
           liveKeys.chat(streamId),
           liveKeys.realtimeStats(streamId),
           liveKeys.polls(streamId),
+          liveKeys.receivedGifts(channelId, streamId),
         ]);
       },
       onRevoked: () => refreshStream(queryClient, streamId),
@@ -72,7 +77,7 @@ export function useStudioRoom(stream: live.Stream): void {
       offFrame();
       release();
     };
-  }, [queryClient, topic, streamId]);
+  }, [queryClient, topic, streamId, channelId]);
 }
 
 /**
