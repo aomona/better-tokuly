@@ -46,7 +46,7 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
   return {
     __esModule: true,
     default: React.forwardRef<
-      { close(): void },
+      { close: () => void },
       {
         index?: number;
         children: React.ReactNode;
