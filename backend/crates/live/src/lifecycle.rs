@@ -449,7 +449,7 @@ impl Live {
                                 report.started += 1;
                             }
                         }
-                        readers.insert(stream.id, path.readers);
+                        readers.insert(stream.id, self.viewing_readers(stream, path).await?);
                     }
                     // Nobody may publish here: the stream is over, suspended or gone.
                     _ => match self.kick(path).await {
@@ -511,12 +511,17 @@ impl Live {
 
     /// Counts the viewers of every stream on air, keeps the peak, stores
     /// the sample of the minute and pushes the count when it changed.
-    /// `media_readers` are the readers the media server reported per stream.
+    /// `media_readers` are the readers per stream who are viewers (the
+    /// streamer's own players are not, see `viewing_readers`).
     pub async fn sample_viewers(&self, media_readers: &HashMap<Uuid, i64>) -> AppResult<()> {
         let core = &self.core;
-        let on_air: Vec<(Uuid, i64)> =
-            sqlx::query_as("SELECT id, viewer_count FROM live_streams WHERE status = 2").fetch_all(&core.db).await?;
-        for (stream_id, previous) in on_air {
+        let on_air: Vec<StreamRow> =
+            sqlx::query_as(concat!("SELECT ", stream_columns!(), " FROM live_streams s WHERE s.status = 2"))
+                .fetch_all(&core.db)
+                .await?;
+        for stream in on_air {
+            let (stream_id, previous) = (stream.id, stream.viewer_count);
+            audience::leave_out_streamer(core, &stream).await?;
             let readers = media_readers.get(&stream_id).copied().unwrap_or(0);
             let viewers = audience::viewers(core, stream_id, readers, self.cfg.report_interval_seconds).await?;
             // The ranking of "live now" only counts people who are signed in.

@@ -52,6 +52,11 @@ fn playback_text(short_id: &str, viewer: Uuid, expiry: i64) -> String {
     format!("{short_id}.{}.{expiry}", viewer.simple())
 }
 
+/// Whether a stream's URLs need a token: it is off air or not open to everyone.
+fn restricted(stream: &StreamRow) -> bool {
+    !(stream.is_live() && stream.open_to_everyone())
+}
+
 /// A path as the media server reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaPath {
@@ -337,6 +342,8 @@ impl Live {
     /// sessions only: a caller with an API token gets the URLs of a stream
     /// anyone may watch, and nothing for one that needs a token.
     pub fn playback_for(&self, stream: &StreamRow, viewer: Option<Uuid>, session: bool) -> Option<Playback> {
+        // Not even the streamer's own URLs, which carry a token whenever they can.
+        let viewer = if session { viewer } else { viewer.filter(|_| restricted(stream)) };
         let playback = self.playback(stream, viewer);
         (session || playback.token.is_empty()).then_some(playback)
     }
@@ -347,10 +354,11 @@ impl Live {
         let cfg = &self.cfg;
         let path = stream.media_path();
         // On air and open to everyone: plain URLs that can be shared with
-        // any player. Otherwise the URLs carry a token.
-        let restricted = !(stream.is_live() && stream.open_to_everyone());
+        // any player. Otherwise the URLs carry a token, and so do the
+        // streamer's own: the hook then knows their sessions, which are
+        // not counted as viewers (`viewing_readers`).
         let expires = now() + Duration::minutes(PLAYBACK_TOKEN_TTL_MINUTES);
-        let token = match viewer.filter(|_| restricted) {
+        let token = match viewer.filter(|viewer| restricted(stream) || *viewer == stream.owner_id) {
             Some(viewer) => self.playback_token(&stream.short_id, viewer, expires),
             None => String::new(),
         };
@@ -376,6 +384,14 @@ impl Live {
             expires_at: if restricted { ts(expires) } else { opt_ts(None) },
             ..Default::default()
         }
+    }
+
+    /// How many readers of a stream's path are viewers: all but the
+    /// streamer's own players (their sessions are known by their token).
+    pub(crate) async fn viewing_readers(&self, stream: &StreamRow, path: &MediaPath) -> AppResult<i64> {
+        let sessions = self.known_sessions(stream.id).await?;
+        let own = path.reader_ids.iter().filter(|(_, id)| sessions.get(id) == Some(&Some(stream.owner_id))).count();
+        Ok(path.readers - own as i64)
     }
 
     /// Where and with which key a stream's encoder publishes.

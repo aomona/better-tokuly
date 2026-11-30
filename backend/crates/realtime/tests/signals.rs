@@ -371,6 +371,40 @@ async fn audiences_are_counted_and_pushed_to_subscribers() {
 }
 
 #[tokio::test]
+async fn a_topic_leaves_its_uncounted_users_out_of_its_audience() {
+    let harness = Harness::start().await;
+    let cache = &harness.app.core.cache;
+    let topic = unique_topic("live");
+    let audience = async || presence::topic_audience(cache, &topic).await.unwrap();
+    // The streamer of a live stream follows its topic without being its audience.
+    let alice = harness.app.user("alice").await;
+    presence::set_topic_uncounted(cache, &topic, &[alice.id]).await.unwrap();
+
+    let mut streamer = harness.ws_as(Some(&alice), true).await;
+    assert!(is_ack(&streamer.request(subscribe_body(&[&topic])).await));
+    assert_eq!(subscriber_count(&streamer.next_where(is_topic_stats).await), Some(0));
+    assert_eq!(audience().await, 0);
+
+    let mut viewer = harness.ws_as(None, true).await;
+    assert!(is_ack(&viewer.request(subscribe_body(&[&topic])).await));
+    assert_eq!(subscriber_count(&viewer.next_where(is_topic_stats).await), Some(1));
+    assert_eq!(subscriber_count(&streamer.next_where(|frame| subscriber_count(frame) == Some(1)).await), Some(1));
+    // The last viewer leaves: the streamer, still there, is told nobody is.
+    viewer.close().await;
+    assert_eq!(subscriber_count(&streamer.next_where(is_topic_stats).await), Some(0));
+    assert_eq!(audience().await, 0);
+
+    // Someone named once they follow the topic drops out at the next refresh.
+    let bob = harness.app.user("bob").await;
+    let mut late = harness.ws_as(Some(&bob), true).await;
+    assert!(is_ack(&late.request(subscribe_body(&[&topic])).await));
+    assert_eq!(subscriber_count(&late.next_where(is_topic_stats).await), Some(1));
+    presence::set_topic_uncounted(cache, &topic, &[bob.id]).await.unwrap();
+    assert_eq!(subscriber_count(&late.next_where(|frame| subscriber_count(frame) == Some(0)).await), Some(0));
+    assert_eq!(audience().await, 0);
+}
+
+#[tokio::test]
 async fn audience_pushes_are_throttled() {
     let cfg = RealtimeConfig { topic_stats_interval: Duration::from_millis(600), ..test_config() };
     let harness = Harness::start_with(cfg).await;

@@ -25,7 +25,7 @@ impl LiveAnalyticsService for Live {
             core.cache.rate_limit(&format!("live-dashboard:{user_id}"), 120, Duration::from_secs(60)).await?;
             if stream.is_live() {
                 // Polling the dashboard is looking at it: gifts need no extra notification.
-                audience::mark_dashboard_open(core, stream.id, self.cfg.report_interval_seconds).await?;
+                audience::mark_dashboard_open(core, &stream, self.cfg.report_interval_seconds).await?;
             }
             ok(GetRealtimeStatsResponse {
                 stats: Some(analytics::realtime(core, &stream).await?).into(),
