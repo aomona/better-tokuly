@@ -1,5 +1,11 @@
-import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Api, create, identity } from "@tokuly/api";
+import {
+  type InfiniteData,
+  type QueryClient,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { type Api, create, identity, social } from "@tokuly/api";
 import { Alert } from "react-native";
 import { type Account, currentAccount, isActive } from "#/features/session/account";
 import { useSessionStore } from "#/features/session/store";
@@ -10,7 +16,52 @@ const accountService = (from: Api) => from.service(identity.AccountService);
 
 export const settingsKeys = {
   settings: ["identity", "settings"] as const,
+  blocked: ["social", "blocked"] as const,
 };
+
+/** Users the caller blocked, most recent first. */
+export function useBlockedUsers() {
+  return useInfiniteQuery({
+    queryKey: settingsKeys.blocked,
+    queryFn: ({ pageParam, signal }) =>
+      api()
+        .service(social.FriendService)
+        .listBlockedUsers({ page: { limit: 30, cursor: pageParam } }, { signal }),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.page?.nextCursor || undefined,
+  });
+}
+
+/**
+ * Lifts a block and drops the row at once; friendship is not restored. The
+ * write is the account's that is signed in now: once another took over, its
+ * answer (or refusal) is not shown, and that account's cache is not touched
+ * (`false`).
+ */
+export async function unblockUser(query: QueryClient, userId: string): Promise<boolean> {
+  const account = currentAccount();
+  if (!account) return false;
+  try {
+    await account.api.service(social.FriendService).unblockUser({ userId });
+  } catch (error) {
+    if (isActive(account)) throw error;
+    return false;
+  }
+  if (!isActive(account)) return false;
+  query.setQueryData<InfiniteData<social.ListBlockedUsersResponse>>(settingsKeys.blocked, (data) =>
+    data
+      ? {
+          ...data,
+          pages: data.pages.map((page) => ({
+            ...page,
+            users: page.users.filter((blocked) => blocked.id !== userId),
+          })),
+        }
+      : data,
+  );
+  await query.invalidateQueries({ queryKey: ["social"] });
+  return true;
+}
 
 /** The account's privacy and appearance settings. */
 export function useSettings() {

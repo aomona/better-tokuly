@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { ChoiceRow, SwitchRow } from "#/components/form-rows";
 import { Page, Row, Section, Spinner } from "#/components/page";
 import { useMe } from "#/features/session/store";
-import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
 import { useChangePrivacy, useSettings } from "./data";
 
@@ -191,7 +190,7 @@ export function PrivacyScreen() {
           icon={<Ban size={20} color={colors.ink} />}
           label={t("privacy.blocked.title")}
           hint={t("privacy.blocked.linkHint")}
-          onPress={() => router.push(webScreenHref("/settings/privacy/blocked") as never)}
+          onPress={() => router.push("/settings/blocked")}
         />
       </Section>
     </Page>
