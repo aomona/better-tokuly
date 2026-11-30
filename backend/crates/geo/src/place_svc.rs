@@ -8,6 +8,7 @@ use std::{
 use chrono::{DateTime, Utc};
 use connectrpc::{RequestContext, ServiceRequest, ServiceResult};
 use tokuly_core::{
+    db,
     outbound::{self, ActivityAudience, ActivityEntry, Localized, NotificationRequest},
     prelude::*,
 };
@@ -489,7 +490,7 @@ impl PlaceService for Geo {
             let ja = self.speaks_japanese(viewer).await?;
             let friends = graph::friend_ids(&self.core, viewer).await?;
             let hidden = graph::blocked_ids_either(&self.core, viewer).await?;
-            let pattern = format!("%{}%", query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
+            let pattern = db::like_contains(query);
 
             // Tokuly places the caller may see: their own first, then by distance (when asked) and popularity.
             let rows: Vec<PlaceRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(

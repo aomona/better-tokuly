@@ -10,6 +10,7 @@ use std::{collections::HashSet, time::Duration};
 
 use connectrpc::{RequestContext, ServiceRequest, ServiceResult};
 use tokuly_core::{
+    db,
     outbound::{self, Localized, NotificationRequest},
     prelude::*,
 };
@@ -219,11 +220,6 @@ fn mini_app(app_id: Uuid, live: MiniAppManifest, developer: tokuly_proto::common
         developer: developer.into(),
         ..Default::default()
     }
-}
-
-/// `query` as a `LIKE … ESCAPE '\'` pattern matching any text that contains it.
-fn contains_pattern(query: &str) -> String {
-    format!("%{}%", query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"))
 }
 
 impl Dev {
@@ -469,7 +465,7 @@ impl MiniAppService for Dev {
             let page = Page::from_view(request.page.as_option(), MAX_STORE_PAGE_SIZE);
             let after: Option<(Time, Uuid)> = page.decode()?;
             let (after_at, after_id) = after.unzip();
-            let pattern = (!query.is_empty()).then(|| contains_pattern(&query.to_lowercase()));
+            let pattern = (!query.is_empty()).then(|| db::like_contains(&query.to_lowercase()));
             let mut rows: Vec<MiniAppRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "{SELECT} WHERE live_name IS NOT NULL AND approved_at IS NOT NULL
                    AND ($1::text IS NULL OR lower(live_name) LIKE $1 ESCAPE '\\')
