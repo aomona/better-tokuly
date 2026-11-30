@@ -1,5 +1,5 @@
 import { geo, toMillis } from "@tokuly/api";
-import { compactAge, compactDuration, kmh } from "@tokuly/core/format";
+import { compactDuration, kmh, pinAge } from "@tokuly/core/format";
 import { isBlurred, isMoving, pinState, stayMillis } from "@tokuly/core/map";
 import i18n from "#/lib/i18n";
 
@@ -33,5 +33,5 @@ export function pinLabel(location: geo.FriendLocation, now: number): string {
     return `${ACTIVITY_EMOJI[location.activity] ?? ""} ${kmh(location.speedMps)} km/h`.trim();
   const stay = stayMillis(location, now);
   if (stay !== null) return compactDuration(i18n.language, stay);
-  return compactAge(i18n, toMillis(location.recordedAt), now);
+  return pinAge(i18n, toMillis(location.recordedAt), now);
 }

@@ -8,7 +8,7 @@ import { Button } from "#/components/ui/button";
 import { LogoMark } from "#/components/ui/logo";
 import { PaneSpinner } from "#/components/ui/spinner";
 import { errorMessage } from "#/lib/errors";
-import { compactAge, compactDuration, kmh } from "#/lib/format";
+import { compactAge, compactDuration, kmh, pinAge } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
 import { useSessionStatus } from "#/stores/session";
 import { locationClient, useNow } from "./data";
@@ -187,7 +187,7 @@ export function ShareScreen({ token }: { token: string }) {
                 <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap text-surface">
                   {moving
                     ? `${ACTIVITY_EMOJI[location?.activity ?? 0] ?? ""} ${kmh(location?.speedMps ?? 0)} km/h`.trim()
-                    : compactAge(recordedAt, now)}
+                    : pinAge(recordedAt, now)}
                 </span>
               </div>
             </MapPin>
