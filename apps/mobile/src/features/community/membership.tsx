@@ -5,10 +5,10 @@ import { router } from "expo-router";
 import { Bell, Check } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { ActionSheet } from "#/components/action-sheet";
 import { Button } from "#/components/button";
+import { Sheet } from "#/components/sheet";
 import { TextField } from "#/components/text-field";
 import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
@@ -200,17 +200,11 @@ function JoinRequestSheet({
   onClose(): void;
 }) {
   const { t } = useTranslation(NS);
-  const insets = useSafeAreaInsets();
   const [answers, setAnswers] = useState<string[]>([]);
   const complete = c.joinQuestions.every((_, index) => answers[index]?.trim());
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityRole="none" className="flex-1 bg-black/40" onPress={onClose} />
-      <View
-        testID="join-request-sheet"
-        className="max-h-[80%] rounded-t-3xl bg-surface px-4 pt-4"
-        style={{ paddingBottom: insets.bottom + 12 }}
-      >
+    <Sheet visible={visible} onClose={onClose} testID="join-request-sheet">
+      <View className="flex-shrink px-2 pt-1">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-3 pb-2">
           <Text className="text-lg font-black text-ink">
             {t("join.requestTitle", { name: c.name })}
@@ -242,6 +236,6 @@ function JoinRequestSheet({
           </Button>
         </ScrollView>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
