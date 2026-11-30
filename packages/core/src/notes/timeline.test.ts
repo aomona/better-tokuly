@@ -1,6 +1,6 @@
 import { create, type MessageInitShape, notes } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
-import { bumpCounter, mapNotes, withToggle } from "./cache";
+import { bumpCounter, mapNotes, withConfirmed, withToggle } from "./cache";
 import {
   countNewEntries,
   entryKey,
@@ -114,5 +114,20 @@ describe("withToggle", () => {
     expect(undone.viewer?.liked).toBe(false);
     expect(undone.counters?.likeCount).toBe(0n);
     expect(withToggle(note("b"), "renote", true).counters?.renoteCount).toBe(1n);
+  });
+});
+
+describe("withConfirmed", () => {
+  it("puts the mark back that a read from before the write took away (#1171)", () => {
+    // Liked at once, then a read started before the like landed brought the old note back.
+    const reread = note("a");
+    const counters = { ...reread.counters!, likeCount: 1n };
+    const confirmed = withConfirmed(reread, "like", true, counters);
+    expect(confirmed.viewer?.liked).toBe(true);
+    expect(confirmed.counters?.likeCount).toBe(1n);
+    expect(withConfirmed(confirmed, "renote", true, undefined).viewer).toMatchObject({
+      liked: true,
+      renoted: true,
+    });
   });
 });

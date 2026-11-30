@@ -15,7 +15,7 @@ import {
   notesKeys,
   patchNote,
   settleDeletedNote,
-  withCounters,
+  withConfirmed,
   withToggle,
   withViewer,
 } from "@tokuly/core/notes";
@@ -49,8 +49,9 @@ export function useLike(): (note: notes.Note) => Promise<void> {
       const response = liked
         ? await client.likeNote({ noteId: note.id })
         : await client.unlikeNote({ noteId: note.id });
-      if (response.counters)
-        patchNote(queryClient, note.id, (current) => withCounters(current, response.counters!));
+      patchNote(queryClient, note.id, (current) =>
+        withConfirmed(current, "like", liked, response.counters),
+      );
     } catch (error) {
       // Take back only this tap: counts that moved meanwhile (other people, realtime) stay.
       patchNote(queryClient, note.id, (current) =>
@@ -72,8 +73,9 @@ export function useRenote(): (note: notes.Note) => Promise<void> {
       const response = renoted
         ? await client.renoteNote({ noteId: note.id })
         : await client.undoRenote({ noteId: note.id });
-      if (response.counters)
-        patchNote(queryClient, note.id, (current) => withCounters(current, response.counters!));
+      patchNote(queryClient, note.id, (current) =>
+        withConfirmed(current, "renote", renoted, response.counters),
+      );
     } catch (error) {
       patchNote(queryClient, note.id, (current) =>
         current.viewer?.renoted === renoted ? withToggle(current, "renote", !renoted) : current,
