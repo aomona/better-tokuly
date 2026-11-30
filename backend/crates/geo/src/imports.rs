@@ -555,7 +555,9 @@ impl Geo {
     }
 
     /// Ends an import that did not complete (failed or cancelled): what it
-    /// added goes, and so does the uploaded file.
+    /// added goes, and so does the uploaded file. Nothing happens to one that
+    /// ended meanwhile: a cancel or a sweep that loses the race to the
+    /// import's completion must not discard what it just added.
     async fn end_import(&self, import_id: Uuid, status: i16, error: &str) -> AppResult<()> {
         let mut tx = self.core.db.begin().await?;
         let asset_id: Option<Uuid> = sqlx::query_scalar(
@@ -567,12 +569,10 @@ impl Geo {
         .bind(error)
         .fetch_optional(&mut *tx)
         .await?;
+        let Some(asset_id) = asset_id else { return Ok(()) };
         discard(&mut tx, import_id).await?;
         tx.commit().await?;
-        if let Some(asset_id) = asset_id {
-            self.delete_upload(import_id, asset_id).await?;
-        }
-        Ok(())
+        self.delete_upload(import_id, asset_id).await
     }
 
     /// The uploaded file is not kept once it has been read.
