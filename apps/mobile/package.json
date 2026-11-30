@@ -33,6 +33,7 @@
     "@maplibre/maplibre-react-native": "11.5.1",
     "@react-native-community/datetimepicker": "9.3.0",
     "@react-native-segmented-control/segmented-control": "2.5.9",
+    "@rn-primitives/portal": "^1.5.3",
     "@scure/base": "2.4.0",
     "@shopify/flash-list": "2.3.2",
     "@tanstack/react-query": "catalog:",
