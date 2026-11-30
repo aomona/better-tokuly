@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { geo } from "@tokuly/api";
-import { footprintKeys, footprintQueries } from "@tokuly/core/footprints";
+import {
+  footprintKeys,
+  footprintQueries,
+  importQueries,
+  importRunning,
+} from "@tokuly/core/footprints";
 import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
 
@@ -12,6 +17,10 @@ import { api } from "#/lib/api";
  * they live only in the query cache, which starts over with every switch.
  */
 export const footprintClient = () => api().service(geo.FootprintService);
+export const importClient = () => api().service(geo.ImportService);
+
+/** How often an import being read is asked about. */
+const IMPORT_POLL_MS = 2_000;
 
 /** Strings of this area (`@tokuly/i18n`). */
 export const NS = "footprints";
@@ -44,5 +53,13 @@ export function useMarkRecapSeen() {
     onSuccess: (active) => {
       if (active) void queryClient.invalidateQueries({ queryKey: footprintKeys.recap });
     },
+  });
+}
+
+/** The account's imports of location history, asked again while one is being read. */
+export function useImports() {
+  return useQuery({
+    ...importQueries.list(importClient),
+    refetchInterval: (query) => (query.state.data?.some(importRunning) ? IMPORT_POLL_MS : false),
   });
 }
