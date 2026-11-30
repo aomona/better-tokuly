@@ -634,10 +634,12 @@ async fn remote_inbox_shared(State(state): State<Arc<RemoteState>>, headers: Hea
     StatusCode::ACCEPTED
 }
 
-/// The app tells servers apart by host, so no two fake servers of a run may share one (#801).
+/// The app tells servers apart by host, so no two fake servers of a run may share one (#801):
+/// their addresses differ, not just their ports (a port is handed out again once freed).
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn every_remote_has_a_host_of_its_own() {
+    let address = |remote: &Remote| remote.host().rsplit_once(':').unwrap().0.to_owned();
     let (first, second) = (Remote::start().await, Remote::start().await);
-    assert_ne!(first.host(), second.host());
+    assert_ne!(address(&first), address(&second));
 }
