@@ -201,7 +201,7 @@ function Broadcast({ streamId }: { streamId: string }) {
         <h2 className="font-black">{t("live:control.methodTitle")}</h2>
         <p className="mt-1 text-sm text-ink-soft">{t("publish.methodLead")}</p>
       </header>
-      <div className="flex gap-2" role="group" aria-label={t("live:control.methodTitle")}>
+      <fieldset className="flex gap-2" aria-label={t("live:control.methodTitle")}>
         {methods.map((option) => (
           <button
             key={option.value}
@@ -221,7 +221,7 @@ function Broadcast({ streamId }: { streamId: string }) {
             {option.label}
           </button>
         ))}
-      </div>
+      </fieldset>
       {method === "app" ? (
         <PublishPanel streamId={streamId} onPublishingChange={setPublishing} />
       ) : (
