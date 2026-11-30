@@ -2,7 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { common, school } from "@tokuly/api";
 import { journal, pushTo } from "@tokuly/core/query";
-import { refreshSchool, schoolKeys, studyTime } from "@tokuly/core/school";
+import {
+  audienceKey,
+  hostControls,
+  memberSeconds,
+  ROOM_REACTIONS,
+  refreshSchool,
+  roomFormOf,
+  roomFormValid,
+  roomReaction,
+  schoolKeys,
+  schoolQueries,
+  studyTime,
+  updateRoomRequest,
+} from "@tokuly/core/school";
 import {
   DoorOpen,
   Flag,
@@ -38,19 +51,11 @@ import { useMe } from "#/stores/session";
 import { roomClient, toastError } from "./api";
 
 import { Block, FriendPicker, SchoolPage, SubjectPill, useNow } from "./parts";
-import { audienceKey, type RoomForm, RoomFormFields } from "./rooms-screen";
+import { RoomFormFields } from "./rooms-screen";
 import { setActiveSession, useActiveSession } from "./session-store";
 import { SubjectSelect } from "./subject-select";
-import { isBreak, studiedSecondsAt, syncClock, timerAt } from "./timer";
+import { studiedSecondsAt, syncClock, timerAt } from "./timer";
 import { TimerFace } from "./timer-card";
-
-const REACTIONS: { reaction: school.RoomReaction; emoji: string; key: string }[] = [
-  { reaction: school.RoomReaction.CHEER, emoji: "📣", key: "cheer" },
-  { reaction: school.RoomReaction.CLAP, emoji: "👏", key: "clap" },
-  { reaction: school.RoomReaction.FIRE, emoji: "🔥", key: "fire" },
-  { reaction: school.RoomReaction.COFFEE, emoji: "☕", key: "coffee" },
-  { reaction: school.RoomReaction.WAVE, emoji: "👋", key: "wave" },
-];
 
 /** A reaction floating up: translated where it is shown, so the live effect does not need `t`. */
 interface Burst {
@@ -81,16 +86,10 @@ export function RoomScreen({ roomId }: { roomId: string }) {
     isPending,
     isError,
   } = useQuery({
-    queryKey: key,
-    queryFn: async ({ signal }) => {
-      const room = (await roomClient().getStudyRoom({ roomId }, { signal })).room;
-      // The clock follows the answer as it arrives; timer changes pushed meanwhile are newer and
-      // are applied to it by the journal.
-      syncClock(room?.timer);
-      return room;
-    },
+    // The clock follows the answer as it arrives; timer changes pushed meanwhile are newer and
+    // are applied to it by the journal.
+    ...schoolQueries.room(roomClient, roomId, syncClock),
     persister: journal,
-    staleTime: 0,
   });
   const [closed, setClosed] = useState(false);
   const [bursts, setBursts] = useState<Burst[]>([]);
@@ -124,7 +123,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         }));
       }
       if (event.case === "roomReaction") {
-        const reaction = REACTIONS.find((item) => item.reaction === event.value.reaction);
+        const reaction = roomReaction(event.value.reaction);
         if (reaction) {
           const burst = {
             id: ++burstId,
@@ -245,9 +244,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
 
   const isHost = room.host?.id === me?.user?.id;
   const view = timerAt(room.timer, now);
-  const pomodoro = view.mode === school.StudyMode.POMODORO;
-  const working = view.state === school.TimerState.RUNNING && !isBreak(view.phase);
-  const sinceSeconds = Math.floor(view.workSinceMs / 1000);
+  const controls = hostControls(view);
   const audience = audienceKey(room.audience);
 
   return (
@@ -330,7 +327,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
 
           {isHost && room.joined && (
             <div className="flex flex-wrap items-center justify-center gap-2">
-              {view.state === school.TimerState.IDLE && (
+              {controls.start && (
                 <Button
                   variant="lime"
                   icon={<Play className="size-4" />}
@@ -340,7 +337,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
                   {t("rooms.timer.start")}
                 </Button>
               )}
-              {view.state === school.TimerState.RUNNING && (
+              {controls.pause && (
                 <Button
                   variant="secondary"
                   icon={<Pause className="size-4" />}
@@ -350,7 +347,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
                   {t("timer.pause")}
                 </Button>
               )}
-              {view.state === school.TimerState.PAUSED && (
+              {controls.resume && (
                 <Button
                   variant="lime"
                   icon={<Play className="size-4" />}
@@ -360,7 +357,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
                   {t("timer.resume")}
                 </Button>
               )}
-              {pomodoro && view.state === school.TimerState.RUNNING && (
+              {controls.skip && (
                 <Button
                   variant="ghost"
                   size="icon"
@@ -371,7 +368,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
                   <SkipForward className="size-5" />
                 </Button>
               )}
-              {view.state !== school.TimerState.IDLE && (
+              {controls.reset && (
                 <Button
                   variant="ghost"
                   size="icon"
@@ -393,7 +390,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
           {room.joined ? (
             <>
               <div className="flex justify-center gap-1.5">
-                {REACTIONS.map((item) => (
+                {ROOM_REACTIONS.map((item) => (
                   <button
                     key={item.key}
                     type="button"
@@ -477,12 +474,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
                             className="h-5 border px-1.5 text-[11px]"
                           />
                         )}
-                        <span>
-                          {studyTime(
-                            item.studiedSeconds + (working ? sinceSeconds : 0),
-                            i18n.language,
-                          )}
-                        </span>
+                        <span>{studyTime(memberSeconds(item, view), i18n.language)}</span>
                       </span>
                     </span>
                   </>
@@ -521,7 +513,7 @@ export function RoomScreen({ roomId }: { roomId: string }) {
         >
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap justify-center gap-2">
-              {REACTIONS.map((item) => (
+              {ROOM_REACTIONS.map((item) => (
                 <Button
                   key={item.key}
                   variant="secondary"
@@ -582,23 +574,10 @@ export function RoomScreen({ roomId }: { roomId: string }) {
 function RoomSettingsDialog({ room, onClose }: { room: school.StudyRoom; onClose(): void }) {
   const { t } = useTranslation("school");
   const queryClient = useQueryClient();
-  const mode = room.timer?.mode || school.StudyMode.POMODORO;
-  const [form, setForm] = useState<RoomForm>({
-    title: room.title,
-    audience: room.audience,
-    mode,
-    memberCap: String(room.memberCap),
-  });
+  const [form, setForm] = useState(() => roomFormOf(room));
+  const { mode } = roomFormOf(room);
   const save = useMutation({
-    mutationFn: () =>
-      roomClient().updateStudyRoom({
-        roomId: room.id,
-        title: form.title,
-        audience: form.audience,
-        memberCap: Number(form.memberCap) || room.memberCap,
-        // Changing the kind of timer restarts its cycle, so it is only sent when it changed.
-        mode: form.mode === mode ? school.StudyMode.UNSPECIFIED : form.mode,
-      }),
+    mutationFn: () => roomClient().updateStudyRoom(updateRoomRequest(room, form)),
     onSuccess: () => {
       refreshSchool(queryClient, "rooms");
       onClose();
@@ -617,7 +596,7 @@ function RoomSettingsDialog({ room, onClose }: { room: school.StudyRoom; onClose
           </Button>
           <Button
             loading={save.isPending}
-            disabled={!form.title.trim()}
+            disabled={!roomFormValid(form)}
             onClick={() => save.mutate()}
           >
             {t("common:actions.save")}

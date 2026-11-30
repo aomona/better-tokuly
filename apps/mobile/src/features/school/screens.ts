@@ -15,6 +15,12 @@ export default [
     name: "school/subject",
     options: () => ({ title: i18n.t("school:subjects.add"), presentation: "modal" }),
   },
+  { name: "school/rooms", options: () => ({ title: i18n.t("school:rooms.one") }) },
+  { name: "school/room", options: () => ({ title: i18n.t("school:rooms.one") }) },
+  {
+    name: "school/new-room",
+    options: () => ({ title: i18n.t("school:rooms.createTitle"), presentation: "modal" }),
+  },
   { name: "school/assignments", options: () => ({ title: i18n.t("school:assignments.title") }) },
   {
     name: "school/new-assignment",

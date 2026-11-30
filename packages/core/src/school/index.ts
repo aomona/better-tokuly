@@ -71,6 +71,21 @@ export {
 } from "./model";
 export { type AssignmentPage, loadedAssignments, schoolQueries } from "./queries";
 export {
+  audienceKey,
+  createRoomRequest,
+  hostControls,
+  memberSeconds,
+  newRoomForm,
+  otherRooms,
+  ROOM_REACTIONS,
+  type RoomForm,
+  roomFormOf,
+  roomFormValid,
+  roomReaction,
+  roomTimerSeconds,
+  updateRoomRequest,
+} from "./rooms";
+export {
   endedSessions,
   HEATMAP_LEVELS,
   type HeatmapDay,

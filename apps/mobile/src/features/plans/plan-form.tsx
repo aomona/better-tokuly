@@ -19,9 +19,9 @@ import { Button } from "#/components/button";
 import { ChoiceRow, SwitchRow } from "#/components/form-rows";
 import { ErrorNote, Section } from "#/components/page";
 import { TextField } from "#/components/text-field";
+import { FriendPicker } from "#/features/friends/friend-picker";
 import { sticker, useTheme } from "#/lib/theme";
 import { usePlanZone } from "./data";
-import { FriendPicker } from "./friend-picker";
 import { DaySheet, TimeSheet } from "./when-sheets";
 
 /** A few emoji to stand for a plan in one tap; the field takes any other. */
@@ -306,6 +306,7 @@ export function PlanForm({
       />
       {withInvitees && (
         <FriendPicker
+          testID="plan-friend"
           visible={picking === "invitees"}
           title={t("plans:plan.form.inviteesTitle")}
           initial={value.invitees}

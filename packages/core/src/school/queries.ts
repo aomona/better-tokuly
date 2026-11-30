@@ -4,6 +4,7 @@ import { schoolKeys as keys } from "./keys";
 
 type Timetable = ClientSource<typeof school.TimetableService>;
 type Study = ClientSource<typeof school.StudyService>;
+type Rooms = ClientSource<typeof school.StudyRoomService>;
 type Exams = ClientSource<typeof school.ExamService>;
 type Assignments = ClientSource<typeof school.AssignmentService>;
 
@@ -110,6 +111,33 @@ export const schoolQueries = {
   studying: (client: Study) => ({
     queryKey: keys.studying,
     queryFn: async () => (await client().listStudyingFriends({})).friends,
+  }),
+  /**
+   * The open rooms of a scope. Their timers carry the server's clock: `sync`
+   * notes it the moment they arrive. Always read again when shown.
+   */
+  rooms: (
+    client: Rooms,
+    scope: school.RoomScope,
+    sync: (timer?: school.TimerSnapshot) => void,
+  ) => ({
+    queryKey: keys.rooms(scope),
+    queryFn: async () => {
+      const { rooms } = await client().listStudyRooms({ scope, page: { limit: 50 } });
+      sync(rooms[0]?.timer);
+      return rooms;
+    },
+    staleTime: 0,
+  }),
+  /** One room with everyone in it; `undefined` once it is gone. */
+  room: (client: Rooms, roomId: string, sync: (timer?: school.TimerSnapshot) => void) => ({
+    queryKey: keys.room(roomId),
+    queryFn: async ({ signal }: { signal?: AbortSignal }) => {
+      const { room } = await client().getStudyRoom({ roomId }, { signal });
+      sync(room?.timer);
+      return room;
+    },
+    staleTime: 0,
   }),
   exams: (client: Exams) => ({
     queryKey: keys.exams,

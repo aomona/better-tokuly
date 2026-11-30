@@ -9,9 +9,9 @@ import { useTranslation } from "react-i18next";
 import { Alert, Pressable, Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
+import { FriendPicker } from "#/features/friends/friend-picker";
 import { sticker, useTheme } from "#/lib/theme";
 import { asViewer, showPlanError } from "./actions";
-import { FriendPicker } from "./friend-picker";
 
 /** Who is in the plan, by answer: going first, then maybe, waiting, not answered, declined. */
 const ORDER = [
@@ -113,6 +113,7 @@ export function Participants({ plan }: { plan: plans.Plan }) {
         </View>
       ))}
       <FriendPicker
+        testID="plan-friend"
         visible={picking}
         title={t("people.inviteTitle")}
         lead={t("people.inviteLead")}

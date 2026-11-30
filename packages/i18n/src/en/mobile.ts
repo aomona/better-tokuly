@@ -346,6 +346,20 @@ export default {
     },
   },
   school: {
+    report: {
+      title: "Why are you reporting this?",
+      sent: "Reported. Thanks for letting us know!",
+      categories: {
+        SPAM: "Spam or advertising",
+        HARASSMENT: "Harassment or bullying",
+        HATE: "Hate or discrimination",
+        SEXUAL: "Sexual content",
+        VIOLENCE: "Violent content",
+        SELF_HARM: "Self-harm or suicide",
+        ILLEGAL: "Illegal content",
+        OTHER: "Something else",
+      },
+    },
     timerStart: "Start it and track your study time!",
     subject: "Subject",
     noSubject: "None",
@@ -376,7 +390,6 @@ export default {
     deleteTerm: "Delete this term",
     saveClass: "Save",
     onWeb: "Opens on the web",
-    rooms: "Study rooms (web)",
     exams: "Exams (web)",
     free: "Free periods (web)",
     settings: "School settings (web)",

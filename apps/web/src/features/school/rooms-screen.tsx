@@ -1,7 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { school } from "@tokuly/api";
-import { phaseKey, refreshSchool, schoolKeys, timerText } from "@tokuly/core/school";
+import {
+  audienceKey,
+  createRoomRequest,
+  newRoomForm,
+  otherRooms,
+  phaseKey,
+  type RoomForm,
+  refreshSchool,
+  roomFormValid,
+  roomTimerSeconds,
+  schoolQueries,
+  timerText,
+} from "@tokuly/core/school";
 import { Globe, Lock, Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
@@ -20,18 +32,6 @@ import { setActiveSession } from "./session-store";
 import { SubjectSelect } from "./subject-select";
 import { syncClock, timerAt } from "./timer";
 
-export function audienceKey(audience: school.RoomAudience): "public" | "friends" | "invited" {
-  if (audience === school.RoomAudience.PUBLIC) return "public";
-  return audience === school.RoomAudience.INVITED ? "invited" : "friends";
-}
-
-/** Open rooms of a scope. Their timers carry the server's clock, noted the moment they arrive. */
-async function listRooms(scope: school.RoomScope): Promise<school.StudyRoom[]> {
-  const { rooms } = await roomClient().listStudyRooms({ scope, page: { limit: 50 } });
-  syncClock(rooms[0]?.timer);
-  return rooms;
-}
-
 type RoomTab = "friends" | "public";
 
 /** もくもく部屋: the room the caller is in, the rooms of friends and invitations, the public ones; opening a new one. */
@@ -40,18 +40,9 @@ export function RoomsScreen() {
   const [tab, setTab] = useState<RoomTab>("friends");
   const [creating, setCreating] = useState(false);
   const scope = tab === "friends" ? school.RoomScope.FRIENDS : school.RoomScope.PUBLIC;
-  const mine = useQuery({
-    queryKey: schoolKeys.rooms(school.RoomScope.MINE),
-    queryFn: () => listRooms(school.RoomScope.MINE),
-    staleTime: 0,
-  });
-  const rooms = useQuery({
-    queryKey: schoolKeys.rooms(scope),
-    queryFn: () => listRooms(scope),
-    staleTime: 0,
-  });
-  const mineIds = new Set((mine.data ?? []).map((room) => room.id));
-  const others = (rooms.data ?? []).filter((room) => !mineIds.has(room.id));
+  const mine = useQuery(schoolQueries.rooms(roomClient, school.RoomScope.MINE, syncClock));
+  const rooms = useQuery(schoolQueries.rooms(roomClient, scope, syncClock));
+  const others = otherRooms(rooms.data, mine.data);
 
   return (
     <SchoolPage
@@ -150,8 +141,7 @@ function RoomCard({ room }: { room: school.StudyRoom }) {
             )}
           >
             {t(`timer.phase.${phaseKey(view)}`)}
-            {view.state !== school.TimerState.IDLE &&
-              ` ${timerText(view.mode === school.StudyMode.POMODORO ? Math.ceil(view.remainingMs / 1000) : view.elapsedMs / 1000)}`}
+            {view.state !== school.TimerState.IDLE && ` ${timerText(roomTimerSeconds(view))}`}
           </span>
         </span>
         <span className="flex items-center gap-2">
@@ -181,14 +171,7 @@ function RoomCard({ room }: { room: school.StudyRoom }) {
   );
 }
 
-/** The shape of a room: its title, who may enter, the kind of timer, how many fit. Used to open one and to change one. */
-export interface RoomForm {
-  title: string;
-  audience: school.RoomAudience;
-  mode: school.StudyMode;
-  memberCap: string;
-}
-
+/** A room's title, who may enter, the kind of timer, how many fit: to open one and to change one. */
 export function RoomFormFields({
   form,
   onChange,
@@ -254,24 +237,11 @@ function CreateRoomDialog({ onClose }: { onClose(): void }) {
   const { t } = useTranslation("school");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [form, setForm] = useState<RoomForm>({
-    title: "",
-    audience: school.RoomAudience.FRIENDS,
-    mode: school.StudyMode.POMODORO,
-    memberCap: "",
-  });
+  const [form, setForm] = useState<RoomForm>(newRoomForm);
   const [subjectId, setSubjectId] = useState("");
   const [invitees, setInvitees] = useState<string[]>([]);
   const create = useMutation({
-    mutationFn: () =>
-      roomClient().createStudyRoom({
-        title: form.title,
-        audience: form.audience,
-        mode: form.mode,
-        memberCap: Number(form.memberCap) || 0,
-        subjectId,
-        inviteUserIds: invitees,
-      }),
+    mutationFn: () => roomClient().createStudyRoom(createRoomRequest(form, subjectId, invitees)),
     onSuccess: (response) => {
       setActiveSession(response.session, response.heartbeatIntervalSeconds);
       refreshSchool(queryClient, "rooms", "study");
@@ -294,7 +264,7 @@ function CreateRoomDialog({ onClose }: { onClose(): void }) {
           </Button>
           <Button
             loading={create.isPending}
-            disabled={!form.title.trim()}
+            disabled={!roomFormValid(form)}
             onClick={() => create.mutate()}
           >
             {t("rooms.createAction")}

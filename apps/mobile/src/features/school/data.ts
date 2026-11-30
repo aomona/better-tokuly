@@ -7,6 +7,7 @@ import { AppState } from "react-native";
 import { currentAccount, isActive } from "#/features/session/account";
 import { useMe } from "#/features/session/store";
 import { api } from "#/lib/api";
+import { syncClock } from "./clock";
 
 /**
  * School in the query cache. The keys, query options and rules are
@@ -18,6 +19,7 @@ import { api } from "#/lib/api";
 export const settingsClient = () => api().service(school.SchoolService);
 export const timetableClient = () => api().service(school.TimetableService);
 export const studyClient = () => api().service(school.StudyService);
+export const roomClient = () => api().service(school.StudyRoomService);
 export const examClient = () => api().service(school.ExamService);
 export const assignmentClient = () => api().service(school.AssignmentService);
 
@@ -127,4 +129,14 @@ export function useFriendTimetables() {
 
 export function useFriendTimetable(userId: string, termId = "") {
   return useQuery(schoolQueries.friendTimetable(timetableClient, userId, termId));
+}
+
+/** The open rooms of a scope, read again whenever they are shown. */
+export function useRooms(scope: school.RoomScope) {
+  return useQuery(schoolQueries.rooms(roomClient, scope, syncClock));
+}
+
+/** One room with everyone in it. */
+export function useRoom(roomId: string) {
+  return useQuery(schoolQueries.room(roomClient, roomId, syncClock));
 }

@@ -1,5 +1,4 @@
 import type { common } from "@tokuly/api";
-import { nameOf } from "@tokuly/core/plans";
 import { Check } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,15 +8,17 @@ import { Button } from "#/components/button";
 import { Spinner } from "#/components/page";
 import { Sheet } from "#/components/sheet";
 import { TextField } from "#/components/text-field";
-import { useFriends } from "#/features/friends/data";
 import { useTheme } from "#/lib/theme";
+import { useFriends } from "./data";
 
 /**
  * Friends to invite, chosen from a list that rises from the bottom; people
- * already in the plan (`taken`) are not offered.
+ * already in (`taken`) are not offered. `testID` names its parts:
+ * `<testID>-<handle>` for a friend, `<testID>-confirm`.
  */
 export function FriendPicker({
   visible,
+  testID,
   title,
   lead,
   initial,
@@ -28,6 +29,7 @@ export function FriendPicker({
   onClose,
 }: {
   visible: boolean;
+  testID: string;
   title: string;
   lead?: string;
   initial: common.UserSummary[];
@@ -37,7 +39,7 @@ export function FriendPicker({
   onConfirm(chosen: common.UserSummary[]): void;
   onClose(): void;
 }) {
-  const { t } = useTranslation("plans");
+  const { t } = useTranslation("friends");
   const { colors } = useTheme();
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<common.UserSummary[] | null>(null);
@@ -65,13 +67,13 @@ export function FriendPicker({
   };
 
   return (
-    <Sheet visible={visible} onClose={close} testID="plan-friend-picker">
+    <Sheet visible={visible} onClose={close} testID={testID}>
       <View className="max-h-[640px] flex-shrink gap-3 px-3 pt-1">
         <Text className="text-xl font-black text-ink">{title}</Text>
         {lead && <Text className="-mt-2 text-sm text-ink-soft">{lead}</Text>}
         <TextField
-          testID="plan-friend-search"
-          label={t("picker.search")}
+          testID={`${testID}-search`}
+          label={t("search.placeholder")}
           value={query}
           onChangeText={setQuery}
           autoCapitalize="none"
@@ -81,7 +83,7 @@ export function FriendPicker({
             <Spinner />
           ) : people.length === 0 ? (
             <Text className="py-6 text-center text-sm text-ink-soft">
-              {query ? t("picker.noMatch") : t("picker.emptyBody")}
+              {query ? t("search.empty") : t("list.empty")}
             </Text>
           ) : (
             people.map((user) => {
@@ -89,7 +91,7 @@ export function FriendPicker({
               return (
                 <Pressable
                   key={user.id}
-                  testID={`plan-friend-${user.handle}`}
+                  testID={`${testID}-${user.handle}`}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: selected }}
                   onPress={() => toggle(user)}
@@ -98,7 +100,7 @@ export function FriendPicker({
                   <Avatar user={user} size="sm" />
                   <View className="flex-1">
                     <Text numberOfLines={1} className="font-black text-ink">
-                      {nameOf(user)}
+                      {user.displayName || `@${user.handle}`}
                     </Text>
                     <Text numberOfLines={1} className="text-xs text-ink-soft">
                       @{user.handle}
@@ -111,7 +113,7 @@ export function FriendPicker({
           )}
         </ScrollView>
         <Button
-          testID="plan-friend-confirm"
+          testID={`${testID}-confirm`}
           size="lg"
           block
           loading={busy}

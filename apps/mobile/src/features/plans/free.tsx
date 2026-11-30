@@ -11,11 +11,11 @@ import { Button } from "#/components/button";
 import { Sheet } from "#/components/sheet";
 import { TextField } from "#/components/text-field";
 import { conversationClient } from "#/features/chat/data";
+import { FriendPicker } from "#/features/friends/friend-picker";
 import { useNow } from "#/features/map/clock";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
 import { useAnswerFree, useEndFree, useFreeBoard, usePlanZone, useSetFree } from "./data";
-import { FriendPicker } from "./friend-picker";
 
 const WINDOWS = [
   { key: "now", window: plans.FreeWindow.NOW },
@@ -238,6 +238,7 @@ function SetFreeSheet({
         )}
       </View>
       <FriendPicker
+        testID="plan-friend"
         visible={picking}
         title={t("free.sheet.chooseTitle")}
         initial={chosen}

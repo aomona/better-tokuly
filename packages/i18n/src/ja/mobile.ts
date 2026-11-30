@@ -346,6 +346,20 @@ export default {
     },
   },
   school: {
+    report: {
+      title: "どうして通報する？",
+      sent: "通報したよ。教えてくれてありがとう！",
+      categories: {
+        SPAM: "スパム・宣伝",
+        HARASSMENT: "いやがらせ・いじめ",
+        HATE: "差別・ヘイト",
+        SEXUAL: "性的な内容",
+        VIOLENCE: "暴力的な内容",
+        SELF_HARM: "自傷・自殺",
+        ILLEGAL: "違法な内容",
+        OTHER: "その他",
+      },
+    },
     timerStart: "スタートして、勉強時間をはかろう!",
     subject: "教科",
     noSubject: "なし",
@@ -382,7 +396,6 @@ export default {
     deleteTerm: "この学期を削除",
     saveClass: "保存する",
     onWeb: "Webでひらくよ",
-    rooms: "もくもく部屋（Web）",
     exams: "テスト（Web）",
     free: "空きコマ（Web）",
     settings: "スクールの設定（Web）",

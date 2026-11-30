@@ -19,9 +19,8 @@ import { Block, ClassNowCard, DayClasses, SeeAll } from "./parts";
 import { StudyingFriends } from "./studying-friends";
 import { TimerEntry } from "./timer-card";
 
-/** What stays on the web for now: rooms, exams, free periods with friends, settings. */
+/** What stays on the web for now: exams, free periods with friends, settings. */
 const ON_WEB = [
-  { key: "rooms", path: "/school/rooms" },
   { key: "exams", path: "/school/exams" },
   { key: "free", path: "/school/friends?tab=free" },
   { key: "settings", path: "/school/settings" },
@@ -65,6 +64,11 @@ export function SchoolScreen() {
             testID="school-timetable"
             label={t("mobile:school.timetableRow")}
             onPress={() => router.push("/school/timetable")}
+          />
+          <Row
+            testID="school-rooms"
+            label={t("rooms.one")}
+            onPress={() => router.push("/school/rooms")}
           />
           <Row
             testID="school-friends"

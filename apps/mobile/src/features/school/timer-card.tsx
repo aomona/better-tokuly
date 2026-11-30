@@ -20,7 +20,6 @@ import { IconButton } from "#/components/icon-button";
 import { Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { TextField } from "#/components/text-field";
-import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import { studiedSecondsAt, timerAt } from "./clock";
@@ -39,7 +38,7 @@ const MODES: Record<Mode, school.StudyMode> = {
 const fail = (error: unknown) => Alert.alert(errorMessage(error, { namespace: NS }));
 
 /** The phone's clock, again every `everyMs` while the app is on screen. */
-function useTicker(everyMs: number): number {
+export function useTicker(everyMs: number): number {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -253,7 +252,7 @@ function Running({ session }: { session: school.StudySession }) {
           <Button
             testID="timer-room"
             block
-            onPress={() => router.push(webScreenHref(`/school/rooms/${session.roomId}`) as never)}
+            onPress={() => router.push(`/school/room?roomId=${session.roomId}`)}
           >
             {t("timer.backToRoom")}
           </Button>
@@ -334,7 +333,12 @@ const FACE_SIZE = 256;
  * The face of a timer: the digits (counting up for a stopwatch, down for a
  * pomodoro phase) inside a ring that empties with the phase.
  */
-function TimerFace({ view, studiedSeconds }: { view: TimerView; studiedSeconds: number }) {
+/**
+ * A timer as a ring and its digits. `studiedSeconds` is the caller's own
+ * study time (left out for a room the caller is not in: a stopwatch then
+ * shows how long the room's timer has run).
+ */
+export function TimerFace({ view, studiedSeconds }: { view: TimerView; studiedSeconds?: number }) {
   const { t, i18n } = useTranslation(NS);
   const { colors } = useTheme();
   const pomodoro = view.mode === school.StudyMode.POMODORO;
@@ -344,7 +348,7 @@ function TimerFace({ view, studiedSeconds }: { view: TimerView; studiedSeconds: 
     pomodoro && view.phaseMs > 0 ? Math.min(1, Math.max(0, view.remainingMs / view.phaseMs)) : 1;
   const digits = pomodoro
     ? timerText(Math.ceil(view.remainingMs / 1000))
-    : timerText(studiedSeconds);
+    : timerText(studiedSeconds ?? view.elapsedMs / 1000);
   return (
     <View
       className="items-center justify-center self-center"
@@ -393,7 +397,7 @@ function TimerFace({ view, studiedSeconds }: { view: TimerView; studiedSeconds: 
       >
         {digits}
       </Text>
-      {pomodoro && (
+      {pomodoro && studiedSeconds !== undefined && (
         <Text className="mt-1 text-xs font-bold text-ink-soft">
           {t("timer.studied", { time: studyTime(studiedSeconds, i18n.language) })}
         </Text>
