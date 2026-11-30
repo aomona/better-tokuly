@@ -198,6 +198,7 @@ impl LiveStreamService for Live {
             };
             core.cache.rate_limit(&format!("live-create:{user_id}"), 30, Duration::from_secs(3600)).await?;
             let row = streams::create(core, &channel, self.cfg.max_open_streams, edit).await?;
+            audience::leave_out_streamer(core, &row).await?;
             // Locked or unlocked since `create` read it: apply it now.
             let row = if tokuly_video::access::is_locked_now(core, user_id).await? != row.owner_locked {
                 self.sync_owner_lock(user_id).await?;
@@ -685,7 +686,7 @@ impl LiveStreamService for Live {
             if stream.is_live() {
                 if viewer.is(stream.owner_id) {
                     // The streamer's own player is their dashboard, not an audience.
-                    audience::mark_dashboard_open(core, stream.id, interval).await?;
+                    audience::mark_dashboard_open(core, &stream, interval).await?;
                 } else {
                     // A guest is whatever client ID the request names, so only so
                     // many per address count; the rest watch without being counted.

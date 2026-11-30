@@ -9,8 +9,11 @@ import {
   suggestionsOfImport,
 } from "./imports";
 
-const anImport = (fields: Partial<geo.Import>) => create(geo.ImportSchema, { id: "i1", ...fields });
-const suggestion = (fields: Partial<geo.PlaceSuggestion>) =>
+/** A message's fields, without its type name (`create` sets that). */
+type Fields<T> = Partial<Omit<T, "$typeName" | "$unknown">>;
+
+const anImport = (fields: Fields<geo.Import>) => create(geo.ImportSchema, { id: "i1", ...fields });
+const suggestion = (fields: Fields<geo.PlaceSuggestion>) =>
   create(geo.PlaceSuggestionSchema, { center: { lat: 35.68, lng: 139.76 }, ...fields });
 
 describe("imports", () => {

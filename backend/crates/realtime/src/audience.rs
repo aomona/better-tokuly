@@ -6,6 +6,9 @@
 //! count of a topic changes, the gateway rewrites its report and publishes a
 //! `TopicStats` frame *on the topic itself*, so subscribers on every gateway
 //! receive it through the normal fan-out. Pushes are throttled per topic.
+//! Connections of users the topic names as uncounted
+//! (`presence::set_topic_uncounted`: a live stream's streamer) follow it
+//! without being its audience.
 //!
 //! Reports go stale after `AUDIENCE_TTL_SECONDS` unless rewritten, which is
 //! how the counts of a gateway that died disappear. So every gateway
@@ -127,22 +130,23 @@ impl Audience {
 
     /// Writes this gateway's report for a topic and pushes the total to the
     /// topic's subscribers everywhere. Always pushes, even if the total is
-    /// what it was: whoever just subscribed has not seen it yet.
+    /// what it was (whoever just subscribed has not seen it yet) or nobody
+    /// (an uncounted subscriber still follows it).
     async fn flush(&self, topic: &str) -> AppResult<()> {
         let total = self.write_count(topic).await?;
         if let Some(known) = self.state.lock().known.get_mut(topic) {
             known.last_total = Some(total);
         }
-        if total > 0 {
-            self.core.bus.publish(topic_subject(topic), frames::topic_stats(topic, total)).await?;
-        }
+        self.core.bus.publish(topic_subject(topic), frames::topic_stats(topic, total)).await?;
         Ok(())
     }
 
     /// Reports this gateway's current count for a topic and returns the
     /// audience across all gateways.
     async fn write_count(&self, topic: &str) -> AppResult<i64> {
-        let local = self.hub.member_count(&RouteKey::Topic(topic.to_owned())) as i64;
+        let route = RouteKey::Topic(topic.to_owned());
+        let uncounted = presence::topic_uncounted(&self.core.cache, topic).await?;
+        let local = self.hub.member_count_except(&route, &uncounted) as i64;
         presence::set_topic_audience(&self.core.cache, topic, &self.instance, local).await?;
         let total = presence::topic_audience(&self.core.cache, topic).await?;
         if local == 0 {
@@ -170,8 +174,11 @@ impl Audience {
     }
 
     async fn refresh(&self, topic: &str) -> AppResult<()> {
+        // Read before the count: a topic that only uncounted users follow
+        // here any more is forgotten by it, yet they are told the new total.
+        let last_total = self.state.lock().known.get(topic).and_then(|known| known.last_total);
         let total = self.write_count(topic).await?;
-        let outdated = self.state.lock().known.get(topic).is_some_and(|known| known.last_total != Some(total));
+        let outdated = last_total != Some(total);
         // Through the throttle like any other change, so a refresh never
         // adds a push right next to a scheduled one.
         if outdated {

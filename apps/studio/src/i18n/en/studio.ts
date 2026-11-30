@@ -67,6 +67,22 @@ export default {
     pick: "Pick a stream on the left",
     pickLead: "Its stream key, chat and live numbers show up here.",
   },
+  monitor: {
+    title: "What viewers get",
+    lead: "Played from the media server the way viewers play it. Check that picture and sound arrive, and how far behind they are.",
+    connecting: "Waiting for the picture…",
+    transport: "Playback",
+    webrtc: "Low latency (WebRTC)",
+    hls: "HLS",
+    viewersWebrtc: "Viewers watch in low latency",
+    viewersHls: "Viewers watch over HLS",
+  },
+  archive: {
+    title: "Archive",
+    readyLead: "Watch it on the web, with the chat replayed beside it.",
+    watch: "Watch the archive",
+    none: 'This stream has no archive ("Keep an archive" was off, or nothing was recorded).',
+  },
   create: {
     title: "Create stream",
     titleLabel: "Title",

@@ -86,7 +86,9 @@ env:
     timeout: 10000
 - tapOn: { id: "short-comment-input" }
 - inputText: "nice!"
-- tapOn: { id: "short-comment-send" }
+- tapOn:
+    id: "short-comment-send"
+    retryTapIfNoChange: false
 # Sent: the field is empty again and the comment is listed.
 - extendedWaitUntil:
     notVisible: { id: "short-comment-input", text: "nice!" }

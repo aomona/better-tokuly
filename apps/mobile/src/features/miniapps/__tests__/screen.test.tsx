@@ -147,7 +147,10 @@ async function open(conversationId = "c1") {
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
-  await screen.findByTestId("mini-app-view");
+  // The view shows once the mini app is read and the web data is emptied: a few awaited steps,
+  // which on a busy CI runner (the file's first test also warms the modules) can outlast the
+  // default 1 s (#778).
+  await screen.findByTestId("mini-app-view", {}, { timeout: 10_000 });
 }
 
 /** A button that hands something over works once its sheet has been in front for a moment. */

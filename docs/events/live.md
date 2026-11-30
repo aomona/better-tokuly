@@ -187,7 +187,13 @@ its encoders are taken for gone.
 Viewer count = the largest of: readers of the path (each HLS session,
 WebRTC session, RTMP/SRT reader), connections subscribed to `live:<id>`
 (`presence::topic_audience`), and players reporting with `ReportWatching`.
-One person is usually in all three, so they are not added up.
+One person is usually in all three, so they are not added up. The streamer
+counts in none of them, so a stream nobody watches shows 0 and its peak is
+the viewers': their players get URLs with a token (even when anyone may
+watch), which tells the hook their sessions apart; their connections are
+left out of the topic's audience (`presence::set_topic_uncounted`); their
+own heartbeats mark the dashboard open instead. Only the streamer opens the
+control room, so nobody else is left out.
 
 Guests are whatever `client_id` a request names, so they are capped: at most
 5 anonymous viewers per address (IPv4 address, IPv6 /64) count in one
