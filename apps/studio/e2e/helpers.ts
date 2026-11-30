@@ -174,3 +174,21 @@ export async function streamStatus(
   );
   return read.stream.summary.status;
 }
+
+/** Gives `to` 100 coins: buys the seeded 100-coin package with the development payment provider. */
+export async function grantCoins(request: APIRequestContext, to: Account): Promise<void> {
+  const shop = await rpc<{ packages: { id: string; sku: string }[] }>(
+    request,
+    "tokuly.wallet.v1.WalletService/ListCoinPackages",
+    {},
+    to,
+  );
+  const hundred = shop.packages.find((candidate) => candidate.sku === "coins_100");
+  expect(hundred, "the seeded coins_100 package").toBeTruthy();
+  await rpc(
+    request,
+    "tokuly.wallet.v1.WalletService/StartPurchase",
+    { packageId: hundred?.id },
+    to,
+  );
+}

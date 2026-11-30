@@ -23,6 +23,7 @@ export {
   authorName,
   CHAT_LIMIT,
   CHAT_MAX_LENGTH,
+  CHAT_ROLE_KEYS,
   type ChatLineRights,
   chatBlockReason,
   chatLineRights,

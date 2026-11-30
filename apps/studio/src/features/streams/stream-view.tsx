@@ -12,7 +12,7 @@ import { cn } from "#/lib/cn";
 import { WEB_URL } from "#/lib/config";
 import { openInBrowser } from "#/lib/desktop";
 import { errorMessage } from "#/lib/errors";
-import { ChatPanel } from "../chat/chat-panel";
+import { SidePanel } from "../audience/side-panel";
 import { useStudioRoom } from "../chat/room";
 import { PollsPanel } from "../polls/polls-panel";
 import { IngestPanel } from "./ingest-panel";
@@ -79,7 +79,7 @@ function Room({ stream }: { stream: live.Stream }) {
         </div>
       </div>
       <aside className="w-[26rem] shrink-0 border-l-2 border-line bg-surface">
-        <ChatPanel stream={stream} />
+        <SidePanel stream={stream} />
       </aside>
     </div>
   );
