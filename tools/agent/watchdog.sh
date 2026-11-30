@@ -49,7 +49,11 @@ if [ "$(uname -s)" = Linux ]; then
   dev_home=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}
   timeout 20 "$dev_home/vm/ssh-vm.sh" true 2>/dev/null || echo "FAIL Docker VM unreachable: VM_CPUS=4 VM_MEM=8G $dev_home/vm/start-vm.sh"
   refresh_log=$dev_home/run/dev-api-refresh.log
-  if [ -s "$refresh_log" ] && ! tail -1 "$refresh_log" | grep -q '^dev API now runs'; then
+  # Not while a refresh still runs (one started below, by the last look), nor once a newer API is in
+  # place (a build of the lead's) than the refresh that failed.
+  if [ -s "$refresh_log" ] && ! tail -1 "$refresh_log" | grep -q '^dev API now runs' \
+    && ! kill -0 "$(cat "$dev_home/run/dev-api-refresh.pid" 2>/dev/null)" 2>/dev/null \
+    && ! [ "$dev_home/target/main/debug/tokuly" -nt "$refresh_log" ]; then
     echo "FAIL last dev API refresh did not finish: $(tail -1 "$refresh_log")"
   fi
 fi
@@ -59,6 +63,7 @@ changed=$(git log -1 --format=%ct origin/main -- backend proto ':!*.md' 2>/dev/n
 if [ -x "$bin" ] && [ "$(stat -c %Y "$bin")" -lt "$changed" ]; then
   # Refreshed here rather than reported: CI's build of main replaces it (logs in the run dir).
   nohup "$script_dir/machine/dev-api-from-ci.sh" >"${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/run/dev-api-refresh.log" 2>&1 &
+  echo $! >"${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/run/dev-api-refresh.pid"
   echo "dev api older than main's backend: refreshing from CI in the background (run/dev-api-refresh.log)"
 fi
 
