@@ -26,7 +26,6 @@ import { ProgressBar, RewardLine, TitlePill, useRemainingText } from "./parts";
 
 /** The rest of the quest area, on the web for now. */
 const WEB_PAGES = [
-  { key: "ranking", label: "nav.ranking", path: "/quest/ranking", Icon: Trophy },
   { key: "xp", label: "xpGuide.title", path: "/quest/xp", Icon: ListChecks },
   { key: "showcase", label: "showcase.title", path: "/quest/showcase", Icon: Sparkles },
   { key: "settings", label: "settings.title", path: "/quest/settings", Icon: Settings2 },
@@ -72,6 +71,12 @@ export function QuestScreen() {
           icon={<Flame size={20} color={colors.ink} />}
           label={t("quest:nav.streaks")}
           onPress={() => router.push("/quest/streaks")}
+        />
+        <Row
+          testID="quest-ranking"
+          icon={<Trophy size={20} color={colors.ink} />}
+          label={t("quest:nav.ranking")}
+          onPress={() => router.push("/quest/ranking")}
         />
       </Section>
       <Section title={t("mobile:quest.onWeb")}>

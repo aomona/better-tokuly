@@ -139,6 +139,7 @@ describe("the features on the seams", () => {
       "quest/badges/[key]",
       "quest/badges/index",
       "quest/index",
+      "quest/ranking",
       "quest/streaks",
       "school/assignments",
       "school/friend",

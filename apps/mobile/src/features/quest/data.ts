@@ -14,6 +14,7 @@ import { api } from "#/lib/api";
 export const questClient = () => api().service(quest.QuestService);
 export const missionClient = () => api().service(quest.MissionService);
 export const badgeClient = () => api().service(quest.BadgeService);
+export const leaderboardClient = () => api().service(quest.LeaderboardService);
 const walletClient = () => api().service(wallet.WalletService);
 
 /**

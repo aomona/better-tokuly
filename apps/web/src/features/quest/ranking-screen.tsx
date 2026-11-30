@@ -1,7 +1,15 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { quest, toMillis } from "@tokuly/api";
-import { formatDay, questKeys } from "@tokuly/core/quest";
+import { type quest, toMillis } from "@tokuly/api";
+import {
+  boardRows,
+  chosenBoard,
+  formatDay,
+  PERIOD_KEY,
+  rankingQueries,
+  rankMark,
+  seasonStanding,
+} from "@tokuly/core/quest";
 import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
@@ -19,15 +27,6 @@ import {
   useBadgeName,
   useRemainingText,
 } from "./parts";
-
-const MEDALS = ["🥇", "🥈", "🥉"];
-
-const PERIOD_KEY = {
-  [quest.LeaderboardPeriod.UNSPECIFIED]: "allTime",
-  [quest.LeaderboardPeriod.WEEK]: "week",
-  [quest.LeaderboardPeriod.SEASON]: "season",
-  [quest.LeaderboardPeriod.ALL_TIME]: "allTime",
-} as const;
 
 export interface RankingSearch {
   board?: string;
@@ -49,15 +48,10 @@ export function RankingScreen({
 }) {
   const { t } = useTranslation("quest");
   const text = useLocalized();
-  const boards = useQuery({
-    queryKey: questKeys.boards,
-    queryFn: async () => (await leaderboardClient().listLeaderboards({})).boards,
-    staleTime: 10 * 60_000,
-  });
-
-  const board = boards.data?.find((item) => item.key === search.board) ?? boards.data?.[0];
-  const period =
-    board?.periods.find((item) => PERIOD_KEY[item] === search.period) ?? board?.periods[0];
+  const boards = useQuery(rankingQueries.boards(leaderboardClient));
+  const chosen = chosenBoard(boards.data, search.board, search.period);
+  const board = chosen?.board;
+  const period = chosen?.period;
 
   return (
     <Page title={t("ranking.title")} wide back="/quest">
@@ -108,16 +102,12 @@ export function RankingScreen({
 function Board({ board, period }: { board: quest.Leaderboard; period: quest.LeaderboardPeriod }) {
   const { t, i18n } = useTranslation("quest");
   const text = useLocalized();
-  const { data, isPending, isError } = useQuery({
-    queryKey: questKeys.leaderboard(board.key, period),
-    queryFn: () => leaderboardClient().getLeaderboard({ board: board.key, period, limit: 100 }),
-  });
+  const { data, isPending, isError } = useQuery(
+    rankingQueries.board(leaderboardClient, board.key, period),
+  );
   const unit = text(board.unit);
-  const entries = data?.entries ?? [];
-  const mine = data?.me;
-  const mineListed = entries.some((entry) => entry.me);
   // Alone on the board is not a ranking yet.
-  const lonely = !isPending && entries.filter((entry) => !entry.me).length === 0;
+  const { rows, gap, lonely } = boardRows(data);
 
   return (
     <div className="sticker mt-3 rounded-card bg-surface p-2">
@@ -136,27 +126,20 @@ function Board({ board, period }: { board: quest.Leaderboard; period: quest.Lead
         </div>
       ) : isError ? (
         <EmptyState emoji="🛰️" title={t("ranking.error")} />
-      ) : entries.length === 0 && !mine?.user ? (
+      ) : rows.length === 0 ? (
         <EmptyState emoji="🏝️" title={t("ranking.empty")} body={t("ranking.emptyBody")} />
       ) : (
         <ol aria-label={text(board.name)}>
-          {entries.map((entry) => (
+          {rows.map((entry, index) => (
             <li key={entry.user?.id ?? entry.rank}>
+              {gap && index === rows.length - 1 && (
+                <span className="block px-4 py-1 text-center text-ink-faint" aria-hidden>
+                  ⋯
+                </span>
+              )}
               <EntryRow entry={entry} unit={unit} />
             </li>
           ))}
-          {mine?.user && !mineListed && (
-            <>
-              {entries.length > 0 && (
-                <li className="px-4 py-1 text-center text-ink-faint" aria-hidden>
-                  ⋯
-                </li>
-              )}
-              <li>
-                <EntryRow entry={mine} unit={unit} />
-              </li>
-            </>
-          )}
         </ol>
       )}
       {lonely && !isError && (
@@ -194,7 +177,7 @@ function EntryRow({ entry, unit }: { entry: quest.LeaderboardEntry; unit: string
       })}
       leading={
         <span className="w-8 shrink-0 text-center text-lg font-black tabular-nums">
-          {ranked ? (MEDALS[entry.rank - 1] ?? entry.rank) : "–"}
+          {rankMark(entry.rank)}
         </span>
       }
       subtitle={
@@ -225,15 +208,13 @@ function SeasonCard() {
   const badgeName = useBadgeName();
   const left = useRemainingText();
   const { ms: now } = useAccountNow(60_000);
-  const { data: season, isPending } = useQuery({
-    queryKey: questKeys.season,
-    queryFn: async () => (await leaderboardClient().getSeason({})).season,
-  });
+  const { data: season, isPending } = useQuery(rankingQueries.season(leaderboardClient));
 
   if (isPending) return <Skeleton className="h-52" />;
   if (!season) return null;
-  const contest = season.badgeRank > 0;
-  const winning = contest && season.rank > 0 && season.rank <= season.badgeRank;
+  const standing = seasonStanding(season);
+  const contest = standing !== "noContest";
+  const winning = standing === "winning";
   return (
     <section
       aria-label={t("season.title")}
@@ -303,13 +284,7 @@ function SeasonCard() {
 function SeasonResults() {
   const { t } = useTranslation("quest");
   const text = useLocalized();
-  const query = useInfiniteQuery({
-    queryKey: questKeys.seasonResults,
-    queryFn: ({ pageParam }) =>
-      leaderboardClient().listSeasonResults({ page: { cursor: pageParam, limit: 12 } }),
-    initialPageParam: "",
-    getNextPageParam: (last) => (last.page?.hasMore ? last.page.nextCursor : undefined),
-  });
+  const query = useInfiniteQuery(rankingQueries.seasonResults(leaderboardClient));
   const seasons = query.data?.pages.flatMap((page) => page.seasons) ?? [];
   if (seasons.length === 0) return null;
   return (

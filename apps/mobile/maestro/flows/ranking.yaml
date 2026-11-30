@@ -1,0 +1,38 @@
+appId: app.tokuly.mobile
+name: The ranking lists me and a friend, with the season
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+# The streak script makes two friends who wrote to each other: both have XP this week.
+- runScript: ../scripts/streaks.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: quest }
+- scrollUntilVisible:
+    element: { id: "quest-ranking" }
+- tapOn: { id: "quest-ranking" }
+- extendedWaitUntil:
+    visible: { id: "quest-season" }
+    timeout: 15000
+
+# XP is counted a moment after the messages: pull to read again until the friend is on the board.
+- repeat:
+    while:
+      notVisible: { id: "${'ranking-' + output.friend}" }
+    times: 10
+    commands:
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 80%
+      - waitForAnimationToEnd:
+          timeout: 3000
+- scrollUntilVisible:
+    element: { id: "ranking-me" }
+- assertVisible: { id: "${'ranking-' + output.friend}" }
+- takeScreenshot: 57-quest-ranking
