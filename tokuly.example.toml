@@ -649,6 +649,10 @@
 # (TOKULY_GEO_PIPELINE_LANES; console; restart: api, worker)
 # pipeline_lanes = 16
 
+# Imports one worker process reads at once (each may take a few hundred MB of memory).
+# (TOKULY_GEO_IMPORT_CONCURRENCY; console; restart: api, worker)
+# import_concurrency = 1
+
 [stamp]
 
 # Share of every paid pack sale kept by the platform, in percent (0-100).
