@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { common, geo } from "@tokuly/api";
+import { staySuggestions } from "@tokuly/core/footprints";
 import { compactDuration, formatDistance } from "@tokuly/core/format";
 import {
   LABELS,
@@ -9,7 +10,7 @@ import {
   suggestionMark,
 } from "@tokuly/core/places";
 import { router } from "expo-router";
-import { Plus } from "lucide-react-native";
+import { FileUp, Plus } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, Text, View } from "react-native";
@@ -134,7 +135,10 @@ function Suggestions() {
   const userId = useMe()?.user?.id ?? "";
   const { data } = useSuggestions();
   const { dismissed, dismiss } = useDismissed(userId);
-  const all = data?.suggestions ?? [];
+  // Frequent stays here; an import's visits (up to thousands) are reviewed on its own screen.
+  const listed = data?.suggestions ?? [];
+  const all = staySuggestions(listed);
+  const imported = listed.length - all.length;
   const accept = useMutation({
     mutationFn: (suggestion: geo.PlaceSuggestion) =>
       asAccount(() =>
@@ -155,10 +159,26 @@ function Suggestions() {
     onError: (error) => Alert.alert(errorMessage(error, { namespace: NS })),
   });
   const shown = shownSuggestions(userId, all, dismissed);
-  if (shown.length === 0) return null;
+  if (shown.length === 0 && imported === 0) return null;
   return (
     <View className="gap-3">
       <Text className="px-1 text-lg font-black text-ink">{t("suggestions.title")}</Text>
+      {imported > 0 && (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push("/settings/import")}
+          className="flex-row items-center gap-3 rounded-card bg-surface p-4"
+          testID="places-import-suggestions"
+        >
+          <FileUp size={22} color={colors.brand} />
+          <Text className="min-w-0 flex-1 font-bold text-ink">
+            {t("import.placesHint", { ns: "footprints", count: imported })}
+          </Text>
+          <Text className="text-sm font-black text-brand">
+            {t("import.placesOpen", { ns: "footprints" })}
+          </Text>
+        </Pressable>
+      )}
       {shown.map((suggestion) => {
         const meta = labelMeta(suggestion.suggestedLabel);
         const name = suggestion.suggestedName || t(`labels.${meta.key}`);

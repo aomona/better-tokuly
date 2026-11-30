@@ -5,6 +5,7 @@
  * asset's processing is waited for. Moving the bytes is the app's: it hands
  * over its own `put` (XMLHttpRequest, for its progress events).
  */
+export { imageUrl } from "./image";
 export {
   type Bytes,
   type PutBytes,

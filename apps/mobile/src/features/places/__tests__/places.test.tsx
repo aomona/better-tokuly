@@ -157,6 +157,31 @@ describe("the places screen", () => {
     expect(screen.queryByTestId("places-add-home")).toBeNull();
   });
 
+  it("leaves an import's suggestions to the import screen, with a way there", async () => {
+    placesOf();
+    const services = jest.mocked(api)().service(geo.PlaceService);
+    const faraway = create(geo.PlaceSuggestionSchema, {
+      id: "s9",
+      importId: "i1",
+      source: geo.PlaceSuggestionSource.IMPORT,
+      suggestedName: "遠くの公園",
+      center: { lat: 35.7, lng: 139.8 },
+    });
+    jest.mocked(api).mockReturnValue({
+      service: () => ({
+        ...services,
+        listPlaceSuggestions: async () => ({ suggestions: [suggestion, faraway] }),
+      }),
+    } as never);
+    await show(<PlacesScreen />);
+
+    expect(await screen.findByText("インポートから場所の候補が 1 件あるよ")).toBeTruthy();
+    expect(screen.getAllByTestId("places-suggestion")).toHaveLength(1);
+    expect(screen.queryByText(/遠くの公園/)).toBeNull();
+    fireEvent.press(screen.getByTestId("places-import-suggestions"));
+    expect(router.push).toHaveBeenCalledWith("/settings/import");
+  });
+
   it("registers a suggested spot as a private place", async () => {
     const written = placesOf();
     await show(<PlacesScreen />);

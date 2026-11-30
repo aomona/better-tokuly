@@ -81,3 +81,76 @@ test("editing only the title leaves a planned start as it was", async ({ page, r
   expect(read.stream.summary.title).toBe("ちょっと遅れます！");
   expect(read.stream.summary.scheduledAt).toBe(at.toISOString().replace(".000Z", "Z"));
 });
+
+test("a stream gets its genre, game, tags, thumbnail and delivery in the studio, and changes them", async ({
+  page,
+  request,
+}, testInfo) => {
+  const streamer = await createAccount(request, "details");
+  await createChannel(request, streamer, "しょうさいてすと");
+  await signIn(page, request, streamer);
+
+  await page.getByRole("button", { name: "配信を作る" }).click();
+  const create = page.getByRole("dialog");
+  await create.getByLabel("タイトル").fill("初見さん歓迎！RPGまったりプレイ");
+  await create.getByLabel("ジャンル").selectOption({ label: "🎮 ゲーム" });
+  await create.getByLabel("ゲーム", { exact: true }).fill("ぼくの夏休みRPG");
+  await create.getByLabel("タグ").fill("#初見歓迎, 雑談");
+  // The picture goes up through media, which makes its variants.
+  await create
+    .getByLabel("画像をえらぶ")
+    .setInputFiles(new URL("../../web/e2e/fixtures/remote-photo.jpg", import.meta.url).pathname);
+  await expect(create.getByTestId("thumbnail-preview")).toBeVisible();
+  await create.getByLabel("ギフトを受け取る").uncheck();
+  await page.screenshot({ path: testInfo.outputPath("create-details.png") });
+  await create.getByRole("button", { name: "配信を作る" }).click();
+  await expect(page.getByTestId("stream-view")).toBeVisible();
+  const streamId =
+    (await page.getByTestId("stream-row").first().getAttribute("data-stream-id")) ?? "";
+
+  type Read = {
+    stream: {
+      tags?: string[];
+      giftsEnabled?: boolean;
+      dvrEnabled?: boolean;
+      summary: {
+        category?: string;
+        game?: string;
+        lowLatency?: boolean;
+        thumbnail?: { url?: string };
+      };
+    };
+  };
+  const read = async () =>
+    (await rpc<Read>(request, "tokuly.live.v1.LiveStreamService/GetStream", { streamId }, streamer))
+      .stream;
+  const made = await read();
+  expect(made.summary.category).toBe("VIDEO_CATEGORY_GAMING");
+  expect(made.summary.game).toBe("ぼくの夏休みRPG");
+  expect(made.tags).toEqual(["初見歓迎", "雑談"]);
+  expect(made.summary.thumbnail?.url).toBeTruthy();
+  expect(made.giftsEnabled ?? false).toBe(false);
+  expect(made.summary.lowLatency).toBe(true);
+
+  // Changed later: the dialog starts from the stream as it is.
+  await page.getByRole("button", { name: "配信を編集" }).click();
+  const form = page.getByTestId("edit-stream");
+  await expect(form.getByLabel("ゲーム", { exact: true })).toHaveValue("ぼくの夏休みRPG");
+  await expect(form.getByLabel("タグ")).toHaveValue("初見歓迎, 雑談");
+  await expect(form.getByTestId("thumbnail-preview")).toBeVisible();
+  await expect(form.getByLabel("ギフトを受け取る")).not.toBeChecked();
+  await form.getByLabel("タグ").fill("雑談, 夜ふかし");
+  await form.getByLabel("低遅延").uncheck();
+  await form.getByLabel("ギフトを受け取る").check();
+  await form.getByRole("button", { name: "はずす" }).click();
+  await page.screenshot({ path: testInfo.outputPath("edit-details.png") });
+  await form.getByRole("button", { name: "保存する" }).click();
+  await expect(page.getByText("配信を保存しました")).toBeVisible();
+
+  await expect.poll(async () => (await read()).tags).toEqual(["雑談", "夜ふかし"]);
+  const changed = await read();
+  expect(changed.summary.lowLatency ?? false).toBe(false);
+  expect(changed.giftsEnabled).toBe(true);
+  expect(changed.summary.thumbnail).toBeUndefined();
+  expect(changed.summary.game).toBe("ぼくの夏休みRPG");
+});

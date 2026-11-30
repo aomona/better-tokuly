@@ -1,22 +1,24 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { common } from "@tokuly/api";
-import { storeStream } from "@tokuly/core/live";
+import { parseStreamTags, storeStream } from "@tokuly/core/live";
 import { CalendarClock, Radio } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "#/components/button";
 import { Dialog } from "#/components/dialog";
-import { streamClient } from "#/lib/api";
+import { api, streamClient } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
+import { AboutFields, DeliveryFields, detailsOf } from "./details-fields";
 import { AUDIENCES, CONTROL, localInput } from "./fields";
 
 const { Visibility } = common;
 
 /**
  * Makes a stream on the channel: right away (it goes on air when the encoder
- * connects) or scheduled, which lists it with a countdown.
+ * connects) or scheduled, which lists it with a countdown; with its genre,
+ * game, tags, thumbnail and delivery options, as on the web's form.
  */
 export function CreateStreamDialog({
   channelId,
@@ -35,6 +37,11 @@ export function CreateStreamDialog({
   const [visibility, setVisibility] = useState<common.Visibility>(Visibility.PUBLIC);
   const [scheduled, setScheduled] = useState(false);
   const [when, setWhen] = useState(() => localInput(Date.now() + 60 * 60_000));
+  const [details, setDetails] = useState(() => detailsOf());
+  const [uploading, setUploading] = useState(false);
+  const change = (patch: Partial<typeof details>) => setDetails((now) => ({ ...now, ...patch }));
+  // Gifts are for streamers of 18 and over: a younger one sees why viewers cannot send any.
+  const minor = api.session.state.status === "signedIn" && Boolean(api.session.state.me.minor);
   const create = useMutation({
     mutationFn: () =>
       streamClient().createStream({
@@ -42,12 +49,22 @@ export function CreateStreamDialog({
         title: title.trim(),
         visibility,
         scheduledAt: scheduled ? timestampFromMs(new Date(when).getTime()) : undefined,
+        category: details.category,
+        game: details.game.trim(),
+        tags: parseStreamTags(details.tags),
+        thumbnailAssetId: details.thumbnailAssetId ?? "",
+        lowLatency: details.lowLatency,
+        dvrEnabled: details.dvrEnabled,
+        autoArchive: details.autoArchive,
+        autoStart: details.autoStart,
+        giftsEnabled: details.giftsEnabled,
       }),
     onSuccess: ({ stream }) => {
       storeStream(queryClient, stream);
       toast.success(t("live:form.created"));
       setTitle("");
       setScheduled(false);
+      setDetails(detailsOf());
       if (stream?.summary) onCreated(stream.summary.id);
       onClose();
     },
@@ -62,7 +79,7 @@ export function CreateStreamDialog({
       footer={
         <Button
           icon={scheduled ? <CalendarClock /> : <Radio />}
-          disabled={title.trim() === ""}
+          disabled={title.trim() === "" || uploading}
           loading={create.isPending}
           onClick={() => create.mutate()}
         >
@@ -74,7 +91,7 @@ export function CreateStreamDialog({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (title.trim()) create.mutate();
+          if (title.trim() && !uploading) create.mutate();
         }}
       >
         <label className="flex flex-col gap-1.5 text-sm font-bold">
@@ -121,6 +138,13 @@ export function CreateStreamDialog({
             />
           </label>
         )}
+        <AboutFields value={details} onChange={change} onUploading={setUploading} />
+        <DeliveryFields
+          value={details}
+          onChange={change}
+          started={false}
+          giftsAgeRestricted={minor}
+        />
       </form>
     </Dialog>
   );

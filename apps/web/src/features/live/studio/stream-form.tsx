@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { common, live, media, toMillis, video } from "@tokuly/api";
 import { minuteClock } from "@tokuly/core/format";
+import { parseStreamTags } from "@tokuly/core/live";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -101,11 +102,7 @@ function movedStart(draft: Draft, storedMs: number | undefined, zone: string): n
   return stored.date === draft.date && stored.time === draft.time ? undefined : at;
 }
 
-const tagsOf = (text: string) =>
-  text
-    .split(/[,、\s]+/)
-    .map((tag) => tag.replace(/^#/, "").trim())
-    .filter(Boolean);
+const tagsOf = parseStreamTags;
 
 /**
  * Everything a stream is set up with: what it is called and about, who may
