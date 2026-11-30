@@ -4,7 +4,8 @@
 # emulator's lock, however they are called: PATH from `android.sh env` or the SDK's absolute
 # path. What changes the device for everyone waits for the lock, as `android.sh use` does:
 #   adb install / install-multiple / install-multi-package / uninstall,
-#   adb shell pm … / shell cmd package …, adb emu kill; maestro test / record.
+#   adb shell pm … / shell cmd package …, adb emu kill / reboot,
+#   adb root / unroot / kill-server (they drop every agent's connection); maestro test / record.
 # Anything else (adb devices, shell getprop, reverse, logcat, maestro --version) runs at once.
 # Inside `android.sh use` (or a call already holding it) the lock is held: TOKULY_EMULATOR_LOCK=held.
 set -euo pipefail
@@ -16,8 +17,9 @@ real="$self.real"
 changes_device() {
   case "${self##*/}" in
     maestro)
+      # Anywhere: global options take values (`maestro --device emulator-5554 test flow.yaml`).
       for arg in "$@"; do
-        case "$arg" in -*) continue ;; test | record) return 0 ;; *) return 1 ;; esac
+        case "$arg" in test | record) return 0 ;; esac
       done
       return 1 ;;
     adb)
@@ -30,6 +32,7 @@ changes_device() {
       done
       case "${1:-}" in
         install | install-multiple | install-multi-package | uninstall) return 0 ;;
+        reboot | root | unroot | kill-server) return 0 ;;
         emu) [ "${2:-}" = kill ] ;;
         shell)
           shift
@@ -67,8 +70,11 @@ changes_device "$@" || exec "$real" "$@"
 exec 9>"$lock"
 flock -n 9 || { echo "emulator in use by another agent (android.sh use); waiting…" >&2; flock 9; }
 export TOKULY_EMULATOR_LOCK=held
-# The lock stays with this shell: the program runs without it, so an adb server it starts
-# (which outlives the call) does not keep the emulator locked.
+# Maestro holds the lock itself, for exactly as long as its JVM runs: a `timeout` or Ctrl+C that
+# stops it frees the lock, never earlier (a JVM hands no descriptor to what it starts).
+[ "${self##*/}" = maestro ] && exec "$real" "$@"
+# adb runs without it, the lock staying with this shell: an adb server it starts (which outlives
+# the call) does not keep the emulator locked.
 status=0
 "$real" "$@" 9>&- || status=$?
 exit "$status"

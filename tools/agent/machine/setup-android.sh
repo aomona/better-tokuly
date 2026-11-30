@@ -32,10 +32,10 @@ printf 'hw.lcd.width=320\nhw.lcd.height=640\nhw.lcd.density=160\nhw.ramSize=1536
 # its screenshots, 11/30). The real programs stay next to them as `<name>.real`; rerun after an
 # SDK or Maestro update replaced one.
 for program in "$ANDROID_HOME/platform-tools/adb" "$HOME/.maestro/bin/maestro"; do
-  if ! cmp -s "$program" "$(dirname "$0")/emulator-lock"; then
-    [ -e "$program.real" ] && grep -q TOKULY_EMULATOR_LOCK "$program" 2>/dev/null || mv "$program" "$program.real"
-    cp "$(dirname "$0")/emulator-lock" "$program" && chmod +x "$program"
-  fi
+  # A real program there (a first run, or an update put a new one in place) becomes `.real`;
+  # a wrapper (of this version or an older one) never does. Then the current wrapper goes in.
+  if [ -e "$program" ] && ! grep -q TOKULY_EMULATOR_LOCK "$program"; then mv -f "$program" "$program.real"; fi
+  cmp -s "$program" "$(dirname "$0")/emulator-lock" || { cp "$(dirname "$0")/emulator-lock" "$program" && chmod +x "$program"; }
 done
 echo "ready: $(dirname "$0")/../android.sh start"
 
