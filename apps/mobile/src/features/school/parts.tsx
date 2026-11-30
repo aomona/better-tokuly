@@ -167,7 +167,16 @@ export function ClassNowCard() {
 }
 
 /** One resolved day, read only: every period with the class that takes place in it, and what changed. */
-export function DayClasses({ day, nowMs }: { day: school.TimetableDay; nowMs?: number }) {
+export function DayClasses({
+  day,
+  nowMs,
+  onPeriod,
+}: {
+  day: school.TimetableDay;
+  nowMs?: number;
+  /** Makes each period a button (to change it for this date). */
+  onPeriod?(period: number): void;
+}) {
   const { t, i18n } = useTranslation(NS);
   const { colors } = useTheme();
   if (day.kind !== school.DayKind.SCHOOL_DAY) {
@@ -207,8 +216,13 @@ export function DayClasses({ day, nowMs }: { day: school.TimetableDay; nowMs?: n
               takesPlace(item) && toMillis(item.startsAt) <= nowMs && nowMs < toMillis(item.endsAt),
           );
         return (
-          <View
+          <Pressable
             key={period.number}
+            testID={`school-period-${period.number}`}
+            disabled={!onPeriod}
+            accessibilityRole={onPeriod ? "button" : undefined}
+            accessibilityHint={onPeriod ? t("mobile:school.changeHint") : undefined}
+            onPress={() => onPeriod?.(period.number)}
             className={`flex-row items-center gap-3 rounded-2xl px-3 py-2.5 ${live ? "bg-surface" : "bg-surface-2"}`}
             style={live ? sticker(colors, "sm") : undefined}
           >
@@ -234,7 +248,7 @@ export function DayClasses({ day, nowMs }: { day: school.TimetableDay; nowMs?: n
                 {t("day.now")}
               </Text>
             )}
-          </View>
+          </Pressable>
         );
       })}
     </View>

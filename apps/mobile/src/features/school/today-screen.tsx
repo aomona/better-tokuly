@@ -12,6 +12,7 @@ import { ErrorNote, Row, Section, Spinner } from "#/components/page";
 import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { sticker, useTheme } from "#/lib/theme";
+import { ChangeSheet } from "./change-sheet";
 import { NS, useAccountNow, useDay, useWeek } from "./data";
 import { DueList } from "./due";
 import { Block, ClassNowCard, DayClasses, SeeAll } from "./parts";
@@ -93,6 +94,7 @@ function Classes() {
   const monday = mondayOf(date);
   const week = useWeek(monday, addDays(monday, 6));
   const day = useDay(date);
+  const [changing, setChanging] = useState<number | undefined>(undefined);
   return (
     <Block
       title={
@@ -160,7 +162,14 @@ function Classes() {
       {day.isPending ? (
         <Spinner />
       ) : day.data ? (
-        <DayClasses day={day.data} nowMs={date === today ? now : undefined} />
+        <>
+          <DayClasses
+            day={day.data}
+            nowMs={date === today ? now : undefined}
+            onPeriod={setChanging}
+          />
+          <ChangeSheet day={day.data} period={changing} onClose={() => setChanging(undefined)} />
+        </>
       ) : (
         <ErrorNote>{errorMessage(day.error, { namespace: NS })}</ErrorNote>
       )}
@@ -172,7 +181,7 @@ function Classes() {
         </Pressable>
       )}
       {day.data?.kind === school.DayKind.SCHOOL_DAY && (
-        <Text className="px-1 text-xs text-ink-faint">{t("mobile:school.changesOnWeb")}</Text>
+        <Text className="px-1 text-xs text-ink-faint">{t("mobile:school.changeHint")}</Text>
       )}
     </Block>
   );

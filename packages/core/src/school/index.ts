@@ -5,6 +5,16 @@
  * classes and exams, "what is due", and the study timer as the server keeps
  * it. The screens, their hooks and the clock offset stay in each app.
  */
+
+export {
+  type ChangeDraft,
+  changeDraftValid,
+  changeKindKey,
+  changeKinds,
+  changeRequest,
+  newChangeDraft,
+  periodHasClass,
+} from "./changes";
 export {
   addDays,
   clock,

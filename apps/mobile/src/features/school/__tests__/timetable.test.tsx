@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
+import { ChangeSheet } from "../change-sheet";
 import { TermScreen } from "../term-screen";
 import { TimetableScreen } from "../timetable-screen";
 
@@ -67,6 +68,8 @@ function timetableOf({ terms = [term], entries = [] as school.TimetableEntry[] }
       }),
       deleteTimetableEntries: write("delete"),
       createTerm: write("createTerm", { term }),
+      createTimetableChange: write("change", { change: {} }),
+      deleteTimetableChange: write("undo"),
     }),
   };
   jest.mocked(api).mockReturnValue(client as never);
@@ -185,5 +188,78 @@ describe("a new term", () => {
     expect(request.layout.periods).toEqual([{ number: 1, startMinute: 520, endMinute: 570 }]);
     expect(request.layout.weekdays).toEqual([1, 2, 3, 4, 5, 6]);
     expect(router.back).toHaveBeenCalled();
+  });
+});
+
+describe("a one-day change", () => {
+  const day = create(school.TimetableDaySchema, {
+    date: "2026-12-01",
+    termId: "t1",
+    kind: school.DayKind.SCHOOL_DAY,
+    periods: [
+      { number: 1, startMinute: 520, endMinute: 570 },
+      { number: 2, startMinute: 580, endMinute: 630 },
+    ],
+    classes: [
+      { period: 1, entryId: "e1", subject: math, status: school.ClassStatus.SCHEDULED },
+      {
+        period: 2,
+        changeId: "c1",
+        subject: english,
+        status: school.ClassStatus.EXTRA,
+      },
+    ],
+  });
+
+  it("cancels a period's class for that date only", async () => {
+    const written = timetableOf();
+    const onClose = jest.fn();
+    await show(<ChangeSheet day={day} period={1} onClose={onClose} />);
+    expect(await screen.findByText("この日のこのコマは授業なしになるよ")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("change-save"));
+    await waitFor(() => expect(written.map((entry) => entry.name)).toEqual(["change"]));
+    expect(written[0]?.request).toMatchObject({
+      termId: "t1",
+      date: "2026-12-01",
+      period: 1,
+      kind: school.ChangeKind.CANCELLED,
+      subjectId: "",
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("moves or replaces a class, and takes a change back", async () => {
+    const written = timetableOf();
+    await show(<ChangeSheet day={day} period={1} onClose={jest.fn()} />);
+    await fireEvent.press(await screen.findByTestId(`change-kind-${school.ChangeKind.REPLACED}`));
+    await fireEvent.press(await screen.findByTestId("change-subject-s2"));
+    await fireEvent.changeText(screen.getByTestId("change-room"), "理科室");
+    await fireEvent.press(screen.getByTestId("change-save"));
+    await waitFor(() => expect(written.at(-1)?.name).toBe("change"));
+    expect(written.at(-1)?.request).toMatchObject({
+      kind: school.ChangeKind.REPLACED,
+      subjectId: "s2",
+      room: "理科室",
+    });
+  });
+
+  it("takes a change back, and puts 補講 into an empty period only with a subject", async () => {
+    const written = timetableOf();
+    const empty = create(school.TimetableDaySchema, { ...day, classes: day.classes.slice(1) });
+    await show(<ChangeSheet day={empty} period={2} onClose={jest.fn()} />);
+    await fireEvent.press(await screen.findByTestId("change-undo-c1"));
+    await waitFor(() =>
+      expect(written.at(-1)).toEqual({ name: "undo", request: { changeId: "c1" } }),
+    );
+
+    expect(screen.getByTestId("change-save").props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(await screen.findByTestId("change-subject-s1"));
+    await fireEvent.press(screen.getByTestId("change-save"));
+    await waitFor(() => expect(written.at(-1)?.name).toBe("change"));
+    expect(written.at(-1)?.request).toMatchObject({
+      kind: school.ChangeKind.EXTRA,
+      period: 2,
+      subjectId: "s1",
+    });
   });
 });

@@ -1,11 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { school, toMillis } from "@tokuly/api";
 import {
+  type ChangeDraft,
+  changeDraftValid,
+  changeKindKey,
+  changeKinds,
+  changeRequest,
   classColor,
   classStatusKey,
   clock,
   dayLabel,
   inkOn,
+  newChangeDraft,
+  periodHasClass,
   refreshSchool,
   takesPlace,
 } from "@tokuly/core/school";
@@ -200,41 +207,18 @@ function ChangeDialog({
 }) {
   const { t, i18n } = useTranslation("school");
   const queryClient = useQueryClient();
-  const classes = day.classes.filter((item) => item.period === period);
-  const changes = classes.filter((item) => item.changeId);
-  const hasClass = classes.some(
-    (item) => item.entryId && item.status !== school.ClassStatus.MOVED_HERE,
-  );
-  const [kind, setKind] = useState<school.ChangeKind>(
-    hasClass ? school.ChangeKind.CANCELLED : school.ChangeKind.EXTRA,
-  );
-  const [subjectId, setSubjectId] = useState("");
-  const [teacher, setTeacher] = useState("");
-  const [room, setRoom] = useState("");
-  const [memo, setMemo] = useState("");
-  const [toDate, setToDate] = useState(day.date);
-  const [toPeriod, setToPeriod] = useState(String(period));
+  const changes = day.classes.filter((item) => item.period === period && item.changeId);
+  const [draft, setDraft] = useState(() => newChangeDraft(day, period));
+  const update = (patch: Partial<ChangeDraft>) => setDraft({ ...draft, ...patch });
+  const { kind, subjectId, teacher, room, memo, toDate } = draft;
+  const toPeriod = String(draft.toPeriod);
 
   const done = () => {
     refreshSchool(queryClient, "timetable");
     onClose();
   };
   const create = useMutation({
-    mutationFn: () =>
-      timetableClient().createTimetableChange({
-        termId: day.termId,
-        date: day.date,
-        period,
-        kind,
-        subjectId:
-          kind === school.ChangeKind.REPLACED || kind === school.ChangeKind.EXTRA ? subjectId : "",
-        teacher:
-          kind === school.ChangeKind.REPLACED || kind === school.ChangeKind.EXTRA ? teacher : "",
-        room: kind === school.ChangeKind.REPLACED || kind === school.ChangeKind.EXTRA ? room : "",
-        memo,
-        toDate: kind === school.ChangeKind.MOVED ? toDate : "",
-        toPeriod: kind === school.ChangeKind.MOVED ? Number(toPeriod) : 0,
-      }),
+    mutationFn: () => timetableClient().createTimetableChange(changeRequest(day, period, draft)),
     onSuccess: done,
     onError: toastError,
   });
@@ -244,19 +228,11 @@ function ChangeDialog({
     onError: toastError,
   });
 
-  const kinds = hasClass
-    ? [
-        { value: school.ChangeKind.CANCELLED, label: t("change.cancelled") },
-        { value: school.ChangeKind.MOVED, label: t("change.moved") },
-        { value: school.ChangeKind.REPLACED, label: t("change.replaced") },
-      ]
-    : [{ value: school.ChangeKind.EXTRA, label: t("change.extra") }];
-  const valid =
-    kind === school.ChangeKind.EXTRA
-      ? Boolean(subjectId)
-      : kind === school.ChangeKind.MOVED
-        ? Boolean(toDate) && (toDate !== day.date || Number(toPeriod) !== period)
-        : true;
+  const kinds = changeKinds(periodHasClass(day, period)).map((value) => ({
+    value,
+    label: t(`change.${changeKindKey(value)}`),
+  }));
+  const valid = changeDraftValid(draft, day.date, period);
 
   return (
     <Dialog
@@ -300,7 +276,7 @@ function ChangeDialog({
             label={t("change.kind")}
             className="w-full"
             value={kind}
-            onChange={(next: school.ChangeKind) => setKind(next)}
+            onChange={(next: school.ChangeKind) => update({ kind: next })}
             options={kinds}
           />
         )}
@@ -313,12 +289,12 @@ function ChangeDialog({
               label={t("change.toDate")}
               type="date"
               value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
+              onChange={(event) => update({ toDate: event.target.value })}
             />
             <SelectField
               label={t("change.toPeriod")}
               value={toPeriod}
-              onChange={setToPeriod}
+              onChange={(value) => update({ toPeriod: Number(value) })}
               options={day.periods.map((item) => ({
                 value: String(item.number),
                 label: t("day.period", { period: item.number }),
@@ -335,20 +311,20 @@ function ChangeDialog({
                   : t("subjects.one")
               }
               value={subjectId}
-              onChange={setSubjectId}
+              onChange={(value) => update({ subjectId: value })}
             />
             <div className="grid grid-cols-2 gap-3">
               <TextField
                 label={t("subjects.teacher")}
                 value={teacher}
                 maxLength={40}
-                onChange={(event) => setTeacher(event.target.value)}
+                onChange={(event) => update({ teacher: event.target.value })}
               />
               <TextField
                 label={t("subjects.room")}
                 value={room}
                 maxLength={40}
-                onChange={(event) => setRoom(event.target.value)}
+                onChange={(event) => update({ room: event.target.value })}
               />
             </div>
           </>
@@ -357,7 +333,7 @@ function ChangeDialog({
           label={t("timetable.memo")}
           value={memo}
           maxLength={200}
-          onChange={(event) => setMemo(event.target.value)}
+          onChange={(event) => update({ memo: event.target.value })}
         />
       </div>
     </Dialog>

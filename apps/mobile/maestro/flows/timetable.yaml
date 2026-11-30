@@ -1,5 +1,5 @@
 appId: app.tokuly.mobile
-name: Make a timetable in the app, and see its class under today
+name: Make a timetable in the app, see its class under today, and cancel it for today only
 env:
   PASSWORD: tokuly-e2e-pass
 ---
@@ -79,3 +79,21 @@ env:
 - scrollUntilVisible:
     element: ".*Math.*"
 - assertVisible: ".*3-A.*"
+
+# A change for today only: the first period is cancelled, and today says so.
+- scrollUntilVisible:
+    element: { id: "school-period-1" }
+    direction: UP
+- tapOn: { id: "school-period-1" }
+- extendedWaitUntil:
+    visible: { id: "change-save" }
+    timeout: 15000
+- takeScreenshot: 47-school-change
+- tapOn: { id: "change-save" }
+- extendedWaitUntil:
+    notVisible: { id: "change-save" }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Cancelled"
+    timeout: 15000
+- takeScreenshot: 48-school-cancelled

@@ -388,7 +388,7 @@ export default {
     exams: "テスト（Web）",
     friends: "ともだちの時間割（Web）",
     settings: "スクールの設定（Web）",
-    changesOnWeb: "その日だけの変更（休講・教室変更）はWebで入れられるよ",
+    changeHint: "コマをタップすると、その日だけの変更（休講・教室変更など）を入れられるよ",
     editOnWeb: "くわしく編集する（Web）",
     dueOn: "しめきりはいつ?",
     dueDays: { today: "今日", tomorrow: "明日", dayAfter: "あさって", nextWeek: "1週間後" },

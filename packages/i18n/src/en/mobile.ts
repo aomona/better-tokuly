@@ -382,7 +382,7 @@ export default {
     exams: "Exams (web)",
     friends: "Friends' timetables (web)",
     settings: "School settings (web)",
-    changesOnWeb: "One-day changes (cancelled classes, room changes) can be added on the web",
+    changeHint: "Tap a period to add a change for that day only (cancelled, another room…)",
     editOnWeb: "Edit details (web)",
     dueOn: "When is it due?",
     dueDays: { today: "Today", tomorrow: "Tomorrow", dayAfter: "In 2 days", nextWeek: "In a week" },
