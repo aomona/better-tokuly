@@ -63,6 +63,22 @@ export default {
     pick: "左の一覧から配信をえらんでね",
     pickLead: "配信をえらぶと、配信キー・チャット・いまの様子がここに出ます。",
   },
+  monitor: {
+    title: "視聴者に届いている映像",
+    lead: "メディアサーバーから視聴者と同じ方法で再生しています。映像と音が届いているか、どれくらい遅れているかを確かめよう。",
+    connecting: "映像を待っています…",
+    transport: "再生方法",
+    webrtc: "低遅延(WebRTC)",
+    hls: "HLS",
+    viewersWebrtc: "視聴者は低遅延で見ています",
+    viewersHls: "視聴者は HLS で見ています",
+  },
+  archive: {
+    title: "アーカイブ",
+    readyLead: "Web 版で、チャットのリプレイと一緒に見られます。",
+    watch: "アーカイブを見る",
+    none: "この配信のアーカイブはありません(「アーカイブを残す」がオフ、または録画がありません)。",
+  },
   create: {
     title: "配信を作る",
     titleLabel: "タイトル",

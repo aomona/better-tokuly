@@ -29,6 +29,7 @@
     "@tokuly/realtime": "workspace:*",
     "@tokuly/webrtc": "workspace:*",
     "clsx": "catalog:",
+    "hls.js": "catalog:",
     "i18next": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",

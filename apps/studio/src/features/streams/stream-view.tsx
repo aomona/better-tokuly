@@ -15,8 +15,10 @@ import { errorMessage } from "#/lib/errors";
 import { SidePanel } from "../audience/side-panel";
 import { useStudioRoom } from "../chat/room";
 import { PollsPanel } from "../polls/polls-panel";
+import { ArchivePanel } from "./archive-panel";
 import { EditStreamDialog } from "./edit-dialog";
 import { IngestPanel } from "./ingest-panel";
+import { MonitorPanel } from "./monitor-panel";
 import { PublishPanel } from "./publish-panel";
 import { useStream } from "./queries";
 import { RaidDialog } from "./raid-dialog";
@@ -26,7 +28,11 @@ import { StatusChip } from "./status-chip";
 
 const { StreamStatus } = live;
 
-/** One stream of the streamer: its numbers, its encoder settings and its chat, side by side. */
+/**
+ * One stream of the streamer: its numbers, what viewers get (while it can be
+ * played), its encoder settings and its chat, side by side; once over, its
+ * report and its archive.
+ */
 export function StreamView({ streamId }: { streamId: string }) {
   const { t } = useTranslation("live");
   const query = useStream(streamId);
@@ -74,8 +80,11 @@ function Room({ stream }: { stream: live.Stream }) {
           </header>
           <StatsBar stream={stream} />
           {!ended && <Controls stream={stream} />}
+          {/* The owner's playback URLs come as soon as the encoder is connected. */}
+          {!ended && stream.playback && <MonitorPanel stream={stream} />}
           {!ended && <Broadcast streamId={summary.id} />}
-          {/* A stream called off before it went on air has nothing to report. */}
+          {/* A stream called off before it went on air has nothing to report or keep. */}
+          {ended && summary.startedAt && <ArchivePanel stream={stream} />}
           {ended && summary.startedAt && <ReportPanel streamId={summary.id} />}
           <PollsPanel stream={stream} />
         </div>
