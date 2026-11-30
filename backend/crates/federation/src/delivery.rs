@@ -13,7 +13,7 @@
 //! while that follow stands, an account's activities only while it
 //! federates (its farewell only while it does not). It is signed then, with the account's key as it is then, and sent
 //! through the egress guard like every request to another server.
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use axum::http::Method;
 use opentelemetry::KeyValue;
@@ -81,6 +81,28 @@ pub(crate) async fn forget_notes(tx: &mut PgConnection, user_id: Uuid, note_id: 
 /// Stores the deliveries of `out` to `inboxes` (once per activity and
 /// inbox, whatever happens twice). Hand the IDs to [`Federation::dispatch`]
 /// after the commit.
+/// Queues an activity of this server's own (signed with its key, naming no
+/// account here) for `inbox`: a forwarded report (`flag`). Queued once per
+/// activity ID and inbox.
+pub(crate) async fn queue_from_server(
+    tx: &mut PgConnection,
+    kind: &'static str,
+    activity: &Value,
+    inbox: &str,
+) -> AppResult<Option<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "INSERT INTO federation_deliveries (user_id, kind, activity_id, inbox, activity, next_attempt_at)
+         VALUES (NULL, $1, $2, $3, $4, now() + interval '2 minutes')
+         ON CONFLICT (activity_id, inbox) DO NOTHING RETURNING id",
+    )
+    .bind(kind)
+    .bind(activity["id"].as_str().unwrap_or_default())
+    .bind(inbox)
+    .bind(activity)
+    .fetch_optional(&mut *tx)
+    .await?)
+}
+
 pub(crate) async fn queue(tx: &mut PgConnection, out: &Outgoing<'_>, inboxes: &[String]) -> AppResult<Vec<Uuid>> {
     if inboxes.is_empty() {
         return Ok(Vec::new());
@@ -106,7 +128,8 @@ pub(crate) async fn queue(tx: &mut PgConnection, out: &Outgoing<'_>, inboxes: &[
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub(crate) struct DeliveryRow {
     pub id: Uuid,
-    pub user_id: Uuid,
+    /// Whose key signs it; `None`: this server's own (a forwarded report).
+    pub user_id: Option<Uuid>,
     pub kind: String,
     pub note_id: Option<Uuid>,
     pub generation: Option<i32>,
@@ -147,8 +170,12 @@ impl Federation {
         {
             return Ok(Some("the server is suspended"));
         }
+        // This server's own: wanted while it federates.
+        let Some(user_id) = delivery.user_id else {
+            return Ok((!self.cfg.enabled).then_some("the server does not federate"));
+        };
         let enabled: Option<bool> = sqlx::query_scalar("SELECT enabled FROM federation_accounts WHERE user_id = $1")
-            .bind(delivery.user_id)
+            .bind(user_id)
             .fetch_optional(&self.core.db)
             .await?;
         // Withdrawals go out while the key is there, whatever the account's
@@ -162,7 +189,7 @@ impl Federation {
         if !self.cfg.enabled {
             return Ok(Some("the server does not federate"));
         }
-        if self.federating(delivery.user_id).await?.is_none() {
+        if self.federating(user_id).await?.is_none() {
             return Ok(Some("the account does not federate"));
         }
         if delivery.kind == "follow" {
@@ -192,18 +219,23 @@ impl Federation {
 
     /// Signs and sends one attempt.
     async fn send(&self, delivery: &DeliveryRow) -> AppResult<Outcome> {
-        let Some(account) = self.account(delivery.user_id).await? else {
-            return Ok(Outcome::Cancelled("the account is gone"));
+        let (key, key_id) = match delivery.user_id {
+            Some(user_id) => {
+                let Some(account) = self.account(user_id).await? else {
+                    return Ok(Outcome::Cancelled("the account is gone"));
+                };
+                (Arc::new(self.signing_key(&account)?), self.urls.key_id(account.actor_id))
+            }
+            None => (self.instance_key().await?, self.urls.instance_key_id()),
         };
         let url = match self.check_remote_url(&delivery.inbox) {
             Ok(url) => url,
             Err(e) => return Ok(Outcome::Failed(e.to_string())),
         };
-        let key = self.signing_key(&account)?;
         let body = delivery.activity.to_string().into_bytes();
         let headers = signatures::sign_request(
             &key,
-            &self.urls.key_id(account.actor_id),
+            &key_id,
             &Method::POST,
             &url,
             Some(&body),

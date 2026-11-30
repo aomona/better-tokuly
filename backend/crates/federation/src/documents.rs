@@ -110,6 +110,11 @@ impl Urls {
         format!("{}#main-key", self.instance_actor())
     }
 
+    /// A forwarded report; `token` tells reports apart without naming one.
+    pub fn flag(&self, token: &str) -> String {
+        format!("{}/ap/flags/{token}", self.base)
+    }
+
     pub fn note(&self, note_id: Uuid) -> String {
         format!("{}/ap/notes/{note_id}", self.base)
     }
@@ -189,6 +194,21 @@ pub fn actor(urls: &Urls, account: &LocalActor) -> Value {
 }
 
 /// The server's actor: an Application that only signs fetches.
+/// A report forwarded to another server (`Flag`, as Mastodon and Misskey
+/// send and take them): by this server, never by the account that
+/// reported; `objects` the account reported and its posts, `comment` what
+/// the reporter wrote (may be empty).
+pub fn flag(urls: &Urls, token: &str, objects: &[String], comment: &str) -> Value {
+    json!({
+        "@context": ACTIVITY_STREAMS,
+        "id": urls.flag(token),
+        "type": "Flag",
+        "actor": urls.instance_actor(),
+        "content": comment,
+        "object": objects,
+    })
+}
+
 pub fn instance_actor(urls: &Urls, public_key_pem: &str) -> Value {
     let id = urls.instance_actor();
     json!({

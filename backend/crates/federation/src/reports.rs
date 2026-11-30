@@ -14,15 +14,30 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use tokuly_core::{
     events::Event,
+    keys,
     prelude::*,
     subject::{SubjectInfo, SubjectResolver},
 };
 use tokuly_proto::common::SubjectType;
 
-use crate::Federation;
+use crate::{Federation, delivery, documents};
 
 /// The events of the moderation path this domain follows.
 pub(crate) const MODERATION_TOPICS: &[&str] = &["admin.content.removed"];
+/// Reports, some to forward to the server of what they are about.
+pub(crate) const REPORT_TOPICS: &[&str] = &["engagement.report.created"];
+
+/// What `engagement.report.created` says, as far as forwarding goes.
+#[derive(Deserialize)]
+struct ReportCreated {
+    report_id: Uuid,
+    subject_type: i32,
+    subject_id: Uuid,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    forward_to_remote: bool,
+}
 
 #[derive(Deserialize)]
 struct ContentRemoved {
@@ -76,6 +91,53 @@ impl Federation {
             return Ok(());
         }
         self.suspend_actor(removal.subject_id).await
+    }
+
+    /// `engagement.report.created`: when the reporter asked for it, a
+    /// report of an account or a post on another server goes to that server
+    /// too, as a `Flag` of this server's (never naming the reporter), with
+    /// what the reporter wrote. Anything of this server, or an account
+    /// suspended here, is not forwarded. Queued once per report.
+    pub async fn on_report_event(&self, event: &Event) -> AppResult<()> {
+        let Ok(report) = event.data::<ReportCreated>() else { return Ok(()) };
+        if !report.forward_to_remote || !self.cfg.enabled {
+            return Ok(());
+        }
+        let (actor_uri, mut objects) = match report.subject_type {
+            kind if kind == SubjectType::SUBJECT_TYPE_REMOTE_ACCOUNT as i32 => {
+                let uri: Option<String> = sqlx::query_scalar(
+                    "SELECT uri FROM federation_remote_actors WHERE id = $1 AND suspended_at IS NULL",
+                )
+                .bind(report.subject_id)
+                .fetch_optional(&self.core.db)
+                .await?;
+                let Some(uri) = uri else { return Ok(()) };
+                (uri, Vec::new())
+            }
+            kind if kind == SubjectType::SUBJECT_TYPE_NOTE as i32 => {
+                let Some((actor_uri, post)) = self.timeline().post_origin(report.subject_id).await? else {
+                    return Ok(());
+                };
+                (actor_uri, vec![post])
+            }
+            _ => return Ok(()),
+        };
+        let inbox: Option<String> = sqlx::query_scalar(
+            "SELECT COALESCE(shared_inbox, inbox) FROM federation_remote_actors WHERE uri = $1 AND suspended_at IS NULL",
+        )
+        .bind(&actor_uri)
+        .fetch_optional(&self.core.db)
+        .await?;
+        let Some(inbox) = inbox else { return Ok(()) };
+        objects.insert(0, actor_uri);
+        // An ID of its own that names no report here, the same for the same report.
+        let token = keys::b64url(&self.core.keys.mac("federation/flag", report.report_id.as_bytes())[..18]);
+        let flag = documents::flag(&self.urls, &token, &objects, &report.text);
+        let mut tx = self.core.db.begin().await?;
+        let queued = delivery::queue_from_server(&mut tx, "flag", &flag, &inbox).await?;
+        tx.commit().await?;
+        self.dispatch(&queued.into_iter().collect::<Vec<_>>()).await;
+        Ok(())
     }
 
     /// Suspends one account elsewhere (see the module documentation).

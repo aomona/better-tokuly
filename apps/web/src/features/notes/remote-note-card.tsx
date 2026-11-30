@@ -130,6 +130,7 @@ export function RemoteNoteCard({ note, className }: { note: notes.Note; classNam
         open={reporting}
         onOpenChange={setReporting}
         label={t("remote.reportLabel", { address: origin.address })}
+        remote
       />
     </article>
   );

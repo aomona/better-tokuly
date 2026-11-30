@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
 import { ActionSheet } from "#/components/action-sheet";
 import { Avatar } from "#/components/avatar";
+import { askToForward } from "#/features/federation/forward";
 import { openRemoteProfile } from "#/features/federation/remote-account";
 import { remoteEmojiText } from "#/features/federation/remote-emoji-text";
 import { currentAccount, isActive } from "#/features/session/account";
@@ -43,10 +44,11 @@ export const RemoteNoteCard = memo(function RemoteNoteCard({ note }: { note: not
   const report = async (category: engagement.ReportCategory) => {
     const account = currentAccount();
     if (!account) return;
+    const forwardToRemote = await askToForward(t);
     try {
       await account.api
         .service(engagement.ReportService)
-        .createReport({ subject: noteSubject(note.id), category, text: "" });
+        .createReport({ subject: noteSubject(note.id), category, text: "", forwardToRemote });
       if (isActive(account)) Alert.alert(t("report.sent"));
     } catch (error) {
       if (isActive(account)) Alert.alert(errorMessage(error, { namespace: "federation" }));

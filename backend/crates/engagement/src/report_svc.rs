@@ -37,8 +37,16 @@ impl ReportService for Engagement {
                 Err(error) if is_absent(&error) => reports::withheld_title(subject.key.subject_type()).to_owned(),
                 Err(error) => return Err(error),
             };
-            let report =
-                Engagement::create_report(self, user_id, &subject, &shown_title, category, &request.text).await?;
+            let report = Engagement::create_report(
+                self,
+                user_id,
+                &subject,
+                &shown_title,
+                category,
+                &request.text,
+                request.forward_to_remote,
+            )
+            .await?;
             ok(CreateReportResponse { report: report.to_proto().into(), ..Default::default() })
         })
         .await

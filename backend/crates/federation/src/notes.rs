@@ -156,6 +156,9 @@ pub trait RemoteTimeline: Send + Sync + 'static {
     ) -> AppResult<()>;
     /// Whether `text` holds one of `user_id`'s muted words.
     async fn mutes(&self, user_id: Uuid, text: &str) -> AppResult<bool>;
+    /// Where a post from another server (a note ID here) comes from: its
+    /// author's actor and its object ID; `None` for anything else.
+    async fn post_origin(&self, note_id: Uuid) -> AppResult<Option<(String, String)>>;
 }
 
 /// Until the server connects the notes domain: posts go nowhere.
@@ -189,5 +192,9 @@ impl RemoteTimeline for NoTimeline {
 
     async fn mutes(&self, _: Uuid, _: &str) -> AppResult<bool> {
         Ok(false)
+    }
+
+    async fn post_origin(&self, _: Uuid) -> AppResult<Option<(String, String)>> {
+        Ok(None)
     }
 }
