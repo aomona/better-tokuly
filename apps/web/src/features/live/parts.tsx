@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { type common, live, toMillis } from "@tokuly/api";
 import { countdownParts } from "@tokuly/core/live";
+import { imageUrl } from "@tokuly/core/media";
 import { BadgeCheck, CalendarClock, Eye, Radio } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
@@ -49,14 +50,8 @@ export function formatMoment(
   });
 }
 
-/** The smallest stored rendition that still covers `pixels` on a 2x screen. */
-export function imageUrl(image: common.Image | undefined, pixels: number): string | undefined {
-  if (!image) return undefined;
-  const fitting = image.variants
-    .filter((variant) => variant.size >= pixels * 2)
-    .sort((a, b) => a.size - b.size)[0];
-  return fitting?.url ?? (image.url || undefined);
-}
+/** The smallest stored rendition that still covers `pixels` on a 2x screen (`@tokuly/core/media`). */
+export { imageUrl };
 
 export function ChannelFace({
   channel,

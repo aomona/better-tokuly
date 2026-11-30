@@ -16,6 +16,12 @@ export {
   storePoll,
   storeStream,
 } from "./cache";
+export {
+  DELIVERY_DEFAULTS,
+  parseStreamTags,
+  STREAM_CATEGORIES,
+  streamCategoryOf,
+} from "./details";
 export { liveKeys } from "./keys";
 export {
   activeHighlights,
