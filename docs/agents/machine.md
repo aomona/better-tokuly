@@ -37,6 +37,13 @@ the first visit, often longer than the tests wait (#1039).
 - Android: `tools/agent/machine/setup-android.sh` installs a JDK, the SDK, the API 34 x86_64 image, AVD `tokuly` and Maestro under `$TOKULY_DEV_HOME`;
   `tools/agent/android.sh start`; `android.sh small <command…>` runs a command on a 320x640 phone instead. One emulator for every agent: installs, `adb shell pm` and `maestro test` wait for its lock even outside `android.sh use` (adb and maestro are wrapped by `machine/emulator-lock`); memguard never kills it. Same device as CI, en-US by default (Gboard turns typed text into kana under ja-JP); for Japanese screenshots sign in first, then `android.sh locale ja-JP`. Release APK: `expo prebuild` then
   `./gradlew assembleRelease -PreactNativeArchitectures=x86_64`.
+  - Against the local stack: build with `EXPO_PUBLIC_TOKULY_URL=http://localhost:<web port>` (a `dev.sh web-here` server) and `adb reverse` that port, plus the ports the API hands out
+    for the device to reach directly: realtime (`websocketUrl` of `RealtimeService/GetEndpoints`, `ws://localhost:58082` here: the web dev server does not proxy `/rt/ws`), media
+    (59000) and LiveKit (`P_LIVEKIT`, `P_LIVEKIT_TCP` of `ports.env`: 57880, 57881). Without realtime nothing arrives live (calls, replies); without media uploads fail. The first
+    flow after a web dev server starts often fails its sign-in: run it again.
+  - Japanese screenshots of a flow that types: the app follows the device's language (an app-only locale, `cmd locale set-app-locales`, does not reach it), and ja-JP's Gboard
+    turns typed handles into kana. Sign in under en-US in one Maestro run, switch with `android.sh locale ja-JP`, and take the screenshots in a second run that types nothing.
+    The two runs share no `output`: a setup script that names its accounts from a seed (`--env SEED=…`) lets the second run's scripts sign in as them through the API.
 - Docker: a Debian VM with Docker Engine: `tools/agent/machine/vm/create-vm.sh` once, then `$TOKULY_DEV_HOME/vm/start-vm.sh` and `ssh-vm.sh '<cmd>'`.
 - iOS needs macOS: that is the Mac agent's side (`agent:mac`).
 - GPU: an RTX 3080 Ti (12 GB; CUDA works with the torch `tools/news-recommender/uv.lock` pins, #876): ML runs keep their venv, datasets, Hugging Face cache and checkpoints under `$TOKULY_DEV_HOME/ml/`, never in the repo, use only public data or `tokuly news-training-export` output from the dev database, and use CPU RAM too (mind memguard).

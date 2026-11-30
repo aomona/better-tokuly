@@ -81,6 +81,16 @@ env:
     notVisible: { id: "${'unread-' + output.friendName}" }
     timeout: 15000
 
+# The call history has both calls: the one placed and the one declined.
+- tapOn: { id: "chat-calls" }
+- extendedWaitUntil:
+    visible: { id: "call-history" }
+    timeout: 10000
+- extendedWaitUntil:
+    visible: { id: "call-row", index: 1 }
+    timeout: 10000
+- runFlow: ../subflows/back.yaml
+
 # A new chat with the same friend opens the same conversation.
 - tapOn: { id: "chat-new" }
 - tapOn: { id: "${'pick-' + output.friend}" }

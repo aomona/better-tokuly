@@ -53,6 +53,7 @@ export {
   type MessageAbilities,
   manages,
   mentionsUser,
+  missedBy,
   participantState,
   peerOf,
   ringsFor,

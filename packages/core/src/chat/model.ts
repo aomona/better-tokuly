@@ -156,6 +156,16 @@ export function ringsFor(call: chat.Call, userId: string): boolean {
   );
 }
 
+/** Whether `userId` did not pick this call up: it rang for them, and they never answered. */
+export function missedBy(call: chat.Call, userId: string): boolean {
+  if (call.startedBy?.id === userId) return false;
+  const state = participantState(call, userId);
+  return (
+    state === chat.CallParticipantState.MISSED ||
+    (call.state === chat.CallState.ENDED && state === chat.CallParticipantState.RINGING)
+  );
+}
+
 /** The people connected to a call. */
 export function joinedParticipants(call: chat.Call): common.UserSummary[] {
   return call.participants.flatMap((participant) =>

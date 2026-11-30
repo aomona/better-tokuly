@@ -6,6 +6,7 @@ import { currentAccount } from "#/features/session/account";
 import { useSessionStore } from "#/features/session/store";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
+import { CallHistoryScreen } from "../calls/call-history-screen";
 import { CallHost } from "../calls/call-host";
 import { callEnded, hangUpAs, startCall, useCallSession } from "../calls/session";
 import { useLive } from "../live";
@@ -81,6 +82,33 @@ function account() {
     declineCall: async (request: { callId: string }) =>
       void calls.push(`declineCall:${request.callId}`),
     getConversation: async () => ({ conversation: { id: "c1", members: [user("friend")] } }),
+    getCapabilities: async () => ({ capabilities: { callsEnabled: true } }),
+    listCalls: async (request: { missedOnly: boolean }) => {
+      calls.push(`listCalls:${request.missedOnly}`);
+      const missed = create(chat.CallSchema, {
+        id: "old-1",
+        conversationId: "c1",
+        startedBy: user("friend"),
+        state: chat.CallState.ENDED,
+        participants: [
+          { user: user("friend"), state: chat.CallParticipantState.LEFT },
+          { user: user("me"), state: chat.CallParticipantState.MISSED },
+        ],
+      });
+      const mine = create(chat.CallSchema, {
+        id: "old-2",
+        conversationId: "c1",
+        video: true,
+        state: chat.CallState.ENDED,
+        startedBy: user("me"),
+        durationSeconds: 75,
+        participants: [
+          { user: user("me"), state: chat.CallParticipantState.LEFT },
+          { user: user("friend"), state: chat.CallParticipantState.LEFT },
+        ],
+      });
+      return { calls: request.missedOnly ? [missed] : [missed, mine], page: {} };
+    },
   };
   return { object: { service: () => service }, calls };
 }
@@ -176,5 +204,26 @@ describe("calls", () => {
     await act(() => hangUpAs(leaving));
     expect(me.calls).toContain("leaveCall:call-1");
     expect(useCallSession.getState().active).toBeNull();
+  });
+
+  it("lists the calls, missed ones apart, and calls back", async () => {
+    const me = account();
+    signIn(me);
+    const queryClient = testQueryClient();
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <CallHistoryScreen />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/不在着信/)).toBeOnTheScreen();
+    expect(screen.getByText(/1:15/)).toBeOnTheScreen();
+    expect(screen.getAllByTestId("call-row")).toHaveLength(2);
+
+    // The second row is my video call: calling back calls again, with video.
+    const [, back] = await screen.findAllByTestId("call-back");
+    if (!back) throw new Error("no call-back button on the second row");
+    await act(() => fireEvent.press(back));
+    expect(me.calls).toContain("startCall:c1:true");
+    await act(() => useCallSession.getState().active && callEnded("call-1"));
   });
 });

@@ -85,6 +85,7 @@ describe("the features on the seams", () => {
       "ask/u/[handle]",
       "c/[handle]",
       "chat/[id]",
+      "chat/calls",
       "communities",
       "create-account",
       "emoji/[name]",

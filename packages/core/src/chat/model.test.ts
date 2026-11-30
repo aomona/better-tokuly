@@ -7,6 +7,7 @@ import {
   isMuted,
   listOf,
   mentionsUser,
+  missedBy,
   peerOf,
   ringsFor,
 } from "./model";
@@ -226,5 +227,24 @@ describe("calls", () => {
     expect(
       ringsFor(call(chat.CallState.RINGING, chat.CallParticipantState.RINGING, "me"), "me"),
     ).toBe(false);
+  });
+
+  it("is missed when it rang and was never answered", () => {
+    expect(missedBy(call(chat.CallState.ENDED, chat.CallParticipantState.MISSED), "me")).toBe(true);
+    // Ended while still ringing for this person.
+    expect(missedBy(call(chat.CallState.ENDED, chat.CallParticipantState.RINGING), "me")).toBe(
+      true,
+    );
+    expect(missedBy(call(chat.CallState.ENDED, chat.CallParticipantState.LEFT), "me")).toBe(false);
+    expect(missedBy(call(chat.CallState.ENDED, chat.CallParticipantState.DECLINED), "me")).toBe(
+      false,
+    );
+    // Still ringing is not missed yet; one's own call never is.
+    expect(missedBy(call(chat.CallState.RINGING, chat.CallParticipantState.RINGING), "me")).toBe(
+      false,
+    );
+    expect(missedBy(call(chat.CallState.ENDED, chat.CallParticipantState.MISSED, "me"), "me")).toBe(
+      false,
+    );
   });
 });

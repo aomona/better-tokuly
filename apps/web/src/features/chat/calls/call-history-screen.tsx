@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { chat, toMillis } from "@tokuly/api";
-import { participantState } from "@tokuly/core/chat";
+import { missedBy } from "@tokuly/core/chat";
 import { ChevronLeft, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
@@ -19,16 +19,6 @@ import { dateTime, playTime } from "../text";
 import { joinCall, startCall } from "./session";
 
 type Filter = "all" | "missed";
-
-/** Whether the viewer did not pick this call up. */
-function missedBy(call: chat.Call, myId: string): boolean {
-  if (call.startedBy?.id === myId) return false;
-  const state = participantState(call, myId);
-  return (
-    state === chat.CallParticipantState.MISSED ||
-    (call.state === chat.CallState.ENDED && state === chat.CallParticipantState.RINGING)
-  );
-}
 
 /** The viewer's calls across all conversations, newest first; "missed" narrows it to the ones they did not answer. */
 export function CallHistoryScreen() {

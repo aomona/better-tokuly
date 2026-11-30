@@ -3,9 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { chat } from "@tokuly/api";
 import { isMuted, type ListFilter } from "@tokuly/core/chat";
 import { router } from "expo-router";
+import { History } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { ActionSheet, type SheetAction } from "#/components/action-sheet";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
@@ -14,6 +15,7 @@ import { PostsBanner } from "#/features/media/posts-banner";
 import { useMe } from "#/features/session/store";
 import { StoryTray } from "#/features/stories/tray";
 import { errorMessage } from "#/lib/errors";
+import { useTheme } from "#/lib/theme";
 import { ConversationRow } from "./conversation-row";
 import { markRead, setPreferences, useConversationList, useUnread } from "./data";
 import { titleOf } from "./text";
@@ -24,6 +26,7 @@ const FILTERS: ListFilter[] = ["inbox", "requests", "archived"];
 export function ChatListScreen() {
   const { t } = useTranslation("chat");
   const { t: tm } = useTranslation("mobile");
+  const { colors } = useTheme();
   const [filter, setFilter] = useState<ListFilter>("inbox");
   const unread = useUnread();
   const counts: Record<ListFilter, number> = {
@@ -44,9 +47,20 @@ export function ChatListScreen() {
           value={filter}
           onChange={setFilter}
         />
-        <Button testID="chat-new" size="sm" onPress={() => router.push("/new-chat")}>
-          {tm("chat.newChat")}
-        </Button>
+        <View className="flex-row items-center gap-1">
+          <Pressable
+            testID="chat-calls"
+            accessibilityRole="button"
+            accessibilityLabel={t("calls.history")}
+            onPress={() => router.push("/chat/calls")}
+            className="p-2"
+          >
+            <History size={22} color={colors.ink} />
+          </Pressable>
+          <Button testID="chat-new" size="sm" onPress={() => router.push("/new-chat")}>
+            {tm("chat.newChat")}
+          </Button>
+        </View>
       </View>
       {filter === "inbox" && (
         <>
