@@ -3,7 +3,9 @@
 #   watchdog.sh
 set -uo pipefail
 repo="fa0311/better-tokuly"
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
+# The script itself, through any symlink (~/tokuly-dev/bin) and from any directory: it is re-run below.
+self="$(readlink -f "${BASH_SOURCE[0]}")" || exit 1
+script_dir="$(dirname "$self")"
 repo_root="$(git -C "$script_dir" rev-parse --show-toplevel)" || exit 1
 cd "$repo_root" || exit 1
 # The hourly checks run from this checkout (~/tokuly-dev/bin links into it): a checkout left behind
@@ -12,7 +14,7 @@ if [ "$(git branch --show-current)" = main ] && [ -z "$(git status --porcelain)"
   before=$(git rev-parse HEAD)
   git pull -q --ff-only origin main 2>/dev/null || echo "FAIL this checkout cannot fast-forward to origin/main"
   # Rerun as the version just pulled, once.
-  [ "$(git rev-parse HEAD)" != "$before" ] && [ -z "${WATCHDOG_PULLED:-}" ] && WATCHDOG_PULLED=1 exec "$0" "$@"
+  [ "$(git rev-parse HEAD)" != "$before" ] && [ -z "${WATCHDOG_PULLED:-}" ] && WATCHDOG_PULLED=1 exec "$self" "$@"
 fi
 state=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/run/watchdog.since
 mkdir -p "$(dirname "$state")" || exit 1
