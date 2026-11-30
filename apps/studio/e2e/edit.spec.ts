@@ -46,3 +46,38 @@ test("a streamer edits a scheduled stream's title, description and start", async
   await form.getByRole("button", { name: "保存する" }).click();
   await expect.poll(async () => (await read()).stream.summary.scheduledAt).toBeUndefined();
 });
+
+test("editing only the title leaves a planned start as it was", async ({ page, request }) => {
+  const streamer = await createAccount(request, "keepstart");
+  const channelId = await createChannel(request, streamer, "よていてすと");
+  // A start with seconds, as an API client may set it: the dialog's field shows minutes only.
+  const at = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 2 * 3_600_000 + 30_000);
+  const { stream } = await rpc<{ stream: { summary: { id: string } } }>(
+    request,
+    "tokuly.live.v1.LiveStreamService/CreateStream",
+    {
+      channelId,
+      title: "予約したタイトル",
+      visibility: "VISIBILITY_PUBLIC",
+      scheduledAt: at.toISOString(),
+    },
+    streamer,
+  );
+  await signIn(page, request, streamer);
+  await page.getByTestId("stream-row").first().click();
+
+  await page.getByRole("button", { name: "配信を編集" }).click();
+  const form = page.getByTestId("edit-stream");
+  await form.getByLabel("タイトル").fill("ちょっと遅れます！");
+  await form.getByRole("button", { name: "保存する" }).click();
+  await expect(page.getByText("配信を保存しました")).toBeVisible();
+
+  const read = await rpc<{ stream: { summary: { title: string; scheduledAt?: string } } }>(
+    request,
+    "tokuly.live.v1.LiveStreamService/GetStream",
+    { streamId: stream.summary.id },
+    streamer,
+  );
+  expect(read.stream.summary.title).toBe("ちょっと遅れます！");
+  expect(read.stream.summary.scheduledAt).toBe(at.toISOString().replace(".000Z", "Z"));
+});

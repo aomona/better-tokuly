@@ -52,6 +52,9 @@ function EditForm({ stream, onDone }: { stream: live.Stream; onDone(): void }) {
   const [scheduled, setScheduled] = useState(scheduledMs !== undefined);
   const [when, setWhen] = useState(() => localInput(scheduledMs ?? Date.now() + 60 * 60_000));
   const audienceHere = offeredAudience(summary?.visibility ?? AUDIENCES[0].value);
+  // The start as it is, to the minute the field shows: sent again, it would lose its seconds,
+  // and a start already past (a streamer running late) would be refused with the whole edit.
+  const startMoved = scheduledMs === undefined || when !== localInput(scheduledMs);
 
   const save = useMutation({
     mutationFn: async () =>
@@ -62,9 +65,11 @@ function EditForm({ stream, onDone }: { stream: live.Stream; onDone(): void }) {
           description: description.trim(),
           // An audience set on the web (a circle, close friends) stays as it is.
           visibility: audienceHere ? visibility : undefined,
-          // The schedule can change only before the stream is on air.
+          // The schedule can change only before the stream is on air, and is sent only when moved.
           scheduledAt:
-            upcoming && scheduled ? timestampFromMs(new Date(when).getTime()) : undefined,
+            upcoming && scheduled && startMoved
+              ? timestampFromMs(new Date(when).getTime())
+              : undefined,
           clearSchedule: upcoming && !scheduled && scheduledMs !== undefined,
         })
       ).stream,
