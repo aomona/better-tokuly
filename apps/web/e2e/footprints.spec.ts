@@ -1,4 +1,6 @@
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { APIRequestContext } from "@playwright/test";
+import { geo } from "@tokuly/api";
 import { type Account, befriend, createAccount, expect, rpc, test } from "./support";
 
 // ── Walking, through the API ────────────────────────────────────────────
@@ -246,4 +248,143 @@ test("the hub leads to places, history and footprints", async ({ page, me: _me }
       page.getByRole("main").getByRole("link", { name: label, exact: true }),
     ).toHaveAttribute("href", path);
   }
+});
+
+// ── Importing location history (#952) ────────────────────────────────────
+
+/** A GPX file: a timed walk east from `from` (a point a minute, 80 m apart) and named waypoints. */
+function gpxWalk(from: Point, waypoints: { at: Point; name: string }[]): Buffer {
+  const start = Date.UTC(2023, 4, 3, 1, 0, 0);
+  const points = Array.from({ length: 12 }, (_, index) => {
+    const at = east(from, index * 80);
+    const time = new Date(start + index * 60_000).toISOString();
+    return `<trkpt lat="${at.lat.toFixed(6)}" lon="${at.lng.toFixed(6)}"><time>${time}</time></trkpt>`;
+  });
+  const marks = waypoints.map(
+    ({ at, name }) =>
+      `<wpt lat="${at.lat.toFixed(6)}" lon="${at.lng.toFixed(6)}"><name>${name}</name></wpt>`,
+  );
+  return Buffer.from(
+    `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="tokuly-e2e" xmlns="http://www.topografix.com/GPX/1/1">
+${marks.join("\n")}
+<trk><name>さんぽ</name><trkseg>${points.join("")}</trkseg></trk>
+</gpx>`,
+  );
+}
+
+test("location history is imported from a GPX file: footprints, place suggestions, sharing and undo", async ({
+  page,
+  me: _me,
+}) => {
+  const from = somewhereInTokyo();
+  const file = gpxWalk(from, [
+    { at: east(from, 200), name: "いつものカフェ" },
+    { at: east(from, 3_000), name: "遠くの公園" },
+  ]);
+
+  // From the settings list; shown to friends only when asked, which says imported places count as visited.
+  await page.goto("/settings");
+  await page.getByRole("link", { name: /インポート/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "インポート" })).toBeVisible();
+  const share = page.getByRole("switch", { name: "友達にも見せる" }).first();
+  await expect(share).not.toBeChecked();
+  await expect(page.getByText(/「行ったことがある場所」として/).first()).toBeVisible();
+
+  // Uploaded, read in the background, summed up.
+  await page.getByTestId("import-file").setInputFiles({
+    name: "walk.gpx",
+    mimeType: "application/gpx+xml",
+    buffer: file,
+  });
+  const card = page.getByTestId("import").filter({ hasText: "walk.gpx" });
+  await expect(card).toHaveAttribute("data-status", "completed", { timeout: 60_000 });
+  await expect(card.getByTestId("import-summary")).toContainText(/新しく \d+ マス/);
+  await expect(card).toContainText("GPX");
+  await expect(card.getByRole("switch", { name: "友達にも見せる" })).not.toBeChecked();
+
+  // Its named waypoints are suggestions: one added as a place, one dropped.
+  const suggestions = card.getByTestId("import-suggestion");
+  await expect(suggestions).toHaveCount(2);
+  await suggestions
+    .filter({ hasText: "いつものカフェ" })
+    .getByRole("button", { name: "登録する" })
+    .click();
+  await expect(page.getByText("「いつものカフェ」を場所に登録したよ!")).toBeVisible();
+  await suggestions
+    .filter({ hasText: "遠くの公園" })
+    .getByRole("button", { name: "いらない" })
+    .click();
+  await expect(suggestions).toHaveCount(0);
+
+  // Shown to friends later, from the import itself.
+  await card.getByRole("switch", { name: "友達にも見せる" }).click();
+  await expect(page.getByText("公開範囲を変えたよ")).toBeVisible();
+  await expect(card.getByRole("switch", { name: "友達にも見せる" })).toBeChecked();
+
+  // The added place stays a place; undoing takes the import's cells back.
+  await page.goto("/places");
+  await expect(page.getByText("いつものカフェ").first()).toBeVisible();
+  await page.goto("/settings/import");
+  await card.getByRole("button", { name: "このインポートを取り消す" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "取り消す" }).click();
+  await expect(card).toHaveAttribute("data-status", "undone");
+});
+
+test("an import being read shows how far it is, and can be stopped", async ({ page, me: _me }) => {
+  // Reading takes moments here: the list answers as it does for a big archive half read.
+  const importId = crypto.randomUUID();
+  let status = geo.ImportStatus.READING;
+  const cancelled: string[] = [];
+  const answer = (bytes: Uint8Array) => ({
+    status: 200,
+    contentType: "application/proto",
+    body: Buffer.from(bytes),
+  });
+  await page.route("**/api/tokuly.geo.v1.ImportService/ListImports", (route) =>
+    route.fulfill(
+      answer(
+        toBinary(
+          geo.ListImportsResponseSchema,
+          create(geo.ListImportsResponseSchema, {
+            imports: [
+              {
+                id: importId,
+                status,
+                fileName: "takeout-20240501.zip",
+                formats: [geo.ImportFormat.TAKEOUT_RECORDS],
+                bytesRead: 50n,
+                bytesTotal: 100n,
+                pointsRead: 1234n,
+              },
+            ],
+          }),
+        ),
+      ),
+    ),
+  );
+  await page.route("**/api/tokuly.geo.v1.ImportService/CancelImport", (route) => {
+    const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
+    cancelled.push(fromBinary(geo.CancelImportRequestSchema, body).importId);
+    status = geo.ImportStatus.CANCELLED;
+    return route.fulfill(
+      answer(toBinary(geo.CancelImportResponseSchema, create(geo.CancelImportResponseSchema, {}))),
+    );
+  });
+
+  await page.goto("/settings/import");
+  const card = page.getByTestId("import").filter({ hasText: "takeout-20240501.zip" });
+  await expect(card).toHaveAttribute("data-status", "reading");
+  await expect(card.getByRole("progressbar", { name: "読みこみの進み具合" })).toHaveAttribute(
+    "aria-valuenow",
+    "50",
+  );
+  await expect(card).toContainText("1234 地点を読んだ");
+  // One import at a time: no second file meanwhile.
+  await expect(page.getByRole("button", { name: "ファイルをえらぶ" })).toBeDisabled();
+
+  await card.getByRole("button", { name: "中止する" }).click();
+  await expect(page.getByText("読みこみを中止したよ")).toBeVisible();
+  expect(cancelled).toEqual([importId]);
+  await expect(card).toHaveAttribute("data-status", "cancelled");
 });
