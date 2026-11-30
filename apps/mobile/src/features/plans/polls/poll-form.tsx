@@ -14,7 +14,7 @@ import {
 } from "@tokuly/core/plans";
 import { POLL_DESCRIPTION_MAX, POLL_TITLE_MAX } from "@tokuly/core/plans/rules";
 import { Plus, UserPlus, X } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
@@ -236,10 +236,8 @@ export function PollForm({
           value={(picking.end ? editing.end : editing.start) || editing.start}
           zone={zone}
           confirmLabel={t("plans:picker.confirm")}
-          onChange={(time) => {
-            setTime(picking.index, picking.end ? { end: time } : { start: time });
-            setPicking(null);
-          }}
+          // iOS reports every turn of the wheel; the sheet closes on its confirm.
+          onChange={(time) => setTime(picking.index, picking.end ? { end: time } : { start: time })}
           onClose={() => setPicking(null)}
         />
       )}
@@ -297,7 +295,8 @@ function InviteeRow({ user, onRemove }: { user: common.UserSummary; onRemove(): 
 
 /**
  * When answers stop: none, or a day and a time picked one after the other
- * (the day first, the time on it after).
+ * (the day first, the time on it once the day's picker closed with a day).
+ * iOS reports every turn of a picker's wheel; each picker closes on its own.
  */
 export function DeadlineField({
   value,
@@ -311,7 +310,8 @@ export function DeadlineField({
   const zone = usePlanZone();
   const today = todayYmd(zone);
   const [step, setStep] = useState<"day" | "time" | null>(null);
-  const [day, setDay] = useState("");
+  // The day picked so far: read when its picker closes, in the same tick as the pick on Android.
+  const day = useRef("");
   return (
     <View className="gap-1.5">
       <Text className="px-1 text-sm font-bold text-ink-soft">{t("plans:poll.form.deadline")}</Text>
@@ -319,7 +319,10 @@ export function DeadlineField({
         <Pressable
           testID="poll-form-deadline"
           accessibilityRole="button"
-          onPress={() => setStep("day")}
+          onPress={() => {
+            day.current = "";
+            setStep("day");
+          }}
           className="min-h-12 flex-1 justify-center rounded-2xl border-2 border-line bg-surface px-4"
         >
           <Text className={`text-base font-bold ${value ? "text-ink" : "text-ink-faint"}`}>
@@ -342,29 +345,25 @@ export function DeadlineField({
       <DaySheet
         visible={step === "day"}
         title={t("plans:poll.form.deadline")}
-        value={value ? ymd(value, zone) : ""}
+        value={day.current || (value ? ymd(value, zone) : "")}
         today={today}
         minDay={today}
         maxDay={addDays(today, 365)}
         zone={zone}
         confirmLabel={t("plans:picker.confirm")}
         onChange={(picked) => {
-          setDay(picked);
-          setStep("time");
+          day.current = picked;
         }}
-        onClose={() => setStep(null)}
+        onClose={() => setStep(day.current ? "time" : null)}
       />
       <TimeSheet
         visible={step === "time"}
         title={t("plans:poll.form.deadline")}
-        date={day || today}
+        date={day.current || today}
         value={value ? timeOf(value, zone) : "21:00"}
         zone={zone}
         confirmLabel={t("plans:picker.confirm")}
-        onChange={(time) => {
-          setStep(null);
-          onChange(combine(day || today, time, zone));
-        }}
+        onChange={(time) => onChange(combine(day.current || today, time, zone))}
         onClose={() => setStep(null)}
       />
     </View>
