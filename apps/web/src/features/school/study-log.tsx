@@ -1,10 +1,13 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fromDate, school, toDate } from "@tokuly/api";
 import {
+  endedSessions,
   fromLocalInput,
   momentLabel,
   refreshSchool,
-  schoolKeys,
+  schoolQueries,
+  sessionTimesCheck,
+  sourceKey,
   studyTime,
   toLocalInput,
 } from "@tokuly/core/school";
@@ -25,28 +28,14 @@ import { Block, RowsSkeleton, SubjectPill } from "./parts";
 import { SubjectSelect } from "./subject-select";
 import { CheersDialog } from "./timer-card";
 
-/** How a session came to be: the timer, a study room, or logged by hand. */
-export function sourceKey(source: school.SessionSource): "timer" | "room" | "manual" {
-  if (source === school.SessionSource.MANUAL) return "manual";
-  return source === school.SessionSource.ROOM ? "room" : "timer";
-}
-
 /** The study log, newest first, with "log time afterwards" and editing. */
 export function StudyLog() {
   const { t, i18n } = useTranslation("school");
   const [logging, setLogging] = useState(false);
   const zone = useAccountTimeZone();
   const [editing, setEditing] = useState<school.StudySession | undefined>(undefined);
-  const query = useInfiniteQuery({
-    queryKey: schoolKeys.sessions,
-    queryFn: ({ pageParam }) =>
-      studyClient().listStudySessions({ page: { limit: 20, cursor: pageParam } }),
-    initialPageParam: "",
-    getNextPageParam: (last) => last.page?.nextCursor || undefined,
-  });
-  const sessions = (query.data?.pages ?? [])
-    .flatMap((page) => page.sessions)
-    .filter((session) => session.state === school.SessionState.ENDED);
+  const query = useInfiniteQuery(schoolQueries.sessions(studyClient));
+  const sessions = endedSessions(query.data?.pages);
 
   return (
     <Block
@@ -127,7 +116,7 @@ function LogDialog({ onClose }: { onClose(): void }) {
   const [memo, setMemo] = useState("");
   const startedAt = fromLocalInput(start, zone);
   const endedAt = fromLocalInput(end, zone);
-  const valid = startedAt && endedAt && endedAt.getTime() - startedAt.getTime() >= 60_000;
+  const { valid } = sessionTimesCheck({ start, end, startedAt, endedAt });
   const log = useMutation({
     mutationFn: () =>
       studyClient().logStudySession({
@@ -214,8 +203,10 @@ function SessionDialog({ session, onClose }: { session: school.StudySession; onC
   const timesChanged = start !== original.start || end !== original.end;
   const startedAt = fromLocalInput(start, zone);
   const endedAt = fromLocalInput(end, zone);
-  const outside = timed && timesChanged && (start < original.start || end > original.end);
-  const valid = startedAt && endedAt && endedAt.getTime() > startedAt.getTime() && !outside;
+  const { outside, valid } = sessionTimesCheck(
+    { start, end, startedAt, endedAt },
+    timed ? original : undefined,
+  );
 
   const done = () => {
     refreshSchool(queryClient, "study");

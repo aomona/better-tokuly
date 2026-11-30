@@ -13,7 +13,7 @@ import { router } from "expo-router";
 import { Pause, Play, SkipForward, Square } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, AppState, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, AppState, Pressable, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { Button } from "#/components/button";
 import { IconButton } from "#/components/icon-button";
@@ -24,10 +24,11 @@ import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import { studiedSecondsAt, timerAt } from "./clock";
-import { asAccount, NS, settingsClient, studyClient, timetableClient } from "./data";
+import { asAccount, NS, settingsClient, studyClient } from "./data";
 import { SubjectPill } from "./parts";
 import { askForReminders, useReminderPermission } from "./reminders";
 import { loadSession, takeSession, timerAccount, useStudyTimer } from "./session";
+import { SubjectChoice } from "./subject-choice";
 
 type Mode = "stopwatch" | "pomodoro";
 const MODES: Record<Mode, school.StudyMode> = {
@@ -151,7 +152,7 @@ function Idle() {
             })
           : t("timer.stopwatchHint")}
       </Text>
-      <SubjectChoice value={subjectId} onChange={setSubjectId} />
+      <SubjectChoice testID="timer-subject" value={subjectId} onChange={setSubjectId} />
       <TextField
         testID="timer-memo"
         label={t("timer.memo")}
@@ -170,73 +171,6 @@ function Idle() {
         {t("timer.start")}
       </Button>
     </>
-  );
-}
-
-/** The subjects as a row of pills to pick from, with "none" first. */
-function SubjectChoice({ value, onChange }: { value: string; onChange(id: string): void }) {
-  const { t } = useTranslation(NS);
-  const subjects = useQuery({
-    queryKey: schoolKeys.subjects(false),
-    queryFn: async () =>
-      (await timetableClient().listSubjects({ includeArchived: false })).subjects,
-  });
-  const list = subjects.data ?? [];
-  if (list.length === 0) return null;
-  return (
-    <View className="gap-1.5">
-      <Text className="px-1 text-sm font-bold text-ink-soft">{t("mobile:school.subject")}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View className="flex-row gap-2 px-1 py-1">
-          <Choice
-            testID="timer-subject-none"
-            chosen={value === ""}
-            onPress={() => onChange("")}
-            label={t("mobile:school.noSubject")}
-          >
-            <Text className="text-xs font-black text-ink">{t("mobile:school.noSubject")}</Text>
-          </Choice>
-          {list.map((subject) => (
-            <Choice
-              key={subject.id}
-              testID={`timer-subject-${subject.id}`}
-              chosen={value === subject.id}
-              onPress={() => onChange(subject.id)}
-              label={subject.name}
-            >
-              <SubjectPill subject={subject} />
-            </Choice>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
-  );
-}
-
-function Choice({
-  chosen,
-  onPress,
-  label,
-  testID,
-  children,
-}: {
-  chosen: boolean;
-  onPress(): void;
-  label: string;
-  testID: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: chosen }}
-      onPress={onPress}
-      className={`h-9 justify-center rounded-full px-1.5 ${chosen ? "bg-brand-soft border-2 border-brand" : "border-2 border-transparent"}`}
-    >
-      {children}
-    </Pressable>
   );
 }
 

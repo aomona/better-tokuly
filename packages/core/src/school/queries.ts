@@ -86,6 +86,26 @@ export const schoolQueries = {
     queryKey: keys.progress,
     queryFn: async () => (await client().getStudyProgress({})).progress,
   }),
+  /** Study time of a day, week or month: the total, each day, each subject. */
+  summary: (client: Study, period: school.StatsPeriod) => ({
+    queryKey: keys.summary(period),
+    queryFn: () => client().getStudySummary({ period }),
+  }),
+  /** A year of study by day: the caller's, or a friend's (`userId`) as they share it. */
+  heatmap: (client: Study, userId = "") => ({
+    queryKey: keys.heatmap(userId),
+    queryFn: () => client().getStudyHeatmap({ userId }),
+    retry: false,
+  }),
+  /** The study log, newest first, in pages. */
+  sessions: (client: Study) => ({
+    queryKey: keys.sessions,
+    queryFn: ({ pageParam }: { pageParam: string }) =>
+      client().listStudySessions({ page: { limit: 20, cursor: pageParam } }),
+    initialPageParam: "",
+    getNextPageParam: (page: school.ListStudySessionsResponse) =>
+      page.page?.nextCursor || undefined,
+  }),
   /** Friends studying right now, as the server lets the caller see them. */
   studying: (client: Study) => ({
     queryKey: keys.studying,

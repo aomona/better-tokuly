@@ -1,7 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { school } from "@tokuly/api";
-import { dayLabel, schoolKeys, studyTime, weekdayOf } from "@tokuly/core/school";
+import {
+  dayLabel,
+  schoolQueries,
+  studyTime,
+  subjectShare,
+  summaryBars,
+  weekdayOf,
+} from "@tokuly/core/school";
 import { Flame, Target } from "lucide-react";
 import { useState } from "react";
 import { Skeleton } from "#/components/ui/page";
@@ -137,11 +144,7 @@ const PERIODS: Record<PeriodTab, school.StatsPeriod> = {
 function Summary() {
   const { t, i18n } = useTranslation("school");
   const [tab, setTab] = useState<PeriodTab>("week");
-  const { data, isPending } = useQuery({
-    queryKey: schoolKeys.summary(PERIODS[tab]),
-    queryFn: () => studyClient().getStudySummary({ period: PERIODS[tab] }),
-  });
-  const max = Math.max(1, ...(data?.days ?? []).map((day) => day.seconds));
+  const { data, isPending } = useQuery(schoolQueries.summary(studyClient, PERIODS[tab]));
   const difference = data ? data.totalSeconds - data.previousTotalSeconds : 0;
   const today = useAccountToday();
 
@@ -180,7 +183,7 @@ function Summary() {
           </div>
           {data.days.length > 1 && (
             <ol className="mt-4 flex h-28 items-end gap-1" aria-label={t("study.byDay")}>
-              {data.days.map((day) => (
+              {summaryBars(data.days).map((day) => (
                 <li
                   key={day.date}
                   className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
@@ -198,11 +201,7 @@ function Summary() {
                         : "h-0.5 bg-surface-3",
                       day.date === today && day.seconds > 0 && "bg-lime",
                     )}
-                    style={
-                      day.seconds > 0
-                        ? { height: `${Math.max(6, (day.seconds / max) * 100)}%` }
-                        : undefined
-                    }
+                    style={day.seconds > 0 ? { height: `${day.percent}%` } : undefined}
                   />
                   {data.days.length <= 7 && (
                     <span
@@ -228,7 +227,7 @@ function Summary() {
                     <span
                       className="block h-full rounded-full"
                       style={{
-                        width: `${(item.seconds / Math.max(1, data.totalSeconds)) * 100}%`,
+                        width: `${subjectShare(item.seconds, data.totalSeconds)}%`,
                         background: item.subject?.color ?? "var(--ink-faint)",
                       }}
                     />

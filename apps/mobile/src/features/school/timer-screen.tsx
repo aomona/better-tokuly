@@ -1,17 +1,17 @@
 import { studyTime } from "@tokuly/core/school";
-import { router } from "expo-router";
 import { Flame, Target } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Page, Spinner } from "#/components/page";
-import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
 import { NS, useProgress } from "./data";
 import { Block } from "./parts";
+import { StudyLog } from "./study-log";
+import { Heatmap, Summary } from "./study-stats";
 import { StudyingFriends } from "./studying-friends";
 import { TimerCard } from "./timer-card";
 
-/** `/school/study`: the timer, today against the goal, and the friends who are studying. */
+/** `/school/study`: the timer, today against the goal, the friends who are studying, the totals, the year and the log. */
 export function TimerScreen() {
   const { t } = useTranslation(NS);
   return (
@@ -21,14 +21,13 @@ export function TimerScreen() {
       <Block title={t("study.friendsTitle")}>
         <StudyingFriends />
       </Block>
-      <Pressable
-        testID="school-study-web"
-        onPress={() => router.push(webScreenHref("/school/study") as never)}
-      >
-        <Text className="py-2 text-center text-sm font-bold text-brand">
-          {t("mobile:school.logOnWeb")}
-        </Text>
-      </Pressable>
+      <Block title={t("study.totals")}>
+        <Summary />
+      </Block>
+      <Block title={t("heatmap.title")}>
+        <Heatmap />
+      </Block>
+      <StudyLog />
     </Page>
   );
 }

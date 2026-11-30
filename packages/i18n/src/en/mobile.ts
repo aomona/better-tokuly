@@ -370,7 +370,6 @@ export default {
     reminderOff:
       "Notifications are off, so you won't get the heads-up. Keep the app open while you study! (Left closed for about {{minutes}} minutes, it stops)",
     reminderTurnOn: "Turn on notifications",
-    logOnWeb: "Log and charts (web)",
     timetableRow: "Timetable",
     timetableEmptyBody:
       "Set the term and its times, then just tap the slots! Or copy a classmate's.",

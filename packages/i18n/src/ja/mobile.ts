@@ -376,7 +376,6 @@ export default {
     reminderOff:
       "通知がオフだから、止まる前のお知らせが届かないよ。勉強中はアプリを開いたままにしてね!（{{minutes}}分くらい閉じたままだと止まるよ）",
     reminderTurnOn: "通知をオンにする",
-    logOnWeb: "記録・グラフを見る（Web）",
     timetableRow: "時間割",
     timetableEmptyBody:
       "学期と時間をきめたら、あとはコマをタップするだけ! クラスの子のをコピーしてもOK!",

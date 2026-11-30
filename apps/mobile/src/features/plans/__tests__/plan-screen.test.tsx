@@ -22,7 +22,7 @@ jest.mock("expo-router", () => ({
   },
 }));
 jest.mock("@react-native-community/datetimepicker", () => {
-  return require("../datetimepicker.mock");
+  return require("../../../components/datetimepicker.mock");
 });
 // The map is the device's.
 jest.mock("@maplibre/maplibre-react-native", () => {
