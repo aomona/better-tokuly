@@ -337,6 +337,7 @@ const TABLE: &[(&str, &[(&str, Rule, Caller)])] = &[
         ("DeleteMiniApp", Session, SignedIn),
         ("GetMiniApp", Session, SignedIn),
         ("ListMiniApps", Session, SignedIn),
+        ("StartMiniAppSignIn", Session, SignedIn),
         ("GrantMiniApp", Session, SignedIn),
         ("RevokeMiniAppGrant", Session, SignedIn),
         ("GetMiniAppPeople", Session, SignedIn),

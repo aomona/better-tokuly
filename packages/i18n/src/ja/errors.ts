@@ -384,6 +384,10 @@ export default {
   MINI_APP_NAME_INVALID: "ミニアプリの名前は1〜30文字で入力してね",
   MINI_APP_NOT_FOUND: "このミニアプリは見つからないか、いまは使えません",
   MINI_APP_SCOPE_NOT_GRANTED: "このミニアプリには、まだそれを許可していないよ",
+  MINI_APP_SCOPE_NEEDS_SECRET:
+    "「サーバーでの確認」はクライアントシークレットのあるアプリだけが使えます",
+  CODE_CHALLENGE_INVALID: "ミニアプリのログイン要求の形がちがいます",
+  SCOPE_NOT_ALLOWED: "この権限はアプリの許可画面ではえらべません",
   MINI_APP_SCOPE_UNKNOWN: "えらべない権限が含まれています",
   MINI_APP_UNCHANGED: "審査に出しなおす前に、内容を変えてね",
   OWN_APP: "自分のアプリは審査できません",

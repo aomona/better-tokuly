@@ -385,6 +385,10 @@ export default {
   MINI_APP_NAME_INVALID: "The mini app's name must be 1-30 characters",
   MINI_APP_NOT_FOUND: "This mini app does not exist or cannot be used right now",
   MINI_APP_SCOPE_NOT_GRANTED: "You have not allowed this mini app that yet",
+  MINI_APP_SCOPE_NEEDS_SECRET:
+    "Only an app with a client secret can let its server recognise people",
+  CODE_CHALLENGE_INVALID: "The mini app's sign-in request is malformed",
+  SCOPE_NOT_ALLOWED: "This permission can't be granted on an app's consent screen",
   MINI_APP_SCOPE_UNKNOWN: "One of the permissions cannot be chosen",
   MINI_APP_UNCHANGED: "Change something before submitting it again",
   OWN_APP: "You cannot review your own app",
