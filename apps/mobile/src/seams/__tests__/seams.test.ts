@@ -137,6 +137,7 @@ describe("the features on the seams", () => {
       "school/study",
       "search",
       "settings/federation",
+      "settings/import",
       "settings/index",
       "settings/notifications",
       "settings/privacy",
