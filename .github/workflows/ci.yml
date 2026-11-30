@@ -614,7 +614,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-js
-      - run: pnpm --filter @tokuly/mobile test --ci
+      # Jest's transform cache: without it every file is compiled cold, and the first test of a
+      # file that renders pays for the components React Native loads on first use (over 5 s on
+      # a busy runner: #1137's timer test). Main keeps it; every run starts from main's. Jest keys
+      # each file by its content and config, not by the transformers' versions: a new lockfile
+      # starts from a cold cache.
+      - name: Restore jest's cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-mobile-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: jest-mobile-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm --filter @tokuly/mobile test --ci --cacheDirectory="$RUNNER_TEMP/jest"
+      - name: Save jest's cache
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/jest
+          key: jest-mobile-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
   mobile-bundle:
     name: "Mobile: JS bundles (Android and iOS)"
