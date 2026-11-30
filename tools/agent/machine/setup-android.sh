@@ -35,3 +35,7 @@ mkdir -p "$HOME/.gradle"
 for kv in "reactNativeArchitectures=x86_64" "org.gradle.workers.max=4" "org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m"; do
   grep -q "^${kv%%=*}=" "$HOME/.gradle/gradle.properties" 2>/dev/null || echo "$kv" >> "$HOME/.gradle/gradle.properties"
 done
+# Two Android builds at once (36 clang++ through ninja, whatever Gradle's worker cap) took the load
+# past 170 with swap full (11/30): every Gradle build takes a machine-wide lock first.
+mkdir -p "$HOME/.gradle/init.d"
+cp "$(dirname "$0")/one-android-build.gradle" "$HOME/.gradle/init.d/"
