@@ -1,14 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { common, geo, media } from "@tokuly/api";
+import { common, media } from "@tokuly/api";
 import {
   CATEGORIES,
+  draftCenter,
   EMOJI_CHOICES,
+  fixedPrivate,
+  LABEL_ORDER,
   LABELS,
   labelMeta,
+  newPlaceForm,
+  type PlaceDraft,
+  type PlaceForm,
+  placeFormOf,
+  placeFormValid,
   placeQueries,
+  placeRequest,
+  RADIUS,
   VISIBILITIES,
   visibilityKey,
+  withLabel,
 } from "@tokuly/core/places";
 import { Crosshair, ImagePlus, LocateFixed, SmilePlus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -34,52 +45,17 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { uploadAndProcess } from "#/lib/upload";
 import { useTranslation } from "#/lib/use-translation";
-import {
-  currentPosition,
-  DEFAULT_CENTER,
-  type LatLng,
-  placeClient,
-  placeKeys,
-  toLatLng,
-} from "./api";
+import { currentPosition, DEFAULT_CENTER, type LatLng, placeClient, placeKeys } from "./api";
 import { GazetteerCredit } from "./credit";
 
-const DEFAULT_RADIUS = 100;
-/** The kinds of place in the order they are offered. */
-const LABEL_ORDER = [
-  geo.PlaceLabel.HOME,
-  geo.PlaceLabel.SCHOOL,
-  geo.PlaceLabel.WORK,
-  geo.PlaceLabel.CUSTOM,
-] as const;
 const NO_CATEGORY = "none";
 
-/** What a new place starts from: a suggestion or a search hit fills some of it in. */
-export interface PlaceDraft {
-  lat?: number;
-  lng?: number;
-  name?: string;
-  label?: geo.PlaceLabel;
-}
-
-interface Form {
-  name: string;
-  emoji: string;
-  label: geo.PlaceLabel;
-  center: LatLng;
-  radius: number;
-  visibility: common.Visibility;
-  category: string;
-  /** `undefined` leaves the photo as it is; `""` removes it; otherwise a new asset. */
-  photoAssetId?: string;
-  photoUrl?: string;
-}
+type Form = PlaceForm;
 
 /** `/places/new`: a new place, pin first. */
 export function NewPlaceScreen({ draft }: { draft: PlaceDraft }) {
   const { t } = useTranslation("places");
-  const given =
-    draft.lat !== undefined && draft.lng !== undefined ? { lat: draft.lat, lng: draft.lng } : null;
+  const given = draftCenter(draft);
   // Without a spot to start from, the pin starts where the device is.
   const here = useQuery({
     queryKey: ["geo", "device-position"],
@@ -89,21 +65,12 @@ export function NewPlaceScreen({ draft }: { draft: PlaceDraft }) {
     retry: false,
   });
   if (!given && here.isPending) return <EditorSkeleton title={t("editor.newTitle")} />;
-  const label = draft.label ?? geo.PlaceLabel.CUSTOM;
   return (
     <PlaceEditor
       title={t("editor.newTitle")}
-      initial={{
-        name:
-          draft.name ??
-          (label === geo.PlaceLabel.CUSTOM ? "" : t(`labels.${labelMeta(label).key}`)),
-        emoji: labelMeta(label).emoji,
-        label,
-        center: given ?? here.data ?? DEFAULT_CENTER,
-        radius: DEFAULT_RADIUS,
-        visibility: common.Visibility.PRIVATE,
-        category: "",
-      }}
+      initial={newPlaceForm(draft, given ?? here.data ?? DEFAULT_CENTER, (label) =>
+        t(`labels.${labelMeta(label).key}`),
+      )}
     />
   );
 }
@@ -114,29 +81,15 @@ export function EditPlaceScreen({ placeId }: { placeId: string }) {
   const { data, isPending, isError } = useQuery(placeQueries.place(placeClient, placeId));
   if (isPending) return <EditorSkeleton title={t("editor.editTitle")} />;
   const place = data?.place;
-  if (isError || !place?.center) {
+  const initial = place && placeFormOf(place);
+  if (isError || !place || !initial) {
     return (
       <Page title={t("editor.editTitle")} back="/places">
         <EmptyState emoji="🧭" title={t("place.notFound")} />
       </Page>
     );
   }
-  return (
-    <PlaceEditor
-      title={t("editor.editTitle")}
-      placeId={place.id}
-      initial={{
-        name: place.name,
-        emoji: place.emoji || labelMeta(place.label).emoji,
-        label: place.label || geo.PlaceLabel.CUSTOM,
-        center: toLatLng(place.center)!,
-        radius: place.radiusMeters || DEFAULT_RADIUS,
-        visibility: place.visibility || common.Visibility.PRIVATE,
-        category: place.category,
-        photoUrl: place.photo?.url || undefined,
-      }}
-    />
-  );
+  return <PlaceEditor title={t("editor.editTitle")} placeId={place.id} initial={initial} />;
 }
 
 function EditorSkeleton({ title }: { title: string }) {
@@ -164,8 +117,7 @@ function PlaceEditor({
   const [uploading, setUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const set = (change: Partial<Form>) => setForm((current) => ({ ...current, ...change }));
-  // Home, work and school are only ever a badge for friends: they stay private.
-  const fixedPrivate = form.label !== geo.PlaceLabel.CUSTOM;
+  const isFixedPrivate = fixedPrivate(form);
 
   const area = useQuery({
     queryKey: placeKeys.reverse(form.center, i18n.language),
@@ -179,16 +131,7 @@ function PlaceEditor({
 
   const save = useMutation({
     mutationFn: async () => {
-      const visibility = fixedPrivate ? common.Visibility.PRIVATE : form.visibility;
-      const shared = {
-        name: form.name.trim(),
-        emoji: form.emoji,
-        label: form.label,
-        center: form.center,
-        radiusMeters: form.radius,
-        visibility,
-        category: form.category,
-      };
+      const shared = placeRequest(form);
       if (placeId)
         return (
           await placeClient().updatePlace({ placeId, ...shared, photoAssetId: form.photoAssetId })
@@ -258,12 +201,7 @@ function PlaceEditor({
                     key={meta.key}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() =>
-                      set({
-                        label,
-                        emoji: EMOJI_DEFAULTS.has(form.emoji) ? meta.emoji : form.emoji,
-                      })
-                    }
+                    onClick={() => setForm((current) => withLabel(current, label))}
                     className={cn(
                       "pressable flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2.5 text-xs font-black",
                       selected
@@ -340,9 +278,9 @@ function PlaceEditor({
             </div>
             <Slider
               value={form.radius}
-              min={25}
-              max={1000}
-              step={25}
+              min={RADIUS.min}
+              max={RADIUS.max}
+              step={RADIUS.step}
               label={t("editor.radius")}
               valueText={`${form.radius} m`}
               onChange={(radius) => set({ radius })}
@@ -352,9 +290,9 @@ function PlaceEditor({
 
           <SelectField
             label={t("editor.visibility")}
-            hint={fixedPrivate ? t("editor.visibilityFixed") : undefined}
-            value={fixedPrivate ? "private" : visibilityKey(form.visibility)}
-            disabled={fixedPrivate}
+            hint={isFixedPrivate ? t("editor.visibilityFixed") : undefined}
+            value={isFixedPrivate ? "private" : visibilityKey(form.visibility)}
+            disabled={isFixedPrivate}
             onChange={(key) =>
               set({
                 visibility:
@@ -368,7 +306,7 @@ function PlaceEditor({
               hint: t(`visibility.${entry.key}Hint`),
             }))}
           />
-          {fixedPrivate && (
+          {isFixedPrivate && (
             <p className="-mt-3 px-1 text-xs text-ink-faint">{t("editor.visibilityFixed")}</p>
           )}
 
@@ -440,7 +378,7 @@ function PlaceEditor({
             size="lg"
             block
             loading={save.isPending}
-            disabled={!form.name.trim() || uploading}
+            disabled={!placeFormValid(form) || uploading}
           >
             {placeId ? t("editor.save") : t("editor.create")}
           </Button>
@@ -449,9 +387,6 @@ function PlaceEditor({
     </Page>
   );
 }
-
-/** Emoji that only stand for a kind of place: changing the kind swaps them, a hand-picked one stays. */
-const EMOJI_DEFAULTS: Set<string> = new Set(Object.values(LABELS).map((meta) => meta.emoji));
 
 /** The pin to drag, the circle that shows the radius, and a button that brings the pin to the device. */
 function EditorMap({ form, onMove }: { form: Form; onMove(center: LatLng): void }) {

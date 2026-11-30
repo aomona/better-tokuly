@@ -303,8 +303,8 @@ export function PlaceScreen({ placeId }: { placeId: string }) {
           <Row
             testID="place-edit"
             icon={<Pencil size={18} color={colors.ink} />}
-            label={t("mobile:places.editOnWeb")}
-            onPress={() => router.push(webScreenHref(`/places/${placeId}/edit`) as never)}
+            label={t("place.edit")}
+            onPress={() => router.push(`/places/${placeId}/edit`)}
           />
         )}
         {shared && (

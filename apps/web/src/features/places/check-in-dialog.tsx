@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { geo, maxItems, toDate } from "@tokuly/api";
-import { placeEmoji } from "@tokuly/core/places";
+import { checkInWhere, nearbyPlaces, placeEmoji } from "@tokuly/core/places";
 import { Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,7 +12,6 @@ import { TextArea } from "#/components/ui/field";
 import { Skeleton } from "#/components/ui/page";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
-import { distanceMeters } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
 import {
   currentPosition,
@@ -27,8 +26,6 @@ import { GazetteerCredit } from "./credit";
 
 const MAX_MESSAGE = 200;
 const MAX_TAGGED = maxItems(geo.CheckInRequestSchema, "withUserIds") ?? Infinity;
-/** Places this close to the device are offered for a check-in "here". */
-const NEARBY_METERS = 300;
 
 /** Where a check-in goes when the caller already knows: a place, or a point with a name to show. */
 export interface CheckInTarget {
@@ -87,21 +84,11 @@ export function CheckInDialog({
     staleTime: 60_000,
   });
 
-  const nearby = (around.data?.results ?? []).flatMap((result) =>
-    result.place?.center &&
-    position &&
-    distanceMeters(position, result.place.center) <=
-      Math.max(NEARBY_METERS, result.place.radiusMeters)
-      ? [result.place]
-      : [],
-  );
+  const nearby = position ? nearbyPlaces(around.data?.results ?? [], position) : [];
 
   const checkIn = useMutation({
     mutationFn: () => {
-      const placeId = target?.placeId ?? pickedPlaceId;
-      const where = placeId
-        ? ({ case: "placeId", value: placeId } as const)
-        : ({ case: "position", value: target?.position ?? position! } as const);
+      const where = checkInWhere(target?.placeId ?? pickedPlaceId, target?.position ?? position);
       return placeClient().checkIn({ where, message: message.trim(), withUserIds: tagged });
     },
     onSuccess: (response) => {

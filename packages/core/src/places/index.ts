@@ -4,6 +4,24 @@
  * suggested place as fingerprints. The screens, the editor, the check-in
  * and the device's position stay in each app.
  */
+
+export {
+  checkInWhere,
+  draftCenter,
+  fixedPrivate,
+  LABEL_ORDER,
+  NEARBY_METERS,
+  nearbyPlaces,
+  newPlaceForm,
+  type PlaceDraft,
+  type PlaceForm,
+  placeFormOf,
+  placeFormValid,
+  placeRequest,
+  RADIUS,
+  withLabel,
+  zoomForRadius,
+} from "./editor";
 export { placeKeys } from "./keys";
 export {
   CATEGORIES,

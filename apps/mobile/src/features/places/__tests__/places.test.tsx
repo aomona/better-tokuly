@@ -327,6 +327,7 @@ describe("a place", () => {
     expect(written[0]?.request).toEqual({
       where: { case: "placeId", value: "p1" },
       message: "まったり",
+      withUserIds: [],
     });
     expect(router.back).toHaveBeenCalled();
   });
