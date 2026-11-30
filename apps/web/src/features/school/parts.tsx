@@ -4,6 +4,7 @@ import { inkOn } from "@tokuly/core/school";
 import { Check, Settings } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
+import { Button } from "#/components/ui/button";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
@@ -283,9 +284,21 @@ export function RowsSkeleton({
   );
 }
 
-export function LoadFailed() {
+export function LoadFailed({ onRetry }: { onRetry?: () => void }) {
   const { t } = useTranslation("school");
-  return <EmptyState emoji="🫠" title={t("loadFailed")} />;
+  return (
+    <EmptyState
+      emoji="🫠"
+      title={t("loadFailed")}
+      action={
+        onRetry && (
+          <Button variant="secondary" onClick={onRetry}>
+            {t("common:actions.retry")}
+          </Button>
+        )
+      }
+    />
+  );
 }
 
 /**

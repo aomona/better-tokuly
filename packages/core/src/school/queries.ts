@@ -8,6 +8,12 @@ type Rooms = ClientSource<typeof school.StudyRoomService>;
 type Exams = ClientSource<typeof school.ExamService>;
 type Assignments = ClientSource<typeof school.AssignmentService>;
 
+/** How many friends' timetables a page asks for: the server's most. */
+const FRIEND_PAGE_SIZE = 30;
+
+/** Pages of friends' timetables read at most, however many the server says there are. */
+const FRIEND_PAGES_MAX = 20;
+
 /** How many assignments a list asks for at a time. */
 const ASSIGNMENT_PAGE_SIZE = 100;
 
@@ -33,7 +39,8 @@ export function loadedAssignments(pages: readonly AssignmentPage[] | undefined) 
 /**
  * Query options of what the school screens read on every app. `userId`
  * empty is the caller; another user's timetable is only what they share
- * with the caller. Each app adds `enabled` and its hooks around them.
+ * with the caller ("not shared" is a final answer, never asked again).
+ * Each app adds `enabled` and its hooks around them.
  */
 export const schoolQueries = {
   /** The caller's terms, the one in use marked. */
@@ -54,13 +61,25 @@ export const schoolQueries = {
   /** Friends who share a timetable with the caller, with what they are in now. */
   friendTimetables: (client: Timetable) => ({
     queryKey: keys.friendTimetables,
-    queryFn: async () => (await client().listFriendTimetables({ page: { limit: 100 } })).timetables,
+    queryFn: async () => {
+      // Every page: the server holds at most 30 to a page, and a friend list is short.
+      const timetables: school.FriendTimetable[] = [];
+      let cursor = "";
+      for (let read = 0; read < FRIEND_PAGES_MAX; read++) {
+        const answer = await client().listFriendTimetables({
+          page: { limit: FRIEND_PAGE_SIZE, cursor },
+        });
+        timetables.push(...answer.timetables);
+        if (!answer.page?.hasMore || !answer.page.nextCursor) break;
+        cursor = answer.page.nextCursor;
+      }
+      return timetables;
+    },
   }),
   /** A friend's term as they share it (their current one when `termId` is empty), without memos. */
   friendTimetable: (client: Timetable, userId: string, termId = "") => ({
     queryKey: keys.friendTimetable(userId, termId),
     queryFn: () => client().getFriendTimetable({ userId, termId }),
-    retry: false,
   }),
   /** The period times a term can start from. */
   presets: (client: Timetable) => ({

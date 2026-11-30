@@ -19,7 +19,7 @@ import { timetableClient, useTerms } from "./api";
 
 import { DayView } from "./day-view";
 import { TimetableGrid } from "./grid";
-import { Block, RowsSkeleton, SchoolPage, SubjectPill, useNow } from "./parts";
+import { Block, LoadFailed, RowsSkeleton, SchoolPage, SubjectPill, useNow } from "./parts";
 import { CopyDialog } from "./term-dialogs";
 
 export type FriendsTab = "timetables" | "free";
@@ -59,6 +59,7 @@ function FriendTimetables() {
   const now = useNow(30_000);
   const today = useAccountToday();
   if (timetables.isPending) return <RowsSkeleton />;
+  if (timetables.isError) return <LoadFailed onRetry={() => void timetables.refetch()} />;
   const list = timetables.data ?? [];
   if (list.length === 0)
     return <EmptyState emoji="🤝" title={t("friends.empty")} body={t("friends.emptyBody")} />;
@@ -256,17 +257,8 @@ export function FriendTimetableScreen({ userId }: { userId: string }) {
     ...schoolQueries.friendTimetables(timetableClient),
     select: (list) => list.find((item) => item.user?.id === userId)?.user,
   });
-  const classNow = useQuery({
-    queryKey: schoolKeys.now(userId),
-    queryFn: async () => (await timetableClient().getNow({ userId })).now,
-    refetchInterval: 60_000,
-    retry: false,
-  });
-  const today = useQuery({
-    queryKey: schoolKeys.day(date, userId),
-    queryFn: async () => (await timetableClient().getDay({ userId, date })).day,
-    retry: false,
-  });
+  const classNow = useQuery(schoolQueries.now(timetableClient, userId));
+  const today = useQuery(schoolQueries.day(timetableClient, date, userId));
   const ownTerms = useTerms();
   const name = friend.data?.displayName ?? t("friends.someone");
 
@@ -281,11 +273,15 @@ export function FriendTimetableScreen({ userId }: { userId: string }) {
     const hidden = errorReason(timetable.error) === "TIMETABLE_NOT_SHARED" || !timetable.error;
     return (
       <SchoolPage back="/school/friends" title={t("friends.title")}>
-        <EmptyState
-          emoji="🙈"
-          title={hidden ? t("errors:TIMETABLE_NOT_SHARED") : t("loadFailed")}
-          body={hidden ? t("friends.notSharedBody") : undefined}
-        />
+        {hidden ? (
+          <EmptyState
+            emoji="🙈"
+            title={t("errors:TIMETABLE_NOT_SHARED")}
+            body={t("friends.notSharedBody")}
+          />
+        ) : (
+          <LoadFailed onRetry={() => void timetable.refetch()} />
+        )}
       </SchoolPage>
     );
   }
@@ -344,7 +340,12 @@ export function FriendTimetableScreen({ userId }: { userId: string }) {
             ) : today.data ? (
               <DayView day={today.data} nowMs={now} />
             ) : (
-              <p className="text-sm text-ink-soft">{t("day.noClasses")}</p>
+              <div className="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3">
+                <p className="flex-1 text-sm font-bold text-ink-soft">{t("loadFailed")}</p>
+                <Button size="sm" variant="secondary" onClick={() => void today.refetch()}>
+                  {t("common:actions.retry")}
+                </Button>
+              </div>
             )}
           </Block>
         </aside>

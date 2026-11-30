@@ -5,11 +5,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Copy } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
-import { EmptyState, ErrorNote, Spinner } from "#/components/page";
+import { EmptyState, Spinner } from "#/components/page";
 import { errorMessage } from "#/lib/errors";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import {
@@ -21,7 +21,7 @@ import {
   useFriendTimetable,
   useFriendTimetables,
 } from "./data";
-import { Block, DayClasses } from "./parts";
+import { Block, DayClasses, LoadFailed } from "./parts";
 import { WeekGrid } from "./week-grid";
 
 /**
@@ -65,75 +65,103 @@ export function FriendScreen() {
     ]);
 
   if (timetable.isPending) return <Spinner />;
-  if (timetable.isError || !timetable.data?.term) {
-    const hidden = !timetable.error || errorReason(timetable.error) === "TIMETABLE_NOT_SHARED";
-    return hidden ? (
-      <EmptyState
-        emoji="🙈"
-        title={t("errors:TIMETABLE_NOT_SHARED")}
-        body={t("friends.notSharedBody")}
-      />
-    ) : (
-      <ErrorNote>{errorMessage(timetable.error, { namespace: NS })}</ErrorNote>
-    );
-  }
-  const term = timetable.data.term;
-  const terms = [term, ...timetable.data.otherTerms.filter((other) => other.id !== term.id)];
+  const refresh = () => Promise.all([timetable.refetch(), day.refetch()]);
+  const term = timetable.data?.term;
+  const hidden =
+    !term && (!timetable.error || errorReason(timetable.error) === "TIMETABLE_NOT_SHARED");
+  const terms = term
+    ? [term, ...(timetable.data?.otherTerms ?? []).filter((other) => other.id !== term.id)]
+    : [];
   return (
     <SafeAreaView edges={["bottom"]} className="flex-1 bg-bg">
-      <ScrollView testID="school-friend" contentContainerClassName="gap-4 px-4 pt-4 pb-12">
-        <View className="flex-row items-center gap-3">
-          <Avatar user={friend} size="sm" />
-          <Text className="flex-1 text-lg font-black text-ink" numberOfLines={1}>
-            {t("friends.timetableOf", { name })}
-          </Text>
-        </View>
-        {terms.length > 1 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-2"
-          >
-            {terms.map((item) => {
-              const on = item.id === term.id;
-              return (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setTermId(item.id)}
-                  className={`h-9 justify-center rounded-full px-4 ${on ? "bg-ink" : "bg-surface"}`}
-                  style={on ? sticker(colors, "sm") : undefined}
-                >
-                  <Text className={`font-bold ${on ? "text-surface" : "text-ink"}`}>
-                    {item.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        ) : (
-          <Text className="px-1 font-black text-ink-soft">{term.name}</Text>
-        )}
-        <WeekGrid term={term} entries={timetable.data.entries} pattern={school.WeekPattern.EVERY} />
-        <Button
-          testID="school-friend-copy"
-          variant="lime"
-          icon={<Copy size={18} color={INK_ON_BRIGHT} />}
-          loading={copy.isPending}
-          onPress={() => confirmCopy(term.id)}
-        >
-          {t("copy.title")}
-        </Button>
-        <Block title={t("friends.todayOf", { date: dayLabel(today, i18n.language) })}>
-          {day.isPending ? (
-            <Spinner />
-          ) : day.data ? (
-            <DayClasses day={day.data} nowMs={now} />
+      <ScrollView
+        testID="school-friend"
+        contentContainerClassName="gap-4 px-4 pt-4 pb-12"
+        refreshControl={
+          <RefreshControl
+            refreshing={timetable.isRefetching || day.isRefetching}
+            onRefresh={() => void refresh()}
+          />
+        }
+      >
+        {!term ? (
+          hidden ? (
+            <EmptyState
+              emoji="🙈"
+              title={t("errors:TIMETABLE_NOT_SHARED")}
+              body={t("friends.notSharedBody")}
+            />
           ) : (
-            <Text className="text-sm text-ink-soft">{t("day.noClasses")}</Text>
-          )}
-        </Block>
+            <LoadFailed
+              testID="school-friend-failed"
+              error={timetable.error}
+              onRetry={() => void timetable.refetch()}
+            />
+          )
+        ) : (
+          <>
+            <View className="flex-row items-center gap-3">
+              <Avatar user={friend} size="sm" />
+              <Text className="flex-1 text-lg font-black text-ink" numberOfLines={1}>
+                {t("friends.timetableOf", { name })}
+              </Text>
+            </View>
+            {terms.length > 1 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerClassName="gap-2"
+              >
+                {terms.map((item) => {
+                  const on = item.id === term.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => setTermId(item.id)}
+                      className={`h-9 justify-center rounded-full px-4 ${on ? "bg-ink" : "bg-surface"}`}
+                      style={on ? sticker(colors, "sm") : undefined}
+                    >
+                      <Text className={`font-bold ${on ? "text-surface" : "text-ink"}`}>
+                        {item.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : (
+              <Text className="px-1 font-black text-ink-soft">{term.name}</Text>
+            )}
+            <WeekGrid
+              term={term}
+              entries={timetable.data?.entries ?? []}
+              pattern={school.WeekPattern.EVERY}
+            />
+            <Button
+              testID="school-friend-copy"
+              variant="lime"
+              icon={<Copy size={18} color={INK_ON_BRIGHT} />}
+              loading={copy.isPending}
+              onPress={() => confirmCopy(term.id)}
+            >
+              {t("copy.title")}
+            </Button>
+            <Block title={t("friends.todayOf", { date: dayLabel(today, i18n.language) })}>
+              {day.isPending ? (
+                <Spinner />
+              ) : day.data ? (
+                <DayClasses day={day.data} nowMs={now} />
+              ) : (
+                <LoadFailed
+                  testID="school-friend-day-failed"
+                  error={day.error}
+                  onRetry={() => void day.refetch()}
+                />
+              )}
+            </Block>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

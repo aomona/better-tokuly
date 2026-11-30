@@ -2,14 +2,13 @@ import { clock, friendNow } from "@tokuly/core/school";
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "#/components/avatar";
-import { EmptyState, ErrorNote, Spinner } from "#/components/page";
-import { errorMessage } from "#/lib/errors";
+import { EmptyState, Spinner } from "#/components/page";
 import { sticker, useTheme } from "#/lib/theme";
 import { NS, useAccountNow, useFriendTimetables } from "./data";
-import { SubjectPill } from "./parts";
+import { LoadFailed, SubjectPill } from "./parts";
 
 /**
  * `/school/friends`: the friends who share their timetable with the
@@ -22,20 +21,32 @@ export function FriendsScreen() {
   const timetables = useFriendTimetables();
   const { ms: now, date: today } = useAccountNow(30_000);
   if (timetables.isPending) return <Spinner />;
-  if (timetables.isError)
-    return <ErrorNote>{errorMessage(timetables.error, { namespace: NS })}</ErrorNote>;
   return (
     <SafeAreaView edges={["bottom"]} className="flex-1 bg-bg">
       <FlatList
         testID="school-friends"
-        data={timetables.data}
+        data={timetables.data ?? []}
+        refreshControl={
+          <RefreshControl
+            refreshing={timetables.isRefetching}
+            onRefresh={() => void timetables.refetch()}
+          />
+        }
         keyExtractor={(item) => item.user?.id ?? ""}
         contentContainerClassName="gap-2 px-4 pt-4 pb-12"
         ListHeaderComponent={
           <Text className="px-1 pb-2 text-sm text-ink-soft">{t("friends.lead")}</Text>
         }
         ListEmptyComponent={
-          <EmptyState emoji="🤝" title={t("friends.empty")} body={t("friends.emptyBody")} />
+          timetables.isError ? (
+            <LoadFailed
+              testID="school-friends-failed"
+              error={timetables.error}
+              onRetry={() => void timetables.refetch()}
+            />
+          ) : (
+            <EmptyState emoji="🤝" title={t("friends.empty")} body={t("friends.emptyBody")} />
+          )
         }
         renderItem={({ item }) => {
           const shown = friendNow(item.now, now, today);

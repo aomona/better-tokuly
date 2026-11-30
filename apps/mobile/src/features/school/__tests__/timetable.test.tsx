@@ -59,7 +59,15 @@ function timetableOf({
   terms = [term],
   entries = [] as school.TimetableEntry[],
   friendShares = true,
+  failing = [] as string[],
 } = {}) {
+  // Each read named in `failing` fails once (the network), then answers.
+  const failOnce = (name: string) => {
+    const at = failing.indexOf(name);
+    if (at < 0) return;
+    failing.splice(at, 1);
+    throw new ConnectError("offline", Code.Unavailable);
+  };
   const written: { name: string; request: Record<string, unknown> }[] = [];
   const write =
     (name: string, answer: unknown = {}) =>
@@ -89,7 +97,10 @@ function timetableOf({
       createTerm: write("createTerm", { term }),
       createTimetableChange: write("change", { change: {} }),
       deleteTimetableChange: write("undo"),
-      listFriendTimetables: async () => ({ timetables: [aoi] }),
+      listFriendTimetables: async () => {
+        failOnce("friends");
+        return { timetables: [aoi] };
+      },
       getFriendTimetable: async () => {
         if (!friendShares)
           throw new ConnectError("", Code.PermissionDenied, {
@@ -97,7 +108,10 @@ function timetableOf({
           });
         return { term, entries, otherTerms: [] };
       },
-      getDay: async () => ({ day: create(school.TimetableDaySchema, { date: "2026-11-30" }) }),
+      getDay: async () => {
+        failOnce("day");
+        return { day: create(school.TimetableDaySchema, { date: "2026-11-30" }) };
+      },
       copyFriendTimetable: write("copy", { copiedEntryCount: 12, skippedEntryCount: 0 }),
     }),
   };
@@ -117,7 +131,12 @@ function show(children: ReactNode) {
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
       }}
     >
-      <QueryClientProvider client={testQueryClient()}>{children}</QueryClientProvider>
+      {/* A failed read shows at once: the app's own rule would ask once more first. */}
+      <QueryClientProvider
+        client={testQueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        {children}
+      </QueryClientProvider>
     </SafeAreaProvider>,
   );
 }
@@ -329,6 +348,23 @@ describe("friends' timetables", () => {
     );
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/school/timetable"));
     alert.mockRestore();
+  });
+
+  it("says when the list could not be read, and reads it again", async () => {
+    timetableOf({ failing: ["friends"] });
+    await show(<FriendsScreen />);
+    expect(await screen.findByTestId("school-friends-failed")).toBeTruthy();
+    expect(screen.queryByText("まだだれも時間割を共有していないよ")).toBeNull();
+    await fireEvent.press(screen.getByText("もう一度"));
+    expect(await screen.findByText("あおい")).toBeTruthy();
+  });
+
+  it("says when a friend's day could not be read, not that it has no classes", async () => {
+    timetableOf({ failing: ["day"] });
+    mockParams = { userId: "u-aoi" };
+    await show(<FriendScreen />);
+    expect(await screen.findByTestId("school-friend-day-failed")).toBeTruthy();
+    expect(screen.queryByText("授業はありません。ゆっくりしよう!")).toBeNull();
   });
 
   it("says so when the friend does not share it", async () => {

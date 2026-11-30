@@ -33,3 +33,29 @@ describe("schoolQueries.assignments", () => {
     expect(loadedAssignments(undefined)).toBeUndefined();
   });
 });
+
+describe("schoolQueries.friendTimetables", () => {
+  it("reads every page of friends, 30 at a time", async () => {
+    const asked: { limit: number; cursor: string }[] = [];
+    const client = () =>
+      ({
+        listFriendTimetables: async ({ page }: { page: { limit: number; cursor: string } }) => {
+          asked.push(page);
+          const at = Number(page.cursor || "0");
+          const ids = Array.from({ length: at < 60 ? 30 : 5 }, (_, i) => `u${at + i}`);
+          return create(school.ListFriendTimetablesResponseSchema, {
+            timetables: ids.map((id) => ({ user: { id } })),
+            page: { nextCursor: at < 60 ? String(at + 30) : "", hasMore: at < 60 },
+          });
+        },
+      }) as never;
+    const friends = await new QueryClient().fetchQuery(schoolQueries.friendTimetables(client));
+    expect(asked).toEqual([
+      { limit: 30, cursor: "" },
+      { limit: 30, cursor: "30" },
+      { limit: 30, cursor: "60" },
+    ]);
+    expect(friends).toHaveLength(65);
+    expect(friends.at(-1)?.user?.id).toBe("u64");
+  });
+});

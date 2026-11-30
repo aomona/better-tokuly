@@ -13,6 +13,7 @@ import {
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
+import { Button } from "#/components/button";
 import { ErrorNote, Spinner } from "#/components/page";
 import { errorMessage } from "#/lib/errors";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
@@ -295,5 +296,28 @@ export function SeeAll({ href, testID }: { href: string; testID?: string }) {
     <Pressable testID={testID} accessibilityRole="link" onPress={() => router.push(href as never)}>
       <Text className="text-sm font-bold text-brand">{t("today.seeAll")} ›</Text>
     </Pressable>
+  );
+}
+
+/** A read that failed: why, and asking again. */
+export function LoadFailed({
+  error,
+  onRetry,
+  testID,
+}: {
+  error: unknown;
+  onRetry(): void;
+  testID?: string;
+}) {
+  const { t } = useTranslation(NS);
+  return (
+    <View testID={testID} className="items-center gap-3 rounded-2xl bg-surface-2 px-4 py-5">
+      <Text className="text-center text-sm font-bold text-ink-soft">
+        {errorMessage(error, { namespace: NS })}
+      </Text>
+      <Button size="sm" variant="secondary" onPress={onRetry}>
+        {t("common:actions.retry")}
+      </Button>
+    </View>
   );
 }
