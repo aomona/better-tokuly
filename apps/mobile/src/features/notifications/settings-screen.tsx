@@ -11,7 +11,6 @@ import { Button } from "#/components/button";
 import { ChoiceRow, SwitchRow } from "#/components/form-rows";
 import { Page, Row, Section, Spinner } from "#/components/page";
 import { currentAccount, isActive } from "#/features/session/account";
-import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { useRequestRules } from "#/lib/request-rules";
 import { useTheme } from "#/lib/theme";
@@ -45,7 +44,7 @@ export function NotificationSettingsScreen() {
           testID="notification-settings-muted"
           icon={<BellOff size={20} color={colors.ink} />}
           label={t("muted.title")}
-          onPress={() => router.push(webScreenHref("/notifications/settings") as never)}
+          onPress={() => router.push("/settings/muted-users")}
         />
       </Section>
     </Page>
