@@ -475,8 +475,13 @@ export default {
   USER_BLOCKED: "You can't follow someone you blocked",
   // footprints
   FOOTPRINTS_PRIVATE: "These footprints are not shown",
+  IMPORT_FINISHED: "This import has already ended. To take it back, choose Undo",
+  IMPORT_RUNNING: "An import is still running. Wait until it finishes",
+  IMPORT_TOO_LARGE: "That is more data than one import takes. Try exporting a shorter period",
   INVALID_BOUNDS: "The map area is not valid",
   REGION_NOT_FOUND: "That area was not found",
+  SUGGESTION_NOT_FOUND: "That suggestion isn't here any more",
+  UNSUPPORTED_IMPORT_FORMAT: "No location history was found. Choose a Google Timeline or GPX file",
   // history
   HISTORY_UNAVAILABLE:
     "History cannot be changed right now. Nothing was deleted; try again in a little while",

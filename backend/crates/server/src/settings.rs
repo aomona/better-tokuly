@@ -125,6 +125,7 @@ const MEDIA_LIVE: &[&str] = &[
     "max_short_mb",
     "max_audio_mb",
     "max_file_mb",
+    "max_location_import_mb",
     "max_unused_gb",
     "daily_upload_gb",
     "max_video_hours",

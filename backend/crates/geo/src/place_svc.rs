@@ -560,6 +560,20 @@ impl PlaceService for Geo {
         .await
     }
 
+    // Import suggestions arrive with the import itself (#952, PR 3); until
+    // then there is none to dismiss, the caller's or anyone else's.
+    async fn dismiss_place_suggestion(
+        &self,
+        ctx: RequestContext,
+        _request: ServiceRequest<'_, DismissPlaceSuggestionRequest>,
+    ) -> ServiceResult<DismissPlaceSuggestionResponse> {
+        handle(async {
+            ctx.user_id()?;
+            Err(AppError::not_found("SUGGESTION_NOT_FOUND", "no such place suggestion"))
+        })
+        .await
+    }
+
     async fn list_place_suggestions(
         &self,
         ctx: RequestContext,
