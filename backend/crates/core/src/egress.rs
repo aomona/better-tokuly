@@ -436,6 +436,8 @@ mod tests {
             "2001:0:4136:e378:8000:63bf:3fff:fdd2", // Teredo
             "2001::1",
             "100::1",
+            "100:0:0:1::1",
+            "100:0:0:1:ffff:ffff:ffff:ffff",
         ] {
             assert!(!public(ip), "{ip} must be refused");
         }
@@ -508,6 +510,7 @@ mod tests {
             ("5f00::1", "SRv6 SIDs, RFC 9602"),
             ("64:ff9b:1::1", "local-use NAT64, RFC 8215"),
             ("100::1", "discard-only, RFC 6666"),
+            ("100:0:0:1::1", "dummy prefix, RFC 9780"),
             ("fec0::1", "site-local, RFC 4291"),
             ("ff0e::1", "multicast, RFC 4291"),
         ] {
