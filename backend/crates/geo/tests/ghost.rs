@@ -539,6 +539,40 @@ async fn a_check_in_is_no_map_story_while_one_friend_is_frozen_out() {
     assert!(story.data["location"].is_null());
 }
 
+/// #1161: a tag in a check-in says where the tagged friend is. Someone hiding from
+/// a friend the story reaches is left out of it, while they hide.
+#[tokio::test]
+async fn a_check_in_story_does_not_name_a_tagged_friend_who_hides() {
+    let ctx = start().await;
+    let (aoi, ren, kai, mio) =
+        (ctx.app.user("aoi").await, ctx.app.user("ren").await, ctx.app.user("kai").await, ctx.app.user("mio").await);
+    for friend in [&ren, &kai, &mio] {
+        ctx.befriend(&aoi, friend).await;
+    }
+    ctx.befriend(&ren, &mio).await;
+    ctx.befriend(&kai, &mio).await;
+    // Ren hides from Mio; Kai hides from nobody.
+    ctx.ghost(&ren, &[&mio], GhostMode::GHOST_MODE_FROZEN, 0).await.unwrap();
+    let spot = somewhere();
+    ctx.at(&aoi, spot).await;
+    let request = CheckInRequest {
+        r#where: Some(Where::Position(Box::new(lat_lng(spot)))),
+        with_user_ids: vec![ren.id.to_string(), kai.id.to_string()],
+        message: "みんなで!".into(),
+        ..Default::default()
+    };
+    let _: CheckInResponse = ctx.places("CheckIn", &aoi, &request).await.unwrap();
+
+    // The story reaches all of Aoi's friends, Mio among them: it names Kai, not Ren.
+    let story = ctx.activities_of(aoi.id, "geo.visit").await.pop().unwrap();
+    assert_eq!(story.data["audience"], "friends");
+    assert_eq!(story.data["with_user_ids"], serde_json::json!([kai.id]));
+    // Ren is still told he was tagged, and Aoi's own visit keeps him.
+    assert_eq!(ctx.notifications_for(ren.id, "geo.checkin_tagged").await.len(), 1);
+    let own = visits(&ctx, &aoi).await;
+    assert!(own.iter().any(|visit| visit.with_friends.iter().any(|friend| friend.id == ren.id.to_string())));
+}
+
 /// M4: the same samples processed twice (a redelivery after a failure
 /// between the writes and saving the live state) count once.
 #[tokio::test]

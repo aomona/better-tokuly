@@ -114,6 +114,25 @@ pub(crate) fn suggestion_name(label: PlaceLabel, locality: &str, ja: bool) -> St
 }
 
 impl Geo {
+    /// The tagged friends a check-in story seen by every friend (`friends`) may
+    /// name: those who, at this moment, show their precise position to each of
+    /// the user's friends who is also theirs (#1161). Someone in ghost, freeze or
+    /// blur mode towards any of them is left out while the mode lasts.
+    async fn tags_to_name(&self, friends: &[Uuid], tagged: &[Uuid]) -> AppResult<Vec<Uuid>> {
+        let now = Utc::now();
+        let mut named = Vec::new();
+        for &friend in tagged {
+            let precise = Audience::of(&self.ctx_of(friend).await?, now);
+            let theirs: HashSet<Uuid> = graph::friend_ids(&self.core, friend).await?.into_iter().collect();
+            let hides =
+                friends.iter().any(|viewer| *viewer != friend && theirs.contains(viewer) && !precise.includes(*viewer));
+            if !hides {
+                named.push(friend);
+            }
+        }
+        Ok(named)
+    }
+
     /// Asks the external geocoder (when configured). `None` on any failure:
     /// callers fall back to the bundled gazetteer.
     async fn photon(&self, path: &str, query: &[(&str, String)], ja: bool) -> Option<Vec<PhotonHit>> {
@@ -859,8 +878,12 @@ impl PlaceService for Geo {
             let summary = Localized::new(format!("{where_ja}にチェックイン!"), format!("Checked in at {where_en}"));
             // `place_name` is what the feed's recaps read.
             let place_name = shareable.map_or_else(|| area.label(ja), |place| place.name.clone());
+            // A tagged friend who hides from some of the people the story reaches
+            // (ghost, freeze or blur) is not named in it: the tag would say where they
+            // are. They are still told, and the visit keeps them for the user.
+            let named = if open { self.tags_to_name(&friends, &tagged).await? } else { tagged.clone() };
             let mut entry = ActivityEntry::new(user_id, "geo.visit", if open { ActivityAudience::Friends } else { ActivityAudience::Private }, summary)
-                .with(tagged.iter().copied())
+                .with(named)
                 .path("/map")
                 .data(serde_json::json!({ "visit_id": row.id, "message": message, "place_name": place_name, "check_in": true }));
             if open {
