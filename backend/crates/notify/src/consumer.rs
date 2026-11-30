@@ -228,6 +228,7 @@ fn push_job(
         urgent: request.urgent,
         actor_unnamed: request.actor_unnamed,
         call: request.call,
+        ttl_seconds: request.ttl_seconds,
         created_at: event.occurred_at,
     }
 }

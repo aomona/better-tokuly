@@ -279,6 +279,29 @@ async fn stale_jobs_and_users_without_devices_send_nothing() {
 }
 
 #[tokio::test]
+async fn a_push_with_its_own_ttl_is_sent_with_it_and_dropped_after_it() {
+    let ctx = start_insecure().await;
+    let (alice, bob) = (ctx.app.user("alice").await, ctx.app.user("bob").await);
+    let stub = Stub::accepting().await;
+    subscribe(&ctx, &alice, &stub, "/push/phone", "").await;
+    // A ring: worth nothing after the 45 seconds it rings.
+    let mut job = ctx.deliver_for_push(&chat_message(&alice, &bob).ttl(45)).await;
+
+    job.created_at -= chrono::Duration::seconds(60);
+    assert_eq!(ctx.notify.deliver_push(&job).await.unwrap(), DeliveryReport::default(), "too late to ring");
+    assert!(stub.requests().is_empty());
+
+    job.created_at = chrono::Utc::now();
+    ctx.notify.deliver_push(&job).await.unwrap();
+    assert_eq!(stub.requests_to("/push/phone")[0].header("ttl"), "45");
+
+    // Never longer than the server's own limit.
+    let job = ctx.deliver_for_push(&chat_message(&alice, &bob).ttl(10 * 86_400)).await;
+    ctx.notify.deliver_push(&job).await.unwrap();
+    assert_eq!(stub.requests_to("/push/phone")[1].header("ttl"), "86400");
+}
+
+#[tokio::test]
 async fn a_test_push_reaches_the_device_even_during_quiet_hours() {
     let ctx = start_insecure().await;
     let alice = ctx.app.user("alice").await;

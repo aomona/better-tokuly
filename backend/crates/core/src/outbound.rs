@@ -85,6 +85,10 @@ pub struct NotificationRequest {
     /// The notification rings a call on the device, or stops it ringing.
     #[serde(default)]
     pub call: Option<CallSignal>,
+    /// How long the push may wait for an offline device, when shorter than
+    /// notify's own limit: a ring is worth nothing after the ringing time.
+    #[serde(default)]
+    pub ttl_seconds: Option<u32>,
 }
 
 /// What a notification does to an incoming call that the app shows on the
@@ -121,6 +125,7 @@ impl NotificationRequest {
             data: serde_json::Value::Null,
             actor_unnamed: false,
             call: None,
+            ttl_seconds: None,
         }
     }
 
@@ -178,6 +183,13 @@ impl NotificationRequest {
     /// (see [`CallSignal`]).
     pub fn call(mut self, signal: CallSignal) -> Self {
         self.call = Some(signal);
+        self
+    }
+
+    /// The push is not delivered later than `seconds` after it was requested
+    /// (see [`Self::ttl_seconds`]).
+    pub fn ttl(mut self, seconds: u32) -> Self {
+        self.ttl_seconds = Some(seconds);
         self
     }
 }

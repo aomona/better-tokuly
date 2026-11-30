@@ -429,7 +429,8 @@ impl Chat {
                 if conv.is_group() && *muted {
                     continue;
                 }
-                outbound::notify(&mut *tx, &notices::incoming_call(*callee, &caller, user_id, &conv, call_id, video, rings)).await?;
+                let rings_for = rings.then(|| u32::try_from(self.cfg.ring_seconds).unwrap_or(u32::MAX));
+                outbound::notify(&mut *tx, &notices::incoming_call(*callee, &caller, user_id, &conv, call_id, video, rings_for)).await?;
             }
             tx.commit().await?;
             Ok((call, posted))
@@ -675,7 +676,9 @@ impl Chat {
         .bind(party::RINGING)
         .fetch_all(&mut **tx)
         .await?;
-        let Some(caller_id) = call.started_by.filter(|_| !missed.is_empty()) else { return Ok(missed.len()) };
+        if missed.is_empty() {
+            return Ok(0);
+        }
         let conv: Option<ConversationRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT {} FROM chat_conversations c WHERE c.id = $1",
             crate::model::CONV
@@ -697,13 +700,14 @@ impl Chat {
         } else {
             Vec::new()
         };
-        let caller = access::summary_in_tx(tx, caller_id).await?;
+        // A caller whose account is gone is no reason to keep phones ringing.
+        let caller = match call.started_by {
+            Some(caller_id) => Some((caller_id, access::summary_in_tx(tx, caller_id).await?)),
+            None => None,
+        };
+        let caller = caller.as_ref().map(|(id, summary)| (*id, summary));
         for user_id in missed.iter().filter(|user_id| !silenced.contains(user_id)) {
-            outbound::notify(
-                &mut **tx,
-                &notices::missed_call(*user_id, &caller, caller_id, &conv, call.id, call.video),
-            )
-            .await?;
+            outbound::notify(&mut **tx, &notices::missed_call(*user_id, caller, &conv, call.id, call.video)).await?;
         }
         Ok(missed.len())
     }
@@ -732,6 +736,10 @@ impl Chat {
                 .rows_affected()
                 > 0
         };
+        if was_rung {
+            // Their phones stop ringing, wherever they are.
+            outbound::notify(&mut **tx, &notices::no_longer_rung(user_id, conv.id, call.id)).await?;
+        }
         let mut change =
             if was_joined || was_rung { self.settle_call(tx, call).await? } else { CallChange::new(call, false) };
         // Whatever the database says (they may have hung up and stayed

@@ -75,6 +75,10 @@ pub struct PushJob {
     /// The notification rings a call on the device, or stops it ringing.
     #[serde(default)]
     pub call: Option<CallSignal>,
+    /// The producer's limit on how late the push may arrive; never longer
+    /// than `push_ttl_seconds` ([`Notify::ttl_of`]).
+    #[serde(default)]
+    pub ttl_seconds: Option<u32>,
     pub created_at: Time,
 }
 
@@ -156,7 +160,7 @@ impl Notify {
     pub async fn deliver_push(&self, job: &PushJob) -> AppResult<DeliveryReport> {
         let mut report = DeliveryReport::default();
         let age = now() - job.created_at;
-        if age.num_seconds() > i64::from(self.cfg.push_ttl_seconds) {
+        if age.num_seconds() > i64::from(self.ttl_of(job)) {
             // Stuck behind an outage for longer than a push service would
             // have kept it: showing it now would only confuse.
             tracing::warn!(job = %job.id, kind = %job.kind, "push job expired before delivery");
@@ -256,6 +260,12 @@ impl Notify {
         Ok(Some(name).filter(|name| !name.trim().is_empty()))
     }
 
+    /// How long the job's push may wait for a device: the producer's limit
+    /// (a ring), else the server's.
+    fn ttl_of(&self, job: &PushJob) -> u32 {
+        job.ttl_seconds.map_or(self.cfg.push_ttl_seconds, |ttl| ttl.min(self.cfg.push_ttl_seconds))
+    }
+
     /// The job's notification written for a device that reads `locale`.
     fn message_for(&self, job: &PushJob, locale: &str) -> PushMessage {
         PushMessage {
@@ -273,7 +283,7 @@ impl Notify {
             data: job.data.clone(),
             priority: priority_of(job),
             call: job.call,
-            ttl_seconds: self.cfg.push_ttl_seconds,
+            ttl_seconds: self.ttl_of(job),
             sent_at: job.created_at,
         }
     }
@@ -368,6 +378,7 @@ mod tests {
             urgent,
             actor_unnamed: false,
             call: None,
+            ttl_seconds: None,
             created_at: now(),
         }
     }

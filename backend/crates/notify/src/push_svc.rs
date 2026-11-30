@@ -141,6 +141,7 @@ impl PushService for Notify {
                 urgent: false,
                 actor_unnamed: false,
                 call: None,
+                ttl_seconds: None,
                 created_at: now(),
             };
             self.enqueue_push(&job).await?;

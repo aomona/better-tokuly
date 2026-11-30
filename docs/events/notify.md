@@ -53,7 +53,11 @@ notification tray. `Ring` rings it; `Missed` stops it ringing and says it
 was missed; `Stop` stops it silently (answered or declined on another
 device). A request with a call signal passes rule 4 and the recipient's cap
 like an urgent one (the end of a ring has to follow the ring), and is
-delivered at the urgent priority.
+delivered at the urgent priority. A producer can shorten how late a push
+may arrive (`NotificationRequest::ttl`, never beyond
+`TOKULY_PUSH_TTL_SECONDS`): the push services get that TTL, and a job still
+queued after it sends nothing. Chat gives a ring its ringing time, so a
+phone that comes back online after it never rings.
 
 | Signal | FCM | APNs | APNs VoIP | Web Push |
 |---|---|---|---|---|

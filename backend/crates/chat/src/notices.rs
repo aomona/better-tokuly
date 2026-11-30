@@ -202,8 +202,10 @@ fn call_title(caller: &UserSummary, conv: &ConversationRow) -> Localized {
     if conv.is_group() { Localized::same(conv.name.clone()) } else { Localized::same(name_of(caller)) }
 }
 
-/// An incoming call. `ringing` calls are urgent: they must break through
-/// quiet hours. Large groups are told about the call without being rung.
+/// An incoming call, which rings for `rings_for` seconds. Ringing calls are
+/// urgent: they must break through quiet hours. Their push is not delivered
+/// after the ringing time, however long a phone was offline. Large groups
+/// are told about the call without being rung (`None`).
 pub(crate) fn incoming_call(
     recipient: Uuid,
     caller: &UserSummary,
@@ -211,7 +213,7 @@ pub(crate) fn incoming_call(
     conv: &ConversationRow,
     call_id: Uuid,
     video: bool,
-    ringing: bool,
+    rings_for: Option<u32>,
 ) -> NotificationRequest {
     let name = name_of(caller);
     let body = match (conv.is_group(), video) {
@@ -236,18 +238,37 @@ pub(crate) fn incoming_call(
     .actor(caller_id)
     .collapse(call_collapse_key(call_id))
     .push_only()
-    .data(serde_json::json!({ "conversation_id": conv.id, "call_id": call_id, "video": video, "ringing": ringing }));
-    if ringing { request.urgent().call(CallSignal::Ring) } else { request }
+    .data(serde_json::json!({ "conversation_id": conv.id, "call_id": call_id, "video": video, "ringing": rings_for.is_some() }));
+    match rings_for {
+        Some(seconds) => request.urgent().call(CallSignal::Ring).ttl(seconds),
+        None => request,
+    }
 }
 
 /// The recipient's call stops ringing on their other devices: they answered
 /// or declined it on one. Nothing is shown.
 pub(crate) fn answered_elsewhere(recipient: Uuid, conversation_id: Uuid, call_id: Uuid) -> NotificationRequest {
+    ring_stopped(
+        recipient,
+        conversation_id,
+        call_id,
+        Localized::new("ほかの端末で応答しました", "Answered on another device"),
+    )
+}
+
+/// The recipient's call stops ringing: they were taken out of the
+/// conversation (or left it) while it rang. Nothing is shown.
+pub(crate) fn no_longer_rung(recipient: Uuid, conversation_id: Uuid, call_id: Uuid) -> NotificationRequest {
+    ring_stopped(recipient, conversation_id, call_id, Localized::new("通話は終わりました", "The call is over"))
+}
+
+/// A silent push that takes a ringing call off the recipient's devices.
+fn ring_stopped(recipient: Uuid, conversation_id: Uuid, call_id: Uuid, why: Localized) -> NotificationRequest {
     NotificationRequest::new(
         recipient,
         KIND_CALL,
         Localized::new("通話", "Call"),
-        Localized::new("ほかの端末で応答しました", "Answered on another device"),
+        why,
         conversation_path(conversation_id),
     )
     .collapse(call_collapse_key(call_id))
@@ -256,15 +277,20 @@ pub(crate) fn answered_elsewhere(recipient: Uuid, conversation_id: Uuid, call_id
     .call(CallSignal::Stop)
 }
 
-/// A call the recipient did not answer.
+/// A call the recipient did not answer. `caller` is `None` when the
+/// caller's account is gone: the notice still comes, and stops the ring.
 pub(crate) fn missed_call(
     recipient: Uuid,
-    caller: &UserSummary,
-    caller_id: Uuid,
+    caller: Option<(Uuid, &UserSummary)>,
     conv: &ConversationRow,
     call_id: Uuid,
     video: bool,
 ) -> NotificationRequest {
+    let gone = UserSummary { deleted: true, ..Default::default() };
+    let (caller_id, caller) = match caller {
+        Some((id, summary)) => (Some(id), summary),
+        None => (None, &gone),
+    };
     let name = name_of(caller);
     let body = if video {
         Localized::new(
@@ -277,11 +303,15 @@ pub(crate) fn missed_call(
             format!("Missed voice call from {name}"),
         )
     };
-    NotificationRequest::new(recipient, KIND_CALL, call_title(caller, conv), body, conversation_path(conv.id))
-        .actor(caller_id)
-        .collapse(call_collapse_key(call_id))
-        .data(serde_json::json!({ "conversation_id": conv.id, "call_id": call_id, "video": video, "missed": true }))
-        .call(CallSignal::Missed)
+    let request =
+        NotificationRequest::new(recipient, KIND_CALL, call_title(caller, conv), body, conversation_path(conv.id))
+            .collapse(call_collapse_key(call_id))
+            .data(serde_json::json!({ "conversation_id": conv.id, "call_id": call_id, "video": video, "missed": true }))
+            .call(CallSignal::Missed);
+    match caller_id {
+        Some(id) => request.actor(id),
+        None => request,
+    }
 }
 
 /// What a POV notification is about.
@@ -430,12 +460,13 @@ mod tests {
         let caller_id = new_id();
         let call_id = new_id();
         let direct = conversation(kind::DIRECT, "");
-        let ringing = incoming_call(new_id(), &caller, caller_id, &direct, call_id, true, true);
+        let ringing = incoming_call(new_id(), &caller, caller_id, &direct, call_id, true, Some(45));
         assert!(ringing.urgent && !ringing.inbox);
+        assert_eq!(ringing.ttl_seconds, Some(45), "a ring is not delivered after it stopped ringing");
         let quiet =
-            incoming_call(new_id(), &caller, caller_id, &conversation(kind::GROUP, "部活"), call_id, false, false);
-        assert!(!quiet.urgent);
-        let missed = missed_call(new_id(), &caller, caller_id, &direct, call_id, true);
+            incoming_call(new_id(), &caller, caller_id, &conversation(kind::GROUP, "部活"), call_id, false, None);
+        assert!(!quiet.urgent && quiet.ttl_seconds.is_none());
+        let missed = missed_call(new_id(), Some((caller_id, &caller)), &direct, call_id, true);
         assert!(!missed.urgent && missed.inbox);
         assert_eq!(missed.collapse_key, ringing.collapse_key);
     }
@@ -445,12 +476,24 @@ mod tests {
         let caller = user("はなこ");
         let (caller_id, call_id, recipient) = (new_id(), new_id(), new_id());
         let direct = conversation(kind::DIRECT, "");
-        let ringing = incoming_call(recipient, &caller, caller_id, &direct, call_id, false, true);
+        let ringing = incoming_call(recipient, &caller, caller_id, &direct, call_id, false, Some(45));
         assert_eq!(ringing.call, Some(CallSignal::Ring));
         let quiet =
-            incoming_call(recipient, &caller, caller_id, &conversation(kind::GROUP, "部活"), call_id, false, false);
+            incoming_call(recipient, &caller, caller_id, &conversation(kind::GROUP, "部活"), call_id, false, None);
         assert_eq!(quiet.call, None, "a large group is told, not rung");
-        assert_eq!(missed_call(recipient, &caller, caller_id, &direct, call_id, false).call, Some(CallSignal::Missed));
+        assert_eq!(
+            missed_call(recipient, Some((caller_id, &caller)), &direct, call_id, false).call,
+            Some(CallSignal::Missed)
+        );
+        // The caller's account is gone: still missed, from nobody nameable.
+        let orphan = missed_call(recipient, None, &direct, call_id, false);
+        assert_eq!((orphan.call, orphan.actor_id), (Some(CallSignal::Missed), None));
+        assert_eq!(orphan.collapse_key, ringing.collapse_key);
+        assert!(orphan.body.ja.contains("退会したユーザー"));
+
+        let removed = no_longer_rung(recipient, direct.id, call_id);
+        assert_eq!((removed.call, removed.inbox, removed.actor_id), (Some(CallSignal::Stop), false, None));
+        assert_eq!(removed.collapse_key, ringing.collapse_key);
 
         let elsewhere = answered_elsewhere(recipient, direct.id, call_id);
         assert_eq!(elsewhere.call, Some(CallSignal::Stop));

@@ -584,6 +584,29 @@ async fn a_group_call_stays_open_while_someone_is_in_it() {
 }
 
 #[tokio::test]
+async fn someone_removed_while_rung_stops_ringing() {
+    let ctx = start_with(livekit_config()).await;
+    let (group, owner, members) = ctx.group_of("班", 2).await;
+    let call_id = start_call(&ctx, &owner, &group.id, false).await.call.id.clone();
+    let rung = &members[0];
+    let remove =
+        RemoveMemberRequest { conversation_id: group.id.clone(), user_id: rung.id.to_string(), ..Default::default() };
+    let _: RemoveMemberResponse = ctx.call("Conversation", "RemoveMember", &owner, &remove).await.unwrap();
+
+    let signals: Vec<_> = ctx
+        .notifications(rung)
+        .await
+        .iter()
+        .filter(|notification| notification.kind == "chat.call")
+        .map(|notification| notification.call)
+        .collect();
+    assert_eq!(signals, [Some(CallSignal::Ring), Some(CallSignal::Stop)], "their phone stops ringing");
+    // The one still a member rings on.
+    assert_eq!(ctx.notifications(&members[1]).await.last().unwrap().call, Some(CallSignal::Ring));
+    leave(&ctx, &owner, &call_id).await;
+}
+
+#[tokio::test]
 async fn big_groups_are_told_about_a_call_without_being_rung() {
     let ctx = start_with(livekit_config()).await;
     let (group, owner, members) = ctx.group_of("学年", 8).await;
