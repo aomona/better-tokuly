@@ -8,6 +8,7 @@ import { ActionSheet } from "#/components/action-sheet";
 import { EmptyState, Spinner } from "#/components/page";
 import { reasonText } from "#/lib/errors";
 import i18n from "#/lib/i18n";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { useDeleteDraft, usePublishDraft } from "./actions";
 import { composeHref } from "./compose-href";
 import { useDrafts } from "./data";
@@ -28,6 +29,7 @@ const when = (ms: number) =>
 export function DraftsScreen() {
   const { t } = useTranslation("notes");
   const drafts = useDrafts();
+  const refresh = usePullRefresh(() => drafts.refetch());
   const publish = usePublishDraft();
   const remove = useDeleteDraft();
   const [menuFor, setMenuFor] = useState<notes.Draft | null>(null);
@@ -80,8 +82,8 @@ export function DraftsScreen() {
         onEndReached={() => {
           if (drafts.hasNextPage && !drafts.isFetchingNextPage) void drafts.fetchNextPage();
         }}
-        onRefresh={() => void drafts.refetch()}
-        refreshing={drafts.isRefetching && !drafts.isFetchingNextPage}
+        onRefresh={refresh.onRefresh}
+        refreshing={refresh.refreshing}
         ListEmptyComponent={
           <EmptyState emoji="🗒️" title={t("drafts.empty")} body={t("drafts.emptyBody")} />
         }

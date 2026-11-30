@@ -4,19 +4,12 @@ import { router } from "expo-router";
 import { Plus, Search } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  FlatList,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { FlatList, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Button } from "#/components/button";
 import { EmptyState, ErrorNote, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { errorMessage } from "#/lib/errors";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import {
   itemsOf,
@@ -113,9 +106,7 @@ function Mine({ onFind }: { onFind(): void }) {
       renderItem={({ item }) => (
         <CommunityRow community={item} testID={`community-${item.handle}`} />
       )}
-      refreshControl={
-        <RefreshControl refreshing={mine.isRefetching} onRefresh={() => void mine.refetch()} />
-      }
+      refreshControl={<PullRefreshControl refresh={() => mine.refetch()} />}
       onEndReached={() => {
         if (mine.hasNextPage && !mine.isFetchingNextPage) void mine.fetchNextPage();
       }}

@@ -16,7 +16,7 @@ import { router } from "expo-router";
 import { MessageCircle } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
@@ -26,6 +26,7 @@ import { conversationClient } from "#/features/chat/data";
 import { useMe } from "#/features/session/store";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import { asAccount, useCoins } from "./data";
 import { ProgressBar, useRemainingText } from "./parts";
@@ -111,9 +112,7 @@ export function StreaksScreen() {
       <ScrollView
         testID="quest-streaks"
         contentContainerClassName="gap-4 px-4 pt-4 pb-12"
-        refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-        }
+        refreshControl={<PullRefreshControl refresh={() => query.refetch()} />}
       >
         {query.isError ? (
           <EmptyState

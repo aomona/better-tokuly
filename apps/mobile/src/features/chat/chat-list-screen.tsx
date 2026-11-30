@@ -15,6 +15,7 @@ import { PostsBanner } from "#/features/media/posts-banner";
 import { useMe } from "#/features/session/store";
 import { StoryTray } from "#/features/stories/tray";
 import { errorMessage } from "#/lib/errors";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { ConversationRow } from "./conversation-row";
 import { markRead, setPreferences, useConversationList, useUnread } from "./data";
@@ -78,6 +79,7 @@ function ConversationList({ filter }: { filter: ListFilter }) {
   const queryClient = useQueryClient();
   const myId = useMe()?.user?.id ?? "";
   const list = useConversationList(filter);
+  const refresh = usePullRefresh(() => list.refetch());
   const conversations = list.data?.pages.flatMap((page) => page.conversations) ?? [];
 
   const run = (work: Promise<unknown>) =>
@@ -134,8 +136,8 @@ function ConversationList({ filter }: { filter: ListFilter }) {
         onEndReached={() => {
           if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
         }}
-        onRefresh={() => void list.refetch()}
-        refreshing={list.isRefetching && !list.isFetchingNextPage}
+        onRefresh={refresh.onRefresh}
+        refreshing={refresh.refreshing}
         ListEmptyComponent={
           <EmptyState
             emoji={filter === "inbox" ? "💬" : filter === "requests" ? "📮" : "🗃️"}

@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EmptyState, Spinner } from "#/components/page";
 import { useMe } from "#/features/session/store";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { composeHref } from "./compose-href";
 import { useDeletedNotes, useThread } from "./data";
 import { NoteCard } from "./note-card";
@@ -27,6 +28,7 @@ const rowKey = (row: Row) => (row.kind === "replies" ? "replies" : `${row.kind}:
 export function NoteScreen({ noteId }: { noteId: string }) {
   const { t } = useTranslation("notes");
   const thread = useThread(noteId);
+  const refresh = usePullRefresh(() => thread.refetch());
   const deleted = useDeletedNotes();
   const myId = useMe()?.user?.id ?? "";
   const first = thread.data?.pages[0];
@@ -78,8 +80,8 @@ export function NoteScreen({ noteId }: { noteId: string }) {
         onEndReached={() => {
           if (thread.hasNextPage && !thread.isFetchingNextPage) void thread.fetchNextPage();
         }}
-        onRefresh={() => void thread.refetch()}
-        refreshing={thread.isRefetching && !thread.isFetchingNextPage}
+        onRefresh={refresh.onRefresh}
+        refreshing={refresh.refreshing}
         ListFooterComponent={thread.isFetchingNextPage ? <Spinner /> : null}
         viewabilityConfig={VIEWABILITY}
         onViewableItemsChanged={({ changed }) =>

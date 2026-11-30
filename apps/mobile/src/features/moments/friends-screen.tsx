@@ -10,6 +10,7 @@ import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { EmptyState, ErrorNote, Spinner } from "#/components/page";
 import { mediaUrl } from "#/lib/config";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { useFriendMoments, useMomentToday } from "./data";
 import { MomentReactionStrip } from "./reactions";
@@ -17,6 +18,7 @@ import { MomentReactionStrip } from "./reactions";
 export function MomentFriendsScreen() {
   const { t } = useTranslation("moments");
   const friends = useFriendMoments();
+  const refresh = usePullRefresh(() => friends.refetch());
   const today = useMomentToday();
   const mine = today.data?.mine;
   const friendItems = friends.data?.pages.flatMap((page) => page.moments) ?? [];
@@ -108,8 +110,8 @@ export function MomentFriendsScreen() {
         onEndReached={() => {
           if (friends.hasNextPage && !friends.isFetchingNextPage) void friends.fetchNextPage();
         }}
-        onRefresh={() => void friends.refetch()}
-        refreshing={friends.isRefetching && !friends.isFetchingNextPage}
+        onRefresh={refresh.onRefresh}
+        refreshing={refresh.refreshing}
         contentContainerClassName="gap-3 px-4 pb-10"
       />
     </View>

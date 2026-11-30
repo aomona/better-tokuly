@@ -3,10 +3,11 @@ import { ask } from "@tokuly/api";
 import { askKeys } from "@tokuly/core/ask";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { sticker, useTheme } from "#/lib/theme";
 import { boxAs, stillActive, useAskedQuestions } from "./data";
 import { Age, MoreButton, Picture, showAskError } from "./parts";
@@ -24,9 +25,7 @@ export function SentScreen() {
       testID="ask-sent-list"
       className="flex-1 bg-bg"
       contentContainerClassName="gap-3 px-4 pt-4 pb-12"
-      refreshControl={
-        <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-      }
+      refreshControl={<PullRefreshControl refresh={() => query.refetch()} />}
     >
       {query.isPending ? (
         <Spinner />

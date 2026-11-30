@@ -16,7 +16,7 @@ import { router, Stack } from "expo-router";
 import { CalendarDays, PenLine, Settings2, UsersRound } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, RefreshControl, ScrollView, Text, View } from "react-native";
+import { FlatList, ScrollView, Text, View } from "react-native";
 import { Button } from "#/components/button";
 import { EmptyState, Row, Section, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
@@ -24,6 +24,7 @@ import { useMe } from "#/features/session/store";
 import { webScreenHref } from "#/features/web/handoff";
 import { mediaUrl } from "#/lib/config";
 import { errorMessage } from "#/lib/errors";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { realtime } from "#/lib/realtime";
 import { useTheme } from "#/lib/theme";
 import { BoardControls, BoardEmpty, boardRows, renderThread, useBoard } from "./board";
@@ -189,9 +190,7 @@ function Inside({ community: c }: { community: community.Community }) {
         data={rows}
         keyExtractor={(thread) => thread.id}
         renderItem={renderThread(c.handle)}
-        refreshControl={
-          <RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />
-        }
+        refreshControl={<PullRefreshControl refresh={() => list.refetch()} />}
         onEndReached={() => {
           if (tab !== "about" && list.hasNextPage && !list.isFetchingNextPage)
             void list.fetchNextPage();

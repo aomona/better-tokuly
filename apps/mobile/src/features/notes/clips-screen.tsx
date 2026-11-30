@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { EmptyState, Spinner } from "#/components/page";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { useClip, useClipNotes, useClips } from "./data";
 import { NoteList } from "./note-list";
 
@@ -10,6 +11,7 @@ import { NoteList } from "./note-list";
 export function ClipsScreen() {
   const { t } = useTranslation("clips");
   const clips = useClips();
+  const refresh = usePullRefresh(() => clips.refetch());
   const list = clips.data?.pages.flatMap((page) => page.clips) ?? [];
   if (clips.isPending) return <Spinner />;
   return (
@@ -45,8 +47,8 @@ export function ClipsScreen() {
         onEndReached={() => {
           if (clips.hasNextPage && !clips.isFetchingNextPage) void clips.fetchNextPage();
         }}
-        onRefresh={() => void clips.refetch()}
-        refreshing={clips.isRefetching && !clips.isFetchingNextPage}
+        onRefresh={refresh.onRefresh}
+        refreshing={refresh.refreshing}
         ListEmptyComponent={<EmptyState emoji="📎" title={t("empty")} body={t("emptyBody")} />}
       />
     </View>
@@ -58,6 +60,7 @@ export function ClipScreen({ clipId }: { clipId: string }) {
   const { t } = useTranslation("clips");
   const clip = useClip(clipId);
   const notes = useClipNotes(clipId);
+  const refresh = usePullRefresh(() => notes.refetch());
   if (clip.isError || clip.data === null)
     return <EmptyState emoji="📎" title={t("notFound")} body={t("notFoundBody")} />;
   return (
@@ -79,8 +82,8 @@ export function ClipScreen({ clipId }: { clipId: string }) {
         onEndReached={() => {
           if (notes.hasNextPage && !notes.isFetchingNextPage) void notes.fetchNextPage();
         }}
-        onRefresh={() => void notes.refetch()}
-        refreshing={notes.isRefetching && !notes.isFetchingNextPage}
+        onRefresh={refresh.onRefresh}
+        refreshing={refresh.refreshing}
       />
     </View>
   );

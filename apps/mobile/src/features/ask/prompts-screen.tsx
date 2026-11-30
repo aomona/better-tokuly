@@ -3,10 +3,11 @@ import { promptQueries } from "@tokuly/core/ask";
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { promptClient } from "./data";
 import { MoreButton } from "./parts";
@@ -30,9 +31,10 @@ export function PromptsScreen() {
         testID="ask-prompts"
         contentContainerClassName="gap-4 px-4 pt-4 pb-12"
         refreshControl={
-          <RefreshControl
-            refreshing={friends.isRefetching || mine.isRefetching}
-            onRefresh={() => void Promise.all([friends.refetch(), mine.refetch()])}
+          <PullRefreshControl
+            refresh={async () => {
+              await Promise.all([friends.refetch(), mine.refetch()]);
+            }}
           />
         }
       >

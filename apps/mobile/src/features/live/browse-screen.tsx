@@ -6,11 +6,12 @@ import { router, Stack } from "expo-router";
 import { Gift, Video } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { webScreenHref } from "#/features/web/handoff";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { realtime } from "#/lib/realtime";
 import { useTheme } from "#/lib/theme";
 import { useFriendStreams, useLiveNow, useSubscribedStreams, useUpcoming } from "./data";
@@ -126,12 +127,9 @@ function LiveNow() {
       keyExtractor={(stream) => stream.id}
       contentContainerClassName="pb-12"
       refreshControl={
-        <RefreshControl
-          refreshing={query.isRefetching}
-          onRefresh={() => {
-            void friends.refetch();
-            void subscribed.refetch();
-            void query.refetch();
+        <PullRefreshControl
+          refresh={async () => {
+            await Promise.all([friends.refetch(), subscribed.refetch(), query.refetch()]);
           }}
         />
       }
@@ -180,9 +178,7 @@ function Upcoming() {
       data={streams}
       keyExtractor={(stream) => stream.id}
       contentContainerClassName="pb-12"
-      refreshControl={
-        <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-      }
+      refreshControl={<PullRefreshControl refresh={() => query.refetch()} />}
       ListHeaderComponent={
         <View className="pt-2">
           <Shelf

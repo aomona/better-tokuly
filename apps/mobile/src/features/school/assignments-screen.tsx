@@ -3,11 +3,12 @@ import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, RefreshControl, View } from "react-native";
+import { FlatList, View } from "react-native";
 import { Button } from "#/components/button";
 import { EmptyState, ErrorNote, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { errorMessage } from "#/lib/errors";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { NS, useAssignments } from "./data";
 import { AssignmentRow } from "./due";
@@ -67,9 +68,7 @@ export function AssignmentsScreen() {
           }}
           ListFooterComponent={list.isFetchingNextPage ? <Spinner /> : undefined}
           contentContainerClassName="gap-1.5 px-4 pb-12"
-          refreshControl={
-            <RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />
-          }
+          refreshControl={<PullRefreshControl refresh={() => list.refetch()} />}
           ListEmptyComponent={
             tab === "open" ? (
               <EmptyState

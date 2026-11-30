@@ -90,8 +90,10 @@ export const promptQueries = {
 };
 
 /** After a change to a prompt or its responses: it, its responses and every list of prompts. */
-export function refreshPrompt(queryClient: QueryClient, promptId: string): void {
-  void queryClient.invalidateQueries({ queryKey: askKeys.prompt(promptId) });
-  void queryClient.invalidateQueries({ queryKey: askKeys.responsesAll(promptId) });
-  void queryClient.invalidateQueries({ queryKey: askKeys.promptsAll });
+export async function refreshPrompt(queryClient: QueryClient, promptId: string): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: askKeys.prompt(promptId) }),
+    queryClient.invalidateQueries({ queryKey: askKeys.responsesAll(promptId) }),
+    queryClient.invalidateQueries({ queryKey: askKeys.promptsAll }),
+  ]);
 }

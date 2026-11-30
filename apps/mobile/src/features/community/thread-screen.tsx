@@ -29,6 +29,7 @@ import { EmptyState, Spinner } from "#/components/page";
 import { useEngagement, useLike } from "#/features/engagement/data";
 import { mediaUrl } from "#/lib/config";
 import { errorMessage } from "#/lib/errors";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { asAccount, boardClient, itemsOf, NS, useCommunity, useReplies, useThread } from "./data";
 import { Byline } from "./parts";
@@ -89,6 +90,9 @@ export function ThreadScreen({ handle, threadId }: { handle: string; threadId: s
   const query = useThread(threadId);
   const thread = query.data;
   const replies = useReplies(thread?.id ?? "", Boolean(thread));
+  const refresh = usePullRefresh(async () => {
+    await Promise.all([query.refetch(), replies.refetch()]);
+  });
   const [replyTo, setReplyTo] = useState<community.Reply | null>(null);
   const keyboardArea = useRef<ComponentRef<typeof View>>(null);
   const [top, setTop] = useState(0);
@@ -140,11 +144,8 @@ export function ThreadScreen({ handle, threadId }: { handle: string; threadId: s
           data={itemsOf(replies.data)}
           keyExtractor={(reply) => reply.id}
           renderItem={({ item }) => <ReplyRow reply={item} onReply={() => setReplyTo(item)} />}
-          refreshing={query.isRefetching}
-          onRefresh={() => {
-            void query.refetch();
-            void replies.refetch();
-          }}
+          refreshing={refresh.refreshing}
+          onRefresh={refresh.onRefresh}
           onEndReached={() => {
             if (replies.hasNextPage && !replies.isFetchingNextPage) void replies.fetchNextPage();
           }}

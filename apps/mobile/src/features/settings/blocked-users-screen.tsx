@@ -8,12 +8,14 @@ import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { errorMessage } from "#/lib/errors";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { unblockUser, useBlockedUsers } from "./data";
 
 /** The people you blocked, most recent first, each with "unblock". */
 export function BlockedUsersScreen() {
   const { t } = useTranslation("settings");
   const query = useBlockedUsers();
+  const refresh = usePullRefresh(() => query.refetch());
   const users = query.data?.pages.flatMap((page) => page.users) ?? [];
 
   return (
@@ -29,8 +31,8 @@ export function BlockedUsersScreen() {
           onEndReached={() => {
             if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
           }}
-          onRefresh={() => void query.refetch()}
-          refreshing={query.isRefetching && !query.isFetchingNextPage}
+          onRefresh={refresh.onRefresh}
+          refreshing={refresh.refreshing}
           ListEmptyComponent={
             <EmptyState
               emoji="🕊️"

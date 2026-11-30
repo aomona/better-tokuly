@@ -9,6 +9,7 @@ import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { Spinner } from "#/components/page";
 import { errorMessage } from "#/lib/errors";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { unmuteUser, useMutedUsers } from "./preferences";
 
@@ -17,6 +18,7 @@ export function MutedUsersScreen() {
   const { t } = useTranslation("notifications");
   const { colors } = useTheme();
   const query = useMutedUsers();
+  const refresh = usePullRefresh(() => query.refetch());
   const users = query.data?.pages.flatMap((page) => page.users) ?? [];
 
   return (
@@ -32,8 +34,8 @@ export function MutedUsersScreen() {
           onEndReached={() => {
             if (query.hasNextPage && !query.isFetchingNextPage) void query.fetchNextPage();
           }}
-          onRefresh={() => void query.refetch()}
-          refreshing={query.isRefetching && !query.isFetchingNextPage}
+          onRefresh={refresh.onRefresh}
+          refreshing={refresh.refreshing}
           ListEmptyComponent={
             <View className="flex-row items-center gap-2 px-4 py-5">
               <VolumeX size={16} color={colors["ink-faint"]} />

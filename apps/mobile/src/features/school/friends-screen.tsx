@@ -2,10 +2,11 @@ import { clock, friendNow } from "@tokuly/core/school";
 import { router } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import { FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "#/components/avatar";
 import { EmptyState, Spinner } from "#/components/page";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { sticker, useTheme } from "#/lib/theme";
 import { NS, useAccountNow, useFriendTimetables } from "./data";
 import { LoadFailed, SubjectPill } from "./parts";
@@ -26,12 +27,7 @@ export function FriendsScreen() {
       <FlatList
         testID="school-friends"
         data={timetables.data ?? []}
-        refreshControl={
-          <RefreshControl
-            refreshing={timetables.isRefetching}
-            onRefresh={() => void timetables.refetch()}
-          />
-        }
+        refreshControl={<PullRefreshControl refresh={() => timetables.refetch()} />}
         keyExtractor={(item) => item.user?.id ?? ""}
         contentContainerClassName="gap-2 px-4 pt-4 pb-12"
         ListHeaderComponent={

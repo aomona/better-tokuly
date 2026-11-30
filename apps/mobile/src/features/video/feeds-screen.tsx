@@ -12,16 +12,10 @@ import { router, Stack } from "expo-router";
 import { Library } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { EmptyState, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { alertError, feedClient, useFeed } from "./data";
 import { VideoCard } from "./video-card";
@@ -89,9 +83,7 @@ export function FeedsScreen() {
       <FlashList
         data={videos}
         keyExtractor={(summary) => summary.id}
-        refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-        }
+        refreshControl={<PullRefreshControl refresh={() => query.refetch()} />}
         onEndReached={() => query.hasNextPage && void query.fetchNextPage()}
         ListHeaderComponent={
           <View className="gap-3 pt-3 pb-4">

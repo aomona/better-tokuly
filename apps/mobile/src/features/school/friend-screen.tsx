@@ -5,12 +5,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Copy } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { errorMessage } from "#/lib/errors";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import {
   asAccount,
@@ -77,12 +78,7 @@ export function FriendScreen() {
       <ScrollView
         testID="school-friend"
         contentContainerClassName="gap-4 px-4 pt-4 pb-12"
-        refreshControl={
-          <RefreshControl
-            refreshing={timetable.isRefetching || day.isRefetching}
-            onRefresh={() => void refresh()}
-          />
-        }
+        refreshControl={<PullRefreshControl refresh={refresh} />}
       >
         {!term ? (
           hidden ? (

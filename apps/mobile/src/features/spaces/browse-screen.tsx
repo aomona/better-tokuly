@@ -5,12 +5,13 @@ import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Alert, ScrollView, Text, View } from "react-native";
 import { Button } from "#/components/button";
 import { CountBadge, EmptyState, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { sticker, useTheme } from "#/lib/theme";
 import { CreateSheet } from "./create-sheet";
 import {
@@ -90,12 +91,9 @@ function Discover() {
         testID="spaces-discover"
         contentContainerClassName="px-4 pt-2 pb-12"
         refreshControl={
-          <RefreshControl
-            refreshing={friends.isRefetching || trending.isRefetching}
-            onRefresh={() => {
-              void friends.refetch();
-              void trending.refetch();
-              void upcoming.refetch();
+          <PullRefreshControl
+            refresh={async () => {
+              await Promise.all([friends.refetch(), trending.refetch(), upcoming.refetch()]);
             }}
           />
         }
@@ -190,9 +188,7 @@ function Hangouts() {
     <ScrollView
       testID="spaces-hangouts"
       contentContainerClassName="gap-3 px-4 pt-2 pb-12"
-      refreshControl={
-        <RefreshControl refreshing={board.isRefetching} onRefresh={() => void board.refetch()} />
-      }
+      refreshControl={<PullRefreshControl refresh={() => board.refetch()} />}
     >
       <Button
         testID="hangouts-create"

@@ -5,11 +5,12 @@ import { useIsFocused } from "expo-router";
 import { MoreHorizontal, PenLine } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { Button } from "#/components/button";
 import { IconButton } from "#/components/icon-button";
 import { EmptyState, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { sticker, useTheme } from "#/lib/theme";
 import { boxAs, stillActive, useInbox, useInboxCounts } from "./data";
 import { Age, MoreButton, Picture, QaCard, Sender } from "./parts";
@@ -91,9 +92,7 @@ export function InboxScreen() {
       </View>
       <ScrollView
         contentContainerClassName="gap-3 px-4 pt-2 pb-12"
-        refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-        }
+        refreshControl={<PullRefreshControl refresh={() => query.refetch()} />}
       >
         {query.isPending ? (
           <Spinner />

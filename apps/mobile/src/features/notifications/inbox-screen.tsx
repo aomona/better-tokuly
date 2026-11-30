@@ -21,6 +21,7 @@ import { EmptyState, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { errorMessage } from "#/lib/errors";
 import i18n from "#/lib/i18n";
+import { usePullRefresh } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { markRead, useInbox, useUnread } from "./data";
 import { PushCard } from "./push-card";
@@ -77,6 +78,7 @@ export function InboxScreen() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("all");
   const inbox = useInbox(FILTERS[tab]);
+  const refresh = usePullRefresh(() => inbox.refetch());
   const unread = useUnread();
   const entries = entriesOf(inbox.data);
   const now = Date.now();
@@ -168,8 +170,8 @@ export function InboxScreen() {
           onEndReached={() => {
             if (inbox.hasNextPage && !inbox.isFetchingNextPage) void inbox.fetchNextPage();
           }}
-          onRefresh={() => void inbox.refetch()}
-          refreshing={inbox.isRefetching && !inbox.isFetchingNextPage}
+          onRefresh={refresh.onRefresh}
+          refreshing={refresh.refreshing}
           ListEmptyComponent={
             tab === "unread" ? (
               <EmptyState emoji="✨" title={t("empty.unreadTitle")} body={t("empty.unreadBody")} />
