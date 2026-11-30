@@ -7,13 +7,15 @@
 //! | `chat.request` | a non-friend sent a first message | inbox + push |
 //! | `chat.reaction` | someone reacted to the recipient's message | push only, collapsed per message |
 //! | `chat.group` | the recipient was added to a group | inbox + push |
-//! | `chat.call` | an incoming call (urgent), a missed call | push only while ringing; inbox + push when missed |
+//! | `chat.call` | an incoming call (urgent), a missed call, a call answered or declined on another device | push only while ringing and when answered elsewhere; inbox + push when missed |
 //! | `chat.pov` | a POV request, its answer, the answer being saved | inbox + push |
 //!
 //! Messages are not kept in the notification inbox: the conversation list
-//! is their inbox.
+//! is their inbox. A ringing call, a missed one and one answered elsewhere
+//! carry a [`CallSignal`]: the phone rings through the app, which shows the
+//! system's call screen and takes it down again.
 use tokuly_core::{
-    outbound::{Localized, NotificationRequest},
+    outbound::{CallSignal, Localized, NotificationRequest},
     prelude::*,
 };
 use tokuly_proto::{
@@ -235,7 +237,23 @@ pub(crate) fn incoming_call(
     .collapse(call_collapse_key(call_id))
     .push_only()
     .data(serde_json::json!({ "conversation_id": conv.id, "call_id": call_id, "video": video, "ringing": ringing }));
-    if ringing { request.urgent() } else { request }
+    if ringing { request.urgent().call(CallSignal::Ring) } else { request }
+}
+
+/// The recipient's call stops ringing on their other devices: they answered
+/// or declined it on one. Nothing is shown.
+pub(crate) fn answered_elsewhere(recipient: Uuid, conversation_id: Uuid, call_id: Uuid) -> NotificationRequest {
+    NotificationRequest::new(
+        recipient,
+        KIND_CALL,
+        Localized::new("通話", "Call"),
+        Localized::new("ほかの端末で応答しました", "Answered on another device"),
+        conversation_path(conversation_id),
+    )
+    .collapse(call_collapse_key(call_id))
+    .push_only()
+    .data(serde_json::json!({ "conversation_id": conversation_id, "call_id": call_id }))
+    .call(CallSignal::Stop)
 }
 
 /// A call the recipient did not answer.
@@ -263,6 +281,7 @@ pub(crate) fn missed_call(
         .actor(caller_id)
         .collapse(call_collapse_key(call_id))
         .data(serde_json::json!({ "conversation_id": conv.id, "call_id": call_id, "video": video, "missed": true }))
+        .call(CallSignal::Missed)
 }
 
 /// What a POV notification is about.
@@ -419,6 +438,25 @@ mod tests {
         let missed = missed_call(new_id(), &caller, caller_id, &direct, call_id, true);
         assert!(!missed.urgent && missed.inbox);
         assert_eq!(missed.collapse_key, ringing.collapse_key);
+    }
+
+    #[test]
+    fn a_ring_is_stopped_by_the_missed_notice_or_an_answer_elsewhere() {
+        let caller = user("はなこ");
+        let (caller_id, call_id, recipient) = (new_id(), new_id(), new_id());
+        let direct = conversation(kind::DIRECT, "");
+        let ringing = incoming_call(recipient, &caller, caller_id, &direct, call_id, false, true);
+        assert_eq!(ringing.call, Some(CallSignal::Ring));
+        let quiet =
+            incoming_call(recipient, &caller, caller_id, &conversation(kind::GROUP, "部活"), call_id, false, false);
+        assert_eq!(quiet.call, None, "a large group is told, not rung");
+        assert_eq!(missed_call(recipient, &caller, caller_id, &direct, call_id, false).call, Some(CallSignal::Missed));
+
+        let elsewhere = answered_elsewhere(recipient, direct.id, call_id);
+        assert_eq!(elsewhere.call, Some(CallSignal::Stop));
+        assert!(elsewhere.push && !elsewhere.inbox);
+        assert_eq!(elsewhere.actor_id, None, "notify drops requests about one's own action");
+        assert_eq!(elsewhere.collapse_key, ringing.collapse_key);
     }
 
     #[test]

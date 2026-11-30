@@ -19,7 +19,10 @@ use axum::{
 use common::*;
 use prost::Message as _;
 use tokuly_chat::ChatConfig;
-use tokuly_core::livekit::{CreateRoomOptions, REJECTED, proto};
+use tokuly_core::{
+    livekit::{CreateRoomOptions, REJECTED, proto},
+    outbound::CallSignal,
+};
 use tokuly_proto::chat::{chat_event::Event as Push, *};
 use tokuly_testkit::TestUser;
 use uuid::Uuid;
@@ -254,8 +257,14 @@ async fn a_direct_call_rings_is_answered_and_ends() {
         .await,
         "ALREADY_JOINED"
     );
-    // Joining again (another device, a reconnect) hands out fresh credentials.
+    // Her other devices stop ringing, silently.
+    let stop = ctx.notifications(&hanako).await.pop().unwrap();
+    assert_eq!((stop.call, stop.inbox, stop.actor_id), (Some(CallSignal::Stop), false, None));
+    assert_eq!(stop.collapse_key, notification.collapse_key);
+    // Joining again (another device, a reconnect) hands out fresh credentials,
+    // and stops nothing more.
     assert!(!join(&ctx, &hanako, &call.id).await.credentials.token.is_empty());
+    assert_eq!(ctx.notifications(&hanako).await.len(), 2);
 
     // They talk for three minutes, then one side hangs up.
     sqlx::query("UPDATE chat_calls SET answered_at = now() - interval '3 minutes' WHERE id = $1::uuid")
@@ -362,7 +371,12 @@ async fn an_unanswered_call_is_declined_cancelled_or_missed() {
     let events = ctx.events(&mut taro_events).await;
     assert_eq!(call_changes(&events)[0].end_reason, CallEndReason::CALL_END_REASON_DECLINED);
     assert_eq!(updated_messages(&events)[0].0.call.end_reason, CallEndReason::CALL_END_REASON_DECLINED);
-    assert_eq!(ctx.notifications(&hanako).await.len(), 1, "declining a call is not missing it");
+    let notifications = ctx.notifications(&hanako).await;
+    assert_eq!(
+        notifications.iter().map(|notification| notification.call).collect::<Vec<_>>(),
+        [Some(CallSignal::Ring), Some(CallSignal::Stop)],
+        "declining a call is not missing it: the ring stops on her other devices"
+    );
 
     // Cancelled by the caller before anyone answered: a missed call for the callee.
     let call_id = start_call(&ctx, &taro, &direct.id, true).await.call.id.clone();
@@ -374,6 +388,7 @@ async fn an_unanswered_call_is_declined_cancelled_or_missed() {
     assert!(rang.urgent && !missed.urgent && missed.inbox, "the missed call stays in the inbox");
     assert_eq!(missed.collapse_key, rang.collapse_key, "and replaces the ringing notification");
     assert_eq!(missed.data["missed"], true);
+    assert_eq!((rang.call, missed.call), (Some(CallSignal::Ring), Some(CallSignal::Missed)));
     let missed_only: ListCallsResponse = ctx
         .call("Call", "ListCalls", &hanako, &ListCallsRequest { missed_only: true, ..Default::default() })
         .await

@@ -143,6 +143,17 @@ async fn participants_in_tx(tx: &mut Transaction<'_, Postgres>, call_id: Uuid) -
         .await?)
 }
 
+/// Whether the call is ringing for `user_id` right now.
+async fn rung_now(tx: &mut Transaction<'_, Postgres>, call_id: Uuid, user_id: Uuid) -> AppResult<bool> {
+    let state: Option<i16> =
+        sqlx::query_scalar("SELECT state FROM chat_call_participants WHERE call_id = $1 AND user_id = $2")
+            .bind(call_id)
+            .bind(user_id)
+            .fetch_optional(&mut **tx)
+            .await?;
+    Ok(state == Some(party::RINGING))
+}
+
 /// Marks a connected participant as having left, adding the time they were
 /// connected. Returns whether they were connected.
 async fn mark_left(tx: &mut Transaction<'_, Postgres>, call_id: Uuid, user_id: Uuid) -> AppResult<bool> {
@@ -474,6 +485,7 @@ impl Chat {
         if !call.is_live() {
             return Err(call_ended());
         }
+        let was_ringing = rung_now(&mut tx, call_id, user_id).await?;
         sqlx::query(
             "INSERT INTO chat_call_participants AS p (call_id, user_id, state, joined_at, rung) VALUES ($1, $2, $3, now(), false)
              ON CONFLICT (call_id, user_id) DO UPDATE SET
@@ -497,6 +509,9 @@ impl Chat {
         } else {
             call
         };
+        if was_ringing {
+            outbound::notify(&mut *tx, &notices::answered_elsewhere(user_id, call.conversation_id, call_id)).await?;
+        }
         tx.commit().await?;
         self.after_call_change(&CallChange::new(call.clone(), answers)).await;
         // LiveKit closes a room soon after the last person left and makes
@@ -524,13 +539,17 @@ impl Chat {
                 .await?;
         match state {
             Some(party::JOINED) => bail!(precondition, "ALREADY_JOINED", "you are in this call; leave it instead"),
-            Some(party::RINGING | party::MISSED) => {
+            Some(rung @ (party::RINGING | party::MISSED)) => {
                 sqlx::query("UPDATE chat_call_participants SET state = $3 WHERE call_id = $1 AND user_id = $2")
                     .bind(call_id)
                     .bind(user_id)
                     .bind(party::DECLINED)
                     .execute(&mut *tx)
                     .await?;
+                if rung == party::RINGING {
+                    outbound::notify(&mut *tx, &notices::answered_elsewhere(user_id, call.conversation_id, call_id))
+                        .await?;
+                }
             }
             // Declined before, or never rung: nothing to decline.
             _ => return Ok(call),
@@ -552,7 +571,7 @@ impl Chat {
         }
         if !mark_left(&mut tx, call_id, user_id).await? {
             // Hanging up on a call that is still ringing for you declines it.
-            sqlx::query(
+            let declined = sqlx::query(
                 "UPDATE chat_call_participants SET state = $3 WHERE call_id = $1 AND user_id = $2 AND state = $4",
             )
             .bind(call_id)
@@ -561,6 +580,10 @@ impl Chat {
             .bind(party::RINGING)
             .execute(&mut *tx)
             .await?;
+            if declined.rows_affected() > 0 {
+                outbound::notify(&mut *tx, &notices::answered_elsewhere(user_id, call.conversation_id, call_id))
+                    .await?;
+            }
         }
         let mut change = self.settle_call(&mut tx, call).await?;
         tx.commit().await?;
