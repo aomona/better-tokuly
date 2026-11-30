@@ -18,7 +18,10 @@ if (ACTION === "answer") {
   if (!conversation.activeCallId) throw new Error("no call is ringing in the conversation");
   call("tokuly.chat.v1.CallService/JoinCall", { callId: conversation.activeCallId });
 } else if (ACTION === "ring") {
-  call("tokuly.chat.v1.CallService/StartCall", { conversationId: output.conversation, video: false });
+  call("tokuly.chat.v1.CallService/StartCall", {
+    conversationId: output.conversation,
+    video: false,
+  });
 } else {
   throw new Error(`unknown ACTION ${ACTION}`);
 }
