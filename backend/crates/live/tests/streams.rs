@@ -848,3 +848,32 @@ async fn a_channel_takes_only_so_many_raids_in_an_hour() {
         .unwrap();
     let _: RaidStreamResponse = ctx.call(STREAMS, "RaidStream", Some(third), &raid_from(third_stream)).await.unwrap();
 }
+
+#[tokio::test]
+async fn raids_sent_at_the_same_moment_are_counted_one_by_one() {
+    let ctx = start_with(LiveConfig { raids_received_per_hour: 2, ..test_config() }).await;
+    let bob = ctx.app.user("bob").await;
+    let target = ctx.on_air(&bob, &ctx.channel(&bob, "同時に来る").await, "同時レイドの配信").await;
+    let mut raiders = Vec::new();
+    for n in 0..5 {
+        let raider = ctx.app.user(&format!("rush{n}")).await;
+        let stream = ctx.on_air(&raider, &ctx.channel(&raider, &format!("rush{n}")).await, "いっせいに").await;
+        raiders.push((raider, stream));
+    }
+    // All at once: without taking them one at a time, each would count the others as not yet there.
+    let ctx = &ctx;
+    let outcomes = futures::future::join_all(raiders.iter().map(|(raider, stream)| {
+        let raid = RaidStreamRequest {
+            stream_id: card(stream).id.clone(),
+            target_stream_id: card(&target).id.clone(),
+            ..Default::default()
+        };
+        async move { ctx.call::<_, RaidStreamResponse>(STREAMS, "RaidStream", Some(raider), &raid).await }
+    }))
+    .await;
+    let taken = outcomes.iter().filter(|outcome| outcome.is_ok()).count();
+    let refused: Vec<&str> =
+        outcomes.iter().filter_map(|outcome| outcome.as_ref().err()).map(|e| e.reason.as_str()).collect();
+    assert_eq!(taken, 2, "exactly the limit gets through: {refused:?}");
+    assert_eq!(refused, vec!["RAID_LIMIT_REACHED"; 3]);
+}

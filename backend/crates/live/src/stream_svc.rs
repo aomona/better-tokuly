@@ -802,19 +802,29 @@ impl LiveStreamService for Live {
                 .ok_or_else(|| AppError::not_found("RAID_TARGET_NOT_FOUND", "the stream to raid was not found"))?;
             ensure!(target.channel_id != stream.channel_id, invalid, "RAID_SELF", "a channel cannot raid itself");
             ensure!(target.is_live(), precondition, "RAID_TARGET_NOT_LIVE", "the stream to raid is not on air");
-            raids::check_incoming(core, target.channel_id, target.owner_id, user_id, self.cfg.raids_received_per_hour)
-                .await?;
+            raids::check_policy(core, target.channel_id, target.owner_id, user_id).await?;
             core.cache.rate_limit(&format!("live-raid:{user_id}"), 5, Duration::from_secs(3600)).await?;
-
             let viewers = stream.viewer_count;
             let raiders = channels::summaries(core, &[stream.channel_id]).await?.remove(&stream.channel_id);
             let target_summary = streams::summary(core, &target).await?;
+
+            // Raids into one channel one at a time, from the count until this one is on record.
+            // Nothing in between takes another connection: raids waiting for the lock hold theirs.
+            let mut hold = raids::hold(core, target.channel_id).await?;
+            raids::check_count(&mut hold, target.channel_id, self.cfg.raids_received_per_hour).await?;
             // Ending the stream is what makes a raid happen once: of two
             // requests at the same moment only one ends it, and only that
-            // one tells the audience and the target.
-            let ended_now =
-                self.finish_stream(stream.id, EndReason::END_REASON_RAID, Some(target.id), Some(user_id)).await?;
-            ensure!(ended_now.is_some(), precondition, "STREAM_NOT_LIVE", "only a stream on air can raid");
+            // one tells the audience and the target. It is ended in the
+            // transaction that holds the target channel's lock, so one
+            // connection does both and the next raid into the channel,
+            // waiting for the lock, counts this one.
+            let finished = self
+                .finish_in(&mut hold, stream.id, EndReason::END_REASON_RAID, Some(target.id), Some(user_id))
+                .await?;
+            let finished =
+                finished.ok_or_else(|| AppError::precondition("STREAM_NOT_LIVE", "only a stream on air can raid"))?;
+            hold.commit().await?;
+            self.after_finish(finished).await;
             let raid = Raid {
                 stream_id: stream.id.to_string(),
                 target: Some(target_summary.clone()).into(),
