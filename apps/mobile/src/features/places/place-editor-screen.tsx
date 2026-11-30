@@ -448,7 +448,8 @@ function EditorMap({ form, onMove }: { form: PlaceForm; onMove(center: LatLng): 
         accessibilityRole="image"
         accessibilityLabel={t("editor.pin")}
       >
-        <View className="mb-[86px] items-center">
+        {/* Twice the pin's height, the pin at its top: its tip is the middle. */}
+        <View className="h-[152px] items-center">
           <View
             className={`size-14 items-center justify-center rounded-[20px] ${labelMeta(form.label).tint}`}
             style={sticker(theme.colors)}
