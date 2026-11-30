@@ -277,6 +277,33 @@ async fn cancelled_and_unreadable_imports_leave_nothing() {
 }
 
 #[tokio::test]
+async fn an_import_whose_job_died_is_failed_by_the_sweep_and_its_file_deleted() {
+    let ctx = start_with_defaults().await;
+    let (aoi, ren) = (ctx.app.user("aoi").await, ctx.app.user("ren").await);
+    // Started, but its job never ran (dead-lettered); and a fresh one of someone else's.
+    let dead = upload(&ctx, &aoi, fixture("Records.json"), "sha-dead").await;
+    let died = start(&ctx, &aoi, dead, false).await.unwrap();
+    let fresh = upload(&ctx, &ren, fixture("Records.json"), "sha-fresh").await;
+    let waiting = start(&ctx, &ren, fresh, false).await.unwrap();
+    sqlx::query("UPDATE geo_imports SET status = 2, created_at = now() - interval '7 hours' WHERE id = $1")
+        .bind(died.id.parse::<Uuid>().unwrap())
+        .execute(&ctx.app.core.db)
+        .await
+        .unwrap();
+
+    // Nobody started another import: the workers' sweep ends it for them.
+    assert_eq!(ctx.geo.expire_stuck_imports_everywhere().await.unwrap(), 1);
+    let failed = get(&ctx, &aoi, &died.id).await.unwrap();
+    assert_eq!(failed.status.as_known(), Some(ImportStatus::IMPORT_STATUS_FAILED));
+    assert!(!asset_exists(&ctx, dead).await, "the location history is not kept");
+    // One still within its time is left alone, file and all.
+    let still = get(&ctx, &ren, &waiting.id).await.unwrap();
+    assert_eq!(still.status.as_known(), Some(ImportStatus::IMPORT_STATUS_QUEUED));
+    assert!(asset_exists(&ctx, fresh).await);
+    assert_eq!(ctx.geo.expire_stuck_imports_everywhere().await.unwrap(), 0);
+}
+
+#[tokio::test]
 async fn deleting_history_deletes_the_imported_part_of_it() {
     let ctx = start_with_defaults().await;
     let aoi = ctx.app.user("aoi").await;
