@@ -60,3 +60,7 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
   stored in the repository).
 - 3 to 5 agents at once, reviewers included; more fought over memory, disk and the emulator (11/30).
   Lower the count by not handing out the next item, never by cancelling work in flight.
+- Security: fix an attack only if it works under realistic preconditions; the finding names the attacker
+  (any signed-in user, a remote server, an uploader…), what they need and what they gain. Anything less is a
+  note, not a fix or a follow-up issue; hardening against attacks that cannot happen is technical debt and
+  may be removed (11/30).
