@@ -40,7 +40,7 @@ Briefs for the common kinds of work: [`delegate-brief.md`](delegate-brief.md).
 ## Reviewing
 
 Every PR gets an independent review before merge ([`review.md`](review.md)); risky ones (auth, money,
-location, privacy, minors) by the strongest model available, with fixes committed onto the PR. A second,
+location, privacy, minors) with fixes committed onto the PR, on the same model as everyone (rules.md). A second,
 narrower re-check after fixes for those risky ones. Verify claims yourself where cheap (checksums, a test), and
 first whatever the author's report says was not checked.
 
