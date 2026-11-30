@@ -30,7 +30,9 @@ env:
 - tapOn: { id: "clip-new-name" }
 - inputText: "favorites"
 - assertVisible: "(Add to clip|クリップに追加)"
-- tapOn: { id: "clip-create" }
+- tapOn:
+    id: "clip-create"
+    retryTapIfNoChange: false
 - extendedWaitUntil:
     visible: "📎 favorites"
     timeout: 15000

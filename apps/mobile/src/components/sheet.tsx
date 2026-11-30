@@ -18,9 +18,10 @@ export const SheetHost = PortalHost;
  *
  * It is drawn at `SheetHost`, not where it is written: a sheet opened from a
  * list row would otherwise sit inside that list's `ScrollView`, which takes
- * the first tap while the keyboard is open to close it (#975), and goes when
- * the row is recycled. The colours of the place it was opened from come
- * along.
+ * the first tap while the keyboard is open to close it (#975). It still
+ * belongs to the component that wrote it: a row that unmounts (recycled,
+ * scrolled out of a list's window) takes its sheet along. The colours of the
+ * place it was opened from come along.
  *
  * Nothing of it exists until it opens, and it goes once it has closed: a
  * timeline's rows each hold sheets, and the host would otherwise draw all of
