@@ -9,9 +9,6 @@ import { formatCoins } from "../wallet/format.js";
  * hidden. No UI, no network.
  */
 
-// ───────────────────────────── Gifts ─────────────────────────────
-
-/** The tier a gift of `coins` belongs to: the highest one whose minimum it reaches. */
 /** `chatRole.<key>` names a badge next to a chat author or a viewer; plain viewers have none. */
 export const CHAT_ROLE_KEYS: Partial<Record<live.ChatRole, "subscriber" | "moderator" | "owner">> =
   {
@@ -20,6 +17,9 @@ export const CHAT_ROLE_KEYS: Partial<Record<live.ChatRole, "subscriber" | "moder
     [live.ChatRole.OWNER]: "owner",
   };
 
+// ───────────────────────────── Gifts ─────────────────────────────
+
+/** The tier a gift of `coins` belongs to: the highest one whose minimum it reaches. */
 export function tierFor(tiers: live.GiftTier[], coins: bigint | number): live.GiftTier | undefined {
   const amount = BigInt(coins);
   let found: live.GiftTier | undefined;

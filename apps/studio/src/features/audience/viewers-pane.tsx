@@ -29,8 +29,14 @@ export function ViewersPane({ stream }: { stream: live.Stream }) {
   });
   const viewers = query.data?.pages.flatMap((page) => page.viewers) ?? [];
   const total = query.data?.pages[0]?.viewerCount ?? 0n;
-  if (!onAir)
-    return <p className="p-4 text-sm font-bold text-ink-soft">{t("viewersList.endedTitle")}</p>;
+  if (!onAir) {
+    const ended = stream.summary?.status === live.StreamStatus.ENDED;
+    return (
+      <p className="p-4 text-sm font-bold text-ink-soft">
+        {t(ended ? "viewersList.endedTitle" : "viewersList.notYetTitle")}
+      </p>
+    );
+  }
   if (query.isPending) return <div className="m-3 h-24 animate-pulse rounded-2xl bg-surface-2" />;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-3" data-testid="viewers">
