@@ -50,6 +50,17 @@ esac
 [ -n "${CARGO_TARGET_DIR:-}" ] && set -- "$@" "--remap-path-prefix=$CARGO_TARGET_DIR=/target"
 set -- "$@" --remap-path-scope=all
 
+# target/main holds the shared dev API and is the lead's: an agent building into it (11/30) mixed
+# its branch's API into the lead's directory, 20 GB of it. Refused unless RUSTC_GATE_BYPASS is set
+# (the lead's builds).
+case "${CARGO_TARGET_DIR:-}" in
+  */target/main | */target/main/)
+    if [ -z "${RUSTC_GATE_BYPASS:-}" ]; then
+      echo "rustc-gate: target/main is the lead's; set CARGO_TARGET_DIR to your own (~/tokuly-dev/target/<task>)" >&2
+      exit 1
+    fi ;;
+esac
+
 # The lead's integration builds do not queue behind the agents': merging finished work is
 # what unblocks everyone else. (RUSTC_GATE_BYPASS=1 in the environment of that build.)
 [ -n "${RUSTC_GATE_BYPASS:-}" ] && exec "$REAL" "$@"
