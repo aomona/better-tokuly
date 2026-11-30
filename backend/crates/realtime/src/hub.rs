@@ -207,6 +207,25 @@ impl Hub {
         self.routes.get(key).map(|route| route.members.read().len()).unwrap_or(0)
     }
 
+    /// Connections on this gateway that are members of a route, but those
+    /// signed in as one of `except`.
+    pub(crate) fn member_count_except(&self, key: &RouteKey, except: &HashSet<Uuid>) -> usize {
+        if except.is_empty() {
+            return self.member_count(key);
+        }
+        self.routes
+            .get(key)
+            .map(|route| {
+                route
+                    .members
+                    .read()
+                    .values()
+                    .filter(|client| !client.user.get().is_some_and(|user| except.contains(user)))
+                    .count()
+            })
+            .unwrap_or(0)
+    }
+
     /// Ends every route (gateway shutdown).
     pub(crate) fn shutdown(&self) {
         self.shutdown.cancel();

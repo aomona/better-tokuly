@@ -9,7 +9,8 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use tokuly_live::{LiveConfig, hooks::AuthRequest, lifecycle::Reconciled};
+use tokuly_core::presence;
+use tokuly_live::{LiveConfig, hooks::AuthRequest, lifecycle::Reconciled, media_server::MediaPath};
 use tokuly_proto::live::*;
 
 /// One test at a time: each one's look at the media server would end the
@@ -172,9 +173,10 @@ async fn a_stream_without_auto_start_goes_on_air_when_its_owner_says_so() {
         playback.token.is_empty()
             && playback.hls_url.ends_with(&format!("/live/{}/index.m3u8", card(&stream).short_id))
     );
-    // What anyone may watch, an API token may be told the URLs of.
+    // What anyone may watch, an API token may be told the URLs of, the owner's too.
     let row = ctx.row(&stream).await;
     assert!(ctx.live.playback_for(&row, Some(bob.id), false).is_some_and(|playback| playback.token.is_empty()));
+    assert!(ctx.live.playback_for(&row, Some(alice.id), false).is_some_and(|playback| playback.token.is_empty()));
     assert!(
         playback.whep_url.ends_with("/whep")
             && playback.dvr_window_seconds == 3600
@@ -183,4 +185,54 @@ async fn a_stream_without_auto_start_goes_on_air_when_its_owner_says_so() {
     assert_eq!(ctx.live.authorize_media(&read).await.unwrap(), Ok(()));
     ctx.end(&alice, &stream).await;
     assert_eq!(ctx.reason(STREAMS, "StartStream", Some(&alice), &start).await, "STREAM_ENDED");
+}
+
+#[tokio::test]
+async fn the_streamer_is_no_viewer_of_their_own_stream() {
+    let _turn = TURN.lock().await;
+    let ctx = start_with(with_media_server()).await;
+    let alice = ctx.app.user("alice").await;
+    let bob = ctx.app.user("bob").await;
+    let channel = ctx.channel(&alice, "ひとりch").await;
+    let stream = ctx.on_air(&alice, &channel, "だれも見てない").await;
+    let short_id = card(&stream).short_id.clone();
+    // Their studio and control room follow the stream's topic without being its audience.
+    let uncounted = presence::topic_uncounted(&ctx.app.core.cache, &stream.realtime_topic).await.unwrap();
+    assert_eq!(uncounted, [alice.id].into_iter().collect());
+
+    // On a public stream on air, the streamer's player still gets a token, so that the
+    // media server's hook knows the session is theirs; a viewer's plays without one.
+    let own = ctx.get_stream(Some(&alice), &card(&stream).id).await.unwrap();
+    let own = own.playback.as_option().unwrap();
+    assert!(!own.token.is_empty() && own.whep_url.contains("?t="));
+    let seen = ctx.get_stream(Some(&bob), &card(&stream).id).await.unwrap();
+    assert!(seen.playback.as_option().unwrap().token.is_empty());
+    let read = |session: &str, query: String| AuthRequest {
+        action: "read".into(),
+        path: format!("live/{short_id}"),
+        protocol: "webrtc".into(),
+        id: Some(session.to_owned()),
+        query,
+        ..Default::default()
+    };
+    assert_eq!(ctx.live.authorize_media(&read("monitor", format!("t={}", own.token))).await.unwrap(), Ok(()));
+    assert_eq!(ctx.live.authorize_media(&read("viewer", String::new())).await.unwrap(), Ok(()));
+    // The streamer's monitor reports watching too: that is the dashboard.
+    let watch = ReportWatchingRequest { stream_id: card(&stream).id.clone(), ..Default::default() };
+    let _: ReportWatchingResponse = ctx.call(STREAMS, "ReportWatching", Some(&alice), &watch).await.unwrap();
+
+    // Monitor and viewer read the path: one viewer.
+    let readers = |sessions: &[&str]| MediaPath {
+        readers: sessions.len() as i64,
+        reader_ids: sessions.iter().map(|id| ("webRTCSession".to_owned(), (*id).to_owned())).collect(),
+        ..online_path(&short_id, 0)
+    };
+    ctx.live.apply_media_state(Some(&[readers(&["monitor", "viewer"])])).await.unwrap();
+    let row = ctx.row(&stream).await;
+    assert_eq!((row.viewer_count, row.peak_viewer_count), (1, 1));
+    // The viewer leaves; the monitor alone is nobody, and the peak stays what the viewers made it.
+    ctx.live.apply_media_state(Some(&[readers(&["monitor"])])).await.unwrap();
+    let row = ctx.row(&stream).await;
+    assert_eq!((row.viewer_count, row.peak_viewer_count), (0, 1));
+    ctx.end(&alice, &stream).await;
 }

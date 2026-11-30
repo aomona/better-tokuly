@@ -79,6 +79,10 @@ fn topic_key(topic: &str) -> String {
     format!("rt:topic:{topic}")
 }
 
+fn uncounted_key(topic: &str) -> String {
+    format!("rt:topic-uncounted:{topic}")
+}
+
 /// Marks a user online (or refreshes the marker). Called by the gateway on
 /// connect, on foreground transitions and on every heartbeat.
 pub async fn mark_online(cache: &Cache, user_id: Uuid) -> AppResult<()> {
@@ -190,6 +194,41 @@ pub async fn topic_audience(cache: &Cache, topic: &str) -> AppResult<i64> {
         redis::cmd("HDEL").arg(&key).arg(&stale).query_async::<()>(&mut conn).await?;
     }
     Ok(total)
+}
+
+/// How long a topic's uncounted users are kept without being named again.
+pub const UNCOUNTED_TTL_SECONDS: i64 = 86_400;
+
+/// Names users whose connections a topic's audience leaves out: the people
+/// behind what the topic is about rather than its audience (a live stream's
+/// streamer, whose studio and control room follow the stream's topic).
+/// Kept for [`UNCOUNTED_TTL_SECONDS`]; the owner of the topic names them
+/// again while it matters.
+pub async fn set_topic_uncounted(cache: &Cache, topic: &str, users: &[Uuid]) -> AppResult<()> {
+    if users.is_empty() {
+        return Ok(());
+    }
+    let key = uncounted_key(topic);
+    let members: Vec<String> = users.iter().map(Uuid::to_string).collect();
+    redis::pipe()
+        .cmd("SADD")
+        .arg(&key)
+        .arg(&members)
+        .ignore()
+        .cmd("EXPIRE")
+        .arg(&key)
+        .arg(UNCOUNTED_TTL_SECONDS)
+        .ignore()
+        .query_async::<()>(&mut cache.conn())
+        .await?;
+    Ok(())
+}
+
+/// The users a topic's audience leaves out ([`set_topic_uncounted`]); read
+/// by the gateways whenever they count the topic.
+pub async fn topic_uncounted(cache: &Cache, topic: &str) -> AppResult<std::collections::HashSet<Uuid>> {
+    let members: Vec<String> = redis::cmd("SMEMBERS").arg(uncounted_key(topic)).query_async(&mut cache.conn()).await?;
+    Ok(members.iter().filter_map(|member| member.parse().ok()).collect())
 }
 
 /// Parses a `"<count>:<unix seconds>"` audience report.

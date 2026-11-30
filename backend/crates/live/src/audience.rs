@@ -15,6 +15,13 @@
 //! One person usually shows up in all three, so the viewer count is the
 //! largest of them, not their sum ([`viewers`]).
 //!
+//! The streamer is no viewer of their own stream, in none of the three: their
+//! players get URLs with a token, so their media sessions are known and left
+//! out (`Live::viewing_readers`); the topic leaves their connections out
+//! ([`leave_out_streamer`]); their own heartbeats mark the dashboard open
+//! instead. Only the streamer opens a stream's control room, so nobody else
+//! is left out.
+//!
 //! | Key | Type | Purpose |
 //! |---|---|---|
 //! | `live:watching:<stream>` | sorted set, TTL 10 min | viewers by last heartbeat |
@@ -23,7 +30,7 @@ use std::time::Duration;
 
 use tokuly_core::{prelude::*, presence};
 
-use crate::streams::topic;
+use crate::streams::{StreamRow, topic};
 
 /// A heartbeat counts for this many report intervals.
 pub const MISSED_REPORTS: u32 = 3;
@@ -219,9 +226,18 @@ pub async fn clear(core: &Core, stream_id: Uuid) -> AppResult<()> {
 }
 
 /// Notes that the streamer has the dashboard of their stream open.
-pub async fn mark_dashboard_open(core: &Core, stream_id: Uuid, report_interval_seconds: u32) -> AppResult<()> {
+pub async fn mark_dashboard_open(core: &Core, stream: &StreamRow, report_interval_seconds: u32) -> AppResult<()> {
+    leave_out_streamer(core, stream).await?;
     let ttl = Duration::from_secs(ttl_seconds(report_interval_seconds) as u64);
-    core.cache.set_string(&dashboard_key(stream_id), "1", Some(ttl)).await
+    core.cache.set_string(&dashboard_key(stream.id), "1", Some(ttl)).await
+}
+
+/// Leaves the streamer's own connections to the stream's topic (the
+/// studio, the control room) out of its audience. Said when the stream is
+/// created and again while it matters (the streamer's dashboard, every
+/// sample on air), since the gateways forget it after a day.
+pub async fn leave_out_streamer(core: &Core, stream: &StreamRow) -> AppResult<()> {
+    presence::set_topic_uncounted(&core.cache, &topic(stream.id), &[stream.owner_id]).await
 }
 
 /// Whether the streamer is looking at the dashboard of their stream.

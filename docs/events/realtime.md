@@ -182,6 +182,7 @@ connections are being leaked (reconnecting without closing).
 |---|---|---|
 | `rt:online:<user>`, `rt:seen:<user>` | string | owned by `tokuly_core::presence` (`mark_online` / `mark_offline`) |
 | `rt:topic:<topic>` | hash instance → report | owned by `tokuly_core::presence`; the gateway only calls `set_topic_audience` / `topic_audience` and rewrites its reports every `TOKULY_RT_AUDIENCE_REFRESH` (they go stale after 90 s) |
+| `rt:topic-uncounted:<topic>` | set of user IDs, TTL 1 day | owned by `tokuly_core::presence` (`set_topic_uncounted`); the gateway counts a topic without these users' connections (a live stream's streamer) |
 | `rt:fg:u:<user>` | zset instance → lease expiry (ms) | which gateways hold a foreground connection of the user |
 | `rt:fg:leases` | zset user → latest lease expiry (ms) | index for reaping the leases of dead gateways |
 | `rt:wt:certs` | zset hex SHA-256 → valid-until (ms) | self-signed certificate hashes returned by `GetEndpoints` |
