@@ -48,16 +48,9 @@ import { errorMessage } from "#/lib/errors";
 import { useMapStyle } from "#/lib/map-style";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import { uploadAndProcess } from "#/lib/upload";
-import { currentPosition } from "#/platform/location";
-import { asAccount, NS, placeClient, usePlace } from "./data";
+import { asAccount, devicePosition, NS, placeClient, useDevicePosition, usePlace } from "./data";
 
 const NO_CATEGORY = "none";
-
-/** The device's position once, for a new place's pin (`null` when it has none to give). */
-async function devicePosition(): Promise<LatLng | null> {
-  const fix = await currentPosition();
-  return fix ? { lat: fix.lat, lng: fix.lng } : null;
-}
 
 /**
  * `/places/new`: a new place, pin first. A suggestion or a search hit
@@ -79,13 +72,7 @@ export function NewPlaceScreen() {
     label: params.label ? labelFromKey(params.label) : undefined,
   };
   const given = draftCenter(draft);
-  const here = useQuery({
-    queryKey: ["geo", "device-position"],
-    queryFn: devicePosition,
-    enabled: !given,
-    staleTime: 30_000,
-    retry: false,
-  });
+  const here = useDevicePosition(!given);
   if (!given && here.isPending) return <Spinner />;
   return (
     <PlaceEditor

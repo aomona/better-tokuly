@@ -93,6 +93,27 @@ export async function currentPosition(): Promise<OwnPosition | null> {
   }
 }
 
+/**
+ * A fix for a screen that waits on it: a fresh one if it comes within
+ * `withinMs`, else the last one the device knows, else `null`. (A fresh fix
+ * can take as long as the device likes to find one.)
+ */
+export async function positionSoon(withinMs = 8_000): Promise<OwnPosition | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), withinMs);
+  });
+  const fresh = await Promise.race([currentPosition(), late]);
+  clearTimeout(timer);
+  if (fresh) return fresh;
+  try {
+    const last = await Location.getLastKnownPositionAsync();
+    return last ? toOwnPosition(last) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Battery level (0–100) and charging, when the device tells. */
 export async function readBattery(): Promise<{ batteryPercent?: number; charging?: boolean }> {
   try {

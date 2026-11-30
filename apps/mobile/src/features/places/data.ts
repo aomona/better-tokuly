@@ -1,9 +1,10 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { geo } from "@tokuly/api";
 import { historyQueries } from "@tokuly/core/history";
-import { placeKeys, placeQueries, withDismissed } from "@tokuly/core/places";
+import { type LatLng, placeKeys, placeQueries, withDismissed } from "@tokuly/core/places";
 import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
+import { askForegroundAccess, positionSoon, readLocationAccess } from "#/platform/location";
 
 /**
  * Places in the query cache. The keys, query options and rules are
@@ -94,4 +95,28 @@ export function useDismissed(userId: string) {
       withDismissed(userId, marks, suggestion, current),
     );
   return { dismissed: data, dismiss };
+}
+
+/**
+ * Where the phone is, for a new place's pin or a check-in "here" (the
+ * permission is asked for if it never was); `null` when the phone cannot
+ * or may not tell. Nothing sends it anywhere by itself.
+ */
+export async function devicePosition(): Promise<LatLng | null> {
+  let access = await readLocationAccess();
+  if (access.foreground === "undetermined") access = await askForegroundAccess();
+  if (access.foreground !== "granted" || !access.servicesEnabled) return null;
+  const fix = await positionSoon();
+  return fix ? { lat: fix.lat, lng: fix.lng } : null;
+}
+
+/** The phone's position, once for a while (`devicePosition`). */
+export function useDevicePosition(enabled = true) {
+  return useQuery({
+    queryKey: ["geo", "device-position"],
+    queryFn: devicePosition,
+    enabled,
+    staleTime: 30_000,
+    retry: false,
+  });
 }

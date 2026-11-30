@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type common, geo, maxItems } from "@tokuly/api";
 import { historyKeys } from "@tokuly/core/history";
-import { checkInWhere, type LatLng, nearbyPlaces, placeKeys } from "@tokuly/core/places";
+import { checkInWhere, nearbyPlaces, placeKeys } from "@tokuly/core/places";
 import { router } from "expo-router";
 import { Check, UserPlus } from "lucide-react-native";
 import { useState } from "react";
@@ -15,8 +15,7 @@ import { FriendPicker } from "#/features/friends/friend-picker";
 import { GazetteerCredit } from "#/features/history/parts";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
-import { currentPosition } from "#/platform/location";
-import { asAccount, NS, placeClient, usePlace } from "./data";
+import { asAccount, NS, placeClient, useDevicePosition, usePlace } from "./data";
 import { PlaceBubble } from "./parts";
 
 const MAX_MESSAGE = 200;
@@ -156,16 +155,7 @@ function TagIcon() {
 /** Where the phone is, what the spot is called, and the places around it. */
 function useHere(enabled: boolean) {
   const { i18n } = useTranslation(NS);
-  const position = useQuery({
-    queryKey: ["geo", "device-position"],
-    queryFn: async (): Promise<LatLng | null> => {
-      const fix = await currentPosition();
-      return fix ? { lat: fix.lat, lng: fix.lng } : null;
-    },
-    enabled,
-    staleTime: 30_000,
-    retry: false,
-  });
+  const position = useDevicePosition(enabled);
   const at = position.data ?? null;
   const area = useQuery({
     queryKey: at ? placeKeys.reverse(at, i18n.language) : ["geo", "reverse", "none"],

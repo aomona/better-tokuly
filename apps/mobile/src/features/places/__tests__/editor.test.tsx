@@ -7,7 +7,7 @@ import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
-import { currentPosition } from "#/platform/location";
+import { positionSoon } from "#/platform/location";
 import { testQueryClient } from "#/testing/query";
 import { CheckInScreen } from "../check-in-screen";
 import links from "../links";
@@ -18,7 +18,11 @@ jest.mock("#/features/session/account", () => ({ currentAccount: jest.fn(), isAc
 jest.mock("#/features/session/store", () => ({
   useMe: () => ({ timeZone: "Asia/Tokyo", user: { id: "me" } }),
 }));
-jest.mock("#/platform/location", () => ({ currentPosition: jest.fn() }));
+jest.mock("#/platform/location", () => ({
+  positionSoon: jest.fn(),
+  readLocationAccess: async () => ({ servicesEnabled: true, foreground: "granted" }),
+  askForegroundAccess: jest.fn(),
+}));
 let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
@@ -92,14 +96,15 @@ async function show(children: ReactNode) {
 beforeEach(() => {
   mockParams = {};
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  jest.mocked(currentPosition).mockResolvedValue({ ...here, accuracyMeters: 10 } as never);
+  jest.mocked(positionSoon).mockResolvedValue({ ...here, accuracyMeters: 10 } as never);
 });
 afterEach(() => jest.clearAllMocks());
 
 it("opens new places and their editor here", () => {
   const open = (link: string) => {
     const target = links.find((each) => each.path.test(link));
-    return target?.screen(link.match(target.path) ?? [], link);
+    const match = target && link.match(target.path);
+    return match ? target.screen(match, link) : null;
   };
   expect(open("/places/new")).toBe("/places/new");
   expect(open("/places/p1/edit")).toBe("/places/p1/edit");
@@ -138,7 +143,7 @@ describe("the place editor", () => {
     await fireEvent.press(await screen.findByTestId("place-save"));
     await waitFor(() => expect(written).toHaveLength(1));
     expect(written[0]?.request).toMatchObject({ name: "部室", center: { lat: 35.7, lng: 139.8 } });
-    expect(currentPosition).not.toHaveBeenCalled();
+    expect(positionSoon).not.toHaveBeenCalled();
   });
 
   it("changes an own place, leaving its photo alone", async () => {
@@ -187,7 +192,7 @@ describe("checking in", () => {
   });
 
   it("says so when the phone cannot tell where it is", async () => {
-    jest.mocked(currentPosition).mockResolvedValue(null);
+    jest.mocked(positionSoon).mockResolvedValue(null);
     signIn();
     await show(<CheckInScreen />);
     expect(await screen.findByText(/現在地がわかりませんでした/)).toBeTruthy();
