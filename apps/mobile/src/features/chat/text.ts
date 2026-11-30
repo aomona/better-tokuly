@@ -3,7 +3,7 @@ import { chatSentences, chatTimes, isGroup, peerOf } from "@tokuly/core/chat";
 import i18n from "#/lib/i18n";
 
 /** Chat's sentences and times (`@tokuly/core/chat`) in the app's language. */
-export const { previewText, contentText, replyText, systemText } = chatSentences(i18n);
+export const { previewText, contentText, replyText, systemText, callText } = chatSentences(i18n);
 export const { clock, dayLabel, listTime } = chatTimes(i18n);
 
 /** A person's name for headings and rows. */

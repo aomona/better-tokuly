@@ -204,7 +204,7 @@ function Open({ conversation, me }: { conversation: chat.Conversation; me: commo
   const { t } = useTranslation("chat");
   const queryClient = useQueryClient();
   const active = useActive();
-  const { editWindowSeconds } = useCapabilities();
+  const { editWindowSeconds, callsEnabled } = useCapabilities();
   const window = useMessageWindow(conversation.id, conversation, me);
   const outgoing = useOutgoing(conversation.id);
   const cursors = useLive((state) => state.cursors[conversation.id]);
@@ -336,6 +336,7 @@ function Open({ conversation, me }: { conversation: chat.Conversation; me: commo
             group={group}
             readLabel={item.message.sender?.id === me.id ? readLabel(item.message) : undefined}
             pending={item.pending}
+            canCall={callsEnabled && writable && accepted}
             onLongPress={() => setMenuFor(item.message)}
             onReact={(emoji) => void run(toggleReaction(queryClient, item.message, emoji))}
             onRetry={() => {

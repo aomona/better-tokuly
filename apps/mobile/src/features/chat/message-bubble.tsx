@@ -1,10 +1,13 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { chat, type media, toMillis } from "@tokuly/api";
 import { isBubble, type PendingState, tokenize } from "@tokuly/core/chat";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
+import { Phone, PhoneMissed, PhoneOff, Video } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
+import { Button } from "#/components/button";
 import { useEmojiText } from "#/features/emoji/emoji-text";
 import {
   MessageMiniAppCard,
@@ -15,8 +18,10 @@ import {
 } from "#/features/miniapps/card";
 import { StampImage } from "#/features/stamps/stamp-image";
 import { SERVER_URL } from "#/lib/config";
+import { useTheme } from "#/lib/theme";
 import { BotMark } from "./bot";
-import { clock, contentText, displayName, replyText, systemText } from "./text";
+import { joinCall, startCall, useCallSession } from "./calls/session";
+import { callText, clock, contentText, displayName, replyText, systemText } from "./text";
 
 const STAMP_SIZE = 140;
 
@@ -91,6 +96,85 @@ function Photos({ attachments }: { attachments: media.Attachment[] }) {
   );
 }
 
+/** One call in the conversation: how it went, and the way back in (join while it runs, call back afterwards). */
+function CallCard({
+  message,
+  myId,
+  canCall,
+}: {
+  message: chat.Message;
+  myId: string;
+  canCall: boolean;
+}) {
+  const { t } = useTranslation("chat");
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const inCall = useCallSession((state) => state.active?.callId);
+  const call = message.call;
+  if (!call) return null;
+  const live = call.state !== chat.CallState.ENDED;
+  const outgoing = call.startedById === myId;
+  const missed =
+    !live &&
+    !outgoing &&
+    (call.endReason === chat.CallEndReason.MISSED ||
+      call.endReason === chat.CallEndReason.CANCELLED);
+  const unanswered = !live && call.endReason !== chat.CallEndReason.COMPLETED;
+  const Icon = missed ? PhoneMissed : unanswered ? PhoneOff : call.video ? Video : Phone;
+
+  return (
+    <View
+      testID="call-message"
+      className="my-1 max-w-[92%] flex-row items-center gap-3 self-center rounded-full border border-line bg-surface py-1.5 pr-2 pl-3"
+    >
+      <View
+        className={`size-8 items-center justify-center rounded-full ${
+          live ? "bg-success" : missed ? "bg-danger" : "bg-surface-2"
+        }`}
+      >
+        <Icon size={16} color={live || missed ? "#ffffff" : colors["ink-soft"]} />
+      </View>
+      <View className="min-w-0">
+        <Text
+          numberOfLines={1}
+          className={`text-sm font-black ${missed ? "text-danger" : "text-ink"}`}
+        >
+          {callText(call, myId)}
+        </Text>
+        <Text className="text-[11px] font-bold text-ink-faint">
+          {clock(toMillis(message.createdAt))}
+        </Text>
+      </View>
+      {canCall && live && inCall !== call.callId && (
+        <Button
+          testID="call-join"
+          size="sm"
+          variant="lime"
+          onPress={() =>
+            void joinCall(queryClient, {
+              id: call.callId,
+              conversationId: message.conversationId,
+              video: call.video,
+            })
+          }
+        >
+          {t("call.join")}
+        </Button>
+      )}
+      {canCall && !live && (
+        <Button
+          testID="call-again"
+          size="sm"
+          variant="ghost"
+          onPress={() => void startCall(queryClient, message.conversationId, call.video)}
+        >
+          {outgoing ? t("call.again") : t("call.back")}
+        </Button>
+      )}
+    </View>
+  );
+}
+
 /**
  * One message as a bubble (or a centred notice for system messages): the
  * sender's face and name at the start of a run, a quoted reply, the text and
@@ -105,6 +189,7 @@ export function MessageBubble({
   group,
   readLabel,
   pending,
+  canCall = false,
   onLongPress,
   onReact,
   onRetry,
@@ -117,12 +202,16 @@ export function MessageBubble({
   /** "既読" / "既読 3" for the viewer's own message, when someone read it. */
   readLabel?: string;
   pending?: PendingState;
+  /** Calls may be started or joined from this conversation. */
+  canCall?: boolean;
   onLongPress(): void;
   onReact(emoji: string): void;
   onRetry(): void;
 }) {
   const { t } = useTranslation("chat");
   const { t: tm } = useTranslation("mobile");
+  if (message.kind === chat.MessageKind.CALL)
+    return <CallCard message={message} myId={myId} canCall={canCall} />;
   if (!isBubble(message))
     return (
       <Text className="px-8 py-2 text-center text-xs font-bold text-ink-soft">

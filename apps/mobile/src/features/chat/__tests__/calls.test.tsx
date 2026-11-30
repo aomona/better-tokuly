@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { chat, create } from "@tokuly/api";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { chat, create, fromDate } from "@tokuly/api";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { currentAccount } from "#/features/session/account";
 import { useSessionStore } from "#/features/session/store";
@@ -10,6 +10,7 @@ import { CallHistoryScreen } from "../calls/call-history-screen";
 import { CallHost } from "../calls/call-host";
 import { callEnded, hangUpAs, startCall, useCallSession } from "../calls/session";
 import { useLive } from "../live";
+import { MessageBubble } from "../message-bubble";
 
 jest.mock("#/lib/api", () => ({ api: jest.fn(), apiWith: jest.fn(), authClient: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
@@ -225,5 +226,43 @@ describe("calls", () => {
     await act(() => fireEvent.press(back));
     expect(me.calls).toContain("startCall:c1:true");
     await act(() => useCallSession.getState().active && callEnded("call-1"));
+  });
+  it("shows a call in the timeline and calls back from it", async () => {
+    const me = account();
+    signIn(me);
+    const queryClient = testQueryClient();
+    const message = create(chat.MessageSchema, {
+      id: "message-call",
+      conversationId: "c1",
+      kind: chat.MessageKind.CALL,
+      createdAt: fromDate(new Date(2026, 10, 3, 12, 0)),
+      call: {
+        callId: "call-9",
+        video: false,
+        state: chat.CallState.ENDED,
+        endReason: chat.CallEndReason.MISSED,
+        startedById: "friend",
+      },
+    });
+    await render(
+      <QueryClientProvider client={queryClient}>
+        <MessageBubble
+          message={message}
+          myId="me"
+          first
+          last
+          group={false}
+          canCall
+          onLongPress={() => {}}
+          onReact={() => {}}
+          onRetry={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId("call-message")).toHaveTextContent(/不在着信/);
+    await act(() => fireEvent.press(screen.getByTestId("call-again")));
+    await waitFor(() => expect(me.calls).toContain("startCall:c1:false"));
+    await act(() => callEnded("call-1"));
   });
 });
