@@ -10,7 +10,6 @@ import { Coins } from "#/components/ui/coins";
 import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
-import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { formatCount, studioClient } from "./api";
@@ -58,19 +57,14 @@ export function StudioScreen() {
   const items = packs.data?.pages.flatMap((page) => page.packs) ?? [];
 
   const create = async (listing: PackListing) => {
-    try {
-      const { pack } = await studioClient().createPack({ ...listing, official });
-      await queryClient.invalidateQueries({ queryKey: stampKeys.all });
-      toast.success(t("toast.packCreated"));
-      if (pack?.summary)
-        await navigate({
-          to: "/stamps/studio/$packId",
-          params: { packId: pack.summary.shortId || pack.summary.id },
-        });
-    } catch (error) {
-      toast.error(errorMessage(error, { namespace: "stamps" }));
-      throw error;
-    }
+    const { pack } = await studioClient().createPack({ ...listing, official });
+    await queryClient.invalidateQueries({ queryKey: stampKeys.all });
+    toast.success(t("toast.packCreated"));
+    if (pack?.summary)
+      await navigate({
+        to: "/stamps/studio/$packId",
+        params: { packId: pack.summary.shortId || pack.summary.id },
+      });
   };
 
   const newPack = (

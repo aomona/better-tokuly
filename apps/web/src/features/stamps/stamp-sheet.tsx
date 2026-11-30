@@ -1,14 +1,17 @@
+import { useStore } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { stamp } from "@tokuly/api";
 import { patchStamp, refreshHoldings, stampKeys, stampQueries } from "@tokuly/core/stamps";
+import { parseStampWords } from "@tokuly/core/stamps/rules";
 import { ChevronRight, Download, Heart, Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Chip } from "#/components/ui/card";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Dialog } from "#/components/ui/dialog";
+import { refuseFields, useAppForm } from "#/components/ui/form";
 import { EmptyState, Skeleton } from "#/components/ui/page";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
@@ -17,7 +20,7 @@ import { libraryClient, storeClient, useToggleFavorite } from "./api";
 import { PackCover, PackMaker, PriceTag } from "./parts";
 import { PurchaseDialog } from "./purchase";
 import { StampImage } from "./stamp-image";
-import { parseKeywords, type StampMeta, StampMetaFields } from "./stamp-meta";
+import { STAMP_META_FIELDS, type StampMeta, StampMetaFields } from "./stamp-meta";
 
 export interface StampSheetProps {
   /** The stamp to show. The sheet is open while this is set. */
@@ -87,22 +90,6 @@ function Sheet({ stampId, open, onClose }: { stampId: string; open: boolean; onC
     },
     onError,
   });
-  const rename = useMutation({
-    mutationFn: (meta: StampMeta) =>
-      libraryClient().updatePersonalStamp({
-        stampId,
-        name: meta.name.trim(),
-        emoji: meta.emoji,
-        keywords: { keywords: parseKeywords(meta.keywords) },
-      }),
-    onSuccess: (response) => {
-      if (response.stamp) patchStamp(queryClient, stampId, response.stamp);
-      setEditing(null);
-      toast.success(t("toast.renamed"));
-      return refresh();
-    },
-    onError,
-  });
   const remove = useMutation({
     mutationFn: () => libraryClient().deletePersonalStamp({ stampId }),
     onSuccess: () => {
@@ -127,30 +114,24 @@ function Sheet({ stampId, open, onClose }: { stampId: string; open: boolean; onC
         ) : isError || !item || !ref ? (
           <EmptyState emoji="🫥" title={t("stamp.gone")} body={t("stamp.goneBody")} />
         ) : editing ? (
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              rename.mutate(editing);
+          <PersonalStampForm
+            stampId={stampId}
+            initial={editing}
+            image={
+              <StampImage
+                stamp={ref}
+                image={item.image}
+                size={96}
+                play="always"
+                className="self-center"
+              />
+            }
+            onDone={() => {
+              setEditing(null);
+              return refresh();
             }}
-          >
-            <StampImage
-              stamp={ref}
-              image={item.image}
-              size={96}
-              play="always"
-              className="self-center"
-            />
-            <StampMetaFields value={editing} onChange={setEditing} autoFocus />
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setEditing(null)} disabled={rename.isPending}>
-                {t("common:actions.cancel")}
-              </Button>
-              <Button type="submit" loading={rename.isPending}>
-                {t("common:actions.save")}
-              </Button>
-            </div>
-          </form>
+            onCancel={() => setEditing(null)}
+          />
         ) : (
           <div className="flex flex-col items-center gap-4">
             <div className="grid w-full place-items-center rounded-[2rem] bg-surface-2 py-6">
@@ -255,5 +236,57 @@ function Sheet({ stampId, open, onClose }: { stampId: string; open: boolean; onC
         <PurchaseDialog pack={buying} open onOpenChange={(next) => !next && setBuying(null)} />
       )}
     </>
+  );
+}
+
+/** Renames one of the person's own stamps: its name, emoji and search words. */
+function PersonalStampForm({
+  stampId,
+  initial,
+  image,
+  onDone,
+  onCancel,
+}: {
+  stampId: string;
+  initial: StampMeta;
+  image: ReactNode;
+  onDone(): Promise<unknown>;
+  onCancel(): void;
+}) {
+  const { t } = useTranslation("stamps");
+  const queryClient = useQueryClient();
+  const form = useAppForm({
+    defaultValues: initial,
+    onSubmit: async ({ value }) => {
+      try {
+        const response = await libraryClient().updatePersonalStamp({
+          stampId,
+          name: value.name.trim(),
+          emoji: value.emoji,
+          keywords: { keywords: parseStampWords(value.keywords) },
+        });
+        if (response.stamp) patchStamp(queryClient, stampId, response.stamp);
+        toast.success(t("toast.renamed"));
+        await onDone();
+      } catch (error) {
+        const message = refuseFields(form, error, STAMP_META_FIELDS, "stamps");
+        if (message) toast.error(message);
+      }
+    },
+  });
+  const saving = useStore(form.store, (state) => state.isSubmitting);
+  return (
+    <form.AppForm>
+      <form.Form className="flex flex-col gap-4">
+        {image}
+        <StampMetaFields form={form} autoFocus />
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onCancel} disabled={saving}>
+            {t("common:actions.cancel")}
+          </Button>
+          <form.SubmitButton>{t("common:actions.save")}</form.SubmitButton>
+        </div>
+      </form.Form>
+    </form.AppForm>
   );
 }

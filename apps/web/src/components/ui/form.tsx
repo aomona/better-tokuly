@@ -301,7 +301,7 @@ export const useAppForm: typeof hook.useAppForm = (options) =>
   hook.useAppForm({ validationLogic: refusalsStay, ...options });
 export const { withForm } = hook;
 
-export { FormError, FormTextField, useFieldContext };
+export { FormError, FormTextField, useFieldContext, useFieldError };
 
 /**
  * The reason a rule refuses `value` with, for a validator that picks its

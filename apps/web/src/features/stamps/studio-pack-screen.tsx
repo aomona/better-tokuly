@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { media, stamp, toDate } from "@tokuly/api";
 import { stampKeys } from "@tokuly/core/stamps";
+import { parseStampWords } from "@tokuly/core/stamps/rules";
 import {
   Crown,
   ExternalLink,
@@ -20,6 +21,7 @@ import { Chip } from "#/components/ui/card";
 import { Coins } from "#/components/ui/coins";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Dialog } from "#/components/ui/dialog";
+import { refuseFields, useAppForm } from "#/components/ui/form";
 import { Menu } from "#/components/ui/menu";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { Sortable } from "#/components/ui/sortable";
@@ -33,7 +35,7 @@ import { netEarnings, PackFormDialog, type PackListing } from "./pack-form";
 import { PackStats } from "./pack-stats";
 import { PackCover, SectionHeading, StampTile, StatusChip } from "./parts";
 import { StampImage } from "./stamp-image";
-import { nameFromFile, parseKeywords, type StampMeta, StampMetaFields } from "./stamp-meta";
+import { nameFromFile, STAMP_META_FIELDS, StampMetaFields } from "./stamp-meta";
 
 /** Files the "add files" button takes: still and animated images, and dotLottie animations. */
 const READY_MADE = "image/png,image/webp,image/gif,image/apng,image/jpeg,.lottie";
@@ -123,20 +125,15 @@ export function StudioPackScreen({ packId }: { packId: string }) {
   });
 
   const saveListing = async (listing: PackListing) => {
-    try {
-      const response = await studioClient().updatePack({
-        packId: summary!.id,
-        name: listing.name,
-        description: listing.description,
-        tags: { tags: listing.tags },
-        price: listing.price,
-      });
-      apply(response.pack);
-      toast.success(t("toast.packSaved"));
-    } catch (error) {
-      onError(error);
-      throw error;
-    }
+    const response = await studioClient().updatePack({
+      packId: summary!.id,
+      name: listing.name,
+      description: listing.description,
+      tags: { tags: listing.tags },
+      price: listing.price,
+    });
+    apply(response.pack);
+    toast.success(t("toast.packSaved"));
   };
 
   /** Uploads ready-made files one after another and adds what made it to the pack. */
@@ -626,30 +623,29 @@ function StampEditor({
   const { t } = useTranslation("stamps");
   const queryClient = useQueryClient();
   const ref = item.stampRef!;
-  const [meta, setMeta] = useState<StampMeta>({
-    name: ref.name,
-    emoji: item.emoji,
-    keywords: item.keywords.join(" "),
-  });
   const [confirmRemove, setConfirmRemove] = useState(false);
   const onError = (error: unknown) => toast.error(errorMessage(error, { namespace: "stamps" }));
 
-  const save = useMutation({
-    mutationFn: () =>
-      studioClient().updateStamp({
-        stampId: ref.id,
-        name: meta.name.trim(),
-        emoji: meta.emoji,
-        keywords: { keywords: parseKeywords(meta.keywords) },
-      }),
-    onSuccess: async () => {
-      // The answer carries only the stamp; the pack is read again so every copy of it agrees.
-      await queryClient.invalidateQueries({ queryKey: ["stamp", "pack"] });
-      onChanged(undefined);
-      toast.success(t("toast.renamed"));
-      onClose();
+  const form = useAppForm({
+    defaultValues: { name: ref.name, emoji: item.emoji, keywords: item.keywords.join(" ") },
+    onSubmit: async ({ value }) => {
+      try {
+        await studioClient().updateStamp({
+          stampId: ref.id,
+          name: value.name.trim(),
+          emoji: value.emoji,
+          keywords: { keywords: parseStampWords(value.keywords) },
+        });
+        // The answer carries only the stamp; the pack is read again so every copy of it agrees.
+        await queryClient.invalidateQueries({ queryKey: ["stamp", "pack"] });
+        onChanged(undefined);
+        toast.success(t("toast.renamed"));
+        onClose();
+      } catch (error) {
+        const message = refuseFields(form, error, STAMP_META_FIELDS, "stamps");
+        if (message) toast.error(message);
+      }
     },
-    onError,
   });
   const cover = useMutation({
     mutationFn: () => studioClient().updatePack({ packId, coverStampId: ref.id }),
@@ -673,57 +669,51 @@ function StampEditor({
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()} title={t("studio.pack.editStamp")}>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate();
-          }}
-        >
-          <div className="grid place-items-center rounded-[1.75rem] bg-surface-2 py-4">
-            <StampImage stamp={ref} size={144} play="always" />
-          </div>
-          {item.pendingReview && !allPending && (
-            <p className="rounded-2xl bg-sun px-3 py-2 text-center text-sm font-bold text-[#17122b]">
-              {t("studio.pack.stampPending")}
-            </p>
-          )}
-          {locked ? (
-            <p className="text-center text-sm font-bold text-ink-soft">
-              {t("studio.pack.lockedInReview")}
-            </p>
-          ) : (
-            <StampMetaFields value={meta} onChange={setMeta} />
-          )}
-          {!locked && (
-            <div className="flex flex-wrap justify-between gap-2">
-              <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<Crown className="size-4" />}
-                  disabled={isCover}
-                  loading={cover.isPending}
-                  onClick={() => cover.mutate()}
-                >
-                  {isCover ? t("studio.pack.isCover") : t("studio.pack.setCover")}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-danger"
-                  icon={<Trash2 className="size-4" />}
-                  onClick={() => setConfirmRemove(true)}
-                >
-                  {t("studio.pack.removeStamp")}
-                </Button>
-              </div>
-              <Button type="submit" loading={save.isPending}>
-                {t("common:actions.save")}
-              </Button>
+        <form.AppForm>
+          <form.Form className="flex flex-col gap-4">
+            <div className="grid place-items-center rounded-[1.75rem] bg-surface-2 py-4">
+              <StampImage stamp={ref} size={144} play="always" />
             </div>
-          )}
-        </form>
+            {item.pendingReview && !allPending && (
+              <p className="rounded-2xl bg-sun px-3 py-2 text-center text-sm font-bold text-[#17122b]">
+                {t("studio.pack.stampPending")}
+              </p>
+            )}
+            {locked ? (
+              <p className="text-center text-sm font-bold text-ink-soft">
+                {t("studio.pack.lockedInReview")}
+              </p>
+            ) : (
+              <StampMetaFields form={form} />
+            )}
+            {!locked && (
+              <div className="flex flex-wrap justify-between gap-2">
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Crown className="size-4" />}
+                    disabled={isCover}
+                    loading={cover.isPending}
+                    onClick={() => cover.mutate()}
+                  >
+                    {isCover ? t("studio.pack.isCover") : t("studio.pack.setCover")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-danger"
+                    icon={<Trash2 className="size-4" />}
+                    onClick={() => setConfirmRemove(true)}
+                  >
+                    {t("studio.pack.removeStamp")}
+                  </Button>
+                </div>
+                <form.SubmitButton>{t("common:actions.save")}</form.SubmitButton>
+              </div>
+            )}
+          </form.Form>
+        </form.AppForm>
       </Dialog>
       <ConfirmDialog
         open={confirmRemove}

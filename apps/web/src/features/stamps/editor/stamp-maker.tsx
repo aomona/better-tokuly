@@ -1,23 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { media } from "@tokuly/api";
 import { refreshHoldings } from "@tokuly/core/stamps";
+import { parseStampWords } from "@tokuly/core/stamps/rules";
 import { ImagePlus } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { Dialog } from "#/components/ui/dialog";
+import { refuseFields, useAppForm } from "#/components/ui/form";
 import { cn } from "#/lib/cn";
-import { errorMessage } from "#/lib/errors";
 import { uploadAndProcess } from "#/lib/upload";
 import { useTranslation } from "#/lib/use-translation";
 import { libraryClient } from "../api";
-import {
-  EMPTY_META,
-  nameFromFile,
-  parseKeywords,
-  type StampMeta,
-  StampMetaFields,
-} from "../stamp-meta";
+import { EMPTY_META, nameFromFile, STAMP_META_FIELDS, StampMetaFields } from "../stamp-meta";
 import { CutoutEditor } from "./cutout-editor";
 
 /** A finished cut-out, uploaded and ready to become a stamp. */
@@ -51,7 +46,6 @@ export function StampMaker({ open, onOpenChange, title, submitLabel, onSubmit }:
   const [step, setStep] = useState<Step>("pick");
   const [file, setFile] = useState<File | null>(null);
   const [cutout, setCutout] = useState<Blob | null>(null);
-  const [meta, setMeta] = useState<StampMeta>(EMPTY_META);
   const [progress, setProgress] = useState<number | null>(null);
   const preview = useObjectUrl(cutout);
 
@@ -63,7 +57,6 @@ export function StampMaker({ open, onOpenChange, title, submitLabel, onSubmit }:
       setStep("pick");
       setFile(null);
       setCutout(null);
-      setMeta(EMPTY_META);
       setProgress(null);
     }
   }
@@ -75,34 +68,38 @@ export function StampMaker({ open, onOpenChange, title, submitLabel, onSubmit }:
       return;
     }
     setFile(picked);
-    setMeta({ ...EMPTY_META, name: nameFromFile(picked.name) });
+    form.reset({ ...EMPTY_META, name: nameFromFile(picked.name) });
     setStep("edit");
   };
 
-  const submit = async () => {
-    if (!cutout) return;
-    setProgress(0);
-    try {
-      const extension = cutout.type === "image/webp" ? "webp" : "png";
-      const upload = new File([cutout], `stamp.${extension}`, { type: cutout.type });
-      // The upload is most of the wait; processing the small image takes a moment more.
-      const asset = await uploadAndProcess(upload, {
-        purpose: media.AssetPurpose.STAMP,
-        onProgress: (fraction) => setProgress(fraction * 0.9),
-      });
-      await onSubmit({
-        assetId: asset.id,
-        name: meta.name.trim(),
-        emoji: meta.emoji,
-        keywords: parseKeywords(meta.keywords),
-      });
-      onOpenChange(false);
-    } catch (error) {
-      toast.error(errorMessage(error, { namespace: "stamps" }));
-    } finally {
-      setProgress(null);
-    }
-  };
+  const form = useAppForm({
+    defaultValues: EMPTY_META,
+    onSubmit: async ({ value }) => {
+      if (!cutout) return;
+      setProgress(0);
+      try {
+        const extension = cutout.type === "image/webp" ? "webp" : "png";
+        const upload = new File([cutout], `stamp.${extension}`, { type: cutout.type });
+        // The upload is most of the wait; processing the small image takes a moment more.
+        const asset = await uploadAndProcess(upload, {
+          purpose: media.AssetPurpose.STAMP,
+          onProgress: (fraction) => setProgress(fraction * 0.9),
+        });
+        await onSubmit({
+          assetId: asset.id,
+          name: value.name.trim(),
+          emoji: value.emoji,
+          keywords: parseStampWords(value.keywords),
+        });
+        onOpenChange(false);
+      } catch (error) {
+        const message = refuseFields(form, error, STAMP_META_FIELDS, "stamps");
+        if (message) toast.error(message);
+      } finally {
+        setProgress(null);
+      }
+    },
+  });
 
   const busy = progress !== null;
   return (
@@ -130,54 +127,48 @@ export function StampMaker({ open, onOpenChange, title, submitLabel, onSubmit }:
         </div>
       )}
       {step === "details" && (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          <div
-            className="sticker mx-auto grid size-40 place-items-center rounded-[1.75rem] bg-surface"
-            style={{
-              backgroundImage:
-                "repeating-conic-gradient(var(--surface-3) 0% 25%, transparent 0% 50%)",
-              backgroundSize: "20px 20px",
-            }}
-          >
-            {preview && (
-              <img
-                src={preview}
-                alt={t("editor.preview")}
-                className="size-36 animate-pop-in object-contain"
-                data-testid="cutout-preview"
-              />
-            )}
-          </div>
-          <StampMetaFields value={meta} onChange={setMeta} />
-          {busy && (
+        <form.AppForm>
+          <form.Form className="flex flex-col gap-4">
             <div
-              role="progressbar"
-              aria-valuenow={Math.round((progress ?? 0) * 100)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="h-3 overflow-hidden rounded-full border-2 border-ink bg-surface-2"
+              className="sticker mx-auto grid size-40 place-items-center rounded-[1.75rem] bg-surface"
+              style={{
+                backgroundImage:
+                  "repeating-conic-gradient(var(--surface-3) 0% 25%, transparent 0% 50%)",
+                backgroundSize: "20px 20px",
+              }}
             >
-              <div
-                className="h-full bg-lime transition-[width] duration-200"
-                style={{ width: `${Math.max(6, Math.round((progress ?? 0) * 100))}%` }}
-              />
+              {preview && (
+                <img
+                  src={preview}
+                  alt={t("editor.preview")}
+                  className="size-36 animate-pop-in object-contain"
+                  data-testid="cutout-preview"
+                />
+              )}
             </div>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setStep("edit")} disabled={busy}>
-              {t("common:actions.back")}
-            </Button>
-            <Button type="submit" variant="lime" loading={busy}>
-              {submitLabel}
-            </Button>
-          </div>
-        </form>
+            <StampMetaFields form={form} />
+            {busy && (
+              <div
+                role="progressbar"
+                aria-valuenow={Math.round((progress ?? 0) * 100)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="h-3 overflow-hidden rounded-full border-2 border-ink bg-surface-2"
+              >
+                <div
+                  className="h-full bg-lime transition-[width] duration-200"
+                  style={{ width: `${Math.max(6, Math.round((progress ?? 0) * 100))}%` }}
+                />
+              </div>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setStep("edit")} disabled={busy}>
+                {t("common:actions.back")}
+              </Button>
+              <form.SubmitButton variant="lime">{submitLabel}</form.SubmitButton>
+            </div>
+          </form.Form>
+        </form.AppForm>
       )}
     </Dialog>
   );
