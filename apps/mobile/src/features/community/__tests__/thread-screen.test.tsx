@@ -86,7 +86,9 @@ describe("ThreadScreen", () => {
     await fireEvent.changeText(screen.getByTestId("reply-input"), "こちらこそ！");
     await fireEvent.press(screen.getByTestId("reply-send"));
     await waitFor(() =>
-      expect(written).toEqual([{ threadId: "t1", body: "こちらこそ！", replyToId: "r1" }]),
+      expect(written).toEqual([
+        { threadId: "t1", body: "こちらこそ！", assetIds: [], stampId: "", replyToId: "r1" },
+      ]),
     );
     expect(await screen.findByText("こちらこそ！")).toBeOnTheScreen();
   });

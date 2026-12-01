@@ -276,6 +276,7 @@ export default {
   poll: {
     title: "アンケート",
     add: "アンケートをつける",
+    remove: "アンケートをはずす",
     option: "選択肢{{index}}",
     addOption: "選択肢を追加",
     removeOption: "選択肢{{index}}を消す",

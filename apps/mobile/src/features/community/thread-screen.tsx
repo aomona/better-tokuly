@@ -12,7 +12,7 @@ import {
 } from "@tokuly/core/community";
 import { Image } from "expo-image";
 import { router, Stack } from "expo-router";
-import { Bell, Heart, SendHorizontal, X } from "lucide-react-native";
+import { Bell, Heart, ImagePlus, SendHorizontal, Sticker, X } from "lucide-react-native";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -27,11 +27,24 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { EmptyState, Spinner } from "#/components/page";
 import { useEngagement, useLike } from "#/features/engagement/data";
+import { PhotoStrip } from "#/features/media/photo-strip";
+import { usePhotoUploads } from "#/features/media/photos";
+import { StampPicker } from "#/features/stamps/picker";
+import { StampImage } from "#/features/stamps/stamp-image";
 import { mediaUrl } from "#/lib/config";
 import { errorMessage } from "#/lib/errors";
 import { usePullRefresh } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
-import { asAccount, boardClient, itemsOf, NS, useCommunity, useReplies, useThread } from "./data";
+import {
+  asAccount,
+  boardClient,
+  itemsOf,
+  MAX_IMAGES,
+  NS,
+  useCommunity,
+  useReplies,
+  useThread,
+} from "./data";
 import { Byline } from "./parts";
 import { PollCard } from "./poll";
 
@@ -223,6 +236,7 @@ function ThreadHead({ thread, member }: { thread: community.Thread; member: bool
       )}
       <Body text={thread.body} mentions={thread.mentions} />
       <Images images={thread.images} />
+      {thread.stamp && <StampImage stamp={thread.stamp} size={120} />}
       <PollCard thread={thread} canVote={member} />
       {thread.tags.length > 0 && (
         <Text className="text-sm font-bold text-brand">
@@ -301,6 +315,7 @@ function ReplyRow({ reply, onReply }: { reply: community.Reply; onReply(): void 
       )}
       <Body text={reply.body} mentions={reply.mentions} />
       <Images images={reply.images} />
+      {reply.stamp && <StampImage stamp={reply.stamp} size={96} />}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("reply.replyTo", { number: reply.number })}
@@ -338,8 +353,11 @@ function ReplyComposer({
   const { t, i18n } = useTranslation(NS);
   const { colors } = useTheme();
   const queryClient = useQueryClient();
+  const { t: tm } = useTranslation("mobile");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const [pickingStamp, setPickingStamp] = useState(false);
+  const photos = usePhotoUploads(MAX_IMAGES);
 
   if (!thread.viewer?.canReply)
     return (
@@ -351,21 +369,29 @@ function ReplyComposer({
       </Text>
     );
 
-  const send = async () => {
-    const text = body.trim();
-    if (!text || sending) return;
+  const ready =
+    (Boolean(body.trim()) || photos.photos.length > 0) && !photos.busy && !photos.failed;
+
+  /** Sends what is written, or only `stamp` (a stamp goes out the moment it is picked). */
+  const send = async (stamp?: common.StampRef) => {
+    if ((!stamp && !ready) || sending) return;
     setSending(true);
     try {
       const answer = await asAccount(() =>
         boardClient().createReply({
           threadId: thread.id,
-          body: text,
+          body: stamp ? "" : body.trim(),
+          assetIds: stamp ? [] : photos.assetIds,
+          stampId: stamp?.id ?? "",
           replyToId: replyTo?.id ?? "",
         }),
       );
       if (!answer) return;
       const { reply } = answer;
-      setBody("");
+      if (!stamp) {
+        setBody("");
+        photos.clear();
+      }
       onClearReplyTo();
       if (reply) {
         upsertReply(queryClient, reply);
@@ -404,7 +430,34 @@ function ReplyComposer({
           </Pressable>
         </View>
       )}
-      <View className="flex-row items-end gap-2">
+      <PhotoStrip photos={photos.photos} onRemove={photos.remove} />
+      <View className="flex-row items-end gap-1">
+        <Pressable
+          testID="reply-add-photo"
+          accessibilityRole="button"
+          accessibilityLabel={t("compose.addImage")}
+          disabled={photos.full}
+          onPress={async () => {
+            try {
+              if ((await photos.pick()) === "denied") Alert.alert(tm("chat.photoDenied"));
+            } catch (error) {
+              complain(error);
+            }
+          }}
+          className={`size-11 items-center justify-center ${photos.full ? "opacity-40" : ""}`}
+        >
+          <ImagePlus size={22} color={colors.brand} />
+        </Pressable>
+        <Pressable
+          testID="reply-add-stamp"
+          accessibilityRole="button"
+          accessibilityLabel={t("compose.stamp")}
+          disabled={sending}
+          onPress={() => setPickingStamp(true)}
+          className="size-11 items-center justify-center"
+        >
+          <Sticker size={22} color={colors.brand} />
+        </Pressable>
         <TextInput
           testID="reply-input"
           accessibilityLabel={t("compose.reply")}
@@ -420,16 +473,21 @@ function ReplyComposer({
           testID="reply-send"
           accessibilityRole="button"
           accessibilityLabel={t("compose.send")}
-          disabled={!body.trim() || sending}
+          disabled={!ready || sending}
           onPress={() => void send()}
-          className={`size-11 items-center justify-center rounded-full ${body.trim() ? "bg-brand" : "bg-surface-3"}`}
+          className={`size-11 items-center justify-center rounded-full ${ready ? "bg-brand" : "bg-surface-3"}`}
         >
-          <SendHorizontal
-            size={20}
-            color={body.trim() ? colors["on-brand"] : colors["ink-faint"]}
-          />
+          <SendHorizontal size={20} color={ready ? colors["on-brand"] : colors["ink-faint"]} />
         </Pressable>
       </View>
+      <StampPicker
+        visible={pickingStamp}
+        onPick={(stamp) => {
+          setPickingStamp(false);
+          void send(stamp);
+        }}
+        onClose={() => setPickingStamp(false)}
+      />
     </View>
   );
 }

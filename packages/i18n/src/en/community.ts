@@ -276,6 +276,7 @@ export default {
   poll: {
     title: "Poll",
     add: "Add a poll",
+    remove: "Remove the poll",
     option: "Option {{index}}",
     addOption: "Add an option",
     removeOption: "Remove option {{index}}",

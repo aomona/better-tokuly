@@ -1,6 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type common, community, errorReason, fromDate } from "@tokuly/api";
-import { can, communityKeys, parseTags, pseudonymName, upsertReply } from "@tokuly/core/community";
+import { type common, community, errorReason } from "@tokuly/api";
+import {
+  can,
+  communityKeys,
+  emptyThreadPoll,
+  pollReady as isPollReady,
+  POLL_DEADLINES,
+  POLL_MAX_OPTIONS,
+  POLL_OPTION_MAX_CHARS,
+  parseTags,
+  pollInput,
+  pseudonymName,
+  type ThreadPollDraft,
+  upsertReply,
+} from "@tokuly/core/community";
 import { BarChart3, Plus, Smile, Sticker, Trash2, VenetianMask, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -199,14 +212,6 @@ function announcePost(
   else toast.success(t(what === "thread" ? "compose.posted" : "compose.replied"));
 }
 
-const DEADLINES = [
-  { value: "0", key: "none", hours: 0 },
-  { value: "1", key: "hour", hours: 1 },
-  { value: "24", key: "day", hours: 24 },
-  { value: "72", key: "days3", hours: 72 },
-  { value: "168", key: "week", hours: 168 },
-] as const;
-
 /** Starting a thread: where, a title, and at least one of text, pictures, a stamp or a poll. */
 export function ThreadComposer({
   community: c,
@@ -234,7 +239,7 @@ export function ThreadComposer({
   const [body, setBody] = useState("");
   const [tags, setTags] = useState("");
   const [stamp, setStamp] = useState<common.StampRef>();
-  const [poll, setPoll] = useState<{ options: string[]; multiple: boolean; hours: string }>();
+  const [poll, setPoll] = useState<ThreadPollDraft>();
   const attachments = useImageAttachments(4);
   const wait = useSlowWait(channel?.id);
 
@@ -247,33 +252,23 @@ export function ThreadComposer({
     attachments.reset();
   };
 
-  const pollOptions = poll?.options.map((option) => option.trim()).filter(Boolean) ?? [];
-  const pollReady =
-    !poll || (pollOptions.length >= 2 && new Set(pollOptions).size === pollOptions.length);
+  const pollReady = !poll || isPollReady(poll);
   const hasContent =
     Boolean(body.trim()) || attachments.assetIds.length > 0 || Boolean(stamp) || Boolean(poll);
   const ready =
     Boolean(channel) && Boolean(title.trim()) && hasContent && pollReady && !attachments.uploading;
 
   const create = useMutation({
-    mutationFn: () => {
-      const hours = Number(poll?.hours ?? 0);
-      return boardClient().createThread({
+    mutationFn: () =>
+      boardClient().createThread({
         channelId: channel?.id ?? "",
         title: title.trim(),
         body: body.trim(),
         assetIds: attachments.assetIds,
         stampId: stamp?.id ?? "",
         tags: parseTags(tags, 5),
-        poll: poll
-          ? {
-              options: pollOptions,
-              multipleChoice: poll.multiple,
-              closesAt: hours > 0 ? fromDate(new Date(Date.now() + hours * 3_600_000)) : undefined,
-            }
-          : undefined,
-      });
-    },
+        poll: poll ? pollInput(poll) : undefined,
+      }),
     onSuccess: ({ thread }) => {
       if (!thread || !channel) return;
       recordEmojiUse(shortcodesIn(`${title} ${body}`));
@@ -352,9 +347,7 @@ export function ThreadComposer({
                   type="button"
                   aria-label={t("poll.add")}
                   aria-pressed={Boolean(poll)}
-                  onClick={() =>
-                    setPoll(poll ? undefined : { options: ["", ""], multiple: false, hours: "0" })
-                  }
+                  onClick={() => setPoll(poll ? undefined : emptyThreadPoll())}
                   className={cn(
                     "grid size-10 place-items-center rounded-full hover:bg-surface-2",
                     poll ? "text-brand" : "text-ink-soft",
@@ -377,7 +370,7 @@ export function ThreadComposer({
                     aria-label={t("poll.option", { index: index + 1 })}
                     placeholder={t("poll.option", { index: index + 1 })}
                     value={option}
-                    maxLength={80}
+                    maxLength={POLL_OPTION_MAX_CHARS}
                     onChange={(event) =>
                       setPoll({
                         ...poll,
@@ -401,7 +394,7 @@ export function ThreadComposer({
                   )}
                 </div>
               ))}
-              {poll.options.length < 6 && (
+              {poll.options.length < POLL_MAX_OPTIONS && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -419,10 +412,10 @@ export function ThreadComposer({
               />
               <SelectField
                 label={t("poll.deadline")}
-                value={poll.hours}
-                onChange={(hours) => setPoll({ ...poll, hours })}
-                options={DEADLINES.map(({ value, key }) => ({
-                  value,
+                value={String(poll.hours)}
+                onChange={(hours) => setPoll({ ...poll, hours: Number(hours) })}
+                options={POLL_DEADLINES.map(({ hours, key }) => ({
+                  value: String(hours),
                   label: t(`poll.deadlines.${key}`),
                 }))}
               />

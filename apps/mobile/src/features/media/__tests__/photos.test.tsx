@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { pickFromLibrary } from "#/features/media/pick";
 import { uploadFile } from "#/features/media/upload";
 import type { Account } from "#/features/session/account";
-import { useNotePhotos } from "../photos";
+import { usePhotoUploads } from "../photos";
 
 let mockActive: Account | null = null;
 jest.mock("#/features/session/account", () => ({
@@ -19,7 +19,7 @@ jest.mock("#/platform/transfer", () => ({
 const account = (name: string) => ({ sessionId: name, userId: name, api: {} }) as Account;
 const PHOTO = { uri: "file:///photo.jpg", name: "photo.jpg", contentType: "image/jpeg" };
 
-describe("the photos of a note being written", () => {
+describe("the photos of a post being written", () => {
   beforeEach(() => jest.mocked(uploadFile).mockReset());
 
   it("go up as the account that opened the library", async () => {
@@ -27,7 +27,7 @@ describe("the photos of a note being written", () => {
     mockActive = main;
     jest.mocked(pickFromLibrary).mockResolvedValue({ media: [PHOTO] } as never);
     jest.mocked(uploadFile).mockResolvedValue({ id: "asset-1" } as never);
-    const { result } = await renderHook(() => useNotePhotos());
+    const { result } = await renderHook(() => usePhotoUploads(10));
 
     await act(() => result.current.pick());
     expect(jest.mocked(uploadFile).mock.calls[0]?.[0]).toBe(main);
@@ -42,7 +42,7 @@ describe("the photos of a note being written", () => {
       mockActive = account("ura");
       return { media: [PHOTO] } as never;
     });
-    const { result } = await renderHook(() => useNotePhotos());
+    const { result } = await renderHook(() => usePhotoUploads(10));
 
     await act(() => result.current.pick());
     expect(uploadFile).not.toHaveBeenCalled();

@@ -21,6 +21,9 @@ export const boardClient = () => api().service(community.CommunityBoardService);
 export const discoveryClient = () => api().service(community.CommunityDiscoveryService);
 export const eventClient = () => api().service(community.CommunityEventService);
 
+/** The most pictures a thread or a reply takes (the server's limit). */
+export const MAX_IMAGES = 4;
+
 /** Strings of this area (`@tokuly/i18n`). */
 export const NS = "community";
 

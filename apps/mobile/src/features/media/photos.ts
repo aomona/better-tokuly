@@ -5,10 +5,7 @@ import { uploadFile } from "#/features/media/upload";
 import { type Account, currentAccount, isActive } from "#/features/session/account";
 import { forgetFiles, keepFile } from "#/platform/transfer";
 
-/** The most photos a note takes (the server's limit). */
-export const MAX_PHOTOS = 10;
-
-export interface NotePhoto {
+export interface PendingPhoto {
   key: string;
   /** What the tile shows: the picked file, or a draft's stored image. */
   uri: string;
@@ -21,7 +18,8 @@ export interface NotePhoto {
 let counter = 0;
 
 /**
- * The photos of a note being written. Each goes up as soon as it is picked,
+ * The photos of a post being written (a note, a community thread or reply:
+ * uploads of purpose NOTE_IMAGE), `max` at most. Each goes up as soon as it is picked,
  * as the account that opened the library (captured before the library is
  * awaited: pictures chosen after another account took over, or after the
  * composer closed, are dropped; the upload stops when that account is no
@@ -29,8 +27,8 @@ let counter = 0;
  * the composer stops what is still going and throws the copies away; the
  * server drops unused uploads itself.
  */
-export function useNotePhotos(initial: NotePhoto[] = []) {
-  const [photos, setPhotos] = useState<NotePhoto[]>(initial);
+export function usePhotoUploads(max: number, initial: PendingPhoto[] = []) {
+  const [photos, setPhotos] = useState<PendingPhoto[]>(initial);
   const aborts = useRef(new Map<string, AbortController>());
   const closed = useRef(false);
   useEffect(() => {
@@ -45,7 +43,7 @@ export function useNotePhotos(initial: NotePhoto[] = []) {
     };
   }, []);
 
-  const patch = (key: string, change: Partial<NotePhoto>) =>
+  const patch = (key: string, change: Partial<PendingPhoto>) =>
     setPhotos((current) =>
       current.map((photo) => (photo.key === key ? { ...photo, ...change } : photo)),
     );
@@ -82,7 +80,7 @@ export function useNotePhotos(initial: NotePhoto[] = []) {
   /** Picks photos from the library; `"denied"` when the library may not be read. */
   const pick = async (): Promise<"denied" | undefined> => {
     const account = currentAccount();
-    const room = MAX_PHOTOS - photos.length;
+    const room = max - photos.length;
     if (!account || room <= 0) return;
     const result = await pickFromLibrary({ kinds: ["images"], limit: room });
     if (!result) return;
@@ -91,7 +89,7 @@ export function useNotePhotos(initial: NotePhoto[] = []) {
     if (closed.current || !isActive(account)) return;
     const added = result.media.map((picked) => ({
       picked,
-      key: `note-photo-${Date.now()}-${counter++}`,
+      key: `photo-${Date.now()}-${counter++}`,
     }));
     setPhotos((current) => [
       ...current,
@@ -105,8 +103,13 @@ export function useNotePhotos(initial: NotePhoto[] = []) {
     setPhotos((current) => current.filter((photo) => photo.key !== key));
   };
 
+  /** Empties the row once what was written went out (the uploads are used by then). */
+  const clear = () => setPhotos([]);
+
   return {
     photos,
+    clear,
+    full: photos.length >= max,
     pick,
     remove,
     busy: photos.some((photo) => !photo.assetId && !photo.error),

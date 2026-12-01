@@ -17,7 +17,6 @@ import {
   replyAudience,
 } from "@tokuly/core/notes";
 import { randomUUID } from "expo-crypto";
-import { Image } from "expo-image";
 import { router, useNavigation, usePreventRemove } from "expo-router";
 import { BarChart3, ImagePlus, Smile, Sticker, TriangleAlert, X } from "lucide-react-native";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
@@ -35,6 +34,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { EmojiPicker } from "#/features/emoji/picker";
+import { PhotoStrip } from "#/features/media/photo-strip";
+import { type PendingPhoto, usePhotoUploads } from "#/features/media/photos";
 import { useStamp } from "#/features/stamps/data";
 import { StampPicker } from "#/features/stamps/picker";
 import { StampImage } from "#/features/stamps/stamp-image";
@@ -53,9 +54,11 @@ import {
   useNoteRules,
 } from "./data";
 import { imageSource } from "./media";
-import { type NotePhoto, useNotePhotos } from "./photos";
 import { PollEditor } from "./poll-editor";
 import { NoteRichText } from "./rich-text";
+
+/** The most photos a note takes (the server's limit). */
+const MAX_PHOTOS = 10;
 
 /** The count shows once a note gets long. */
 const COUNT_FROM = NOTE_MAX_CHARS - 500;
@@ -145,7 +148,7 @@ function RulesAgreement({ rules }: { rules: notes.GetNoteRulesResponse }) {
   );
 }
 
-const photosOfDraft = (draft: notes.Draft | undefined): NotePhoto[] =>
+const photosOfDraft = (draft: notes.Draft | undefined): PendingPhoto[] =>
   (draft?.attachments ?? []).map((attachment) => ({
     key: attachment.assetId,
     uri: imageSource(attachment.image, 120) ?? attachment.url,
@@ -199,7 +202,7 @@ function Composer({
         }
       : undefined,
   );
-  const photos = useNotePhotos(photosOfDraft(draft));
+  const photos = usePhotoUploads(MAX_PHOTOS, photosOfDraft(draft));
   // A draft keeps only its stamp's ID: the picture is looked up until another is picked.
   // One that can no longer be used (its pack taken out, the stamp deleted) is left out.
   const [stamp, setStamp] = useState<common.StampRef>();
@@ -434,41 +437,7 @@ function Composer({
               className="h-11 py-0 rounded-control bg-surface px-4 text-base text-ink"
             />
           )}
-          {photos.photos.length > 0 && (
-            <ScrollView horizontal contentContainerClassName="gap-2">
-              {photos.photos.map((photo) => (
-                <View key={photo.key} className="size-24 overflow-hidden rounded-2xl bg-surface-3">
-                  <Image
-                    source={photo.uri}
-                    contentFit="cover"
-                    style={{ width: "100%", height: "100%" }}
-                  />
-                  {!photo.assetId && !photo.error && (
-                    <View className="absolute inset-0 items-center justify-center bg-black/40">
-                      <Text className="font-black text-white">
-                        {Math.round(photo.progress * 100)}%
-                      </Text>
-                    </View>
-                  )}
-                  {photo.error !== undefined && (
-                    <View className="absolute inset-0 items-center justify-center bg-danger/70 px-1">
-                      <Text className="text-center text-xs font-black text-white" numberOfLines={3}>
-                        {errorMessage(photo.error, { namespace: "notes" })}
-                      </Text>
-                    </View>
-                  )}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("uploads.remove")}
-                    onPress={() => photos.remove(photo.key)}
-                    className="absolute top-1 right-1 rounded-full bg-black/60 p-1"
-                  >
-                    <X color="#ffffff" size={14} />
-                  </Pressable>
-                </View>
-              ))}
-            </ScrollView>
-          )}
+          <PhotoStrip photos={photos.photos} onRemove={photos.remove} />
           {shownStamp && (
             <View className="self-start">
               <StampImage stamp={shownStamp} size={112} />
@@ -512,7 +481,7 @@ function Composer({
             testID="note-add-photo"
             accessibilityRole="button"
             accessibilityLabel={t("compose.addMedia")}
-            disabled={photos.photos.length >= 10}
+            disabled={photos.full}
             onPress={async () => {
               try {
                 if ((await photos.pick()) === "denied") Alert.alert(tm("chat.photoDenied"));
