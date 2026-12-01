@@ -1,0 +1,229 @@
+#!/bin/sh
+# Tokuly sh SDK — command-line client (POSIX sh).
+#
+# Usage:
+#   tokuly [options] list-services
+#   tokuly [options] list-methods <Service>
+#   tokuly [options] describe [Service[/Method]]
+#   tokuly [options] call <Service> <Method> [json-body|@file|-] [options]
+#   tokuly [options] stream <Service> <Method> [json-body|@file|-] [options]
+#   tokuly version
+#
+# Options may be given before the command or (for call/stream) after it.
+# The last of --body / --body-file / positional wins as the request body.
+#
+# Options (also available as environment, flags win):
+#   --base-url URL      TOKULY_BASE_URL
+#   --token TOKEN       TOKULY_TOKEN
+#   --timeout SECS      TOKULY_TIMEOUT (default 30)
+#   --platform NAME     TOKULY_CLIENT_PLATFORM
+#   --header "N: v"     extra header (repeatable)
+#   --field k=v         set a top-level protoJSON string field (repeatable)
+#   --body JSON         request body (alternative to positional arg)
+#   --body-file FILE    request body from file
+#   --pretty            pretty-print unary JSON responses with jq
+#   -h, --help          this help
+#
+# Examples:
+#   export TOKULY_BASE_URL=http://127.0.0.1:8080 TOKULY_TOKEN=secret
+#   tokuly call tokuly.identity.v1.AuthService GetAuthCapabilities
+#   tokuly call tokuly.identity.v1.AuthService CheckHandle '{"handle":"alice"}'
+#   tokuly call tokuly.identity.v1.AuthService CheckHandle --field handle=alice
+#   tokuly stream tokuly.geo.v1.LocationService WatchFriendLocations '{}'
+set -eu
+
+# Resolve lib dir from this script's location (no readlink dependency).
+_TOKULY_BIN_DIR=$(dirname "$0")
+_TOKULY_LIB_DIR=$_TOKULY_BIN_DIR/../lib
+# Normalize ./x and trailing /. Keep it simple and dependency-free.
+case "$_TOKULY_LIB_DIR" in
+  */.) _TOKULY_LIB_DIR=${_TOKULY_LIB_DIR%/.} ;;
+esac
+TOKULY_LIB_DIR=$_TOKULY_LIB_DIR
+export TOKULY_LIB_DIR
+
+# shellcheck disable=SC1091
+. "$TOKULY_LIB_DIR/tokuly.sh"
+
+usage() {
+  sed -n '2,/^set -eu$/p' "$0" | sed 's/^# \?//'
+}
+
+fail() {
+  printf 'tokuly: %s\n' "$1" >&2
+  exit 2
+}
+
+# --- option parsing ----------------------------------------------------------
+_BODY="" _BODY_FILE="" _PRETTY=0
+_FIELDS=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --base-url) [ $# -ge 2 ] || fail "--base-url needs a value"; TOKULY_BASE_URL=$2; shift 2 ;;
+    --base-url=*) TOKULY_BASE_URL=${1#--base-url=}; shift ;;
+    --token) [ $# -ge 2 ] || fail "--token needs a value"; TOKULY_TOKEN=$2; shift 2 ;;
+    --token=*) TOKULY_TOKEN=${1#--token=}; shift ;;
+    --timeout) [ $# -ge 2 ] || fail "--timeout needs a value"; TOKULY_TIMEOUT=$2; shift 2 ;;
+    --timeout=*) TOKULY_TIMEOUT=${1#--timeout=}; shift ;;
+    --platform) [ $# -ge 2 ] || fail "--platform needs a value"; TOKULY_CLIENT_PLATFORM=$2; shift 2 ;;
+    --platform=*) TOKULY_CLIENT_PLATFORM=${1#--platform=}; shift ;;
+    --header) [ $# -ge 2 ] || fail "--header needs a value";
+      if [ -z "${TOKULY_EXTRA_HEADERS:-}" ]; then TOKULY_EXTRA_HEADERS=$2;
+      else TOKULY_EXTRA_HEADERS="$TOKULY_EXTRA_HEADERS
+$2"; fi
+      export TOKULY_EXTRA_HEADERS; shift 2 ;;
+    --header=*) _h=${1#--header=};
+      if [ -z "${TOKULY_EXTRA_HEADERS:-}" ]; then TOKULY_EXTRA_HEADERS=$_h;
+      else TOKULY_EXTRA_HEADERS="$TOKULY_EXTRA_HEADERS
+$_h"; fi
+      export TOKULY_EXTRA_HEADERS; unset _h; shift ;;
+    --field) [ $# -ge 2 ] || fail "--field needs a value (k=v)"; _FIELDS="$_FIELDS
+$2"; shift 2 ;;
+    --field=*) _FIELDS="$_FIELDS
+${1#--field=}"; shift ;;
+    --body) [ $# -ge 2 ] || fail "--body needs a value"; _BODY=$2; shift 2 ;;
+    --body=*) _BODY=${1#--body=}; shift ;;
+    --body-file) [ $# -ge 2 ] || fail "--body-file needs a value"; _BODY_FILE=$2; shift 2 ;;
+    --body-file=*) _BODY_FILE=${1#--body-file=}; shift ;;
+    --pretty) _PRETTY=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) fail "unknown option: $1 (see --help)" ;;
+    *) break ;;
+  esac
+done
+
+export TOKULY_BASE_URL TOKULY_TOKEN TOKULY_TIMEOUT TOKULY_CLIENT_PLATFORM 2>/dev/null || true
+
+# Merge --field k=v pairs into the resolved body (string values only;
+# numbers/bools/objects belong in --body JSON). --field wins over --body keys.
+apply_fields() {
+  _b=$1
+  [ -n "$_FIELDS" ] || { printf '%s' "$_b"; return 0; }
+  _f=$(printf '%s' "$_FIELDS" | grep -v '^$' | jq -R -s '
+    split("\n") | map(select(length > 0)) |
+    map(split("=") | {(.[0]): (.[1:] | join("="))}) | add // {}')
+  printf '%s' "$_b" | jq -c --argjson f "$_f" '. * $f'
+}
+
+resolve_body() {
+  # $1 = positional body (may be empty)
+  if [ -n "$_BODY_FILE" ] && [ -n "$_BODY" ]; then
+    fail "use only one of --body and --body-file"
+  fi
+  if [ -n "$_BODY_FILE" ]; then
+    [ -f "$_BODY_FILE" ] || fail "body file not found: $_BODY_FILE"
+    _b=$(cat "$_BODY_FILE")
+  elif [ -n "$_BODY" ]; then
+    _b=$_BODY
+  elif [ -n "${1:-}" ]; then
+    _b=$1
+  else
+    _b='{}'
+  fi
+  # Positional @file / - pass through untouched (fields cannot merge there
+  # without an extra read; document and keep the literal semantics).
+  case "$_b" in
+    @*|-)
+      if [ -n "$_FIELDS" ]; then
+        fail "--field cannot be combined with @file/- input; use --body JSON instead"
+      fi
+      printf '%s' "$_b"
+      ;;
+    *)
+      apply_fields "$_b"
+      ;;
+  esac
+}
+
+[ $# -ge 1 ] || { usage >&2; exit 2; }
+_CMD=$1; shift
+
+# Parses options that may appear after `call`/`stream <Service> <Method>`:
+# at most one positional body plus --body/--body-file/--field/--pretty/--header
+# and the standard connection overrides. Sets _posbody.
+parse_call_args() {
+  _posbody=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --base-url) [ $# -ge 2 ] || fail "--base-url needs a value"; TOKULY_BASE_URL=$2; shift 2 ;;
+      --base-url=*) TOKULY_BASE_URL=${1#--base-url=}; shift ;;
+      --token) [ $# -ge 2 ] || fail "--token needs a value"; TOKULY_TOKEN=$2; shift 2 ;;
+      --token=*) TOKULY_TOKEN=${1#--token=}; shift ;;
+      --timeout) [ $# -ge 2 ] || fail "--timeout needs a value"; TOKULY_TIMEOUT=$2; shift 2 ;;
+      --timeout=*) TOKULY_TIMEOUT=${1#--timeout=}; shift ;;
+      --platform) [ $# -ge 2 ] || fail "--platform needs a value"; TOKULY_CLIENT_PLATFORM=$2; shift 2 ;;
+      --platform=*) TOKULY_CLIENT_PLATFORM=${1#--platform=}; shift ;;
+      --header) [ $# -ge 2 ] || fail "--header needs a value";
+        if [ -z "${TOKULY_EXTRA_HEADERS:-}" ]; then TOKULY_EXTRA_HEADERS=$2;
+        else TOKULY_EXTRA_HEADERS="$TOKULY_EXTRA_HEADERS
+$2"; fi
+        export TOKULY_EXTRA_HEADERS; shift 2 ;;
+      --header=*) _h=${1#--header=};
+        if [ -z "${TOKULY_EXTRA_HEADERS:-}" ]; then TOKULY_EXTRA_HEADERS=$_h;
+        else TOKULY_EXTRA_HEADERS="$TOKULY_EXTRA_HEADERS
+$_h"; fi
+        export TOKULY_EXTRA_HEADERS; unset _h; shift ;;
+      --field) [ $# -ge 2 ] || fail "--field needs a value (k=v)"; _FIELDS="$_FIELDS
+$2"; shift 2 ;;
+      --field=*) _FIELDS="$_FIELDS
+${1#--field=}"; shift ;;
+      --body) [ $# -ge 2 ] || fail "--body needs a value"; _BODY=$2; shift 2 ;;
+      --body=*) _BODY=${1#--body=}; shift ;;
+      --body-file) [ $# -ge 2 ] || fail "--body-file needs a value"; _BODY_FILE=$2; shift 2 ;;
+      --body-file=*) _BODY_FILE=${1#--body-file=}; shift ;;
+      --pretty) _PRETTY=1; shift ;;
+      -h|--help) usage; exit 0 ;;
+      --) shift; [ $# -gt 0 ] || break
+        [ -n "$_posbody" ] && fail "only one positional body allowed"
+        _posbody=$1; shift; ;;
+      -*) fail "unknown option: $1 (see --help)" ;;
+      *)
+        [ -n "$_posbody" ] && fail "only one positional body allowed"
+        _posbody=$1; shift ;;
+    esac
+  done
+}
+
+case "$_CMD" in
+  version|--version|-V)
+    tokuly_version
+    ;;
+  help|--help|-h)
+    usage
+    ;;
+  list-services)
+    tokuly_list_services
+    ;;
+  list-methods)
+    [ $# -ge 1 ] || fail "usage: tokuly list-methods <Service>"
+    tokuly_list_methods "$1"
+    ;;
+  describe)
+    tokuly_describe "$@"
+    ;;
+  call)
+    [ $# -ge 2 ] || fail "usage: tokuly call <Service> <Method> [body] [options]"
+    _s=$1 _m=$2; shift 2
+    parse_call_args "$@"
+    _body=$(resolve_body "$_posbody")
+    unset _posbody
+    if [ "$_PRETTY" -eq 1 ]; then
+      tokuly_call "$_s" "$_m" "$_body" | jq .
+    else
+      tokuly_call "$_s" "$_m" "$_body"
+    fi
+    ;;
+  stream)
+    [ $# -ge 2 ] || fail "usage: tokuly stream <Service> <Method> [body] [options]"
+    _s=$1 _m=$2; shift 2
+    parse_call_args "$@"
+    _body=$(resolve_body "$_posbody")
+    unset _posbody
+    tokuly_stream "$_s" "$_m" "$_body"
+    ;;
+  *)
+    fail "unknown command: $_CMD (see --help)"
+    ;;
+esac
