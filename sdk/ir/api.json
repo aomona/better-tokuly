@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "generator": "sdk/ir/generate.py",
-  "descriptorSha256": "fe531241b33992d7afbfa02515ac69544eaf9ccad9e221296ec13db270cd7289",
+  "descriptorSha256": "bf5af71a57d0c04fb1a45436ce515d4140f09191a44c3cfda8d19ce22d675bc7",
   "summary": {
     "fileCount": 29,
     "messageCount": 3006,
@@ -71748,6 +71748,14 @@
           "proto3Optional": false,
           "typeName": "tokuly.notify.v1.UnreadCount",
           "mapEntry": false
+        },
+        {
+          "name": "silent",
+          "jsonName": "silent",
+          "number": 3,
+          "cardinality": "optional",
+          "kind": "bool",
+          "proto3Optional": false
         }
       ],
       "oneofs": [],

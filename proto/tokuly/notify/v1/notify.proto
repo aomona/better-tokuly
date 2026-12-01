@@ -561,6 +561,10 @@ message NotifyEvent {
 message NotificationReceived {
   Notification notification = 1;
   UnreadCount unread = 2;
+  // The producing domain asked for no push (an inbox-only notice, such as a
+  // purchase the buyer just made or a repeated reaction): clients record the
+  // entry without announcing it (no toast, no sound).
+  bool silent = 3;
 }
 
 // Entries were marked read, possibly on another device.

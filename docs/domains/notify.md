@@ -173,6 +173,8 @@ Consumed (durable consumer `notify`; the topic list is `TOPICS` in `crates/notif
 `NotifyEvent`, to every connection of the user:
 
 - `received` — a new inbox entry, or a collapsed one replaced by a newer event (same `id`), with the unread counts.
+  `silent` is set when the producer asked for no push (`NotificationRequest::inbox_only`): the web records the entry
+  without a toast, as the phone gets no push for it.
 - `read` / `removed` — entries were marked read / deleted, possibly on another device; lists the IDs, or sets `bulk`
   when more than 200 changed. `removed` is also how withdrawn content leaves the inbox.
 
