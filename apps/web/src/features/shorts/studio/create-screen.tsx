@@ -304,6 +304,7 @@ export function CreateScreen({ search }: { search: CreateSearch }) {
           action={
             <Link
               to="/studio/channels/new"
+              search={{ ...search, resume: "shorts" }}
               className="pressable sticker inline-flex h-11 items-center gap-2 rounded-full bg-brand px-5 font-bold text-on-brand"
             >
               <Plus className="size-4" />

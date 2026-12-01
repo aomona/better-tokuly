@@ -12,7 +12,7 @@ import { useTranslation } from "#/lib/use-translation";
 const { StreamStatus } = live;
 
 /** Streaming needs a channel: where to make one. */
-export function NoChannel() {
+export function NoChannel({ resumeCreation = false }: { resumeCreation?: boolean }) {
   const { t } = useTranslation("live");
   return (
     <EmptyState
@@ -22,6 +22,7 @@ export function NoChannel() {
       action={
         <Link
           to="/studio/channels/new"
+          search={resumeCreation ? { resume: "live" } : undefined}
           className="pressable sticker inline-flex h-11 items-center rounded-full bg-brand px-5 font-bold text-on-brand"
         >
           {t("studio.createChannel")}
