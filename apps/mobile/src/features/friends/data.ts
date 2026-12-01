@@ -4,6 +4,7 @@ import { FRIEND_PUSHES, followKeys, friendKeys, friendQueries } from "@tokuly/co
 import { reread, rereadOnWelcome } from "@tokuly/core/query";
 import { useEffect } from "react";
 import { Alert } from "react-native";
+import { asAccount } from "#/features/session/as-account";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
 import i18n from "#/lib/i18n";
@@ -34,15 +35,20 @@ export const useMyInvite = () => useQuery(friendQueries.invite(friendClient));
 const t = (key: string, options?: Record<string, unknown>) =>
   i18n.t(key, { ns: "friends", ...options });
 
-/** After any answer or request everything social is read again (`friendKeys.all`). */
+/**
+ * A request or an answer, as the account that tapped (`asAccount`: what comes
+ * back after another account took over is not shown). After it everything
+ * social is read again (`friendKeys.all`).
+ */
 function useSocialMutation<T>(
   run: (input: T) => Promise<unknown>,
   done: (input: T) => string | null,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: run,
-    onSuccess: (_result, input) => {
+    mutationFn: (input: T) => asAccount(() => run(input)),
+    onSuccess: (result, input) => {
+      if (result === undefined) return;
       const message = done(input);
       if (message) Alert.alert(message);
     },

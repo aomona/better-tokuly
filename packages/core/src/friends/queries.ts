@@ -37,4 +37,11 @@ export const friendQueries = {
     queryKey: friendKeys.invite,
     queryFn: () => client().getMyInvite({}),
   }),
+
+  /** Whose an invite code is, and what the viewer is to them; works signed out. */
+  resolvedInvite: (client: Friends, code: string) => ({
+    queryKey: friendKeys.resolvedInvite(code),
+    queryFn: () => client().resolveInvite({ code }),
+    retry: false,
+  }),
 };

@@ -68,3 +68,18 @@ CDN が公開しているアドレス範囲を 2 か所に足してください�
 - Caddy: [`infra/caddy/Caddyfile`](../infra/caddy/Caddyfile) の先頭にグローバル設定
   `{ servers { trusted_proxies static <範囲…> } }` を足す。
 - Tokuly: `TOKULY_TRUSTED_PROXIES` と `TOKULY_RT_TRUSTED_PROXIES` に、既定値に加えて同じ範囲。
+
+## 招待リンクをアプリで開くとき（Android）
+
+ともだちの招待リンク（`https://<あなたのドメイン>/invite/<コード>`）は、ふだんは Web の招待ページを開き、
+そこの「アプリで開く」（`tokuly://invite/<コード>`）でアプリに移ります。リンクから直接アプリを開く
+（Android App Links）には、アプリを自分のドメインに向けてビルドし、その署名鍵をサーバーに教えます。
+
+- アプリ: `EXPO_PUBLIC_TOKULY_URL=https://<あなたのドメイン>` でビルドする（`https` のときだけ、
+  `/invite/` のリンクを受け取る設定が入ります）。
+- サーバー: `TOKULY_ANDROID_CERT_SHA256` に、そのビルドの署名鍵の SHA-256 フィンガープリント
+  （`AB:CD:…`。複数ならカンマ区切り）を入れる。パッケージ名を変えたなら `TOKULY_ANDROID_PACKAGE` も。
+  Web が `/.well-known/assetlinks.json` で答えるようになり、Android がそれを確かめます。未設定なら 404 です。
+
+iOS の Universal Links はビルドする人の Apple のチーム ID とエンタイトルメントが要るため、まだありません。
+iOS では「アプリで開く」を使います。

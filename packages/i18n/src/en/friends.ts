@@ -50,6 +50,22 @@ export default {
     share: "Share this link with others!",
     intros: "{{count}} people joined through your invite",
   },
+  link: {
+    from: "{{name}} invited you!",
+    lead: "As friends, you see where each other is on the map.",
+    add: "Become friends",
+    sent: "Request sent! Wait for their answer",
+    friends: "You're already friends!",
+    mine: "This is your own invite link. Share it with your friends!",
+    signUp: "Create an account and become friends",
+    signIn: "Log in and become friends",
+    openApp: "Open in the app",
+    invalid: "This invite link doesn't work",
+    invalidBody:
+      "It may have changed or been mistyped. Ask the person who invited you to send it again.",
+    toFriends: "See your friends",
+    home: "Home",
+  },
   toast: {
     sent: "Request sent!",
     accepted: "You're friends now!",

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { identity, social } from "@tokuly/api";
-import { friendKeys } from "@tokuly/core/friends";
+import { friendQueries } from "@tokuly/core/friends";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
@@ -12,10 +12,7 @@ import { friendClient, useSendRequest } from "./data";
 export function InviteScreen({ code }: { code: string }) {
   const { t } = useTranslation("mobile");
   const send = useSendRequest();
-  const { data, isPending, isError } = useQuery({
-    queryKey: [...friendKeys.all, "invite", "resolve", code],
-    queryFn: () => friendClient().resolveInvite({ code }),
-  });
+  const { data, isPending, isError } = useQuery(friendQueries.resolvedInvite(friendClient, code));
   if (isPending) return <Spinner />;
   const inviter = data?.inviter;
   if (isError || !inviter) return <EmptyState emoji="🤔" title={t("friends.invalidInvite")} />;

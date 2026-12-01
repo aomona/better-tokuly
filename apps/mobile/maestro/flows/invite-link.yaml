@@ -1,0 +1,23 @@
+appId: app.tokuly.mobile
+name: Open a friend invite link in the app and send its owner a request
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/invite-link.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+
+# What the web page's 「アプリで開く」 opens (an https build also takes the link itself).
+- openLink: "tokuly://invite/${output.code}"
+- extendedWaitUntil:
+    visible: { id: "invite-screen" }
+    timeout: 15000
+- assertVisible: "aoi .*さんからの招待！"
+- tapOn: { id: "invite-send" }
+- extendedWaitUntil:
+    visible: "リクエストを送りました！"
+    timeout: 15000

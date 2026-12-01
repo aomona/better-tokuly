@@ -33,6 +33,11 @@ run `adb reverse tcp:3000 tcp:3000` (the iOS simulator shares the host's
 localhost). Against the Compose stack from an emulator use
 `EXPO_PUBLIC_TOKULY_URL=http://10.0.2.2`.
 
+A build for an `https` server also opens that server's invite links
+(`/invite/<code>`) on Android (App Links), once the server names the build's
+signing key (`docs/configuration.md`). Otherwise the web page's 「アプリで開く」
+opens `tokuly://invite/<code>`.
+
 ## Layout
 
 ```

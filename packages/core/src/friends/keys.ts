@@ -16,6 +16,8 @@ export const friendKeys = {
   suggestions: ["social", "suggestions"] as const,
   suggestionList: (limit: number) => ["social", "suggestions", "list", limit] as const,
   invite: ["social", "invite"] as const,
+  /** Whose an invite code is, as the viewer (signed in or not) sees it. */
+  resolvedInvite: (code: string) => ["social", "invite", "resolve", code] as const,
 };
 
 /**
