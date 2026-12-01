@@ -518,6 +518,72 @@ test("the friend list sorts, searches and opens a friend", async ({ page, me, re
   ).toBeVisible();
 });
 
+async function settledView(page: Page, at: { lat: number; lng: number }) {
+  return page.evaluate(
+    ({ lat, lng }) =>
+      new Promise<{ x: number; y: number; bottom: number }>((resolve) => {
+        const holder = document.querySelector("[data-map-frame] .maplibregl-map") as Element & {
+          tokulyMap: {
+            isMoving(): boolean;
+            once(event: "idle", listener: () => void): void;
+            getPadding(): { bottom: number };
+            project(lngLat: [number, number]): { x: number; y: number };
+          };
+        };
+        const map = holder.tokulyMap;
+        const read = () => {
+          const { x, y } = map.project([lng, lat]);
+          resolve({ x, y, bottom: map.getPadding().bottom });
+        };
+        if (map.isMoving()) map.once("idle", read);
+        else read();
+      }),
+    at,
+  );
+}
+
+test("a sheet opening and closing leaves the map where it is", async ({
+  page,
+  me,
+  request,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "phone",
+    "on wide screens the side panel never comes or goes",
+  );
+  const spot = { lat: HERE.lat + 0.001, lng: HERE.lng + 0.001 };
+  await friendAt(request, me, "Aoi", 0.001, 0.001);
+  await openMap(page);
+  await page.reload();
+  await shareHere(page);
+  await expect(page.getByTestId("friend-carousel")).toBeVisible();
+  const start = await settledView(page, spot);
+  const expectUnmoved = async () => {
+    const now = await settledView(page, spot);
+    expect(Math.abs(now.x - start.x)).toBeLessThan(1);
+    expect(Math.abs(now.y - start.y)).toBeLessThan(1);
+  };
+
+  await page.getByRole("button", { name: "ともだち", exact: true }).click();
+  const list = page.getByTestId("friend-list");
+  await expect(list.getByTestId("friend-row")).toHaveCount(1);
+  await expect
+    .poll(async () => (await settledView(page, spot)).bottom)
+    .toBeGreaterThan(start.bottom);
+  await expectUnmoved();
+
+  await list.getByRole("button", { name: "閉じる" }).click();
+  await expect(list).toBeHidden();
+  await expect.poll(async () => (await settledView(page, spot)).bottom).toBe(start.bottom);
+  await expectUnmoved();
+
+  await page.reload();
+  await shareHere(page);
+  await expect(page.getByTestId("friend-carousel")).toBeVisible();
+  await expect.poll(async () => (await settledView(page, spot)).bottom).toBe(start.bottom);
+  await expectUnmoved();
+});
+
 test("a friend who comes online while the map is read again stays online", async ({
   page,
   me,

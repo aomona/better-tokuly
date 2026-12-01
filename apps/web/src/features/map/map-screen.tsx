@@ -226,7 +226,12 @@ function Camera({ centerOnFirstFix }: { centerOnFirstFix: boolean }) {
         essential: true,
       });
     } else {
-      map.easeTo({ padding, duration: first.current ? 0 : 300, essential: true });
+      const box = map.getContainer();
+      const center = map.unproject([
+        (padding.left + box.clientWidth) / 2,
+        (padding.top + box.clientHeight - padding.bottom) / 2,
+      ]);
+      map.jumpTo({ padding, center });
     }
     first.current = false;
   }, [map, top, bottom, left, hasOwn]);
@@ -248,7 +253,8 @@ function RememberView() {
   const map = useMap();
   useEffect(() => {
     const save = () => {
-      const center = map.getCenter();
+      const box = map.getContainer();
+      const center = map.unproject([box.clientWidth / 2, box.clientHeight / 2]);
       window.localStorage.setItem(
         LAST_VIEW_KEY,
         JSON.stringify({ center: [center.lng, center.lat], zoom: map.getZoom() }),
