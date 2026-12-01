@@ -142,13 +142,21 @@ async fn the_home_feed_mixes_subscriptions_friends_and_popular_videos() {
     sorted.sort_unstable();
     assert_eq!(
         sorted,
-        vec!["friend's friends-only", "friend's upload", "from a subscription", "just new", "liked by a friend"]
+        vec![
+            "friend's friends-only",
+            "friend's upload",
+            "from a subscription",
+            "just new",
+            "liked by a friend",
+            "my own"
+        ]
     );
-    // Where a video comes from decides the order among equally fresh ones.
+    // Where a video comes from decides the order among equally fresh ones; one's own come last.
     let position = |title: &str| shown.iter().position(|shown| *shown == title).unwrap();
     assert!(position("from a subscription") < position("friend's upload"));
     assert!(position("friend's upload") < position("liked by a friend"));
     assert!(position("liked by a friend") < position("just new"));
+    assert_eq!(shown.last(), Some(&"my own"));
     // Cards carry the viewer's state.
     assert!(feed.iter().all(|video| !video.watched));
 
@@ -168,6 +176,54 @@ async fn the_home_feed_mixes_subscriptions_friends_and_popular_videos() {
             "my own"
         ]
     );
+}
+
+/// #1213: on a new instance nothing else exists, and the uploader's home showed
+/// 「まだ動画がないよ」 right after their upload. Their own uploads come, in their
+/// state; drafts, and other people's uploads on their way, do not.
+#[tokio::test]
+async fn a_new_instance_shows_the_uploader_their_own_videos() {
+    let ctx = start().await;
+    let uploader = ctx.app.user("uploader").await;
+    let other = ctx.app.user("other").await;
+    let channel = ctx.channel(&uploader, "first").await;
+    let others_channel = ctx.channel(&other, "theirs").await;
+
+    let published = ctx.public_video(&uploader, &channel, "published").await;
+    let friends_only = ctx.published(&uploader, &channel, "friends only", Visibility::VISIBILITY_FRIENDS).await;
+    // Published right after the upload: scheduled until processing is done.
+    let on_its_way = ctx
+        .draft_with(&uploader, &channel, "still processing", |r| r.visibility = Visibility::VISIBILITY_PUBLIC.into())
+        .await;
+    let draft = ctx.draft(&uploader, &channel, "a draft").await;
+    let theirs = ctx
+        .draft_with(&other, &others_channel, "theirs, processing", |r| {
+            r.visibility = Visibility::VISIBILITY_PUBLIC.into()
+        })
+        .await;
+    for video in [&on_its_way, &theirs] {
+        sqlx::query("UPDATE videos SET status = 2, processing = 1, scheduled_at = now() WHERE id = $1::uuid")
+            .bind(&card(video).id)
+            .execute(&ctx.app.core.db)
+            .await
+            .unwrap();
+    }
+    let mine = [&published, &friends_only, &on_its_way, &draft, &theirs];
+
+    let feed = home(&ctx, Some(&uploader)).await;
+    let mut shown = only(&feed, &mine);
+    shown.sort_unstable();
+    assert_eq!(shown, vec!["friends only", "published", "still processing"]);
+    let processing = feed.iter().find(|video| video.title == "still processing").unwrap();
+    assert_eq!(processing.processing, ProcessingState::PROCESSING_STATE_PROCESSING);
+    assert_eq!(processing.status, VideoStatus::VIDEO_STATUS_SCHEDULED);
+
+    // Nobody else gets what is not out yet; the public one is theirs to find as before,
+    // and the upload on its way is the uploader's alone (theirs is in their own home).
+    let others_feed = home(&ctx, Some(&other)).await;
+    let mut others = only(&others_feed, &mine);
+    others.sort_unstable();
+    assert_eq!(others, vec!["published", "theirs, processing"]);
 }
 
 #[tokio::test]
@@ -238,7 +294,10 @@ async fn the_home_feed_pages_without_repeats_and_honours_not_interested() {
         ctx.call(FEEDS, "MarkNotInterested", Some(&viewer), &channel_target(&channel.summary.handle)).await.unwrap();
     assert_eq!(only(&home(&ctx, Some(&viewer)).await, &mine), vec!["other's video"]);
     // Other people's feeds are untouched.
-    assert_eq!(only(&home(&ctx, Some(&other)).await, &mine).len(), 7, "everything but their own video");
+    let others_feed = home(&ctx, Some(&other)).await;
+    let others = only(&others_feed, &mine);
+    assert_eq!(others.len(), 8, "everything, their own video too");
+    assert_eq!(others.last(), Some(&"other's video"), "their own video comes last");
 
     // Taking it back.
     let undo = UndoNotInterestedRequest {

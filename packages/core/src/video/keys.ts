@@ -27,6 +27,8 @@ export const videoKeys = {
   playlistItems: (playlistId: string) => ["video", "playlist", "items", playlistId] as const,
   history: ["video", "history"] as const,
   studio: ["video", "studio"] as const,
+  /** Whether the viewer has uploaded anything at all (the empty home's wording). */
+  hasUploads: ["video", "studio", "has-uploads"] as const,
   studioVideos: (channelId: string, status: video.VideoStatus) =>
     ["video", "studio", "videos", channelId, status] as const,
   games: (query: string) => ["video", "studio", "games", query] as const,

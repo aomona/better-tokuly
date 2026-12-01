@@ -20,6 +20,7 @@ export {
   feedKey,
   feedQuery,
   feedVideos,
+  hasUploadsQuery,
   loadFeedPage,
 } from "./feeds";
 export {

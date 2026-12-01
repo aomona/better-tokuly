@@ -118,3 +118,16 @@ export function feedVideos(
       return dismissed[summary.id] !== undefined || !hiddenChannels.has(summary.channel?.id ?? "");
     });
 }
+
+/**
+ * Whether the viewer has uploaded any video, whatever its state. An empty home
+ * says "upload your first" only to someone who has none; anyone else has theirs
+ * in the studio (drafts, or a video that went private or was taken down).
+ */
+export function hasUploadsQuery(client: ClientSource<typeof video.VideoService>) {
+  return {
+    queryKey: videoKeys.hasUploads,
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await client().listStudioVideos({ page: { limit: 1 } }, { signal })).videos.length > 0,
+  };
+}

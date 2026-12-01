@@ -9,6 +9,7 @@ import {
   type FeedSearch,
   feedQuery,
   feedVideos,
+  hasUploadsQuery,
 } from "@tokuly/core/video";
 import { Ban, Clapperboard, History, ListVideo, ThumbsDown, Undo2, Users } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -21,7 +22,8 @@ import { Tabs } from "#/components/ui/tabs";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
-import { channelClient, feedClient, videoKeys } from "./api";
+import { useSessionStatus } from "#/stores/session";
+import { channelClient, feedClient, videoClient, videoKeys } from "./api";
 import { ChannelRow } from "./channel/channel-row";
 import { ChannelAvatar, VideoCard, VideoCardSkeleton, VideoGrid } from "./video-card";
 
@@ -338,6 +340,11 @@ function SubscribedStrip() {
 
 function FeedEmpty({ feed, filtered }: { feed: Feed; filtered: boolean }) {
   const { t } = useTranslation("video");
+  const signedIn = useSessionStatus() === "signedIn";
+  // "Upload your first" only to someone who has none: anyone else's are in the studio.
+  const uploaded =
+    useQuery({ ...hasUploadsQuery(videoClient), enabled: signedIn && feed === "home" }).data ??
+    false;
   if (filtered)
     return (
       <EmptyState emoji="🔍" title={t("feeds.emptyCategory")} body={t("feeds.emptyCategoryBody")} />
@@ -357,8 +364,14 @@ function FeedEmpty({ feed, filtered }: { feed: Feed; filtered: boolean }) {
   return (
     <EmptyState
       emoji="🎬"
-      title={feed === "trending" ? t("feeds.emptyTrending") : t("feeds.emptyHome")}
-      body={t("feeds.emptyHomeBody")}
+      title={
+        feed === "trending"
+          ? t("feeds.emptyTrending")
+          : uploaded
+            ? t("feeds.emptyHomeOwn")
+            : t("feeds.emptyHome")
+      }
+      body={uploaded ? t("feeds.emptyHomeOwnBody") : t("feeds.emptyHomeBody")}
       action={
         <Link
           to="/studio"

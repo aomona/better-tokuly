@@ -1,4 +1,5 @@
 import { FlashList } from "@shopify/flash-list";
+import { useQuery } from "@tanstack/react-query";
 import { video } from "@tokuly/api";
 import {
   CATEGORIES,
@@ -7,17 +8,20 @@ import {
   FEEDS,
   type Feed,
   feedVideos,
+  hasUploadsQuery,
 } from "@tokuly/core/video";
 import { router, Stack } from "expo-router";
 import { Library } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
+import { webScreenHref } from "#/features/web/handoff";
 import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
-import { alertError, feedClient, useFeed } from "./data";
+import { alertError, feedClient, useFeed, videoClient } from "./data";
 import { VideoCard } from "./video-card";
 
 const { VideoCategory } = video;
@@ -210,5 +214,27 @@ function FeedEmpty({ feed, filtered }: { feed: Feed; filtered: boolean }) {
       />
     );
   if (feed === "trending") return <EmptyState emoji="📈" title={t("feeds.emptyTrending")} />;
-  return <EmptyState emoji="🎬" title={t("feeds.emptyHome")} body={t("feeds.emptyHomeBody")} />;
+  return <HomeEmpty />;
+}
+
+/** "Upload your first" only to someone who has none: anyone else's are in the studio (on the web). */
+function HomeEmpty() {
+  const { t } = useTranslation("video");
+  const uploaded = useQuery(hasUploadsQuery(videoClient)).data ?? false;
+  return (
+    <EmptyState
+      emoji="🎬"
+      title={uploaded ? t("feeds.emptyHomeOwn") : t("feeds.emptyHome")}
+      body={uploaded ? t("feeds.emptyHomeOwnBody") : t("feeds.emptyHomeBody")}
+      action={
+        <Button
+          testID="video-home-studio"
+          variant="secondary"
+          onPress={() => router.push(webScreenHref("/studio") as never)}
+        >
+          {t("feeds.goStudio")}
+        </Button>
+      }
+    />
+  );
 }

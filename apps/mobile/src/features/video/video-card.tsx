@@ -12,7 +12,7 @@ import i18n from "#/lib/i18n";
 import { useSaveTo } from "./data";
 import { openSaveSheet } from "./save-sheet";
 
-const { TrafficSource, VideoOrigin } = video;
+const { ProcessingState, TrafficSource, VideoOrigin, VideoStatus } = video;
 
 /** Opens a video's watch screen, saying where the viewer came from (and the playlist it plays in). */
 export function openVideo(
@@ -66,10 +66,20 @@ export function ChannelAvatar({
   );
 }
 
-/** "チャンネル · 1.2万回視聴 · 3日前". */
+/** "チャンネル · 1.2万回視聴 · 3日前" — or what state one's own unpublished video is in. */
 export function videoMeta(summary: video.VideoSummary, withChannel = true): string {
   const parts: string[] = [];
   if (withChannel && summary.channel) parts.push(summary.channel.name);
+  if (summary.status === VideoStatus.SCHEDULED && summary.scheduledAt) {
+    const date = new Date(toMillis(summary.scheduledAt)).toLocaleString(i18n.language, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    parts.push(i18n.t("video:card.scheduled", { date }));
+    return parts.join(" · ");
+  }
   parts.push(
     i18n.t("video:app.views", { formatted: formatCount(i18n.language, summary.viewCount) }),
   );
@@ -89,7 +99,20 @@ export function Thumbnail({ summary, width }: { summary: video.VideoSummary; wid
       : 0;
   return (
     <View className="aspect-video overflow-hidden rounded-2xl bg-surface-3" style={{ width }}>
-      {uri ? <Image source={uri} style={{ flex: 1 }} contentFit="cover" /> : null}
+      {uri ? (
+        <Image source={uri} style={{ flex: 1 }} contentFit="cover" />
+      ) : (
+        // One's own upload in the home before it has a picture: what state it is in.
+        <View className="flex-1 items-center justify-center">
+          <Text className="text-xs font-bold text-ink-soft">
+            {summary.processing === ProcessingState.PROCESSING
+              ? t("card.processing")
+              : summary.processing === ProcessingState.FAILED
+                ? t("card.failed")
+                : ""}
+          </Text>
+        </View>
+      )}
       {summary.origin === VideoOrigin.LIVE_ARCHIVE && (
         <Text className="absolute top-1.5 left-1.5 rounded-md bg-live px-1.5 text-[10px] leading-5 font-black text-white">
           {t("card.liveArchive")}

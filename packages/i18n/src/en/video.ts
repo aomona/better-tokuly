@@ -82,6 +82,8 @@ export default {
     undo: "Undo",
     emptyHome: "No videos yet",
     emptyHomeBody: "Upload the first one and surprise everybody!",
+    emptyHomeOwn: "Your videos are in the studio",
+    emptyHomeOwnBody: "Publish one and it shows up here too!",
     emptyTrending: "Nothing is trending yet",
     emptySubscriptions: "No videos from your subscriptions yet",
     emptySubscriptionsBody: "Subscribe to channels you like and their new videos land here!",

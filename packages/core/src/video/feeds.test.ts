@@ -1,6 +1,6 @@
 import { create, video } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
-import { feedKey, feedVideos } from "./feeds";
+import { feedKey, feedVideos, hasUploadsQuery } from "./feeds";
 import { videoKeys } from "./keys";
 import { CATEGORIES } from "./labels";
 import { validateFeedSearch } from "./search";
@@ -56,5 +56,23 @@ describe("video feeds", () => {
     expect(
       feedVideos(pages, "home", VideoCategory.UNSPECIFIED, dismissed).map((v) => v.id),
     ).toEqual(["a", "b"]);
+  });
+});
+
+describe("an empty home", () => {
+  it("knows whether the viewer has uploaded anything, from one studio row", async () => {
+    const asked: unknown[] = [];
+    const client = (videos: video.VideoSummary[]) => () =>
+      ({
+        listStudioVideos: async (request: unknown) => {
+          asked.push(request);
+          return { videos };
+        },
+      }) as never;
+    const signal = new AbortController().signal;
+    expect(await hasUploadsQuery(client([])).queryFn({ signal })).toBe(false);
+    expect(await hasUploadsQuery(client([card("v1", "c1")])).queryFn({ signal })).toBe(true);
+    expect(asked).toEqual([{ page: { limit: 1 } }, { page: { limit: 1 } }]);
+    expect(hasUploadsQuery(client([])).queryKey).toEqual(videoKeys.hasUploads);
   });
 });

@@ -6,8 +6,11 @@
 //! Candidates come from five sources — new videos of subscribed channels,
 //! uploads of friends' channels, public videos friends liked, what is
 //! trending, and what is new — minus what the viewer finished, marked "not
-//! interested" or cannot see. They are ranked by source, trending score and
-//! freshness, then spread so one channel does not fill the screen. The
+//! interested" or cannot see. The viewer's own recent uploads come too, last:
+//! published, or on their way out (scheduled, still processing), so a new
+//! instance shows its first uploader their video, in its state, instead of an
+//! empty home. They are ranked by source, trending score and freshness, then
+//! spread so one channel does not fill the screen. The
 //! ranked list is computed once per visit and kept in Valkey for half an
 //! hour; pages are slices of it, so scrolling never repeats or skips.
 //!
@@ -33,6 +36,19 @@ const HOME_TTL: Duration = Duration::from_secs(30 * 60);
 const HOME_MAX: usize = 400;
 /// How far the trending listing can be paged.
 pub const TRENDING_MAX_OFFSET: i64 = 1000;
+
+/// Where the viewer's own uploads rank: below everything else of the same
+/// age, whatever source also found them (one's own video trending, say).
+const OWN_BOOST: f64 = -1.0;
+
+/// SQL predicate: video `v` is one of the viewer's own uploads that is out or
+/// on its way out (published, or scheduled: perhaps still processing), and
+/// not taken down.
+macro_rules! own_upload {
+    () => {
+        "(v.owner_id = $1 AND v.status IN (2, 3) AND NOT v.suspended)"
+    };
+}
 
 #[derive(sqlx::FromRow)]
 struct Candidate {
@@ -97,16 +113,22 @@ async fn rank_home(core: &Core, viewer: &Viewer) -> AppResult<Vec<Uuid>> {
               WHERE ",
             public_video!(),
             "     ORDER BY v.published_at DESC, v.id DESC LIMIT 80)
+             UNION ALL
+             (SELECT v.id, 0.0::float8 FROM videos v
+              WHERE ",
+            own_upload!(),
+            "       AND v.created_at > now() - interval '30 days'
+              ORDER BY v.created_at DESC, v.id DESC LIMIT 20)
          )
          SELECT ",
             video_columns!(),
-            ", c.boost
+            ", CASE WHEN v.owner_id = $1 THEN $7 ELSE c.boost END AS boost
          FROM (SELECT id, max(boost) AS boost FROM candidates GROUP BY id) c JOIN videos v ON v.id = c.id
-         WHERE ($1::uuid IS NULL OR v.owner_id <> $1)
-           AND NOT EXISTS (SELECT 1 FROM watch_history h WHERE h.user_id = $1 AND h.video_id = v.id AND h.completed)
+         WHERE NOT EXISTS (SELECT 1 FROM watch_history h WHERE h.user_id = $1 AND h.video_id = v.id AND h.completed)
            AND NOT EXISTS (SELECT 1 FROM video_feed_hidden f
                            WHERE f.user_id = $1 AND (f.video_id = v.id OR f.channel_id = v.channel_id))"
         ))
+        .bind(OWN_BOOST)
         .fetch_all(&core.db)
         .await?;
 
@@ -163,7 +185,15 @@ pub async fn home_page(core: &Core, viewer: &Viewer, page: &Page) -> AppResult<(
     let slice = ids.get(offset..end).unwrap_or_default();
     // Visibility may have changed since the list was ranked: check again.
     let mut rows: Vec<VideoRow> = viewer
-        .query_as(concat!("SELECT ", video_columns!(), " FROM videos v WHERE v.id = ANY($7) AND ", in_feed!()))
+        .query_as(concat!(
+            "SELECT ",
+            video_columns!(),
+            " FROM videos v WHERE v.id = ANY($7) AND (",
+            in_feed!(),
+            " OR ",
+            own_upload!(),
+            ")"
+        ))
         .bind(slice)
         .fetch_all(&core.db)
         .await?;

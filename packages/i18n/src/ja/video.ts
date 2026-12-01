@@ -81,6 +81,8 @@ export default {
     undo: "元に戻す",
     emptyHome: "まだ動画がないよ",
     emptyHomeBody: "最初の1本をアップして、みんなを驚かせよう！",
+    emptyHomeOwn: "あなたの動画はスタジオにあるよ",
+    emptyHomeOwnBody: "公開すると、ここにも出てくるよ！",
     emptyTrending: "急上昇中の動画はまだありません",
     emptySubscriptions: "登録チャンネルの動画はまだありません",
     emptySubscriptionsBody: "気になるチャンネルを登録すると、新しい動画がここに届くよ！",
