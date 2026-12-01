@@ -8,6 +8,7 @@ import {
   expect,
   failToLoad,
   failToLoadPart,
+  pressInToast,
   rpc,
   signInAs,
   test,
@@ -509,7 +510,7 @@ test.describe("quick search", () => {
     await expect(page.getByRole("heading", { name: "うまくいきませんでした" })).toHaveCount(0);
 
     await letThrough();
-    await toast.getByRole("button", { name: "もう一度" }).click();
+    await pressInToast(toast.getByRole("button", { name: "もう一度" }));
     await expect(page.getByRole("dialog", { name: "クイック検索" })).toBeVisible();
     await expect(toast).toHaveCount(0);
   });
