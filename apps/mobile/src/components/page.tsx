@@ -5,7 +5,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 
-/** A scrolling screen on the app's paper background; pulled down, it reads again (`refresh`). */
+/**
+ * A scrolling screen on the app's paper background; pulled down, it reads again (`refresh`).
+ * Under a native header the top inset is zero (the safe area view pads only what overlaps the
+ * bars); a screen shown without one (the first launch's server screen) keeps clear of the status bar.
+ */
 export function Page({
   children,
   testID,
@@ -16,7 +20,7 @@ export function Page({
   refresh?: () => Promise<unknown>;
 }) {
   return (
-    <SafeAreaView edges={["bottom"]} className="flex-1 bg-bg">
+    <SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-bg">
       <ScrollView
         testID={testID}
         contentContainerClassName="gap-4 px-4 pt-4 pb-12"

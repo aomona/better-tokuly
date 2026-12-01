@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { Avatar } from "../avatar";
 import { Button } from "../button";
+import { Page } from "../page";
 import { Tabs } from "../tabs";
 
 const START = "はじめる";
@@ -62,5 +63,20 @@ describe("Tabs", () => {
     expect(screen.getByText("トーク 3")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("tab-requests"));
     expect(onChange).toHaveBeenCalledWith("requests");
+  });
+});
+
+describe("Page", () => {
+  // A screen shown without a native header (the first launch's server screen) sat under the status bar.
+  it("keeps clear of the status bar as well as the home indicator", async () => {
+    await render(
+      <Page testID="page">
+        <Text>{START}</Text>
+      </Page>,
+    );
+    expect(screen.getByTestId("page").parent?.props.edges).toMatchObject({
+      top: "additive",
+      bottom: "additive",
+    });
   });
 });
