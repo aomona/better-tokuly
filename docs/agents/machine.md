@@ -1,64 +1,65 @@
 # The development machine
 
-The lead agent works on a Linux container (16 cores, 60 GB RAM) with `/dev/kvm` and an NVIDIA GPU passed in,
-no Docker daemon. State outside the repository lives under `$TOKULY_DEV_HOME` (default `~/tokuly-dev`) on
-a persistent volume; anything installed with `apt` is lost when the container is recreated.
+The lead works in a Linux container with `/dev/kvm` and an NVIDIA GPU passed in and no Docker daemon; it is
+sized like the reference server ([`docs/operate/hardware.md`](../operate/hardware.md)). State outside the
+repository lives under `$TOKULY_DEV_HOME` (default `~/tokuly-dev`) on a persistent volume; anything installed
+with `apt` is lost when the container is recreated. The scripts are in `tools/agent/machine/`, each with its
+usage in its header.
 
 ## After the container is recreated
 
 ```sh
-tools/agent/machine/provision.sh                 # system packages (Postgres, Valkey, clang, mold, QEMU, …), the pinned Rust
-# first time on a new machine also: setup-build.sh, setup-android.sh, vm/create-vm.sh
-TOKULY_DEV_MEDIAMTX=1 tools/dev/infra.sh up      # native services; NATS may take a while on a big store
+tools/agent/machine/provision.sh               # system packages and the pinned Rust
+TOKULY_DEV_MEDIAMTX=1 tools/dev/infra.sh up    # native services
 nohup tools/agent/machine/memguard.sh  > $TOKULY_DEV_HOME/logs/memguard.log  2>&1 &
 nohup tools/agent/machine/diskguard.sh > $TOKULY_DEV_HOME/logs/diskguard.log 2>&1 &
-tools/agent/machine/dev.sh api && tools/agent/machine/dev.sh web    # dev API :58081, web :53000
-tools/agent/machine/env-check.sh                 # every line must be ok
+tools/agent/machine/dev.sh api && tools/agent/machine/dev.sh web   # shared dev API :58081, web :53000
+tools/agent/machine/env-check.sh               # every line must be ok
 ```
 
-`dev.sh api fresh` recreates the dev database (needed after a migration was edited in place).
-Map tiles for the web: `pmtiles serve $TOKULY_DEV_HOME/data/tiles --port 58090 --cors='*'`.
-Browser tests from a worktree run against its production build, as CI's do:
-`dev.sh web-build-here <name> <port> [<api port>]` (stop: `web-here-stop <name>`). A development
-server (`web-here`) is for looking at changes: it sends a page's hundreds of modules one by one on
-the first visit, often longer than the tests wait (#1039).
+On a new machine, first `setup-build.sh`, `setup-android.sh` and `vm/create-vm.sh`. `env-check.sh` also runs
+in the hourly watchdog: a machine-wide setting belongs in machine configuration and in this check.
+
+- `dev.sh api fresh` recreates the dev database (after a migration that already ran was edited);
+  `dev-api-from-ci.sh` runs CI's build of the API instead of compiling it here.
+- Browser tests from a worktree run against its production build, as CI's do:
+  `dev.sh web-build-here <name> <port> [<api port>]` (stop: `dev.sh web-here-stop <name>`). The development
+  server (`dev.sh web-here`) is for looking at changes; its first page load is often slower than tests wait.
 
 ## What keeps parallel agents from breaking the machine
 
 | Limit | Guard |
 |---|---|
-| Memory: one `rustc` on the generated API crate, a test binary or a binary takes 9–13 GB | `rustc-gate` (installed as `~/.cargo/bin/sccache`, set as `rustc-wrapper`): such a big compilation waits until there is memory for its peak (`rustc-gate: … waits for memory`); one compilation of the API crate and 14 others at a time machine-wide; `memguard.sh`, the last line of defence, kills the largest `rustc` under 8 GB free |
-| Rebuilding the same crates per agent | sccache behind the gate, 30 GiB cache, needs `CARGO_INCREMENTAL=0`; the gate takes the worktree and target directory out of the cache key and the outputs (`sccache-rust-basedirs.patch`), so a crate compiled in one worktree is a hit in every other |
-| Disk: an agent's build directory grows to 10–100 GB (`cargo test` over many crates links every test binary, ~250 MB each, before running any) | one `CARGO_TARGET_DIR` per agent under `$TOKULY_DEV_HOME/target/`, deleted when its PR merges; test a few crates at a time with `CARGO_PROFILE_DEV_DEBUG=0` and `cargo clean -p` after; `diskguard.sh`; the watchdog names any directory over 20 GB |
-| Test leftovers (NATS streams, databases) | testkit removes them at exit and sweeps older runs (#196) |
+| Memory: big compilations (the generated API crate, test binaries, binaries) | `rustc-gate`, installed as cargo's `rustc-wrapper`, makes them wait until there is memory for them and caps compilations machine-wide; `memguard.sh` kills the largest compiler when memory runs low anyway |
+| The same crates rebuilt per agent | sccache behind the gate, shared across worktrees (needs `CARGO_INCREMENTAL=0`) |
+| Disk: build directories grow fast | one `CARGO_TARGET_DIR` per agent under `$TOKULY_DEV_HOME/target/`, deleted when its PR merges; `diskguard.sh` removes stale outputs; the watchdog names oversized directories |
+| One Android emulator for everyone | `machine/emulator-lock` wraps adb and maestro: installs and Maestro runs wait for the lock |
+| Gradle builds | `one-android-build.gradle` (in `~/.gradle/init.d`) runs one at a time |
+| Test leftovers (NATS streams, databases) | testkit removes them at exit and sweeps older runs |
 
-## Emulator and VM (need `/dev/kvm`)
+## Emulator, VM, GPU
 
-- Android: `tools/agent/machine/setup-android.sh` installs a JDK, the SDK, the API 34 x86_64 image, AVD `tokuly` and Maestro under `$TOKULY_DEV_HOME`;
-  `tools/agent/android.sh start`; `android.sh small <command…>` runs a command on a 320x640 phone instead. One emulator for every agent: installs, `adb shell pm`, `setprop ctl.*`, `am force-stop`, `input` and `maestro test` wait for its lock even outside `android.sh use` (adb and maestro are wrapped by `machine/emulator-lock`); `android.sh status` names who holds it (pid, worktree, command) or held it last. Nothing carries over between two `use`s: what needs the same app, sign-in or locale throughout goes in one. The emulator's log is `logs/emulator.log`, the two boots before it `.1` and `.2`; memguard never kills it. Same device as CI, en-US by default (Gboard turns typed text into kana under ja-JP); for Japanese screenshots sign in first, then `android.sh locale ja-JP`. Release APK: `expo prebuild` then
-  `./gradlew assembleRelease -PreactNativeArchitectures=x86_64`.
-  - Against the local stack: build with `EXPO_PUBLIC_TOKULY_URL=http://localhost:<web port>` (a `dev.sh web-here` server) and `adb reverse` that port, plus the ports the API hands out
-    for the device to reach directly: realtime (`websocketUrl` of `RealtimeService/GetEndpoints`, `ws://localhost:58082` here: the web dev server does not proxy `/rt/ws`), media
-    (59000) and LiveKit (`P_LIVEKIT`, `P_LIVEKIT_TCP` of `ports.env`: 57880, 57881). Without realtime nothing arrives live (calls, replies); without media uploads fail. The first
-    flow after a web dev server starts often fails its sign-in: run it again.
-  - Japanese screenshots of a flow that types: the app follows the device's language (an app-only locale, `cmd locale set-app-locales`, does not reach it), and ja-JP's Gboard
-    turns typed handles into kana. Sign in under en-US in one Maestro run, switch with `android.sh locale ja-JP`, and take the screenshots in a second run that types nothing.
-    The two runs share no `output`: a setup script that names its accounts from a seed (`--env SEED=…`) lets the second run's scripts sign in as them through the API.
-- Docker: a Debian VM with Docker Engine: `tools/agent/machine/vm/create-vm.sh` once, then `$TOKULY_DEV_HOME/vm/start-vm.sh` and `ssh-vm.sh '<cmd>'`.
-- iOS needs macOS: that is the Mac agent's side (`agent:mac`).
-- GPU: an RTX 3080 Ti (12 GB; CUDA works with the torch `tools/news-recommender/uv.lock` pins, #876): ML runs keep their venv, datasets, Hugging Face cache and checkpoints under `$TOKULY_DEV_HOME/ml/`, never in the repo, use only public data or `tokuly news-training-export` output from the dev database, and use CPU RAM too (mind memguard).
+- **Android** (needs `/dev/kvm`): `setup-android.sh` installs the JDK, SDK, CI's system image, the AVDs and
+  Maestro under `$TOKULY_DEV_HOME`. `tools/agent/android.sh start`, then every install and Maestro run inside
+  `android.sh use <command…>`; `small` and `fold` run a command on a small phone or a foldable instead;
+  `status` names who holds the lock. Nothing carries over between two `use`s. The device is en-US by default,
+  as in CI; switch with `android.sh locale ja-JP` only after signing in, since ja-JP's keyboard turns typed
+  text into kana. Against the local stack, build with `EXPO_PUBLIC_TOKULY_URL=http://localhost:<web port>` and
+  `adb reverse` that port plus the realtime, media and LiveKit ports the API hands out.
+- **Docker**: a Debian VM with Docker Engine: `vm/create-vm.sh` once, then `$TOKULY_DEV_HOME/vm/start-vm.sh` and
+  `ssh-vm.sh '<command>'`.
+- **iOS** needs macOS: the Mac agent's side ([`collaboration.md`](collaboration.md)).
+- **GPU**: ML runs keep their environment, datasets, caches and checkpoints under `$TOKULY_DEV_HOME/ml/`,
+  never in the repository, and use only public data or `tokuly news-training-export` output of the dev
+  database.
 
 ## The Android release key
 
 Every released APK is signed with one key, and must stay so: a phone installs an update only over the same
-key. Keep it for every later release; a lost key means every user uninstalls and reinstalls.
+key, and a lost key means every user reinstalls.
 
-- On the machine: `$TOKULY_DEV_HOME/secrets/android-release.p12` (PKCS12, alias `tokuly`) and
-  `android-release.env` (its password), mode 600. Off the machine: encrypted in the repository,
-  [`secrets/README.md`](../../secrets/README.md).
-- On GitHub: the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` of the environment
-  `release`, which only `v*` tags reach; `release.yml` reads them in tag runs.
-- Its certificate's SHA-256, for checking an APK (`apksigner verify --print-certs`):
-  `CE:C2:66:B1:FD:5F:32:ED:7F:8D:2B:B1:8B:59:F2:52:2F:CC:D8:CF:39:F2:01:8B:FF:1D:4C:89:65:BC:40:B0`.
-  `release.yml` pins it (`RELEASE_CERT_SHA256`): a release APK signed by any other key fails. Dry runs sign
-  with a key made for the run, never this one.
+- On the machine: `$TOKULY_DEV_HOME/secrets/android-release.p12` (PKCS12) and `android-release.env`, mode 600.
+  Off the machine: encrypted in [`secrets/`](../../secrets/README.md).
+- On GitHub: the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` of the environment `release`.
+  `release.yml` pins the key's certificate (`RELEASE_CERT_SHA256`) and fails a release APK signed otherwise;
+  dry runs sign with a throw-away key.
