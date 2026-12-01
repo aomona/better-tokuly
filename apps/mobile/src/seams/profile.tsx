@@ -25,7 +25,8 @@ export interface ProfileSection {
 
 /**
  * Where a section goes, top to bottom:
- * - `action`: a button under who the person is to the viewer (message, add friend);
+ * - `action`: a button under who the person is to the viewer (message, add friend), in one
+ *   centred, wrapping row with the others: a bare `Button`, not wrapped in a view of its own;
  * - `content`: cards and lists under the numbers (stories, highlights, notes).
  */
 export type ProfileSlot = "action" | "content";

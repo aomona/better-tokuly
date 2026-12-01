@@ -340,11 +340,12 @@ export function MomentComposerScreen() {
     return (
       <Page testID="moment-composer">
         <EmptyState emoji="⏳" title={t("today.waitingTitle")} body={t("today.waitingBody")} />
-        <Button variant="secondary" onPress={() => router.push("/moments/friends")}>
+        <Button variant="secondary" block onPress={() => router.push("/moments/friends")}>
           {t("friends.open")}
         </Button>
         <Button
           variant="secondary"
+          block
           icon={<CalendarDays size={16} color={colors.ink} />}
           onPress={() => router.push("/moments/calendar")}
         >
@@ -379,6 +380,7 @@ export function MomentComposerScreen() {
         )}
         <Button
           variant="secondary"
+          block
           icon={<Users size={16} color={colors.ink} />}
           onPress={() => router.push("/moments/friends")}
         >
@@ -386,6 +388,7 @@ export function MomentComposerScreen() {
         </Button>
         <Button
           variant="secondary"
+          block
           icon={<CalendarDays size={16} color={colors.ink} />}
           onPress={() => router.push("/moments/calendar")}
         >
@@ -484,6 +487,7 @@ export function MomentComposerScreen() {
         </Button>
         <Button
           variant="secondary"
+          block
           icon={<Users size={16} color={colors.ink} />}
           onPress={() => router.push("/moments/friends")}
         >
@@ -491,6 +495,7 @@ export function MomentComposerScreen() {
         </Button>
         <Button
           variant="secondary"
+          block
           icon={<CalendarDays size={16} color={colors.ink} />}
           onPress={() => router.push("/moments/calendar")}
         >

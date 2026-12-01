@@ -15,29 +15,25 @@ function ProfileAskButton({ user, isSelf }: ProfileSectionProps) {
   const { data: box } = useBox(isSelf ? "" : user.id);
   if (isSelf)
     return (
-      <View className="items-center">
-        <Button
-          testID="profile-ask"
-          variant="lime"
-          onPress={() => router.push("/ask")}
-          icon={<Text>💌</Text>}
-        >
-          {t("profile.myBox")}
-        </Button>
-      </View>
-    );
-  if (!box?.open) return null;
-  return (
-    <View className="items-center">
       <Button
         testID="profile-ask"
         variant="lime"
-        onPress={() => router.push(`/ask/u/${user.handle}`)}
+        onPress={() => router.push("/ask")}
         icon={<Text>💌</Text>}
       >
-        {t("profile.ask")}
+        {t("profile.myBox")}
       </Button>
-    </View>
+    );
+  if (!box?.open) return null;
+  return (
+    <Button
+      testID="profile-ask"
+      variant="lime"
+      onPress={() => router.push(`/ask/u/${user.handle}`)}
+      icon={<Text>💌</Text>}
+    >
+      {t("profile.ask")}
+    </Button>
   );
 }
 

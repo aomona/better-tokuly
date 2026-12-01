@@ -73,8 +73,8 @@ export function ProfileScreen({ handle, footer }: { handle: string; footer?: Rea
           )}
         </View>
       )}
-      {isSelf && (
-        <View className="items-center">
+      <View testID="profile-actions" className="flex-row flex-wrap justify-center gap-2">
+        {isSelf && (
           <Button
             testID="profile-edit-action"
             variant="secondary"
@@ -83,9 +83,9 @@ export function ProfileScreen({ handle, footer }: { handle: string; footer?: Rea
           >
             {t("actions.editProfile")}
           </Button>
-        </View>
-      )}
-      <ProfileSlotView slot="action" {...section} />
+        )}
+        <ProfileSlotView slot="action" {...section} />
+      </View>
       {numbers.length > 0 && (
         <View className="flex-row rounded-card bg-surface py-3" style={sticker(colors)}>
           {numbers.map((cell) => (
