@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+"""tokuly-cobol -- Connect JSON transport for the Tokuly COBOL SDK (Tier 3).
+
+COBOL has no maintained protobuf runtime or HTTP client, so the COBOL
+programs in src/ build requests and invoke this helper (via CALL "SYSTEM")
+to perform the actual Connect RPC wire calls. It can also be used directly
+as a CLI / shell binding.
+
+Protocols implemented (Connect, see sdk/README.md):
+  POST {baseUrl}/{fully.qualified.Service}/{Method}
+  unary:     Content-Type: application/json, plain protoJSON body.
+  streaming: Content-Type: application/connect+json, Connect envelope frames.
+  auth:      Authorization: Bearer <token> when a token is configured.
+  version:   Connect-Protocol-Version: 1 always.
+
+protoJSON values pass through untouched: field names stay lowerCamelCase,
+int64 stays a JSON string, bytes stay base64, Timestamps stay RFC-3339.
+Error information is never dropped: HTTP status, Connect code/message/
+details, response headers, x-tokuly-error, and non-JSON raw bodies are all
+reported in the structured error document.
+
+Exit codes:
+  0  success (unary response written, or stream ended cleanly)
+  1  usage / unknown service or method / local I/O failure
+  2  RPC error response (Connect error, gateway error, stream end-error).
+     A structured error JSON is written to --error-file or stderr.
+  3  transport failure (connection refused, timeout, ...), also structured.
+
+Only the Python standard library is used.
+"""
+
+import argparse
+import json
+import os
+import struct
+import sys
+import urllib.error
+import urllib.request
+
+VERSION = "0.1.0"
+USER_AGENT = "tokuly-cobol/%s (Tier-3 transport)" % VERSION
+DEFAULT_CATALOG = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "generated", "tokuly-catalog.json")
+
+CONNECT_VERSION_HEADER = "Connect-Protocol-Version"
+
+
+def load_catalog(path):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError) as exc:
+        die(1, "cannot load catalog %s: %s" % (path, exc))
+
+
+def find_method(catalog, service, method):
+    for svc in catalog.get("services", []):
+        if svc["name"] == service:
+            for m in svc.get("methods", []):
+                if m["name"] == method:
+                    return m
+            return None
+    return None
+
+
+def die(code, message):
+    sys.stderr.write("tokuly-cobol: error: %s\n" % message)
+    return code
+
+
+def fail(code, doc, error_file):
+    text = json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
+    if error_file:
+        try:
+            with open(error_file, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        except OSError as exc:
+            sys.stderr.write("tokuly-cobol: error: cannot write %s: %s\n"
+                             % (error_file, exc))
+            return 1
+    else:
+        sys.stderr.write(text)
+    return code
+
+
+def header_dict(response):
+    out = {}
+    for key, value in response.headers.items():
+        out[key.lower()] = value
+    return out
+
+
+def emit_result(args, kind, exit_code, status, code, reason, frames=-1):
+    """Write the flat KEY=value summary COBOL programs read without JSON."""
+    target = getattr(args, "result_file", "")
+    if not target:
+        return
+    safe = lambda value: (value or "").replace("\n", " ").replace("\r", " ")
+    lines = ["KIND=%s" % kind,
+             "EXIT=%d" % exit_code,
+             "STATUS=%d" % (status or 0),
+             "CODE=%s" % safe(code),
+             "REASON=%s" % safe(reason)]
+    if frames >= 0:
+        lines.append("FRAMES=%d" % frames)
+    try:
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+    except OSError as exc:
+        sys.stderr.write("tokuly-cobol: error: cannot write %s: %s\n"
+                         % (target, exc))
+
+
+def tokuly_reason(headers):
+    for key, value in headers.items():
+        if key.lower() == "x-tokuly-error":
+            return value
+    return ""
+
+
+def parse_connect_error(status, headers, raw):
+    """Split an error HTTP body into Connect fields or a raw gateway body."""
+    try:
+        body = json.loads(raw) if raw else {}
+    except ValueError:
+        body = None
+    if isinstance(body, dict):
+        return {
+            "status": status,
+            "code": body.get("code", "unknown"),
+            "message": body.get("message", ""),
+            "details": body.get("details", []),
+            "reason": tokuly_reason(headers),
+            "headers": headers,
+        }
+    return {
+        "status": status,
+        "code": "",
+        "message": "",
+        "details": [],
+        "reason": tokuly_reason(headers),
+        "rawBody": raw,
+        "headers": headers,
+    }
+
+
+def read_request_body(request_file, request_text):
+    if request_file:
+        with open(request_file, "r", encoding="utf-8") as fh:
+            return fh.read()
+    return request_text or "{}"
+
+
+def base_headers(args, content_type):
+    headers = {
+        "Content-Type": content_type,
+        CONNECT_VERSION_HEADER: "1",
+        "User-Agent": USER_AGENT,
+    }
+    if getattr(args, "client_name", None):
+        headers["User-Agent"] = "%s (+%s)" % (USER_AGENT, args.client_name)
+    token = getattr(args, "token", "") or os.environ.get("TOKULY_ACCESS_TOKEN", "")
+    if token:
+        headers["Authorization"] = "Bearer %s" % token
+    return headers
+
+
+def do_post(url, data, headers, timeout):
+    req = urllib.request.Request(url, data=data.encode("utf-8"),
+                                 headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, header_dict(resp), resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8", "replace")
+        return exc.code, header_dict(exc), raw
+    except Exception as exc:  # transport failure -> exit 3
+        return None, {}, "transport failure: %s" % exc
+
+
+def cmd_unary(args, catalog):
+    method = find_method(catalog, args.service, args.method)
+    if method is None:
+        return die(1, "unknown service/method %s/%s (see `catalog`)"
+                   % (args.service, args.method))
+    if method["kind"] != "unary":
+        return die(1, "%s/%s is %s; use `stream`"
+                   % (args.service, args.method, method["kind"]))
+    try:
+        payload = read_request_body(args.request_file, args.request)
+        json.loads(payload)  # validate only; bytes pass through untouched
+    except (OSError, ValueError) as exc:
+        return die(1, "bad request body: %s" % exc)
+
+    url = args.base_url.rstrip("/") + method["path"]
+    status, headers, raw = do_post(url, payload,
+                                   base_headers(args, "application/json"),
+                                   args.timeout)
+    if status is None:
+        emit_result(args, "unary", 3, 0, "", "")
+        return fail(3, {"status": 0, "code": "", "message": raw,
+                        "details": [], "reason": "", "rawBody": raw,
+                        "headers": {}}, args.error_file)
+    if 200 <= status < 300:
+        if args.output:
+            with open(args.output, "w", encoding="utf-8") as fh:
+                fh.write(raw if raw.endswith("\n") else raw + "\n")
+        else:
+            sys.stdout.write(raw if raw.endswith("\n") else raw + "\n")
+        if args.headers_out:
+            with open(args.headers_out, "w", encoding="utf-8") as fh:
+                json.dump(headers, fh, indent=1)
+                fh.write("\n")
+        emit_result(args, "unary", 0, status, "", tokuly_reason(headers))
+        return 0
+    doc = parse_connect_error(status, headers, raw)
+    emit_result(args, "unary", 2, status, doc.get("code", ""),
+                doc.get("reason", ""))
+    return fail(2, doc, args.error_file)
+
+
+def decode_frames(raw):
+    """Split Connect envelope framing into (data_payloads, end_payload).
+
+    Frame layout: 1 flag byte + 4-byte big-endian length + payload.
+    Data frames carry flag 0x00; the end-stream frame carries 0x02 and a
+    JSON trailer ({} / {"metadata": ...} on success, or an error object
+    with "code"/"message" on failure).
+    """
+    data, end = [], None
+    pos = 0
+    buf = raw if isinstance(raw, bytes) else raw.encode("utf-8")
+    while pos + 5 <= len(buf):
+        flags = buf[pos]
+        (length,) = struct.unpack(">I", buf[pos + 1:pos + 5])
+        payload = buf[pos + 5:pos + 5 + length]
+        if len(payload) != length:
+            raise ValueError("truncated Connect frame at offset %d" % pos)
+        if flags & 0x02:
+            end = payload.decode("utf-8")
+        else:
+            data.append(payload.decode("utf-8"))
+        pos += 5 + length
+    if pos != len(buf):
+        raise ValueError("trailing %d bytes after Connect frames"
+                         % (len(buf) - pos))
+    return data, end
+
+
+def cmd_stream(args, catalog):
+    method = find_method(catalog, args.service, args.method)
+    if method is None:
+        return die(1, "unknown service/method %s/%s (see `catalog`)"
+                   % (args.service, args.method))
+    if method["kind"] == "unary":
+        return die(1, "%s/%s is unary; use `unary`" % (args.service,
+                                                       args.method))
+    try:
+        payload = read_request_body(args.request_file, args.request)
+        json.loads(payload)
+    except (OSError, ValueError) as exc:
+        return die(1, "bad request body: %s" % exc)
+    try:
+        os.makedirs(args.output_dir, exist_ok=True)
+    except OSError as exc:
+        return die(1, "cannot create %s: %s" % (args.output_dir, exc))
+
+    url = args.base_url.rstrip("/") + method["path"]
+    req = urllib.request.Request(
+        url, data=payload.encode("utf-8"),
+        headers=base_headers(args, "application/connect+json"), method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=args.timeout) as resp:
+            status = resp.status
+            headers = header_dict(resp)
+            raw = resp.read()
+    except urllib.error.HTTPError as exc:
+        doc = parse_connect_error(
+            exc.code, header_dict(exc),
+            exc.read().decode("utf-8", "replace"))
+        emit_result(args, "stream", 2, doc.get("status", 0),
+                    doc.get("code", ""), doc.get("reason", ""), 0)
+        return fail(2, doc, args.error_file)
+    except Exception as exc:
+        emit_result(args, "stream", 3, 0, "", "", 0)
+        return fail(3, {"status": 0, "code": "", "message": str(exc),
+                        "details": [], "reason": "", "rawBody": str(exc),
+                        "headers": {}}, args.error_file)
+    if status < 200 or status >= 300:
+        doc = parse_connect_error(
+            status, headers, raw.decode("utf-8", "replace"))
+        emit_result(args, "stream", 2, status, doc.get("code", ""),
+                    doc.get("reason", ""), 0)
+        return fail(2, doc, args.error_file)
+    try:
+        messages, end = decode_frames(raw)
+    except ValueError as exc:
+        emit_result(args, "stream", 3, status, "", "", 0)
+        return fail(3, {"status": status, "code": "", "message": str(exc),
+                        "details": [], "reason": "",
+                        "rawBody": "invalid Connect framing: %s" % exc,
+                        "headers": headers}, args.error_file)
+
+    for i, text in enumerate(messages, 1):
+        name = os.path.join(args.output_dir, "frame-%06d.json" % i)
+        with open(name, "w", encoding="utf-8") as fh:
+            fh.write(text if text.endswith("\n") else text + "\n")
+    trailer = {}
+    if end:
+        try:
+            trailer = json.loads(end) if end.strip() else {}
+        except ValueError:
+            trailer = {"rawTrailer": end}
+    with open(os.path.join(args.output_dir, "end.json"), "w",
+              encoding="utf-8") as fh:
+        json.dump({"status": "ok" if "code" not in trailer else "error",
+                   "trailer": trailer, "messageCount": len(messages),
+                   "headers": headers, "reason": tokuly_reason(headers)},
+                  fh, indent=1)
+        fh.write("\n")
+    sys.stdout.write("messages=%d\n" % len(messages))
+    if isinstance(trailer, dict) and "code" in trailer:
+        emit_result(args, "stream", 2, status,
+                    trailer.get("code", ""), tokuly_reason(headers),
+                    len(messages))
+        return fail(2, {"status": status,
+                        "code": trailer.get("code", "unknown"),
+                        "message": trailer.get("message", ""),
+                        "details": trailer.get("details", []),
+                        "reason": tokuly_reason(headers),
+                        "headers": headers}, args.error_file)
+    emit_result(args, "stream", 0, status, "", tokuly_reason(headers),
+                len(messages))
+    return 0
+
+
+def cmd_catalog(args, catalog):
+    if args.service:
+        services = [s for s in catalog["services"] if s["name"] == args.service]
+        if not services:
+            return die(1, "unknown service %s" % args.service)
+    else:
+        services = catalog["services"]
+    if args.paths_only:
+        for svc in services:
+            for m in svc["methods"]:
+                if args.kind and m["kind"] != args.kind:
+                    continue
+                sys.stdout.write("%s\n" % m["path"])
+        return 0
+    out = {"descriptorSha256": catalog.get("descriptorSha256", ""),
+           "services": []}
+    for svc in services:
+        methods = [m for m in svc["methods"]
+                   if not args.kind or m["kind"] == args.kind]
+        if args.service or methods:
+            out["services"].append({"name": svc["name"], "methods": methods})
+    sys.stdout.write(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="tokuly-cobol",
+        description="Connect JSON transport for the Tokuly COBOL SDK")
+    parser.add_argument("--catalog", default=DEFAULT_CATALOG)
+    parser.add_argument("--version", action="store_true")
+    sub = parser.add_subparsers(dest="command")
+
+    def add_common(p):
+        p.add_argument("--base-url", required=True)
+        p.add_argument("--service", required=True)
+        p.add_argument("--method", required=True)
+        p.add_argument("--request-file", default="")
+        p.add_argument("--request", default="")
+        p.add_argument("--token", default="")
+        p.add_argument("--timeout", type=float, default=30.0)
+        p.add_argument("--client-name", default="")
+        p.add_argument("--error-file", default="")
+        p.add_argument("--result-file", default="")
+
+    punary = sub.add_parser("unary", help="call a unary RPC")
+    add_common(punary)
+    punary.add_argument("--output", default="")
+    punary.add_argument("--headers-out", default="")
+
+    pstream = sub.add_parser("stream", help="consume a server-streaming RPC")
+    add_common(pstream)
+    pstream.add_argument("--output-dir", required=True)
+
+    pcat = sub.add_parser("catalog", help="list services and RPCs")
+    pcat.add_argument("--service", default="")
+    pcat.add_argument("--kind", default="", choices=["", "unary",
+                                                     "server_streaming"])
+    pcat.add_argument("--paths-only", action="store_true")
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.version or args.command is None:
+        if args.command is None and not args.version:
+            parser.print_usage(sys.stderr)
+            return 1
+        sys.stdout.write("tokuly-cobol %s\n" % VERSION)
+        return 0
+    catalog = load_catalog(args.catalog)
+    if args.command == "unary":
+        return cmd_unary(args, catalog)
+    if args.command == "stream":
+        return cmd_stream(args, catalog)
+    if args.command == "catalog":
+        return cmd_catalog(args, catalog)
+    parser.print_usage(sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

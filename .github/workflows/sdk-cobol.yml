@@ -1,0 +1,42 @@
+# SDK: COBOL: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: COBOL"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/cobol/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-cobol.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/cobol/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-cobol.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-cobol:
+    name: "SDK: COBOL"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The committed generated files must match what the generator produces
+      # from the current sdk/catalog + sdk/ir (same drift check as
+      # sdk-typescript's generate + diff step).
+      - run: python3 sdk/cobol/tools/generate_cobol.py
+      - run: git diff --exit-code -- sdk/cobol/generated
+      - name: Install GnuCOBOL (COBOL compile check)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gnucobol
+      # Contract + coverage tests against sdk/contract/cases.json (no credentials).
+      - run: make test
+        working-directory: sdk/cobol
