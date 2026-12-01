@@ -3,12 +3,19 @@ import { Pressable, Text, View } from "react-native";
 import { useSessionStore } from "#/features/session/store";
 import { discardPost, dismissPost, type Post, retryPost, usePostsOf } from "./posts";
 
+const LABEL = { story: "posts.story", short: "posts.short", video: "posts.video" } as const;
+const DONE = {
+  story: "posts.doneStory",
+  short: "posts.doneShort",
+  video: "posts.doneVideo",
+} as const;
+
 function Row({ post }: { post: Post }) {
   const { t } = useTranslation("mobile");
-  const label = t(post.kind === "story" ? "posts.story" : "posts.short");
+  const label = t(LABEL[post.kind]);
   const line =
     post.status === "done"
-      ? t(post.kind === "story" ? "posts.doneStory" : "posts.doneShort")
+      ? t(DONE[post.kind])
       : post.status === "failed" || post.status === "interrupted"
         ? (post.error ?? t("posts.interrupted"))
         : post.status === "paused"

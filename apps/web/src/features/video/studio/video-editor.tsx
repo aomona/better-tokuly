@@ -1,6 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { common, fromDate, toMillis, video } from "@tokuly/api";
+import {
+  type DetailsDraft,
+  draftFrom,
+  draftProblem,
+  draftSignature,
+  draftToUpdate,
+} from "@tokuly/core/video";
 import { CalendarClock, Eye, EyeOff, Play, Rocket, Trash2 } from "lucide-react";
 import pRetry from "p-retry";
 import { useEffect, useRef, useState } from "react";
@@ -28,14 +35,7 @@ import { toLocalInput } from "../format";
 import { VIDEO_VISIBILITIES } from "../labels";
 import { type PlayerHandle, VideoPlayer } from "../player/player";
 import { type RangeDays, RangePicker, VideoAnalytics } from "./analytics";
-import { toChapters } from "./chapters";
-import {
-  type DetailsDraft,
-  DetailsForm,
-  draftFrom,
-  draftProblem,
-  draftSignature,
-} from "./details-form";
+import { DetailsForm } from "./details-form";
 import { FormSection, VideoStateChips } from "./shared";
 import { SubtitlesTab } from "./subtitles";
 import { ThumbnailField } from "./thumbnail-field";
@@ -124,23 +124,7 @@ function Editor({
 
   const save = useMutation({
     mutationFn: async (next: DetailsDraft) =>
-      (
-        await videoClient().updateVideo({
-          videoId: summary.id,
-          title: next.title.trim(),
-          description: next.description,
-          tags: { tags: next.tags },
-          category: next.category,
-          game: next.game.trim(),
-          visibility: next.visibility,
-          circleId: next.visibility === common.Visibility.CIRCLE ? next.circleId : "",
-          ageRestricted: next.ageRestricted,
-          commentsEnabled: next.commentsEnabled,
-          notifySubscribers: next.notifySubscribers,
-          chapters: { chapters: toChapters(next.chapters) },
-          allowLink: next.visibility === common.Visibility.FRIENDS && next.allowLink,
-        })
-      ).video,
+      (await videoClient().updateVideo({ videoId: summary.id, ...draftToUpdate(next) })).video,
     onSuccess: (updated, next) => {
       store(updated);
       setSaved(next);

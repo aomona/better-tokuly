@@ -730,7 +730,7 @@ export default {
     hub: "Videos",
     library: "Library",
     studio: "Open the studio",
-    studioHint: "Upload videos and see your analytics in the studio on the web!",
+    studioHint: "Upload and publish your videos from here!",
     allSubscriptions: "All subscriptions",
     views: "{{formatted}} views",
     comments: "Comments",

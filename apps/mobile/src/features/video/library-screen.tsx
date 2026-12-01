@@ -4,15 +4,13 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { Page, Section, Spinner } from "#/components/page";
-import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
 import { useMyPlaylists } from "./data";
 import { PlaylistRow } from "./playlist-row";
 
 /**
  * The viewer's own corner: watch later, liked videos and their playlists,
- * the history, their subscriptions — and the studio, which stays on the web
- * (uploading long videos, editing, analytics).
+ * the history, their subscriptions — and the way to the studio.
  */
 export function LibraryScreen() {
   const { t } = useTranslation("video");
@@ -38,7 +36,7 @@ export function LibraryScreen() {
           icon={<Clapperboard color={colors.ink} size={22} />}
           label={t("app.studio")}
           hint={t("app.studioHint")}
-          onPress={() => router.push(webScreenHref("/studio") as never)}
+          onPress={() => router.push("/studio")}
         />
       </Section>
       <Section title={t("playlist.libraryTitle")}>

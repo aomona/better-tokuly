@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { video } from "@tokuly/api";
+import { FILTER_STATUS, type StudioFilter as Filter } from "@tokuly/core/video";
 import {
   BarChart3,
   Eye,
@@ -38,14 +39,6 @@ import { ChannelAvatar, ChannelName, Thumbnail } from "../video-card";
 import { ChannelPicker, selectStudioChannel, useStudioChannel, VideoStateChips } from "./shared";
 
 const { VideoStatus, ProcessingState } = video;
-
-type Filter = "all" | "published" | "scheduled" | "draft";
-const FILTER_STATUS: Record<Filter, video.VideoStatus> = {
-  all: VideoStatus.UNSPECIFIED,
-  published: VideoStatus.PUBLISHED,
-  scheduled: VideoStatus.SCHEDULED,
-  draft: VideoStatus.DRAFT,
-};
 
 /**
  * `/studio`: the creator's home. Without a channel it explains the three

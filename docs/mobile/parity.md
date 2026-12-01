@@ -65,3 +65,25 @@ web (or its "more" web screen). Web-only by decision are listed as such.
 | `/fediverse/$address` | `fediverse/[address]` | 揃ってる | the report's free text is missing |
 | the federation settings | `settings/federation` | 機能が足りない | signing key, remote followers, the unavailable reason |
 | `/activity`, `/recap` | — (web screen) | ない | the log and the recap; listed under settings, me, activity |
+
+## Videos, studio, playlists, watch parties
+
+未照合 = the app has a screen, not yet compared with the web line by line.
+
+| web route | app screen | status | note |
+|---|---|---|---|
+| `/watch` | `watch/index` | 未照合 | feeds; the own uploads come last since #1229 |
+| `/watch/$videoId` | `watch/[videoId]` | 未照合 | player, chapters, comments, saving; subtitles, quality menu and sharing not yet compared |
+| `/watch/channels` | `watch/channels` | 未照合 | |
+| `/watch/history` | `watch/history` | 未照合 | |
+| `/watch/playlists` | `watch/library` | 未照合 | |
+| `/c/$handle` | `c/[handle]` | 未照合 | |
+| `/playlist/$playlistId` | `playlist/[id]` | 未照合 | editing a playlist (title, audience, order) is on the web |
+| `/studio` | `studio/index` | 機能が足りない | channel, state of every video, filter, publish / take back / delete are native; the comment-moderation shortcut and analytics are missing |
+| `/studio/upload` | `studio/upload` | 揃ってる | library or camera, title, description, in the background through the post queue (resumes, one account) |
+| `/studio/videos/$videoId` | — (opens the web) | ない | editor: details, visibility, thumbnail, chapters, publish dialog, processing card |
+| `/studio/videos/$videoId?tab=subtitles` | — | ない | |
+| `/studio/analytics`, `?tab=analytics` | — | ない | charts |
+| `/studio/channels/new`, `/studio/channels/$channelId` | — (opens the web) | ない | |
+| `/party/$partyId`, `/join/party/$code` | — | ない | watch party: room, sync, chat, members, invite, guest page |
+| `/clip/$clipId` | — | ない | live clips; with the live area |

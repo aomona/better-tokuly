@@ -1,5 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { common, video } from "@tokuly/api";
+import { common, type video } from "@tokuly/api";
+import {
+  type ChapterDraft,
+  type DetailsDraft,
+  MAX_CHAPTERS,
+  MAX_TAGS,
+  normalizeTag,
+  validateChapters,
+  withChapterAt,
+} from "@tokuly/core/video";
 import { Clock, Plus, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -12,69 +21,9 @@ import { useTranslation } from "#/lib/use-translation";
 import { videoClient, videoKeys } from "../api";
 import { CircleField, LockedNote } from "../audience";
 import { CATEGORIES, VIDEO_VISIBILITIES } from "../labels";
-import {
-  type ChapterDraft,
-  MAX_CHAPTERS,
-  normalizeTag,
-  toDrafts,
-  validateChapters,
-  withChapterAt,
-} from "./chapters";
 import { FormSection } from "./shared";
 
-const MAX_TAGS = 20;
 const NO_CATEGORY = "0";
-
-/** Everything the details tab edits, as the form holds it. */
-export interface DetailsDraft {
-  title: string;
-  description: string;
-  tags: string[];
-  category: video.VideoCategory;
-  game: string;
-  chapters: ChapterDraft[];
-  visibility: common.Visibility;
-  /** For CIRCLE: one of the caller's circles. */
-  circleId: string;
-  allowLink: boolean;
-  ageRestricted: boolean;
-  commentsEnabled: boolean;
-  notifySubscribers: boolean;
-}
-
-export function draftFrom(item: video.Video): DetailsDraft {
-  return {
-    title: item.summary?.title ?? "",
-    description: item.description,
-    tags: [...item.tags],
-    category: item.summary?.category ?? video.VideoCategory.UNSPECIFIED,
-    game: item.game,
-    chapters: toDrafts(item.chapters),
-    visibility: item.summary?.visibility || common.Visibility.PRIVATE,
-    circleId: item.studio?.circleId ?? "",
-    allowLink: item.allowLink,
-    ageRestricted: item.summary?.ageRestricted ?? false,
-    commentsEnabled: item.commentsEnabled,
-    notifySubscribers: item.studio?.notifySubscribers ?? true,
-  };
-}
-
-/** The draft without what only the editor needs (row keys), to tell whether anything was changed. */
-export function draftSignature(draft: DetailsDraft): string {
-  return JSON.stringify({
-    ...draft,
-    chapters: draft.chapters.map((chapter) => [chapter.time, chapter.title]),
-  });
-}
-
-/** Whether the draft can be saved: it has a title and its chapters are in order. */
-export function draftProblem(
-  draft: DetailsDraft,
-  durationSeconds: number,
-): "title" | "chapters" | null {
-  if (!draft.title.trim()) return "title";
-  return validateChapters(draft.chapters, durationSeconds).some(Boolean) ? "chapters" : null;
-}
 
 /**
  * The details of a video: title and description, tags, genre and game,

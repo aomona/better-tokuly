@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { media } from "@tokuly/api";
 import { byteSize } from "@tokuly/core/format/bytes";
+import { titleFromFile } from "@tokuly/core/video";
 import { CircleCheck, FileVideo, Plus, UploadCloud, X } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -23,15 +24,6 @@ interface Upload {
   /** Set once the file is up: the upload the video will play. */
   assetId?: string;
   failed?: string;
-}
-
-/** A file name without its extension, as a first title. */
-function titleFromFile(name: string): string {
-  return name
-    .replace(/\.[A-Za-z0-9]{2,5}$/, "")
-    .replace(/[_-]+/g, " ")
-    .trim()
-    .slice(0, 100);
 }
 
 /**

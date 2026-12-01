@@ -1,4 +1,4 @@
-import { formatClock, parseClock } from "../format";
+import { formatClock, parseClock } from "./format";
 
 /** A chapter as it is typed in the editor: the start is free text until it parses. */
 export interface ChapterDraft {

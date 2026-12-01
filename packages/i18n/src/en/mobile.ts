@@ -256,12 +256,14 @@ export default {
   posts: {
     story: "Story",
     short: "Short",
+    video: "Video",
     uploading: "Uploading… {{percent}}%",
     posting: "Almost done…",
     paused: "Paused because you switched accounts. It picks up where it left off when you're back!",
     interrupted: "It stopped halfway. It'll pick up where it left off once you're online",
     doneStory: "Story posted!",
     doneShort: "Uploaded! It goes live once it's processed ⚡",
+    doneVideo: "Uploaded! Publish it from the studio once it's processed 🎬",
     retry: "Try again",
     discard: "Cancel",
     ok: "OK",
@@ -282,6 +284,16 @@ export default {
     commentPlaceholder: "Add a comment…",
     commentSend: "Send",
     commentsOff: "Comments are off for this short",
+  },
+  videoStudio: {
+    pickHint: "Videos can be up to {{limit}} long. Pick one, give it a title and upload!",
+    record: "Record",
+    remove: "Pick another",
+    tooLong: "That video is too long. Up to {{limit}}, please",
+    detailsLead:
+      "You can change these any time. Pick who sees it and the thumbnail after the upload.",
+    start: "Upload",
+    startHint: "The upload goes on in the background. Publish it from the studio when it's done!",
   },
   notes: {
     sources: "Timelines to read",

@@ -34,6 +34,7 @@ against a real stack on Android and iOS.
 | `stories` | posts a story from the library and watches it as a friend |
 | `shorts` | posts a short, swipes the feed and likes it |
 | `video` | opens the video feeds and subscribes to a channel |
+| `video-studio` | uploads a video from the library into the own channel, finds the draft in the studio and publishes it |
 | `notes` | reads a friend's note, likes it and replies after agreeing to the rules, posts a note with a poll |
 | `live` | finds a friend's scheduled stream, asks for its reminder and chats before it starts |
 | `community` | finds a public community, joins it, replies in and likes a thread, starts one and sees the members |
@@ -70,5 +71,5 @@ with `pnpm e2e`, the `mobile-screenshots` artifact in CI (every shard's together
 
 What the flows cannot do is covered by component tests: the emulator has no
 camera (the pictures are put in its library; the camera screen has a
-component test), and a flow's script cannot upload a video (playback is
-covered by the watch screen's component test).
+component test), and a flow's script cannot upload a video (the phone's own upload is
+`video-studio`; playback is covered by the watch screen's component test).

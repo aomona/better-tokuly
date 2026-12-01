@@ -1,0 +1,67 @@
+appId: app.tokuly.mobile
+name: Upload a video from the library, find the draft in the studio, publish it
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/video-studio.js
+# The emulator has no camera: the video is put in the library.
+- addMedia:
+    - "../fixtures/short.mp4"
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+      PASSWORD: ${PASSWORD}
+
+# The studio is native: the video library leads to it, with the channel and no videos yet.
+- runFlow:
+    file: ../subflows/open-hub.yaml
+    env: { ENTRY: video }
+- tapOn: { id: "video-library" }
+- tapOn: { id: "library-studio" }
+- extendedWaitUntil:
+    visible: { id: "studio-screen" }
+    timeout: 15000
+- assertVisible: "${output.channelName}.*"
+- takeScreenshot: 09-studio-empty
+
+# Choose the video from the library; the file's name is the first title, replaced here.
+- tapOn: { id: "studio-upload" }
+- tapOn: { id: "upload-pick" }
+- runFlow: ../subflows/pick-first-media.yaml
+- extendedWaitUntil:
+    visible: { id: "upload-file" }
+    timeout: 15000
+- tapOn: { id: "upload-title" }
+- eraseText: 100
+- inputText: ${output.title}
+- hideKeyboard
+- takeScreenshot: 10-video-upload
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: upload-start }
+
+# Back in the studio the upload goes on in the background, then the draft is listed.
+- extendedWaitUntil:
+    visible: { id: "studio-screen" }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: { id: "post-done" }
+    timeout: 120000
+- assertVisible: "${output.title}.*"
+- takeScreenshot: 11-studio-draft
+
+# Publish it from its menu once it is processed, and find it among the published.
+- extendedWaitUntil:
+    notVisible: "(処理中|Processing)"
+    timeout: 180000
+- tapOn: { id: "studio-menu-.*" }
+- tapOn: { id: "sheet-publish" }
+# A draft is private until it is said for whom.
+- tapOn: { id: "sheet-public" }
+- tapOn: { id: "studio-filter-published" }
+- extendedWaitUntil:
+    visible: "${output.title}.*"
+    timeout: 20000

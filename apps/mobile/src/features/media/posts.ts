@@ -1,4 +1,4 @@
-import { ConnectError, common, media, notes, shorts } from "@tokuly/api";
+import { ConnectError, common, media, notes, shorts, video } from "@tokuly/api";
 import { AssetFailedError, TransferError } from "@tokuly/core/errors";
 import { randomUUID } from "expo-crypto";
 import * as v from "valibot";
@@ -46,6 +46,14 @@ export interface ShortDraft {
   commentsEnabled: boolean;
 }
 
+/** A long video of a channel: it becomes a draft, which the studio's editor publishes. */
+export interface VideoDraft {
+  /** Empty: the account's default channel. */
+  channelId: string;
+  title: string;
+  description: string;
+}
+
 export type PostStatus =
   /** Bytes are going up, or the server is processing them. */
   | "uploading"
@@ -67,7 +75,7 @@ interface PostMedia {
 }
 
 /**
- * A story or a short on its way: its files are uploaded, then it is created.
+ * A story, a short or a video on its way: its files are uploaded, then it is created.
  * It belongs to the account it was started as (`sessionId`) and is never
  * attached as anyone else: a switch pauses it, it goes on once that account
  * is back, and it is thrown away when that account leaves the device. It is
@@ -78,16 +86,17 @@ export interface Post {
   /** Also the idempotency key of the story. */
   id: string;
   sessionId: string;
-  kind: "story" | "short";
+  kind: "story" | "short" | "video";
   story?: StoryDraft;
   short?: ShortDraft;
+  videoDraft?: VideoDraft;
   media: PostMedia[];
   status: PostStatus;
   /** 0..1 over all of its files. */
   progress: number;
   /** Why it failed, ready to show. */
   error?: string;
-  /** The story or short it became. */
+  /** The story or short it became; for a video, its short ID (what the studio opens). */
   resultId?: string;
   createdAt: number;
 }
@@ -101,7 +110,7 @@ const StoredPost = v.pipe(
   v.looseObject({
     id: v.string(),
     sessionId: v.string(),
-    kind: v.picklist(["story", "short"]),
+    kind: v.picklist(["story", "short", "video"]),
     media: v.array(v.looseObject({ kind: v.picklist(["image", "video"]), upload: v.unknown() })),
     status: v.picklist(["uploading", "posting", "paused", "interrupted", "failed", "done"]),
     progress: v.fallback(v.number(), 0),
@@ -132,7 +141,14 @@ function patch(id: string, change: Partial<Post>): void {
   edit(id, (post) => ({ ...post, ...change }));
 }
 
-const PURPOSE = { story: media.AssetPurpose.STORY, short: media.AssetPurpose.SHORT } as const;
+const PURPOSE = {
+  story: media.AssetPurpose.STORY,
+  short: media.AssetPurpose.SHORT,
+  video: media.AssetPurpose.VIDEO,
+} as const;
+
+/** The strings of the post kind's own domain, for the server's reasons. */
+const NAMESPACE = { story: "stories", short: "shorts", video: "video" } as const;
 
 /** The work running now, by post: what a switch stops before the account leaves. */
 const running = new Map<string, { controller: AbortController; done: Promise<void> }>();
@@ -174,6 +190,29 @@ async function publish(
     );
     return story?.id ?? "";
   }
+  if (post.kind === "video") {
+    const draft = post.videoDraft!;
+    try {
+      const { video: created } = await account.api.service(video.VideoService).createVideo(
+        {
+          channelId: draft.channelId,
+          assetId: assetIds[0],
+          title: draft.title,
+          description: draft.description,
+        },
+        { signal },
+      );
+      return created?.summary?.shortId ?? "";
+    } catch (error) {
+      // A draft is made once per upload: an answer lost on the way means it exists already.
+      if (
+        error instanceof ConnectError &&
+        error.metadata.get("x-tokuly-error") === "ASSET_ALREADY_USED"
+      )
+        return "";
+      throw error;
+    }
+  }
   const draft = post.short!;
   try {
     const { short } = await account.api.service(shorts.ShortService).createShort(
@@ -209,8 +248,9 @@ async function work(account: Account, id: string, signal: AbortSignal): Promise<
       continue;
     }
     const asset = await uploadFile(account, PURPOSE[post.kind], item.upload, {
-      // A short goes live by itself once its upload is processed; a story needs it ready.
-      until: post.kind === "short" ? "stored" : "ready",
+      // A short goes live by itself once its upload is processed, a video is a draft whose
+      // processing the editor shows; a story needs it ready.
+      until: post.kind === "story" ? "ready" : "stored",
       signal,
       save: (upload) =>
         edit(id, (current) => ({
@@ -252,9 +292,7 @@ export function runPost(id: string): Promise<void> {
       // Stopped for a switch (or the switch came first): it waits for its account.
       if (error instanceof AccountChanged || controller.signal.aborted || !isActive(account))
         return patch(id, { status: "paused" });
-      const message = errorMessage(error, {
-        namespace: post.kind === "story" ? "stories" : "shorts",
-      });
+      const message = errorMessage(error, { namespace: NAMESPACE[post.kind] });
       if (isRefusal(error)) patch(id, { status: "failed", error: message });
       else patch(id, { status: "interrupted", error: message });
     })
@@ -263,9 +301,12 @@ export function runPost(id: string): Promise<void> {
   return done;
 }
 
-/** Starts a story or a short as the account in use: its files are kept on the device first. */
+/** Starts a story, a short or a video as the account in use: its files are kept on the device first. */
 export async function submitPost(
-  draft: { kind: "story"; story: StoryDraft } | { kind: "short"; short: ShortDraft },
+  draft:
+    | { kind: "story"; story: StoryDraft }
+    | { kind: "short"; short: ShortDraft }
+    | { kind: "video"; videoDraft: VideoDraft },
   files: LocalMedia[],
 ): Promise<string> {
   const account = currentAccount();

@@ -1,4 +1,5 @@
 import { common, video } from "@tokuly/api";
+import { VIDEO_VISIBILITIES as CORE_VISIBILITIES } from "@tokuly/core/video";
 import { CircleDot, EyeOff, Globe, Link2, Lock, Star, UserRoundCheck, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
@@ -14,17 +15,22 @@ export interface VisibilityOption {
   icon: ComponentType<{ className?: string }>;
 }
 
+const VISIBILITY_ICONS: Record<string, VisibilityOption["icon"]> = {
+  public: Globe,
+  noFeed: EyeOff,
+  unlisted: Link2,
+  followers: UserRoundCheck,
+  friends: Users,
+  closeFriends: Star,
+  circle: CircleDot,
+  private: Lock,
+};
+
 /** Who can see a video, from widest to narrowest (the social graph's audiences included). */
-export const VIDEO_VISIBILITIES: VisibilityOption[] = [
-  { value: Visibility.PUBLIC, key: "public", icon: Globe },
-  { value: Visibility.NO_FEED, key: "noFeed", icon: EyeOff },
-  { value: Visibility.UNLISTED, key: "unlisted", icon: Link2 },
-  { value: Visibility.FOLLOWERS, key: "followers", icon: UserRoundCheck },
-  { value: Visibility.FRIENDS, key: "friends", icon: Users },
-  { value: Visibility.CLOSE_FRIENDS, key: "closeFriends", icon: Star },
-  { value: Visibility.CIRCLE, key: "circle", icon: CircleDot },
-  { value: Visibility.PRIVATE, key: "private", icon: Lock },
-];
+export const VIDEO_VISIBILITIES: VisibilityOption[] = CORE_VISIBILITIES.map((option) => ({
+  ...option,
+  icon: VISIBILITY_ICONS[option.key] as VisibilityOption["icon"],
+}));
 
 /** Playlists know three audiences. */
 export const PLAYLIST_VISIBILITIES: VisibilityOption[] = VIDEO_VISIBILITIES.filter(

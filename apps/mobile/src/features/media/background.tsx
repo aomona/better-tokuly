@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { shortKeys } from "@tokuly/core/shorts";
 import { storyKeys } from "@tokuly/core/stories";
+import { videoKeys } from "@tokuly/core/video";
 import { addNetworkStateListener } from "expo-network";
 import { useEffect } from "react";
 import { AppState } from "react-native";
@@ -49,6 +50,10 @@ export default function PostsBackground() {
           if (post.kind === "story") {
             void queryClient.invalidateQueries({ queryKey: storyKeys.tray });
             void queryClient.invalidateQueries({ queryKey: ["stories", "user"] });
+          } else if (post.kind === "video") {
+            // The new draft shows in the studio's list, and the channel's count of videos moves.
+            void queryClient.invalidateQueries({ queryKey: videoKeys.studio });
+            void queryClient.invalidateQueries({ queryKey: videoKeys.channels });
           } else void queryClient.invalidateQueries({ queryKey: shortKeys.lists });
         }
       }),

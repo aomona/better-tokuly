@@ -732,7 +732,7 @@ export default {
     hub: "動画",
     library: "ライブラリ",
     studio: "スタジオをひらく",
-    studioHint: "動画のアップロードや分析は、Webのスタジオでできるよ！",
+    studioHint: "動画のアップロードと公開は、ここからできるよ！",
     allSubscriptions: "登録チャンネル一覧",
     views: "{{formatted}}回視聴",
     comments: "コメント",

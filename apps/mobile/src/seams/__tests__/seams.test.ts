@@ -201,6 +201,8 @@ describe("the features on the seams", () => {
       "stamps/library",
       "stories/[userId]",
       "stories/new",
+      "studio/index",
+      "studio/upload",
       "u/[handle]",
       "wallet/history",
       "wallet/index",
