@@ -509,9 +509,16 @@ jobs:
         with:
           pattern: maestro-*
           path: ${{ runner.temp }}/shards
-      # Every flow of every shard in the run's summary, the failed ones first.
+      # Every flow of every shard in the run's summary, the failed ones first. Every shard is
+      # named, so one that left no results (its flows timed out, or it never got to them) is
+      # listed as such instead of dropping out of the count.
       - name: Combine the shards' results
-        run: tools/ci/maestro-shards.py report "$RUNNER_TEMP"/shards/maestro-*/maestro.xml >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SHARDS: ${{ needs.changes.outputs.maestro-shard-count }}
+        run: |
+          results=()
+          for n in $(seq "$SHARDS"); do results+=("$RUNNER_TEMP/shards/maestro-$n/maestro.xml"); done
+          tools/ci/maestro-shards.py report "${results[@]}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: mobile-screenshots-*
