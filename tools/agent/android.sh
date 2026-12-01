@@ -10,6 +10,8 @@
 #                               smallest screen the app is laid out for): the Pixel 6 makes way for it
 #                               while the command runs and comes back after. The app and its data stay
 #                               with each AVD, so install the APK inside the command.
+#   android.sh fold <command…>  the same on a foldable (AVD `tokuly-fold`, the 7.6" Fold profile), unfolded at
+#                               boot; `adb emu fold` / `adb emu unfold` change its posture.
 # `eval "$(android.sh env)"` puts adb, emulator and maestro on PATH.
 # Everything lives in the home volume (~/tokuly-dev/android, ~/.maestro), so it survives a
 # container recreate; only one emulator runs at a time (port 5554), shared by everyone.
@@ -100,15 +102,15 @@ case "${1:-status}" in
     shift; [ $# -gt 0 ] || { echo "usage: android.sh use <command…>" >&2; exit 2; }
     hold use "$@"
     "$@" ;;
-  small)
-    shift; [ $# -gt 0 ] || { echo "usage: android.sh small <command…>" >&2; exit 2; }
-    [ -d "$A/avd/tokuly-small.avd" ] || { echo "no AVD tokuly-small: run tools/agent/machine/setup-android.sh" >&2; exit 1; }
-    hold small "$@"
+  small|fold)
+    avd=tokuly-$1; shift; [ $# -gt 0 ] || { echo "usage: android.sh small|fold <command…>" >&2; exit 2; }
+    [ -d "$A/avd/$avd.avd" ] || { echo "no AVD $avd: run tools/agent/machine/setup-android.sh" >&2; exit 1; }
+    hold "${avd#tokuly-}" "$@"
     was_running=false; running && was_running=true
     trap 'halt; if $was_running; then boot tokuly; fi' EXIT
-    halt; boot tokuly-small
+    halt; boot "$avd"
     "$@" ;;
   shot)
     adb exec-out screencap -p >"${2:?file.png}"; echo "${2}" ;;
-  *) echo "usage: android.sh start|stop|status|env|locale <tag>|shot <file>|use <command…>|small <command…>" >&2; exit 2 ;;
+  *) echo "usage: android.sh start|stop|status|env|locale <tag>|shot <file>|use <command…>|small|fold <command…>" >&2; exit 2 ;;
 esac

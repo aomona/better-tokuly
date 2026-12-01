@@ -14,6 +14,7 @@ import { useSessionStore } from "#/features/session/store";
 import i18n from "#/lib/i18n";
 import { useTheme } from "#/lib/theme";
 import { touchLogProps } from "#/lib/touch-log";
+import { useOrientationByWindow } from "#/platform/orientation";
 
 void SplashScreen.preventAutoHideAsync();
 void startSession();
@@ -27,10 +28,12 @@ void startSession();
  *
  * A screen that throws while rendering shows `ScreenError` in its place: every
  * navigator under this stack inherits it, so the tabs and the other screens stay.
- * Every `Sheet` is drawn at `SheetHost`, over all of it.
+ * Every `Sheet` is drawn at `SheetHost`, over all of it. The app stays
+ * upright on phones and turns on large windows (`useOrientationByWindow`).
  */
 export default function RootLayout() {
   const theme = useTheme();
+  useOrientationByWindow();
   const status = useSessionStore((s) => s.state.status);
   const generation = useSessionStore((s) => s.generation);
   useEffect(() => {

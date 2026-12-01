@@ -82,7 +82,9 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     slug: "tokuly",
     scheme: "tokuly",
     version: appVersion,
-    orientation: "portrait",
+    // Upright on phones, set at run time by the window's size: a foldable's inner screen and a
+    // tablet turn and are never letterboxed (`platform/orientation.ts`).
+    orientation: "default",
     userInterfaceStyle: "automatic",
     backgroundColor: "#f4f1ff",
     ios: {
