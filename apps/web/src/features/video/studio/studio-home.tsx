@@ -21,9 +21,12 @@ import { CountBadge } from "#/components/ui/badge";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { LoadMore } from "#/components/ui/load-more";
 import { Menu, type MenuAction } from "#/components/ui/menu";
-import { EmptyState, Page, Skeleton } from "#/components/ui/page";
+import { EmptyState, Skeleton } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
 import { useHeldCount } from "#/features/comments";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { useStudioChannel } from "#/features/creator-studio/channel-selection";
+import { StudioPage } from "#/features/creator-studio/studio-page";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import {
@@ -36,7 +39,7 @@ import {
 } from "../api";
 import { formatCount } from "../format";
 import { ChannelAvatar, ChannelName, Thumbnail } from "../video-card";
-import { ChannelPicker, selectStudioChannel, useStudioChannel, VideoStateChips } from "./shared";
+import { VideoStateChips } from "./shared";
 
 const { VideoStatus, ProcessingState } = video;
 
@@ -52,25 +55,25 @@ export function StudioHome() {
 
   if (query.isPending) {
     return (
-      <Page title={t("studio.title")} back="/watch" wide>
+      <StudioPage format="video" title={t("studio.title")} back="/watch">
         <Skeleton className="h-28 rounded-card" />
         <Skeleton className="mt-4 h-64 rounded-card" />
-      </Page>
+      </StudioPage>
     );
   }
   if (query.isError) {
     return (
-      <Page title={t("studio.title")} back="/watch" wide>
+      <StudioPage format="video" title={t("studio.title")} back="/watch">
         <EmptyState emoji="😵‍💫" title={errorMessage(query.error, { namespace: "video" })} />
-      </Page>
+      </StudioPage>
     );
   }
   const summary = channel?.summary;
   if (!channel || !summary) return <Welcome />;
 
   return (
-    <Page title={t("studio.title")} back="/watch" wide>
-      <ChannelPicker channels={channels} selectedId={summary.id} onSelect={selectStudioChannel} />
+    <StudioPage format="video" title={t("studio.title")} back="/watch">
+      <ChannelPicker channels={channels} selectedId={summary.id} />
 
       <section
         className="sticker mt-3 flex flex-col gap-4 rounded-card bg-surface p-4 sm:flex-row sm:items-center"
@@ -157,7 +160,7 @@ export function StudioHome() {
       </nav>
 
       <VideoList key={summary.id} channelId={summary.id} />
-    </Page>
+    </StudioPage>
   );
 }
 
@@ -195,7 +198,7 @@ function Welcome() {
   const { t } = useTranslation("video");
   const steps = ["studio.welcome.step1", "studio.welcome.step2", "studio.welcome.step3"] as const;
   return (
-    <Page title={t("studio.title")} back="/watch">
+    <StudioPage format="video" title={t("studio.title")} back="/watch">
       <section className="sticker rounded-card bg-surface p-6 text-center">
         <p className="animate-float text-6xl" aria-hidden>
           🎬
@@ -222,7 +225,7 @@ function Welcome() {
           {t("studio.welcome.action")}
         </Link>
       </section>
-    </Page>
+    </StudioPage>
   );
 }
 

@@ -4,8 +4,11 @@ import { live, toMillis } from "@tokuly/api";
 import { BarChart3, Gift, Layers, Plus, Scissors, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { LoadMore } from "#/components/ui/load-more";
-import { EmptyState, Page, Skeleton } from "#/components/ui/page";
+import { EmptyState, Skeleton } from "#/components/ui/page";
 import { PaneSpinner } from "#/components/ui/spinner";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { useStudioChannel } from "#/features/creator-studio/channel-selection";
+import { StudioPage } from "#/features/creator-studio/studio-page";
 import { EmojiText } from "#/features/emoji";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
@@ -14,7 +17,7 @@ import { ClipGrid } from "../clips/clip-list";
 import { visibilityOf } from "../labels";
 import { Countdown, formatCount, formatMoment, StreamPicture } from "../parts";
 import { clock } from "../player/live-player";
-import { LiveChannelPicker, NoChannel, StatusChip, useLiveChannel } from "./shared";
+import { NoChannel, StatusChip } from "./shared";
 
 const { StreamStatus } = live;
 
@@ -188,13 +191,13 @@ function Reports({ channelId }: { channelId: string }) {
 export function LiveStudioHome() {
   const { t } = useTranslation("live");
   const me = useMe();
-  const { query, channels, channel } = useLiveChannel();
+  const { query, channels, channel } = useStudioChannel();
   const channelId = channel?.summary?.id;
   return (
-    <Page
+    <StudioPage
+      format="live"
       title={t("studio.title")}
       back="/studio"
-      wide
       actions={
         channelId && (
           <Link
@@ -213,7 +216,7 @@ export function LiveStudioHome() {
         <NoChannel />
       ) : (
         <>
-          <LiveChannelPicker channels={channels} selectedId={channelId} />
+          <ChannelPicker className="mb-4" channels={channels} selectedId={channelId} />
           <nav
             className="scrollbar-none -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1"
             aria-label={t("studio.tools")}
@@ -239,6 +242,6 @@ export function LiveStudioHome() {
           )}
         </>
       )}
-    </Page>
+    </StudioPage>
   );
 }

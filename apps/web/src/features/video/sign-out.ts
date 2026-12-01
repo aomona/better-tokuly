@@ -1,5 +1,5 @@
+import { forgetStudioChannel } from "#/features/creator-studio/channel-selection";
 import type { SignOutCleanup } from "#/seams/sign-out";
-import { forgetStudioChannel } from "./studio/shared";
 
-/** The channel the account's video studio showed. */
+/** The channel the account's studio showed. */
 export default { forget: forgetStudioChannel } satisfies SignOutCleanup;

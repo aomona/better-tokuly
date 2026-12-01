@@ -7,9 +7,9 @@ import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
+import { selectStudioChannel, useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { EmojiText } from "#/features/emoji";
 import { compactCount } from "#/features/engagement";
-import { useMyChannels } from "#/features/video";
 import { shiftDate, useAccountToday } from "#/lib/account-time";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
@@ -57,10 +57,7 @@ export function AnalyticsScreen({
   onSearchChange(next: AnalyticsSearch): void;
 }) {
   const { t } = useTranslation("shorts");
-  const channelsQuery = useMyChannels();
-  const channels = channelsQuery.data?.channels ?? [];
-  const [channelId, setChannelId] = useState("");
-  const channel = channels.find((entry) => entry.summary?.id === channelId) ?? channels[0];
+  const { query: channelsQuery, channels, channel } = useStudioChannel();
   const days = search.days ?? 28;
   const short = useShort(search.short);
   // Days are the channel owner's days: the account's calendar, not the device's.
@@ -125,7 +122,7 @@ export function AnalyticsScreen({
               <SelectField
                 label={t("form.channel")}
                 value={channel?.summary?.id ?? ""}
-                onChange={setChannelId}
+                onChange={selectStudioChannel}
                 options={channels.map((entry) => ({
                   value: entry.summary?.id ?? "",
                   label: entry.summary?.name ?? "",

@@ -10,12 +10,14 @@ import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { TextArea, TextField } from "#/components/ui/field";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { uploadFile } from "#/lib/upload";
 import { useTranslation } from "#/lib/use-translation";
 import { videoClient, videoKeys } from "../api";
-import { ChannelPicker, FormSection, selectStudioChannel, useStudioChannel } from "./shared";
+import { FormSection } from "./shared";
 
 interface Upload {
   file: File;
@@ -151,11 +153,7 @@ export function UploadScreen() {
   return (
     <Page title={t("studio.upload.title")} back="/studio">
       <div className="flex flex-col gap-4">
-        <ChannelPicker
-          channels={channels}
-          selectedId={channel.summary?.id}
-          onSelect={selectStudioChannel}
-        />
+        <ChannelPicker channels={channels} selectedId={channel.summary?.id} />
         {channels.length > 1 && (
           <p className="px-1 text-sm text-ink-soft">
             {t("studio.upload.toChannel", { name: channel.summary?.name ?? "" })}

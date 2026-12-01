@@ -20,11 +20,12 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { LoadMore } from "#/components/ui/load-more";
 import { Menu } from "#/components/ui/menu";
-import { EmptyState, Page, Skeleton } from "#/components/ui/page";
-import { SelectField } from "#/components/ui/select";
+import { EmptyState, Skeleton } from "#/components/ui/page";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { selectStudioChannel, useStudioChannel } from "#/features/creator-studio/channel-selection";
+import { StudioPage } from "#/features/creator-studio/studio-page";
 import { EmojiText } from "#/features/emoji";
 import { compactCount } from "#/features/engagement";
-import { useMyChannels } from "#/features/video";
 import { cn } from "#/lib/cn";
 import { errorMessage, reasonText } from "#/lib/errors";
 import { waitForAsset } from "#/lib/upload";
@@ -80,9 +81,9 @@ export function useProcessingWatch(short: shorts.Short | undefined): void {
 /** `/shorts/studio`: everything the creator posted, in every state, with the way to each one's editor and numbers. */
 export function MyShortsScreen() {
   const { t } = useTranslation("shorts");
-  const channelsQuery = useMyChannels();
-  const channels = channelsQuery.data?.channels ?? [];
-  const [channelId, setChannelId] = useState("");
+  const { query: channelsQuery, channels, channel } = useStudioChannel();
+  const [allChannels, setAllChannels] = useState(false);
+  const channelId = allChannels ? "" : (channel?.summary?.id ?? "");
   const [status, setStatus] = useState<shorts.ShortStatus>(ShortStatus.UNSPECIFIED);
   const query = useInfiniteQuery({
     queryKey: shortKeys.mine(channelId, status),
@@ -114,7 +115,7 @@ export function MyShortsScreen() {
   );
 
   return (
-    <Page title={t("studio.title")} back="/shorts" actions={actions}>
+    <StudioPage format="shorts" title={t("studio.title")} back="/shorts" actions={actions}>
       {channelsQuery.isPending ? (
         <Skeleton className="h-40 rounded-card" />
       ) : channels.length === 0 ? (
@@ -135,20 +136,15 @@ export function MyShortsScreen() {
       ) : (
         <>
           <div className="mb-4 flex flex-col gap-3">
-            {channels.length > 1 && (
-              <SelectField
-                label={t("form.channel")}
-                value={channelId || "all"}
-                onChange={(value) => setChannelId(value === "all" ? "" : value)}
-                options={[
-                  { value: "all", label: t("studio.allChannels") },
-                  ...channels.map((entry) => ({
-                    value: entry.summary?.id ?? "",
-                    label: entry.summary?.name ?? "",
-                  })),
-                ]}
-              />
-            )}
+            <ChannelPicker
+              channels={channels}
+              selectedId={channelId}
+              allLabel={t("studio.allChannels")}
+              onSelect={(id) => {
+                setAllChannels(id === "");
+                if (id) selectStudioChannel(id);
+              }}
+            />
             <ChoiceChips
               label={t("studio.filterLabel")}
               value={status}
@@ -191,7 +187,7 @@ export function MyShortsScreen() {
           )}
         </>
       )}
-    </Page>
+    </StudioPage>
   );
 }
 

@@ -1,81 +1,11 @@
 import { type common, toMillis, video } from "@tokuly/api";
 import { CircleAlert, Clock3, Loader } from "lucide-react";
 import type { ReactNode } from "react";
-import { create } from "zustand";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { useMyChannels } from "../api";
 import { visibilityOption } from "../labels";
-import { ChannelAvatar } from "../video-card";
 
 const { ProcessingState, VideoStatus } = video;
-
-const CHANNEL_KEY = "tokuly.studio.channel";
-
-/** The channel the studio is showing; remembered between visits. */
-const useSelection = create<{ channelId: string }>(() => ({
-  channelId: typeof window === "undefined" ? "" : (window.localStorage.getItem(CHANNEL_KEY) ?? ""),
-}));
-
-/** The studio shows the default channel again (the account that chose one left). */
-export function forgetStudioChannel(): void {
-  useSelection.setState({ channelId: "" });
-}
-
-export function selectStudioChannel(channelId: string): void {
-  useSelection.setState({ channelId });
-  window.localStorage.setItem(CHANNEL_KEY, channelId);
-}
-
-/** The signed-in person's channels and the one the studio works on (their choice, else the default one). */
-export function useStudioChannel() {
-  const query = useMyChannels();
-  const chosen = useSelection((state) => state.channelId);
-  const channels = query.data?.channels ?? [];
-  const channel = channels.find((candidate) => candidate.summary?.id === chosen) ?? channels[0];
-  return { query, channels, channel, maxChannels: query.data?.maxChannels ?? 5 };
-}
-
-/** Switches the studio between the person's channels. Renders nothing for a single channel. */
-export function ChannelPicker({
-  channels,
-  selectedId,
-  onSelect,
-}: {
-  channels: video.Channel[];
-  selectedId: string | undefined;
-  onSelect(channelId: string): void;
-}) {
-  const { t } = useTranslation("video");
-  if (channels.length < 2) return null;
-  return (
-    <fieldset className="scrollbar-none -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1">
-      <legend className="sr-only">{t("studio.channelPicker")}</legend>
-      {channels.map((channel) => {
-        const summary = channel.summary;
-        if (!summary) return null;
-        const active = summary.id === selectedId;
-        return (
-          <button
-            key={summary.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onSelect(summary.id)}
-            className={cn(
-              "flex h-11 shrink-0 items-center gap-2 rounded-full border-2 py-1 pr-4 pl-1.5 text-sm font-bold",
-              active
-                ? "border-ink bg-surface shadow-pop-sm"
-                : "border-line bg-surface text-ink-soft hover:text-ink",
-            )}
-          >
-            <ChannelAvatar channel={summary} size="sm" />
-            <span className="max-w-32 truncate">{summary.name}</span>
-          </button>
-        );
-      })}
-    </fieldset>
-  );
-}
 
 function Pill({
   tone,

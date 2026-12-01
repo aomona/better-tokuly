@@ -14,6 +14,7 @@ import { reasonOf, refuseFields, useAppForm } from "#/components/ui/form";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
 import { Spinner } from "#/components/ui/spinner";
+import { selectStudioChannel } from "#/features/creator-studio/channel-selection";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { uploadAndProcess } from "#/lib/upload";
@@ -28,7 +29,7 @@ import {
   linkTitleRule,
   linkUrlRule,
 } from "./rules";
-import { FormSection, selectStudioChannel } from "./shared";
+import { FormSection } from "./shared";
 import { useSetDefaultChannel } from "./studio-home";
 
 const NO_TRAILER = "none";

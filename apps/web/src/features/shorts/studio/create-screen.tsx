@@ -23,8 +23,8 @@ import { EmptyState, ListRow, Page, Skeleton } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
 import { Slider } from "#/components/ui/slider";
 import { SwitchRow } from "#/components/ui/switch";
+import { selectStudioChannel, useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { EmojiText } from "#/features/emoji";
-import { useMyChannels } from "#/features/video";
 import { api } from "#/lib/api";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
@@ -72,10 +72,7 @@ export function CreateScreen({ search }: { search: CreateSearch }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const me = useMe();
-  const channelsQuery = useMyChannels();
-  const channels = channelsQuery.data?.channels ?? [];
-  const [channelId, setChannelId] = useState("");
-  const channel = channels.find((entry) => entry.summary?.id === channelId) ?? channels[0];
+  const { query: channelsQuery, channels, channel } = useStudioChannel();
 
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
@@ -475,7 +472,7 @@ export function CreateScreen({ search }: { search: CreateSearch }) {
                 <SelectField
                   label={t("form.channel")}
                   value={channel.summary?.id ?? ""}
-                  onChange={setChannelId}
+                  onChange={selectStudioChannel}
                   options={channels.map((entry) => ({
                     value: entry.summary?.id ?? "",
                     label: entry.summary?.name ?? "",
