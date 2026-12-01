@@ -332,8 +332,7 @@ export default {
     minute: "分",
     inviteToPlan: "予定にさそう",
     noDeadline: "しめきりなし",
-    countersOnWeb: "記念日カウンター・ともだちの誕生日",
-    countersOnWebHint: "Webでひらくよ",
+    clearDay: "日にちを消す",
     sharePoll: "リンクを送る",
   },
   ask: {

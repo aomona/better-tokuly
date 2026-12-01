@@ -10,6 +10,7 @@ export default [
   { name: "plans/[id]/index", options: () => ({ title: "" }) },
   { name: "plans/polls/[id]", options: () => ({ title: i18n.t("plans:poll.title") }) },
   { name: "plans/countdowns/[id]", options: () => ({ title: i18n.t("plans:countdown.title") }) },
+  { name: "plans/anniversaries/[id]", options: () => ({ title: i18n.t("plans:anniv.title") }) },
   {
     name: "plans/polls/new",
     options: () => ({ title: i18n.t("plans:poll.newTitle"), presentation: "modal" }),

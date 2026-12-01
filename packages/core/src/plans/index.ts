@@ -5,6 +5,8 @@
  * and what a pushed `PlansEvent` changes. The realtime subscription, the
  * hooks and the screens stay in each app.
  */
+
+export { anniversaryEmoji, anniversaryTitle, inDaysText, milestoneEmoji } from "./anniversary";
 export {
   answerFreeStatus,
   answerPlan,

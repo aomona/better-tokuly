@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { plans } from "@tokuly/api";
+import { anniversaryEmoji, anniversaryTitle, inDaysText, milestoneEmoji } from "@tokuly/core/plans";
 import { profileKeys } from "@tokuly/core/profile";
 import { Check, HeartCrack, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -19,7 +20,7 @@ import { useMe } from "#/stores/session";
 import { anniversaryClient, keys, nameOf, useAnniversaries } from "../api";
 import { formatDay, todayYmd } from "../dates";
 import { ChoiceChips, SectionTitle } from "../parts";
-import { anniversaryEmoji, anniversaryTitle, inDaysText, localized } from "./model";
+import { localized } from "./model";
 import { markMomentSeen, momentSeen, TodayMoment } from "./today-moment";
 
 /** `/plans/anniversaries/<id>`: a "days since" counter of two people, its milestones and its settings — or the invitation to one. */
@@ -134,7 +135,7 @@ function LoadedAnniversary({ anniversary }: { anniversary: plans.Anniversary }) 
   const startText = startDate ?? anniversary.startDate;
 
   return (
-    <Page title={anniversaryTitle(anniversary, t)} back="/plans">
+    <Page title={anniversaryTitle(i18n, anniversary)} back="/plans">
       <div
         className={cn(
           "sticker-lg flex animate-pop-in flex-col items-center rounded-[2rem] px-6 py-9 text-center",
@@ -229,11 +230,7 @@ function LoadedAnniversary({ anniversary }: { anniversary: plans.Anniversary }) 
                     data-testid="milestone"
                   >
                     <span className="text-2xl" aria-hidden>
-                      {milestone.kind === plans.MilestoneKind.DAYS
-                        ? "💯"
-                        : milestone.kind === plans.MilestoneKind.HALF_YEAR
-                          ? "🌗"
-                          : "🎂"}
+                      {milestoneEmoji(milestone)}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-black">
@@ -251,7 +248,7 @@ function LoadedAnniversary({ anniversary }: { anniversary: plans.Anniversary }) 
                           : "bg-surface-2 text-ink-soft",
                       )}
                     >
-                      {inDaysText(milestone.daysLeft, t)}
+                      {inDaysText(i18n, milestone.daysLeft)}
                     </span>
                   </li>
                 ))}
@@ -287,7 +284,7 @@ function LoadedAnniversary({ anniversary }: { anniversary: plans.Anniversary }) 
                 <TextField
                   className="min-w-0 flex-1"
                   label={t("anniv.name")}
-                  placeholder={anniversaryTitle({ ...anniversary, title: "" }, t)}
+                  placeholder={anniversaryTitle(i18n, { ...anniversary, title: "" })}
                   value={titleText}
                   maxLength={40}
                   onChange={(event) => setTitle(event.target.value)}

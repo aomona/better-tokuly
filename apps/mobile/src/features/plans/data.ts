@@ -72,6 +72,30 @@ export function useCountdown(countdownId: string) {
   });
 }
 
+/** The viewer's "days since" counters, and couple invitations sent and received. */
+export function useAnniversaries() {
+  return useQuery({
+    queryKey: planKeys.anniversaries,
+    queryFn: async () => (await anniversaryClient().listAnniversaries({})).anniversaries,
+  });
+}
+
+/** Birthdays of the friends who share theirs, next one first. */
+export function useBirthdays() {
+  return useQuery({
+    queryKey: planKeys.birthdays,
+    queryFn: async () => (await anniversaryClient().listBirthdays({})).birthdays,
+  });
+}
+
+/** The viewer's plans settings: whether friends see their birthday. */
+export function usePlansSettings() {
+  return useQuery({
+    queryKey: planKeys.settings,
+    queryFn: async () => (await anniversaryClient().getPlansSettings({})).settings ?? null,
+  });
+}
+
 /** Who is free (ひま) among the friends, and the viewer's own status, kept current by plans events. */
 export function useFreeBoard() {
   const query = useInfiniteQuery({

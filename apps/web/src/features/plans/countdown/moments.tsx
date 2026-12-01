@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { common } from "@tokuly/api";
+import { inDaysText } from "@tokuly/core/plans";
 import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -26,7 +27,6 @@ import { FriendPicker } from "../friend-picker";
 import { ChoiceChips, SectionTitle } from "../parts";
 import { AnniversaryCard, CountdownCard } from "./countdown-card";
 import { CountdownDialog } from "./countdown-dialog";
-import { inDaysText } from "./model";
 
 /** The "カウントダウン" tab: countdowns, "days since" counters and friends' birthdays. */
 export function Moments() {
@@ -167,7 +167,7 @@ function Birthdays() {
                   >
                     {birthday.daysLeft === 0
                       ? t("birthday.today")
-                      : inDaysText(birthday.daysLeft, t)}
+                      : inDaysText(i18n, birthday.daysLeft)}
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-ink-faint" />
                 </Link>

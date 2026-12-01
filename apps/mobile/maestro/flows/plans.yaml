@@ -1,5 +1,5 @@
 appId: app.tokuly.mobile
-name: Answer a friend's plan and date poll, make a poll and a countdown, see the plan's place on the map; make a plan and invite the friend
+name: Answer a friend's plan and date poll, make a poll, a countdown and a day counter, see the plan's place on the map; make a plan and invite the friend
 env:
   PASSWORD: tokuly-e2e-pass
 ---
@@ -103,6 +103,25 @@ env:
     timeout: 15000
 - assertVisible: { id: "countdown-pin" }
 - runFlow: ../subflows/back.yaml
+
+# A "days since" counter with the friend: it starts at once, from the day they became friends.
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: counters-new }
+- tapOn: { id: "counter-friend" }
+- tapOn: { id: "${'counter-friend-picker-' + output.friend}" }
+- tapOn: { id: "counter-friend-picker-confirm" }
+- tapOn: { id: "counter-start" }
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: "anniversary-card-.*" }
+- extendedWaitUntil:
+    visible: { id: "anniversary-days" }
+    timeout: 15000
+- runFlow: ../subflows/back.yaml
+- scrollUntilVisible:
+    element: { id: "plans-tab-plans" }
+    direction: UP
 - tapOn: { id: "plans-tab-plans" }
 
 - tapOn: { id: "plans-filter-invited" }

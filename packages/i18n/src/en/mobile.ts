@@ -332,8 +332,7 @@ export default {
     minute: "Minute",
     inviteToPlan: "Invite to a plan",
     noDeadline: "No deadline",
-    countersOnWeb: "Day counters, friends' birthdays",
-    countersOnWebHint: "Opens on the web",
+    clearDay: "Clear the day",
     sharePoll: "Send the link",
   },
   ask: {

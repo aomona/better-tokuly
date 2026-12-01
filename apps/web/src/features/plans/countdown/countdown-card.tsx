@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { plans } from "@tokuly/api";
-import { countdownParts, tintOf } from "@tokuly/core/plans";
+import {
+  anniversaryEmoji,
+  anniversaryTitle,
+  countdownParts,
+  inDaysText,
+  tintOf,
+} from "@tokuly/core/plans";
 import { Pin, Repeat, Users } from "lucide-react";
 import { Avatar } from "#/components/ui/avatar";
 import { cn } from "#/lib/cn";
@@ -8,7 +14,7 @@ import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { nameOf } from "../api";
 import { formatDay } from "../dates";
-import { anniversaryEmoji, anniversaryTitle, inDaysText, localized } from "./model";
+import { localized } from "./model";
 
 /** The big number of a countdown or a counter. */
 export function BigCount({
@@ -106,7 +112,7 @@ export function AnniversaryCard({ anniversary }: { anniversary: plans.Anniversar
           {t("anniv.with", { name: nameOf(anniversary.partner) })}
         </span>
         <span className="block truncate text-sm font-bold opacity-80">
-          {anniversaryTitle(anniversary, t)}
+          {anniversaryTitle(i18n, anniversary)}
         </span>
         {pending ? (
           <span className="mt-1 block text-sm font-black">
@@ -117,7 +123,7 @@ export function AnniversaryCard({ anniversary }: { anniversary: plans.Anniversar
             <span className="mt-1 block truncate text-xs font-bold opacity-80">
               {next.daysLeft === 0
                 ? localized(next.label, i18n.language)
-                : `${localized(next.label, i18n.language)} · ${inDaysText(next.daysLeft, t)}`}
+                : `${localized(next.label, i18n.language)} · ${inDaysText(i18n, next.daysLeft)}`}
             </span>
           )
         )}

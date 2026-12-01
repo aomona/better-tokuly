@@ -25,6 +25,7 @@ export function FriendPicker({
   taken = [],
   confirmLabel,
   busy,
+  single,
   onConfirm,
   onClose,
 }: {
@@ -36,6 +37,8 @@ export function FriendPicker({
   taken?: string[];
   confirmLabel: string;
   busy?: boolean;
+  /** One friend at most: a tap picks them instead of the one picked before. */
+  single?: boolean;
   onConfirm(chosen: common.UserSummary[]): void;
   onClose(): void;
 }) {
@@ -58,7 +61,9 @@ export function FriendPicker({
     setChosen(
       picked.some((other) => other.id === user.id)
         ? picked.filter((other) => other.id !== user.id)
-        : [...picked, user],
+        : single
+          ? [user]
+          : [...picked, user],
     );
   const close = () => {
     setChosen(null);
@@ -92,8 +97,8 @@ export function FriendPicker({
                 <Pressable
                   key={user.id}
                   testID={`${testID}-${user.handle}`}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: selected }}
+                  accessibilityRole={single ? "radio" : "checkbox"}
+                  accessibilityState={single ? { selected } : { checked: selected }}
                   onPress={() => toggle(user)}
                   className={`flex-row items-center gap-3 rounded-2xl px-3 py-2 ${selected ? "bg-brand-soft" : "active:bg-surface-2"}`}
                 >
