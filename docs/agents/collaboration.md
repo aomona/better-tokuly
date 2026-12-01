@@ -5,13 +5,9 @@ branch names say whose work is whose; they talk through issue and pull request c
 
 | | Linux (lead) | Mac |
 |---|---|---|
-| Can run | backend, web, Android (emulator on KVM), Docker | iOS (Xcode, simulator), macOS builds |
-| Takes | everything CI can check, design, auth, money, location, reviews | serious iOS problems the CI end-to-end runs cannot show; images and visual design (app icons, splash screens, illustrations) |
 | Label | `agent:linux` | `agent:mac` |
 | Branches | any other prefix (`t3/…`, `docs/…`) | `codex/…` |
-
-Anything checkable from CI or not specific to iOS stays on a Linux lane. Linux lanes wire finished assets in;
-they do not draw them.
+| Lane and machine | [`environments/linux.md`](environments/linux.md) | [`environments/mac.md`](environments/mac.md) |
 
 ## Issues
 

@@ -39,5 +39,15 @@ release notes, above GitHub's generated list of changes. `release.yml` refuses a
 
 The server images in the GitHub Container Registry, the self-host kit, and the apps people install: the
 Android APK and Tokuly Studio for Linux, Windows and macOS. The repository variable `APP_SERVER_URL`, when
-set, is the server the apps offer at first launch (https only). The APK is signed with the one release key
-([`machine.md`](machine.md#the-android-release-key)).
+set, is the server the apps offer at first launch (https only).
+
+## The Android release key
+
+Every released APK is signed with one key, and must stay so: a phone installs an update only over the same
+key, and a lost key means every user reinstalls.
+
+- Encrypted copies are in [`secrets/`](../../secrets/README.md); on a build machine the key lives outside the
+  repository (on Linux: [`environments/linux.md`](environments/linux.md)).
+- On GitHub: the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` of the environment `release`.
+  `release.yml` pins the key's certificate (`RELEASE_CERT_SHA256`) and fails a release APK signed otherwise;
+  dry runs sign with a throw-away key.

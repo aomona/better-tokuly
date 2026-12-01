@@ -5,7 +5,8 @@ The Mac agent works through issues and pull requests ([`collaboration.md`](colla
 
 ## Every hour
 
-Run `tools/agent/watchdog.sh`, then act on what it shows:
+Run `tools/agent/watchdog.sh`, then act on what it shows (what it checks of the machine itself is in your
+[environment's file](environments)):
 
 - **New issues and comments**: check the author first. Give each issue an area label, a priority label and, if
   someone asked something, an answer. Assigning follows [`CONTRIBUTING.md`](../../CONTRIBUTING.md); an agent's
@@ -15,15 +16,12 @@ Run `tools/agent/watchdog.sh`, then act on what it shows:
 - **Failed runs on `main`**: one issue per failure, fixed in batches. Judge End to end by its pass rate over the
   last finished runs, not the latest one: under half green, finding the causes comes first.
 - **Idle agents**: list every delegate thread, not only running ones. An agent that is not running gets its
-  next item at once, within the limits of [`rules.md`](rules.md). A completion report is answered in the same
+  next item at once, within the limits of your environment's file. A completion report is answered in the same
   turn with the next item; a turn that only states a plan counts as idle.
 - **Stuck agents**: a running delegate whose last update is over 30 minutes old: read its last items; if it
   hangs on a command, restart it in its own thread with what to do next rather than starting over.
-- **Agents fighting over the machine**: builds killed by memguard (the watchdog counts the last hour's),
-  agents looping for free memory, two agents on one emulator or port. Decide who builds and who waits or moves
-  the job to CI, and fix the cause in the tools instead of letting each agent retry.
-- **Idle capacity**: fewer than 3 agents running, reviewers included: start the next issues by priority, at
-  least half of them new features. No delegate running never means nothing to do.
+- **Idle capacity**: fewer agents running than the environment's lower limit, reviewers included: start the
+  next issues by priority, at least half of them new features. No delegate running never means nothing to do.
 
 ## Delegating
 

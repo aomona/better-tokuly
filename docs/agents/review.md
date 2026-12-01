@@ -57,8 +57,8 @@ fixes onto their branch instead of a long back-and-forth.
 
 - A finding needs a concrete scenario: who does what, in which order, what goes wrong. Prove it or leave it
   out; "could not verify" only for something serious if true.
-- Prove with a test where cheap: in the crate's own style, only that test, in your assignment's build
-  directory; never whole suites, never `cargo clean`. Remove it unless you recommend adding it.
+- Prove with a test where cheap: in the crate's own style, only that test, in your own build
+  directory; never whole suites. Remove it unless you recommend adding it.
 - Not findings: formatting, naming taste, merely different designs, hypothetical needs, gaps the description
   already lists (unless worse than described).
 
