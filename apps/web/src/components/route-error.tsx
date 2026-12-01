@@ -1,4 +1,5 @@
 import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
+import { BackButton, useDefaultBack } from "#/components/ui/page";
 
 /**
  * What a page shows in its place when it fails: its code did not arrive, or
@@ -10,10 +11,16 @@ import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
  */
 export function RouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
+  const back = useDefaultBack();
   // The map needs WebGL2; say so plainly instead of a generic failure.
   const noWebGl = error instanceof Error && /WebGL/i.test(error.message);
   return (
-    <div className="grid min-h-dvh place-items-center p-6 text-center">
+    <div className="relative grid min-h-dvh place-items-center p-6 text-center">
+      {back && (
+        <div className="absolute top-4 left-4">
+          <BackButton to={back} />
+        </div>
+      )}
       <div className="max-w-sm">
         <div className="text-6xl">{noWebGl ? "🗺️" : "😵‍💫"}</div>
         <h1 className="mt-4 text-2xl font-black">

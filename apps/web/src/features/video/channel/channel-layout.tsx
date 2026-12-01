@@ -3,7 +3,7 @@ import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-route
 import { common, type video } from "@tokuly/api";
 import { Clapperboard, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { EmptyState, Skeleton } from "#/components/ui/page";
+import { EmptyState, FloatingBack, Skeleton } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
 import { SubjectMoreButton } from "#/features/engagement";
 import { useTranslation } from "#/lib/use-translation";
@@ -43,7 +43,8 @@ export function ChannelLayout({ handle }: { handle: string }) {
 
   if (page.isPending) {
     return (
-      <div className="h-full overflow-y-auto" aria-busy>
+      <div className="relative h-full overflow-y-auto" aria-busy>
+        <FloatingBack />
         <Skeleton className="h-32 w-full rounded-none md:h-48" />
         <div className="mx-auto max-w-6xl px-4 pt-4">
           <Skeleton className="h-24" />
@@ -54,7 +55,8 @@ export function ChannelLayout({ handle }: { handle: string }) {
   }
   if (page.isError || !channel || !summary) {
     return (
-      <div className="grid h-full place-items-center">
+      <div className="relative grid h-full place-items-center">
+        <FloatingBack />
         <EmptyState emoji="📡" title={t("channel.notFound")} body={t("channel.notFoundBody")} />
       </div>
     );
@@ -69,19 +71,22 @@ export function ChannelLayout({ handle }: { handle: string }) {
 
   return (
     <div className="h-full overflow-y-auto pb-32 md:pb-10" data-testid="channel-page">
-      <div
-        className="h-28 w-full bg-cover bg-center sm:h-40 lg:h-52"
-        style={
-          banner
-            ? {
-                backgroundImage: `url(${banner})`,
-                backgroundColor: channel.banner?.dominantColor || undefined,
-              }
-            : {
-                background: `linear-gradient(120deg, ${summary.icon?.dominantColor || "var(--brand)"}, var(--pink))`,
-              }
-        }
-      />
+      <div className="relative">
+        <FloatingBack />
+        <div
+          className="h-28 w-full bg-cover bg-center sm:h-40 lg:h-52"
+          style={
+            banner
+              ? {
+                  backgroundImage: `url(${banner})`,
+                  backgroundColor: channel.banner?.dominantColor || undefined,
+                }
+              : {
+                  background: `linear-gradient(120deg, ${summary.icon?.dominantColor || "var(--brand)"}, var(--pink))`,
+                }
+          }
+        />
+      </div>
       <div className="mx-auto max-w-6xl px-4">
         <header className="flex flex-col gap-4 pt-4 sm:flex-row sm:items-center">
           <ChannelAvatar

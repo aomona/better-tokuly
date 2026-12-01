@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
 import { Card } from "#/components/ui/card";
-import { EmptyState, Skeleton } from "#/components/ui/page";
+import { EmptyState, FloatingBack, Skeleton } from "#/components/ui/page";
 import { EmojiText } from "#/features/emoji";
 import { ReportButton } from "#/features/engagement";
 import { StoryRing } from "#/features/stories";
@@ -81,13 +81,21 @@ export function ProfileScreen({ handle }: { handle: string }) {
 
   if (isPending) {
     return (
-      <div className="mx-auto max-w-2xl p-4">
+      <div className="relative mx-auto max-w-2xl p-4">
+        <FloatingBack />
         <Skeleton className="h-40" />
         <Skeleton className="mt-4 h-24" />
       </div>
     );
   }
-  if (isError || !profile || !user) return <EmptyState emoji="🧭" title={t("notFound")} />;
+  if (isError || !profile || !user) {
+    return (
+      <div className="relative h-full">
+        <FloatingBack />
+        <EmptyState emoji="🧭" title={t("notFound")} />
+      </div>
+    );
+  }
 
   const stats = profile.stats;
   const joined = toDate(profile.joinedAt);
@@ -100,10 +108,13 @@ export function ProfileScreen({ handle }: { handle: string }) {
   return (
     <div data-deck-scroll="" className="h-full overflow-y-auto pb-32 md:pb-10">
       {/* The banner falls back to the avatar's main colour, like the original app. */}
-      <div
-        className="h-40 w-full bg-cover bg-center md:h-52"
-        style={banner ? { backgroundImage: `url(${banner})` } : { background: tint }}
-      />
+      <div className="relative">
+        <FloatingBack />
+        <div
+          className="h-40 w-full bg-cover bg-center md:h-52"
+          style={banner ? { backgroundImage: `url(${banner})` } : { background: tint }}
+        />
+      </div>
       <div className="mx-auto -mt-14 max-w-2xl px-4">
         {/* While the person has stories to show, their face is ringed and plays them. */}
         <StoryRing user={user}>

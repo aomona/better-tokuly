@@ -70,6 +70,29 @@ test("the primary item a page belongs to stays lit on nested pages", async ({ pa
   }
 });
 
+test("every page below a top-level one leads back; the top-level ones do not", async ({
+  page,
+  me,
+}) => {
+  // A link where the page names its parent, a button where it returns to the page before.
+  const back = page.locator('main [aria-label="back"]');
+  for (const path of ["/me", "/notes", "/chat"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(back).toHaveCount(0);
+  }
+
+  // A page opened directly, with no history to return to, goes to the page above it.
+  const direct = await page.context().newPage();
+  await direct.goto("/stamps");
+  await direct.locator('main [aria-label="back"]').click();
+  await expect(direct).toHaveURL(/\/me$/);
+
+  // A page with no header of its own, a profile, has the way back over its banner.
+  await page.goto(`/u/${me.handle}`);
+  await expect(back).toBeVisible();
+});
+
 test("on a phone a conversation takes the tab bar's place, and gives it back", async ({
   page,
   me,

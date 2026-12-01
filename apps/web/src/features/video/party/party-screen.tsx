@@ -5,7 +5,7 @@ import { PartyPopper, Play, Users } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
-import { EmptyState } from "#/components/ui/page";
+import { EmptyState, FloatingBack } from "#/components/ui/page";
 import { PaneSpinner } from "#/components/ui/spinner";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
@@ -150,10 +150,18 @@ export function PartyScreen({ code }: { code: string }) {
       />
     );
   }
-  if (preview.isPending || (open && existing.isPending)) return <PaneSpinner />;
+  if (preview.isPending || (open && existing.isPending)) {
+    return (
+      <div className="relative h-full">
+        <FloatingBack />
+        <PaneSpinner />
+      </div>
+    );
+  }
   if (preview.isError || !preview.data?.party)
     return (
-      <div className="grid h-full place-items-center">
+      <div className="relative grid h-full place-items-center">
+        <FloatingBack />
         {preview.isError && !isNotFound(preview.error) ? (
           <EmptyState emoji="😵‍💫" title={errorMessage(preview.error, { namespace: "video" })} />
         ) : (
@@ -163,13 +171,15 @@ export function PartyScreen({ code }: { code: string }) {
     );
   if (!open) {
     return (
-      <div className="grid h-full place-items-center">
+      <div className="relative grid h-full place-items-center">
+        <FloatingBack />
         <PartyGone ended videoId={preview.data.party.video?.shortId} />
       </div>
     );
   }
   return (
-    <div className="grid h-full place-items-center overflow-y-auto p-4 pb-32 md:pb-4">
+    <div className="relative grid h-full place-items-center overflow-y-auto p-4 pb-32 md:pb-4">
+      <FloatingBack />
       <PartyPreviewCard preview={preview.data}>
         <Button
           size="lg"

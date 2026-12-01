@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { Menu, type MenuAction } from "#/components/ui/menu";
-import { Skeleton } from "#/components/ui/page";
+import { BackButton, Skeleton, useDefaultBack } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
@@ -63,6 +63,7 @@ export function PartyRoomView({
 }: PartyRoomProps) {
   const { t } = useTranslation("video");
   const room = usePartyRoom(session, guestToken);
+  const back = useDefaultBack();
   const { state } = room;
   const { party, self } = state;
   const player = useRef<PlayerHandle>(null);
@@ -194,6 +195,7 @@ export function PartyRoomView({
     <div className="flex h-full flex-col lg:flex-row" data-testid="party-room">
       <div className="flex min-w-0 flex-col lg:flex-1 lg:overflow-y-auto">
         <header className="flex h-14 shrink-0 items-center gap-2 px-3">
+          {back && <BackButton to={back} />}
           <span className="sticker-sm grid size-9 shrink-0 place-items-center rounded-xl bg-pink text-white">
             <PartyPopper className="size-5" />
           </span>

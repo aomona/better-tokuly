@@ -1,6 +1,6 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
-import { ChevronLeft, Feather, RefreshCw } from "lucide-react";
+import { Feather, RefreshCw } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { BackButton, useDefaultBack } from "#/components/ui/page";
 import { Spinner } from "#/components/ui/spinner";
 import { cn } from "#/lib/cn";
 import { SCREEN_KEYS, useHotkeys } from "#/lib/hotkeys";
@@ -95,8 +95,9 @@ function usePullToRefresh(
 export interface NotesPageProps {
   title: ReactNode;
   /**
-   * Shows a back button. It returns to where the person came from, or to
-   * this path when the page was opened directly.
+   * Where the back button goes when the page was opened directly (it
+   * returns to where the person came from otherwise); the page above this
+   * one when left out. Top-level pages have none.
    */
   back?: string;
   /** Extra controls at the right of the header. */
@@ -128,8 +129,8 @@ export function NotesPage({
   children,
 }: NotesPageProps) {
   const { t } = useTranslation("notes");
-  const router = useRouter();
-  const navigate = useNavigate();
+  const defaultBack = useDefaultBack();
+  const backTarget = back === undefined ? defaultBack : { fallback: back };
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const [busy, setBusy] = useState(false);
@@ -168,18 +169,7 @@ export function NotesPage({
       <ScrollerContext.Provider value={{ element: scroller, scrollId }}>
         <header ref={setHeader} className="glass sticky top-0 z-20 border-b-2 border-line">
           <div className={cn("mx-auto flex h-16 items-center gap-2 px-4", column)}>
-            {back && !inColumn && (
-              <button
-                type="button"
-                aria-label={t("shell.back")}
-                onClick={() =>
-                  router.history.canGoBack() ? router.history.back() : void navigate({ to: back })
-                }
-                className="-ml-1 grid size-9 shrink-0 place-items-center rounded-full hover:bg-surface-2"
-              >
-                <ChevronLeft className="size-6" />
-              </button>
-            )}
+            {backTarget && !inColumn && <BackButton to={backTarget} />}
             <h1 className="min-w-0 flex-1 truncate text-xl font-black">{title}</h1>
             {actions}
             {onRefresh && (

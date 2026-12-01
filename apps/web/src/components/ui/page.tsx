@@ -1,6 +1,7 @@
-import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { backFallback } from "#/lib/back-path";
 import { cn } from "#/lib/cn";
 
 /**
@@ -11,8 +12,26 @@ import { cn } from "#/lib/cn";
 export type BackTarget = string | { fallback: string };
 
 /**
+ * Where "back" goes by default, from the route being shown: every page below
+ * a top-level destination leads back, the tab pages themselves do not.
+ */
+export function useDefaultBack(): BackTarget | undefined {
+  const router = useRouter();
+  const match = useRouterState({ select: (state) => state.matches.at(-1) });
+  if (!match?.routeId.startsWith("/_app/")) return undefined;
+  const fallback = backFallback(
+    match.fullPath,
+    match.params as Record<string, string>,
+    (pattern) => pattern in router.routesByPath,
+  );
+  return fallback === undefined ? undefined : { fallback };
+}
+
+/**
  * Standard scrolling page inside the app shell: a sticky header and a
- * centered column. Use for every non-map screen so they line up.
+ * centered column. Use for every non-map screen so they line up. The header
+ * has a way back unless the page is a top-level destination; `back` says
+ * where it goes when that is not the page before it.
  */
 export function Page({
   title,
@@ -27,6 +46,8 @@ export function Page({
   children: ReactNode;
   wide?: boolean;
 }) {
+  const defaultBack = useDefaultBack();
+  const backTarget = back ?? defaultBack;
   return (
     <div className="h-full overflow-y-auto">
       <header className="glass sticky top-0 z-20 border-b-2 border-line">
@@ -36,7 +57,7 @@ export function Page({
             wide ? "max-w-6xl" : "max-w-2xl",
           )}
         >
-          {back !== undefined && <BackButton to={back} />}
+          {backTarget !== undefined && <BackButton to={backTarget} />}
           <h1 className="min-w-0 flex-1 truncate text-xl font-black">{title}</h1>
           {actions}
         </div>
@@ -73,6 +94,32 @@ export function BackButton({ to }: { to: BackTarget }) {
     >
       <ChevronLeft className="size-6" />
     </button>
+  );
+}
+
+/**
+ * The way back for a page without a header, whose first thing is a banner or
+ * a player: a round button laid over the top-left corner, the page's own
+ * `BackButton` otherwise. Nothing on a top-level page.
+ */
+export function FloatingBack() {
+  const back = useDefaultBack();
+  if (back === undefined) return null;
+  return (
+    <div className="absolute top-3 left-3 z-10 rounded-full bg-surface/80 backdrop-blur">
+      <BackButton to={back} />
+    </div>
+  );
+}
+
+/** The way back as a row of its own, for a page whose first thing is a player that nothing may cover. */
+export function BackRow() {
+  const back = useDefaultBack();
+  if (back === undefined) return null;
+  return (
+    <div className="px-2 pt-2 lg:px-0">
+      <BackButton to={back} />
+    </div>
   );
 }
 

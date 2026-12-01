@@ -14,7 +14,7 @@ import {
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
-import { EmptyState, Skeleton } from "#/components/ui/page";
+import { BackRow, EmptyState, FloatingBack, Skeleton } from "#/components/ui/page";
 import { CommentThread } from "#/features/comments";
 import { SubjectMoreButton } from "#/features/engagement";
 import { cn } from "#/lib/cn";
@@ -118,7 +118,8 @@ export function WatchScreen({ videoId, search }: { videoId: string; search: Watc
   if (query.isPending) return <WatchSkeleton />;
   if (query.isError || !item || !summary) {
     return (
-      <div className="grid h-full place-items-center">
+      <div className="relative grid h-full place-items-center">
+        <FloatingBack />
         <EmptyState
           emoji="🫥"
           title={t("watch.notFound")}
@@ -142,6 +143,7 @@ export function WatchScreen({ videoId, search }: { videoId: string; search: Watc
 
   return (
     <div ref={scroller} className="h-full overflow-y-auto pb-32 md:pb-10" data-testid="watch-page">
+      <BackRow />
       {/* The side column spans both rows; whatever height it adds goes to the second row, never under the player. */}
       <div className="mx-auto grid max-w-[1500px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:px-6 lg:pt-4">
         <div
@@ -312,6 +314,7 @@ function WatchSkeleton() {
       aria-busy
     >
       <div>
+        <BackRow />
         <Skeleton className="aspect-video w-full rounded-none lg:rounded-card" />
         <div className="px-4 pt-4 lg:px-0">
           <Skeleton className="h-7 w-3/4" />

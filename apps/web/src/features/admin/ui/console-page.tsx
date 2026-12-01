@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { BackButton, useDefaultBack } from "#/components/ui/page";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 
@@ -17,7 +18,7 @@ export function ConsolePage({
   children,
 }: {
   title: ReactNode;
-  /** Path of the page one level up; shows a back arrow. */
+  /** Path of the page one level up, when it is not the page before it. */
   back?: string;
   /** Search parameters for the back link (filters to return to). */
   backSearch?: object;
@@ -25,10 +26,12 @@ export function ConsolePage({
   children: ReactNode;
 }) {
   const { t } = useTranslation("common");
+  const defaultBack = useDefaultBack();
   return (
     <div className="h-full overflow-y-auto">
       <header className="glass sticky top-0 z-20 border-b-2 border-line">
         <div className="flex h-14 items-center gap-2 px-4">
+          {back === undefined && defaultBack !== undefined && <BackButton to={defaultBack} />}
           {back && (
             <Link
               to={back}
