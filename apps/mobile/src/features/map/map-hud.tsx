@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import type { geo, social } from "@tokuly/api";
 import { formatDistance } from "@tokuly/core/format";
 import { byDistance, distanceTo, ghostRuleFor, pinState, seeEachOther } from "@tokuly/core/map";
 import { router } from "expo-router";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useDebounce } from "use-debounce";
 import { Avatar } from "#/components/avatar";
 import { Button } from "#/components/button";
 import { placeClient } from "#/features/places/data";
@@ -21,22 +23,35 @@ export function MapTitle({
   zoom: number;
 }) {
   const { t, i18n } = useTranslation("map");
+  const { t: mobile } = useTranslation("mobile");
   const { colors } = useTheme();
   const precision = zoom >= 12 ? 3 : zoom >= 8 ? 2 : 1;
-  const position = { lng: Number(lng.toFixed(precision)), lat: Number(lat.toFixed(precision)) };
+  const longitude = Number(lng.toFixed(precision));
+  const latitude = Number(lat.toFixed(precision));
   const world = zoom < 4.5;
+  const lookupCenter = useMemo(
+    () => (world ? null : { lng: longitude, lat: latitude }),
+    [world, longitude, latitude],
+  );
+  // Several region-end events can follow one gesture or animation. Keep the current heading
+  // while they settle and reuse the rounded cell for nearby pans.
+  const [settledCenter] = useDebounce(lookupCenter, 250);
+  const language = i18n.language;
   const { data } = useQuery({
-    queryKey: ["geo", "reverse", position.lat, position.lng, i18n.language],
-    queryFn: () => placeClient().reverseGeocode({ position, language: i18n.language }),
-    enabled: !world,
+    queryKey: ["geo", "reverse", settledCenter?.lat, settledCenter?.lng, language],
+    queryFn: settledCenter
+      ? ({ signal }) =>
+          placeClient().reverseGeocode({ position: settledCenter, language }, { signal })
+      : skipToken,
     staleTime: 10 * 60_000,
     retry: false,
     placeholderData: (previous) => previous,
   });
 
-  const name = world ? t("world") : (data?.result?.name ?? "");
-  const region = !world && data?.result?.region;
-  if (!name) return <View className="h-10" />;
+  const place = settledCenter === null ? undefined : data?.result;
+  const name =
+    settledCenter === null ? t("world") : place?.name || place?.region || mobile("tabs.map");
+  const subtitle = place?.region !== name ? place?.region : undefined;
   return (
     <View pointerEvents="none">
       <Text
@@ -51,11 +66,14 @@ export function MapTitle({
       >
         {name}
       </Text>
-      {region && region !== name && (
-        <Text numberOfLines={1} className="text-sm font-bold text-ink-soft">
-          {region}
-        </Text>
-      )}
+      <Text
+        numberOfLines={1}
+        accessibilityElementsHidden={!subtitle}
+        importantForAccessibility={subtitle ? "auto" : "no"}
+        className="text-sm font-bold text-ink-soft"
+      >
+        {subtitle || "\u00a0"}
+      </Text>
     </View>
   );
 }
