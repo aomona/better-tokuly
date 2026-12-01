@@ -1,0 +1,26 @@
+{
+  "name": "tokuly-nadesiko-sdk",
+  "version": "0.1.0",
+  "description": "Tokuly API SDK for Nadesiko3 (Tier 3 transport bindings: Connect JSON / protoJSON, generated from sdk/catalog)",
+  "type": "module",
+  "main": "src/client.mjs",
+  "bin": {
+    "tokuly-nako": "bin/tokuly-nako"
+  },
+  "scripts": {
+    "generate": "node tools/generate.mjs",
+    "pretest": "npm run generate",
+    "prepack": "npm run generate",
+    "test": "node --test test/contract.test.mjs test/nako.test.mjs",
+    "mock": "node test/mock.mjs --port 18080",
+    "example:hello": "cnako3 examples/hello.nako3",
+    "example:stream": "cnako3 examples/stream.nako3"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "nadesiko3": "3.8.12"
+  },
+  "license": "MIT"
+}

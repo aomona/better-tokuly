@@ -1,0 +1,4 @@
+# Generated API surface — reproduced by `npm run generate` from sdk/catalog/rpcs.json.
+# Never hand-edit; never force-add. CI regenerates and fails on drift.
+src/catalog.mjs
+nako/generated/

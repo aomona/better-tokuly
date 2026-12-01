@@ -1,0 +1,54 @@
+# SDK: Nadesiko: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Nadesiko"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/nadesiko/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-nadesiko.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/nadesiko/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-nadesiko.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-nadesiko:
+    name: "SDK: Nadesiko"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: sdk/nadesiko/package-lock.json
+      # The API surface is generated at build time from sdk/catalog/rpcs.json
+      # (never hand-edit src/catalog.mjs or nako/generated/): regenerate here
+      # so tests run against the current catalog, then fail if anything
+      # generated was committed and drifted.
+      - run: npm ci
+        working-directory: sdk/nadesiko
+      - run: npm run generate
+        working-directory: sdk/nadesiko
+      - run: git diff --exit-code -- sdk/nadesiko
+      - run: npm test
+        working-directory: sdk/nadesiko
