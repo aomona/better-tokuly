@@ -7,7 +7,6 @@ import { View } from "react-native";
 import { Button } from "#/components/button";
 import { EmptyState, Page, Row, Section, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
-import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
 import { CountdownList } from "./countdowns/countdown-list";
 import { usePlanList, usePlanZone, usePolls } from "./data";
@@ -25,13 +24,9 @@ const FILTERS: Record<Filter, plans.PlanListFilter> = {
 const EMPTY_EMOJI: Record<Filter, string> = { upcoming: "🎈", invited: "💌", past: "📼" };
 
 /** The rest of "あそぶ", on the web for now. */
-const WEB_TOOLS = [
-  { key: "calendar", label: "calendar.title", path: "/plans/calendar", Icon: CalendarDays },
-] as const;
-
 /**
  * "あそぶ": who is free right now, then the viewer's plans or their date
- * polls (with how many wait for an answer), and the rest on the web.
+ * polls (with how many wait for an answer) or countdowns, and the calendar.
  */
 export function PlansScreen() {
   const { t } = useTranslation(["plans", "mobile"]);
@@ -56,16 +51,13 @@ export function PlansScreen() {
         ]}
       />
       {tab === "plans" ? <PlanList /> : tab === "polls" ? <PollList /> : <CountdownList />}
-      <Section title={t("mobile:plans.onWeb")}>
-        {WEB_TOOLS.map(({ key, label, path, Icon }) => (
-          <Row
-            key={key}
-            testID={`plans-web-${key}`}
-            icon={<Icon size={20} color={colors.ink} />}
-            label={t(`plans:${label}`)}
-            onPress={() => router.push(webScreenHref(path) as never)}
-          />
-        ))}
+      <Section>
+        <Row
+          testID="plans-calendar"
+          icon={<CalendarDays size={20} color={colors.ink} />}
+          label={t("plans:calendar.title")}
+          onPress={() => router.push("/plans/calendar")}
+        />
       </Section>
     </Page>
   );

@@ -33,10 +33,13 @@ const EMOJI = [...new Set([...COUNTDOWN_PRESETS.map((preset) => preset.emoji), .
  */
 export function CountdownSheet({
   countdown,
+  initialDate,
   onClose,
   onSaved,
 }: {
   countdown?: plans.Countdown;
+  /** The day a new countdown starts with (a day tapped in the calendar). */
+  initialDate?: string;
   onClose(): void;
   onSaved?(countdown: plans.Countdown): void;
 }) {
@@ -47,7 +50,7 @@ export function CountdownSheet({
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(countdown?.title ?? "");
   const [emoji, setEmoji] = useState(countdown?.emoji ?? "");
-  const [date, setDate] = useState(countdown?.date ?? "");
+  const [date, setDate] = useState(countdown?.date ?? initialDate ?? "");
   const [yearly, setYearly] = useState(countdown?.repeatsYearly ?? false);
   const [sharing, setSharing] = useState(countdown?.sharing || plans.CountdownSharing.PRIVATE);
   const [sharedWith, setSharedWith] = useState<common.UserSummary[]>(countdown?.sharedWith ?? []);

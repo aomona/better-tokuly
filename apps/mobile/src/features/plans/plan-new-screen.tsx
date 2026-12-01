@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { create, plans } from "@tokuly/api";
 import {
   formFromDraft,
   formProblem,
@@ -19,14 +20,17 @@ import { PlanForm } from "./plan-form";
 /**
  * A new plan, empty or with a friend already invited (`inviteId`, from their
  * profile; `inviteHandle` finds them among more friends than one page
- * holds). Sent, it opens in place of the form.
+ * holds), or on a day already (`day`, from the calendar). Sent, it opens in
+ * place of the form.
  */
 export function PlanNewScreen({
   inviteId,
   inviteHandle = "",
+  day,
 }: {
   inviteId?: string;
   inviteHandle?: string;
+  day?: string;
 }) {
   const { t } = useTranslation("plans");
   const zone = usePlanZone();
@@ -40,10 +44,23 @@ export function PlanNewScreen({
     friend.user ? [friend.user] : [],
   );
   const value =
-    edited ?? formFromDraft({ inviteeIds: inviteId ? [inviteId] : [] }, friendUsers, zone);
+    edited ??
+    formFromDraft(
+      {
+        inviteeIds: inviteId ? [inviteId] : [],
+        time: day
+          ? create(plans.PlanTimeSchema, {
+              start: { case: "startDate", value: day },
+              timeZone: zone,
+            })
+          : undefined,
+      },
+      friendUsers,
+      zone,
+    );
   const problem = formProblem(value, zone);
 
-  const create = useMutation({
+  const createPlan = useMutation({
     mutationFn: () => asViewer((service) => service.createPlan(toCreateRequest(value, zone))),
     onSuccess: (response) => {
       const plan = response?.plan;
@@ -66,10 +83,10 @@ export function PlanNewScreen({
         testID="plan-create"
         size="lg"
         block
-        loading={create.isPending}
+        loading={createPlan.isPending}
         onPress={() => {
           setTried(true);
-          if (!problem) create.mutate();
+          if (!problem) createPlan.mutate();
         }}
       >
         {t("plan.create")}

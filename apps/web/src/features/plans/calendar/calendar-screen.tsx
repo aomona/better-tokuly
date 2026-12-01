@@ -1,7 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { plans, toDate } from "@tokuly/api";
-import { planQueries } from "@tokuly/core/plans";
+import {
+  CALENDAR_KINDS,
+  type CalendarKind,
+  calendarKindOf,
+  entriesByDay,
+  entryTitle,
+  planQueries,
+} from "@tokuly/core/plans";
 import { CalendarPlus, ChevronRight, Download, Hourglass } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,21 +27,21 @@ import { formatDay, formatMonth, formatTime, monthOf, planTimeZone, todayYmd } f
 import { setPlanDraft } from "../draft";
 import { buildIcs, downloadIcs } from "../ics";
 import { RsvpChip } from "../plan/plan-card";
-import { calendarIcsEvents, entryTitle } from "./ics-events";
+import { calendarIcsEvents } from "./ics-events";
 import { MonthGrid } from "./month-grid";
 
-const KIND: Record<
-  number,
-  { emoji: string; dot: string; key: "plan" | "poll" | "countdown" | "anniversary" | "birthday" }
-> = {
-  [plans.CalendarEntryKind.PLAN]: { emoji: "📅", dot: "bg-brand", key: "plan" },
-  [plans.CalendarEntryKind.POLL_DEADLINE]: { emoji: "🗳️", dot: "bg-sky", key: "poll" },
-  [plans.CalendarEntryKind.COUNTDOWN]: { emoji: "⏳", dot: "bg-sun", key: "countdown" },
-  [plans.CalendarEntryKind.ANNIVERSARY]: { emoji: "💞", dot: "bg-pink", key: "anniversary" },
-  [plans.CalendarEntryKind.BIRTHDAY]: { emoji: "🎂", dot: "bg-coral", key: "birthday" },
+/** The dot of each kind of entry (its colour in `@tokuly/core/plans`), as classes Tailwind can see. */
+const DOT: Record<CalendarKind["key"], string> = {
+  plan: "bg-brand",
+  poll: "bg-sky",
+  countdown: "bg-sun",
+  anniversary: "bg-pink",
+  birthday: "bg-coral",
 };
-const kindOf = (entry: plans.CalendarEntry) =>
-  KIND[entry.kind] ?? KIND[plans.CalendarEntryKind.PLAN]!;
+const kindOf = (entry: plans.CalendarEntry) => {
+  const kind = calendarKindOf(entry);
+  return { ...kind, dot: DOT[kind.key] };
+};
 
 /**
  * `/plans/calendar`: the month with everything dated — plans, poll
@@ -58,8 +65,7 @@ export function CalendarScreen({
   const [counting, setCounting] = useState(false);
   const today = todayYmd();
   const entries = calendar.data ?? [];
-  const byDay = new Map<string, plans.CalendarEntry[]>();
-  for (const entry of entries) byDay.set(entry.date, [...(byDay.get(entry.date) ?? []), entry]);
+  const byDay = entriesByDay(entries);
   const dayEntries = byDay.get(day) ?? [];
 
   const exportMonth = useMutation({
@@ -182,9 +188,9 @@ export function CalendarScreen({
             className="mt-3 flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs font-bold text-ink-soft"
             aria-label={t("calendar.legend")}
           >
-            {Object.values(KIND).map((kind) => (
+            {Object.values(CALENDAR_KINDS).map((kind) => (
               <li key={kind.key} className="flex items-center gap-1">
-                <span className={cn("size-2 rounded-full", kind.dot)} aria-hidden />
+                <span className={cn("size-2 rounded-full", DOT[kind.key])} aria-hidden />
                 {t(`calendar.kind.${kind.key}`)}
               </li>
             ))}

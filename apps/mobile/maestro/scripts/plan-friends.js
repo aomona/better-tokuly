@@ -92,5 +92,8 @@ output.me = me.handle;
 output.pollTitle = pollTitle;
 // Today on the account's clock: a candidate of the poll the flow makes, always on the calendar's first page.
 output.today = day(0);
+// The karaoke's day, and whether the calendar has to turn a page to show it.
+output.planDay = day(1);
+output.planNextPage = String(day(0).slice(0, 7) !== day(1).slice(0, 7));
 output.friend = friend.handle;
 output.title = title;

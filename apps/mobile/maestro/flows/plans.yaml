@@ -119,6 +119,28 @@ env:
     visible: { id: "anniversary-days" }
     timeout: 15000
 - runFlow: ../subflows/back.yaml
+
+# The calendar: tomorrow holds the friend's karaoke, which opens its plan.
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: plans-calendar }
+- extendedWaitUntil:
+    visible: { id: "calendar-screen" }
+    timeout: 15000
+- runFlow:
+    when: { true: "${output.planNextPage == 'true'}" }
+    commands:
+      - tapOn: { id: "calendar-month.header.rightArrow" }
+- tapOn: { id: "${'calendar-month.day_' + output.planDay}" }
+- extendedWaitUntil:
+    visible: ".*${output.title}.*"
+    timeout: 15000
+- tapOn: ".*${output.title}.*"
+- extendedWaitUntil:
+    visible: { id: "plan-time" }
+    timeout: 15000
+- runFlow: ../subflows/back.yaml
+- runFlow: ../subflows/back.yaml
 - scrollUntilVisible:
     element: { id: "plans-tab-plans" }
     direction: UP

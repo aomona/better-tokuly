@@ -143,11 +143,7 @@ export function useBirthdays() {
 }
 
 export function useCalendar(month: string) {
-  return useQuery({
-    queryKey: keys.calendar(month),
-    queryFn: async () =>
-      (await calendarClient().getCalendar({ month, timeZone: planTimeZone() })).entries,
-  });
+  return useQuery(planQueries.calendar(calendarClient, month, planTimeZone()));
 }
 
 /** Every friend of the caller, for choosing invitees and audiences. */

@@ -20,6 +20,13 @@ export {
   rememberPoll,
   showMyRsvp,
 } from "./cache";
+export {
+  CALENDAR_KINDS,
+  type CalendarKind,
+  calendarKindOf,
+  entriesByDay,
+  entryTitle,
+} from "./calendar";
 export { COUNTDOWN_PRESETS, countdownParts, tintIsLight, tintOf } from "./countdown";
 export {
   addDays,

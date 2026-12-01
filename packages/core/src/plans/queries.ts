@@ -4,6 +4,7 @@ import { planKeys as keys } from "./keys";
 
 type Plans = ClientSource<typeof plans.PlanService>;
 type Polls = ClientSource<typeof plans.PollService>;
+type Calendars = ClientSource<typeof plans.CalendarService>;
 
 /** How many plans a list asks for at a time. */
 const PAGE_SIZE = 30;
@@ -67,5 +68,10 @@ export const planQueries = {
     },
     initialPageParam: "",
     getNextPageParam: (page: PollPage) => page.nextCursor || undefined,
+  }),
+  /** Everything dated in `month` (`YYYY-MM`), its days on `zone`'s clock. */
+  calendar: (client: Calendars, month: string, zone: string) => ({
+    queryKey: keys.calendar(month),
+    queryFn: async () => (await client().getCalendar({ month, timeZone: zone })).entries,
   }),
 };

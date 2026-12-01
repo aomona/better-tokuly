@@ -22,6 +22,7 @@ export const planClient = () => api().service(plans.PlanService);
 export const freeClient = () => api().service(plans.FreeService);
 export const pollClient = () => api().service(plans.PollService);
 export const anniversaryClient = () => api().service(plans.AnniversaryService);
+export const calendarClient = () => api().service(plans.CalendarService);
 
 /**
  * The time zone plans are read and written in: the account's, wherever the
@@ -51,6 +52,11 @@ export function usePoll(pollId: string) {
 export function usePolls() {
   const query = useInfiniteQuery(planQueries.polls(pollClient));
   return { polls: query.data?.pages.flatMap((page) => page.polls), paging: query };
+}
+
+/** Everything dated in `month` (`YYYY-MM`) on the account's clock. */
+export function useCalendar(month: string) {
+  return useQuery(planQueries.calendar(calendarClient, month, usePlanZone()));
 }
 
 /** The viewer's countdowns and the ones friends shared with them, nearest day first. */

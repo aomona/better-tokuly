@@ -149,6 +149,7 @@ describe("the features on the seams", () => {
       "plans/[id]/edit",
       "plans/[id]/index",
       "plans/anniversaries/[id]",
+      "plans/calendar",
       "plans/countdowns/[id]",
       "plans/index",
       "plans/new",
@@ -235,6 +236,7 @@ describe("the features on the seams", () => {
     expect(screenFor("/plans")).toBe("/plans");
     expect(screenFor("/plans/p1")).toBe("/plans/p1");
     expect(screenFor("/plans/free")).toBe(`/web?path=${encodeURIComponent("/plans/free")}`);
+    expect(screenFor("/plans/calendar")).toBe("/plans/calendar");
     expect(screenFor("/plans/polls/abc")).toBe("/plans/polls/abc");
     expect(screenFor("/plans/polls/new")).toBe("/plans/polls/new");
     expect(screenFor("/plans/countdowns/c1")).toBe("/plans/countdowns/c1");
