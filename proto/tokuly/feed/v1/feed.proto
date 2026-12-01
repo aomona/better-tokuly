@@ -23,6 +23,10 @@ syntax = "proto3";
 // News is separate from activities: articles come from RSS/Atom sources
 // managed by admins and are ranked per user from their click history.
 // Product announcements (the update log) live in `tokuly.admin.v1`.
+//
+// Conventions of this package:
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID) and, for paged lists, INVALID_CURSOR.
 package tokuly.feed.v1;
 
 import "buf/validate/validate.proto";
@@ -36,11 +40,11 @@ import "tokuly/common/v1/options.proto";
 service ActivityService {
   // The caller's own log: everything they did, private entries included,
   // newest first. Clients group the entries by day.
-  // Errors: INVALID_CURSOR, INVALID_KIND, INVALID_RANGE.
+  // Errors: INVALID_KIND, INVALID_RANGE.
   rpc ListMyActivity(ListMyActivityRequest) returns (ListMyActivityResponse);
   // Removes one entry of the caller's log. It disappears everywhere: the
   // profile, friends' feeds, map stories and recaps.
-  // Errors: INVALID_ID, ACTIVITY_NOT_FOUND.
+  // Errors: ACTIVITY_NOT_FOUND.
   rpc DeleteActivity(DeleteActivityRequest) returns (DeleteActivityResponse);
   // Removes the caller's entries inside a time range, optionally only those
   // of one kind. Errors: RANGE_REQUIRED, INVALID_RANGE, INVALID_KIND,
@@ -50,12 +54,12 @@ service ActivityService {
   // see it: the owner sees everything, friends see friends-only and public
   // entries, everyone else (signed in or not) only public ones. Kinds the
   // owner hid are left out for everyone but the owner.
-  // Errors: INVALID_ID, INVALID_CURSOR, INVALID_KIND, USER_NOT_FOUND (also
-  // when either side blocked the other).
+  // Errors: INVALID_KIND, USER_NOT_FOUND (also when either side blocked the
+  // other).
   rpc ListUserActivity(ListUserActivityRequest) returns (ListUserActivityResponse);
   // What the caller's friends have been doing, newest first. Entries of the
   // same kind by the same friend in quick succession are collapsed into one
-  // card. Errors: INVALID_CURSOR, INVALID_KIND.
+  // card. Errors: INVALID_KIND.
   rpc ListFriendsActivity(ListFriendsActivityRequest) returns (ListFriendsActivityResponse);
   // Which kinds of the caller's activity friends get to see.
   rpc GetActivityPreferences(GetActivityPreferencesRequest) returns (GetActivityPreferencesResponse);
@@ -248,16 +252,15 @@ message SetActivityKindVisibilityResponse {
 service MapStoryService {
   // The reels of the caller's friends: reels with something unseen first,
   // then by recency. Also returns the caller's own reel, as friends see it.
-  // Errors: INVALID_ID, USER_NOT_FOUND (the requested user is neither the
-  // caller nor a friend of theirs; a friend without stories gives an empty
-  // list).
+  // Errors: USER_NOT_FOUND (the requested user is neither the caller nor a
+  // friend of theirs; a friend without stories gives an empty list).
   rpc ListMapStories(ListMapStoriesRequest) returns (ListMapStoriesResponse);
   // Which friends have map stories, and how many the caller has not seen:
   // the row of avatars above the map.
   rpc GetMapStoryTray(GetMapStoryTrayRequest) returns (GetMapStoryTrayResponse);
   // Remembers that the caller watched these story items. Items that are not
   // (or no longer) visible to the caller as a map story are ignored.
-  // Errors: IDS_REQUIRED, TOO_MANY_IDS, INVALID_ID, RATE_LIMITED.
+  // Errors: RATE_LIMITED.
   rpc MarkMapStorySeen(MarkMapStorySeenRequest) returns (MarkMapStorySeenResponse);
 }
 
@@ -315,7 +318,6 @@ message GetMapStoryTrayResponse {
 }
 
 message MarkMapStorySeenRequest {
-  // At most 200 activity IDs.
   repeated string activity_ids = 1 [
     (buf.validate.field).repeated = {
       min_items: 1
@@ -342,7 +344,6 @@ service HomeFeedService {
   // videos, shorts, bumps and new places, as typed cards. Ordered by recency,
   // with bursts collapsed, duplicates of the same subject dropped and cards
   // of one person spread out so nobody fills the screen alone.
-  // Errors: INVALID_CURSOR.
   rpc ListHomeFeed(ListHomeFeedRequest) returns (ListHomeFeedResponse);
 }
 
@@ -369,18 +370,18 @@ service NewsService {
   // they ask for the latest; anonymous readers, and any request filtered by
   // tag or source, get the latest first. A cursor continues the list it came
   // from: keep the order and the filters the same while paging.
-  // Errors: INVALID_CURSOR, INVALID_ID, INVALID_TAG, INVALID_LANGUAGE.
+  // Errors: INVALID_TAG, INVALID_LANGUAGE.
   rpc ListNews(ListNewsRequest) returns (ListNewsResponse);
   // One article with its tags and source (the "about this news" sheet).
-  // Public. Errors: INVALID_ID, NEWS_ARTICLE_NOT_FOUND.
+  // Public. Errors: NEWS_ARTICLE_NOT_FOUND.
   rpc GetNewsArticle(GetNewsArticleRequest) returns (GetNewsArticleResponse);
   // Records that the reader opened an article. For signed-in readers the
   // first click on an article raises their interest in its tags. Public.
-  // Errors: INVALID_ID, NEWS_ARTICLE_NOT_FOUND, RATE_LIMITED.
+  // Errors: NEWS_ARTICLE_NOT_FOUND, RATE_LIMITED.
   rpc RecordNewsClick(RecordNewsClickRequest) returns (RecordNewsClickResponse);
   // "More like this" / "less like this" on an article; UNSPECIFIED takes the
-  // feedback back. Errors: INVALID_ID, INVALID_FEEDBACK,
-  // NEWS_ARTICLE_NOT_FOUND, RATE_LIMITED.
+  // feedback back. Errors: INVALID_FEEDBACK, NEWS_ARTICLE_NOT_FOUND,
+  // RATE_LIMITED.
   rpc SendNewsFeedback(SendNewsFeedbackRequest) returns (SendNewsFeedbackResponse);
   // The reader's strongest interests (signed in), and the tags most common
   // among recent articles (everyone).
@@ -394,7 +395,7 @@ service NewsService {
   rpc GetNewsTrainingConsent(GetNewsTrainingConsentRequest) returns (GetNewsTrainingConsentResponse);
   // Turns it on or off. Off holds for every export made afterwards; on again
   // counts only the clicks from then on.
-  // Errors: NEWS_TRAINING_CHOICE_REQUIRED, NEWS_TRAINING_MINORS.
+  // Errors: NEWS_TRAINING_MINORS.
   rpc SetNewsTrainingConsent(SetNewsTrainingConsentRequest) returns (SetNewsTrainingConsentResponse);
 }
 
@@ -543,7 +544,7 @@ message ListNewsSourcesResponse {
 // Whether a reader's news clicks go into the data the recommender is trained
 // on (`tokuly news-training-export`): which articles they opened and when,
 // under a name that changes every export, nothing else about them. Off until
-// the reader turns it on; never for minors (by age today).
+// the reader turns it on; never for minors.
 message NewsTrainingConsent {
   // The reader turned it on (always false for a minor).
   bool enabled = 1;
@@ -572,7 +573,7 @@ message SetNewsTrainingConsentResponse {
 // News source management. Every RPC needs the `admin` role, except
 // `RemoveNewsArticle`, which moderators may call too.
 service NewsAdminService {
-  // Every source with its fetch state (at most 500 exist).
+  // Every source with its fetch state.
   rpc ListManagedNewsSources(ListManagedNewsSourcesRequest) returns (ListManagedNewsSourcesResponse);
   // Adds an RSS/Atom feed and queues its first fetch.
   // Errors: INVALID_FEED_URL, FEED_URL_NOT_ALLOWED (not http(s), credentials
@@ -582,8 +583,8 @@ service NewsAdminService {
   rpc CreateNewsSource(CreateNewsSourceRequest) returns (CreateNewsSourceResponse);
   // Changes a source. A new feed URL forgets the conditional-request state
   // and queues a fetch; so does switching a source back on. An empty name or
-  // site URL hands that field back to the feed. Errors: INVALID_ID,
-  // NEWS_SOURCE_NOT_FOUND plus those of CreateNewsSource.
+  // site URL hands that field back to the feed. Errors: NEWS_SOURCE_NOT_FOUND
+  // plus those of CreateNewsSource.
   rpc UpdateNewsSource(UpdateNewsSourceRequest) returns (UpdateNewsSourceResponse);
   // Removes a source together with its articles. A source whose feed is
   // listed in the `TOKULY_NEWS_FEEDS` setting (`configured`) cannot be
@@ -595,8 +596,7 @@ service NewsAdminService {
   // precondition).
   rpc DeleteNewsSource(DeleteNewsSourceRequest) returns (DeleteNewsSourceResponse);
   // Queues a fetch of one source, or of every enabled source, right away.
-  // Errors: INVALID_ID, NEWS_SOURCE_NOT_FOUND, NEWS_SOURCE_DISABLED,
-  // RATE_LIMITED.
+  // Errors: NEWS_SOURCE_NOT_FOUND, NEWS_SOURCE_DISABLED, RATE_LIMITED.
   rpc RefreshNewsSources(RefreshNewsSourcesRequest) returns (RefreshNewsSourcesResponse);
   // Takes one article out of every list and out of search (roles: `admin`,
   // `moderator`). It is not fetched again. Errors: NEWS_ARTICLE_NOT_FOUND.
@@ -650,7 +650,7 @@ message CreateNewsSourceRequest {
   string site_url = 3;
   // BCP 47 tag; empty means "ja".
   string language = 4;
-  // At most 10 tags.
+  // Tags given to every article of the source.
   repeated string default_tags = 5;
   // Create the source without fetching it yet.
   bool disabled = 6;
@@ -709,8 +709,8 @@ message RemoveNewsArticleResponse {}
 service RecapService {
   // The recap of the month or year containing `anchor_date`, in the caller's
   // time zone. A period that is still running is recapped so far.
-  // Errors: PERIOD_REQUIRED, INVALID_DATE, RECAP_IN_FUTURE, RATE_LIMITED (more
-  // than 20 recaps per minute that were not cached and had to be computed).
+  // Errors: PERIOD_REQUIRED, INVALID_DATE, RECAP_IN_FUTURE, RATE_LIMITED (too
+  // many recaps that were not cached and had to be computed).
   rpc GetRecap(GetRecapRequest) returns (GetRecapResponse);
 }
 

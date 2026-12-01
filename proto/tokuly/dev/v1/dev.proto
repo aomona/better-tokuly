@@ -18,12 +18,21 @@ syntax = "proto3";
 // a second scope as well (what carries location also needs `geo:read`, the
 // notification inbox also `chat:read` and `geo:read`). An RPC that has not
 // been given scopes cannot be called with a token at all
-// (`TOKEN_NOT_ALLOWED`). A token without a scope gets `permission_denied`
-// with reason `INSUFFICIENT_SCOPE` (and the scope in `x-tokuly-scope`).
+// (TOKEN_NOT_ALLOWED). A token without a scope gets `permission_denied`
+// with reason INSUFFICIENT_SCOPE (and the scope in `x-tokuly-scope`).
 // Some RPCs can never be called with a token (signing in, changing
 // credentials, deleting the account, everything that mints tokens): reason
-// `SESSION_REQUIRED`. Tokens are rate limited per minute (`RATE_LIMITED`,
+// SESSION_REQUIRED. Tokens are rate limited per minute (RATE_LIMITED,
 // with `x-ratelimit-limit` / `-remaining` / `-reset` on every response).
+//
+// Conventions of this package:
+// - A secret (token, client secret, webhook signing secret) is returned once,
+//   by the RPC that creates or rotates it.
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID), RATE_LIMITED (a limit on how often that action may be repeated)
+//   and the credential reasons above.
+// - Mini apps are documented in `docs/develop/miniapps.md`, the rest of the
+//   platform in `docs/domains/dev.md`.
 //
 // The OAuth endpoints that libraries expect are plain HTTP, next to the
 // RPCs: `POST /oauth/token`, `POST /oauth/revoke`,
@@ -48,12 +57,12 @@ service TokenService {
   rpc ListScopes(ListScopesRequest) returns (ListScopesResponse);
   // Creates a personal access token. The secret is in the response and
   // nowhere else, ever. The account gets a notification and a security
-  // event. Reasons: `TOKEN_NAME_INVALID`, `SCOPES_REQUIRED`, `SCOPE_UNKNOWN`,
-  // `EXPIRY_INVALID`, `TOO_MANY_TOKENS`.
+  // event. Errors: TOKEN_NAME_INVALID, SCOPES_REQUIRED, SCOPE_UNKNOWN,
+  // EXPIRY_INVALID, TOO_MANY_TOKENS.
   rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse);
   // The caller's personal access tokens, newest first. Revoked ones are gone.
   rpc ListTokens(ListTokensRequest) returns (ListTokensResponse);
-  // Revokes one of the caller's tokens at once. Reason: `TOKEN_NOT_FOUND`.
+  // Revokes one of the caller's tokens at once. Errors: TOKEN_NOT_FOUND.
   rpc RevokeToken(RevokeTokenRequest) returns (RevokeTokenResponse);
   // What the credential making this call is and may do. Works with any
   // token whatever its scopes, and with a session.
@@ -174,26 +183,27 @@ message GetCurrentTokenResponse {
 // Registering OAuth 2.1 applications (the developer's side). Session only.
 service AppService {
   // Registers an application. A confidential client gets its client secret
-  // in the response, once. Reasons: `APP_NAME_INVALID`,
-  // `DESCRIPTION_TOO_LONG`, `URL_INVALID`, `REDIRECT_URI_REQUIRED`,
-  // `REDIRECT_URI_INVALID`, `TOO_MANY_REDIRECT_URIS`, `SCOPES_REQUIRED`,
-  // `SCOPE_UNKNOWN`, `CLIENT_TYPE_REQUIRED`, `TOO_MANY_APPS`,
-  // `ICONS_UNAVAILABLE`, plus the media reasons for a bad icon.
+  // in the response, once. Errors: APP_NAME_INVALID, DESCRIPTION_TOO_LONG,
+  // URL_INVALID, REDIRECT_URI_INVALID, SCOPES_REQUIRED, SCOPE_UNKNOWN,
+  // CLIENT_TYPE_REQUIRED, TOO_MANY_APPS, ICONS_UNAVAILABLE, plus the media
+  // reasons for a bad icon.
   rpc CreateApp(CreateAppRequest) returns (CreateAppResponse);
   // Replaces the editable fields of an application the caller owns. Removing
-  // a scope does not shrink authorizations users already gave. Reasons: as
-  // `CreateApp`, `APP_NOT_FOUND`.
+  // a scope does not shrink authorizations users already gave. Errors: as
+  // `CreateApp` (without TOO_MANY_APPS and CLIENT_TYPE_REQUIRED),
+  // APP_NOT_FOUND.
   rpc UpdateApp(UpdateAppRequest) returns (UpdateAppResponse);
+  // An application the caller owns. Errors: APP_NOT_FOUND.
   rpc GetApp(GetAppRequest) returns (GetAppResponse);
   // The caller's applications, newest first.
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse);
   // Deletes an application: every authorization and token of it stops
-  // working at once. Reasons: `APP_NOT_FOUND`, `APP_DISABLED` (an
+  // working at once. Errors: APP_NOT_FOUND, APP_DISABLED (an
   // application disabled by moderation stays on record).
   rpc DeleteApp(DeleteAppRequest) returns (DeleteAppResponse);
   // Issues a new client secret. The previous one keeps working for a day
-  // unless `revoke_previous` is set. Reasons: `APP_NOT_FOUND`,
-  // `CLIENT_IS_PUBLIC`.
+  // unless `revoke_previous` is set. Errors: APP_NOT_FOUND,
+  // CLIENT_IS_PUBLIC.
   rpc RotateClientSecret(RotateClientSecretRequest) returns (RotateClientSecretResponse);
   // Who authorized the application, most recently active first.
   rpc ListAppUsers(ListAppUsersRequest) returns (ListAppUsersResponse);
@@ -389,36 +399,34 @@ message ListAppUsersResponse {
 // `redirect_url` returned by `ApproveAuthorization` / `DenyAuthorization`.
 // PKCE with `S256` is required for every client.
 service AuthorizationService {
-  // An application's public card. Reason: `APP_NOT_FOUND`.
+  // An application's public card. Errors: APP_NOT_FOUND.
   rpc GetPublicApp(GetPublicAppRequest) returns (GetPublicAppResponse);
   // Checks an authorization request and describes it for the consent
   // screen. A request that names no usable client (unknown, or disabled) or
   // a redirect URI that is not registered fails here and must be shown to
-  // the user, never redirected: `CLIENT_NOT_FOUND`, `REDIRECT_URI_MISMATCH`.
-  // Also `RATE_LIMITED`.
+  // the user, never redirected: CLIENT_NOT_FOUND, REDIRECT_URI_MISMATCH.
   // Every other problem comes back as `redirect_url`, carrying the OAuth
   // error (`invalid_request`, `unsupported_response_type`, `invalid_scope`)
   // to the application.
   rpc GetConsent(GetConsentRequest) returns (GetConsentResponse);
   // The user agrees: records the authorization and returns the redirect
   // with a one-time `code` (valid for a minute or so) and `state`.
-  // Reasons: as `GetConsent`, plus `AUTHORIZATION_REQUEST_INVALID` when the
+  // Errors: as `GetConsent`, plus AUTHORIZATION_REQUEST_INVALID when the
   // request would have been answered with an error redirect.
   rpc ApproveAuthorization(ApproveAuthorizationRequest) returns (ApproveAuthorizationResponse);
   // The user refuses: the redirect carries `error=access_denied`.
   rpc DenyAuthorization(DenyAuthorizationRequest) returns (DenyAuthorizationResponse);
   // Device flow (RFC 8628): what the code typed on the device page stands
-  // for. Reasons: `DEVICE_CODE_INVALID` (unknown, expired or already
-  // answered), `RATE_LIMITED`.
+  // for. Errors: DEVICE_CODE_INVALID (unknown, expired or already answered).
   rpc GetDeviceConsent(GetDeviceConsentRequest) returns (GetDeviceConsentResponse);
-  // Lets the waiting device in. Reason: `DEVICE_CODE_INVALID`.
+  // Lets the waiting device in. Errors: DEVICE_CODE_INVALID.
   rpc ApproveDevice(ApproveDeviceRequest) returns (ApproveDeviceResponse);
   // Turns the waiting device away.
   rpc DenyDevice(DenyDeviceRequest) returns (DenyDeviceResponse);
   // Applications that have access to the caller's account.
   rpc ListAuthorizedApps(ListAuthorizedAppsRequest) returns (ListAuthorizedAppsResponse);
   // Withdraws an application's access: its tokens stop working at once.
-  // Reason: `AUTHORIZATION_NOT_FOUND`.
+  // Errors: AUTHORIZATION_NOT_FOUND.
   rpc RevokeAuthorizedApp(RevokeAuthorizedAppRequest) returns (RevokeAuthorizedAppResponse);
 }
 
@@ -537,38 +545,40 @@ message RevokeAuthorizedAppResponse {}
 
 // Bots: accounts of their own that act through the API, each owned by the
 // person who created it. Session only. Every RPC that names a bot fails
-// with `BOT_NOT_FOUND` unless the caller owns it.
+// with BOT_NOT_FOUND unless the caller owns it.
 service BotService {
-  // Creates a bot account. Reasons: `HANDLE_INVALID`, `HANDLE_RESERVED`,
-  // `HANDLE_TAKEN`, `DISPLAY_NAME_INVALID`, `BIO_TOO_LONG`, `TOO_MANY_BOTS`.
+  // Creates a bot account. Errors: HANDLE_INVALID, HANDLE_RESERVED,
+  // HANDLE_TAKEN, DISPLAY_NAME_INVALID, BIO_TOO_LONG, TOO_MANY_BOTS.
   rpc CreateBot(CreateBotRequest) returns (CreateBotResponse);
+  // One of the caller's bots.
   rpc GetBot(GetBotRequest) returns (GetBotResponse);
   // The caller's bots, oldest first.
   rpc ListBots(ListBotsRequest) returns (ListBotsResponse);
-  // Renames a bot, edits its bio or changes its avatar. Reasons: as
-  // `CreateBot`, `ICONS_UNAVAILABLE`.
+  // Renames a bot, edits its bio or changes its avatar. Errors: as
+  // `CreateBot`, ICONS_UNAVAILABLE.
   rpc UpdateBot(UpdateBotRequest) returns (UpdateBotResponse);
   // Switches a bot off (its tokens are refused and its webhooks stop) or
   // back on.
   rpc SetBotDisabled(SetBotDisabledRequest) returns (SetBotDisabledResponse);
   // Deletes the bot account for good, with its tokens and webhooks. Who
-  // owned it stays on record for moderation for a while. Reason:
-  // `BOT_SUSPENDED` (a bot suspended by moderation cannot be deleted).
+  // owned it stays on record for moderation for a while. Errors:
+  // BOT_SUSPENDED (a bot suspended by moderation cannot be deleted).
   rpc DeleteBot(DeleteBotRequest) returns (DeleteBotResponse);
   // Creates a token that acts as the bot (`tkl_bot_…`, shown once). A bot
   // token cannot hold wallet scopes, and write scopes only for the bot's
   // own things (`identity`, `media`, `notify`, `search`, `feed`).
-  // Reasons: as `TokenService.CreateToken`, `SCOPE_NOT_FOR_BOTS`.
+  // Errors: as `TokenService.CreateToken`, SCOPE_NOT_FOR_BOTS.
   rpc CreateBotToken(CreateBotTokenRequest) returns (CreateBotTokenResponse);
+  // A bot's live tokens, newest first.
   rpc ListBotTokens(ListBotTokensRequest) returns (ListBotTokensResponse);
-  // Reason: `TOKEN_NOT_FOUND`.
+  // Errors: TOKEN_NOT_FOUND.
   rpc RevokeBotToken(RevokeBotTokenRequest) returns (RevokeBotTokenResponse);
 
   // Offers a bot to another person, who has to accept it (they are told in
   // their inbox). A new offer of the same bot replaces the open one. The
-  // offer lasts 7 days. Reasons: `BOT_SUSPENDED`, `RECIPIENT_NOT_FOUND` (no
+  // offer lasts 7 days. Errors: BOT_SUSPENDED, RECIPIENT_NOT_FOUND (no
   // such person, the caller, a bot, a suspended account, or someone in a
-  // block relation with the caller), `RATE_LIMITED`.
+  // block relation with the caller).
   rpc OfferBotTransfer(OfferBotTransferRequest) returns (OfferBotTransferResponse);
   // Open offers: those the caller made and those made to them.
   rpc ListBotTransfers(ListBotTransfersRequest) returns (ListBotTransfersResponse);
@@ -578,12 +588,12 @@ service BotService {
   // its profile, followers and what it posted stay, and so does what it
   // received (direct messages, inbox, shared notes), which the new owner can
   // read from then on. Who owned it before stays on record for moderation.
-  // Reasons: `TRANSFER_NOT_FOUND` (also when it ran out, was withdrawn, the
+  // Errors: TRANSFER_NOT_FOUND (also when it ran out, was withdrawn, the
   // offerer no longer owns the bot, or the two are in a block relation),
-  // `BOT_SUSPENDED`, `TOO_MANY_BOTS`.
+  // BOT_SUSPENDED, TOO_MANY_BOTS.
   rpc AcceptBotTransfer(AcceptBotTransferRequest) returns (AcceptBotTransferResponse);
   // Declines an offer made to the caller, or withdraws one the caller made.
-  // Reason: `TRANSFER_NOT_FOUND`.
+  // Errors: TRANSFER_NOT_FOUND.
   rpc CancelBotTransfer(CancelBotTransferRequest) returns (CancelBotTransferResponse);
 }
 
@@ -634,6 +644,7 @@ message CancelBotTransferRequest {
 
 message CancelBotTransferResponse {}
 
+// A bot as its owner sees it.
 message Bot {
   // The bot's account; its `id` is the bot ID.
   tokuly.common.v1.UserSummary user = 1;
@@ -753,34 +764,39 @@ message RevokeBotTokenResponse {}
 //
 // The account is the caller, or a bot the caller owns (`bot_id`). Every RPC
 // naming a webhook or delivery fails
-// with `WEBHOOK_NOT_FOUND` / `DELIVERY_NOT_FOUND` for other people's.
+// with WEBHOOK_NOT_FOUND / DELIVERY_NOT_FOUND for other people's.
 service WebhookService {
   // The catalogue of event types.
   rpc ListEventTypes(ListEventTypesRequest) returns (ListEventTypesResponse);
   // Subscribes a URL. The signing secret is in the response, once.
-  // Reasons: `WEBHOOK_URL_INVALID` (not https, credentials in it, or a
-  // host that is not public), `EVENT_TYPES_REQUIRED`, `EVENT_TYPE_UNKNOWN`,
-  // `DESCRIPTION_TOO_LONG`, `TOO_MANY_WEBHOOKS`, `BOT_NOT_FOUND`.
+  // Errors: WEBHOOK_URL_INVALID (not https, credentials in it, or a
+  // host that is not public), EVENT_TYPES_REQUIRED, EVENT_TYPE_UNKNOWN,
+  // DESCRIPTION_TOO_LONG, TOO_MANY_WEBHOOKS, BOT_NOT_FOUND.
   rpc CreateWebhook(CreateWebhookRequest) returns (CreateWebhookResponse);
   // Replaces URL, description and event types, and pauses or resumes.
-  // Resuming a disabled webhook gives it a fresh start.
+  // Resuming a disabled webhook gives it a fresh start. Errors: as
+  // `CreateWebhook` (without TOO_MANY_WEBHOOKS and BOT_NOT_FOUND).
   rpc UpdateWebhook(UpdateWebhookRequest) returns (UpdateWebhookResponse);
+  // One webhook with its delivery state.
   rpc GetWebhook(GetWebhookRequest) returns (GetWebhookResponse);
+  // The webhooks of the caller, or of a bot they own (`bot_id`), oldest
+  // first.
   rpc ListWebhooks(ListWebhooksRequest) returns (ListWebhooksResponse);
+  // Deletes a webhook with its delivery log.
   rpc DeleteWebhook(DeleteWebhookRequest) returns (DeleteWebhookResponse);
   // Issues a new signing secret. For a day, deliveries are signed with
   // both (two `v1=` values) so the receiver can switch over.
   rpc RotateWebhookSecret(RotateWebhookSecretRequest) returns (RotateWebhookSecretResponse);
   // Sends a `ping` event now and returns how the endpoint answered. Works
-  // on paused and disabled webhooks too. Reason: `RATE_LIMITED`.
+  // on paused and disabled webhooks too.
   rpc PingWebhook(PingWebhookRequest) returns (PingWebhookResponse);
   // The delivery log of a webhook, newest first.
   rpc ListDeliveries(ListDeliveriesRequest) returns (ListDeliveriesResponse);
-  // One delivery with its payload and every attempt. Reason for a token
-  // without the event type's scopes: `INSUFFICIENT_SCOPE`.
+  // One delivery with its payload and every attempt. Errors:
+  // INSUFFICIENT_SCOPE (a token without the event type's scopes).
   rpc GetDelivery(GetDeliveryRequest) returns (GetDeliveryResponse);
-  // Sends the same event again as a new delivery. Reasons:
-  // `DELIVERY_NOT_FOUND`, `WEBHOOK_NOT_ACTIVE`, `RATE_LIMITED`.
+  // Sends the same event again as a new delivery. Errors:
+  // DELIVERY_NOT_FOUND, WEBHOOK_NOT_ACTIVE.
   rpc ReplayDelivery(ReplayDeliveryRequest) returns (ReplayDeliveryResponse);
 }
 
@@ -792,7 +808,8 @@ message WebhookEventType {
   // The scopes (space separated) a token needs to read deliveries of it.
   string scope = 3;
   // What `data` holds: the name of the domain event whose payload it is
-  // (documented in `docs/events`), or `notification` for a notification.
+  // (listed in `docs/domains/<domain>.md#events`), or `notification` for a
+  // notification.
   string payload = 4;
 }
 
@@ -811,6 +828,7 @@ enum WebhookStatus {
   WEBHOOK_STATUS_DISABLED = 3;
 }
 
+// A webhook subscription, without its secret.
 message Webhook {
   string id = 1;
   // The account whose events it receives: the owner or one of their bots.
@@ -985,7 +1003,7 @@ service ReferenceService {
   // needs to call it.
   rpc ListServices(ListServicesRequest) returns (ListServicesResponse);
   // One method with the JSON Schemas of its request and response.
-  // Reason: `METHOD_NOT_FOUND`.
+  // Errors: METHOD_NOT_FOUND.
   rpc GetMethod(GetMethodRequest) returns (GetMethodResponse);
 }
 
@@ -1055,8 +1073,8 @@ message GetMethodResponse {
 // How much a token, application or bot uses the API.
 service UsageService {
   // Requests and errors of one credential over the last days, by day and
-  // by method. Reasons: `TOKEN_NOT_FOUND`, `APP_NOT_FOUND`, `BOT_NOT_FOUND`,
-  // `USAGE_SUBJECT_REQUIRED`, `ANALYTICS_UNAVAILABLE`.
+  // by method. Errors: TOKEN_NOT_FOUND, APP_NOT_FOUND, BOT_NOT_FOUND,
+  // USAGE_SUBJECT_REQUIRED, ANALYTICS_UNAVAILABLE.
   rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
 }
 
@@ -1102,8 +1120,8 @@ message GetUsageResponse {
 
 // Mini apps: an application's web page that people open inside Tokuly,
 // from a card in a conversation. It runs in a sandboxed frame and talks to
-// Tokuly only through a message bridge (`docs/miniapps.md`): who the person
-// is, friends they pick, a card shared back to the conversation.
+// Tokuly only through a message bridge (`docs/develop/miniapps.md`): who the
+// person is, friends they pick, a card shared back to the conversation.
 //
 // The owner writes a manifest on one of their applications and submits it;
 // staff review it (`MiniAppReviewService`). People open the approved copy,
@@ -1119,38 +1137,38 @@ service MiniAppService {
   // The mini-app scopes, in the words people agree to.
   rpc ListMiniAppScopes(ListMiniAppScopesRequest) returns (ListMiniAppScopesResponse);
   // The manifest and review state of an application the caller owns.
-  // Reasons: `APP_NOT_FOUND`, `MINI_APP_NOT_FOUND` (no manifest yet).
+  // Errors: APP_NOT_FOUND, MINI_APP_NOT_FOUND (no manifest yet).
   rpc GetMiniAppReview(GetMiniAppReviewRequest) returns (GetMiniAppReviewResponse);
   // Writes the draft manifest of an application the caller owns. The draft
   // goes back to `DRAFT` (a review under way is abandoned); an approved copy
-  // keeps running until the draft is approved. Reasons: `APP_NOT_FOUND`,
-  // `APP_DISABLED`, `MINI_APP_NAME_INVALID`, `LAUNCH_URL_INVALID`,
-  // `MINI_APP_SCOPE_UNKNOWN`, `ICONS_UNAVAILABLE`,
-  // `MINI_APP_SCOPE_NEEDS_SECRET` (`account` asks for an application with a
+  // keeps running until the draft is approved. Errors: APP_NOT_FOUND,
+  // APP_DISABLED, MINI_APP_NAME_INVALID, LAUNCH_URL_INVALID,
+  // MINI_APP_SCOPE_UNKNOWN, ICONS_UNAVAILABLE,
+  // MINI_APP_SCOPE_NEEDS_SECRET (`account` asks for an application with a
   // client secret: its server redeems the sign-in), plus the media reasons
   // for a bad icon.
   rpc SetMiniAppManifest(SetMiniAppManifestRequest) returns (SetMiniAppManifestResponse);
   // Sends the draft to review. Submitting one that is already in review
-  // changes nothing. Reasons: `APP_NOT_FOUND`, `APP_DISABLED`,
-  // `MINI_APP_NOT_FOUND`, `MINI_APP_UNCHANGED` (approved or rejected as it
+  // changes nothing. Errors: APP_NOT_FOUND, APP_DISABLED,
+  // MINI_APP_NOT_FOUND, MINI_APP_UNCHANGED (approved or rejected as it
   // is: change it first).
   rpc SubmitMiniApp(SubmitMiniAppRequest) returns (SubmitMiniAppResponse);
   // Takes the mini app out of Tokuly: the manifest, its approved copy and
-  // every person's grant. Reasons: `APP_NOT_FOUND`, `MINI_APP_NOT_FOUND`,
-  // `APP_DISABLED`.
+  // every person's grant. Errors: APP_NOT_FOUND, MINI_APP_NOT_FOUND,
+  // APP_DISABLED.
   rpc DeleteMiniApp(DeleteMiniAppRequest) returns (DeleteMiniAppResponse);
   // An approved mini app, as people open it, and what the caller granted
-  // it. Reason: `MINI_APP_NOT_FOUND` (never approved, deleted, or its
+  // it. Errors: MINI_APP_NOT_FOUND (never approved, deleted, or its
   // application is unavailable).
   rpc GetMiniApp(GetMiniAppRequest) returns (GetMiniAppResponse);
   // The approved mini apps people can open, most recently approved first:
   // the store and the chat's picker. `query` keeps those whose name contains
   // it, ignoring case. A page may hold fewer than asked for (an application
-  // taken down meanwhile is left out). Reason: `QUERY_TOO_LONG` (over 50
+  // taken down meanwhile is left out). Errors: QUERY_TOO_LONG (over 50
   // characters).
   rpc ListMiniApps(ListMiniAppsRequest) returns (ListMiniAppsResponse);
   // The caller grants scopes the approved copy asks for (added to what they
-  // granted before). Reasons: `MINI_APP_NOT_FOUND`, `MINI_APP_SCOPE_UNKNOWN`
+  // granted before). Errors: MINI_APP_NOT_FOUND, MINI_APP_SCOPE_UNKNOWN
   // (a scope the approved copy does not ask for).
   rpc GrantMiniApp(GrantMiniAppRequest) returns (GrantMiniAppResponse);
   // Withdraws everything the caller granted a mini app. Not an error when
@@ -1158,23 +1176,24 @@ service MiniAppService {
   rpc RevokeMiniAppGrant(RevokeMiniAppGrantRequest) returns (RevokeMiniAppGrantResponse);
   // The people the caller hands to a mini app, as the mini app may see
   // them: the caller (needs `profile`) and friends they picked (needs
-  // `friends`; never a minor). All or nothing. Reasons: `MINI_APP_NOT_FOUND`,
-  // `MINI_APP_SCOPE_NOT_GRANTED`, `PERSON_NOT_SHAREABLE` (not a friend, or a
-  // minor), `TOO_MANY_PEOPLE` (more than 20).
+  // `friends`; never a minor). All or nothing. Errors: MINI_APP_NOT_FOUND,
+  // MINI_APP_SCOPE_NOT_GRANTED, PERSON_NOT_SHAREABLE (not a friend, or a
+  // minor).
   rpc GetMiniAppPeople(GetMiniAppPeopleRequest) returns (GetMiniAppPeopleResponse);
   // Which of the caller's friends cannot be handed to a mini app (shown
-  // disabled in the picker). At most 200 IDs. Reason: `TOO_MANY_PEOPLE`.
+  // disabled in the picker).
   rpc CheckMiniAppFriends(CheckMiniAppFriendsRequest) returns (CheckMiniAppFriendsResponse);
   // A one-time authorization code that signs the caller in to the mini
-  // app's server (the bridge's `requestSignIn`, `docs/miniapps.md`): the
-  // server redeems it at the token endpoint with the PKCE verifier of
-  // `code_challenge` and its client secret, for scope `miniapp:account`,
+  // app's server (the bridge's `requestSignIn`, see
+  // `docs/develop/miniapps.md`): the server redeems it at the token endpoint
+  // with the PKCE verifier of `code_challenge` and its client secret, for
+  // scope `miniapp:account`,
   // and introspects the token (RFC 7662) to learn `sub`, the caller's ID
   // for this mini app. Valid for the authorization code lifetime, once.
-  // Reasons: `MINI_APP_NOT_FOUND`, `MINI_APP_SCOPE_NOT_GRANTED` (`account`),
-  // `CODE_CHALLENGE_INVALID` (not an S256 challenge),
-  // `MINI_APP_SCOPE_NEEDS_SECRET` (the application has no client secret any
-  // more), `RATE_LIMITED`.
+  // Errors: MINI_APP_NOT_FOUND, MINI_APP_SCOPE_NOT_GRANTED (`account`),
+  // CODE_CHALLENGE_INVALID (not an S256 challenge),
+  // MINI_APP_SCOPE_NEEDS_SECRET (the application has no client secret any
+  // more).
   rpc StartMiniAppSignIn(StartMiniAppSignInRequest) returns (StartMiniAppSignInResponse);
 }
 
@@ -1184,9 +1203,9 @@ service MiniAppReviewService {
   rpc ListMiniAppReviews(ListMiniAppReviewsRequest) returns (ListMiniAppReviewsResponse);
   // Approves or rejects the revision of a draft the moderator looked at.
   // Approving makes it the copy people open. The owner is notified.
-  // Reasons: `MINI_APP_NOT_FOUND`, `OWN_APP` (nobody reviews their own),
-  // `REVIEW_OUTDATED` (changed or withdrawn since, or already decided),
-  // `REVIEW_NOTE_REQUIRED` (rejecting needs a reason), `REVIEW_NOTE_TOO_LONG`.
+  // Errors: MINI_APP_NOT_FOUND, OWN_APP (nobody reviews their own),
+  // REVIEW_OUTDATED (changed or withdrawn since, or already decided),
+  // REVIEW_NOTE_REQUIRED (rejecting needs a reason), REVIEW_NOTE_TOO_LONG.
   rpc ReviewMiniApp(ReviewMiniAppRequest) returns (ReviewMiniAppResponse);
 }
 
@@ -1214,8 +1233,9 @@ message MiniAppManifest {
   repeated string scopes = 4;
 }
 
+// What a person can hand to a mini app; not an API scope.
 message MiniAppScope {
-  // `profile`, `friends`.
+  // `profile`, `friends`, `account`.
   string scope = 1;
   // What the person hands over, in plain words.
   tokuly.common.v1.LocalizedText description = 2;
@@ -1352,7 +1372,7 @@ message MiniAppPerson {
 
 message GetMiniAppPeopleRequest {
   string app_id = 1;
-  // The caller, and friends they picked; 1-20.
+  // The caller and up to 20 friends they picked.
   repeated string user_ids = 2 [
     (buf.validate.field).repeated = {
       min_items: 1

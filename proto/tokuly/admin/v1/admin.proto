@@ -12,6 +12,12 @@ syntax = "proto3";
 //
 // Every state-changing RPC here is written to the audit log
 // (SystemService.ListAuditLog).
+//
+// Conventions of this package:
+// - A `reason` is shown to the person it concerns; a `note` is internal and
+//   only staff read it.
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID) and, for paged lists, INVALID_CURSOR.
 package tokuly.admin.v1;
 
 import "buf/validate/validate.proto";
@@ -36,8 +42,8 @@ service ModerationService {
   // without reports, notes or owner record: nobody learns who reported them.
   // Role: `moderator`.
   // Errors: CASE_NOT_FOUND, RATE_LIMITED (the case would name the hidden
-  // author of an anonymous post, and the caller was shown
-  // TOKULY_MODERATOR_REVEALS_PER_HOUR of them in the last hour).
+  // author of an anonymous post, and the caller has already been shown as
+  // many of them in the last hour as the limit allows).
   rpc GetCase(GetCaseRequest) returns (GetCaseResponse);
   // The reported account's プロフ帳 as far as it reaches anybody: every field
   // and card whatever its audience (friends, close friends, a circle...),
@@ -651,12 +657,13 @@ service FeatureFlagService {
   rpc ListFlags(ListFlagsRequest) returns (ListFlagsResponse);
   // Creates a flag. Role: `admin`.
   // Errors: FLAG_NAME_INVALID, FLAG_EXISTS, FLAG_DESCRIPTION_TOO_LONG,
-  // ROLLOUT_INVALID, ALLOW_LIST_TOO_LONG, USER_NOT_FOUND (allow-list entry).
+  // ROLLOUT_INVALID, USER_NOT_FOUND (allow-list entry).
   rpc CreateFlag(CreateFlagRequest) returns (CreateFlagResponse);
   // Changes the given fields of a flag; takes effect within seconds.
   // Role: `admin`.
   // Errors: FLAG_NOT_FOUND, FLAG_DESCRIPTION_TOO_LONG, ROLLOUT_INVALID,
-  // ALLOW_LIST_TOO_LONG, USER_NOT_FOUND (allow-list entry).
+  // ALLOW_LIST_TOO_LONG (the list after the change is too long),
+  // USER_NOT_FOUND (an added allow-list entry).
   rpc UpdateFlag(UpdateFlagRequest) returns (UpdateFlagResponse);
   // Deletes a flag; it is off for everyone from then on. Role: `admin`.
   // Errors: FLAG_NOT_FOUND.
@@ -697,7 +704,7 @@ message CreateFlagRequest {
   bool enabled = 3;
   // Defaults to 100 when not set.
   optional int32 rollout_percent = 4;
-  // At most 1000 users.
+  // Users who always get the flag.
   repeated string allow_user_ids = 5 [
     (buf.validate.field).repeated.max_items = 1000,
     (tokuly.common.v1.reason) = "ALLOW_LIST_TOO_LONG"
@@ -713,8 +720,7 @@ message UpdateFlagRequest {
   optional string description = 2;
   optional bool enabled = 3;
   optional int32 rollout_percent = 4;
-  // Users to add to the allow-list (the list after the change holds at most
-  // 1000, which the server checks).
+  // Users to add to the allow-list.
   repeated string add_allow_user_ids = 5 [
     (buf.validate.field).repeated.max_items = 1000,
     (tokuly.common.v1.reason) = "ALLOW_LIST_TOO_LONG"
@@ -1203,7 +1209,9 @@ message RedriveDeadLettersResponse {
 // environment or the file sets is locked here, and so are those with a
 // screen of their own. Secrets are write-only:
 // only whether one is set and, for values saved here, its last four
-// characters are returned. Every RPC needs the `admin` role.
+// characters are returned. Every RPC needs the `admin` role, and answers
+// SETTINGS_UNAVAILABLE (unavailable) in a process that has no settings
+// registry.
 service ServerSettingsService {
   // Every setting, grouped by section in the order of `tokuly.example.toml`.
   // Role: `admin`.
@@ -1217,7 +1225,7 @@ service ServerSettingsService {
   // the audit log (`server_setting.updated`). Role: `admin`.
   // Errors: SETTING_NOT_FOUND, SETTING_LOCKED (set by the environment or
   // `tokuly.toml`), SETTING_FILE_ONLY (not a console setting), SETTING_MANAGED_ELSEWHERE,
-  // SETTING_INVALID (with the reason), SETTING_TOO_LONG, RATE_LIMITED.
+  // SETTING_INVALID (with the reason), RATE_LIMITED.
   rpc UpdateServerSetting(UpdateServerSettingRequest) returns (UpdateServerSettingResponse);
   // The settings in force that are not secrets and not defaults, as a
   // `tokuly.toml`, to move from the console to the declarative file.
