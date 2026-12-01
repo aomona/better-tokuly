@@ -1,9 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { chat } from "@tokuly/api";
-import { applyChatEvent, resynchronize } from "@tokuly/core/chat";
+import { chat, common } from "@tokuly/api";
+import { applyChatEvent, participantState, resynchronize } from "@tokuly/core/chat";
 import { useEffect } from "react";
 import { useMe } from "#/features/session/store";
 import { realtime } from "#/lib/realtime";
+import { endIncomingCall } from "#/platform/call-screen";
+import { platform } from "#/platform/device";
 import { useAfterFirstScreen } from "#/seams/background";
 import { callEnded } from "./calls/session";
 import { callClient, chatSync, useConversationList } from "./data";
@@ -30,7 +32,15 @@ function noteLive(event: chat.ChatEvent["event"], myId: string): void {
       const call = event.value.call;
       if (!call) break;
       live.setCall(call);
-      if (call.state === chat.CallState.ENDED) callEnded(call.id);
+      if (call.state === chat.CallState.ENDED) {
+        callEnded(call.id);
+      }
+      if (
+        platform === common.Platform.IOS &&
+        (call.state === chat.CallState.ENDED ||
+          participantState(call, myId) !== chat.CallParticipantState.RINGING)
+      )
+        endIncomingCall(call.id);
       break;
     }
     default:

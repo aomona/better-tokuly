@@ -9,6 +9,8 @@ import {
   bringAppForward,
   callScreenReady,
   endIncomingCall,
+  finishIncomingCall,
+  setIncomingCallDeadline,
   showIncomingCall,
 } from "#/platform/call-screen";
 import { cancelReminder, showNotice } from "#/platform/notifications";
@@ -64,6 +66,34 @@ export async function onCallPush(
 }
 
 /**
+ * A VoIP push is already on CallKit before this handler runs. Check that it
+ * still rings for this account, then use the server expiry for its native
+ * deadline; never report the same call a second time from JavaScript.
+ */
+export async function onCallKitIncoming(
+  data: unknown,
+  callId: string,
+  now = Date.now(),
+): Promise<void> {
+  const push = callPushOf(data);
+  const normalizedCallId = callId.toLowerCase();
+  if (
+    push?.signal !== "ring" ||
+    push.callId.toLowerCase() !== normalizedCallId ||
+    !ringIsFresh(push, now)
+  ) {
+    endIncomingCall(normalizedCallId);
+    return;
+  }
+  const ring = await ringingState(push.callId, push.sentAt + RING_FRESH_MS);
+  if (!ring.rings) {
+    endIncomingCall(normalizedCallId);
+    return;
+  }
+  setIncomingCallDeadline(normalizedCallId, ring.until);
+}
+
+/**
  * Whether the call still rings for the signed-in person, and until when.
  * Without an answer from the server (offline, signed out) it rings on
  * until `untilByPush`, the time the push says.
@@ -109,7 +139,7 @@ export async function joinAnsweredCall(queryClient: QueryClient, callId: string)
     const { call } = await callClient().getCall({ callId });
     if (call) await joinCall(queryClient, call);
   } finally {
-    endIncomingCall(callId);
+    finishIncomingCall(callId);
   }
 }
 

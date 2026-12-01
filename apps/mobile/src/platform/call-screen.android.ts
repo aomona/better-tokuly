@@ -71,14 +71,24 @@ export function showIncomingCall(call: {
 }): void {
   register();
   RNCallKeep.displayIncomingCall(call.callId, call.caller, call.caller, "generic", call.video);
+  setIncomingCallDeadline(call.callId, call.until);
+}
+
+/** Moves the native missed-call deadline to the server's authoritative ring expiry. */
+export function setIncomingCallDeadline(callId: string, until: number): void {
   deadlines ??= requireNativeModule<Deadlines>("TokulyCallDeadline");
-  deadlines.endRingingAt(call.callId, call.until);
+  deadlines.endRingingAt(callId, until);
 }
 
 /** Takes a ringing (or answered) call off the system's screen. */
 export function endIncomingCall(callId: string): void {
   endedHere.add(callId);
   RNCallKeep.endCall(callId);
+}
+
+/** Finishes the system call after the app has joined a call answered there. */
+export function finishIncomingCall(callId: string): void {
+  endIncomingCall(callId);
 }
 
 /** Opens the app over the system's call screen. */
@@ -93,6 +103,7 @@ export function bringAppForward(): void {
 export function onCallScreen(handlers: {
   answer(callId: string): void;
   decline(callId: string): void;
+  incoming?(payload: unknown, callId: string): void;
 }): void {
   register();
   RNCallKeep.addEventListener("answerCall", ({ callUUID }) => handlers.answer(callUUID));
@@ -100,4 +111,13 @@ export function onCallScreen(handlers: {
     if (endedHere.delete(callUUID)) return;
     handlers.decline(callUUID);
   });
+}
+
+/** Android has one FCM token for notifications and calls. */
+export async function voipDeviceToken(): Promise<string | null> {
+  return null;
+}
+
+export function onVoipTokenChange(_listener: () => void): () => void {
+  return () => {};
 }

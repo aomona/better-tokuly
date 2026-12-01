@@ -37,6 +37,37 @@ jest.mock("expo-network", () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
 }));
 
+// The local Swift module behind PushKit and the ring deadline.
+jest.mock("expo", () => {
+  const expo = jest.requireActual<typeof import("expo")>("expo");
+  return {
+    ...expo,
+    requireNativeModule: jest.fn((name: string) => {
+      if (name === "TokulyCallScreen") {
+        return {
+          voipToken: async () => null,
+          endRingingAt: jest.fn(),
+          cancelRinging: jest.fn(),
+          addListener: jest.fn(() => ({ remove: jest.fn() })),
+        };
+      }
+      return expo.requireNativeModule(name);
+    }),
+  };
+});
+
+// CallKit (iOS) and ConnectionService (Android) of the system's call screen.
+jest.mock("react-native-callkeep", () => ({
+  __esModule: true,
+  default: {
+    setup: jest.fn(async () => {}),
+    addEventListener: jest.fn(),
+    displayIncomingCall: jest.fn(),
+    endCall: jest.fn(),
+    backToForeground: jest.fn(),
+  },
+}));
+
 // The segmented control's native side (UISegmentedControl): tests render the package's own
 // JavaScript control, the one Android uses, whose segments carry their test IDs.
 jest.mock("@react-native-segmented-control/segmented-control", () =>

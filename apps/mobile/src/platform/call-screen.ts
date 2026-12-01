@@ -1,8 +1,4 @@
-/**
- * The system's call screen: on iOS that is CallKit with VoIP pushes, set up
- * by the iOS lane (`agent:mac`). Until then calls ring as notifications and
- * in the app, as they did.
- */
+/** System call screen. Unsupported platforms keep the in-app and notification rings. */
 export async function callScreenReady(): Promise<boolean> {
   return false;
 }
@@ -18,11 +14,25 @@ export function showIncomingCall(_call: {
   until: number;
 }): void {}
 
+export function setIncomingCallDeadline(_callId: string, _until: number): void {}
+
 export function endIncomingCall(_callId: string): void {}
+
+export function finishIncomingCall(_callId: string): void {}
 
 export function bringAppForward(): void {}
 
 export function onCallScreen(_handlers: {
   answer(callId: string): void;
   decline(callId: string): void;
+  incoming?(payload: unknown, callId: string): void;
 }): void {}
+
+/** PushKit has a separate token from APNs notifications. */
+export async function voipDeviceToken(): Promise<string | null> {
+  return null;
+}
+
+export function onVoipTokenChange(_listener: () => void): () => void {
+  return () => {};
+}

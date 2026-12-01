@@ -10,6 +10,7 @@ import { asParked } from "#/features/session/parked";
 import { useMe, useSessionStore } from "#/features/session/store";
 import { api } from "#/lib/api";
 import { APNS_SANDBOX } from "#/lib/config";
+import { onVoipTokenChange, voipDeviceToken } from "#/platform/call-screen";
 import { platform } from "#/platform/device";
 import {
   askPushPermission,
@@ -42,6 +43,8 @@ interface PushStore {
   permission: PushPermission | null;
   /** Whether the server delivers to this kind of phone (it has FCM / APNs credentials). */
   available: boolean | null;
+  /** Whether this server also sends incoming calls through APNs VoIP. */
+  voipAvailable: boolean;
   /** The last registration failed (shown with a retry). */
   failed: boolean;
   /** The account is leaving: nothing is registered for it any more. */
@@ -54,6 +57,7 @@ export const usePush = create<PushStore>(() => ({
   choice: null,
   permission: null,
   available: null,
+  voipAvailable: false,
   failed: false,
   leaving: false,
 }));
@@ -63,12 +67,15 @@ const OWN_CHANNEL =
   platform === common.Platform.IOS ? notify.PushChannelKind.APNS : notify.PushChannelKind.FCM;
 
 /** Whether the server delivers through this phone's push service. */
-async function readAvailability(): Promise<boolean> {
+async function readAvailability(): Promise<{ push: boolean; voip: boolean }> {
   try {
     const { channels } = await pushClient().getPushConfig({});
-    return channels.includes(OWN_CHANNEL);
+    return {
+      push: channels.includes(OWN_CHANNEL),
+      voip: platform === common.Platform.IOS && channels.includes(notify.PushChannelKind.APNS_VOIP),
+    };
   } catch {
-    return false;
+    return { push: false, voip: false };
   }
 }
 
@@ -93,11 +100,7 @@ async function sendRegistration(userId: string): Promise<void> {
   try {
     const { platform: kind, token } = await devicePushToken();
     if (!stillFor(userId)) return;
-    await pushClient().registerDevice({
-      token:
-        kind === "ios"
-          ? { case: "apns", value: { token, sandbox: APNS_SANDBOX } }
-          : { case: "fcmToken", value: token },
+    const registration = {
       platform,
       locale: getLocales()[0]?.languageTag ?? "",
       // A phone's name is the owner's to choose, and may be longer than the API takes.
@@ -105,7 +108,23 @@ async function sendRegistration(userId: string): Promise<void> {
         Device.deviceName ?? Device.modelName ?? "",
         maxLength(notify.RegisterDeviceRequestSchema, "deviceName"),
       ),
+    };
+    await pushClient().registerDevice({
+      ...registration,
+      token:
+        kind === "ios"
+          ? { case: "apns", value: { token, sandbox: APNS_SANDBOX } }
+          : { case: "fcmToken", value: token },
     });
+    if (kind === "ios" && usePush.getState().voipAvailable) {
+      const voipToken = await voipDeviceToken();
+      if (voipToken && stillFor(userId)) {
+        await pushClient().registerDevice({
+          ...registration,
+          token: { case: "apnsVoip", value: { token: voipToken, sandbox: APNS_SANDBOX } },
+        });
+      }
+    }
     if (usePush.getState().userId === userId) usePush.setState({ failed: false });
   } catch {
     if (usePush.getState().userId === userId) usePush.setState({ failed: true });
@@ -129,19 +148,26 @@ export async function startPush(userId: string, sessionId: string): Promise<void
     choice: null,
     permission: null,
     available: null,
+    voipAvailable: false,
     failed: false,
     leaving: false,
   });
   await settleOwed(sessionId);
-  const [stored, permission, available] = await Promise.all([
+  const [stored, permission, availability] = await Promise.all([
     readSecure(pushChoiceKey(userId)),
     readPushPermission().catch((): PushPermission => "denied"),
     readAvailability(),
   ]);
   if (usePush.getState().userId !== userId || usePush.getState().leaving) return;
   const choice: PushChoice = stored === "on" || stored === "off" ? stored : null;
-  usePush.setState({ loaded: true, choice, permission, available });
-  if (choice === "on" && permission === "granted" && available) await register(userId);
+  usePush.setState({
+    loaded: true,
+    choice,
+    permission,
+    available: availability.push,
+    voipAvailable: availability.voip,
+  });
+  if (choice === "on" && permission === "granted" && availability.push) await register(userId);
 }
 
 /** The account says yes: the OS asks for the permission (if it has not yet), then the token is registered. */
@@ -251,6 +277,9 @@ export function usePushRegistration(): void {
     const offToken = onPushTokenChange(() => {
       if (stillFor(myId)) void register(myId);
     });
+    const offVoipToken = onVoipTokenChange(() => {
+      if (stillFor(myId)) void register(myId);
+    });
     // Back from the settings app: the permission may have changed.
     const appState = AppState.addEventListener("change", (next) => {
       if (next !== "active" || usePush.getState().userId !== myId) return;
@@ -262,6 +291,7 @@ export function usePushRegistration(): void {
     });
     return () => {
       offToken();
+      offVoipToken();
       appState.remove();
     };
   }, [myId, sessionId]);

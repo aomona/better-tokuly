@@ -18,6 +18,7 @@ import { pushChoiceKey, UNREGISTER_OWED_KEY, usePush, usePushRegistration } from
  */
 const calls: string[] = [];
 let unregisterFails = false;
+let voipAvailable = false;
 /** While set, GetPushConfig waits for it: a slow network at start-up. */
 let configGate: Promise<void> | null = null;
 /** While set, RegisterDevice answers only once it resolves: a registration in flight. */
@@ -44,7 +45,11 @@ async function mockServer(input: string, init: { body: Uint8Array; headers?: Hea
         toBinary(
           notify.GetPushConfigResponseSchema,
           create(notify.GetPushConfigResponseSchema, {
-            channels: [notify.PushChannelKind.APNS, notify.PushChannelKind.FCM],
+            channels: [
+              notify.PushChannelKind.APNS,
+              ...(voipAvailable ? [notify.PushChannelKind.APNS_VOIP] : []),
+              notify.PushChannelKind.FCM,
+            ],
           }),
         ),
       );
@@ -97,6 +102,11 @@ jest.mock("expo/fetch", () => ({
     mockServer(input, init),
 }));
 
+jest.mock("#/platform/call-screen", () => ({
+  voipDeviceToken: jest.fn(async () => "d4e5f6"),
+  onVoipTokenChange: jest.fn(() => () => {}),
+}));
+
 /** The device: notifications allowed, one APNs token, a tray that can be cleared. */
 const device: string[] = [];
 jest.mock("expo-notifications", () => ({
@@ -139,6 +149,7 @@ beforeEach(() => {
   calls.length = 0;
   device.length = 0;
   unregisterFails = false;
+  voipAvailable = false;
   configGate = null;
   registerGate = null;
   refreshFails = false;
@@ -151,6 +162,16 @@ describe("push registration", () => {
   it("registers the device for the account that said yes on it", async () => {
     const hook = await signedInMain();
     await waitFor(() => expect(calls).toEqual(["register as main: apns"]));
+    await hook.unmount();
+  });
+
+  it("registers a separate account-scoped VoIP token when this server supports calls", async () => {
+    voipAvailable = true;
+    const hook = await signedInMain();
+    await waitFor(() =>
+      expect(calls).toEqual(["register as main: apns", "register as main: apnsVoip"]),
+    );
+    expect(usePush.getState().voipAvailable).toBe(true);
     await hook.unmount();
   });
 

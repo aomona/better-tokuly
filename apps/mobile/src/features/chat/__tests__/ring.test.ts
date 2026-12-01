@@ -1,4 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import { waitFor } from "@testing-library/react-native";
 import { chat, create, fromDate } from "@tokuly/api";
 import { AppState } from "react-native";
 import { api } from "#/lib/api";
@@ -6,7 +7,9 @@ import {
   bringAppForward,
   callScreenReady,
   endIncomingCall,
+  finishIncomingCall,
   onCallScreen,
+  setIncomingCallDeadline,
   showIncomingCall,
 } from "#/platform/call-screen";
 import { cancelReminder, defineBackgroundPushTask, showNotice } from "#/platform/notifications";
@@ -17,7 +20,9 @@ jest.mock("#/platform/call-screen", () => ({
   bringAppForward: jest.fn(),
   callScreenReady: jest.fn(async () => true),
   endIncomingCall: jest.fn(),
+  finishIncomingCall: jest.fn(),
   onCallScreen: jest.fn(),
+  setIncomingCallDeadline: jest.fn(),
   showIncomingCall: jest.fn(),
 }));
 jest.mock("#/platform/notifications", () => ({
@@ -111,6 +116,40 @@ describe("calls ringing while the app is closed", () => {
     expect(showNotice).not.toHaveBeenCalled();
   });
 
+  it("checks a call already reported to CallKit and updates its native expiry without showing it twice", async () => {
+    const { handlers } = registered();
+    expect(handlers.incoming).toEqual(expect.any(Function));
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+    await handlers.incoming?.(push("ring"), CALL_ID);
+    clock.mockRestore();
+    await waitFor(() =>
+      expect(setIncomingCallDeadline).toHaveBeenCalledWith(CALL_ID, RINGING_UNTIL),
+    );
+    expect(showIncomingCall).not.toHaveBeenCalled();
+  });
+
+  it("ends a late VoIP call that the server says no longer rings", async () => {
+    server(serverCall(chat.CallState.ENDED, chat.CallParticipantState.MISSED, RINGING_UNTIL));
+    const { handlers } = registered();
+    expect(handlers.incoming).toEqual(expect.any(Function));
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+    await handlers.incoming?.(push("ring"), CALL_ID);
+    clock.mockRestore();
+    await waitFor(() => expect(endIncomingCall).toHaveBeenCalledWith(CALL_ID));
+    expect(showIncomingCall).not.toHaveBeenCalled();
+  });
+
+  it("normalizes CallKit UUIDs before checking the push and setting its deadline", async () => {
+    const { handlers } = registered();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+    await handlers.incoming?.(push("ring"), CALL_ID.toUpperCase());
+    clock.mockRestore();
+    await waitFor(() =>
+      expect(setIncomingCallDeadline).toHaveBeenCalledWith(CALL_ID, RINGING_UNTIL),
+    );
+    expect(endIncomingCall).not.toHaveBeenCalled();
+  });
+
   it("does not ring for a call this account does not see", async () => {
     const getCall = server(null);
     getCall.mockRejectedValue(new ConnectError("call not found", Code.NotFound));
@@ -187,7 +226,7 @@ describe("calls ringing while the app is closed", () => {
     await ring.joinAnsweredCall(queryClient, CALL_ID);
     expect(getCall).toHaveBeenCalledWith({ callId: CALL_ID });
     expect(joinCall).toHaveBeenCalledWith(queryClient, expect.objectContaining({ id: CALL_ID }));
-    expect(endIncomingCall).toHaveBeenCalledWith(CALL_ID);
+    expect(finishIncomingCall).toHaveBeenCalledWith(CALL_ID);
   });
 
   it("declines on the server as the account signed in, signing back in first", async () => {
