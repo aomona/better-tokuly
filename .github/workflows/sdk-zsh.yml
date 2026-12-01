@@ -1,0 +1,46 @@
+# SDK: zsh: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: zsh"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/zsh/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-zsh.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/zsh/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-zsh.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-zsh:
+    name: "SDK: zsh"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install zsh and jq
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends zsh jq
+      # The generated wrappers are committed (like the TypeScript SDK's gen output):
+      # regenerate and fail on any drift.
+      - name: Regenerate and fail on drift
+        run: |
+          python3 sdk/zsh/tools/generate.py
+          git diff --exit-code -- sdk/zsh/generated
+      - name: Smoke tests
+        working-directory: sdk/zsh
+        run: zsh tests/smoke_test.zsh
+      - name: Contract tests against sdk/contract
+        working-directory: sdk/zsh
+        run: zsh tests/contract_test.zsh
