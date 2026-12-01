@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { create, video } from "@tokuly/api";
+import { router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
@@ -8,9 +9,6 @@ import { FeedsScreen } from "../feeds-screen";
 
 jest.mock("#/lib/api", () => ({ api: jest.fn(), apiWith: jest.fn(), authClient: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() }, Stack: { Screen: () => null } }));
-jest.mock("#/features/web/handoff", () => ({
-  webScreenHref: (path: string) => `/web?path=${path}`,
-}));
 
 /** The video services of a viewer whose home holds `home`, and who uploaded `uploads`. */
 function signedIn(home: video.VideoSummary[], uploads: video.VideoSummary[]) {
@@ -58,7 +56,8 @@ describe("the video home (#1213)", () => {
     await show();
     expect(await screen.findByText("あなたの動画はスタジオにあるよ")).toBeTruthy();
     expect(screen.queryByText("最初の1本をアップして、みんなを驚かせよう！")).toBeNull();
-    expect(screen.getByTestId("video-home-studio")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("video-home-studio"));
+    expect(router.push).toHaveBeenCalledWith("/studio");
   });
 
   it("shows one's own upload on its way, in its state", async () => {

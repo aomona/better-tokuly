@@ -18,7 +18,6 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-na
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
-import { webScreenHref } from "#/features/web/handoff";
 import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 import { alertError, feedClient, useFeed, videoClient } from "./data";
@@ -217,7 +216,7 @@ function FeedEmpty({ feed, filtered }: { feed: Feed; filtered: boolean }) {
   return <HomeEmpty />;
 }
 
-/** "Upload your first" only to someone who has none: anyone else's are in the studio (on the web). */
+/** "Upload your first" only to someone who has none: anyone else's are in the studio. */
 function HomeEmpty() {
   const { t } = useTranslation("video");
   const uploaded = useQuery(hasUploadsQuery(videoClient)).data ?? false;
@@ -230,7 +229,7 @@ function HomeEmpty() {
         <Button
           testID="video-home-studio"
           variant="secondary"
-          onPress={() => router.push(webScreenHref("/studio") as never)}
+          onPress={() => router.push("/studio")}
         >
           {t("feeds.goStudio")}
         </Button>
