@@ -72,15 +72,7 @@ export default {
     },
   },
   map: {
-    sharingStatus: {
-      sharing: "いまを共有中",
-      starting: "共有をはじめてるよ…",
-      stopped: "共有をお休み中",
-      needsConsent: "いまをシェアしよう！",
-      blocked: "位置情報がオフだよ",
-      servicesOff: "位置情報サービスがオフだよ",
-      stopFailed: "共有のストップが届いてないよ",
-    },
+    sharingTitle: "位置情報の共有",
   },
   friends: {
     add: "ともだちを追加",

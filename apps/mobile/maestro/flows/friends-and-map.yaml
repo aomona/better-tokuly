@@ -40,13 +40,19 @@ env:
 # markers to accessibility, so the flow, like a screen reader, goes through the map's list.)
 - tapOn: { id: "tab-map" }
 - extendedWaitUntil:
-    visible: "(Friends 1|ともだち 1)"
+    visible: { id: "${'map-carousel-friend-' + output.friend}" }
     timeout: 30000
 - waitForAnimationToEnd
 - takeScreenshot: 01-map
 - tapOn: { id: "map-friend-list" }
+- tapOn: { id: "map-friend-search" }
+- inputText: ${output.friend}
+- hideKeyboard
 - tapOn: { id: "${'map-friend-' + output.friend}" }
 - assertVisible: { id: "friend-card" }
+- tapOn: { id: "map-sheet-back" }
+- assertVisible: { id: "map-friend-search" }
+- tapOn: { id: "${'map-friend-' + output.friend}" }
 # × puts the card away: the map is clear again.
 - tapOn: { id: "map-sheet-close" }
 - assertNotVisible: { id: "map-sheet" }
@@ -57,6 +63,7 @@ env:
     visible: { id: "${'profile-' + output.friend}" }
     timeout: 15000
 - runFlow: ../subflows/back.yaml
+- tapOn: { id: "map-sheet-close" }
 
 # Ghost mode for everyone: on, it shows on the map without opening anything.
 - tapOn: { id: "map-ghost" }

@@ -1,22 +1,29 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
-import { create, social } from "@tokuly/api";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { create, geo, social } from "@tokuly/api";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { testQueryClient } from "#/testing/query";
 import { useFriendsById } from "../data";
+import { useLocations } from "../locations-store";
 import { MapScreen } from "../map-screen";
 import { useSharing } from "../sharing";
 
 // The map is the device's.
+const mockFitBounds = jest.fn();
+const mockEaseTo = jest.fn();
 jest.mock("@maplibre/maplibre-react-native", () => {
+  const React = require("react");
   const { View } = require("react-native");
   const Stub = ({ children }: { children?: ReactNode }) =>
     require("react").createElement(View, null, children);
   return {
     Map: Stub,
-    Camera: require("react").forwardRef(() => null),
+    Camera: React.forwardRef((_props: unknown, ref: unknown) => {
+      React.useImperativeHandle(ref, () => ({ fitBounds: mockFitBounds, easeTo: mockEaseTo }));
+      return null;
+    }),
     GeoJSONSource: Stub,
     Layer: () => null,
     Marker: Stub,
@@ -42,6 +49,8 @@ jest.mock("../moments-data", () => ({
 }));
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  useLocations.getState().clear();
   jest.mocked(useFriendsById).mockReturnValue({});
   useSharing.setState({
     userId: "me",
@@ -93,6 +102,49 @@ describe("MapScreen", () => {
     await fireEvent.press(screen.getByTestId("map-friend-list"));
     expect(screen.getByTestId("map-friend-list-empty")).toBeOnTheScreen();
   });
+
+  it("finds friends by handle and keeps the query on returning from their card", async () => {
+    jest.mocked(useFriendsById).mockReturnValue({
+      friend: create(social.FriendSchema, {
+        user: { id: "friend", handle: "alice", displayName: "アリス" },
+      }),
+      another: create(social.FriendSchema, {
+        user: { id: "another", handle: "bob", displayName: "ボブ" },
+      }),
+    });
+
+    await renderMap();
+    await fireEvent.press(screen.getByTestId("map-friend-list"));
+    await fireEvent.changeText(screen.getByTestId("map-friend-search"), "＠ALICE");
+    expect(screen.queryByTestId("map-friend-bob")).toBeNull();
+    await fireEvent.press(screen.getByTestId("map-friend-alice"));
+    await fireEvent.press(screen.getByTestId("map-sheet-back"));
+    expect(screen.getByTestId("map-friend-search").props.value).toBe("＠ALICE");
+    expect(screen.getByTestId("map-friend-alice")).toBeOnTheScreen();
+    expect(screen.queryByTestId("map-friend-bob")).toBeNull();
+  });
+
+  it("fits all visible friend pins including this device once a location is available", async () => {
+    await renderMap();
+    expect(screen.getByTestId("map-show-everyone")).toBeDisabled();
+    const { upsert, setOwn } = useLocations.getState();
+    await act(() => {
+      upsert(
+        create(geo.FriendLocationSchema, { userId: "friend", position: { lng: 139, lat: 35 } }),
+      );
+      setOwn({
+        lng: 140,
+        lat: 34,
+        accuracyMeters: 10,
+        speedMps: null,
+        headingDegrees: null,
+        recordedAt: 1000,
+      });
+    });
+    await fireEvent.press(screen.getByTestId("map-show-everyone"));
+    expect(mockFitBounds).toHaveBeenCalledWith([139, 34, 140, 35], expect.any(Object));
+  });
+
   it("opens a friend's profile from the map even without a location", async () => {
     jest.mocked(useFriendsById).mockReturnValue({
       friend: create(social.FriendSchema, {

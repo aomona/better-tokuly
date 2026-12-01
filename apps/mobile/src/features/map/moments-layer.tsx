@@ -72,7 +72,7 @@ export function MomentMapPanel({
 
     return (
       <View className="gap-3" testID={`moment-map-preview-${selected.id}`}>
-        <View className="flex-row items-center gap-3 pr-10">
+        <View className="flex-row items-center gap-3">
           <Avatar user={selected.author} />
           <Text numberOfLines={1} className="flex-1 font-black text-ink">
             {name}
@@ -111,7 +111,7 @@ export function MomentMapPanel({
 
   return (
     <View className="gap-3" testID="moment-map-count">
-      <View className="gap-1 pr-10">
+      <View className="gap-1">
         <Text className="font-black text-ink">{t("moments.title")}</Text>
         <Text className="text-sm text-ink-soft">
           {t("moments.count", { count: momentsOnMap.length })}

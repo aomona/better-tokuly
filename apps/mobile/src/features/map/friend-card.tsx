@@ -1,10 +1,8 @@
 import { type geo, type social, toMillis } from "@tokuly/api";
 import { compactAge } from "@tokuly/core/format";
 import { ghostRuleFor, isBlurred, pinState } from "@tokuly/core/map";
-import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Pressable, Text, View } from "react-native";
-import { Avatar } from "#/components/avatar";
+import { Text, View } from "react-native";
 import { friendName, useGhostSettings } from "./data";
 import { GhostPick, useSetGhost } from "./ghost";
 import { ACTIVITY_KEYS } from "./pin-label";
@@ -13,12 +11,10 @@ import { ACTIVITY_KEYS } from "./pin-label";
 export function FriendCard({
   friend,
   location,
-  online,
   now,
 }: {
   friend: social.Friend | undefined;
   location: geo.FriendLocation | undefined;
-  online: boolean;
   now: number;
 }) {
   const { t, i18n } = useTranslation("map");
@@ -27,8 +23,7 @@ export function FriendCard({
   const user = friend?.user;
   if (!user) {
     return (
-      <View className="gap-1 pr-10">
-        <Text className="text-lg font-black text-ink">{t("friend.gone")}</Text>
+      <View className="gap-1">
         <Text className="text-sm text-ink-soft">{t("friend.goneBody")}</Text>
       </View>
     );
@@ -42,7 +37,6 @@ export function FriendCard({
             ? `⚡ ${t("battery", { percent: location.batteryPercent })}`
             : t("battery", { percent: location.batteryPercent })
           : null,
-        t("lastSeen", { age: compactAge(i18n, toMillis(location.recordedAt), now) }),
       ].filter(Boolean)
     : [];
   const note = !location
@@ -56,30 +50,30 @@ export function FriendCard({
           : null;
   return (
     <View className="gap-3" testID="friend-card">
-      <Pressable
-        testID="friend-card-profile"
-        accessibilityRole="link"
-        accessibilityLabel={`${friendName(friend)} · ${t("actions.profile")}`}
-        onPress={() => router.push({ pathname: "/u/[handle]", params: { handle: user.handle } })}
-        className="flex-row items-center gap-3 pr-10 active:opacity-70"
-      >
-        <Avatar user={user} size="lg" outlined online={online} />
-        <View className="min-w-0 flex-1">
-          <Text numberOfLines={1} className="text-xl font-black text-ink">
-            {friendName(friend)}
-          </Text>
-          <Text numberOfLines={1} className="text-sm font-bold text-ink-soft">
-            @{user.handle}
-            {location?.locality ? ` · ${location.locality}` : ""}
-          </Text>
-          <Text className="text-sm font-black text-brand">{t("actions.profile")} →</Text>
+      <View className="gap-1 rounded-control bg-surface-2 px-4 py-3">
+        {location && (
+          <>
+            <Text className="text-sm font-black text-ink">
+              📍 {location.locality || t("friend.somewhere")}
+            </Text>
+            <Text className="text-xs font-bold text-ink-soft">
+              {t("lastSeen", { age: compactAge(i18n, toMillis(location.recordedAt), now) })}
+            </Text>
+          </>
+        )}
+        {note && <Text className="text-xs font-bold text-ink-soft">{note}</Text>}
+      </View>
+      {facts.length > 0 && (
+        <View className="flex-row flex-wrap gap-1.5">
+          {facts.map((fact) => (
+            <Text
+              key={fact}
+              className="rounded-full border border-line bg-surface px-2 py-1 text-xs font-bold text-ink"
+            >
+              {fact}
+            </Text>
+          ))}
         </View>
-      </Pressable>
-      {facts.length > 0 && <Text className="text-sm font-bold text-ink">{facts.join(" · ")}</Text>}
-      {note && (
-        <Text className="rounded-control bg-surface-2 px-3 py-2 text-xs font-bold text-ink-soft">
-          {note}
-        </Text>
       )}
       <View className="gap-1.5">
         <Text className="text-xs font-black text-ink-soft">

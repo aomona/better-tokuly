@@ -96,10 +96,7 @@ export function GhostPanel({ now }: { now: number }) {
   const until = toMillis(settings?.everyone?.until);
   return (
     <View className="gap-3" testID="ghost-panel">
-      <View className="pr-10">
-        <Text className="text-lg font-black text-ink">👻 {t("ghost.title")}</Text>
-        <Text className="text-sm text-ink-soft">{t("ghost.subtitle")}</Text>
-      </View>
+      <Text className="text-sm text-ink-soft">{t("ghost.subtitle")}</Text>
       <GhostPick
         current={everyone}
         label={t("ghost.everyone")}
