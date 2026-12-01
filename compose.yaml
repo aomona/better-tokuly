@@ -367,9 +367,11 @@ services:
       retries: 30
 
   # ── Map ────────────────────────────────────────────────────────────────────
-  # Self-hosted basemap: on first start this downloads a low-zoom world map and
-  # a street-level extract of TOKULY_MAP_REGION_BBOX (default: greater Tokyo),
-  # plus the map fonts and icons. Later starts reuse what is in the volumes.
+  # Self-hosted basemap: on first start this downloads the world up to
+  # TOKULY_MAP_WORLD_MAXZOOM (default 12, about 18 GB) and the areas of
+  # TOKULY_MAP_REGIONS down to every street, plus the map fonts and icons.
+  # Later starts reuse them, and make them again when those settings change.
+  # TOKULY_MAP_DIR puts them elsewhere, such as a NAS.
   tiles:
     logging: *logging
     image: ${TOKULY_IMAGES:-ghcr.io/fa0311/better-tokuly}/tiles:${TOKULY_VERSION:-edge}
@@ -377,12 +379,14 @@ services:
       context: infra/tiles
     restart: unless-stopped
     environment:
-      TOKULY_MAP_REGION_BBOX: ${TOKULY_MAP_REGION_BBOX:-139.2,35.2,140.3,36.0}
-      TOKULY_MAP_REGION_MAXZOOM: ${TOKULY_MAP_REGION_MAXZOOM:-15}
+      TOKULY_MAP_WORLD_MAXZOOM: ${TOKULY_MAP_WORLD_MAXZOOM:-12}
+      TOKULY_MAP_REGIONS: ${TOKULY_MAP_REGIONS:-}
       TOKULY_MAP_SOURCE: ${TOKULY_MAP_SOURCE:-}
+      # The TileJSON the apps read names the tiles under this address.
+      TOKULY_PUBLIC_URL: ${TOKULY_PUBLIC_URL:-http://localhost}
     mem_limit: 128m
     volumes:
-      - tiles-data:/data
+      - ${TOKULY_MAP_DIR:-tiles-data}:/data
       - map-assets:/assets
 
   # ── Calls ──────────────────────────────────────────────────────────────────

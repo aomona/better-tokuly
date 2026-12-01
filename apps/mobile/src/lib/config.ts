@@ -1,5 +1,5 @@
 import { base64urlnopad } from "@scure/base";
-import { TILE_ZOOMS, type TileConfig } from "@tokuly/core/map";
+import type { TileConfig } from "@tokuly/core/map";
 import { keptServer } from "@tokuly/core/server";
 import { readSecureNow } from "#/platform/secure-storage";
 
@@ -66,7 +66,6 @@ export const WEB_URL = SERVER_URL;
 export const TILE_CONFIG: TileConfig = {
   tilesUrl: `${SERVER_URL}/tiles`,
   assetsUrl: `${SERVER_URL}/map-assets`,
-  ...TILE_ZOOMS,
 };
 
 /** A link the server shares (an invite, a profile) in full. */

@@ -1,4 +1,4 @@
-import { buildMapStyle as buildStyle, type MapStyleId, TILE_ZOOMS } from "@tokuly/core/map";
+import { buildMapStyle as buildStyle, type MapStyleId } from "@tokuly/core/map";
 import type { StyleSpecification } from "maplibre-gl";
 
 export type { MapStyleId } from "@tokuly/core/map";
@@ -10,7 +10,6 @@ function tileConfig() {
   return {
     tilesUrl: absolute(import.meta.env.VITE_TILES_URL ?? "/tiles"),
     assetsUrl: absolute(import.meta.env.VITE_MAP_ASSETS_URL ?? "/map-assets"),
-    ...TILE_ZOOMS,
   };
 }
 

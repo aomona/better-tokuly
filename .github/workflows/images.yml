@@ -61,8 +61,8 @@ jobs:
       - name: Write .env
         run: |
           tools/init-env.sh
-          # A few city blocks instead of greater Tokyo: the check needs tiles to exist, not a real map.
-          sed -i 's/^TOKULY_MAP_REGION_BBOX=.*/TOKULY_MAP_REGION_BBOX=139.695,35.655,139.705,35.665/; s/^TOKULY_MAP_REGION_MAXZOOM=.*/TOKULY_MAP_REGION_MAXZOOM=12/' .env
+          # A low-zoom world and a few city blocks at street level: the check needs tiles to exist, not a real map.
+          sed -i 's/^TOKULY_MAP_WORLD_MAXZOOM=.*/TOKULY_MAP_WORLD_MAXZOOM=6/; s/^TOKULY_MAP_REGIONS=.*/TOKULY_MAP_REGIONS=139.695,35.655,139.705,35.665/' .env
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

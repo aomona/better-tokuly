@@ -209,10 +209,10 @@ jobs:
       - name: Write .env
         run: |
           tools/init-env.sh
-          # A few city blocks instead of greater Tokyo, the address of an admin account the tests
+          # A low-zoom world and a few city blocks at street level, the address of an admin account the tests
           # sign up as (and verify through Mailpit; see adminAccount in apps/web/e2e/support.ts),
           # and no request limits: the tests create hundreds of accounts from one address.
-          sed -i 's/^TOKULY_MAP_REGION_BBOX=.*/TOKULY_MAP_REGION_BBOX=139.695,35.655,139.705,35.665/; s/^TOKULY_MAP_REGION_MAXZOOM=.*/TOKULY_MAP_REGION_MAXZOOM=12/' .env
+          sed -i 's/^TOKULY_MAP_WORLD_MAXZOOM=.*/TOKULY_MAP_WORLD_MAXZOOM=6/; s/^TOKULY_MAP_REGIONS=.*/TOKULY_MAP_REGIONS=139.695,35.655,139.705,35.665/' .env
           echo 'TOKULY_ADMIN_USER=e2e-admin@e2e.tokuly.test' >> .env
           echo 'TOKULY_RATE_LIMITS=false' >> .env
       - name: Start the stack
@@ -378,7 +378,7 @@ jobs:
           tools/init-env.sh
           # As in the browser tests: a small map region and no request limits (the flows make
           # their accounts from one address). The edge on the port the emulator is given.
-          sed -i 's/^TOKULY_MAP_REGION_BBOX=.*/TOKULY_MAP_REGION_BBOX=139.695,35.655,139.705,35.665/; s/^TOKULY_MAP_REGION_MAXZOOM=.*/TOKULY_MAP_REGION_MAXZOOM=12/; s|^TOKULY_PUBLIC_URL=.*|TOKULY_PUBLIC_URL='"$SERVER"'|; s/^TOKULY_HTTP_PORT=.*/TOKULY_HTTP_PORT=8080/' .env
+          sed -i 's/^TOKULY_MAP_WORLD_MAXZOOM=.*/TOKULY_MAP_WORLD_MAXZOOM=6/; s/^TOKULY_MAP_REGIONS=.*/TOKULY_MAP_REGIONS=139.695,35.655,139.705,35.665/; s|^TOKULY_PUBLIC_URL=.*|TOKULY_PUBLIC_URL='"$SERVER"'|; s/^TOKULY_HTTP_PORT=.*/TOKULY_HTTP_PORT=8080/' .env
           echo 'TOKULY_RATE_LIMITS=false' >> .env
       - name: Start the stack
         run: tools/ci/stack-up.sh
