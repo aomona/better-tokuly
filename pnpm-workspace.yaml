@@ -106,4 +106,5 @@ minimumReleaseAgeExclude:
   - lucide-react@1.77.0
   - tailwind-merge@3.7.1
 patchedDependencies:
+  expo-modules-autolinking@58.1.0: patches/expo-modules-autolinking@58.1.0.patch
   react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch
