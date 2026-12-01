@@ -38,13 +38,21 @@ jobs:
           persist-credentials: false
       - name: Show Ruby toolchain
         run: ruby --version && gem --version
+      # The Gemfile (the gemspec's google-protobuf, with rake and minitest) is what is installed.
+      # The runner's Ruby ships bundler as a library, without a `bundle` command on the PATH.
       - name: Install Ruby dependencies
-        run: gem install --no-document google-protobuf rake minitest
+        working-directory: sdk/ruby
+        env:
+          BUNDLE_PATH: ${{ runner.temp }}/bundle
+        run: |
+          echo "BUNDLE=$(ruby -rbundler -e 'print Gem.bin_path("bundler", "bundle")')" >> "$GITHUB_ENV"
+          echo "BUNDLE_PATH=$BUNDLE_PATH" >> "$GITHUB_ENV"
+          ruby "$(ruby -rbundler -e 'print Gem.bin_path("bundler", "bundle")')" install
       - name: Regenerate Ruby clients from the catalog
         working-directory: sdk/ruby
-        run: ruby codegen/generate.rb
+        run: ruby "$BUNDLE" exec ruby codegen/generate.rb
       - name: Generated output is current
         run: git diff --exit-code -- sdk/ruby
       - name: Ruby contract and unit tests
         working-directory: sdk/ruby
-        run: rake test
+        run: ruby "$BUNDLE" exec rake test

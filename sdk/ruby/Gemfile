@@ -7,4 +7,6 @@ gemspec
 group :development, :test do
   gem "minitest", "~> 5.0"
   gem "rake", ">= 13"
+  # The contract test's mock server; no longer a default gem since Ruby 3.0.
+  gem "webrick", ">= 1.8"
 end
