@@ -72,3 +72,11 @@ export function relatedArticles(
 ): feed.NewsArticle[] {
   return (list ?? []).filter((candidate) => candidate.id !== article.id).slice(0, 4);
 }
+
+/** The strongest interest the API keeps: scores stay within ±20. */
+const MAX_SCORE = 20;
+
+/** How strongly the reader leans towards (or away from) a tag, from 0 to 1, for its bar. */
+export function interestShare(score: number): number {
+  return Math.min(1, Math.abs(score) / MAX_SCORE);
+}

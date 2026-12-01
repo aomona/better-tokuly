@@ -5,6 +5,7 @@ import { Alert } from "react-native";
 import { type Account, currentAccount, isActive } from "#/features/session/account";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
+import i18n from "#/lib/i18n";
 
 /**
  * The news in the query cache. The keys, query options and cache edits are
@@ -21,6 +22,9 @@ export const useNewsSources = () => useQuery(newsQueries.sources(newsClient));
 
 /** The reader's interests and the tags most common among recent articles. */
 export const useNewsTags = (limit = 20) => useQuery(newsQueries.tags(newsClient, limit));
+
+/** Whether the signed-in reader lets their clicks train the recommendations (`available`: not for minors). */
+export const useNewsTrainingConsent = () => useQuery(newsQueries.training(newsClient));
 
 /**
  * Sends one request as the account signed in when it was asked, through
@@ -90,5 +94,37 @@ export function useFeedback() {
     onSuccess: (answer) => {
       if (answer) void queryClient.invalidateQueries({ queryKey: newsKeys.tags });
     },
+  });
+}
+
+/**
+ * Starts the recommendations over (and forgets the reads with
+ * `clearHistory`). Everything of the news is read again once it is done —
+ * unless the account switched meanwhile: its cache is gone with it.
+ */
+export function useResetInterests() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (clearHistory: boolean) =>
+      asAccount((account) => newsOf(account).resetNewsInterests({ clearHistory })),
+    onSuccess: (answer) => {
+      if (!answer) return;
+      Alert.alert(i18n.t("news:interests.resetDone"));
+      void queryClient.invalidateQueries({ queryKey: newsKeys.all });
+    },
+    onError: (error) => Alert.alert(errorMessage(error, { namespace: NS })),
+  });
+}
+
+/** Turns the training of the recommendations on or off for the account that asked. */
+export function useSetTrainingConsent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) =>
+      asAccount((account) => newsOf(account).setNewsTrainingConsent({ enabled })),
+    onSuccess: (answer) => {
+      if (answer) queryClient.setQueryData(newsKeys.training, answer.consent ?? null);
+    },
+    onError: (error) => Alert.alert(errorMessage(error, { namespace: NS })),
   });
 }

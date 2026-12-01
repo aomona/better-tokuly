@@ -126,6 +126,7 @@ describe("the features on the seams", () => {
       "new-community",
       "news/[id]",
       "news/index",
+      "news/interests",
       "news/sources",
       "notes/[id]",
       "notes/antenna/[id]",

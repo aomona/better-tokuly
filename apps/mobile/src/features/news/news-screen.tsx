@@ -122,7 +122,7 @@ function Header() {
         id: "interests",
         label: t("header.interests"),
         Icon: SlidersHorizontal,
-        href: webScreenHref("/news/interests"),
+        href: "/news/interests",
       },
       { id: "sources", label: t("header.sources"), Icon: Rss, href: "/news/sources" },
     ];

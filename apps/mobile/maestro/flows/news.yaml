@@ -72,3 +72,43 @@ env:
           visible: { id: "news-source-filter" }
           timeout: 15000
       - assertVisible: { id: "${'news-article-' + output.article}" }
+      - back
+- back
+
+# The interests: the read article's tag leans liked; the training is offered (an adult);
+# starting over with the reads forgets it.
+- extendedWaitUntil:
+    visible: { id: "news" }
+    timeout: 15000
+- tapOn: { id: "news-interests" }
+- extendedWaitUntil:
+    visible: { id: "news-interests" }
+    timeout: 15000
+- runFlow:
+    when:
+      true: ${output.run == 'yes'}
+    commands:
+      - extendedWaitUntil:
+          visible: { id: "${'news-interest-' + output.tag}" }
+          timeout: 15000
+      - takeScreenshot: 72-news-interests
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: news-training }
+- assertVisible: { id: news-training, checked: true }
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: news-reset-history }
+- tapOn: { id: news-reset }
+- tapOn: "RESET|Reset|リセットする"
+- extendedWaitUntil:
+    visible: "Recommendations reset!|おすすめをリセットしたよ！"
+    timeout: 15000
+- tapOn: "OK"
+- runFlow:
+    when:
+      true: ${output.run == 'yes'}
+    commands:
+      - extendedWaitUntil:
+          notVisible: { id: "${'news-interest-' + output.tag}" }
+          timeout: 15000

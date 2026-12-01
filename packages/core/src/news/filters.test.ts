@@ -3,6 +3,7 @@ import { feed } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
 import {
   hostOf,
+  interestShare,
   listShape,
   relatedArticles,
   safeArticleUrl,
@@ -88,5 +89,13 @@ describe("the rest of a list and an article", () => {
       "d",
       "e",
     ]);
+  });
+});
+
+describe("interestShare", () => {
+  it("measures a lean either way against the strongest score, at most whole", () => {
+    expect(interestShare(10)).toBe(0.5);
+    expect(interestShare(-5)).toBe(0.25);
+    expect(interestShare(35)).toBe(1);
   });
 });

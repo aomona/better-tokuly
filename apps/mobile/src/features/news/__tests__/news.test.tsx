@@ -12,6 +12,7 @@ import { api } from "#/lib/api";
 import { screenFor } from "#/seams/links";
 import { testQueryClient } from "#/testing/query";
 import { ArticleScreen } from "../article-screen";
+import { InterestsScreen } from "../interests-screen";
 import { NewsScreen } from "../news-screen";
 import { SourcesScreen } from "../sources-screen";
 
@@ -51,7 +52,7 @@ const other = create(feed.NewsArticleSchema, {
  * account's own client is the one captured. `switchOnWrite` switches to
  * the other account while a write is on its way; `failWrites` refuses it.
  */
-function newsOf({ switchOnWrite = false, failWrites = false } = {}) {
+function newsOf({ switchOnWrite = false, failWrites = false, adult = true } = {}) {
   held.splice(0);
   let switched = false;
   const written: { client: "account" | "now"; name: string; request: unknown }[] = [];
@@ -63,6 +64,17 @@ function newsOf({ switchOnWrite = false, failWrites = false } = {}) {
         interests: [create(feed.NewsInterestSchema, { tag: "school", score: 0.8 })],
         popular: [create(feed.NewsTagCountSchema, { tag: "festival", articleCount: 3 })],
       }),
+    getNewsTrainingConsent: async () => ({ consent: { enabled: false, available: adult } }),
+    setNewsTrainingConsent: async (request: { enabled: boolean }) => {
+      written.push({ client, name: "training", request });
+      if (switchOnWrite) switched = true;
+      return { consent: { enabled: request.enabled, available: true } };
+    },
+    resetNewsInterests: async (request: unknown) => {
+      written.push({ client, name: "reset", request });
+      if (switchOnWrite) switched = true;
+      return {};
+    },
     listNewsSources: async () => create(feed.ListNewsSourcesResponseSchema, { sources: [source] }),
     getNewsArticle: async ({ articleId }: { articleId: string }) => {
       if (articleId === "gone") throw new ConnectError("gone", Code.NotFound);
@@ -202,6 +214,69 @@ describe("an article", () => {
   });
 });
 
+/** Presses the destructive button of the newest confirmation. */
+function confirmAlert() {
+  const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
+  buttons.find((button) => button.style === "destructive")?.onPress?.();
+}
+
+describe("the interests", () => {
+  it("starts the recommendations over with the reads, as the account, after asking", async () => {
+    const written = newsOf();
+    const cache = await show(<InterestsScreen />);
+    expect(await screen.findByTestId("news-interest-school")).toBeTruthy();
+    await fireEvent(screen.getByTestId("news-reset-history"), "valueChange", true);
+    await fireEvent.press(screen.getByTestId("news-reset"));
+    expect(written).toHaveLength(0);
+    await act(async () => confirmAlert());
+    await waitFor(() => expect(written).toHaveLength(1));
+    expect(written[0]).toMatchObject({
+      client: "account",
+      name: "reset",
+      request: { clearHistory: true },
+    });
+    await waitFor(() => expect(Alert.alert).toHaveBeenLastCalledWith("おすすめをリセットしたよ！"));
+    expect(cache.getQueryState(newsKeys.tags)?.isInvalidated ?? true).toBe(true);
+  });
+
+  it("says nothing of a reset answered after the account switched", async () => {
+    const written = newsOf({ switchOnWrite: true });
+    await show(<InterestsScreen />);
+    await fireEvent.press(await screen.findByTestId("news-reset"));
+    await act(async () => confirmAlert());
+    await waitFor(() => expect(written).toHaveLength(1));
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it("turns the training on as the account, and keeps the answer only while it is signed in", async () => {
+    const written = newsOf();
+    const cache = await show(<InterestsScreen />);
+    await fireEvent(await screen.findByTestId("news-training"), "valueChange", true);
+    await waitFor(() => expect(written).toHaveLength(1));
+    expect(written[0]).toMatchObject({ client: "account", request: { enabled: true } });
+    await waitFor(() =>
+      expect(cache.getQueryData(newsKeys.training)).toMatchObject({ enabled: true }),
+    );
+
+    const late = newsOf({ switchOnWrite: true });
+    const next = await show(<InterestsScreen />);
+    await fireEvent(
+      await screen.findAllByTestId("news-training").then((all) => all.at(-1)!),
+      "valueChange",
+      true,
+    );
+    await waitFor(() => expect(late).toHaveLength(1));
+    expect(next.getQueryData(newsKeys.training)).toMatchObject({ enabled: false });
+  });
+
+  it("does not offer the training to a minor", async () => {
+    newsOf({ adult: false });
+    await show(<InterestsScreen />);
+    expect(await screen.findByTestId("news-reset")).toBeTruthy();
+    expect(screen.queryByTestId("news-training")).toBeNull();
+  });
+});
+
 describe("links", () => {
   it.each([
     ["/news", "/news"],
@@ -213,7 +288,8 @@ describe("links", () => {
     expect(screenFor(link)).toBe(route);
   });
 
-  it("keeps the interests on the web screen for now", () => {
-    expect(screenFor("/news/interests")).toMatch(/^\/web\?/);
+  it("opens the interests here, and anything else on the web screen", () => {
+    expect(screenFor("/news/interests")).toBe("/news/interests");
+    expect(screenFor("/news/a1/comments")).toMatch(/^\/web\?/);
   });
 });

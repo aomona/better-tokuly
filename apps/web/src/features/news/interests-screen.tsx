@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { newsKeys } from "@tokuly/core/news";
+import { interestShare, newsKeys } from "@tokuly/core/news";
 import { Flame, Heart, RotateCcw, ThumbsDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -13,9 +13,6 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { newsClient, useNewsTags, useNewsTrainingConsent } from "./api";
-
-/** The strongest interest the API keeps (scores stay within ±20). */
-const MAX_SCORE = 20;
 
 /**
  * `/news/interests`: what the recommendations are made of — the tags the
@@ -198,7 +195,7 @@ function Group({
 /** A tag with a bar for how strongly the reader leans towards (or away from) it. */
 function ScoreRow({ tag, score, tone }: { tag: string; score: number; tone: string }) {
   const { t } = useTranslation("news");
-  const share = Math.min(1, Math.abs(score) / MAX_SCORE);
+  const share = interestShare(score);
   return (
     <li>
       <Link
