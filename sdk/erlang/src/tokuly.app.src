@@ -1,0 +1,9 @@
+{application, tokuly,
+ [{description, "Tokuly API SDK for Erlang (Tier 2 dynamic client)"},
+  {vsn, "0.1.0"},
+  {registered, []},
+  {applications, [kernel, stdlib, inets, ssl, crypto]},
+  {env, []},
+  {modules, []},
+  {licenses, ["MIT"]},
+  {links, []}]}.
