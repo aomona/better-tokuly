@@ -1,0 +1,22 @@
+name: tokuly
+description: Tokuly API client for Dart (Connect unary + server-streaming, typed protobuf messages).
+version: 0.1.0
+repository: https://github.com/tokuly/tokuly
+
+environment:
+  sdk: ^3.0.0
+
+dependencies:
+  http: ^1.2.0
+  protobuf: ^6.1.0
+  fixnum: ^1.1.0
+  meta: ^1.9.0
+
+dev_dependencies:
+  test: ^1.24.0
+  lints: ^6.0.0
+
+topics:
+  - api-client
+  - connect
+  - protobuf

@@ -1,0 +1,69 @@
+# SDK: Dart: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Dart"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/dart/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-dart.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/dart/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-dart.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-dart:
+    name: "SDK: Dart"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          setup_only: true
+      # Generated Dart output (protobuf messages + typed service clients) is a
+      # build artefact and must stay uncommitted: it is reproduced here from
+      # sdk/ir + sdk/catalog before the tests run.
+      - name: Generate Dart SDK sources
+        run: |
+          dart pub global activate protoc_plugin
+          export PATH="$PATH:$HOME/.pub-cache/bin"
+          sdk/dart/tool/generate.sh
+      - name: Generated output must stay uncommitted
+        run: |
+          if git ls-files -- sdk/dart/lib/src/proto sdk/dart/lib/src/generated | grep -q .; then
+            echo "generated Dart output must not be committed; generate it at build time instead" >&2
+            exit 1
+          fi
+          test -f sdk/dart/lib/src/generated/generated.dart
+      - run: dart pub get
+        working-directory: sdk/dart
+      - run: dart analyze lib test tool example
+        working-directory: sdk/dart
+      - run: dart test
+        working-directory: sdk/dart
