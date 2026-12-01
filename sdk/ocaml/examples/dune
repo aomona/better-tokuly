@@ -1,0 +1,3 @@
+(executables
+ (names get_auth_capabilities watch_locations)
+ (libraries tokuly yojson unix))

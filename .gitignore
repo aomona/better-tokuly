@@ -72,6 +72,9 @@ tokuly.example.toml.new
 __pycache__/
 *.pyc
 
+# ocaml / dune (sdk/ocaml)
+_build/
+
 # Pascal SDK derived files (regenerate with `python3 sdk/pascal/tools/gen_pascal.py`;
 # sdk/pascal/README.md). The generator runs as the first step of the test suite,
 # and CI proves the checked-in tree stays current.

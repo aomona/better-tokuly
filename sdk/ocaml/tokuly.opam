@@ -1,0 +1,17 @@
+opam-version: "2.0"
+name: "tokuly"
+version: "0.1.0"
+synopsis: "Tokuly API SDK for OCaml (Tier 2 generated dynamic SDK)"
+description: "Connect JSON client covering all Tokuly RPCs with descriptor-driven validation"
+maintainer: "Tokuly"
+authors: "Tokuly"
+license: "MIT"
+depends: [
+  "ocaml" {>= "4.13"}
+  "dune" {>= "2.9"}
+  "yojson" {>= "1.7"}
+]
+build: [
+  ["dune" "subst"] {dev}
+  ["dune" "build" "-p" name "-j" jobs]
+]
