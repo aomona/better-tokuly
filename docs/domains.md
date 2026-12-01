@@ -7,29 +7,6 @@ the features requested for the rebuild (stamps, shorts, logs).
 Shared API types live in `proto/tokuly/common/v1/common.proto`; conventions in
 `backend/README.md`.
 
-## Who it is for
-
-A super app with a live map of your friends at its centre.
-
-- **High-school students and Gen Z in Japan first.** School life, friend
-  groups, 推し活, streaks, anonymous questions, study sessions, hanging out in
-  voice rooms. Playful by default (the ドパガキ度 setting scales how much),
-  safe by default: friends-only audiences, ghost mode, reporting on
-  everything, anonymity that never shields abuse from moderators.
-- **Every generation.** Nothing requires knowing the slang; families use the
-  map, places and safety features without touching the rest.
-- **Engineers.** Every feature is an API (Connect RPC / gRPC), with personal
-  tokens, OAuth apps, bots and webhooks; custom emoji, rich text markup,
-  themes, keyboard-driven screens; self-hostable with one `docker compose up`.
-
-Where features come from: the original Tokuly (everything it had), Bump /
-Zenly (map), LINE (chat, stamps), Instagram (stories, close friends, photo
-grid), Twitter / X (timeline, quotes, trends, communities, audio rooms),
-Misskey (custom emoji, emoji reactions, markup, antennas, channels, clips,
-federation), YouTube / Twitch / TikTok (video, live, shorts), BeReal (POV, the daily moment),
-質問箱 / Gas (anonymous questions, compliment polls), Studyplus (study
-logs), 調整さん (date polls), Discord (communities, always-on voice rooms).
-
 ## identity · social · geo · realtime · media
 
 See their proto files. Summary of behaviour that is not obvious from the API:

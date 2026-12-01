@@ -1,41 +1,41 @@
-name: 不具合 / Bug
-description: うまく動かないところを教えてください
+name: Bug
+description: Something does not work
 labels: [bug]
 body:
   - type: textarea
     id: what
     attributes:
-      label: 何が起きた？ / What happened
+      label: What happened
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: やったこと / Steps
+      label: Steps
       placeholder: "1. … 2. … 3. …"
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: どうなってほしかった？ / Expected
+      label: Expected
     validations:
       required: true
   - type: dropdown
     id: where
     attributes:
-      label: どこで？ / Where
+      label: Where
       multiple: true
-      options: [Web, Android, iOS, 配信スタジオ / Studio, サーバー / Server]
+      options: [Web, Android, iOS, Studio, Server]
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: バージョン / Version
-      placeholder: v0.3.0-rc.3
+      label: Version
+      description: The release tag, or `edge` with the date you pulled it.
   - type: textarea
     id: more
     attributes:
-      label: スクリーンショット・ログ / Screenshots, logs
-      description: 個人情報や秘密の値は消してから貼ってください / Remove personal data and secrets first.
+      label: Screenshots, logs
+      description: Remove personal data and secrets first.

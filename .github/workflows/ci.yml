@@ -161,7 +161,7 @@ jobs:
               - 'buf.yaml'
               - 'buf.lock'
               - 'tools/ci/third-party-notices.sh'
-              - 'docs/third-party.md'
+              - 'docs/operate/third-party.md'
               - 'LICENSE'
               - '.github/workflows/ci.yml'
       - name: Choose the crates to build and test

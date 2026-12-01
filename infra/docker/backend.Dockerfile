@@ -119,7 +119,7 @@ COPY --from=onnxruntime /onnxruntime /usr/local/lib/onnxruntime
 RUN echo /usr/local/lib/onnxruntime > /etc/ld.so.conf.d/onnxruntime.conf && ldconfig
 COPY --from=build /usr/local/bin/tokuly /usr/local/bin/tokuly
 COPY --from=build /THIRD-PARTY-NOTICES.html /usr/share/doc/tokuly/
-COPY LICENSE docs/third-party.md /usr/share/doc/tokuly/
+COPY LICENSE docs/operate/third-party.md /usr/share/doc/tokuly/
 USER tokuly
 WORKDIR /var/lib/tokuly
 ENV TOKULY_LOG_FORMAT=json \

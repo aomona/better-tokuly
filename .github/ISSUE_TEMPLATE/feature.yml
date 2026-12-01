@@ -1,18 +1,18 @@
-name: 提案 / Feature
-description: あったらうれしいことを教えてください
+name: Feature
+description: Something you would like Tokuly to do
 labels: [enhancement]
 body:
   - type: textarea
     id: want
     attributes:
-      label: やりたいこと / What you want to do
+      label: What you want to do
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: いまは何に困っている？ / Why
+      label: What is hard today
   - type: textarea
     id: done
     attributes:
-      label: これができたら完了 / Done when
+      label: Done when

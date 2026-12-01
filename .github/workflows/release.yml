@@ -287,7 +287,7 @@ jobs:
           # The server binary, for people who run it without Docker.
           for pair in amd64:x86_64 arm64:aarch64; do
             chmod +x "binaries/tokuly-${pair%%:*}/tokuly"
-            cp LICENSE docs/third-party.md "$notices" "binaries/tokuly-${pair%%:*}/"
+            cp LICENSE docs/operate/third-party.md "$notices" "binaries/tokuly-${pair%%:*}/"
             tar -C "binaries/tokuly-${pair%%:*}" -czf "dist/tokuly-$VERSION-linux-${pair##*:}.tar.gz" \
               tokuly LICENSE third-party.md THIRD-PARTY-NOTICES.html
           done
@@ -295,7 +295,7 @@ jobs:
           # The Compose stack pinned to this version: unpack, run tools/init-env.sh, docker compose up -d.
           kit="tokuly-selfhost-$VERSION"
           mkdir -p "dist/$kit/tools" "dist/$kit/infra" "dist/$kit/config"
-          cp compose.yaml LICENSE tokuly.example.toml docs/third-party.md "$notices" "dist/$kit/"
+          cp compose.yaml LICENSE tokuly.example.toml docs/operate/third-party.md "$notices" "dist/$kit/"
           cp config/README.md "dist/$kit/config/"
           sed "s/^TOKULY_VERSION=.*/TOKULY_VERSION=$VERSION/" .env.example > "dist/$kit/.env.example"
           cp tools/init-env.sh "dist/$kit/tools/"

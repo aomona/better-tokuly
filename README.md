@@ -7,89 +7,78 @@
 [![End to end](https://github.com/fa0311/better-tokuly/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/fa0311/better-tokuly/actions/workflows/e2e.yml)
 
 友達と位置情報共有を楽しもう! — 位置情報共有・チャット・ノート・動画・ライブ・ショートがひとつになったスーパーアプリ。
-Bump（旧 Zenly）のような地図を中心に、初代 Tokuly の機能をすべて引き継いで作り直しています。
+Bump（旧 Zenly）のような友達の地図を中心に、初代 Tokuly の機能をすべて引き継いで作り直しています。
+バックエンドは Rust、アプリは Web・iOS / Android・配信スタジオ（デスクトップ）。`docker compose up -d` ひとつでセルフホストできます。
 
 > **開発中（アルファ版）です。** 毎日大きく変わります。リリースは [Releases](https://github.com/fa0311/better-tokuly/releases) にあります。
 
-## いま動くもの
+動くもの: 地図とフレンド（ゴーストモード・足あと・よく行く場所）、チャット・通話、ノート・ストーリー、モーメント、
+ショート、動画、ライブ配信、たまり場、コミュニティ、あそぶ予定、学校、質問箱、ミッション、スタンプ・絵文字、コイン、
+検索・ニュース・通知、ミニアプリ。連合（ActivityPub）は設定でオンにします。使い方は下の English の「Run it」と
+[`docs/operate/`](docs/operate/)、参加のしかたは [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
-アプリ:
+## What it is
 
-| 種別 | 状態 | 中身 |
+A super app built around a live map of your friends (in the spirit of Bump / Zenly): location sharing, chat and
+calls, notes, video, live streaming and shorts in one place. A ground-up rebuild of the original Tokuly that keeps
+every one of its features. Alpha: it changes daily. Who it is for and the rules every feature follows:
+[`docs/product.md`](docs/product.md).
+
+## What runs
+
+| Part | Where | What it is |
 |---|---|---|
-| バックエンド（Rust） | 動作中 | 全機能の API とリアルタイム配信 |
-| Web アプリ（PWA） | 動作中 | 全機能の画面、デッキ表示、管理画面、開発者向けページ |
-| iOS / Android アプリ（Expo） | 動作中 | 下の機能の画面。一部の画面はアプリ内の Web 画面 |
-| 配信スタジオ（Tauri） | 開発中 | ログイン、配信の作成、アプリからの配信（カメラ・画面）、モニター、チャット管理、レイド（[#29](https://github.com/fa0311/better-tokuly/issues/29)） |
-| セルフホスト（Docker Compose） | 動作中 | `docker compose up -d` で全部入りの構成、[リリース](https://github.com/fa0311/better-tokuly/releases)ごとのイメージ |
+| Backend | `backend/` | Rust workspace, one crate per domain, one binary (`api`, `realtime`, `worker`, `migrate`) |
+| API contract | `proto/` | Protobuf, served as Connect RPC / gRPC; the source of truth for every client |
+| Web app | `apps/web` | TanStack Start PWA: every feature, the deck, admin and developer pages |
+| Mobile app | `apps/mobile` | Expo, iOS and Android: the web's features made native; a few screens are the web inside the app |
+| Studio | `apps/studio` | Tauri desktop app for streamers: stream, chat moderation, overlays, polls, raids |
+| Shared code | `packages/` | API client, platform-neutral logic, strings, realtime and WebRTC clients |
+| Self-hosting | `compose.yaml`, `infra/` | Docker Compose stack; optional profiles `demo`, `monitoring`, `observability` |
 
-機能（Web とモバイルの両方）:
+Features: friends' map, accounts and profiles, chat and calls, notes and stories, moments, shorts, video, live,
+spaces (voice rooms), communities, plans, school, ask and polls, quests and badges, stamps and emoji, coins,
+search, news and notifications, mini apps, the Tokuly Bot (an AI account in chats, with an AI provider set up),
+federation (ActivityPub with Misskey and Mastodon; off until the operator turns it on). Per-domain behaviour:
+[`docs/domains/`](docs/domains/).
 
-| 種別 | 状態 | 中身 |
-|---|---|---|
-| 位置情報共有 | 動作中 | フレンドの地図、ゴーストモード、足あと、よく行く場所、位置履歴の取り込み |
-| アカウント・プロフィール | 動作中 | パスキー・二段階認証、プロフ帳、フレンド・ブロック |
-| チャット・通話 | 動作中 | DM、グループ、音声・ビデオ通話、通話履歴 |
-| ノート・ストーリー | 動作中 | 投稿、ストーリー、マップストーリー |
-| モーメント | 動作中 | 1日1回、みんな同時に「いまの瞬間」を撮る |
-| ショート | 動作中 | 縦型の短い動画 |
-| 動画 | 動作中 | アップロード、再生、プレイリスト、コメント |
-| ライブ配信 | 動作中 | 配信、視聴、コメント・ギフト、レイド |
-| たまり場（音声ルーム） | 動作中 | 集まって話せる音声ルーム |
-| コミュニティ | 動作中 | 参加、スレッド、メンバー |
-| あそぶ予定 | 動作中 | ひま、予定、日程調整、記念日 |
-| 学校 | 動作中 | 時間割（フレンドの時間割も）、勉強、テスト |
-| 質問箱・ほめ投票 | 動作中 | 匿名の質問、投票 |
-| ミッション・バッジ | 動作中 | ミッション、バッジ、レベル、ストリーク |
-| スタンプ・絵文字 | 動作中 | スタンプのパック、カスタム絵文字 |
-| コイン | 動作中 | ウォレット、ギフト |
-| 検索・ニュース・通知 | 動作中 | 検索、ニュース、アクティビティ、プッシュ通知 |
-| ミニアプリ | 開発中 | チャット・コミュニティに埋め込むサードパーティのアプリ（[#41](https://github.com/fa0311/better-tokuly/issues/41)、[`docs/miniapps.md`](docs/miniapps.md)） |
-| 連合（ActivityPub） | 開発中 | Misskey / Mastodon とのフォロー・投稿・リアクション（[#16](https://github.com/fa0311/better-tokuly/issues/16)、[`docs/federation.md`](docs/federation.md)） |
-| Tokuly Bot | 開発中 | グループに入る AI エージェントの Bot（[#92](https://github.com/fa0311/better-tokuly/issues/92)） |
+## Run it
 
-## 構成
-
-```
-proto/       API の契約（Protobuf, Connect RPC）
-backend/     Rust ワークスペース。ドメインごとに 1 クレート、バイナリは 1 つ
-apps/web     Web アプリ（TanStack Start）
-apps/mobile  iOS / Android アプリ（Expo）
-apps/studio  配信スタジオ（Tauri）
-packages/    アプリ間で共有する API クライアント・ロジック・文言
-infra/       Docker Compose で使う設定とイメージ
-docs/        機能の範囲、イベント、設定、デモ
-```
-
-## 動かす
+Self-host with Docker Compose:
 
 ```sh
-tools/init-env.sh        # .env に秘密鍵を生成
+tools/init-env.sh        # writes .env with fresh secrets (--force starts over)
 docker compose up -d     # http://localhost
 ```
 
-設定は [`docs/configuration.md`](docs/configuration.md)、4 GB と 8 GB のマシンでのメモリは [`docs/memory.md`](docs/memory.md)、ボットが動き回るデモは [`docs/demo.md`](docs/demo.md)、メトリクスとダッシュボードは [`docs/monitoring.md`](docs/monitoring.md)、アップデートとバックアップは [`docs/backup.md`](docs/backup.md)。
+Images come from the GitHub Container Registry: `edge` is the newest `main` build that passed the Stack workflow, or
+set `TOKULY_VERSION` to a release. `docker compose up -d --build` builds from the checkout. Run `tools/init-env.sh`
+again after an update that needs a new secret. Settings, memory sizing, backup, monitoring and the demo:
+[`docs/operate/`](docs/operate/).
 
-開発（インフラだけ起動して、サーバーと Web を手元で動かす）:
+Develop (infrastructure natively or in Docker, server and web on the host):
 
 ```sh
-tools/dev/infra.sh install && tools/dev/infra.sh up && eval "$(tools/dev/infra.sh env)"
-(cd backend && cargo run -p tokuly-server -- all)
-pnpm install && pnpm proto:gen && pnpm dev:web          # http://localhost:3000
+tools/dev/infra.sh install && tools/dev/infra.sh up    # or: docker compose -f compose.dev.yaml up -d --wait
+eval "$(tools/dev/infra.sh env)"
+(cd backend && cargo run -p tokuly-server -- all)      # api + realtime + worker
+pnpm install && pnpm proto:gen && pnpm dev:web         # http://localhost:3000
 ```
 
-規約: [`backend/README.md`](backend/README.md) · [`apps/web/README.md`](apps/web/README.md) ·
-[`apps/mobile/README.md`](apps/mobile/README.md) · [`packages/README.md`](packages/README.md) ·
-機能の範囲は [`docs/domains.md`](docs/domains.md)。参加のしかたは [`CONTRIBUTING.md`](CONTRIBUTING.md)。
+Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `buf lint`, and `cargo test -p <crate>` from `backend/`;
+what runs where and when: [`docs/develop/testing.md`](docs/develop/testing.md).
 
-## ライセンス
+## Docs by audience
 
-[MIT](LICENSE)。地名・境界データの出典は [`backend/crates/geo/data/README.md`](backend/crates/geo/data/README.md)。
-配布する `backend` イメージには GPL-3.0-or-later の FFmpeg が別プログラムとして入っています（[`docs/third-party.md`](docs/third-party.md)）。
+- Running a server: [`docs/operate/`](docs/operate/) (`configuration`, `hardware`, `backup`, `monitoring`, `demo`, `third-party`).
+- Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md), then the rules of the area you touch: [`backend/README.md`](backend/README.md),
+  [`apps/web/README.md`](apps/web/README.md), [`apps/mobile/README.md`](apps/mobile/README.md),
+  [`apps/studio/README.md`](apps/studio/README.md), [`packages/README.md`](packages/README.md).
+- Product and domains: [`docs/product.md`](docs/product.md), [`docs/domains/`](docs/domains/).
+- Writing docs: [`docs/develop/writing-docs.md`](docs/develop/writing-docs.md). Agents: [`AGENTS.md`](AGENTS.md).
 
----
+## Licence
 
-**English.** Tokuly is a super app built around a live map of your friends (in the spirit of Bump / Zenly):
-location sharing, chat, notes, video, live streaming and shorts. A ground-up rebuild of the original Tokuly,
-under heavy development. Run it with `tools/init-env.sh && docker compose up -d`. MIT; the published `backend`
-image also carries a GPL-3.0-or-later FFmpeg binary.
+[MIT](LICENSE). Sources of the bundled place and boundary data:
+[`backend/crates/geo/data/README.md`](backend/crates/geo/data/README.md). The published `backend` image carries a
+GPL-3.0-or-later FFmpeg as a separate program ([`docs/operate/third-party.md`](docs/operate/third-party.md)).
