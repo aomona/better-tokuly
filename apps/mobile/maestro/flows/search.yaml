@@ -6,15 +6,12 @@ env:
 - runScript: ../scripts/search-people.js
 - runFlow: ../subflows/launch.yaml
 - tapOn: { id: "welcome-sign-in" }
-- tapOn: { id: "sign-in-identifier" }
-- inputText: ${output.me}
-- tapOn: { id: "sign-in-password" }
-- inputText: ${PASSWORD}
-- hideKeyboard
-- tapOn: { id: "sign-in-submit" }
-- extendedWaitUntil:
-    visible: { id: "map-screen" }
-    timeout: 30000
+# The shared sign-in: on iOS it also turns down the system's offer to save the password,
+# whose sheet would cover the map (#1188).
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
 
 # さがす is under the own profile.
 - runFlow:
