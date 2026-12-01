@@ -1,0 +1,5 @@
+# Local GAS credentials and tool output stay out of git.
+# .clasp.json holds your personal Apps Script script ID
+# (copy .clasp.json.example to create it).
+.clasp.json
+node_modules/
