@@ -1,0 +1,4 @@
+# Build-time output generated from sdk/catalog/rpcs.json.
+# Regenerate with: node tools/generate.mjs && node tools/build.mjs
+/generated/
+/dist/

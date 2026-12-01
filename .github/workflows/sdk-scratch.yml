@@ -1,0 +1,55 @@
+# SDK: Scratch extension: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Scratch extension"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/scratch/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-scratch.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/scratch/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-scratch.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-scratch:
+    name: "SDK: Scratch extension"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      # generated/ and dist/ are build-time output from sdk/catalog (not
+      # committed): produce them, run the contract/coverage suite against the
+      # shared sdk/contract vectors, then prove the output is reproducible.
+      - name: Generate the catalog and the single-file bundle
+        working-directory: sdk/scratch
+        run: node tools/generate.mjs && node tools/build.mjs
+      - name: Contract and coverage tests
+        working-directory: sdk/scratch
+        run: node --test tests/contract.test.mjs tests/coverage.test.mjs
+      - name: Generation is reproducible
+        working-directory: sdk/scratch
+        run: node tools/generate.mjs --check && node tools/build.mjs --check
+      - name: Generated output is not committed
+        run: |
+          tracked="$(git ls-files -- sdk/scratch/generated sdk/scratch/dist)"
+          if [ -n "$tracked" ]; then
+            echo "generated output must not be committed:"
+            printf '%s\n' "$tracked"
+            exit 1
+          fi
