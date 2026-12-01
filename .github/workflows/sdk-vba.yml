@@ -1,0 +1,41 @@
+# SDK: VBA: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: VBA"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/vba/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-vba.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/vba/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-vba.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-vba:
+    name: "SDK: VBA"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The VBA transport tests run against the shared contract vectors in
+      # sdk/contract (cases.json) via a stdlib-only local mock server; no
+      # credentials or external network are required.
+      - run: cd sdk/vba && python3 tests/run_tests.py
+      # Generated VBA modules are committed for plain File > Import use; the
+      # generator is stdlib-only and reproducible, so CI fails on drift, the
+      # same pattern the TypeScript SDK uses for sdk/typescript/src/gen.
+      - run: python3 sdk/vba/tools/generate.py
+      - run: git diff --exit-code -- sdk/vba/generated

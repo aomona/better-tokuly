@@ -1,0 +1,38 @@
+{
+  "generator": "sdk/vba/tools/generate.py",
+  "source": "sdk/catalog/rpcs.json",
+  "descriptorSha256": "42e2621cf38ffe1ee17df22abe130112efcfddefbd931aa94551f751dbf63f5d",
+  "serviceCount": 123,
+  "methodCount": 1156,
+  "unaryCount": 1152,
+  "serverStreamingCount": 4,
+  "serverStreamingRpcs": [
+    "tokuly.geo.v1.LocationService/WatchFriendLocations",
+    "tokuly.geo.v1.LocationService/WatchLiveShare",
+    "tokuly.media.v1.MediaService/WatchAsset",
+    "tokuly.social.v1.FriendService/DiscoverNearby"
+  ],
+  "catalogParts": 4,
+  "methodParts": 12,
+  "catalogFiles": [
+    "TokulyCatalog.bas",
+    "TokulyCatalog_01.bas",
+    "TokulyCatalog_02.bas",
+    "TokulyCatalog_03.bas",
+    "TokulyCatalog_04.bas"
+  ],
+  "methodFiles": [
+    "TokulyMethods_01.bas",
+    "TokulyMethods_02.bas",
+    "TokulyMethods_03.bas",
+    "TokulyMethods_04.bas",
+    "TokulyMethods_05.bas",
+    "TokulyMethods_06.bas",
+    "TokulyMethods_07.bas",
+    "TokulyMethods_08.bas",
+    "TokulyMethods_09.bas",
+    "TokulyMethods_10.bas",
+    "TokulyMethods_11.bas",
+    "TokulyMethods_12.bas"
+  ]
+}
