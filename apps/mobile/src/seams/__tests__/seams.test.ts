@@ -206,10 +206,12 @@ describe("the features on the seams", () => {
       "studio/index",
       "studio/upload",
       "u/[handle]",
+      "wallet/buy",
       "wallet/history",
       "wallet/index",
       "wallet/limit",
-      "wallet/purchases",
+      "wallet/purchases/[purchaseId]",
+      "wallet/purchases/index",
       "watch/[videoId]",
       "watch/channels",
       "watch/history",
@@ -259,7 +261,8 @@ describe("the features on the seams", () => {
     expect(screenFor("/settings/data")).toBe(`/web?path=${encodeURIComponent("/settings/data")}`);
     expect(screenFor("/wallet")).toBe("/wallet");
     expect(screenFor("/wallet/history")).toBe("/wallet/history");
-    expect(screenFor("/wallet/buy")).toBe(`/web?path=${encodeURIComponent("/wallet/buy")}`);
+    expect(screenFor("/wallet/buy")).toBe("/wallet/buy");
+    expect(screenFor("/wallet/purchases/p1?proof=x")).toBe("/wallet/purchases/p1?proof=x");
     expect(screenFor("/wallet/payouts/p1")).toBe(
       `/web?path=${encodeURIComponent("/wallet/payouts/p1")}`,
     );

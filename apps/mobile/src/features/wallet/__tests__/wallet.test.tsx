@@ -329,11 +329,12 @@ describe("wallet links", () => {
     return null;
   };
 
-  it("open the front page, the history and the purchases here, the rest on the web", () => {
+  it("open the front page, the shop, the history and the purchases here, the rest on the web", () => {
     expect(screenFor("/wallet")).toBe("/wallet");
     expect(screenFor("/wallet/history")).toBe("/wallet/history");
     expect(screenFor("/wallet/purchases")).toBe("/wallet/purchases");
-    expect(screenFor("/wallet/purchases/p1")).toContain("/web?path=");
-    expect(screenFor("/wallet/buy")).toContain("/web?path=");
+    expect(screenFor("/wallet/purchases/p1")).toBe("/wallet/purchases/p1");
+    expect(screenFor("/wallet/buy")).toBe("/wallet/buy");
+    expect(screenFor("/wallet/earnings")).toContain("/web?path=");
   });
 });

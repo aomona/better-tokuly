@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { wallet } from "@tokuly/api";
-import { rememberBalance, walletKeys } from "@tokuly/core/wallet";
+import { rememberBalance, rememberPurchase, walletKeys } from "@tokuly/core/wallet";
 import { errorMessage } from "#/lib/errors";
 import { asAccount } from "./data";
 
@@ -68,4 +68,76 @@ export function useSetSpendingLimit(
     },
     onError: (error) => onError(errorMessage(error, { namespace: "wallet" })),
   });
+}
+
+/**
+ * Starting to buy one package. `idempotencyKey` belongs to the attempt, not
+ * to the call: a retry after a lost answer returns the same purchase
+ * instead of charging twice, so the screen makes a key once per attempt.
+ * What the server answers (a purchase, the balance if it settled at once)
+ * goes into the cache; the screen reads the purchase from there.
+ */
+export function useStartPurchase(
+  onStarted: (purchase: wallet.Purchase) => void,
+  onError: (message: string) => void,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: { packageId: string; provider: string; idempotencyKey: string }) =>
+      asAccount((account) => account.api.service(wallet.WalletService).startPurchase(request)),
+    onSuccess: (response) => {
+      if (!response?.purchase) return;
+      rememberBalance(queryClient, response.balance);
+      rememberPurchase(queryClient, response.purchase);
+      onStarted(response.purchase);
+    },
+    onError: (error) => onError(errorMessage(error, { namespace: "wallet" })),
+  });
+}
+
+/**
+ * Asking the provider whether a purchase was paid (`providerProof` is what
+ * the provider's SDK handed over, empty for a hosted page) and giving up on
+ * one. Both write the answer to the cache; "still waiting" is told to the
+ * person, who asked.
+ */
+export function usePurchaseActions(
+  purchaseId: string,
+  onStillPending: () => void,
+  onError: (message: string) => void,
+) {
+  const queryClient = useQueryClient();
+  const confirm = useMutation({
+    mutationFn: (providerProof: string) =>
+      asAccount((account) =>
+        account.api.service(wallet.WalletService).confirmPurchase({ purchaseId, providerProof }),
+      ),
+    onSuccess: (response) => {
+      if (!response) return;
+      rememberPurchase(queryClient, response.purchase);
+      rememberBalance(queryClient, response.balance);
+    },
+    onError: (error) => onError(errorMessage(error, { namespace: "wallet" })),
+  });
+  const cancel = useMutation({
+    mutationFn: () =>
+      asAccount((account) =>
+        account.api.service(wallet.WalletService).cancelPurchase({ purchaseId }),
+      ),
+    onSuccess: (response) => {
+      if (response) rememberPurchase(queryClient, response.purchase);
+    },
+    onError: (error) => onError(errorMessage(error, { namespace: "wallet" })),
+  });
+  return {
+    confirm,
+    cancel,
+    /** The person asks: say so when the money has not arrived yet. */
+    check: (providerProof = "") =>
+      confirm.mutate(providerProof, {
+        onSuccess: (response) => {
+          if (response?.purchase?.status === wallet.PurchaseStatus.PENDING) onStillPending();
+        },
+      }),
+  };
 }

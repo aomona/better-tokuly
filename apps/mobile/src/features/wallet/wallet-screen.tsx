@@ -1,5 +1,5 @@
 import { toMillis, wallet } from "@tokuly/api";
-import { collectedSteps, countdown, limitSummary } from "@tokuly/core/wallet";
+import { collectedSteps, countdown } from "@tokuly/core/wallet";
 import { router } from "expo-router";
 import {
   Check,
@@ -8,7 +8,6 @@ import {
   History,
   PiggyBank,
   ReceiptText,
-  ShieldCheck,
   ShoppingBag,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -19,8 +18,8 @@ import { EmptyState, Page, Row, Section, Spinner } from "#/components/page";
 import { webScreenHref } from "#/features/web/handoff";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import { useClaimBonus } from "./actions";
-import { useBalance, useDailyBonus, useLedger, useSpendingLimit } from "./data";
-import { coinText, EntryRow, EntrySheet } from "./parts";
+import { useBalance, useDailyBonus, useLedger } from "./data";
+import { coinText, EntryRow, EntrySheet, LimitRow } from "./parts";
 
 /** How many of the latest movements the front page shows. */
 const RECENT = 5;
@@ -28,8 +27,8 @@ const RECENT = 5;
 /**
  * `/wallet`: the coins and earnings as the server has them, what is left of
  * the month's spending limit, today's login bonus, the latest movements, and
- * the ways onward — the history and the
- * purchases here, buying coins and earnings on the web screens.
+ * the ways onward — buying coins, the history and the purchases here,
+ * earnings on the web screen.
  */
 export function WalletScreen() {
   const { t } = useTranslation(["wallet", "mobile"]);
@@ -48,6 +47,12 @@ export function WalletScreen() {
           onPress={() => router.push("/wallet/history")}
         />
         <Row
+          testID="wallet-buy"
+          icon={<ShoppingBag size={20} color={colors.ink} />}
+          label={t("wallet:home.buy")}
+          onPress={() => router.push("/wallet/buy")}
+        />
+        <Row
           testID="wallet-purchases"
           icon={<ReceiptText size={20} color={colors.ink} />}
           label={t("wallet:home.shortcuts.purchases")}
@@ -56,13 +61,6 @@ export function WalletScreen() {
         />
       </Section>
       <Section title={t("mobile:wallet.onWeb")}>
-        <Row
-          testID="wallet-web-buy"
-          icon={<ShoppingBag size={20} color={colors.ink} />}
-          label={t("wallet:home.buy")}
-          hint={t("mobile:wallet.buyHint")}
-          onPress={() => router.push(webScreenHref("/wallet/buy") as never)}
-        />
         <Row
           testID="wallet-web-earnings"
           icon={<PiggyBank size={20} color={colors.ink} />}
@@ -114,26 +112,6 @@ function BalanceCard() {
         </Pressable>
       )}
     </View>
-  );
-}
-
-/** What is left of the month's spending limit (「今月はあと ¥1,200 まで使えるよ」); the limit is set behind it. */
-function LimitRow() {
-  const { t, i18n } = useTranslation("wallet");
-  const { colors } = useTheme();
-  const { data: limit } = useSpendingLimit();
-  if (!limit) return null;
-  const line = limitSummary(limit, i18n.language);
-  return (
-    <Section>
-      <Row
-        testID="wallet-limit"
-        icon={<ShieldCheck size={20} color={colors.ink} />}
-        label={t(line.key, line.values)}
-        hint={t("limit.change")}
-        onPress={() => router.push("/wallet/limit")}
-      />
-    </Section>
   );
 }
 

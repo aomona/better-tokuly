@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { wallet } from "@tokuly/api";
-import { uniqueById, walletQueries } from "@tokuly/core/wallet";
+import { uniqueById, walletKeys, walletQueries } from "@tokuly/core/wallet";
 import { asAccount } from "#/features/session/as-account";
 import { api } from "#/lib/api";
 
@@ -34,6 +34,17 @@ export const useDailyBonus = () => useQuery(walletQueries.dailyBonus(walletClien
 
 /** The monthly spending limit and this month's spending. */
 export const useSpendingLimit = () => useQuery(walletQueries.spendingLimit(walletClient));
+
+/** The coin packages on sale and the payment providers of this server (the first is the default). */
+export const usePackages = () =>
+  useQuery({
+    queryKey: walletKeys.packages,
+    queryFn: () => walletClient().listCoinPackages({}),
+  });
+
+/** One purchase of the account; `null` when there is none. Its status is pushed. */
+export const usePurchase = (purchaseId: string) =>
+  useQuery({ ...walletQueries.purchase(walletClient, purchaseId), enabled: purchaseId !== "" });
 
 export function usePurchases() {
   const query = useInfiniteQuery(walletQueries.purchases(walletClient, PAGE_SIZE));

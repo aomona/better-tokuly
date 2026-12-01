@@ -3,8 +3,8 @@
  * history, the daily bonus and the purchases, the cache edits of RPC answers
  * and realtime pushes (the balance with the highest revision wins), and how
  * coins, money and the history are written, and what the monthly spending
- * limit allows. Buying, earnings, payouts and the staff tools stay in the
- * web app until another app has them.
+ * limit allows, where a purchase stands and how a payout request is checked.
+ * The staff tools stay in the web app until another app has them.
  */
 export {
   applyWalletEvent,
@@ -13,6 +13,13 @@ export {
   rememberPayout,
   rememberPurchase,
 } from "./cache";
+export {
+  type CheckoutStep,
+  checkoutStep,
+  parseCoins,
+  payoutMoney,
+  safeCheckoutUrl,
+} from "./checkout";
 export { collectedSteps, countdown, formatCoins, formatMoney, parseMemo } from "./format";
 export { walletKeys } from "./keys";
 export {
@@ -26,4 +33,10 @@ export {
   usedShare,
 } from "./limit";
 export { daysAgo, groupByDay, uniqueById } from "./lists";
+export {
+  PAYOUT_TEXT_MAX,
+  payoutAmountRule,
+  payoutDestinationRule,
+  payoutNoteRule,
+} from "./payout-rules";
 export { walletQueries } from "./queries";

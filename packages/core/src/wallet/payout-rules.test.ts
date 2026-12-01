@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
-import { payoutAmountRule, payoutDestinationRule, payoutNoteRule } from "./rules";
+import { payoutAmountRule, payoutDestinationRule, payoutNoteRule } from "./payout-rules";
 
 const reason = (rule: v.GenericSchema, value: unknown) =>
   v.safeParse(rule, value).issues?.[0]?.message;

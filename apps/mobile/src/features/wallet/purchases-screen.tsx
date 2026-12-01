@@ -6,7 +6,6 @@ import { FlatList, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "#/components/button";
 import { EmptyState, ErrorNote, Spinner } from "#/components/page";
-import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
 import { usePurchases } from "./data";
@@ -30,11 +29,11 @@ function statusKey(status: wallet.PurchaseStatus): string {
 
 /**
  * `/wallet/purchases`: every attempt to buy coins, newest first, with its
- * state as the server has it. Paying, checking and cancelling one happen on
- * its web screen.
+ * state as the server has it. A purchase opens its own screen (paying,
+ * checking, cancelling).
  */
 export function PurchasesScreen() {
-  const { t, i18n } = useTranslation(["wallet", "mobile"]);
+  const { t, i18n } = useTranslation("wallet");
   const { colors } = useTheme();
   const list = usePurchases();
   return (
@@ -54,9 +53,7 @@ export function PurchasesScreen() {
             <Pressable
               testID={`wallet-purchase-${purchase.id}`}
               accessibilityRole="button"
-              onPress={() =>
-                router.push(webScreenHref(`/wallet/purchases/${purchase.id}`) as never)
-              }
+              onPress={() => router.push(`/wallet/purchases/${purchase.id}`)}
               className={`min-h-16 flex-row items-center gap-3 border-b border-line bg-surface px-4 py-3 active:bg-surface-2 ${
                 index === 0 ? "rounded-t-card" : ""
               } ${index === list.purchases.length - 1 ? "rounded-b-card" : ""}`}
@@ -94,20 +91,12 @@ export function PurchasesScreen() {
               title={t("wallet:purchases.empty")}
               body={t("wallet:purchases.emptyBody")}
               action={
-                <Button
-                  variant="secondary"
-                  onPress={() => router.push(webScreenHref("/wallet/buy") as never)}
-                >
+                <Button variant="secondary" onPress={() => router.push("/wallet/buy")}>
                   {t("wallet:purchases.emptyAction")}
                 </Button>
               }
             />
           )
-        }
-        ListHeaderComponent={
-          <Text className="px-1 pb-2 text-xs text-ink-soft">
-            {t("mobile:wallet.purchasesLead")}
-          </Text>
         }
         ListFooterComponent={list.isFetchingNextPage ? <Spinner /> : undefined}
       />

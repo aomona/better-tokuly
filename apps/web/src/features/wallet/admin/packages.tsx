@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fromDate, type Timestamp, toDate, toMillis, wallet } from "@tokuly/api";
-import { formatCoins, formatMoney, walletKeys } from "@tokuly/core/wallet";
+import { formatCoins, formatMoney, parseCoins, walletKeys } from "@tokuly/core/wallet";
 import { lightFormat } from "date-fns";
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +15,6 @@ import { SwitchRow } from "#/components/ui/switch";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { walletAdminClient } from "../api";
-import { parseCoins } from "../format";
 import { StatusChip, type Tone } from "../parts";
 import { Cell, ColumnHeads, Pane, RECORD_ROW } from "./parts";
 

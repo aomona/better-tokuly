@@ -1,7 +1,18 @@
 import { useStore } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { wallet } from "@tokuly/api";
-import { formatCoins, formatMoney, rememberBalance, walletKeys } from "@tokuly/core/wallet";
+import {
+  formatCoins,
+  formatMoney,
+  PAYOUT_TEXT_MAX,
+  parseCoins,
+  payoutAmountRule,
+  payoutDestinationRule,
+  payoutMoney,
+  payoutNoteRule,
+  rememberBalance,
+  walletKeys,
+} from "@tokuly/core/wallet";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -13,9 +24,7 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { earningsClient } from "./api";
-import { parseCoins, payoutMoney } from "./format";
 import { StatusChip, type Tone } from "./parts";
-import { PAYOUT_TEXT_MAX, payoutAmountRule, payoutDestinationRule, payoutNoteRule } from "./rules";
 
 const STATUS: Partial<Record<wallet.PayoutStatus, { key: string; tone: Tone }>> = {
   [wallet.PayoutStatus.PENDING]: { key: "pending", tone: "wait" },

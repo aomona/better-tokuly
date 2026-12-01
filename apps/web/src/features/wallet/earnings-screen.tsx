@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import { Link } from "@tanstack/react-router";
 import { fromDate, toDate, wallet } from "@tokuly/api";
 import { journal } from "@tokuly/core/query";
-import { formatCoins, formatMoney, uniqueById, walletKeys } from "@tokuly/core/wallet";
+import { formatCoins, formatMoney, payoutMoney, uniqueById, walletKeys } from "@tokuly/core/wallet";
 import { ChevronRight, Send } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
@@ -17,7 +17,6 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { earningsClient, PAGE_SIZE } from "./api";
 import { EarningsChart } from "./earnings-chart";
-import { payoutMoney } from "./format";
 import { SectionTitle, Stat } from "./parts";
 import {
   isOpenPayout,

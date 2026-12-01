@@ -106,3 +106,24 @@ web (or its "more" web screen). Web-only by decision are listed as such.
 | `/spaces/<id>` | `spaces/[id]` | 機能が足りない | to be checked: pins, invitations, bans, devices |
 | `/spaces/hangouts/<id>`, `/hangouts/<id>` | `spaces/hangouts/[id]` | 機能が足りない | to be checked: making and managing hangouts |
 | `/news`, `/news/<id>`, `/news/interests`, `/news/sources` | `news/*` | 揃ってる | the staff's removal stays on the web |
+
+## Wallet, stamps and emoji
+
+| Web route | App screen | State | Note |
+|---|---|---|---|
+| `wallet` | `wallet/index` | 揃ってる | balance, limit, login bonus, latest movements; the coin burst on a bonus is missing |
+| `wallet/buy` | `wallet/buy` | 揃ってる | packages, limit, provider tabs, purchase sheet; no in-app store billing: the server has only the development provider and hosted checkout pages (no Google Play billing) |
+| `wallet/history` | `wallet/history` | 揃ってる | |
+| `wallet/limit` | `wallet/limit` | 揃ってる | |
+| `wallet/purchases` | `wallet/purchases/index` | 揃ってる | |
+| `wallet/purchases/$purchaseId` | `wallet/purchases/[purchaseId]` | 揃ってる | checks the provider once on opening (with `proof`), check, cancel, receipt |
+| `wallet/earnings` | web screen | ない | |
+| `wallet/payouts/$payoutId` | web screen | ない | |
+| `stamps`, `stamps/browse` | `stamps/index` | 機能が足りない | not yet audited |
+| `stamps/$packId` | `stamps/[packId]` | 機能が足りない | buying with coins not yet audited |
+| `stamps/library` | `stamps/library` | 機能が足りない | favourites, order, history not yet audited |
+| `stamps/creator/$userId` | web screen | ない | |
+| `stamps/studio`, `stamps/studio/$packId` | web screen | ない | the maker's background removal is #1210's endpoint |
+| `emoji`, `emoji/$name` | `emoji/index`, `emoji/[name]` | 機能が足りない | not yet audited |
+| `emoji/my-deck` | web screen | ない | |
+| `emoji/new-emoji`, `emoji/submissions`, `emoji/submissions/$emojiId` | web screen | ない | |

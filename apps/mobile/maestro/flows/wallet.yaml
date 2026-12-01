@@ -1,5 +1,5 @@
 appId: app.tokuly.mobile
-name: See the coins, claim the login bonus once, open the history, a movement and the purchases
+name: See the coins, claim the login bonus once, open the history, a movement, buy coins and open the purchases
 env:
   PASSWORD: tokuly-e2e-pass
 ---
@@ -57,7 +57,24 @@ env:
     timeout: 15000
 - runFlow: ../subflows/back.yaml
 
-# The purchases, with the one the script made.
+# The coin shop: a package with the development provider settles at once.
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: wallet-buy }
+- extendedWaitUntil:
+    visible: { id: "wallet-buy-screen" }
+    timeout: 15000
+- tapOn: { id: "wallet-package-.*", index: 0 }
+- tapOn: { id: "wallet-purchase-confirm" }
+- extendedWaitUntil:
+    visible: { id: "wallet-purchase-done" }
+    timeout: 15000
+- assertVisible: { id: "wallet-purchase-total" }
+- takeScreenshot: 55-wallet-bought
+- tapOn: { id: "wallet-purchase-done" }
+- runFlow: ../subflows/back.yaml
+
+# The purchases, with the two bought; one opens as a receipt.
 - runFlow:
     file: ../subflows/tap-in-view.yaml
     env: { ID: wallet-purchases }
@@ -66,3 +83,8 @@ env:
     timeout: 15000
 - assertVisible: { id: "wallet-purchase-completed" }
 - takeScreenshot: 54-wallet-purchases
+- tapOn: { id: "wallet-purchase-[0-9a-f]{8}-.*", index: 0 }
+- extendedWaitUntil:
+    visible: { id: "wallet-purchase-receipt" }
+    timeout: 15000
+- takeScreenshot: 56-wallet-receipt

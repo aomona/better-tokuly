@@ -22,7 +22,6 @@ import { Button } from "#/components/button";
 import { Sheet } from "#/components/sheet";
 import { currentAccount, isActive } from "#/features/session/account";
 import { useMe } from "#/features/session/store";
-import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
 import { GiftBubble, tierColors } from "./chat-line";
@@ -283,7 +282,7 @@ export function GiftSheet({
                 variant="lime"
                 onPress={() => {
                   close();
-                  router.push(webScreenHref("/wallet/buy") as never);
+                  router.push("/wallet/buy");
                 }}
               >
                 {t("gift.buyCoins")}

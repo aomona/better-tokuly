@@ -1,6 +1,6 @@
 import { toDate, toMillis, wallet } from "@tokuly/api";
 import { compactAge } from "@tokuly/core/format";
-import { formatCoins, parseMemo } from "@tokuly/core/wallet";
+import { formatCoins, limitSummary, parseMemo } from "@tokuly/core/wallet";
 import { router } from "expo-router";
 import {
   ArrowLeftRight,
@@ -9,17 +9,21 @@ import {
   Landmark,
   type LucideIcon,
   Radio,
+  ShieldCheck,
   ShoppingBag,
   ShoppingCart,
   Smile,
   Undo2,
   Wrench,
 } from "lucide-react-native";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { ActionSheet } from "#/components/action-sheet";
 import { Avatar } from "#/components/avatar";
+import { Row, Section } from "#/components/page";
 import { type ColorName, INK_ON_BRIGHT, useTheme } from "#/lib/theme";
+import { useSpendingLimit } from "./data";
 
 /** A coin amount as the app writes it: the coin, then the number (`signed`: with + or −). */
 export function coinText(amount: bigint, signed = false): string {
@@ -214,5 +218,51 @@ export function EntrySheet({
         ))}
       </View>
     </ActionSheet>
+  );
+}
+
+/** What is left of the month's spending limit (「今月はあと ¥1,200 まで使えるよ」); the limit is set behind it. */
+export function LimitRow() {
+  const { t, i18n } = useTranslation("wallet");
+  const { colors } = useTheme();
+  const { data: limit } = useSpendingLimit();
+  if (!limit) return null;
+  const line = limitSummary(limit, i18n.language);
+  return (
+    <Section>
+      <Row
+        testID="wallet-limit"
+        icon={<ShieldCheck size={20} color={colors.ink} />}
+        label={t(line.key, line.values)}
+        hint={t("limit.change")}
+        onPress={() => router.push("/wallet/limit")}
+      />
+    </Section>
+  );
+}
+
+/** One line of a receipt: what, and its value on the right. */
+export function Fact({
+  label,
+  children,
+  last,
+}: {
+  label: string;
+  children: ReactNode;
+  last?: boolean;
+}) {
+  return (
+    <View className={`flex-row items-center gap-3 py-3 ${last ? "" : "border-b border-line"}`}>
+      <Text className="text-sm text-ink-soft">{label}</Text>
+      <View className="flex-1 items-end">
+        {typeof children === "string" ? (
+          <Text selectable className="text-right font-bold text-ink">
+            {children}
+          </Text>
+        ) : (
+          children
+        )}
+      </View>
+    </View>
   );
 }

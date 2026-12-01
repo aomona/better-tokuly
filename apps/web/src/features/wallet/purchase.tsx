@@ -1,6 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toMillis, wallet } from "@tokuly/api";
-import { countdown, rememberBalance, rememberPurchase } from "@tokuly/core/wallet";
+import {
+  type CheckoutStep,
+  checkoutStep,
+  countdown,
+  rememberBalance,
+  rememberPurchase,
+  safeCheckoutUrl,
+} from "@tokuly/core/wallet";
 import { CircleCheck, CircleX, Clock3, ExternalLink, FlaskConical, Hourglass } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -11,7 +18,6 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { walletClient } from "./api";
 import { CoinBurst, useCoinBurst } from "./celebration";
-import { type CheckoutStep, checkoutStep, safeCheckoutUrl } from "./format";
 import { StatusChip, type Tone } from "./parts";
 
 /** Name of the built-in provider that hands out coins without taking money. */

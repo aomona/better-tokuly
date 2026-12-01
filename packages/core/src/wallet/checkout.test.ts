@@ -1,6 +1,6 @@
 import { wallet } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
-import { checkoutStep, parseCoins, payoutMoney, safeCheckoutUrl } from "./format";
+import { checkoutStep, parseCoins, payoutMoney, safeCheckoutUrl } from "./checkout";
 
 describe("payoutMoney", () => {
   it("applies the rate per 100 coins and rounds down", () => {

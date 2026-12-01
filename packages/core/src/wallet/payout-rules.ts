@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { parseCoins } from "./format";
+import { parseCoins } from "./checkout";
 
 /**
  * The rules of the payout request form as it checks them before sending:

@@ -462,8 +462,6 @@ export default {
   },
   wallet: {
     onWeb: "Open on the web",
-    buyHint: "Coins are bought on the web screens",
-    purchasesLead: "Tap a purchase to open its details (on the web)",
   },
   emoji: {
     pick: "Emoji",
