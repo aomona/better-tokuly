@@ -897,6 +897,22 @@
 # (TOKULY_NEWS_TAG_KEYWORDS; console; restart: api, worker)
 # news_tag_keywords = ""
 
+# Directory of a trained ONNX news ranker (`model.onnx`, `tokenizer.json`, `manifest.json`; see
+# `tools/news-recommender`). Off unless this and `news_ranker_model_sha256` are both set; a missing
+# or mismatched artifact keeps the deterministic ranking.
+# (TOKULY_NEWS_RANKER_MODEL_DIR; restart: api, worker)
+# news_ranker_model_dir = ""  # not set by default
+
+# SHA-256 (hex) the ranker's `model.onnx` must have: the deployment pins the exact weights it runs,
+# whatever the directory holds.
+# (TOKULY_NEWS_RANKER_MODEL_SHA256; restart: api, worker)
+# news_ranker_model_sha256 = ""  # not set by default
+
+# The ONNX Runtime library the ranker loads (its GPU build has the CUDA provider). A process loads
+# one: name the same file as `stamp_onnxruntime`.
+# (TOKULY_NEWS_RANKER_ONNXRUNTIME; restart: api, worker)
+# news_ranker_onnxruntime = "libonnxruntime.so"
+
 [chat]
 
 # LiveKit server API (Twirp) endpoint, e.g. `http://livekit:7880`. Calls are disabled unless this,

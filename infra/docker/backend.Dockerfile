@@ -123,6 +123,7 @@ COPY LICENSE docs/third-party.md /usr/share/doc/tokuly/
 USER tokuly
 WORKDIR /var/lib/tokuly
 ENV TOKULY_LOG_FORMAT=json \
-    TOKULY_STAMP_ONNXRUNTIME=/usr/local/lib/onnxruntime/libonnxruntime.so
+    TOKULY_STAMP_ONNXRUNTIME=/usr/local/lib/onnxruntime/libonnxruntime.so \
+    TOKULY_NEWS_RANKER_ONNXRUNTIME=/usr/local/lib/onnxruntime/libonnxruntime.so
 ENTRYPOINT ["tini", "--", "tokuly"]
 CMD ["api"]

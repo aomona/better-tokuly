@@ -1,5 +1,6 @@
 //! Feed-specific settings.
 use clap::Args;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Args)]
 pub struct FeedConfig {
@@ -119,6 +120,29 @@ pub struct FeedConfig {
     /// Empty uses the built-in dictionary; `-` disables keyword tagging.
     #[arg(id = "news_tag_keywords", long = "news-tag-keywords", env = "TOKULY_NEWS_TAG_KEYWORDS", default_value = "")]
     pub news_tag_keywords: String,
+
+    /// Directory of a trained ONNX news ranker (`model.onnx`, `tokenizer.json`,
+    /// `manifest.json`; see `tools/news-recommender`). Off unless this and
+    /// `news_ranker_model_sha256` are both set; a missing or mismatched
+    /// artifact keeps the deterministic ranking.
+    #[arg(id = "news_ranker_model_dir", long = "news-ranker-model-dir", env = "TOKULY_NEWS_RANKER_MODEL_DIR")]
+    pub news_ranker_model_dir: Option<PathBuf>,
+
+    /// SHA-256 (hex) the ranker's `model.onnx` must have: the deployment pins
+    /// the exact weights it runs, whatever the directory holds.
+    #[arg(id = "news_ranker_model_sha256", long = "news-ranker-model-sha256", env = "TOKULY_NEWS_RANKER_MODEL_SHA256")]
+    pub news_ranker_model_sha256: Option<String>,
+
+    /// The ONNX Runtime library the ranker loads (its GPU build has the CUDA
+    /// provider). A process loads one: name the same file as
+    /// `stamp_onnxruntime`.
+    #[arg(
+        id = "news_ranker_onnxruntime",
+        long = "news-ranker-onnxruntime",
+        env = "TOKULY_NEWS_RANKER_ONNXRUNTIME",
+        default_value = "libonnxruntime.so"
+    )]
+    pub news_ranker_onnxruntime: PathBuf,
 }
 
 impl Default for FeedConfig {
@@ -138,6 +162,9 @@ impl Default for FeedConfig {
             news_random_share_percent: 20,
             news_affinity_half_life_days: 30,
             news_tag_keywords: String::new(),
+            news_ranker_model_dir: None,
+            news_ranker_model_sha256: None,
+            news_ranker_onnxruntime: PathBuf::from("libonnxruntime.so"),
         }
     }
 }

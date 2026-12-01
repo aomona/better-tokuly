@@ -184,6 +184,14 @@ news_sources ──(scheduler / RefreshNewsSources)──▶ feed.news.fetch job
   of the positions, evenly spaced, with random recent articles the reader has
   not opened, flagged `random_pick`. The order of a reading session is kept in
   Valkey for 30 minutes and can be rebuilt from the cursor alone.
+  Optionally (off by default), a trained model reranks up to 64 top
+  non-random, unopened articles from the reader's recent clicks and the
+  articles' outlet, tags and age: when `TOKULY_NEWS_RANKER_MODEL_DIR` holds an
+  artifact from `tools/news-recommender` whose `model.onnx` has the pinned
+  `TOKULY_NEWS_RANKER_MODEL_SHA256`. ONNX Runtime is loaded at run time, as
+  for the stamp cut-out (the image's GPU build): the GPU when CUDA can run, the
+  CPU otherwise. Anything missing or mismatched keeps the ranking above; click
+  history never leaves the server.
 - **Pictures** (an article's image, a source's icon) are stored as the feed
   gives them and handed out only as URLs of media's image proxy
   (`/media/link-image/…`, see [media](media.md)): in articles, sources (the
@@ -230,6 +238,9 @@ Computing a recap that is not cached is limited to 20 per user and minute
 | `TOKULY_NEWS_RANDOM_SHARE_PERCENT` | `20` | share of random picks in the recommended order (0–100) |
 | `TOKULY_NEWS_AFFINITY_HALF_LIFE_DAYS` | `30` | half-life of a reader's interest in a tag |
 | `TOKULY_NEWS_TAG_KEYWORDS` | empty | keyword dictionary `tag=keyword|keyword;tag=…`; empty = built-in dictionary, `-` = none |
+| `TOKULY_NEWS_RANKER_MODEL_DIR` | unset | the trained ranker's directory (`model.onnx`, `tokenizer.json`, `manifest.json`); off unless set with the next one |
+| `TOKULY_NEWS_RANKER_MODEL_SHA256` | unset | SHA-256 the ranker's `model.onnx` must have |
+| `TOKULY_NEWS_RANKER_ONNXRUNTIME` | `libonnxruntime.so` | the ONNX Runtime library it loads; the same file as `TOKULY_STAMP_ONNXRUNTIME` (a process loads one) |
 
 No new infrastructure: PostgreSQL, Valkey (caches, locks, rate limits),
 NATS (events, the fetch job) and outgoing HTTP(S) from worker processes to
