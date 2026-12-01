@@ -11,6 +11,7 @@ dist/
 .vite/
 *.tsbuildinfo
 backend/target/
+sdk/rust/target/
 apps/studio/src-tauri/target/
 apps/studio/src-tauri/gen/
 

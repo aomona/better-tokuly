@@ -1,0 +1,72 @@
+# SDK: Rust: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Rust"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/rust/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-rust.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/rust/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-rust.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-rust:
+    name: "SDK: Rust"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: clippy, rustfmt
+      # Saved on main only, like the backend jobs: per-branch caches would fill the 10 GB limit.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: sdk/rust
+          shared-key: sdk-rust
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Install the generator dependency
+        run: pip install -r sdk/rust/codegen/requirements.txt
+      - name: Regenerate from sdk/ir and sdk/catalog
+        working-directory: sdk/rust
+        run: |
+          python3 codegen/generate.py
+          cargo fmt
+      - name: Generated output is current
+        run: git diff --exit-code -- sdk/rust/src/gen
+      - name: Format check
+        working-directory: sdk/rust
+        run: cargo fmt --check
+      - name: Lint
+        working-directory: sdk/rust
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Contract tests
+        working-directory: sdk/rust
+        run: cargo test --locked
