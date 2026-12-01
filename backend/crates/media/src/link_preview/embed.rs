@@ -192,7 +192,7 @@ mod tests {
             embed("https://tokuly.example/live/0190a1b2-0000-7000-8000-000000000001"),
             Some(("tokuly", "live/0190a1b2-0000-7000-8000-000000000001".into()))
         );
-        assert_eq!(embed("https://tokuly.example/@tokuzou"), Some(("tokuly", "user/tokuzou".into())));
+        assert_eq!(embed("https://tokuly.example/@alice"), Some(("tokuly", "user/alice".into())));
         assert_eq!(embed("https://tokuly.example/channel/@games"), Some(("tokuly", "channel/games".into())));
         assert_eq!(embed("https://tokuly.example/notes/abc/replies"), Some(("tokuly", "note/abc".into())));
         assert_eq!(embed("https://tokuly.example/g/neko"), Some(("tokuly", "community/neko".into())));

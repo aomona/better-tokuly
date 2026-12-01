@@ -580,7 +580,7 @@ mod tests {
 
     #[test]
     fn handles_normalize_and_reject_bad_input() {
-        assert_eq!(normalize_handle("@Toku_Zou-1").unwrap(), "toku_zou-1");
+        assert_eq!(normalize_handle("@Alice_B-1").unwrap(), "alice_b-1");
         assert_eq!(normalize_handle("ab"), Err("INVALID_FORMAT"));
         assert_eq!(normalize_handle("_abc"), Err("INVALID_FORMAT"));
         assert_eq!(normalize_handle("日本語です"), Err("INVALID_FORMAT"));
@@ -611,7 +611,7 @@ mod tests {
             assert_eq!(claimable_handle(lookalike), Err("RESERVED"), "{lookalike}");
             assert_eq!(validate_handle(lookalike).unwrap_err().reason, "HANDLE_RESERVED", "{lookalike}");
         }
-        for fine in ["toku_zou", "badminton", "staffordshire", "kaito_2009", "admiral"] {
+        for fine in ["tokumei", "badminton", "staffordshire", "kaito_2009", "admiral"] {
             assert_eq!(claimable_handle(fine).as_deref(), Ok(fine), "{fine}");
         }
         // Lookups of existing handles are not affected.
@@ -620,7 +620,7 @@ mod tests {
 
     #[test]
     fn display_names_count_graphemes_not_bytes() {
-        assert_eq!(validate_display_name("  とくぞう👨‍👩‍👧  ").unwrap(), "とくぞう👨‍👩‍👧");
+        assert_eq!(validate_display_name("  ありす👨‍👩‍👧  ").unwrap(), "ありす👨‍👩‍👧");
         assert!(validate_display_name("").is_err());
         assert!(validate_display_name(&"あ".repeat(41)).is_err());
         assert!(validate_display_name(&"あ".repeat(40)).is_ok());

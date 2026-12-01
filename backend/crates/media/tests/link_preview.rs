@@ -315,7 +315,7 @@ async fn own_pages_are_embeds_and_input_is_validated() {
 async fn callers_are_rate_limited() {
     let h = loopback_harness().await;
     let alice = h.app.user("alice").await;
-    let request = GetLinkPreviewRequest { url: "http://localhost:8080/@tokuzou".into(), ..Default::default() };
+    let request = GetLinkPreviewRequest { url: "http://localhost:8080/@alice".into(), ..Default::default() };
     for _ in 0..60 {
         let _: GetLinkPreviewResponse = h.rpc("GetLinkPreview", Some(&alice), &request).await.unwrap();
     }

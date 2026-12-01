@@ -187,8 +187,8 @@ mod tests {
     fn row() -> UserDocRow {
         UserDocRow {
             id: Uuid::now_v7(),
-            handle: "toku_zou".into(),
-            display_name: "とくぞう".into(),
+            handle: "alice_b".into(),
+            display_name: "ありす".into(),
             bio: "渋谷によくいます".into(),
             avatar: Some(serde_json::json!({ "assetId": "a", "url": "https://cdn.example/a.webp", "width": 256 })),
             verified: false,
@@ -207,14 +207,14 @@ mod tests {
         assert_eq!(doc.kind, "user");
         assert_eq!(doc.id, user.id);
         assert_eq!(doc.owner_id, Some(user.id), "blocking the user hides their own document");
-        assert_eq!(doc.title, "とくぞう");
-        assert_eq!(doc.handle.as_deref(), Some("toku_zou"));
+        assert_eq!(doc.title, "ありす");
+        assert_eq!(doc.handle.as_deref(), Some("alice_b"));
         assert_eq!(doc.text, "渋谷によくいます");
-        assert_eq!(doc.path, "/u/toku_zou");
+        assert_eq!(doc.path, "/u/alice_b");
         assert_eq!(doc.image_url.as_deref(), Some("https://cdn.example/a.webp"));
         assert_eq!(doc.created_at, 1_750_000_000);
         assert_eq!(doc.score, 40.0);
-        assert_eq!(doc.extra, serde_json::json!({ "handle": "toku_zou", "verified": false }));
+        assert_eq!(doc.extra, serde_json::json!({ "handle": "alice_b", "verified": false }));
     }
 
     #[test]
@@ -255,7 +255,7 @@ mod tests {
         assert_eq!(verified.document(None, false).unwrap().score, 40.0 + VERIFIED_BONUS);
         let nameless = UserDocRow { display_name: "  ".into(), avatar: None, ..row() };
         let doc = nameless.document(None, false).unwrap();
-        assert_eq!(doc.title, "toku_zou");
+        assert_eq!(doc.title, "alice_b");
         assert_eq!(doc.image_url, None);
     }
 }
