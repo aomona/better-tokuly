@@ -1,0 +1,14 @@
+# .NET build outputs (regenerable via `dotnet build`)
+bin/
+obj/
+# C# sources produced by tools/generate.sh (see README.md); CI regenerates
+# them before building, so they must not be committed.
+src/Tokuly.Sdk/Generated/
+# Test result artifacts (regenerable via `dotnet test`)
+TestResults/
+# NuGet fallback folders / local feeds (packages restore from nuget.org)
+*.nupkg
+# Rider / VS Code workspace state
+.idea/
+.vscode/
+.vs/
