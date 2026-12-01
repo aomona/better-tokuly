@@ -1,5 +1,6 @@
 import { type moments, toDate } from "@tokuly/api";
 import { monthOfDay } from "@tokuly/core/history";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
@@ -69,7 +70,7 @@ export function MomentYearRecapScreen() {
   const activeMonths = monthsReady
     ? responses.filter((month) => month.postedCount > 0).length
     : null;
-  const title = new Intl.DateTimeFormat(i18n.language, {
+  const title = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     year: "numeric",
     timeZone: "UTC",
   }).format(utcDate(selectedYear));
@@ -160,10 +161,13 @@ export function MomentYearRecapScreen() {
           const available = month <= monthCount;
           const loading = available && query?.isPending === true;
           const failed = available && query?.isError === true;
-          const label = new Intl.DateTimeFormat(i18n.language, {
-            month: "long",
-            timeZone: "UTC",
-          }).format(utcDate(selectedYear, month - 1));
+          const label = new Intl.DateTimeFormat(
+            formatterLocale(i18n.language, Intl.DateTimeFormat),
+            {
+              month: "long",
+              timeZone: "UTC",
+            },
+          ).format(utcDate(selectedYear, month - 1));
           const accessibilityLabel = loading
             ? t("recap.loadingMonth", { month: label })
             : failed

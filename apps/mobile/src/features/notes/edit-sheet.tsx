@@ -9,6 +9,7 @@ import {
   notesKeys,
   patchNote,
 } from "@tokuly/core/notes";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, ScrollView, Text, TextInput, View } from "react-native";
@@ -91,7 +92,7 @@ export function HistorySheet({ note, onClose }: { note: notes.Note; onClose(): v
   const { t, i18n } = useTranslation("notes");
   const query = useQuery(noteEditsQuery(noteClient, note.id));
   const time = (ms: number) =>
-    new Intl.DateTimeFormat(i18n.language, {
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
       month: "short",
       day: "numeric",
       hour: "2-digit",

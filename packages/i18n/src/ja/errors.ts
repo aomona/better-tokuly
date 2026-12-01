@@ -5,6 +5,16 @@
  * namespace, used when it names itself (`errorMessage(error, { namespace })`).
  */
 export default {
+  INVALID_PATH: "Tokulyのページを開くリンクではありません",
+  REFRESH_TOKEN_REUSE: "安全のためセッションを終了しました。もう一度ログインしてください。",
+  route: {
+    webGlTitle: "このブラウザでは地図を表示できません",
+    title: "うまくいきませんでした",
+    webGlBody:
+      "WebGL2 に対応したブラウザ、またはハードウェアアクセラレーションを有効にしてお試しください。",
+    body: "もう一度ためすと直ることがあるよ。",
+    retry: "もう一度ためす",
+  },
   generic: "うまくいかなかったよ…もう一度ためしてね",
   network: "通信できなかったよ。接続を確認してね!",
   uploadTooLarge: "ファイルが大きすぎてアップロードできなかったよ",

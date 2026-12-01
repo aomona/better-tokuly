@@ -230,7 +230,7 @@ export function CreateCommunityScreen() {
         testID="community-tags"
         label={t("form.tags")}
         hint={t("form.tagsHint")}
-        placeholder="#文化祭 #体育祭"
+        placeholder={t("examples.mobileTags")}
         value={draft.tags}
         autoCapitalize="none"
         error={problem("tags")}

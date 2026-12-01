@@ -1,6 +1,7 @@
 import { community, toMillis } from "@tokuly/api";
 import { can, placesLeft } from "@tokuly/core/community";
 import { DEFAULT_TIME_ZONE, zonedTime } from "@tokuly/core/format";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { router } from "expo-router";
 import { CalendarPlus } from "lucide-react-native";
 import { useState } from "react";
@@ -105,10 +106,13 @@ function EventCard({ event, handle }: { event: community.CalendarEvent; handle: 
   const start = event.startsAt ? toMillis(event.startsAt) : 0;
   const [, , day = ""] = zonedTime(start, zone).date.split("-");
   const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(i18n.language, { ...options, timeZone: zone }).format(new Date(start));
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+      ...options,
+      timeZone: zone,
+    }).format(new Date(start));
   const month = part({ month: "short" });
   const weekday = part({ weekday: "short" });
-  const time = new Intl.DateTimeFormat(i18n.language, {
+  const time = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: zone,

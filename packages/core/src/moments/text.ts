@@ -1,3 +1,4 @@
+import { formatterLocale } from "@tokuly/i18n/language";
 import type { i18n as I18n } from "i18next";
 import { durationClock } from "../format";
 import { parseDay } from "../format/days";
@@ -23,5 +24,9 @@ export function countdownText(leftMs: number): string {
 /** A moment's `YYYY-MM-DD` day in words ("2026年11月23日", "November 23, 2026"); the text itself when it is not a day. */
 export function momentDayLabel(date: string, language: string): string {
   const day = parseDay(date);
-  return day ? new Intl.DateTimeFormat(language, { dateStyle: "long" }).format(day) : date;
+  return day
+    ? new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
+        dateStyle: "long",
+      }).format(day)
+    : date;
 }

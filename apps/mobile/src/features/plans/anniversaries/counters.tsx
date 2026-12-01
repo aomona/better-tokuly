@@ -8,6 +8,7 @@ import {
   planKeys,
 } from "@tokuly/core/plans";
 import { localized } from "@tokuly/core/quest";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { router } from "expo-router";
 import { ChevronRight, Plus } from "lucide-react-native";
 import { useState } from "react";
@@ -143,9 +144,10 @@ export function BirthdaysSection() {
     },
   });
   const dayText = (month: number, day: number) =>
-    new Intl.DateTimeFormat(i18n.language, { month: "long", day: "numeric" }).format(
-      new Date(2024, month - 1, day),
-    );
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+      month: "long",
+      day: "numeric",
+    }).format(new Date(2024, month - 1, day));
   return (
     <View testID="birthdays" className="gap-2">
       <Text className="px-1 text-base font-black text-ink">{t("birthday.title")}</Text>

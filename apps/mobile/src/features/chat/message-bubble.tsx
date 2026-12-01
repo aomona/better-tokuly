@@ -42,6 +42,7 @@ function MessageText({ message, mine }: { message: chat.Message; mine: boolean }
   return (
     <Text
       selectable
+      style={{ writingDirection: "auto", textAlign: "auto" }}
       className={`${big ? "text-5xl" : "text-base"} ${mine ? "text-on-brand" : "text-ink"}`}
     >
       {tokens.map((token, index) =>

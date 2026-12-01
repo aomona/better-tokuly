@@ -33,7 +33,7 @@
 use std::{collections::HashMap, time::Duration};
 
 use serde::{Deserialize, Serialize};
-use tokuly_core::{outbound::Localized, prelude::*};
+use tokuly_core::{prelude::*, server_locale};
 use tokuly_identity::bots;
 use tokuly_proto::chat as pb;
 use tokuly_social::graph;
@@ -102,25 +102,14 @@ enum Fixed {
 }
 
 impl Fixed {
-    fn text(self) -> Localized {
-        match self {
-            Self::Limited => Localized::new(
-                "いっぱい話しかけてくれてありがとう！ちょっと休憩するね☕ また少しあとで話しかけてね！",
-                "Thanks for all the messages! I'm taking a short break ☕ Talk to me again in a bit!",
-            ),
-            Self::AssistOff => Localized::new(
-                "AI アシストがオフになってるみたい！チャットの AI 設定でオンにしたら、また話しかけてね🙌",
-                "Looks like your AI assistant is switched off! Turn it on in the chat's AI settings and talk to me again 🙌",
-            ),
-            Self::Unavailable => Localized::new(
-                "いまちょっと調子が悪いみたい…ごめんね🙏 少しあとでもう一回話しかけてね！",
-                "I can't answer right now, sorry 🙏 Try again in a little while!",
-            ),
-            Self::Refused => Localized::new(
-                "ごめんね、それにはお答えできないんだ🙏 ほかのことなら気軽に聞いてね！",
-                "Sorry, I can't help with that one 🙏 Ask me anything else!",
-            ),
-        }
+    fn text(self, locale: &str) -> &'static str {
+        let key = match self {
+            Self::Limited => "chat.bot.limited",
+            Self::AssistOff => "chat.bot.assistOff",
+            Self::Unavailable => "chat.bot.unavailable",
+            Self::Refused => "chat.bot.refused",
+        };
+        server_locale::catalog(locale).text(key)
     }
 }
 
@@ -235,7 +224,7 @@ impl Chat {
             .await?;
         let text = match answer {
             Answer::Text(text) => text,
-            Answer::Fixed(fixed) => fixed.text().pick(&self.locale_of(asker).await?).to_owned(),
+            Answer::Fixed(fixed) => fixed.text(&self.locale_of(asker).await?).to_owned(),
         };
         match self.post_as_bot(bot, &question, &text).await {
             Ok(reply_id) => {
@@ -535,9 +524,8 @@ mod tests {
     #[test]
     fn every_fixed_answer_speaks_both_languages() {
         for fixed in [Fixed::Limited, Fixed::AssistOff, Fixed::Unavailable, Fixed::Refused] {
-            let text = fixed.text();
-            assert_ne!(text.pick("ja"), text.pick("en"), "{fixed:?}");
-            assert!(text.pick("ja").chars().count() <= MAX_ANSWER_CHARS);
+            assert_ne!(fixed.text("ja"), fixed.text("en"), "{fixed:?}");
+            assert!(fixed.text("ja").chars().count() <= MAX_ANSWER_CHARS);
         }
     }
 }

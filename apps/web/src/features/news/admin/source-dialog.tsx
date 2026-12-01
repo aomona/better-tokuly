@@ -180,7 +180,7 @@ export function SourceDialog({
           }
           value={tagsText}
           onChange={edit(setTagsText)}
-          placeholder="tech, ゲーム"
+          placeholder={t("sourceTagExample")}
           autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}

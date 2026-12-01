@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { en, ja, NAMESPACES, normalizeLanguage } from "./index";
+import { catalogProblems } from "./catalog-check";
+import { en, ja, NAMESPACES, normalizeLanguage, SUPPORTED_LANGUAGES } from "./index";
+import { loadNamespace } from "./load";
+import { resources } from "./native";
 
 /** Every leaf of a strings file as "a.b.c". */
 function paths(value: unknown, prefix = ""): string[] {
@@ -43,6 +46,20 @@ describe("normalizeLanguage", () => {
     expect(normalizeLanguage(undefined)).toBe("ja");
     expect(normalizeLanguage("ja-JP")).toBe("ja");
     expect(normalizeLanguage("en-US")).toBe("en");
-    expect(normalizeLanguage("fr")).toBe("en");
+    expect(normalizeLanguage("x-private")).toBe("en");
   });
 });
+
+for (const language of SUPPORTED_LANGUAGES.filter((code) => code !== "ja" && code !== "en")) {
+  describe(`${language} shared catalog`, () => {
+    it("has all namespaces in both loaders, with the required plural forms and placeholders", async () => {
+      const native = resources[language];
+      expect(Object.keys(native ?? {}).sort()).toEqual([...NAMESPACES].sort());
+      for (const namespace of NAMESPACES) {
+        const translated = await loadNamespace(language, namespace);
+        expect(translated, namespace).toEqual(native?.[namespace]);
+        expect(catalogProblems(en[namespace], translated, language), namespace).toEqual([]);
+      }
+    });
+  });
+}

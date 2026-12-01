@@ -1,5 +1,7 @@
+import { languageDirection, normalizeLanguage } from "@tokuly/i18n/language";
 import { ChevronRight } from "lucide-react-native";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PullRefreshControl } from "#/lib/pull-refresh";
@@ -78,6 +80,8 @@ export function Row({
   testID?: string;
 }) {
   const { colors } = useTheme();
+  const { i18n } = useTranslation("common");
+  const direction = languageDirection(normalizeLanguage(i18n.language));
   return (
     <Pressable
       testID={testID}
@@ -87,13 +91,22 @@ export function Row({
     >
       {icon}
       <View className="flex-1">
-        <Text className={`text-base font-bold ${danger ? "text-danger" : "text-ink"}`}>
+        <Text
+          style={{ writingDirection: "auto" }}
+          className={`text-base font-bold ${danger ? "text-danger" : "text-ink"}`}
+        >
           {label}
         </Text>
         {hint && <Text className="text-xs text-ink-soft">{hint}</Text>}
       </View>
       {badge ? <CountBadge count={badge} /> : null}
-      {!danger && <ChevronRight size={18} color={colors["ink-faint"]} />}
+      {!danger && (
+        <ChevronRight
+          style={{ transform: [{ scaleX: direction === "rtl" ? -1 : 1 }] }}
+          size={18}
+          color={colors["ink-faint"]}
+        />
+      )}
     </Pressable>
   );
 }

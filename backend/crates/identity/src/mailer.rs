@@ -2,7 +2,10 @@
 use std::{future::Future, time::Duration};
 
 use askama::Template;
-use tokuly_core::prelude::*;
+use tokuly_core::{
+    prelude::*,
+    server_locale::{self, Catalog},
+};
 
 use crate::Identity;
 
@@ -14,6 +17,8 @@ const SENDING: Duration = Duration::from_secs(5 * 60);
 const SENT: Duration = Duration::from_secs(31 * 24 * 3600);
 
 struct Mail {
+    language: &'static str,
+    direction: &'static str,
     subject: String,
     heading: String,
     body: String,
@@ -22,8 +27,20 @@ struct Mail {
     footer: String,
 }
 
-fn japanese(locale: &str) -> bool {
-    locale.to_ascii_lowercase().starts_with("ja")
+impl Mail {
+    fn new(catalog: &Catalog, key: &str, url: String) -> Self {
+        let text = |field| catalog.text(&format!("mail.{key}.{field}")).to_owned();
+        Self {
+            language: catalog.language,
+            direction: catalog.direction,
+            subject: text("subject"),
+            heading: text("heading"),
+            body: text("body"),
+            button: text("button"),
+            url,
+            footer: text("footer"),
+        }
+    }
 }
 
 /// A mail's HTML part: the layout of `templates/mail.html`, every value escaped.
@@ -81,109 +98,32 @@ impl Identity {
         changing: bool,
     ) -> AppResult<()> {
         let url = self.core.web_url(&format!("verify-email?token={token}"));
-        let mail = if japanese(locale) {
-            Mail {
-                subject: "【Tokuly】メールアドレスの確認".into(),
-                heading: if changing {
-                    "新しいメールアドレスを確認しよう！".into()
-                } else {
-                    "Tokulyへようこそ！".into()
-                },
-                body: "下のボタンを押して、メールアドレスの確認を完了してください。このリンクは24時間有効です。".into(),
-                button: "メールアドレスを確認".into(),
-                url,
-                footer: "このメールに心当たりがない場合は、何もせずに破棄してください。".into(),
-            }
-        } else {
-            Mail {
-                subject: "Confirm your email for Tokuly".into(),
-                heading: if changing { "Confirm your new email address".into() } else { "Welcome to Tokuly!".into() },
-                body: "Tap the button below to confirm your email address. The link is valid for 24 hours.".into(),
-                button: "Confirm email".into(),
-                url,
-                footer: "If you did not request this, you can safely ignore this email.".into(),
-            }
-        };
+        let catalog = server_locale::catalog(locale);
+        let mut mail = Mail::new(catalog, "verification", url);
+        if changing {
+            mail.heading = catalog.text("mail.verification.changeHeading").to_owned();
+        }
         self.deliver(to, mail).await
     }
 
     pub(crate) async fn send_password_reset_mail(&self, to: &str, locale: &str, token: &str) -> AppResult<()> {
         let url = self.core.web_url(&format!("reset-password?token={token}"));
-        let mail = if japanese(locale) {
-            Mail {
-                subject: "【Tokuly】パスワードの再設定".into(),
-                heading: "パスワードを再設定しよう".into(),
-                body: "下のボタンから新しいパスワードを設定できます。このリンクは1時間有効で、一度だけ使えます。"
-                    .into(),
-                button: "パスワードを再設定".into(),
-                url,
-                footer: "再設定を依頼していない場合は、このメールを無視してください。パスワードは変更されません。"
-                    .into(),
-            }
-        } else {
-            Mail {
-                subject: "Reset your Tokuly password".into(),
-                heading: "Reset your password".into(),
-                body: "Use the button below to choose a new password. The link is valid for 1 hour and works once."
-                    .into(),
-                button: "Reset password".into(),
-                url,
-                footer: "If you did not ask for this, ignore this email and your password stays the same.".into(),
-            }
-        };
-        self.deliver(to, mail).await
+        self.deliver(to, Mail::new(server_locale::catalog(locale), "passwordReset", url)).await
     }
 
     pub(crate) async fn send_data_export_mail(&self, to: &str, locale: &str, download_url: &str) -> AppResult<()> {
-        let mail = if japanese(locale) {
-            Mail {
-                subject: "【Tokuly】データのエクスポートが完了しました".into(),
-                heading: "データの準備ができました".into(),
-                body: "リクエストされたTokulyのデータをダウンロードできます。このリンクは7日間有効です。".into(),
-                button: "データをダウンロード".into(),
-                url: download_url.to_owned(),
-                footer: "このリンクは他の人と共有しないでください。".into(),
-            }
-        } else {
-            Mail {
-                subject: "Your Tokuly data export is ready".into(),
-                heading: "Your data is ready".into(),
-                body: "The export of your Tokuly data can be downloaded now. The link is valid for 7 days.".into(),
-                button: "Download data".into(),
-                url: download_url.to_owned(),
-                footer: "Do not share this link with anyone.".into(),
-            }
-        };
-        self.deliver(to, mail).await
+        self.deliver(to, Mail::new(server_locale::catalog(locale), "dataExport", download_url.to_owned())).await
     }
 
     /// The recovery codes of the account stopped working
     /// ([`Identity::forget_recovery_codes`]); the button leads to the
     /// two-step settings, where turning it off and on gives new ones.
     pub(crate) async fn send_recovery_codes_revoked_mail(&self, to: &str, locale: &str) -> AppResult<()> {
-        self.deliver(to, recovery_codes_revoked_mail(japanese(locale), self.core.web_url("settings/security"))).await
-    }
-}
-
-fn recovery_codes_revoked_mail(japanese: bool, url: String) -> Mail {
-    if japanese {
-        Mail {
-            subject: "【Tokuly】2段階認証のリカバリーコードが使えなくなりました".into(),
-            heading: "リカバリーコードが使えなくなったよ".into(),
-            body: "みんなのアカウントを守るために、Tokulyが発行した2段階認証のリカバリーコードをぜんぶ無効にしました。あなたが何かしたわけじゃないので安心してね！認証アプリのコードではこれまでどおりログインできます。2段階認証をいったんオフにしてオンにし直すと、新しいリカバリーコードがもらえるよ。".into(),
-            button: "2段階認証を設定し直す".into(),
-            url,
-            footer: "前のリカバリーコードはもう使えないので、メモや保存したファイルは捨ててOKです。".into(),
-        }
-    } else {
-        Mail {
-            subject: "Your Tokuly recovery codes no longer work".into(),
-            heading: "Your recovery codes were invalidated".into(),
-            body: "To keep accounts safe, Tokuly invalidated every two-step verification recovery code it had issued. You did nothing wrong! Codes from your authenticator app still sign you in. Turn two-step verification off and on again to get new recovery codes.".into(),
-            button: "Set up two-step verification again".into(),
-            url,
-            footer: "The old recovery codes no longer work, so you can throw away any copy you kept.".into(),
-        }
+        self.deliver(
+            to,
+            Mail::new(server_locale::catalog(locale), "recoveryCodes", self.core.web_url("settings/security")),
+        )
+        .await
     }
 }
 
@@ -198,50 +138,17 @@ pub(crate) enum SecurityNotice {
 }
 
 impl SecurityNotice {
-    /// `(subject, heading, body)` in Japanese or English.
-    fn text(self, japanese: bool) -> (&'static str, &'static str, &'static str) {
-        match (self, japanese) {
-            (Self::PasswordChanged, true) => (
-                "【Tokuly】パスワードが変更されました",
-                "パスワードが変わったよ",
-                "あなたのTokulyアカウントのパスワードが変更されました。ほかの端末はログアウトしています。",
-            ),
-            (Self::PasswordChanged, false) => (
-                "Your Tokuly password was changed",
-                "Your password was changed",
-                "The password of your Tokuly account was just changed. Your other devices were signed out.",
-            ),
-            (Self::PasskeyAdded, true) => (
-                "【Tokuly】パスキーが追加されました",
-                "新しいパスキーが追加されたよ",
-                "あなたのTokulyアカウントに、新しいパスキーが追加されました。このパスキーでログインできます。",
-            ),
-            (Self::PasskeyAdded, false) => (
-                "A passkey was added to your Tokuly account",
-                "A new passkey was added",
-                "A new passkey was added to your Tokuly account. It can now be used to sign in.",
-            ),
-            (Self::TotpEnabled, true) => (
-                "【Tokuly】2段階認証がオンになりました",
-                "2段階認証がオンになったよ",
-                "あなたのTokulyアカウントで、認証アプリによる2段階認証がオンになりました。",
-            ),
-            (Self::TotpEnabled, false) => (
-                "Two-step verification is on for your Tokuly account",
-                "Two-step verification is on",
-                "Two-step verification with an authenticator app was turned on for your Tokuly account.",
-            ),
-            (Self::TotpDisabled, true) => (
-                "【Tokuly】2段階認証がオフになりました",
-                "2段階認証がオフになったよ",
-                "あなたのTokulyアカウントで、2段階認証がオフになりました。",
-            ),
-            (Self::TotpDisabled, false) => (
-                "Two-step verification is off for your Tokuly account",
-                "Two-step verification is off",
-                "Two-step verification was turned off for your Tokuly account.",
-            ),
-        }
+    fn mail(self, catalog: &Catalog, url: String) -> Mail {
+        let key = match self {
+            Self::PasswordChanged => "security.passwordChanged",
+            Self::PasskeyAdded => "security.passkeyAdded",
+            Self::TotpEnabled => "security.totpEnabled",
+            Self::TotpDisabled => "security.totpDisabled",
+        };
+        let mut mail = Mail::new(catalog, key, url);
+        mail.button = catalog.text("mail.security.button").to_owned();
+        mail.footer = catalog.text("mail.security.footer").to_owned();
+        mail
     }
 }
 
@@ -249,30 +156,8 @@ impl Identity {
     /// Tells the address on file about a security change. The button leads to
     /// the password reset, for when it was not the owner.
     pub(crate) async fn send_security_notice(&self, to: &str, locale: &str, notice: SecurityNotice) -> AppResult<()> {
-        let ja = japanese(locale);
-        let (subject, heading, body) = notice.text(ja);
         let url = self.core.web_url("reset-password");
-        let mail = if ja {
-            Mail {
-                subject: subject.into(),
-                heading: heading.into(),
-                body: body.into(),
-                button: "心当たりがない場合はこちら".into(),
-                url,
-                footer: "あなたが行った変更なら、このメールは無視してOKです。心当たりがない場合は、すぐにパスワードを再設定してください。".into(),
-            }
-        } else {
-            Mail {
-                subject: subject.into(),
-                heading: heading.into(),
-                body: body.into(),
-                button: "This wasn't me".into(),
-                url,
-                footer: "If you made this change, you can ignore this email. If not, reset your password right away."
-                    .into(),
-            }
-        };
-        self.deliver(to, mail).await
+        self.deliver(to, notice.mail(server_locale::catalog(locale), url)).await
     }
 
     /// Tells the previous address that the account moved to `new_email`,
@@ -285,29 +170,9 @@ impl Identity {
         revert_token: &str,
     ) -> AppResult<()> {
         let url = self.core.web_url(&format!("undo-email-change?token={revert_token}"));
-        let mail = if japanese(locale) {
-            Mail {
-                subject: "【Tokuly】メールアドレスが変更されました".into(),
-                heading: "メールアドレスが変わったよ".into(),
-                body: format!(
-                    "あなたのTokulyアカウントのメールアドレスが {new_email} に変更されました。心当たりがない場合は、下のボタンで元のアドレスに戻せます（7日間有効）。すべての端末からログアウトされるので、そのあとパスワードも再設定してください。"
-                ),
-                button: "元のアドレスに戻す".into(),
-                url,
-                footer: "あなたが行った変更なら、このメールは無視してOKです。".into(),
-            }
-        } else {
-            Mail {
-                subject: "The email of your Tokuly account was changed".into(),
-                heading: "Your email address was changed".into(),
-                body: format!(
-                    "The email address of your Tokuly account was changed to {new_email}. If this wasn't you, the button below moves it back to this address (valid for 7 days) and signs out every device; then reset your password."
-                ),
-                button: "Move it back".into(),
-                url,
-                footer: "If you made this change, you can ignore this email.".into(),
-            }
-        };
+        let catalog = server_locale::catalog(locale);
+        let mut mail = Mail::new(catalog, "emailChanged", url);
+        mail.body = catalog.format("mail.emailChanged.body", &[("new_email", new_email)]);
         self.deliver(to, mail).await
     }
 }
@@ -324,17 +189,22 @@ mod tests {
             SecurityNotice::TotpEnabled,
             SecurityNotice::TotpDisabled,
         ] {
-            let (ja, en) = (notice.text(true), notice.text(false));
-            assert!(ja.0.starts_with("【Tokuly】") && !ja.2.is_empty(), "{notice:?}");
-            assert!(en.0.is_ascii() && en.0.contains("Tokuly") && !en.2.is_empty(), "{notice:?}");
+            let (ja, en) = (
+                notice.mail(server_locale::catalog("ja"), String::new()),
+                notice.mail(server_locale::catalog("en"), String::new()),
+            );
+            assert!(ja.subject.starts_with("【Tokuly】") && !ja.body.is_empty(), "{notice:?}");
+            assert!(en.subject.is_ascii() && en.subject.contains("Tokuly") && !en.body.is_empty(), "{notice:?}");
         }
     }
 
     #[test]
     fn the_recovery_codes_mail_has_both_languages_and_leads_to_the_two_step_settings() {
         let url = "https://tokuly.test/settings/security".to_owned();
-        let (ja, en) =
-            (recovery_codes_revoked_mail(true, url.clone()), recovery_codes_revoked_mail(false, url.clone()));
+        let (ja, en) = (
+            Mail::new(server_locale::catalog("ja"), "recoveryCodes", url.clone()),
+            Mail::new(server_locale::catalog("en"), "recoveryCodes", url.clone()),
+        );
         assert!(ja.subject.starts_with("【Tokuly】") && ja.body.contains("リカバリーコード"));
         assert!(en.subject.is_ascii() && en.body.contains("recovery codes"));
         assert!(ja.url == url && en.url == url);
@@ -343,6 +213,8 @@ mod tests {
     #[test]
     fn html_escapes_dynamic_values() {
         let mail = Mail {
+            language: "en",
+            direction: "ltr",
             subject: "s".into(),
             heading: "<b>hi</b>".into(),
             body: "a & b".into(),
@@ -359,8 +231,8 @@ mod tests {
     #[test]
     fn mails_render_as_before() {
         let url = "https://tokuly.test/settings/security".to_owned();
-        for (name, japanese) in [("ja", true), ("en", false)] {
-            let (text, html) = render(&recovery_codes_revoked_mail(japanese, url.clone())).unwrap();
+        for name in ["ja", "en"] {
+            let (text, html) = render(&Mail::new(server_locale::catalog(name), "recoveryCodes", url.clone())).unwrap();
             insta::assert_snapshot!(format!("recovery_codes_revoked_{name}_text"), text);
             insta::assert_snapshot!(format!("recovery_codes_revoked_{name}_html"), html);
         }

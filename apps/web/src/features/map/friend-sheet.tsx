@@ -12,6 +12,7 @@ import {
   seeEachOther,
   stayMillis,
 } from "@tokuly/core/map";
+import { formatterLocale } from "@tokuly/i18n/language";
 import {
   BellRing,
   Flag,
@@ -283,11 +284,14 @@ export function FriendSheet({ userId }: { userId: string }) {
               <Fact>
                 🕐{" "}
                 {t("localTime", {
-                  time: new Intl.DateTimeFormat(i18n.language, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZone: location.timeZone,
-                  }).format(now),
+                  time: new Intl.DateTimeFormat(
+                    formatterLocale(i18n.language, Intl.DateTimeFormat),
+                    {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: location.timeZone,
+                    },
+                  ).format(now),
                 })}
               </Fact>
             )}

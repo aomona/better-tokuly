@@ -1,4 +1,5 @@
 export default {
+  sourceTagExample: "tech, ゲーム",
   title: "ニュース",
   retry: "もう一度",
   header: {

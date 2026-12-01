@@ -150,12 +150,6 @@ export const CREDIT_GROUPS: { id: "data" | "fonts" | "icons" | "libraries"; cred
         library("date-fns tz", "@date-fns/tz", "https://github.com/date-fns/tz", "MIT"),
         library("date-fns UTC", "@date-fns/utc", "https://github.com/date-fns/utc", "MIT"),
         library("cookie", "cookie", "https://github.com/jshttp/cookie", "MIT"),
-        library(
-          "FormatJS Intl LocaleMatcher",
-          "@formatjs/intl-localematcher",
-          "https://formatjs.github.io/",
-          "MIT",
-        ),
         library("Emojibase data", "emojibase-data", "https://emojibase.dev/", "MIT"),
         library(
           "Polyline codec",

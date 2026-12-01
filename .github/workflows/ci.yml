@@ -86,6 +86,7 @@ jobs:
               - 'buf.lock'
             backend:
               - 'backend/**'
+              - 'packages/i18n/src/locales/**'
               - 'tokuly.example.toml'
               - 'proto/**'
               - 'buf.yaml'

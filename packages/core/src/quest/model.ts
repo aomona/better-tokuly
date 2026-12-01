@@ -1,4 +1,5 @@
 import { quest, toMillis } from "@tokuly/api";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { parseDay } from "../format/days";
 import { untilNextDay } from "../format/zoned";
 
@@ -180,7 +181,7 @@ export function remaining(untilMs: number, nowMs: number): Remaining {
 export function formatDay(date: string, language: string, withYear = false): string {
   const day = parseDay(date);
   if (!day) return date;
-  return new Intl.DateTimeFormat(language, {
+  return new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
     month: "short",
     day: "numeric",
     year: withYear ? "numeric" : undefined,

@@ -1,5 +1,13 @@
 export default {
   landing: {
+    mapDemo: {
+      now: "NOW",
+      minutes: "12 min",
+      speed: "18 KM/H",
+      hours: "3 hours",
+      together: "3 friends are together!",
+      place: "Shibuya · Just now",
+    },
     headline: "Your now, with your friends.",
     lead: "Location, chat, notes, videos and live streams. All in one place.",
     start: "Get started",

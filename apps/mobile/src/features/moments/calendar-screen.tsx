@@ -1,5 +1,6 @@
 import { type Month, monthGrid, monthOf, monthOfDay, shiftMonth } from "@tokuly/core/history";
 import { momentDayLabel } from "@tokuly/core/moments";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { ChevronLeft, ChevronRight } from "lucide-react-native";
@@ -57,15 +58,16 @@ export function MomentCalendarScreen() {
   const entries = query.data?.days ?? [];
   const days = new Map(entries.map((entry) => [entry.date, entry]));
   const isCurrent = month.year === currentMonth.year && month.month === currentMonth.month;
-  const title = new Intl.DateTimeFormat(i18n.language, {
+  const title = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     year: "numeric",
     month: "long",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(month.year, month.month - 1, 1)));
   const weekdays = Array.from({ length: 7 }, (_, index) =>
-    new Intl.DateTimeFormat(i18n.language, { weekday: "narrow", timeZone: "UTC" }).format(
-      new Date(Date.UTC(2023, 0, index + 1)),
-    ),
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+      weekday: "narrow",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(2023, 0, index + 1))),
   );
 
   if (today.isPending) {

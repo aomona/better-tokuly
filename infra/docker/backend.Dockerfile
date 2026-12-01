@@ -68,6 +68,7 @@ RUN find crates/proto /src/proto /src/buf.yaml /src/buf.lock -exec touch {} + \
  && cargo build --profile "$PROFILE" --locked --jobs "$CARGO_BUILD_JOBS" -p tokuly-server
 
 COPY backend ./
+COPY packages/i18n/src/locales /src/packages/i18n/src/locales
 # Cargo decides by modification time what to rebuild. The API crate's inputs
 # are the ones layer 2 was built from (or it would not have been reused), so
 # they are dated back before that build; every other crate of ours is still a

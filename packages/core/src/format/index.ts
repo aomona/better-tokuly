@@ -1,3 +1,4 @@
+import { formatterLocale } from "@tokuly/i18n/language";
 import distance from "@turf/distance";
 import type { i18n as I18n } from "i18next";
 
@@ -14,7 +15,9 @@ export function relativeTime(
 ): string {
   let format = relativeFormats.get(language);
   if (!format) {
-    format = new Intl.RelativeTimeFormat(language, { style: "narrow" });
+    format = new Intl.RelativeTimeFormat(formatterLocale(language, Intl.RelativeTimeFormat), {
+      style: "narrow",
+    });
     relativeFormats.set(language, format);
   }
   return format.format(-value, unit);

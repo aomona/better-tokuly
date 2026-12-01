@@ -1,5 +1,6 @@
 import { toMillis } from "@tokuly/api";
 import { latenessText } from "@tokuly/core/moments";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { Flag, MapPin } from "lucide-react-native";
@@ -73,9 +74,10 @@ export function MomentDetailScreen() {
   }
 
   const posted = moment.postedAt
-    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(toMillis(moment.postedAt)),
-      )
+    ? new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(toMillis(moment.postedAt)))
     : undefined;
   const location = moment.location;
 

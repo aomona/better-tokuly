@@ -1,5 +1,6 @@
 import { community, toMillis } from "@tokuly/api";
 import { DEFAULT_TIME_ZONE } from "@tokuly/core/format";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { useTranslation } from "react-i18next";
 import { Text } from "react-native";
 import { useMe } from "#/features/session/store";
@@ -37,7 +38,10 @@ export function useEventTime(): (event: community.CalendarEvent) => string {
   const { i18n } = useTranslation(NS);
   const zone = useMe()?.timeZone || DEFAULT_TIME_ZONE;
   const format = (ms: number, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(i18n.language, { ...options, timeZone: zone }).format(new Date(ms));
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+      ...options,
+      timeZone: zone,
+    }).format(new Date(ms));
   return (event) => {
     const start = event.startsAt ? toMillis(event.startsAt) : 0;
     const end = event.endsAt ? toMillis(event.endsAt) : 0;

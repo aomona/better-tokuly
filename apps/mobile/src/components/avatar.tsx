@@ -82,7 +82,7 @@ export function Avatar({ user, size = "md", outlined, online }: AvatarProps) {
       </View>
       {online && (
         <View
-          className="absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-surface bg-success"
+          className="absolute -end-0.5 -bottom-0.5 rounded-full border-2 border-surface bg-success"
           style={{ width: Math.max(10, pixels * 0.28), height: Math.max(10, pixels * 0.28) }}
         />
       )}

@@ -235,8 +235,8 @@ pub async fn load(core: &Core, user_id: Uuid) -> AppResult<Preferences> {
                 .unwrap_or((true, true));
             CategoryPreference {
                 category: category.id.to_owned(),
-                label: category.label().pick(&settings.locale).to_owned(),
-                description: category.description().pick(&settings.locale).to_owned(),
+                label: category.label(tokuly_core::server_locale::catalog(&settings.locale)).to_owned(),
+                description: category.description(tokuly_core::server_locale::catalog(&settings.locale)).to_owned(),
                 inbox: inbox || category.inbox_locked,
                 push,
                 inbox_locked: category.inbox_locked,

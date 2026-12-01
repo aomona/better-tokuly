@@ -1,6 +1,7 @@
 import { type common, community, toMillis } from "@tokuly/api";
 import { categoryOf, imageUrl, pseudonymName, ROLE_KEYS, safeColor } from "@tokuly/core/community";
 import { compactAge } from "@tokuly/core/format";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Lock, Megaphone, MessageCircle, Pin } from "lucide-react-native";
@@ -42,7 +43,11 @@ export function CommunityIcon({
 export function useMemberCount(): (count: number) => string {
   const { t, i18n } = useTranslation(NS);
   return (count) =>
-    t("memberCount", { formatted: new Intl.NumberFormat(i18n.language).format(count) });
+    t("memberCount", {
+      formatted: new Intl.NumberFormat(formatterLocale(i18n.language, Intl.NumberFormat)).format(
+        count,
+      ),
+    });
 }
 
 /** A community in a list: its icon, name, category and members; a dot when something is unread. */

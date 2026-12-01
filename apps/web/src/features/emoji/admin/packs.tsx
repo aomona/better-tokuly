@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { emoji as emojiApi, media, toDate } from "@tokuly/api";
 import { emojiKeys } from "@tokuly/core/emoji";
 import { byteSize } from "@tokuly/core/format/bytes";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Download, FileArchive, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ const NONE = "\u0001none";
 
 function useDateTime() {
   const { i18n } = useTranslation();
-  const format = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     month: "short",
     day: "numeric",
     hour: "2-digit",

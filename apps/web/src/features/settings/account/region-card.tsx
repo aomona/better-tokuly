@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import type { identity } from "@tokuly/api";
 import { searchTimeZones, zoneLabel } from "@tokuly/core/format/time-zone";
+import { LOCALE_METADATA, SUPPORTED_LANGUAGES } from "@tokuly/i18n/language";
 import { Check, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -16,10 +17,10 @@ import { Group } from "../shell/settings-page";
 import { allTimeZones, deviceTimeZone, zoneOffset } from "./time-zone";
 
 /** Languages are named in themselves, so the list reads the same in every language. */
-const LANGUAGES: { value: Language; label: string }[] = [
-  { value: "ja", label: "日本語" },
-  { value: "en", label: "English" },
-];
+const LANGUAGES = SUPPORTED_LANGUAGES.map((value) => ({
+  value,
+  label: LOCALE_METADATA[value].label,
+}));
 
 /** Most zones listed at once; typing narrows the rest down. */
 const MAX_ZONES_SHOWN = 60;

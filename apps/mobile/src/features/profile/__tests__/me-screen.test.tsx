@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import Me from "../../../../app/(app)/(tabs)/me";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
-jest.mock("react-i18next", () => ({ useTranslation: () => ({}) }));
+jest.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "ja" } }) }));
 jest.mock("#/features/profile/profile-screen", () => ({
   ProfileScreen: ({ footer }: { footer: React.ReactNode }) => footer,
 }));

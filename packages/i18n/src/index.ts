@@ -9,6 +9,6 @@
 import en from "./en";
 import ja from "./ja";
 
-export { type Language, normalizeLanguage, SUPPORTED_LANGUAGES } from "./language";
+export { type Language, LOCALE_METADATA, normalizeLanguage, SUPPORTED_LANGUAGES } from "./language";
 export { NAMESPACES, type Namespace } from "./namespaces";
 export { en, ja };

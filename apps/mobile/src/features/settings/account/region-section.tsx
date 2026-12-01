@@ -1,7 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { identity } from "@tokuly/api";
 import { formatUtcOffset, searchTimeZones, zoneLabel } from "@tokuly/core/format/time-zone";
-import { type Language, normalizeLanguage, SUPPORTED_LANGUAGES } from "@tokuly/i18n";
+import {
+  type Language,
+  LOCALE_METADATA,
+  normalizeLanguage,
+  SUPPORTED_LANGUAGES,
+} from "@tokuly/i18n";
 import { Check, Search } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,9 +22,6 @@ import { useTheme } from "#/lib/theme";
 import { deviceZone } from "#/platform/device";
 import { adoptMe } from "../data";
 import { allZones, offsetOf } from "./time-zones";
-
-/** Languages are named in themselves, so the list reads the same in every language. */
-const LANGUAGE_NAMES: Record<Language, string> = { ja: "日本語", en: "English" };
 
 /** Most zones listed at once; typing narrows the rest down. */
 const MAX_ZONES_SHOWN = 60;
@@ -58,7 +60,10 @@ export function RegionSection({ me }: { me: identity.Me }) {
         label={t("account.region.language")}
         hint={t("account.region.languageHint")}
         value={normalizeLanguage(i18n.language)}
-        choices={SUPPORTED_LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))}
+        choices={SUPPORTED_LANGUAGES.map((value) => ({
+          value,
+          label: LOCALE_METADATA[value].label,
+        }))}
         onChange={(language) => void changeLanguage(language)}
       />
       <View className="gap-3 p-4">

@@ -3,14 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "UI strings (Japanese first, English) of the areas every Tokuly app has, and the language rules.",
+  "description": "Tokuly UI strings and locale rules shared by each app.",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
     "./language": "./src/language.ts",
     "./load": "./src/load.ts",
     "./ja/*": "./src/ja/*.ts",
-    "./en/*": "./src/en/*.ts"
+    "./en/*": "./src/en/*.ts",
+    "./native": "./src/native.ts",
+    "./i18next": "./src/i18next.ts",
+    "./catalog-check": "./src/catalog-check.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

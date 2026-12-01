@@ -1,4 +1,5 @@
 import { errorReason, type Timestamp, toDate } from "@tokuly/api";
+import { formatterLocale } from "@tokuly/i18n/language";
 import type { ReactNode } from "react";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
@@ -92,7 +93,7 @@ export function ToneChip({
 export function formatDateTime(timestamp: Timestamp | undefined): string {
   const date = toDate(timestamp);
   if (!date) return "—";
-  return new Intl.DateTimeFormat(i18n.language, {
+  return new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

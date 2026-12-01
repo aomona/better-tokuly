@@ -5,6 +5,15 @@
  * namespace, used when it names itself (`errorMessage(error, { namespace })`).
  */
 export default {
+  INVALID_PATH: "That link does not lead to a Tokuly page",
+  REFRESH_TOKEN_REUSE: "Your session ended for security. Sign in again.",
+  route: {
+    webGlTitle: "This browser can’t show the map",
+    title: "Something went wrong",
+    webGlBody: "Try a browser that supports WebGL 2 or turn on hardware acceleration.",
+    body: "Trying again might fix it.",
+    retry: "Try again",
+  },
   generic: "Something went wrong… Please try again",
   network: "Couldn't reach Tokuly. Check your connection!",
   uploadTooLarge: "The file is too large to upload",

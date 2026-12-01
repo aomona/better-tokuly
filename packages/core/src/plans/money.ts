@@ -1,3 +1,4 @@
+import { formatterLocale } from "@tokuly/i18n/language";
 /**
  * Money in the cost split: an integer in the currency's minor unit (yen for
  * JPY, cents for USD), as the API stores it.
@@ -25,7 +26,7 @@ export function formatMoney(amount: bigint, currency: string, language: string):
   // The way a receipt among friends is written.
   if (currency === "JPY" && language.startsWith("ja")) return `${value.toLocaleString("ja")}円`;
   try {
-    return new Intl.NumberFormat(language, {
+    return new Intl.NumberFormat(formatterLocale(language, Intl.NumberFormat), {
       style: "currency",
       currency,
       currencyDisplay: "narrowSymbol",

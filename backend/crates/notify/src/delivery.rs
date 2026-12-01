@@ -268,12 +268,18 @@ impl Notify {
 
     /// The job's notification written for a device that reads `locale`.
     fn message_for(&self, job: &PushJob, locale: &str) -> PushMessage {
+        let (title, body) = if job.kind == crate::push_svc::TEST_KIND && job.notification_id.is_none() {
+            let catalog = tokuly_core::server_locale::catalog(locale);
+            (catalog.text("notify.test.title"), catalog.text("notify.test.body"))
+        } else {
+            (job.title.pick(locale), job.body.pick(locale))
+        };
         PushMessage {
             notification_id: job.notification_id,
             kind: job.kind.clone(),
             category: job.category.clone(),
-            title: job.title.pick(locale).to_owned(),
-            body: job.body.pick(locale).to_owned(),
+            title: title.to_owned(),
+            body: body.to_owned(),
             image_url: job.image_url.clone(),
             path: job.path.clone(),
             url: self.core.web_url(&job.path),

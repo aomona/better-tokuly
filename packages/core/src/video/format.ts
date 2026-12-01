@@ -1,3 +1,4 @@
+import { formatterLocale } from "@tokuly/i18n/language";
 import type { i18n as I18n } from "i18next";
 import { durationClock, relativeTime } from "../format";
 
@@ -42,7 +43,7 @@ export function parseTimeParam(value: string | undefined): number | null {
 export function formatCount(language: string, value: number | bigint): string {
   const count = Number(value);
   if (count < 10_000) return count.toLocaleString(language);
-  return new Intl.NumberFormat(language, {
+  return new Intl.NumberFormat(formatterLocale(language, Intl.NumberFormat), {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(count);

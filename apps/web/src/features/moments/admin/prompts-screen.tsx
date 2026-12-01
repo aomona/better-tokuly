@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { moments, toDate } from "@tokuly/api";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Zap } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -68,7 +69,10 @@ function Regions() {
       return queryClient.invalidateQueries({ queryKey: REGIONS_KEY });
     },
   });
-  const time = new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" });
+  const time = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
   if (regions.isPending) return <Skeleton className="h-96" />;
   if (regions.isError) return <EmptyState emoji="🌀" title={errorMessage(regions.error)} />;

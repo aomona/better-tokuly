@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { common, emoji as emojiApi, errorReason, toDate } from "@tokuly/api";
 import { DECK_MAX, emojiKeys, shortcode, toCatalogEmoji } from "@tokuly/core/emoji";
+import { formatterLocale } from "@tokuly/i18n/language";
 import {
   Check,
   Copy,
@@ -82,7 +83,7 @@ export function DetailScreen({ name }: { name: string }) {
   const code = shortcode(entry.name);
   const approved = data.state === emojiApi.EmojiState.APPROVED;
   const added = toDate(data.emoji.addedAt) ?? toDate(data.createdAt);
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, {
+  const dateFormat = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     year: "numeric",
     month: "short",
     day: "numeric",

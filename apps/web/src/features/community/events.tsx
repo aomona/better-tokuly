@@ -11,6 +11,7 @@ import {
   placesLeft,
 } from "@tokuly/core/community";
 import { minuteClock } from "@tokuly/core/format";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { CalendarPlus, MapPin, Video } from "lucide-react";
 import { Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -77,7 +78,10 @@ export function EventCard({
   const start = new Date(startMs);
   const left = placesLeft(event);
   const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(i18n.language, { timeZone: zone, ...options }).format(start);
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+      timeZone: zone,
+      ...options,
+    }).format(start);
   return (
     <Link
       to="/g/$handle/events/$eventId"

@@ -1,4 +1,11 @@
 export default {
+  document: {
+    title: "Tokuly — 友達と位置情報共有を楽しもう!",
+    description:
+      "位置情報共有、チャット、ノート、動画、ライブ、ショートがひとつになったアプリ。Your now to your friends.",
+    notFound: "ページが見つかりません",
+    home: "ホームへ",
+  },
   appName: "Tokuly",
   tagline: "友達と位置情報共有を楽しもう!",
   taglineEn: "Your now to your friends.",

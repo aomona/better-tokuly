@@ -1,4 +1,9 @@
 export default {
+  examples: {
+    threadTags: "#テスト勉強 #雑談",
+    communityTags: "#テニス #初心者歓迎",
+    mobileTags: "#文化祭 #体育祭",
+  },
   title: "コミュニティ",
   more: "その他",
   retry: "もう一度",

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { identity, toDate } from "@tokuly/api";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Download, PackageOpen, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "#/components/ui/button";
@@ -106,7 +107,9 @@ export function ExportCard({ me }: { me: identity.Me }) {
 function fileSize(bytes: bigint, locale: string): string {
   const kilobytes = Number(bytes) / 1000;
   const [value, unit] = kilobytes < 1000 ? [kilobytes, "kilobyte"] : [kilobytes / 1000, "megabyte"];
-  return new Intl.NumberFormat(locale, { style: "unit", unit, maximumFractionDigits: 1 }).format(
-    value,
-  );
+  return new Intl.NumberFormat(formatterLocale(locale, Intl.NumberFormat), {
+    style: "unit",
+    unit,
+    maximumFractionDigits: 1,
+  }).format(value);
 }

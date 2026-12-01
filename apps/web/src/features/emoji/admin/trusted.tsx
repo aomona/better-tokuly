@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { toDate } from "@tokuly/api";
 import { emojiKeys } from "@tokuly/core/emoji";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { toast } from "sonner";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -33,7 +34,7 @@ export function TrustedSubmitters() {
     onError: (error) => toast.error(errorMessage(error, { namespace: "emoji" })),
   });
   const submitters = list.data?.pages.flatMap((page) => page.submitters) ?? [];
-  const format = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     year: "numeric",
     month: "short",
     day: "numeric",
