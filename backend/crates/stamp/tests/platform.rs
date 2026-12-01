@@ -64,7 +64,8 @@ async fn private_rpcs_require_sign_in_and_review_requires_the_moderator_role() {
         "UnpublishPack",
         "GetPackStats",
     ];
-    let review = ["ListReviewQueue", "ApprovePack", "RejectPack", "SetCreatorTrusted", "SetPackFeatured"];
+    let review =
+        ["ListReviewQueue", "ApprovePack", "RejectPack", "SetCreatorTrusted", "GetCreatorTrusted", "SetPackFeatured"];
 
     // The caller is checked before anything in the request is looked at.
     for (service, methods) in [("Library", &library[..]), ("Studio", &studio[..]), ("Review", &review[..])] {

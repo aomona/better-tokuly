@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "generator": "sdk/ir/generate.py",
-  "descriptorSha256": "bf5af71a57d0c04fb1a45436ce515d4140f09191a44c3cfda8d19ce22d675bc7",
+  "descriptorSha256": "cb6501c7668d8ce69141ffb9f3d9fd92859c95b5b3c8e96e5ecb8c07c1a08c52",
   "summary": {
     "fileCount": 29,
-    "messageCount": 3006,
+    "messageCount": 3008,
     "enumCount": 244,
     "serviceCount": 123,
-    "rpcCount": 1154,
+    "rpcCount": 1155,
     "nonUnaryRpcCount": 4
   },
   "files": {
@@ -339,7 +339,7 @@
         "tokuly/common/v1/common.proto",
         "tokuly/common/v1/options.proto"
       ],
-      "messageCount": 106,
+      "messageCount": 108,
       "serviceCount": 4
     },
     "tokuly/wallet/v1/wallet.proto": {
@@ -102770,6 +102770,44 @@
       "nestedEnums": [],
       "mapEntry": false
     },
+    "tokuly.stamp.v1.GetCreatorTrustedRequest": {
+      "name": "GetCreatorTrustedRequest",
+      "fullName": "tokuly.stamp.v1.GetCreatorTrustedRequest",
+      "file": "tokuly/stamp/v1/stamp.proto",
+      "fields": [
+        {
+          "name": "user_id",
+          "jsonName": "userId",
+          "number": 1,
+          "cardinality": "optional",
+          "kind": "string",
+          "proto3Optional": false
+        }
+      ],
+      "oneofs": [],
+      "nestedTypes": [],
+      "nestedEnums": [],
+      "mapEntry": false
+    },
+    "tokuly.stamp.v1.GetCreatorTrustedResponse": {
+      "name": "GetCreatorTrustedResponse",
+      "fullName": "tokuly.stamp.v1.GetCreatorTrustedResponse",
+      "file": "tokuly/stamp/v1/stamp.proto",
+      "fields": [
+        {
+          "name": "trusted",
+          "jsonName": "trusted",
+          "number": 1,
+          "cardinality": "optional",
+          "kind": "bool",
+          "proto3Optional": false
+        }
+      ],
+      "oneofs": [],
+      "nestedTypes": [],
+      "nestedEnums": [],
+      "mapEntry": false
+    },
     "tokuly.stamp.v1.SetPackFeaturedRequest": {
       "name": "SetPackFeaturedRequest",
       "fullName": "tokuly.stamp.v1.SetPackFeaturedRequest",
@@ -127046,6 +127084,18 @@
           "deprecated": false
         },
         {
+          "name": "GetCreatorTrusted",
+          "camelName": "getCreatorTrusted",
+          "fullName": "tokuly.stamp.v1.StampReviewService/GetCreatorTrusted",
+          "path": "/tokuly.stamp.v1.StampReviewService/GetCreatorTrusted",
+          "kind": "unary",
+          "clientStreaming": false,
+          "serverStreaming": false,
+          "requestType": "tokuly.stamp.v1.GetCreatorTrustedRequest",
+          "responseType": "tokuly.stamp.v1.GetCreatorTrustedResponse",
+          "deprecated": false
+        },
+        {
           "name": "SetPackFeatured",
           "camelName": "setPackFeatured",
           "fullName": "tokuly.stamp.v1.StampReviewService/SetPackFeatured",
@@ -142953,6 +143003,21 @@
       "serverStreaming": false,
       "requestType": "tokuly.stamp.v1.ApprovePackRequest",
       "responseType": "tokuly.stamp.v1.ApprovePackResponse",
+      "deprecated": false,
+      "service": "tokuly.stamp.v1.StampReviewService",
+      "domain": "stamp",
+      "version": "v1"
+    },
+    {
+      "name": "GetCreatorTrusted",
+      "camelName": "getCreatorTrusted",
+      "fullName": "tokuly.stamp.v1.StampReviewService/GetCreatorTrusted",
+      "path": "/tokuly.stamp.v1.StampReviewService/GetCreatorTrusted",
+      "kind": "unary",
+      "clientStreaming": false,
+      "serverStreaming": false,
+      "requestType": "tokuly.stamp.v1.GetCreatorTrustedRequest",
+      "responseType": "tokuly.stamp.v1.GetCreatorTrustedResponse",
       "deprecated": false,
       "service": "tokuly.stamp.v1.StampReviewService",
       "domain": "stamp",

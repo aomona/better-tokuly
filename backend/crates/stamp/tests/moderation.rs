@@ -135,11 +135,22 @@ async fn moderators_flag_trusted_creators() {
     assert_eq!(ctx.reason("Review", "SetCreatorTrusted", Some(&creator), &trust(true)).await, "FORBIDDEN");
     let nobody = SetCreatorTrustedRequest { user_id: Uuid::now_v7().to_string(), trusted: true, ..Default::default() };
     assert_eq!(ctx.reason("Review", "SetCreatorTrusted", Some(&moderator), &nobody).await, "USER_NOT_FOUND");
+    let read = GetCreatorTrustedRequest { user_id: creator.id.to_string(), ..Default::default() };
+    let is_trusted = async || {
+        let response: GetCreatorTrustedResponse =
+            ctx.call("Review", "GetCreatorTrusted", Some(&moderator), &read).await.unwrap();
+        response.trusted
+    };
+    assert_eq!(ctx.reason("Review", "GetCreatorTrusted", Some(&creator), &read).await, "FORBIDDEN");
+    let read_nobody = GetCreatorTrustedRequest { user_id: Uuid::now_v7().to_string(), ..Default::default() };
+    assert_eq!(ctx.reason("Review", "GetCreatorTrusted", Some(&moderator), &read_nobody).await, "USER_NOT_FOUND");
+    assert!(!is_trusted().await, "someone without a pack is not trusted");
 
     let _: SetCreatorTrustedResponse =
         ctx.call("Review", "SetCreatorTrusted", Some(&moderator), &trust(true)).await.unwrap();
     let _: SetCreatorTrustedResponse =
         ctx.call("Review", "SetCreatorTrusted", Some(&moderator), &trust(true)).await.unwrap();
+    assert!(is_trusted().await);
     let changes = ctx
         .app
         .events("stamp.creator.trust_changed")
@@ -155,6 +166,7 @@ async fn moderators_flag_trusted_creators() {
     ctx.add_stamps(&creator, &id, "s", 1).await;
     let _: SetCreatorTrustedResponse =
         ctx.call("Review", "SetCreatorTrusted", Some(&moderator), &trust(false)).await.unwrap();
+    assert!(!is_trusted().await);
     assert_eq!(ctx.submit(&creator, &id).await.summary.status, PackStatus::PACK_STATUS_IN_REVIEW);
 }
 

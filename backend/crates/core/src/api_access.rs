@@ -1022,6 +1022,7 @@ const TABLE: &[(&str, &[(&str, Rule, Caller)])] = &[
         ("ApprovePack", Session, SignedIn),
         ("RejectPack", Session, SignedIn),
         ("SetCreatorTrusted", Session, SignedIn),
+        ("GetCreatorTrusted", Session, SignedIn),
         ("SetPackFeatured", Session, SignedIn),
     ]),
     ("tokuly.live.v1.LiveStreamService", &[

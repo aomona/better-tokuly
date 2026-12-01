@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type common, stamp, toDate } from "@tokuly/api";
 import { patchPack, stampKeys } from "@tokuly/core/stamps";
@@ -511,17 +511,26 @@ function ShelfCard({ pack }: { pack: stamp.PackSummary }) {
 }
 
 /**
- * Trust controls for the creator of a published pack. The API does not say
- * whether a creator is trusted right now, so both directions are offered
- * (and confirmed) instead of a switch that would have to guess its state.
+ * Trust controls for the creator of a published pack. Whether they are
+ * trusted is read when the menu opens (one creator at a time, not one call
+ * per pack on the shelf), and only the change that applies is offered.
  */
 function CreatorMenu({ creator }: { creator: common.UserSummary }) {
   const { t } = useTranslation("stamps");
   const trust = useTrust();
+  const [opened, setOpened] = useState(false);
   const [asking, setAsking] = useState<boolean | null>(null);
+  const current = useQuery({
+    queryKey: stampKeys.creatorTrusted(creator.id),
+    queryFn: async () => (await reviewClient().getCreatorTrusted({ userId: creator.id })).trusted,
+    enabled: opened,
+  });
+  // Unknown when the read failed: both changes are offered, as each is confirmed.
+  const trusted = current.isError ? null : current.data;
   return (
     <>
       <Menu
+        onOpenChange={(open) => open && setOpened(true)}
         trigger={
           <Button
             size="icon-sm"
@@ -532,16 +541,26 @@ function CreatorMenu({ creator }: { creator: common.UserSummary }) {
           </Button>
         }
         actions={[
-          {
-            label: t("review.trustCreator"),
-            icon: <ShieldCheck />,
-            onSelect: () => setAsking(true),
-          },
-          {
-            label: t("review.untrustCreator"),
-            icon: <ShieldOff />,
-            onSelect: () => setAsking(false),
-          },
+          ...(trusted !== true
+            ? [
+                {
+                  label: t("review.trustCreator"),
+                  icon: <ShieldCheck />,
+                  disabled: trusted === undefined,
+                  onSelect: () => setAsking(true),
+                },
+              ]
+            : []),
+          ...(trusted !== false
+            ? [
+                {
+                  label: t("review.untrustCreator"),
+                  icon: <ShieldOff />,
+                  disabled: trusted === undefined,
+                  onSelect: () => setAsking(false),
+                },
+              ]
+            : []),
           {
             label: t("review.openProfile"),
             icon: <UserRound />,

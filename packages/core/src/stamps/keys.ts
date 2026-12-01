@@ -28,4 +28,5 @@ export const stampKeys = {
   packStats: (packId: string, days: number) => ["stamp", "studio", "stats", packId, days] as const,
   review: ["stamp", "review"] as const,
   reviewQueue: ["stamp", "review", "queue"] as const,
+  creatorTrusted: (userId: string) => ["stamp", "review", "creator", userId] as const,
 };

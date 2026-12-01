@@ -20,13 +20,16 @@ export function Menu({
   trigger,
   actions,
   align = "end",
+  onOpenChange,
 }: {
   trigger: ReactElement<Record<string, unknown>>;
   actions: MenuAction[];
   align?: "start" | "center" | "end";
+  /** Told when the menu opens or closes, e.g. to load what its actions depend on. */
+  onOpenChange?(open: boolean): void;
 }) {
   return (
-    <BaseMenu.Root>
+    <BaseMenu.Root onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}>
       <BaseMenu.Trigger render={trigger} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner align={align} sideOffset={8} className="z-50 outline-none">

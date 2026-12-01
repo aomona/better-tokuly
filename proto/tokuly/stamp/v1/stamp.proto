@@ -940,6 +940,9 @@ service StampReviewService {
   // Flags a creator as trusted (their packs publish without review) or
   // removes the flag. Errors: USER_NOT_FOUND.
   rpc SetCreatorTrusted(SetCreatorTrustedRequest) returns (SetCreatorTrustedResponse);
+  // Whether a creator is trusted right now (false for someone who has made
+  // no pack yet). Errors: USER_NOT_FOUND.
+  rpc GetCreatorTrusted(GetCreatorTrustedRequest) returns (GetCreatorTrustedResponse);
   // Puts a published pack on the store's featured shelf or takes it off.
   // Errors: PACK_NOT_FOUND, PACK_NOT_PUBLISHED.
   rpc SetPackFeatured(SetPackFeaturedRequest) returns (SetPackFeaturedResponse);
@@ -1006,6 +1009,13 @@ message SetCreatorTrustedRequest {
 }
 
 message SetCreatorTrustedResponse {}
+
+message GetCreatorTrustedRequest {
+  string user_id = 1;
+}
+message GetCreatorTrustedResponse {
+  bool trusted = 1;
+}
 
 message SetPackFeaturedRequest {
   string pack_id = 1;
