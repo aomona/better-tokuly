@@ -15,6 +15,8 @@ syntax = "proto3";
 //   offset and never report elapsed time themselves.
 // - Reasons every RPC may return besides its own: INVALID_ID, INVALID_DATE
 //   (not a `YYYY-MM-DD` date, or outside 2000-2100), RATE_LIMITED.
+// - RPCs that change the caller's study session or their study room may also
+//   return SESSION_BUSY: the session was changing at that moment; try again.
 package tokuly.school.v1;
 
 import "buf/validate/validate.proto";
@@ -132,7 +134,8 @@ service TimetableService {
   rpc CreateTerm(CreateTermRequest) returns (CreateTermResponse);
   // Changes a term: name, dates, layout, A/B weeks, public holidays, the
   // audience, or which term is current. Shrinking the layout removes the
-  // classes that no longer fit. Errors: TERM_NOT_FOUND and those of CreateTerm.
+  // classes without a slot in the new layout. Errors: TERM_NOT_FOUND and
+  // those of CreateTerm.
   rpc UpdateTerm(UpdateTermRequest) returns (UpdateTermResponse);
   // Deletes a term with its grid, changes and day overrides. When it was the
   // current one, the newest remaining term becomes current.
@@ -142,9 +145,9 @@ service TimetableService {
   // Puts classes into slots of the weekly grid. A slot holds either one class
   // every week or one for week A and/or one for week B: whatever a new class
   // collides with is replaced. All or nothing.
-  // Errors: TERM_NOT_FOUND, NO_ENTRIES, TOO_MANY_ENTRIES, SLOT_INVALID (weekday
-  // or period outside the term's layout), WEEK_PATTERN_INVALID (A/B in a term
-  // without alternating weeks), SUBJECT_NOT_FOUND, COLOR_INVALID, TEXT_TOO_LONG.
+  // Errors: TERM_NOT_FOUND, SLOT_INVALID (weekday or period outside the term's
+  // layout), WEEK_PATTERN_INVALID (A/B in a term without alternating weeks),
+  // SUBJECT_NOT_FOUND, COLOR_INVALID, TEXT_TOO_LONG.
   rpc PutTimetableEntries(PutTimetableEntriesRequest) returns (PutTimetableEntriesResponse);
   // Empties slots of the weekly grid. Unknown IDs are ignored.
   // Errors: TERM_NOT_FOUND.
@@ -201,7 +204,7 @@ service TimetableService {
   // 空きコマ: the caller's free periods on up to seven days, each with the
   // friends who are free at the same time. Only friends whose timetable is
   // shared with the caller can be compared.
-  // Errors: DATE_RANGE_INVALID, TOO_MANY_USERS.
+  // Errors: DATE_RANGE_INVALID.
   rpc FindCommonFreePeriods(FindCommonFreePeriodsRequest) returns (FindCommonFreePeriodsResponse);
 }
 
@@ -318,7 +321,7 @@ message LayoutPresetInfo {
 message Term {
   string id = 1;
   string owner_id = 2;
-  // "2026年度 前期"; 1-40 characters.
+  // "前期", "1学期". 1-40 characters.
   string name = 3;
   // First and last day, inclusive. Days outside every term have no classes;
   // where terms overlap, the current one wins, then the one starting later.
@@ -648,7 +651,7 @@ message TimetableEntryInput {
 
 message PutTimetableEntriesRequest {
   string term_id = 1;
-  // 1 to 100 classes; no two for the same slot and week.
+  // No two classes for the same slot and week.
   repeated TimetableEntryInput entries = 2 [
     (buf.validate.field).repeated = {
       min_items: 1
@@ -823,8 +826,8 @@ message FindCommonFreePeriodsRequest {
   string start_date = 1;
   // 1 to 7 days from the start date; 1 when zero.
   int32 days = 2;
-  // Friends to compare with (up to 50); every friend sharing a timetable
-  // with the caller when empty.
+  // Friends to compare with; every friend sharing a timetable with the
+  // caller when empty.
   repeated string user_ids = 3 [
     (buf.validate.field).repeated.max_items = 50,
     (tokuly.common.v1.reason) = "TOO_MANY_USERS"
@@ -1363,16 +1366,16 @@ service StudyRoomService {
 
   // Host: starts, pauses, resumes or resets the shared timer, or skips to
   // the next phase. Errors: ROOM_NOT_FOUND, NOT_HOST, ROOM_CLOSED,
-  // TIMER_ACTION_REQUIRED, TIMER_ACTION_INVALID (pausing a timer that is not
-  // running, skipping in a room without phases...).
+  // TIMER_ACTION_INVALID (pausing a timer that is not running, skipping in a
+  // room without phases...).
   rpc ControlStudyRoomTimer(ControlStudyRoomTimerRequest) returns (ControlStudyRoomTimerResponse);
   // Sends one of the fixed reactions to the room, or to one member.
-  // Errors: NOT_IN_ROOM, REACTION_REQUIRED, USER_NOT_IN_ROOM, RATE_LIMITED.
+  // Errors: NOT_IN_ROOM, USER_NOT_IN_ROOM, RATE_LIMITED.
   rpc SendStudyRoomReaction(SendStudyRoomReactionRequest) returns (SendStudyRoomReactionResponse);
 
   // Host: invites friends. They are notified and may enter whatever the
-  // audience is. Errors: ROOM_NOT_FOUND, NOT_HOST, ROOM_CLOSED, NO_USERS,
-  // TOO_MANY_USERS, NOT_FRIENDS, RATE_LIMITED.
+  // audience is. Errors: ROOM_NOT_FOUND, NOT_HOST, ROOM_CLOSED, NOT_FRIENDS,
+  // RATE_LIMITED.
   rpc InviteToStudyRoom(InviteToStudyRoomRequest) returns (InviteToStudyRoomResponse);
   // Host: withdraws an invitation. Someone already inside stays. (The
   // invitee can still report the room they were invited to.)
@@ -1599,7 +1602,7 @@ message SendStudyRoomReactionResponse {}
 
 message InviteToStudyRoomRequest {
   string room_id = 1;
-  // 1 to 50 friends.
+  // Friends to invite.
   repeated string user_ids = 2 [
     (buf.validate.field).repeated = {
       min_items: 1
@@ -1646,6 +1649,7 @@ service ExamService {
   // Creates an exam period. Errors: EXAM_NAME_INVALID, DATE_RANGE_INVALID
   // (end before start, or longer than 60 days), TEXT_TOO_LONG, EXAM_LIMIT_REACHED.
   rpc CreateExam(CreateExamRequest) returns (CreateExamResponse);
+  // Changes the name, the dates, the profile marker or the memo of an exam.
   // Errors: EXAM_NOT_FOUND and those of CreateExam.
   rpc UpdateExam(UpdateExamRequest) returns (UpdateExamResponse);
   // Deletes an exam with its subjects and results. Errors: EXAM_NOT_FOUND.
@@ -1806,13 +1810,13 @@ service AssignmentService {
   // The caller's assignments by urgency: open ones first, soonest (and
   // overdue) first; finished ones after them, most recently finished first.
   rpc ListAssignments(ListAssignmentsRequest) returns (ListAssignmentsResponse);
-  // Errors: ASSIGNMENT_TITLE_INVALID, DUE_REQUIRED, DUE_INVALID (more than
+  // Adds an assignment. Errors: ASSIGNMENT_TITLE_INVALID, DUE_REQUIRED, DUE_INVALID (more than
   // two years away), SUBJECT_NOT_FOUND, TEXT_TOO_LONG, ASSIGNMENT_LIMIT_REACHED.
   rpc CreateAssignment(CreateAssignmentRequest) returns (CreateAssignmentResponse);
   // Changes an assignment or ticks it off. Errors: ASSIGNMENT_NOT_FOUND and
   // those of CreateAssignment.
   rpc UpdateAssignment(UpdateAssignmentRequest) returns (UpdateAssignmentResponse);
-  // Errors: ASSIGNMENT_NOT_FOUND.
+  // Deletes an assignment. Errors: ASSIGNMENT_NOT_FOUND.
   rpc DeleteAssignment(DeleteAssignmentRequest) returns (DeleteAssignmentResponse);
 }
 
@@ -1923,7 +1927,7 @@ message SchoolEvent {
     StudyCheer cheer = 3;
     // The user was invited to a study room.
     StudyRoom room_invitation = 4;
-    // The user is no longer in a room without having left it themselves.
+    // The user is out of a room without having left it themselves.
     RoomLeft room_left = 5;
 
     // The shared timer changed: the host acted, or a phase ended.

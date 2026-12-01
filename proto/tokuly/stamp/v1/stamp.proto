@@ -3,33 +3,35 @@ syntax = "proto3";
 // Stamps (スタンプ): stickers usable in chat, live chat, comments, notes and
 // map reactions.
 //
-// Two kinds of stamps exist:
-// - pack stamps belong to a pack, which is either official (owned by the
-//   platform) or made by a creator in the studio;
-// - personal stamps ("quick stamps") belong to one user: any image they save
+// Conventions of this package:
+// - Two kinds of stamps exist. Pack stamps belong to a pack, which is either
+//   official (owned by the platform) or made by a creator in the studio.
+//   Personal stamps ("quick stamps") belong to one user: any image they save
 //   becomes a stamp of their own, without a pack and without review.
-//
-// A stamp's picture never changes after it is created: to replace one, the
-// creator removes the stamp and adds a new one. A message that carries a
-// stamp therefore shows what was sent for as long as the stamp exists.
-// Stamps are made from media uploads (`ASSET_PURPOSE_STAMP`) and keep them
-// in use: while a stamp exists, its upload cannot be deleted by its uploader
-// (`MediaService.DeleteAsset` answers `ASSET_IN_USE`).
-//
-// Pack lifecycle: DRAFT → IN_REVIEW → PUBLISHED or REJECTED. Trusted creators
-// and official packs skip the review. A published pack can be unpublished
-// (back to DRAFT) and a moderator can take one down (REMOVED). People who
-// installed or bought a pack keep it when it is unpublished, but lose it when
-// it is taken down.
-//
-// Who may send a stamp (everything else fails with `STAMP_NOT_USABLE`):
-// - a personal stamp: its owner;
-// - a pack stamp: the pack's creator; anyone, when the pack is published and
-//   free; anyone who installed or bought the pack. People other than the
-//   creator only ever get stamps that passed review.
-//
-// IDs: packs have a UUID and an 11-character `short_id`; every `pack_id`
-// field accepts either. Stamp IDs are UUIDs.
+// - A stamp's picture never changes after it is created: to replace one, the
+//   creator removes the stamp and adds a new one. A message that carries a
+//   stamp therefore shows what was sent for as long as the stamp exists.
+// - Stamps are made from media uploads (`ASSET_PURPOSE_STAMP`) and keep them
+//   in use: while a stamp exists, its upload cannot be deleted by its uploader
+//   (`MediaService.DeleteAsset` answers ASSET_IN_USE).
+// - Pack lifecycle: DRAFT → IN_REVIEW → PUBLISHED or REJECTED. Trusted creators
+//   and official packs skip the review. A published pack can be unpublished
+//   (back to DRAFT) and a moderator can take one down (REMOVED). People who
+//   installed or bought a pack keep it when it is unpublished, but lose it when
+//   it is taken down.
+// - Who may send a stamp (everything else fails with STAMP_NOT_USABLE): the
+//   owner of a personal stamp; for a pack stamp, the pack's creator, anyone
+//   when the pack is published and free, and anyone who installed or bought
+//   the pack. People other than the creator only ever get stamps that passed
+//   review.
+// - IDs: packs have a UUID and an 11-character `short_id`; every `pack_id`
+//   field accepts either. Stamp IDs are UUIDs.
+// - The store works without signing in; every other service needs a
+//   signed-in caller, the studio also the right to manage the pack in
+//   question, and the review service the `moderator` role.
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed
+//   ID), RATE_LIMITED (the overall request limit; RPCs with a limit of their
+//   own list it).
 package tokuly.stamp.v1;
 
 import "buf/validate/validate.proto";
@@ -84,7 +86,7 @@ message Stamp {
   bool favorited = 6;
   // The caller may send it right now.
   bool usable = 7;
-  // Added since the last review: only the creator and moderators see it until
+  // Added after the last review: only the creator and moderators see it until
   // the pack is approved.
   bool pending_review = 8;
   google.protobuf.Timestamp created_at = 9;
@@ -179,28 +181,28 @@ message KeywordList {
 
 // ───────────────────────────── Store ─────────────────────────────
 
-// Browsing the stamp store. Every RPC works without signing in; signed-in
-// callers additionally get their `viewer` state on each pack.
+// Browsing the stamp store. Every RPC is public; signed-in callers
+// additionally get their `viewer` state on each pack.
 service StampStoreService {
   // The store's landing page in one call: featured, popular and new packs
-  // (12 each) plus the most used tags.
+  // plus the most used tags.
   rpc GetStoreHome(GetStoreHomeRequest) returns (GetStoreHomeResponse);
-  // One store shelf, paginated. Errors: `TAGS_INVALID`.
+  // One store shelf, paginated. Errors: TAGS_INVALID.
   rpc ListStorePacks(ListStorePacksRequest) returns (ListStorePacksResponse);
   // Searches published packs by name, description and tag. An empty query
-  // returns nothing. Errors: `QUERY_TOO_LONG`, `RATE_LIMITED`.
+  // returns nothing. Errors: QUERY_TOO_LONG, RATE_LIMITED.
   rpc SearchPacks(SearchPacksRequest) returns (SearchPacksResponse);
   // The tags used by the most published packs.
   rpc ListPopularTags(ListPopularTagsRequest) returns (ListPopularTagsResponse);
-  // Published packs of one creator, newest first. Errors: `USER_NOT_FOUND`
+  // Published packs of one creator, newest first. Errors: USER_NOT_FOUND
   // (also when the creator blocked the caller).
   rpc ListCreatorPacks(ListCreatorPacksRequest) returns (ListCreatorPacksResponse);
   // A pack with its stamps. Published packs are public; other packs are
   // visible to people who manage, installed or bought them, and to
-  // moderators. Errors: `PACK_NOT_FOUND`.
+  // moderators. Errors: PACK_NOT_FOUND.
   rpc GetPack(GetPackRequest) returns (GetPackResponse);
   // One stamp and the pack it belongs to — what a client shows when a
-  // received stamp is tapped. Errors: `STAMP_NOT_FOUND` (also for stamps of
+  // received stamp is tapped. Errors: STAMP_NOT_FOUND (also for stamps of
   // a pack that was taken down, and for stamps that are not reviewed yet).
   rpc GetStamp(GetStampRequest) returns (GetStampResponse);
 }
@@ -246,7 +248,6 @@ message ListStorePacksRequest {
   // Only packs with this tag. Empty = all.
   string tag = 2;
   PriceFilter price = 3;
-  // At most 50 per page.
   tokuly.common.v1.PageRequest page = 4;
 }
 
@@ -259,7 +260,6 @@ message SearchPacksRequest {
   // 1-64 characters. A leading '#' searches tags only.
   string query = 1;
   PriceFilter price = 2;
-  // At most 50 per page.
   tokuly.common.v1.PageRequest page = 3;
 }
 
@@ -279,7 +279,6 @@ message ListPopularTagsResponse {
 
 message ListCreatorPacksRequest {
   string user_id = 1;
-  // At most 50 per page.
   tokuly.common.v1.PageRequest page = 2;
 }
 
@@ -318,22 +317,22 @@ message GetStampResponse {
 // Every RPC requires sign-in.
 service StampLibraryService {
   // Everything a stamp picker needs when it opens, in one call: installed
-  // packs (first 100, in the user's order), recently used stamps (40),
-  // favourites (first 60) and personal stamps (first 60). The paginated RPCs
-  // below continue each list.
+  // packs (in the user's order), recently used stamps, favourites and personal
+  // stamps, each cut off after the first few; the `more_*` flags say which.
+  // The paginated RPCs below continue each list.
   rpc GetLibrary(GetLibraryRequest) returns (GetLibraryResponse);
 
   // Installed packs in the user's order (new installs go first).
   rpc ListInstalledPacks(ListInstalledPacksRequest) returns (ListInstalledPacksResponse);
   // Adds a pack to the library. Idempotent. Paid packs must be bought first.
-  // Errors: `PACK_NOT_FOUND`, `PURCHASE_REQUIRED`, `INSTALL_LIMIT_REACHED`,
-  // `RATE_LIMITED` (installs and uninstalls together, 60 a minute).
+  // Errors: PACK_NOT_FOUND, PURCHASE_REQUIRED, INSTALL_LIMIT_REACHED,
+  // RATE_LIMITED (installs and uninstalls are limited together).
   rpc InstallPack(InstallPackRequest) returns (InstallPackResponse);
   // Removes a pack from the library; a purchase stays valid. Idempotent.
-  // Errors: `RATE_LIMITED` (see `InstallPack`).
+  // Errors: RATE_LIMITED (see `InstallPack`).
   rpc UninstallPack(UninstallPackRequest) returns (UninstallPackResponse);
   // Puts the listed packs first, in the given order; packs not listed keep
-  // their relative order after them. Errors: `ORDER_MISMATCH` (a listed pack
+  // their relative order after them. Errors: ORDER_MISMATCH (a listed pack
   // is not installed, or one is listed twice).
   rpc ReorderInstalledPacks(ReorderInstalledPacksRequest) returns (ReorderInstalledPacksResponse);
 
@@ -341,12 +340,12 @@ service StampLibraryService {
   // never charged twice, and buying a pack that is already owned succeeds
   // without charging. An earlier purchase that was paid but not recorded is
   // finished at the price paid (`charged` 0), also when the pack's price
-  // changed or it left the store since (a pack moderators took down is
+  // changed or it left the store afterwards (a pack moderators took down is
   // refunded instead); one that was not paid ends, and the call is a new
-  // purchase. Errors: `PURCHASE_IN_PROGRESS` (another call is settling the
-  // same purchase; retry), `PACK_NOT_FOUND`, `PACK_NOT_FOR_SALE` (free or
-  // the caller's own), `PRICE_CHANGED` (`expected_price` is stale),
-  // `INSUFFICIENT_COINS`, `INSTALL_LIMIT_REACHED`, `RATE_LIMITED`.
+  // purchase. Errors: PURCHASE_IN_PROGRESS (another call is settling the
+  // same purchase; retry), PACK_NOT_FOUND, PACK_NOT_FOR_SALE (free or
+  // the caller's own), PRICE_CHANGED (`expected_price` is stale),
+  // INSUFFICIENT_COINS, INSTALL_LIMIT_REACHED, RATE_LIMITED.
   rpc PurchasePack(PurchasePackRequest) returns (PurchasePackResponse);
   // Packs the user bought, most recent first (including uninstalled ones, so
   // they can be installed again).
@@ -355,55 +354,55 @@ service StampLibraryService {
   // Favourite stamps, most recently added first.
   rpc ListFavoriteStamps(ListFavoriteStampsRequest) returns (ListFavoriteStampsResponse);
   // Marks a stamp the user may send as a favourite. Idempotent.
-  // Errors: `STAMP_NOT_FOUND`, `STAMP_NOT_USABLE`, `FAVORITE_LIMIT_REACHED`.
+  // Errors: STAMP_NOT_FOUND, STAMP_NOT_USABLE, FAVORITE_LIMIT_REACHED.
   rpc FavoriteStamp(FavoriteStampRequest) returns (FavoriteStampResponse);
   // Idempotent.
   rpc UnfavoriteStamp(UnfavoriteStampRequest) returns (UnfavoriteStampResponse);
 
-  // Stamps the user sent lately (at most 64 are remembered), skipping ones
-  // they can no longer send.
+  // Stamps the user sent lately (the most recent are remembered), skipping
+  // ones they cannot send now.
   rpc ListRecentStamps(ListRecentStampsRequest) returns (ListRecentStampsResponse);
   // Forgets one recently used stamp, or all of them.
   rpc ClearRecentStamps(ClearRecentStampsRequest) returns (ClearRecentStampsResponse);
 
-  // "Save a stamp I received". A stamp from a pack installs that pack (or
-  // reports that it has to be bought first); someone else's personal stamp is
-  // copied into the caller's personal stamps. The response says what happened.
+  // Saves a stamp the caller received. A stamp from a pack installs that pack
+  // (or reports that it has to be bought first); someone else's personal stamp
+  // is copied into the caller's personal stamps. The response says what
+  // happened.
   // A copy is the caller's own: it stays when the original stamp is deleted,
   // and when the account it came from is.
-  // Errors: `STAMP_NOT_FOUND`, `STAMP_NOT_SAVABLE` (its pack is not in the
-  // store), `INSTALL_LIMIT_REACHED`, `PERSONAL_STAMP_LIMIT_REACHED`,
-  // `RATE_LIMITED`.
+  // Errors: STAMP_NOT_FOUND, STAMP_NOT_SAVABLE (its pack is not in the
+  // store), INSTALL_LIMIT_REACHED, PERSONAL_STAMP_LIMIT_REACHED,
+  // RATE_LIMITED.
   rpc SaveStamp(SaveStampRequest) returns (SaveStampResponse);
 
-  // "背景を消す": finds the subject of a photo (a person, a pet, a dish, a
-  // thing) with a segmentation model and returns its mask, which the stamp
-  // editor applies and the person touches up. Runs on the server's GPU when
-  // it has one. Errors: `IMAGE_INVALID` (not a JPEG, PNG or WebP picture),
-  // `IMAGE_TOO_LARGE` (over 1024 pixels on a side), `CUTOUT_UNAVAILABLE` (the
-  // server does not cut out; the editor keeps its own tools), `RATE_LIMITED`.
+  // Finds the subject of a photo (a person, a pet, a dish, a thing) and
+  // returns its mask, which the stamp editor applies and the person touches
+  // up. Errors: IMAGE_INVALID (not a JPEG, PNG or WebP picture),
+  // IMAGE_TOO_LARGE (over 1024 pixels on a side), CUTOUT_UNAVAILABLE (the
+  // server does not cut out; the editor keeps its own tools), RATE_LIMITED.
   rpc CutOutSubject(CutOutSubjectRequest) returns (CutOutSubjectResponse);
 
   // Turns an uploaded image (`ASSET_PURPOSE_STAMP`, cut out on the client)
-  // into a personal stamp. Errors: `ASSET_NOT_FOUND`, `ASSET_WRONG_PURPOSE`,
-  // `ASSET_NOT_READY`, `ASSET_FAILED`, `STAMP_ASSET_INVALID`,
-  // `STAMP_NAME_INVALID`, `STAMP_EMOJI_INVALID`, `KEYWORDS_INVALID`,
-  // `PERSONAL_STAMP_LIMIT_REACHED`, `RATE_LIMITED`.
+  // into a personal stamp. Errors: ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
+  // ASSET_NOT_READY, ASSET_FAILED, STAMP_ASSET_INVALID,
+  // STAMP_NAME_INVALID, STAMP_EMOJI_INVALID, KEYWORDS_INVALID,
+  // PERSONAL_STAMP_LIMIT_REACHED, RATE_LIMITED.
   rpc CreatePersonalStamp(CreatePersonalStampRequest) returns (CreatePersonalStampResponse);
   // Personal stamps in the user's order (new ones go first).
   rpc ListPersonalStamps(ListPersonalStampsRequest) returns (ListPersonalStampsResponse);
-  // Errors: `STAMP_NOT_FOUND`, `STAMP_NAME_INVALID`, `STAMP_EMOJI_INVALID`, `KEYWORDS_INVALID`.
+  // Errors: STAMP_NOT_FOUND, STAMP_NAME_INVALID, STAMP_EMOJI_INVALID, KEYWORDS_INVALID.
   rpc UpdatePersonalStamp(UpdatePersonalStampRequest) returns (UpdatePersonalStampResponse);
   // Deletes a personal stamp; messages that used it lose the picture. Copies
-  // other people saved are not affected. Errors: `STAMP_NOT_FOUND`.
+  // other people saved are not affected. Errors: STAMP_NOT_FOUND.
   rpc DeletePersonalStamp(DeletePersonalStampRequest) returns (DeletePersonalStampResponse);
-  // Sets the order of all personal stamps. Errors: `ORDER_MISMATCH` (the list
+  // Sets the order of all personal stamps. Errors: ORDER_MISMATCH (the list
   // is not exactly the user's personal stamps).
   rpc ReorderPersonalStamps(ReorderPersonalStampsRequest) returns (ReorderPersonalStampsResponse);
 
   // Finds stamps the user can send (personal, installed and own packs) by
   // name, keyword or emoji, most recently used first. Meant to be called
-  // while typing. Errors: `QUERY_TOO_LONG`, `RATE_LIMITED`.
+  // while typing. Errors: QUERY_TOO_LONG, RATE_LIMITED.
   rpc SearchLibraryStamps(SearchLibraryStampsRequest) returns (SearchLibraryStampsResponse);
 
   // The user's own sending history, newest first.
@@ -446,7 +445,6 @@ message GetLibraryResponse {
 }
 
 message ListInstalledPacksRequest {
-  // Default 100, at most 200 per page.
   tokuly.common.v1.PageRequest page = 1;
 }
 
@@ -492,7 +490,6 @@ message PurchasePackResponse {
 }
 
 message ListPurchasedPacksRequest {
-  // At most 100 per page.
   tokuly.common.v1.PageRequest page = 1;
 }
 
@@ -502,7 +499,6 @@ message ListPurchasedPacksResponse {
 }
 
 message ListFavoriteStampsRequest {
-  // At most 100 per page.
   tokuly.common.v1.PageRequest page = 1;
 }
 
@@ -591,7 +587,6 @@ message CreatePersonalStampResponse {
 }
 
 message ListPersonalStampsRequest {
-  // At most 100 per page.
   tokuly.common.v1.PageRequest page = 1;
 }
 
@@ -645,12 +640,11 @@ message UsageEntry {
 }
 
 message ListUsageLogRequest {
-  // At most 100 per page.
   tokuly.common.v1.PageRequest page = 1;
 }
 
 message ListUsageLogResponse {
-  // Sends of stamps that were deleted since are left out.
+  // Sends of deleted stamps are left out.
   repeated UsageEntry entries = 1;
   tokuly.common.v1.PageInfo page = 2;
 }
@@ -659,67 +653,66 @@ message ListUsageLogResponse {
 
 // The creator studio: making packs and following how they do. Every RPC
 // requires sign-in and, for a specific pack, the right to manage it (its
-// creator; an admin for official packs) — anyone else gets `PACK_NOT_FOUND`.
+// creator; an admin for official packs) — anyone else gets PACK_NOT_FOUND.
 //
 // Editing rules:
-// - while a pack is IN_REVIEW nothing can be changed (`PACK_LOCKED`);
+// - while a pack is IN_REVIEW nothing can be changed (PACK_LOCKED);
 //   UnpublishPack withdraws it first;
 // - stamps can be added to a PUBLISHED pack only by trusted creators and for
 //   official packs (they go live immediately); everyone else unpublishes,
-//   edits and submits again (`PACK_LOCKED`);
-// - a pack somebody bought can lose neither stamps nor itself (`PACK_HAS_BUYERS`).
+//   edits and submits again (PACK_LOCKED);
+// - a pack somebody bought can lose neither stamps nor itself (PACK_HAS_BUYERS).
 service StampStudioService {
   // The caller as a creator: trust flag, totals and the limits that apply.
   rpc GetCreatorProfile(GetCreatorProfileRequest) returns (GetCreatorProfileResponse);
   // The caller's packs in every status, newest first. Admins can list the
-  // official packs instead. Errors: `FORBIDDEN`.
+  // official packs instead. Errors: FORBIDDEN.
   rpc ListMyPacks(ListMyPacksRequest) returns (ListMyPacksResponse);
 
   // Creates an empty draft and installs it for the creator so they can try
   // the stamps while working on it. Official packs need the admin role.
-  // Errors: `PACK_NAME_INVALID`, `PACK_DESCRIPTION_INVALID`, `TAGS_INVALID`,
-  // `PRICE_INVALID`, `PACK_LIMIT_REACHED`, `FORBIDDEN`, `RATE_LIMITED`.
+  // Errors: PACK_NAME_INVALID, PACK_DESCRIPTION_INVALID, TAGS_INVALID,
+  // PRICE_INVALID, PACK_LIMIT_REACHED, FORBIDDEN, RATE_LIMITED.
   rpc CreatePack(CreatePackRequest) returns (CreatePackResponse);
   // Changes the listing: name, description, tags, price, cover. Allowed in
   // every status but IN_REVIEW. People who installed the pack while it was
   // free keep it when a price is set.
-  // Errors: `PACK_NOT_FOUND`, `PACK_LOCKED`, `PACK_NAME_INVALID`,
-  // `PACK_DESCRIPTION_INVALID`, `TAGS_INVALID`, `PRICE_INVALID`, `COVER_INVALID`.
+  // Errors: PACK_NOT_FOUND, PACK_LOCKED, PACK_NAME_INVALID,
+  // PACK_DESCRIPTION_INVALID, TAGS_INVALID, PRICE_INVALID, COVER_INVALID.
   rpc UpdatePack(UpdatePackRequest) returns (UpdatePackResponse);
   // Deletes a pack and its stamps for everyone.
-  // Errors: `PACK_NOT_FOUND`, `PACK_HAS_BUYERS`.
+  // Errors: PACK_NOT_FOUND, PACK_HAS_BUYERS.
   rpc DeletePack(DeletePackRequest) returns (DeletePackResponse);
 
-  // Adds up to 30 stamps from uploads (`ASSET_PURPOSE_STAMP`) to the end of
-  // the pack. Errors: `PACK_NOT_FOUND`, `PACK_LOCKED`, `PACK_FULL` (120
-  // stamps), `STAMPS_REQUIRED`, `TOO_MANY_STAMPS`, the `ASSET_*` reasons,
-  // `STAMP_ASSET_INVALID`, `STAMP_NAME_INVALID`, `STAMP_EMOJI_INVALID`,
-  // `KEYWORDS_INVALID`, `RATE_LIMITED`.
+  // Adds stamps from uploads (`ASSET_PURPOSE_STAMP`) to the end of the pack.
+  // Errors: PACK_NOT_FOUND, PACK_LOCKED, PACK_FULL, the ASSET_*
+  // reasons, STAMP_ASSET_INVALID, STAMP_NAME_INVALID, STAMP_EMOJI_INVALID,
+  // KEYWORDS_INVALID, RATE_LIMITED.
   rpc AddStamps(AddStampsRequest) returns (AddStampsResponse);
   // Changes a pack stamp's name, emoji or keywords (never its picture).
-  // Errors: `STAMP_NOT_FOUND`, `PACK_LOCKED`, `STAMP_NAME_INVALID`,
-  // `STAMP_EMOJI_INVALID`, `KEYWORDS_INVALID`.
+  // Errors: STAMP_NOT_FOUND, PACK_LOCKED, STAMP_NAME_INVALID,
+  // STAMP_EMOJI_INVALID, KEYWORDS_INVALID.
   rpc UpdateStamp(UpdateStampRequest) returns (UpdateStampResponse);
-  // Deletes a stamp from its pack, everywhere. Errors: `STAMP_NOT_FOUND`,
-  // `PACK_LOCKED`, `PACK_HAS_BUYERS`, `PACK_EMPTY` (the last stamp of a
+  // Deletes a stamp from its pack, everywhere. Errors: STAMP_NOT_FOUND,
+  // PACK_LOCKED, PACK_HAS_BUYERS, PACK_EMPTY (the last stamp of a
   // published pack: unpublish or delete the pack instead).
   rpc RemoveStamp(RemoveStampRequest) returns (RemoveStampResponse);
-  // Sets the order of all stamps in the pack. Errors: `PACK_NOT_FOUND`,
-  // `PACK_LOCKED`, `ORDER_MISMATCH` (the list is not exactly the pack's stamps).
+  // Sets the order of all stamps in the pack. Errors: PACK_NOT_FOUND,
+  // PACK_LOCKED, ORDER_MISMATCH (the list is not exactly the pack's stamps).
   rpc ReorderStamps(ReorderStampsRequest) returns (ReorderStampsResponse);
 
   // Sends a DRAFT, REJECTED or REMOVED pack to review, or publishes it right
   // away when no review is needed (`Pack.review.needs_review`).
-  // Errors: `PACK_NOT_FOUND`, `PACK_NOT_SUBMITTABLE` (already in review or
-  // published), `PACK_EMPTY`, `RATE_LIMITED`.
+  // Errors: PACK_NOT_FOUND, PACK_NOT_SUBMITTABLE (already in review or
+  // published), PACK_EMPTY, RATE_LIMITED.
   rpc SubmitPack(SubmitPackRequest) returns (SubmitPackResponse);
   // Takes a PUBLISHED pack out of the store, or withdraws one that is
   // IN_REVIEW; either way it becomes a DRAFT again. People who installed or
-  // bought it keep it. Errors: `PACK_NOT_FOUND`, `PACK_NOT_PUBLISHED`.
+  // bought it keep it. Errors: PACK_NOT_FOUND, PACK_NOT_PUBLISHED.
   rpc UnpublishPack(UnpublishPackRequest) returns (UnpublishPackResponse);
 
   // Numbers for one pack: totals, a day-by-day series and its most sent
-  // stamps. Errors: `PACK_NOT_FOUND`.
+  // stamps. Errors: PACK_NOT_FOUND.
   rpc GetPackStats(GetPackStatsRequest) returns (GetPackStatsResponse);
 }
 
@@ -755,7 +748,6 @@ message GetCreatorProfileResponse {
 message ListMyPacksRequest {
   // Only packs in this status. UNSPECIFIED = all.
   PackStatus status = 1;
-  // At most 100 per page.
   tokuly.common.v1.PageRequest page = 2;
   // List the official packs instead of the caller's own (admins only).
   bool official = 3;
@@ -935,21 +927,21 @@ message GetPackStatsResponse {
 // ───────────────────────────── Review ─────────────────────────────
 
 // Moderation of the store. Every RPC requires the `moderator` role
-// (`FORBIDDEN` otherwise).
+// (FORBIDDEN otherwise).
 service StampReviewService {
   // Packs waiting for review, oldest submission first, with their stamps.
   rpc ListReviewQueue(ListReviewQueueRequest) returns (ListReviewQueueResponse);
   // Publishes a pack that is IN_REVIEW and tells its creator.
-  // Errors: `PACK_NOT_FOUND`, `PACK_NOT_IN_REVIEW`.
+  // Errors: PACK_NOT_FOUND, PACK_NOT_IN_REVIEW.
   rpc ApprovePack(ApprovePackRequest) returns (ApprovePackResponse);
   // Declines a pack that is IN_REVIEW and tells its creator why.
-  // Errors: `PACK_NOT_FOUND`, `PACK_NOT_IN_REVIEW`, `REASON_REQUIRED`.
+  // Errors: PACK_NOT_FOUND, PACK_NOT_IN_REVIEW, REASON_REQUIRED.
   rpc RejectPack(RejectPackRequest) returns (RejectPackResponse);
   // Flags a creator as trusted (their packs publish without review) or
-  // removes the flag. Errors: `USER_NOT_FOUND`.
+  // removes the flag. Errors: USER_NOT_FOUND.
   rpc SetCreatorTrusted(SetCreatorTrustedRequest) returns (SetCreatorTrustedResponse);
   // Puts a published pack on the store's featured shelf or takes it off.
-  // Errors: `PACK_NOT_FOUND`, `PACK_NOT_PUBLISHED`.
+  // Errors: PACK_NOT_FOUND, PACK_NOT_PUBLISHED.
   rpc SetPackFeatured(SetPackFeaturedRequest) returns (SetPackFeaturedResponse);
 }
 
@@ -980,7 +972,6 @@ message ReviewItem {
 }
 
 message ListReviewQueueRequest {
-  // Default 10, at most 30 per page.
   tokuly.common.v1.PageRequest page = 1;
 }
 
