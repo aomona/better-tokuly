@@ -1,3 +1,4 @@
+import type { shorts } from "@tokuly/api";
 import { type FeedContext, type FeedEntry, playbackSource, slideLoad } from "@tokuly/core/shorts";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,12 +14,23 @@ import { ShortSlide } from "./slide";
  * loading ahead (`slideLoad`). The list behind it is a feed context, so a
  * short tapped in a grid opens inside the list already loaded.
  */
-export function ShortsFeed({ context, startId }: { context: FeedContext; startId?: string }) {
+export function ShortsFeed({
+  context,
+  startId,
+  pinned,
+}: {
+  context: FeedContext;
+  startId?: string;
+  pinned?: shorts.Short;
+}) {
   const { t } = useTranslation("shorts");
   const list = useShortList(context);
-  const entries: FeedEntry[] = list.data?.pages.flatMap((page) => page.entries) ?? [];
-  if (list.isPending) return <Spinner />;
-  if (list.isError)
+  const feedEntries = list.data?.pages.flatMap((page) => page.entries) ?? [];
+  const entries: FeedEntry[] = pinned
+    ? [{ short: pinned }, ...feedEntries.filter((entry) => entry.short.id !== pinned.id)]
+    : feedEntries;
+  if (!pinned && list.isPending) return <Spinner />;
+  if (!pinned && list.isError)
     return (
       <View className="flex-1 justify-center">
         <EmptyState
@@ -48,6 +60,7 @@ export function ShortsFeed({ context, startId }: { context: FeedContext; startId
       entries={entries}
       context={context}
       start={Math.max(0, start)}
+      canLoadMore={list.hasNextPage}
       onEnd={() => {
         if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
       }}
@@ -59,11 +72,13 @@ function Pager({
   entries,
   context,
   start,
+  canLoadMore,
   onEnd,
 }: {
   entries: FeedEntry[];
   context: FeedContext;
   start: number;
+  canLoadMore: boolean;
   onEnd(): void;
 }) {
   const [height, setHeight] = useState(0);
@@ -99,8 +114,8 @@ function Pager({
   ahead.current = onEnd;
   const nearEnd = current >= entries.length - 2;
   useEffect(() => {
-    if (nearEnd) ahead.current();
-  }, [nearEnd]);
+    if (nearEnd && canLoadMore) ahead.current();
+  }, [nearEnd, canLoadMore]);
 
   return (
     <View
