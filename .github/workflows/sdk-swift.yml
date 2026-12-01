@@ -1,0 +1,58 @@
+# SDK: Swift: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Swift"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/swift/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-swift.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/swift/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-swift.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-swift:
+    name: "SDK: Swift"
+    # swift-actions/setup-swift does not support ubuntu-latest (26.04);
+    # pin to a runner image it supports.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
+        with:
+          swift-version: "6.1"
+      # Toolchain-free contract checks against sdk/contract semantics.
+      - name: Contract checks
+        run: python3 Tests/contract_check.py
+        working-directory: sdk/swift
+      - name: Build
+        run: swift build
+        working-directory: sdk/swift
+      - name: Test
+        run: swift test
+        working-directory: sdk/swift
+      # Generated output is committed: prove it matches sdk/catalog + sdk/ir.
+      - name: Regenerate and check for drift
+        run: |
+          python3 sdk/swift/Scripts/generate_services.py
+          git diff --exit-code -- sdk/swift
