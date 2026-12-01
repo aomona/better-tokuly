@@ -1,0 +1,8 @@
+requires 'perl', '5.014';
+
+# No non-core dependencies. Transport uses HTTP::Tiny, protoJSON uses
+# JSON::PP, tests use Test::More + IO::Socket::INET (all core since 5.14).
+
+on test => sub {
+    requires 'Test::More', '0';
+};

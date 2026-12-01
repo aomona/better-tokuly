@@ -1,0 +1,76 @@
+# SDK: Perl: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Perl"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/perl/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-perl.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/perl/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-perl.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-perl:
+    name: "SDK: Perl"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The generated client tree (Catalog.pm, Schema.pm, Services/*) is not
+      # committed: it is rebuilt here from sdk/ir + sdk/catalog before testing.
+      - name: Regenerate from IR/catalog
+        run: perl script/generate.pl
+        working-directory: sdk/perl
+      - name: Generation is reproducible
+        run: |
+          find lib -name '*.pm' | sort | xargs md5sum > "$RUNNER_TEMP/gen-a.txt"
+          perl script/generate.pl
+          find lib -name '*.pm' | sort | xargs md5sum > "$RUNNER_TEMP/gen-b.txt"
+          diff "$RUNNER_TEMP/gen-a.txt" "$RUNNER_TEMP/gen-b.txt"
+        working-directory: sdk/perl
+      - name: Contract, catalog and validation tests
+        run: prove -Ilib -It/lib t/
+        working-directory: sdk/perl
+      - name: Build path (Makefile.PL regenerates, then make test)
+        run: |
+          perl Makefile.PL
+          make
+          make test
+        working-directory: sdk/perl
+      - name: Examples against the contract mock
+        run: |
+          perl examples/basic.pl
+          perl examples/streaming.pl
+        working-directory: sdk/perl
+      # Policy proof: generated output and agent working notes stay uncommitted.
+      - name: No generated output committed
+        run: |
+          tracked="$(git ls-files sdk/perl)"
+          if echo "$tracked" | grep -E 'lib/Tokuly/(Catalog|Schema)\.pm|lib/Tokuly/Services/'; then
+            echo "::error::generated Perl client tree must not be committed"
+            exit 1
+          fi
+          if echo "$tracked" | grep -E '(^|/)AGENT_RESULT\.md$'; then
+            echo "::error::AGENT_RESULT.md must not be committed"
+            exit 1
+          fi
