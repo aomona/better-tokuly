@@ -3,8 +3,7 @@
 Welcome. [`README.md`](README.md) shows how to run Tokuly; each area's README holds its rules:
 [`backend/`](backend/README.md), [`apps/web/`](apps/web/README.md), [`apps/mobile/`](apps/mobile/README.md),
 [`apps/studio/`](apps/studio/README.md), [`packages/`](packages/README.md). What the product is and the rules every
-feature follows: [`docs/product.md`](docs/product.md). The repository is public and the project alpha: breaking
-changes are fine, so restructure for readability rather than minimise a diff.
+feature follows: [`docs/product.md`](docs/product.md). The repository is public.
 
 ## Choosing an issue
 
@@ -30,6 +29,7 @@ changes are fine, so restructure for readability rather than minimise a diff.
 
 ## Conventions
 
-- UI copy is Japanese first, English second, in a casual, friendly voice (「友達と位置情報共有を楽しもう!」).
-- Docs follow [`docs/develop/writing-docs.md`](docs/develop/writing-docs.md): English, present state, each fact once.
+- UI copy follows the product rules ([`docs/product.md`](docs/product.md#rules)).
+- Docs follow [`docs/develop/writing-docs.md`](docs/develop/writing-docs.md): English, present state, each fact once;
+  it also says why readability beats a small diff before the first release.
 - Use a maintained library rather than hand-writing what it does ([`docs/develop/backend/domain.md`](docs/develop/backend/domain.md)).

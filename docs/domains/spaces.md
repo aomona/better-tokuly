@@ -16,7 +16,7 @@ Audio runs through `tokuly_core::livekit` (`core.livekit`, settings
   co-hosts, speakers on stage and listeners. People raise a hand, are invited
   to the stage, muted, removed or banned; emoji bursts; a pinned note or link;
   scheduled rooms with reminders. A person is inside one venue at a time.
-- A hangout is a persistent room owned by a group of friends that is simply
+- A hangout is a persistent room owned by a group of friends that is always
   "open"; who is inside shows on friends' lists and the map. A hangout with
   other members passes to the longest-standing one when its owner goes.
 - Live-now among friends and trending public rooms; notifications when a
@@ -108,7 +108,7 @@ state, so late news of a lifted suspension or block does nothing):
   (`ACCOUNT_CLOSED`, shown to others as `HOST_LEFT`).
 - `social.user.blocked` — in what the blocker runs, the blocked person is
   removed (room, invitation, co-host role, hangout); in what the blocked person
-  runs, the blocker just leaves and nothing else changes there, so the block
+  runs, the blocker leaves and nothing else changes there, so the block
   stays silent. Open hangout invitations between the two go; reminders never
   fire.
 - `admin.content.removed` — `SUBJECT_TYPE_SPACE`: a live room ends
