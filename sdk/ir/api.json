@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "generator": "sdk/ir/generate.py",
-  "descriptorSha256": "cb6501c7668d8ce69141ffb9f3d9fd92859c95b5b3c8e96e5ecb8c07c1a08c52",
+  "descriptorSha256": "42e2621cf38ffe1ee17df22abe130112efcfddefbd931aa94551f751dbf63f5d",
   "summary": {
     "fileCount": 29,
-    "messageCount": 3008,
-    "enumCount": 244,
+    "messageCount": 3011,
+    "enumCount": 245,
     "serviceCount": 123,
-    "rpcCount": 1155,
+    "rpcCount": 1156,
     "nonUnaryRpcCount": 4
   },
   "files": {
@@ -38,7 +38,7 @@
         "tokuly/common/v1/common.proto",
         "tokuly/common/v1/options.proto"
       ],
-      "messageCount": 145,
+      "messageCount": 148,
       "serviceCount": 3
     },
     "tokuly/admin/v1/admin.proto": {
@@ -3923,6 +3923,112 @@
           "cardinality": "optional",
           "kind": "string",
           "proto3Optional": false
+        }
+      ],
+      "oneofs": [],
+      "nestedTypes": [],
+      "nestedEnums": [],
+      "mapEntry": false
+    },
+    "tokuly.identity.v1.DataExport": {
+      "name": "DataExport",
+      "fullName": "tokuly.identity.v1.DataExport",
+      "file": "tokuly/identity/v1/identity.proto",
+      "fields": [
+        {
+          "name": "id",
+          "jsonName": "id",
+          "number": 1,
+          "cardinality": "optional",
+          "kind": "string",
+          "proto3Optional": false
+        },
+        {
+          "name": "state",
+          "jsonName": "state",
+          "number": 2,
+          "cardinality": "optional",
+          "kind": "enum",
+          "proto3Optional": false,
+          "typeName": "tokuly.identity.v1.DataExportState",
+          "mapEntry": false
+        },
+        {
+          "name": "requested_at",
+          "jsonName": "requestedAt",
+          "number": 3,
+          "cardinality": "optional",
+          "kind": "message",
+          "proto3Optional": false,
+          "typeName": "google.protobuf.Timestamp",
+          "mapEntry": false
+        },
+        {
+          "name": "completed_at",
+          "jsonName": "completedAt",
+          "number": 4,
+          "cardinality": "optional",
+          "kind": "message",
+          "proto3Optional": false,
+          "typeName": "google.protobuf.Timestamp",
+          "mapEntry": false
+        },
+        {
+          "name": "download_url",
+          "jsonName": "downloadUrl",
+          "number": 5,
+          "cardinality": "optional",
+          "kind": "string",
+          "proto3Optional": false
+        },
+        {
+          "name": "expires_at",
+          "jsonName": "expiresAt",
+          "number": 6,
+          "cardinality": "optional",
+          "kind": "message",
+          "proto3Optional": false,
+          "typeName": "google.protobuf.Timestamp",
+          "mapEntry": false
+        },
+        {
+          "name": "size_bytes",
+          "jsonName": "sizeBytes",
+          "number": 7,
+          "cardinality": "optional",
+          "kind": "int64",
+          "proto3Optional": false
+        }
+      ],
+      "oneofs": [],
+      "nestedTypes": [],
+      "nestedEnums": [],
+      "mapEntry": false
+    },
+    "tokuly.identity.v1.ListDataExportsRequest": {
+      "name": "ListDataExportsRequest",
+      "fullName": "tokuly.identity.v1.ListDataExportsRequest",
+      "file": "tokuly/identity/v1/identity.proto",
+      "fields": [],
+      "oneofs": [],
+      "nestedTypes": [],
+      "nestedEnums": [],
+      "mapEntry": false
+    },
+    "tokuly.identity.v1.ListDataExportsResponse": {
+      "name": "ListDataExportsResponse",
+      "fullName": "tokuly.identity.v1.ListDataExportsResponse",
+      "file": "tokuly/identity/v1/identity.proto",
+      "fields": [
+        {
+          "name": "exports",
+          "jsonName": "exports",
+          "number": 1,
+          "cardinality": "repeated",
+          "kind": "message",
+          "proto3Optional": false,
+          "typeName": "tokuly.identity.v1.DataExport",
+          "mapEntry": false
         }
       ],
       "oneofs": [],
@@ -105629,6 +105735,33 @@
         }
       ]
     },
+    "tokuly.identity.v1.DataExportState": {
+      "name": "DataExportState",
+      "fullName": "tokuly.identity.v1.DataExportState",
+      "file": "tokuly/identity/v1/identity.proto",
+      "values": [
+        {
+          "name": "DATA_EXPORT_STATE_UNSPECIFIED",
+          "number": 0
+        },
+        {
+          "name": "DATA_EXPORT_STATE_PENDING",
+          "number": 1
+        },
+        {
+          "name": "DATA_EXPORT_STATE_READY",
+          "number": 2
+        },
+        {
+          "name": "DATA_EXPORT_STATE_FAILED",
+          "number": 3
+        },
+        {
+          "name": "DATA_EXPORT_STATE_EXPIRED",
+          "number": 4
+        }
+      ]
+    },
     "tokuly.identity.v1.Relationship": {
       "name": "Relationship",
       "fullName": "tokuly.identity.v1.Relationship",
@@ -112763,6 +112896,18 @@
           "serverStreaming": false,
           "requestType": "tokuly.identity.v1.RequestDataExportRequest",
           "responseType": "tokuly.identity.v1.RequestDataExportResponse",
+          "deprecated": false
+        },
+        {
+          "name": "ListDataExports",
+          "camelName": "listDataExports",
+          "fullName": "tokuly.identity.v1.AccountService/ListDataExports",
+          "path": "/tokuly.identity.v1.AccountService/ListDataExports",
+          "kind": "unary",
+          "clientStreaming": false,
+          "serverStreaming": false,
+          "requestType": "tokuly.identity.v1.ListDataExportsRequest",
+          "responseType": "tokuly.identity.v1.ListDataExportsResponse",
           "deprecated": false
         },
         {
@@ -134573,6 +134718,21 @@
       "serverStreaming": false,
       "requestType": "tokuly.identity.v1.ListConnectionsRequest",
       "responseType": "tokuly.identity.v1.ListConnectionsResponse",
+      "deprecated": false,
+      "service": "tokuly.identity.v1.AccountService",
+      "domain": "identity",
+      "version": "v1"
+    },
+    {
+      "name": "ListDataExports",
+      "camelName": "listDataExports",
+      "fullName": "tokuly.identity.v1.AccountService/ListDataExports",
+      "path": "/tokuly.identity.v1.AccountService/ListDataExports",
+      "kind": "unary",
+      "clientStreaming": false,
+      "serverStreaming": false,
+      "requestType": "tokuly.identity.v1.ListDataExportsRequest",
+      "responseType": "tokuly.identity.v1.ListDataExportsResponse",
       "deprecated": false,
       "service": "tokuly.identity.v1.AccountService",
       "domain": "identity",

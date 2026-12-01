@@ -50,6 +50,10 @@ pub struct UserRef {
     pub user_id: Uuid,
 }
 
+/// How long a finished data export can be downloaded: the mailed link's
+/// lifetime, and how long `ListDataExports` hands out new ones.
+pub(crate) const EXPORT_LINK_LIFETIME: Duration = Duration::from_secs(7 * 24 * 3600);
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportJob {
     pub export_id: Uuid,
@@ -313,7 +317,7 @@ impl Identity {
             let key = format!("exports/{}/{}.json", job.user_id, job.export_id);
             core.storage.put(Bucket::Private, &key, bytes, "application/json").await?;
             if let Some(email) = &user.email {
-                let url = core.storage.presign_get(Bucket::Private, &key, Duration::from_secs(7 * 24 * 3600)).await?;
+                let url = core.storage.presign_get(Bucket::Private, &key, EXPORT_LINK_LIFETIME).await?;
                 self.send_data_export_mail(email, &user.locale, &url).await?;
             }
             Ok((key, size))

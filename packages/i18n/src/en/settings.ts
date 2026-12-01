@@ -576,12 +576,19 @@ export default {
       lead: "Download everything Tokuly holds about you in one archive: profile, friends, settings and more.",
       requested: "Requested {{date}}",
       requestedBody:
-        "When it is ready we mail a download link to {{email}}. The link works for {{days}} days.",
-      requestedNoEmail: "The download link arrives by mail. Add an email address first.",
-      how: "After you ask, we mail a download link to {{email}} as soon as the archive is ready (valid for {{days}} days).",
+        "We are putting it together. When it is ready, you can download it here, and we mail a link to {{email}}.",
+      requestedNoEmail: "We are putting it together. When it is ready, you can download it here.",
+      how: "After you ask, we put the archive together. Download it here or from the link we mail to {{email}} (valid for {{days}} days).",
+      howNoEmail:
+        "After you ask, we put the archive together. Download it here (valid for {{days}} days).",
+      ready: "Your data is ready",
+      readyBody: "Download it before {{date}}.",
+      download: "Download ({{size}})",
+      failed: "The archive could not be made",
+      failedBody: "Sorry! Please request it again.",
       request: "Request my data",
       again: "Request again",
-      requestedToast: "Requested! Watch your inbox",
+      requestedToast: "Requested! It shows up here when ready",
     },
     deletion: {
       title: "Delete account",

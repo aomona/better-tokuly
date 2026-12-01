@@ -152,7 +152,9 @@ Consumed:
 
 - Job `identity.export` — builds the personal data archive (the account, the
   プロフ帳 with its audiences, settings, sessions with their switch marks, every
-  domain's exporter) and mails a link.
+  domain's exporter) and mails a link to accounts with an address. The archive
+  can be downloaded for 7 days; `ListDataExports` shows each request's state and
+  hands out a fresh link meanwhile.
 - Job `identity.profile.links` (`{ user_id }`) — fetches the account's profile
   links that are due through `tokuly_core::egress` and marks a link verified
   while the page has an `<a>` or `<link>` with `rel="me"` pointing at

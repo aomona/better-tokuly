@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use connectrpc::{RequestContext, ServiceRequest, ServiceResult};
-use tokuly_core::{events, prelude::*};
+use tokuly_core::{events, prelude::*, storage::Bucket};
 use tokuly_media::assets;
 use tokuly_proto::{identity::*, media::AssetKind, media::AssetPurpose};
 use unicode_segmentation::UnicodeSegmentation as _;
@@ -11,7 +11,7 @@ use unicode_segmentation::UnicodeSegmentation as _;
 use crate::{
     Identity,
     mailer::SecurityNotice,
-    maintenance::{BirthdateGiven, ExportJob, UserRef},
+    maintenance::{BirthdateGiven, EXPORT_LINK_LIFETIME, ExportJob, UserRef},
     settings, totp,
     users::{self, UserRow},
 };
@@ -747,6 +747,31 @@ impl AccountService for Identity {
         .await
     }
 
+    async fn list_data_exports(
+        &self,
+        ctx: RequestContext,
+        _request: ServiceRequest<'_, ListDataExportsRequest>,
+    ) -> ServiceResult<ListDataExportsResponse> {
+        handle(async {
+            let user_id = ctx.user_id()?;
+            let rows: Vec<ExportRow> = sqlx::query_as(
+                "SELECT id, status, object_key, size_bytes, created_at, completed_at FROM data_exports
+                 WHERE user_id = $1 ORDER BY id DESC LIMIT 5",
+            )
+            .bind(user_id)
+            .fetch_all(&self.core.db)
+            .await
+            .map_err(AppError::from)?;
+            let now = Utc::now();
+            let mut exports = Vec::with_capacity(rows.len());
+            for row in rows {
+                exports.push(self.data_export(row, now).await?);
+            }
+            ok(ListDataExportsResponse { exports, ..Default::default() })
+        })
+        .await
+    }
+
     async fn list_connections(
         &self,
         ctx: RequestContext,
@@ -858,5 +883,46 @@ impl AccountService for Identity {
             ok(RecheckProfileLinksResponse::default())
         })
         .await
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct ExportRow {
+    id: Uuid,
+    status: String,
+    object_key: Option<String>,
+    size_bytes: Option<i64>,
+    created_at: DateTime<Utc>,
+    completed_at: Option<DateTime<Utc>>,
+}
+
+impl Identity {
+    /// One export as the API shows it; a ready one gets a fresh download
+    /// link that ends when the mailed one does.
+    async fn data_export(&self, row: ExportRow, now: DateTime<Utc>) -> AppResult<DataExport> {
+        let mut export = DataExport {
+            id: row.id.to_string(),
+            requested_at: ts(row.created_at),
+            completed_at: row.completed_at.map(ts).unwrap_or_default(),
+            size_bytes: row.size_bytes.unwrap_or(0),
+            ..Default::default()
+        };
+        export.state = match (row.status.as_str(), row.completed_at, row.object_key) {
+            ("ready", Some(completed_at), Some(key)) => {
+                let expires_at = completed_at + EXPORT_LINK_LIFETIME;
+                match (expires_at - now).to_std() {
+                    Ok(left) if !left.is_zero() => {
+                        export.download_url = self.core.storage.presign_get(Bucket::Private, &key, left).await?;
+                        export.expires_at = ts(expires_at);
+                        DataExportState::DATA_EXPORT_STATE_READY
+                    }
+                    _ => DataExportState::DATA_EXPORT_STATE_EXPIRED,
+                }
+            }
+            ("failed", ..) => DataExportState::DATA_EXPORT_STATE_FAILED,
+            _ => DataExportState::DATA_EXPORT_STATE_PENDING,
+        }
+        .into();
+        Ok(export)
     }
 }

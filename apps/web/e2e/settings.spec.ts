@@ -979,17 +979,22 @@ test("coming back from a provider without agreeing leaves things as they were", 
 
 // ── Your data ───────────────────────────────────────────────────────
 
-test("a data export is requested and the request is still shown after a reload", async ({
+test("a data export is requested, followed here, and handed out when ready", async ({
   page,
-  me,
+  me: _me,
 }) => {
   await page.goto("/settings/data");
   await page.getByRole("button", { name: "データをリクエスト" }).click();
-  await expect(page.getByText("リクエストしました！メールをまっててね")).toBeVisible();
-  await expect(page.getByTestId("export-state")).toContainText(me.email);
-
+  await expect(page.getByText("リクエストしました！準備ができたらここに出るよ")).toBeVisible();
+  // The server knows where the export stands, so a reload shows it too.
   await page.reload();
-  await expect(page.getByTestId("export-state")).toContainText("リクエストしました");
+  const state = page.getByTestId("export-state");
+  await expect(state).toContainText("データの準備ができました", { timeout: 30_000 });
+  const download = state.getByRole("button", { name: /ダウンロード/ });
+  const opened = page.context().waitForEvent("page");
+  await download.click();
+  const archive = await opened;
+  await expect(archive.locator("body")).toContainText("tokuly-export/1");
 });
 
 test("deleting the account is scheduled after confirming, and can be cancelled", async ({

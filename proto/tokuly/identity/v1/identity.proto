@@ -563,9 +563,13 @@ service AccountService {
   rpc RequestAccountDeletion(RequestAccountDeletionRequest) returns (RequestAccountDeletionResponse);
   rpc CancelAccountDeletion(CancelAccountDeletionRequest) returns (CancelAccountDeletionResponse);
 
-  // Starts an asynchronous export of all personal data; the finished archive
-  // is delivered as a notification with a download link.
+  // Starts an asynchronous export of all personal data; when the archive is
+  // ready, a download link is mailed to the account's address (if it has
+  // one) and ListDataExports hands one out. Errors: RATE_LIMITED.
   rpc RequestDataExport(RequestDataExportRequest) returns (RequestDataExportResponse);
+  // The caller's own recent exports, newest first, with a download link for
+  // each one that is ready.
+  rpc ListDataExports(ListDataExportsRequest) returns (ListDataExportsResponse);
 
   // Third-party connections (e.g. Spotify for "now playing"). All but
   // ListConnections fail with PROVIDER_UNKNOWN for a provider that does not
@@ -1155,6 +1159,39 @@ message RequestDataExportRequest {}
 
 message RequestDataExportResponse {
   string export_id = 1;
+}
+
+// Where a personal data export stands.
+enum DataExportState {
+  DATA_EXPORT_STATE_UNSPECIFIED = 0;
+  // Queued or being built.
+  DATA_EXPORT_STATE_PENDING = 1;
+  // The archive can be downloaded (`download_url`).
+  DATA_EXPORT_STATE_READY = 2;
+  // Building it failed; request a new one.
+  DATA_EXPORT_STATE_FAILED = 3;
+  // Ready longer than links are handed out (7 days); request a new one.
+  DATA_EXPORT_STATE_EXPIRED = 4;
+}
+
+message DataExport {
+  string id = 1;
+  DataExportState state = 2;
+  google.protobuf.Timestamp requested_at = 3;
+  // When it became ready or failed; unset while pending.
+  google.protobuf.Timestamp completed_at = 4;
+  // Set while READY: a fresh link that works until `expires_at`.
+  string download_url = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  // Size of the archive; 0 unless READY or EXPIRED.
+  int64 size_bytes = 7;
+}
+
+message ListDataExportsRequest {}
+
+message ListDataExportsResponse {
+  // At most the 5 most recent.
+  repeated DataExport exports = 1;
 }
 
 // An account at a third-party service linked to this one.
