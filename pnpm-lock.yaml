@@ -965,6 +965,9 @@ importers:
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(jiti@2.7.0)(terser@5.51.4))
+      '@tanstack/router-generator':
+        specifier: 1.168.0
+        version: 1.168.0(supports-color@8.1.1)
       '@types/d3-scale':
         specifier: 4.0.9
         version: 4.0.9
@@ -12261,7 +12264,7 @@ snapshots:
 
   '@tanstack/router-generator@1.168.0(supports-color@8.1.1)':
     dependencies:
-      '@babel/types': 7.29.14
+      '@babel/types': 7.29.15
       '@tanstack/router-core': 1.171.39
       '@tanstack/router-utils': 1.163.0(supports-color@8.1.1)
       '@tanstack/virtual-file-routes': 1.162.0

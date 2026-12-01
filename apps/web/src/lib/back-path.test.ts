@@ -1,9 +1,28 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Generator, getConfig } from "@tanstack/router-generator";
 import { describe, expect, it } from "vitest";
 import { backFallback, isTopLevel } from "./back-path";
 
-/** The pattern of every page of the app, from the generated route tree (`vite build` or the dev server writes it). */
-const generated = readFileSync(new URL("../routeTree.gen.ts", import.meta.url), "utf8");
+/**
+ * The pattern of every page of the app, from a route tree generated here from `src/routes` by
+ * TanStack Router's own generator: the app's `routeTree.gen.ts` exists only after a build or the
+ * dev server, and is not touched.
+ */
+const generated = await (async () => {
+  const root = fileURLToPath(new URL("../..", import.meta.url));
+  // Under the project: the generator writes beside it and renames, which cannot cross file systems.
+  const cache = join(root, "node_modules/.cache/back-path-test");
+  mkdirSync(cache, { recursive: true });
+  const tree = join(cache, "routeTree.gen.ts");
+  const config = getConfig(
+    { routesDirectory: join(root, "src/routes"), generatedRouteTree: tree, disableLogging: true },
+    root,
+  );
+  await new Generator({ config, root }).run();
+  return readFileSync(tree, "utf8");
+})();
 const routeBlock = /export interface FileRoutesByFullPath \{([^}]*)\}/.exec(generated)?.[1] ?? "";
 const PATTERNS = [...routeBlock.matchAll(/^\s*'([^']+)':/gm)].map((match) => match[1] as string);
 const ROUTES = new Set(PATTERNS);
