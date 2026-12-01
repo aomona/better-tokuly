@@ -130,8 +130,12 @@ test("the settings home lists every section and opens each of them", async ({ pa
     await sections.getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(heading(page, title)).toBeVisible();
-    // Phones show one thing at a time; wide screens keep the list next to the section.
-    if (!isWide(page)) await page.getByRole("link", { name: "back" }).click();
+    // Phones show one thing at a time; wide screens highlight the section in the list.
+    if (isWide(page)) {
+      await expect(sections.locator('[aria-current="page"]')).toHaveAttribute("href", path);
+    } else {
+      await page.getByRole("link", { name: "back" }).click();
+    }
   }
 });
 
