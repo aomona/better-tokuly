@@ -1,7 +1,7 @@
 # The Maestro flows of apps/mobile/maestro on an iPhone simulator, against a
 # stack of the same commit.
 #
-#   app ──────┬─▶ maestro
+#   app ──────┬─▶ maestro (one job per shard) ─▶ maestro-report
 #   backend ──┘
 #
 # GitHub's macOS runners have no Docker, so the stack runs natively on the
@@ -30,6 +30,11 @@ permissions:
 env:
   # The edge as the app on the simulator and Maestro's scripts both reach it.
   SERVER: http://localhost:8080
+  # The flows run in this many jobs, balanced by tools/ci/maestro-shards.py. Each job spends
+  # about 13 minutes before its first flow (services, stack, simulator, app), and the iOS flows
+  # take about twice their Android time (maestro-durations.txt): about 130 minutes together,
+  # so about 26 minutes a shard. More shards would cost 13 minutes of macOS time each.
+  MAESTRO_SHARDS: 5
 
 jobs:
   app:
@@ -114,12 +119,19 @@ jobs:
           retention-days: 3
 
   maestro:
-    name: iOS end to end
+    name: iOS end to end ${{ matrix.shard }}/5
     needs: [app, backend]
     runs-on: macos-26
     # Every step has a limit of its own too: nothing here may wait forever (a simulator that
     # never boots, a driver that never answers). The flows take most of the time.
-    timeout-minutes: 45
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # Five, as MAESTRO_SHARDS says (a matrix cannot read the workflow's env).
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    env:
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
@@ -212,11 +224,20 @@ jobs:
           codesign --display --entitlements - "$RUNNER_TEMP/app/Tokuly.app"
           xcrun simctl install "$UDID" "$RUNNER_TEMP/app/Tokuly.app"
 
+      # The suite's config names this shard's flows instead of all of them; subflows, scripts
+      # and fixtures stay where the flows find them.
+      - name: Choose this shard's flows
+        timeout-minutes: 2
+        run: |
+          flows="$(tools/ci/maestro-shards.py plan "$MAESTRO_SHARDS" "$SHARD" | sed 's/^/  - /')"
+          FLOWS="$flows" perl -0pi -e 's|^  - flows/\*\.yaml\n|$ENV{FLOWS}\n|m or die' apps/mobile/maestro/config.yaml
+          cat apps/mobile/maestro/config.yaml
+
       # On failure, also what the simulator shows and what the app logged.
       # Maestro's driver (an XCTest runner it installs on the simulator) takes a while to
       # start on these runners; its default wait is too short.
       - name: Maestro flows
-        timeout-minutes: 25
+        timeout-minutes: 35
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
         run: |
@@ -232,7 +253,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: maestro-ios
+          name: maestro-ios-${{ matrix.shard }}
           # Maestro keeps each flow's commands and a screenshot of each failure under ~/.maestro/tests.
           path: |
             ${{ runner.temp }}/maestro*
@@ -243,6 +264,35 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-stack-logs
+          name: native-stack-logs-${{ matrix.shard }}
           path: ~/tokuly-dev/logs
           retention-days: 7
+
+  maestro-report:
+    name: iOS end to end report
+    needs: maestro
+    if: ${{ !cancelled() && needs.maestro.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # One folder per shard: maestro-ios-<n>/…/maestro.xml.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: maestro-ios-*
+          path: ${{ runner.temp }}/shards
+      # Every flow of every shard in the run's summary, the failed ones first. Every shard is
+      # named, so one that left no results (its flows timed out, or it never got to them) is
+      # listed as such instead of dropping out of the count.
+      - name: Combine the shards' results
+        run: |
+          results=()
+          for n in $(seq "$MAESTRO_SHARDS"); do
+            shard="$RUNNER_TEMP/shards/maestro-ios-$n"
+            found="$(find "$shard" -name maestro.xml 2>/dev/null | head -n 1)"
+            if [ -n "$found" ] && [ "$found" != "$shard/maestro.xml" ]; then mv "$found" "$shard/maestro.xml"; fi
+            results+=("$shard/maestro.xml")
+          done
+          tools/ci/maestro-shards.py report "${results[@]}" >> "$GITHUB_STEP_SUMMARY"

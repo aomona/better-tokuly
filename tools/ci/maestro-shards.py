@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Spreads the Maestro flows over the emulator jobs of .github/workflows/e2e.yml.
+"""Spreads the Maestro flows over the emulator jobs of .github/workflows/e2e.yml and the
+simulator jobs of .github/workflows/ios-e2e.yml.
 
   maestro-shards.py plan <count> <shard>   the flows of one shard (1-based), one per line
   maestro-shards.py durations <junit…>     a new tools/ci/maestro-durations.txt from runs' results

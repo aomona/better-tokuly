@@ -18,8 +18,9 @@ against a real stack on Android and iOS.
   each flow's time on CI (`tools/ci/maestro-durations.txt`, refreshed with
   `tools/ci/maestro-shards.py durations`).
 - `.github/workflows/ios-e2e.yml` runs the same Maestro flows on an iPhone
-  simulator against a native stack on a macOS runner. It runs nightly and by
-  manual dispatch; it is not a required check, so it does not hold up a PR.
+  simulator against a native stack on macOS runners: five jobs, balanced the
+  same way, and a report job that puts their results together. It runs nightly
+  and by manual dispatch; it is not a required check, so it does not hold up a PR.
 - `.github/workflows/ios.yml` builds the app for an iOS simulator on macOS when
   `main` changes (or by manual dispatch). It checks the generated Xcode
   project, config plugins, pods and Swift modules; it does not run Maestro.
