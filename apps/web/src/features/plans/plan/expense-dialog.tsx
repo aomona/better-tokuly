@@ -1,5 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type common, plans } from "@tokuly/api";
+import type { common, plans } from "@tokuly/api";
+import {
+  type ExpenseDraft,
+  expenseCurrency,
+  expenseDraft,
+  expensePeople,
+  expenseProblem,
+  formatMoney,
+  hasRemainder,
+  readExpense,
+  type SplitMethodKey,
+  sharePreview,
+  toExpenseInput,
+} from "@tokuly/core/plans";
 import { Check, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -15,32 +28,9 @@ import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { keys, nameOf, planClient } from "../api";
-import { formatMoney, moneyInputValue, parseMoney } from "../money";
 
-type Method = "equal" | "exact" | "shares";
-const METHODS: Record<Method, plans.SplitMethod> = {
-  equal: plans.SplitMethod.EQUAL,
-  exact: plans.SplitMethod.EXACT,
-  shares: plans.SplitMethod.SHARES,
-};
-const methodOf = (method: plans.SplitMethod): Method =>
-  method === plans.SplitMethod.EXACT
-    ? "exact"
-    : method === plans.SplitMethod.SHARES
-      ? "shares"
-      : "equal";
-
-interface Draft {
-  title: string;
-  amount: string;
-  payerId: string;
-  method: Method;
-  /** Who the expense was for. */
-  included: string[];
-  /** Per person: the amount typed (exact) or the weight (shares). */
-  exact: Record<string, string>;
-  weights: Record<string, string>;
-}
+type Method = SplitMethodKey;
+type Draft = ExpenseDraft;
 
 /**
  * Records who paid what and how it is divided: equally, by exact amounts, or
@@ -61,45 +51,11 @@ export function ExpenseDialog({
   const { t, i18n } = useTranslation("plans");
   const me = useMe();
   const queryClient = useQueryClient();
-  const currency = expense?.currency || plan.currency || "JPY";
+  const currency = expenseCurrency(plan, expense);
   const myId = me?.user?.id ?? "";
+  const people = expensePeople(plan, expense);
 
-  // Whoever is going, plus anyone already part of this expense (they may stay in it).
-  const inExpense = new Set([
-    expense?.paidByUserId ?? "",
-    ...(expense?.shares.map((share) => share.userId) ?? []),
-  ]);
-  const people = plan.participants.flatMap((participant) =>
-    participant.user &&
-    (participant.rsvp === plans.Rsvp.GOING || inExpense.has(participant.user.id))
-      ? [participant.user]
-      : [],
-  );
-
-  const initial = (): Draft =>
-    expense
-      ? {
-          title: expense.title,
-          amount: moneyInputValue(expense.amount, currency),
-          payerId: expense.paidByUserId,
-          method: methodOf(expense.method),
-          included: expense.shares.map((share) => share.userId),
-          exact: Object.fromEntries(
-            expense.shares.map((share) => [share.userId, moneyInputValue(share.amount, currency)]),
-          ),
-          weights: Object.fromEntries(
-            expense.shares.map((share) => [share.userId, String(share.weight || 1)]),
-          ),
-        }
-      : {
-          title: "",
-          amount: "",
-          payerId: people.some((user) => user.id === myId) ? myId : (people[0]?.id ?? ""),
-          method: "equal",
-          included: people.map((user) => user.id),
-          exact: {},
-          weights: {},
-        };
+  const initial = (): Draft => expenseDraft(plan, expense, myId);
   const [draft, setDraft] = useState<Draft>(initial);
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -108,28 +64,16 @@ export function ExpenseDialog({
   }
   const set = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
 
-  const amount = parseMoney(draft.amount, currency);
-  const included = people.filter((user) => draft.included.includes(user.id));
-  const exactAmounts = included.map((user) =>
-    draft.exact[user.id]?.trim() ? parseMoney(draft.exact[user.id]!, currency) : 0n,
-  );
-  const exactTotal = exactAmounts.reduce<bigint>((sum, value) => sum + (value ?? 0n), 0n);
-  const weights = included.map((user) => Number(draft.weights[user.id] ?? "1"));
-  const problem: string | null = !draft.title.trim()
-    ? t("split.form.errors.title")
-    : amount === null
-      ? t("split.form.errors.amount")
-      : included.length === 0
-        ? t("split.form.errors.people")
-        : draft.method === "exact" &&
-            (exactAmounts.some((value) => value === null) || exactTotal !== amount)
-          ? t("split.form.errors.exact", {
-              rest: formatMoney(amount - exactTotal, currency, i18n.language),
-            })
-          : draft.method === "shares" &&
-              weights.some((weight) => !Number.isInteger(weight) || weight < 1 || weight > 1000)
-            ? t("split.form.errors.weights")
-            : null;
+  const read = readExpense(draft, people, currency);
+  const { included } = read;
+  const wrong = expenseProblem(draft, read);
+  const problem: string | null = !wrong
+    ? null
+    : wrong.key === "exact"
+      ? t("split.form.errors.exact", {
+          rest: formatMoney(wrong.rest, currency, i18n.language),
+        })
+      : t(`split.form.errors.${wrong.key}`);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: keys.expenses(plan.id) });
@@ -139,18 +83,7 @@ export function ExpenseDialog({
   const onError = (error: unknown) => toast.error(errorMessage(error, { namespace: "plans" }));
   const save = useMutation({
     mutationFn: async () => {
-      const input = {
-        title: draft.title.trim(),
-        amount: amount ?? 0n,
-        currency,
-        paidByUserId: draft.payerId,
-        method: METHODS[draft.method],
-        shares: included.map((user, index) => ({
-          userId: user.id,
-          amount: draft.method === "exact" ? (exactAmounts[index] ?? 0n) : 0n,
-          weight: draft.method === "shares" ? weights[index]! : 0,
-        })),
-      };
+      const input = toExpenseInput(draft, read, currency);
       if (expense) await planClient().updateExpense({ expenseId: expense.id, expense: input });
       else await planClient().addExpense({ planId: plan.id, expense: input });
     },
@@ -177,27 +110,8 @@ export function ExpenseDialog({
         ? draft.included.filter((id) => id !== user.id)
         : [...draft.included, user.id],
     });
-  const totalWeight = weights.reduce(
-    (sum, weight) => sum + (Number.isFinite(weight) ? weight : 0),
-    0,
-  );
-  const preview = (index: number): string => {
-    if (amount === null || included.length === 0) return "";
-    if (draft.method === "equal")
-      return formatMoney(amount / BigInt(included.length), currency, i18n.language);
-    if (
-      draft.method === "shares" &&
-      totalWeight > 0 &&
-      Number.isInteger(weights[index]) &&
-      weights[index]! > 0
-    )
-      return formatMoney(
-        (amount * BigInt(weights[index]!)) / BigInt(totalWeight),
-        currency,
-        i18n.language,
-      );
-    return "";
-  };
+  const preview = (index: number): string =>
+    sharePreview(draft, read, index, currency, i18n.language);
 
   return (
     <Dialog
@@ -329,12 +243,9 @@ export function ExpenseDialog({
               );
             })}
           </ul>
-          {draft.method === "equal" &&
-            amount !== null &&
-            included.length > 0 &&
-            amount % BigInt(included.length) !== 0n && (
-              <p className="px-1 text-xs text-ink-faint">{t("split.form.remainder")}</p>
-            )}
+          {hasRemainder(draft, read) && (
+            <p className="px-1 text-xs text-ink-faint">{t("split.form.remainder")}</p>
+          )}
           <p className="px-1 text-xs text-ink-faint">{t("split.form.goingOnly")}</p>
         </div>
         {problem && (draft.title || draft.amount) && (

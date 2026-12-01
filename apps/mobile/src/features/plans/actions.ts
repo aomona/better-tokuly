@@ -1,8 +1,9 @@
 import type { DescService } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
-import { plans } from "@tokuly/api";
+import { engagement, plans } from "@tokuly/api";
 import { Alert } from "react-native";
-import { AccountChanged, currentAccount, isActive } from "#/features/session/account";
+import { AccountChanged } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { errorMessage } from "#/lib/errors";
 
 /**
@@ -30,19 +31,18 @@ export function asCountdownViewer<R>(
   return asAccountInUse(plans.AnniversaryService, request);
 }
 
+/** [`asViewer`] for a comment on a plan (`CommentService` holds them). */
+export function asCommenter<R>(
+  request: (service: Client<typeof engagement.CommentService>) => Promise<R>,
+): Promise<R | null> {
+  return asAccountInUse(engagement.CommentService, request);
+}
+
 async function asAccountInUse<S extends DescService, R>(
   service: S,
   request: (client: Client<S>) => Promise<R>,
 ): Promise<R | null> {
-  const account = currentAccount();
-  if (!account) return null;
-  try {
-    const answer = await request(account.api.service(service));
-    return isActive(account) ? answer : null;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return null;
-  }
+  return (await asAccount((account) => request(account.api.service(service)))) ?? null;
 }
 
 /** The server's refusal in the app's words; nothing for work an account switch has overtaken. */

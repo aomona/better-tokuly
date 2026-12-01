@@ -63,15 +63,20 @@ export function useLike(subject: Subject): (like: boolean) => Promise<void> {
   };
 }
 
-const commentsKey = (subject: Subject) =>
+/** Every order of a subject's thread; the order is the key's last part. */
+export const commentsKey = (subject: Subject) =>
   ["engagement", "comments", "thread", subject.type, subject.id] as const;
 
-/** The comments on a subject, the top ones first. */
-export function useComments(subject: Subject, enabled: boolean) {
+/** The comments on a subject, the top ones first unless `sort` says otherwise. */
+export function useComments(
+  subject: Subject,
+  enabled: boolean,
+  sort: engagement.CommentSort = engagement.CommentSort.UNSPECIFIED,
+) {
   return useInfiniteQuery({
-    queryKey: commentsKey(subject),
+    queryKey: [...commentsKey(subject), sort],
     queryFn: ({ pageParam }) =>
-      commentClient().listComments({ subject, page: { cursor: pageParam, limit: 30 } }),
+      commentClient().listComments({ subject, sort, page: { cursor: pageParam, limit: 30 } }),
     initialPageParam: "",
     getNextPageParam: nextCursor,
     enabled,

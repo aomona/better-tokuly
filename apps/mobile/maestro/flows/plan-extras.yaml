@@ -1,0 +1,101 @@
+appId: app.tokuly.mobile
+name: On a friend's plan, add something to bring, a payment split between the two and a comment, all in the app
+env:
+  PASSWORD: tokuly-e2e-pass
+---
+- runScript: ../scripts/plan-extras.js
+- runFlow: ../subflows/launch.yaml
+- tapOn: { id: "welcome-sign-in" }
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      ACCOUNT: ${output.me}
+      PASSWORD: ${PASSWORD}
+
+# The friend's picnic, from its link: the account already said it is going.
+- openLink: "tokuly://plans/${output.planId}"
+- runFlow: ../subflows/confirm-open-link.yaml
+- extendedWaitUntil:
+    visible: { id: "plan-time" }
+    timeout: 15000
+- assertVisible: ".*${output.title}.*"
+
+# 持ち物: something to bring, added under the account's name.
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: plan-checklist }
+- extendedWaitUntil:
+    visible: { id: "checklist-screen" }
+    timeout: 15000
+- tapOn: { id: "checklist-input" }
+- inputText: "e2e snacks"
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: "checklist-input-label" }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - hideKeyboard
+- tapOn: { id: "checklist-add" }
+- extendedWaitUntil:
+    visible: "e2e snacks"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 73-plan-checklist
+- runFlow: ../subflows/back.yaml
+
+# 割り勘: lunch the account paid, split equally with the friend; half of it comes back.
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: plan-split }
+- extendedWaitUntil:
+    visible: { id: "split-screen" }
+    timeout: 15000
+- tapOn: { id: "split-add" }
+- tapOn: { id: "expense-title" }
+- inputText: "e2e lunch"
+- tapOn: { id: "expense-amount" }
+- inputText: "3000"
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: "expense-title-label" }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - hideKeyboard
+- tapOn: { id: "expense-save" }
+- extendedWaitUntil:
+    visible: { id: "my-balance", text: ".*1,500.*" }
+    timeout: 15000
+- assertVisible: "e2e lunch"
+- waitForAnimationToEnd
+- takeScreenshot: 74-plan-split
+- runFlow: ../subflows/back.yaml
+
+# コメント: a word for the friend, on the plan.
+- runFlow:
+    file: ../subflows/tap-in-view.yaml
+    env: { ID: plan-comments }
+- extendedWaitUntil:
+    visible: { id: "comments-screen" }
+    timeout: 15000
+- tapOn: { id: "comment-input" }
+- inputText: "e2e see you there"
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: "comment-input-label" }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - hideKeyboard
+- tapOn: { id: "comment-send" }
+- extendedWaitUntil:
+    visible: "e2e see you there"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: 75-plan-comments
+- runFlow: ../subflows/back.yaml
+

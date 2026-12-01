@@ -37,6 +37,16 @@ export function usePlan(planId: string) {
   return useQuery({ ...planQueries.plan(planClient, planId), enabled: planId !== "" });
 }
 
+/** Every expense of a plan, newest first; `expensesChanged` pushes read it again. */
+export function useExpenses(planId: string) {
+  return useQuery({ ...planQueries.expenses(planClient, planId), enabled: planId !== "" });
+}
+
+/** Where everyone of a plan stands per currency, the transfers that settle it, and those recorded. */
+export function useSplit(planId: string) {
+  return useQuery({ ...planQueries.split(planClient, planId), enabled: planId !== "" });
+}
+
 /** The viewer's plans of one kind, as far as they are loaded. */
 export function usePlanList(filter: plans.PlanListFilter) {
   const query = useInfiniteQuery(planQueries.list(planClient, filter));

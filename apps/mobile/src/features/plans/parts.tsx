@@ -1,9 +1,12 @@
 import type { common } from "@tokuly/api";
 import { plans } from "@tokuly/api";
 import { rsvpKey } from "@tokuly/core/plans";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
+import { Button } from "#/components/button";
+import { EmptyState, Page } from "#/components/page";
 import { INK_ON_BRIGHT } from "#/lib/theme";
 
 const RSVP_TONE: Record<number, { box: string; ink?: string }> = {
@@ -49,6 +52,21 @@ export function AvatarStack({ users, total }: { users: common.UserSummary[]; tot
       ))}
       {more > 0 && <Text className="ml-1.5 text-xs font-black text-ink-soft">+{more}</Text>}
     </View>
+  );
+}
+
+/** A plan that is gone, or that the viewer is not in (any more), and the way back to the plans. */
+export function PlanMissing() {
+  const { t } = useTranslation("plans");
+  return (
+    <Page testID="plan-missing">
+      <EmptyState
+        emoji="🫥"
+        title={t("plan.notFound")}
+        body={t("plan.notFoundBody")}
+        action={<Button onPress={() => router.replace("/plans")}>{t("plan.backToPlans")}</Button>}
+      />
+    </Page>
   );
 }
 

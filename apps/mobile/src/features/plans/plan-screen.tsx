@@ -6,51 +6,48 @@ import {
   formatDay,
   isHostLike,
   nameOf,
+  openItemCount,
   planTimeText,
   todayYmd,
   untilText,
   ymd,
 } from "@tokuly/core/plans";
 import { router, Stack } from "expo-router";
-import { BellRing, CalendarClock, MapPin, MoreHorizontal, Navigation } from "lucide-react-native";
+import {
+  Backpack,
+  BellRing,
+  CalendarClock,
+  MapPin,
+  MessageCircle,
+  MoreHorizontal,
+  Navigation,
+  Receipt,
+} from "lucide-react-native";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, Text, View } from "react-native";
 import { ActionSheet, type SheetAction } from "#/components/action-sheet";
-import { Button } from "#/components/button";
 import { IconButton } from "#/components/icon-button";
-import { EmptyState, Page, Row, Section, Spinner } from "#/components/page";
+import { Page, Row, Section, Spinner } from "#/components/page";
 import { webScreenHref } from "#/features/web/handoff";
 import { INK_ON_BRIGHT, sticker, useTheme } from "#/lib/theme";
 import { asViewer, showPlanError } from "./actions";
 import { usePlan, usePlanZone } from "./data";
 import { Participants } from "./participants";
-import { Chip, PlanEmoji } from "./parts";
+import { Chip, PlanEmoji, PlanMissing } from "./parts";
 import { openInMaps, PlaceMap } from "./place";
 import { RsvpCard } from "./rsvp-card";
 
 /**
  * A plan: when and where (on the map, and to the map app for the way
- * there), the reminders, the viewer's answer and everyone else's. The
- * checklist, the cost split and comments are on the web screen of the plan.
+ * there), the reminders, the viewer's answer and everyone else's, and rows
+ * to the checklist, the cost split and the comments.
  */
 export function PlanScreen({ planId }: { planId: string }) {
-  const { t } = useTranslation("plans");
   const { data: plan, isPending, isError } = usePlan(planId);
 
   if (isPending) return <Spinner />;
-  if (isError || !plan) {
-    return (
-      <Page testID="plan-missing">
-        <EmptyState
-          emoji="🫥"
-          title={t("plan.notFound")}
-          body={t("plan.notFoundBody")}
-          action={<Button onPress={() => router.replace("/plans")}>{t("plan.backToPlans")}</Button>}
-        />
-      </Page>
-    );
-  }
+  if (isError || !plan) return <PlanMissing />;
   return <LoadedPlan plan={plan} />;
 }
 
@@ -67,6 +64,7 @@ function LoadedPlan({ plan }: { plan: plans.Plan }) {
   const until = !cancelled && !plan.over ? untilText(i18n, plan.time, zone) : undefined;
   const cancelledAt = toDate(plan.cancelledAt);
   const timed = plan.time?.start.case === "startAt";
+  const openItems = openItemCount(plan, "bring") + openItemCount(plan, "todo");
   const reminders = [
     plan.remindDayBefore ? t("plans:plan.remindDayBefore") : "",
     plan.remindMinutesBefore > 0 && timed
@@ -234,12 +232,41 @@ function LoadedPlan({ plan }: { plan: plans.Plan }) {
       <RsvpCard plan={plan} />
       <Participants plan={plan} />
 
-      <Section title={t("mobile:plans.onWeb")}>
+      <Section title={t("mobile:plans.together")}>
         <Row
-          testID="plan-web"
-          label={t("mobile:plans.extrasOnWeb")}
-          hint={t("mobile:plans.extrasOnWebHint")}
-          onPress={() => router.push(webScreenHref(`/plans/${plan.id}`) as never)}
+          testID="plan-checklist"
+          icon={<RowIcon icon={<Backpack size={18} color={INK_ON_BRIGHT} />} box="bg-lime" />}
+          label={t("plans:checklist.title")}
+          hint={
+            plan.checklist.length === 0
+              ? t("mobile:plans.checklistNone")
+              : openItems > 0
+                ? t("mobile:plans.checklistLeft", { count: openItems })
+                : t("mobile:plans.checklistDone")
+          }
+          onPress={() => router.push(`/plans/${plan.id}/checklist`)}
+        />
+        <Row
+          testID="plan-split"
+          icon={<RowIcon icon={<Receipt size={18} color={INK_ON_BRIGHT} />} box="bg-sun" />}
+          label={t("plans:split.title")}
+          hint={
+            plan.expenseCount > 0
+              ? t("mobile:plans.expenseCount", { count: plan.expenseCount })
+              : t("plans:split.empty")
+          }
+          onPress={() => router.push(`/plans/${plan.id}/split`)}
+        />
+        <Row
+          testID="plan-comments"
+          icon={<RowIcon icon={<MessageCircle size={18} color={INK_ON_BRIGHT} />} box="bg-sky" />}
+          label={t("mobile:plans.commentsTitle")}
+          hint={
+            plan.commentCount > 0
+              ? t("mobile:plans.commentCount", { count: plan.commentCount })
+              : t("mobile:plans.commentsNone")
+          }
+          onPress={() => router.push(`/plans/${plan.id}/comments`)}
         />
       </Section>
 
@@ -251,6 +278,11 @@ function LoadedPlan({ plan }: { plan: plans.Plan }) {
       />
     </Page>
   );
+}
+
+/** The coloured tile in front of a row. */
+function RowIcon({ icon, box }: { icon: ReactNode; box: string }) {
+  return <View className={`size-8 items-center justify-center rounded-lg ${box}`}>{icon}</View>;
 }
 
 /** One line of what the plan is: a coloured icon and its text. */

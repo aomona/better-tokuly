@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type common, plans, toMillis } from "@tokuly/api";
-import { canWork, isHostLike } from "@tokuly/core/plans";
+import { type common, type plans, toMillis } from "@tokuly/api";
+import { canEditExpense, canWork, formatMoney, myNet, planQueries } from "@tokuly/core/plans";
 import { ArrowRight, ChevronDown, HandCoins, Plus, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -14,21 +14,8 @@ import { compactAge } from "#/lib/format";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { keys, nameOf, planClient } from "../api";
-import { formatMoney } from "../money";
 import { SectionTitle } from "../parts";
 import { ExpenseDialog } from "./expense-dialog";
-
-/** Every expense of a plan (they come in pages; a plan holds at most 500). */
-async function loadExpenses(planId: string): Promise<plans.Expense[]> {
-  const expenses: plans.Expense[] = [];
-  let cursor = "";
-  do {
-    const page = await planClient().listExpenses({ planId, page: { limit: 100, cursor } });
-    expenses.push(...page.expenses);
-    cursor = page.page?.nextCursor ?? "";
-  } while (cursor);
-  return expenses;
-}
 
 /**
  * 割り勘: who paid what, where everyone stands, and the fewest transfers
@@ -40,14 +27,8 @@ export function CostSplit({ plan }: { plan: plans.Plan }) {
   const me = useMe();
   const myId = me?.user?.id ?? "";
   const queryClient = useQueryClient();
-  const expenses = useQuery({
-    queryKey: keys.expenses(plan.id),
-    queryFn: () => loadExpenses(plan.id),
-  });
-  const split = useQuery({
-    queryKey: keys.split(plan.id),
-    queryFn: () => planClient().getSplit({ planId: plan.id }),
-  });
+  const expenses = useQuery(planQueries.expenses(planClient, plan.id));
+  const split = useQuery(planQueries.split(planClient, plan.id));
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<plans.Expense>();
   const [settling, setSettling] = useState<{ transfer: plans.Transfer; currency: string }>();
@@ -106,9 +87,7 @@ export function CostSplit({ plan }: { plan: plans.Plan }) {
   const splits = split.data?.splits ?? [];
   const settlements = split.data?.settlements ?? [];
   const removed = split.data?.removedSettlements ?? [];
-  const canEdit = (expense: plans.Expense) =>
-    plan.status === plans.PlanStatus.ACTIVE &&
-    (expense.createdByUserId === myId || expense.paidByUserId === myId || isHostLike(plan));
+  const canEdit = (expense: plans.Expense) => canEditExpense(plan, expense, myId);
 
   return (
     <section>
@@ -142,8 +121,7 @@ export function CostSplit({ plan }: { plan: plans.Plan }) {
       ) : (
         <div className="flex flex-col gap-3">
           {splits.map((currencySplit) => {
-            const mine = currencySplit.balances.find((balance) => balance.userId === myId);
-            const net = mine?.net ?? 0n;
+            const net = myNet(currencySplit, myId);
             return (
               <div
                 key={currencySplit.currency}
