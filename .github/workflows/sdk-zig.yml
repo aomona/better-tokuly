@@ -1,0 +1,63 @@
+# SDK: Zig: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Zig"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/zig/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'sdk/contract/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-zig.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/zig/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'sdk/contract/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-zig.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-zig:
+    name: "SDK: Zig"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig 0.15.2
+        run: |
+          mkdir -p "$RUNNER_TEMP/zig"
+          curl -L -o "$RUNNER_TEMP/zig/zig.tar.xz" https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz
+          tar -xf "$RUNNER_TEMP/zig/zig.tar.xz" -C "$RUNNER_TEMP/zig"
+          echo "$RUNNER_TEMP/zig/zig-x86_64-linux-0.15.2" >> "$GITHUB_PATH"
+      - run: zig version
+      # The committed generated output must match what the generator produces
+      # from the current sdk/ir + sdk/catalog (same drift-check pattern as
+      # the TypeScript SDK job).
+      - run: python3 tools/generate.py
+        working-directory: sdk/zig
+      - run: git diff --exit-code -- sdk/zig/src/generated
+      # Offline smoke check: counts, descriptor SHA, wrapper presence, and
+      # regeneration reproducibility. No Zig toolchain needed.
+      - run: python3 tests/smoke.py
+        working-directory: sdk/zig
+      - run: zig fmt --check src/ examples/ build.zig
+        working-directory: sdk/zig
+      # Contract tests against sdk/contract: the 10 language-neutral vectors
+      # in sdk/contract/cases.json are replayed against a local mock over the
+      # real std.http.Client transport, plus a sweep invoking every
+      # catalogued RPC through its generated wrapper path.
+      - run: zig build test
+        working-directory: sdk/zig
