@@ -1,0 +1,52 @@
+# SDK: Nix binding: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Nix binding"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/nix/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-nix.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/nix/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-nix.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-nix:
+    name: "SDK: Nix binding"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Regenerate from the current catalog, then fail on any diff: the
+      # committed generated/ output must always match the generator.
+      - name: Regenerate the Nix catalog
+        run: python3 sdk/nix/tools/generate-nix.py
+      - name: Committed output is current
+        run: git diff --exit-code -- sdk/nix/generated
+      # Contract vectors against sdk/contract via the stdlib-python mock
+      # (no node or nix toolchain needed; the runner stays hermetic).
+      - name: Contract tests
+        run: sh sdk/nix/tests/run-tests.sh --no-node
