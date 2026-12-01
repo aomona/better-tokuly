@@ -1,0 +1,11 @@
+{
+  "descriptorSha256": "42e2621cf38ffe1ee17df22abe130112efcfddefbd931aa94551f751dbf63f5d",
+  "generator": "sdk/fish/tools/generate.py",
+  "methodCount": 1156,
+  "serverStreamingCount": 4,
+  "serviceCount": 123,
+  "source": "sdk/catalog/rpcs.json",
+  "transport": "Connect JSON over curl; protoJSON passed through opaquely (Tier 3)",
+  "unaryCount": 1152,
+  "wrapperPrefix": "tokuly-"
+}

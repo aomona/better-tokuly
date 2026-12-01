@@ -1,0 +1,47 @@
+# SDK: fish client: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: fish client"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/fish/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-fish.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/fish/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-fish.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-fish:
+    name: "SDK: fish client"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install fish
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fish
+      # The generated wrappers are committed: prove they match the current catalog.
+      - run: python3 sdk/fish/tools/generate.py --check
+      - run: git diff --exit-code -- sdk/fish/generated
+      # Smoke (offline) plus the contract vectors in sdk/contract via the local mock.
+      - run: sh sdk/fish/test/run-tests.sh
