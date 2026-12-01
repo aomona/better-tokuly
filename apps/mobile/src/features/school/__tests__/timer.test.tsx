@@ -1,7 +1,7 @@
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { create, type MessageInitShape, school } from "@tokuly/api";
 import * as SecureStore from "expo-secure-store";
 import { Alert, type AlertButton } from "react-native";
@@ -284,6 +284,21 @@ describe("the timer card", () => {
       </QueryClientProvider>,
     );
   }
+
+  // The card's first render loads what React Native loads on first use (the ring, the
+  // buttons, the segmented control): seconds on a cold, busy CI runner, more than a test's
+  // budget (#1204). It is paid here, once, in a budget of its own: idle and running.
+  beforeAll(async () => {
+    signIn(accountOf("warm-up").account);
+    takeSession(undefined);
+    await show();
+    await screen.findByTestId("timer-start");
+    await act(async () => {
+      takeSession(session(RUNNING, Date.now()));
+    });
+    await screen.findByTestId("timer-clock");
+    screen.unmount();
+  }, 60_000);
 
   it("starts a pomodoro, pauses it and stops it after asking", async () => {
     const { account, calls } = accountOf("s1");
