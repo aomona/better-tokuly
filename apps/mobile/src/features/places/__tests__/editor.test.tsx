@@ -203,7 +203,9 @@ describe("checking in", () => {
     expect(await screen.findByText(/いまどこにいるか、わからなかったよ/)).toBeTruthy();
     expect(screen.getByTestId("check-in-submit").props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(screen.getByTestId("check-in-retry-position"));
-    await fireEvent.press(await screen.findByTestId("check-in-submit"));
+    // The retry is asynchronous: "here" comes back before the check-in can use it.
+    expect(await screen.findByText("いまここ(渋谷)")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("check-in-submit"));
     await waitFor(() => expect(written).toHaveLength(1));
     expect(written[0]?.request).toMatchObject({ where: { case: "position", value: here } });
   });
