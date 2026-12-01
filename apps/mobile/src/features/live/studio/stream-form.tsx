@@ -10,8 +10,8 @@ import {
   storeStream,
 } from "@tokuly/core/live";
 import { combine, timeOf, ymd } from "@tokuly/core/plans";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Text, View } from "react-native";
 import { Button } from "#/components/button";
@@ -21,6 +21,7 @@ import { PickerSheet } from "#/components/picker-sheet";
 import { TextField } from "#/components/text-field";
 import { asAccount } from "#/features/session/as-account";
 import { useMe } from "#/features/session/store";
+import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import { useMyChannels } from "./data";
 
@@ -38,9 +39,25 @@ function suggestedStart(now = Date.now()): Date {
  * settings, a circle as the audience).
  */
 export function NewStreamScreen() {
-  const { t } = useTranslation("live");
+  const { t } = useTranslation(["live", "common"]);
   const channels = useMyChannels();
+  const { refetch } = channels;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
   if (channels.isPending) return <Spinner />;
+  if (channels.isError && !channels.data)
+    return (
+      <Page>
+        <EmptyState
+          emoji="😵"
+          title={errorMessage(channels.error)}
+          action={<Button onPress={() => void refetch()}>{t("common:actions.retry")}</Button>}
+        />
+      </Page>
+    );
   if (!channels.data?.channels.length)
     return (
       <Page>
@@ -48,6 +65,14 @@ export function NewStreamScreen() {
           emoji="📺"
           title={t("studio.noChannelTitle")}
           body={t("studio.noChannelBody")}
+          action={
+            <Button
+              testID="live-create-channel"
+              onPress={() => router.push(webScreenHref("/studio/channels/new"))}
+            >
+              {t("studio.createChannel")}
+            </Button>
+          }
         />
       </Page>
     );

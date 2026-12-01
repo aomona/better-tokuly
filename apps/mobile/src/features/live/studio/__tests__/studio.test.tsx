@@ -2,11 +2,12 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { create, live } from "@tokuly/api";
 import { publishOverWhip } from "@tokuly/webrtc/session";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { currentAccount } from "#/features/session/account";
 import { useSessionStore } from "#/features/session/store";
+import { webScreenHref } from "#/features/web/handoff";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
 import lifecycle from "../../lifecycle";
@@ -15,7 +16,10 @@ import { ControlRoomScreen } from "../control-room-screen";
 import { NewStreamScreen } from "../stream-form";
 
 jest.mock("#/lib/api", () => ({ api: jest.fn(), apiWith: jest.fn(), authClient: jest.fn() }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() } }));
+jest.mock("expo-router", () => ({
+  router: { push: jest.fn(), replace: jest.fn() },
+  useFocusEffect: jest.fn(),
+}));
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
 jest.mock("#/platform/bluetooth", () => ({ askForBluetooth: async () => {} }));
 jest.mock("#/platform/device", () => ({ deviceId: async () => "install-1" }));
@@ -95,7 +99,7 @@ function account(
       listChatMessages: async () => ({ messages: [] }),
       listBlockedUsers: async () => ({ users: [] }),
       getGiftTiers: async () => ({ tiers: [] }),
-      listMyChannels: async () => ({ channels }),
+      listMyChannels: async () => ({ channels: [...channels] }),
       createStream: async (request: live.CreateStreamRequest) => {
         created.push(request);
         calls.push(`${name}:create`);
@@ -284,4 +288,20 @@ describe("the new stream form", () => {
     await screen.findByTestId("form-title");
     expect(screen.getByTestId("form-create")).toBeDisabled();
   });
+});
+
+test("opens channel creation and reloads the channels on return", async () => {
+  const channels: { summary: { id: string; name: string; handle: string } }[] = [];
+  const a = account("a", STREAM, channels);
+  signIn(a, "session-a");
+  await show(<NewStreamScreen />);
+
+  await fireEvent.press(await screen.findByTestId("live-create-channel"));
+  expect(router.push).toHaveBeenCalledWith(webScreenHref("/studio/channels/new"));
+
+  channels.push({ summary: { id: "c1", name: "ミナ", handle: "mina" } });
+  await act(async () => {
+    jest.mocked(useFocusEffect).mock.lastCall?.[0]();
+  });
+  expect(await screen.findByTestId("form-title")).toBeOnTheScreen();
 });
