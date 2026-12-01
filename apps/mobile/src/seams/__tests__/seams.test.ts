@@ -1,6 +1,6 @@
 import { targetOf } from "#/features/notifications/target";
 import { SERVER_URL } from "#/lib/config";
-import { HUB_ENTRIES, waitingInHub } from "../hub";
+import { HUB_SECTION_ENTRIES, waitingInHub } from "../hub";
 import { screenFor } from "../links";
 import { SCREENS } from "../screens";
 import { SETTINGS_CARDS, SETTINGS_ROWS } from "../settings";
@@ -33,27 +33,13 @@ describe("the features on the seams", () => {
   });
 
   it("the hub and the settings", () => {
-    expect(HUB_ENTRIES.map((entry) => [entry.id, entry.href])).toEqual([
-      ["friends", "/friends"],
-      ["moments", "/moments"],
-      ["search", "/search"],
-      ["video", "/watch"],
-      ["community", "/communities"],
-      ["plans", "/plans"],
-      ["news", "/news"],
-      ["quest", "/quest"],
-      ["wallet", "/wallet"],
-      ["live", "/live"],
-      ["spaces", "/spaces"],
-      ["ask", "/ask"],
-      ["school", "/school"],
-      ["places", "/places"],
-      ["footprints", "/footprints"],
-      ["history", "/history"],
-      ["stamps", "/stamps"],
-      ["emoji", "/emoji"],
-      ["more", "/more"],
-      ["settings", "/settings"],
+    expect(
+      HUB_SECTION_ENTRIES.map((section) => [section.id, section.entries.map((e) => e.id)]),
+    ).toEqual([
+      ["play", ["moments", "friends", "quest", "plans", "ask", "community", "school", "spaces"]],
+      ["out", ["search", "footprints", "history", "places"]],
+      ["make", ["stamps", "emoji", "live", "video", "news"]],
+      ["me", ["wallet", "settings", "more"]],
     ]);
     // What waits behind an entry (a friend request) still shows on the bar, on the hub's tab.
     expect(waitingInHub({ friends: 2, chat: 5 })).toBe(2);

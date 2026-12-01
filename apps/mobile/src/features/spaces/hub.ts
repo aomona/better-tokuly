@@ -1,3 +1,4 @@
+import { Mic } from "lucide-react-native";
 import i18n from "#/lib/i18n";
 import type { HubEntry } from "#/seams/hub";
 
@@ -5,9 +6,12 @@ import type { HubEntry } from "#/seams/hub";
 export default [
   {
     id: "spaces",
-    order: 35,
+    section: "play",
+    order: 45,
     href: "/spaces",
     label: () => i18n.t("spaces:title"),
+    icon: Mic,
+    tint: "sky",
     badge: "spaces",
   },
 ] satisfies HubEntry[];

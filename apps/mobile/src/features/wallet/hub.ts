@@ -1,3 +1,4 @@
+import { Wallet } from "lucide-react-native";
 import i18n from "#/lib/i18n";
 import type { HubEntry } from "#/seams/hub";
 
@@ -5,9 +6,12 @@ import type { HubEntry } from "#/seams/hub";
 export default [
   {
     id: "wallet",
-    order: 28,
+    section: "me",
+    order: 20,
     href: "/wallet",
     label: () => i18n.t("wallet:title"),
+    icon: Wallet,
+    tint: "lime",
     badge: "wallet",
   },
 ] satisfies HubEntry[];

@@ -1,3 +1,4 @@
+import { UsersRound } from "lucide-react-native";
 import i18n from "#/lib/i18n";
 import type { HubEntry } from "#/seams/hub";
 
@@ -5,9 +6,12 @@ import type { HubEntry } from "#/seams/hub";
 export default [
   {
     id: "community",
-    order: 25,
+    section: "play",
+    order: 35,
     href: "/communities",
     label: () => i18n.t("community:title"),
+    icon: UsersRound,
+    tint: "mint",
     badge: "community",
   },
 ] satisfies HubEntry[];

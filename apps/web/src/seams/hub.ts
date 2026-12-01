@@ -1,4 +1,5 @@
 import type { LinkProps } from "@tanstack/react-router";
+import { HUB_SECTIONS, type HubSectionId } from "@tokuly/core/hub";
 import type { ComponentType } from "react";
 import { namespacesOf } from "#/lib/i18n";
 
@@ -46,9 +47,7 @@ export interface HubTile {
   keywords?: string[];
 }
 
-/** The hub's sections, in display order. Titles are `hub.sections.<id>` in the `common` strings. */
-export const HUB_SECTIONS = ["play", "out", "make", "me"] as const;
-export type HubSectionId = (typeof HUB_SECTIONS)[number];
+export { HUB_SECTIONS, type HubSectionId } from "@tokuly/core/hub";
 
 const modules = import.meta.glob<{ default: HubTile[] }>("../features/*/hub.tsx", { eager: true });
 

@@ -1,3 +1,4 @@
+import { Users } from "lucide-react-native";
 import i18n from "#/lib/i18n";
 import type { HubEntry } from "#/seams/hub";
 
@@ -10,9 +11,12 @@ import type { HubEntry } from "#/seams/hub";
 export default [
   {
     id: "friends",
+    section: "play",
     order: 10,
     href: "/friends",
     label: () => i18n.t("mobile:tabs.friends"),
+    icon: Users,
+    tint: "sky",
     badge: "friends",
   },
 ] satisfies HubEntry[];
