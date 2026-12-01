@@ -116,6 +116,7 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-js/**'
+              - '.github/actions/setup-exact/**'
             studio:
               - 'apps/studio/**'
               - 'packages/**'
@@ -576,35 +577,37 @@ jobs:
       - uses: $/.github/actions/setup-js
       - run: pnpm --filter "./packages/*" run --if-present typecheck
 
-  # ── Phone app ───────────────────────────────────────────────────────────────
+  # ── Mobile app (Exact) ──────────────────────────────────────────────────────
   mobile-typecheck:
-    name: "Mobile: type check"
+    name: "Mobile: Exact contract & type check"
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-js
+      - uses: $/.github/actions/setup-exact
       - run: pnpm --filter @tokuly/mobile typecheck
 
   mobile-lint:
-    name: "Mobile: format and lint"
+    name: "Mobile: Biome & Forma lint"
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-js
+      - uses: $/.github/actions/setup-exact
       - run: pnpm --filter @tokuly/mobile lint
 
   mobile-test:
-    name: "Mobile: component tests"
+    name: "Mobile: Bun data & native tests"
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
@@ -614,36 +617,21 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-js
-      # Jest's transform cache: without it every file is compiled cold, and the first test of a
-      # file that renders pays for the components React Native loads on first use (over 5 s on
-      # a busy runner: #1137's timer test). Main keeps it; every run starts from main's. Jest keys
-      # each file by its content and config, not by the transformers' versions: a new lockfile
-      # starts from a cold cache.
-      - name: Restore jest's cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/jest
-          key: jest-mobile-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: jest-mobile-${{ hashFiles('pnpm-lock.yaml') }}-
-      - run: pnpm --filter @tokuly/mobile test --ci --cacheDirectory="$RUNNER_TEMP/jest"
-      - name: Save jest's cache
-        if: github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/jest
-          key: jest-mobile-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+      - uses: $/.github/actions/setup-exact
+      - run: cd apps/mobile && bun test src/
 
   mobile-bundle:
-    name: "Mobile: JS bundles (Android and iOS)"
+    name: "Mobile: Exact web bundle"
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-js
+      - uses: $/.github/actions/setup-exact
       - run: pnpm --filter @tokuly/mobile export
 
   # ── Desktop studio ──────────────────────────────────────────────────────────

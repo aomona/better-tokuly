@@ -1,0 +1,923 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape MomentItemData
+  id: string
+  authorId: string
+  authorHandle: string
+  authorDisplayName: string
+  authorAvatarUrl: string
+  dayDate: string
+  dayRegion: string
+  promptAtMs: number
+  postedAtMs: number
+  postedAtLabel: string
+  lateSeconds: number
+  lateLabel: string
+  onTime: bool
+  retakes: number
+  backUrl: string
+  backAssetId: string
+  backColor: string
+  frontUrl: string
+  frontAssetId: string
+  frontColor: string
+  caption: string
+  hasLocation: bool
+  lat: number
+  lng: number
+  locationRedacted: bool
+  locationLabel: string
+  locked: bool
+  reactionCount: number
+  reactionPreview: string
+  myReactionKey: string
+  myReactionGlyph: string
+  myReactionLabel: string
+  myReactionImageUrl: string
+  isMine: bool
+  audience: string
+  audienceLabel: string
+
+shape MomentReactionItem
+  id: string
+  userId: string
+  userHandle: string
+  userDisplayName: string
+  userAvatarUrl: string
+  kind: string
+  emojiKey: string
+  glyph: string
+  label: string
+  imageUrl: string
+  stampId: string
+  stampName: string
+  createdAtMs: number
+  createdAtLabel: string
+
+shape RealmojiSlotItem
+  emojiKey: string
+  emojiCode: number
+  glyph: string
+  label: string
+  configured: bool
+  imageUrl: string
+
+shape MomentCalendarDayItem
+  date: string
+  dayOfMonth: number
+  momentId: string
+  backUrl: string
+  backColor: string
+  lateSeconds: number
+  lateLabel: string
+  onTime: bool
+
+shape MomentRecapMonthItem
+  month: number
+  label: string
+  postedCount: number
+  onTimeCount: number
+  available: bool
+  latestMomentId: string
+  latestDate: string
+  previewUrl: string
+
+shape MomentsFeedResult
+  hasPrompt: bool
+  todayDate: string
+  todayRegion: string
+  promptAtMs: number
+  promptAtLabel: string
+  onTimeUntilMs: number
+  onTimeUntilLabel: string
+  postedToday: bool
+  unlocked: bool
+  hasMine: bool
+  mine: MomentItemData
+  moments: MomentItemData[]
+  nextCursor: string
+  hasMore: bool
+  defaultShareLocation: bool
+  defaultAudience: string
+  promptsEnabled: bool
+  streakDays: number
+  monthPostedCount: number
+  monthOnTimeCount: number
+  realmojiCount: number
+  minorSafeMode: bool
+  error: string
+
+shape MomentsTodayData
+  hasPrompt: bool
+  date: string
+  region: string
+  promptAtMs: number
+  promptAtLabel: string
+  onTimeUntilMs: number
+  onTimeUntilLabel: string
+  posted: bool
+  unlocked: bool
+  hasMine: bool
+  mine: MomentItemData
+  defaultShareLocation: bool
+  defaultAudience: string
+  promptsEnabled: bool
+  minorSafeMode: bool
+  error: string
+
+shape MomentsMemoriesResult
+  year: number
+  month: number
+  todayYear: number
+  todayMonth: number
+  days: MomentCalendarDayItem[]
+  monthPostedCount: number
+  monthOnTimeCount: number
+  monthOnTimePercent: number
+  recapMonths: MomentRecapMonthItem[]
+  yearPostedCount: number
+  yearOnTimeCount: number
+  yearActiveMonths: number
+  yearOnTimePercent: number
+  minorSafeMode: bool
+  error: string
+
+shape MomentsDetailResult
+  found: bool
+  moment: MomentItemData
+  reactions: MomentReactionItem[]
+  realmojis: RealmojiSlotItem[]
+  nextCursor: string
+  hasMore: bool
+  canReact: bool
+  canDelete: bool
+  canReport: bool
+  minorSafeMode: bool
+  error: string
+
+shape MomentsPostResult
+  ok: bool
+  momentId: string
+  audience: string
+  audienceClamped: bool
+  postedAtMs: number
+  message: string
+  error: string
+
+shape MomentsActionResult
+  ok: bool
+  momentId: string
+  myReactionKey: string
+  myReactionGlyph: string
+  reactionCount: number
+  message: string
+  error: string
+
+shape MomentsSettingsResult
+  ok: bool
+  shareLocation: bool
+  audience: string
+  prompts: bool
+  audienceClamped: bool
+  message: string
+  error: string
+
+fn momentsParseNum(raw: string, fallback: number): number =
+  match parseNumber(raw) { case some(v) => v, case none => fallback }
+
+component MomentsListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state cursor = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource feed = momentsLoadFeed(authGen, isMinor, cursor) when authGen > 0 as shape MomentsFeedResult else empty()
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    cursor = ""
+    refresh feed
+
+  action loadMore
+    if feed.hasMore and feed.nextCursor != ""
+      cursor = feed.nextCursor
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="moments-list-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="moments-list-back"
+          image "symbol:back"
+        text "いまの瞬間" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/moments/memories") aria-label="思い出カレンダー" testId="moments-header-memories"
+          image "symbol:history"
+        button press=openRoute("/moments/new") aria-label="いまの瞬間を撮る" testId="moments-header-new"
+          image "symbol:camera"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="moments-list-notice")
+          ActionNotice(message=feed.error, isError=true, noticeId="moments-list-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="公開範囲は「ともだち」または「親しい友達」のみに制限され、一般公開や知らない人への露出はブロックされています。", badge="安全保護", cardId="moments-list-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-today-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 10rem" min-width=0
+                image (feed.postedToday ? "symbol:checkmark" : "symbol:sparkles") font-size="-exact-headline" color="accent.fill" aria-hidden=true
+                text (feed.postedToday ? "今日の瞬間をシェアしたよ!" : (feed.hasPrompt ? "⚡ いまの瞬間を撮ろう!" : "今日の合図を待ってるよ")) font="-exact-headline" color="text.primary" min-width=0 flex="1 1 8rem"
+              text (feed.postedToday ? "シェア済み" : (feed.hasPrompt ? "合図あり" : "待機中")) font="-exact-caption1" font-weight=700 color=(feed.postedToday ? "status.success" : "accent.fill")
+
+            if feed.hasPrompt
+              text (feed.postedToday ? "ともだちの瞬間も見られるようになりました。" : "外カメと内カメで、いま見えているものと自分をパシャッ!") font="-exact-subheadline" color="text.secondary" min-width=0
+            else
+              text "1日1回、ランダムな時間に通知が届きます。合図が来たら2分以内に撮ってみよう!" font="-exact-subheadline" color="text.secondary" min-width=0
+
+            if feed.todayDate != ""
+              StatRow(label="今日の日付", value=feed.todayDate)
+            if feed.onTimeUntilLabel != "" and not feed.postedToday
+              StatRow(label="時間内の締切", value=feed.onTimeUntilLabel)
+            StatRow(label="連続シェア", value=`${feed.streakDays}日`)
+            StatRow(label="今月の投稿 / 時間内", value=`${feed.monthPostedCount}日 / ${feed.monthOnTimeCount}回`)
+
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              if not feed.postedToday
+                button press=openRoute("/moments/new") buttonStyle="filled" testId="moments-today-post-cta"
+                  image "symbol:camera" font-size="-exact-subheadline"
+                  text "いまの瞬間を投稿"
+              else if feed.hasMine and feed.mine.id != ""
+                button press=openRoute(`/moments/${feed.mine.id}`) buttonStyle="filled" testId="moments-today-mine-cta"
+                  image "symbol:photo" font-size="-exact-subheadline"
+                  text "自分の瞬間を見る"
+              button press=openRoute("/moments/memories") buttonStyle="bordered" testId="moments-memories-link"
+                image "symbol:history" font-size="-exact-subheadline"
+                text "思い出カレンダー"
+              button press=reloadAll buttonStyle="borderless" aria-label="更新" testId="moments-list-refresh"
+                image "symbol:refresh"
+
+          if feed.hasMine and feed.mine.id != ""
+            button press=openRoute(`/moments/${feed.mine.id}`) appearance="none" width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="AccentColor" min-width=0 testId="moments-own-card"
+              column width="100%" min-width=0 gap=8 align-items="stretch"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 8rem" min-width=0
+                    image "symbol:camera" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                    text "あなたの今日の瞬間" font="-exact-headline" color="text.primary" min-width=0 flex="1 1 8rem" text-align="left"
+                  row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                    text feed.mine.audienceLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                    image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                if feed.mine.backUrl != ""
+                  image feed.mine.backUrl alt="外カメの写真" width="100%" height=180 object-fit="cover" border-radius=10
+                if feed.mine.frontUrl != ""
+                  image feed.mine.frontUrl alt="内カメの写真" width="100%" height=120 object-fit="cover" border-radius=10
+                if feed.mine.caption != ""
+                  text feed.mine.caption font="-exact-subheadline" color="text.primary" text-align="left" min-width=0
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  text feed.mine.lateLabel font="-exact-caption1" font-weight=700 color=(feed.mine.onTime ? "status.success" : "text.secondary")
+                  if feed.mine.postedAtLabel != ""
+                    text feed.mine.postedAtLabel font="-exact-caption1" color="text.secondary"
+                  if feed.mine.reactionCount > 0
+                    text `リアクション ${feed.mine.reactionCount}件` font="-exact-caption1" color="text.secondary"
+          else if feed.postedToday
+            FeatureCard(title="今日の瞬間は削除済みです", subtitle="1日1回までのため、また次の合図をお待ちください。", badge="記録済み", cardId="moments-today-deleted-note")
+
+          if not feed.unlocked and feed.moments.length > 0
+            FeatureCard(title="自分の瞬間をシェアするとロック解除!", subtitle="あなたが今日の瞬間を投稿するまで、ともだちの写真とひとことはロック表示になります。", badge="ロック中", cardId="moments-locked-banner")
+
+          if pending(feed) and feed.moments.length == 0
+            column padding=20 align-items="center" min-width=0 testId="moments-feed-loading"
+              text "ともだちの瞬間を読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if feed.moments.length == 0
+            column padding=12 gap=10 align-items="center" min-width=0 testId="moments-feed-empty"
+              EmptyState(symbol="symbol:sparkles", title="今日はまだともだちの瞬間がありません", message="ともだちが今日の瞬間をシェアすると、ここに表示されます。")
+                button press=openRoute("/moments/new") buttonStyle="filled" testId="moments-empty-new-btn"
+                  text "今日の瞬間を撮る"
+          else
+            column gap=10 min-width=0 testId="moments-friends-list"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "ともだちの瞬間" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                text `${feed.moments.length}件` font="-exact-caption1" color="text.secondary"
+
+              for m in feed.moments key=m.id
+                button press=openRoute(`/moments/${m.id}`) appearance="none" width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(m.locked ? "border.hairline" : "AccentColor") min-width=0 testId=`moments-item-${m.id}`
+                  column width="100%" min-width=0 gap=8 align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text m.authorDisplayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                        if m.authorHandle != ""
+                          text `@${m.authorHandle}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        if m.locked
+                          image "symbol:lock" font-size="-exact-caption1" color="text.secondary" aria-hidden=true
+                          text "ロック中" font="-exact-caption1" font-weight=700 color="text.secondary"
+                        else
+                          text m.lateLabel font="-exact-caption1" font-weight=700 color=(m.onTime ? "status.success" : "accent.fill")
+                          image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+
+                    if m.locked
+                      column padding=16 border-radius=12 background-color="surface.subtle" align-items="center" gap=6 min-width=0
+                        image "symbol:lock" font-size="1.25rem" color="text.secondary" aria-hidden=true
+                        text "自分の瞬間をシェアすると写真が見られます" font="-exact-footnote" color="text.secondary" text-align="center" min-width=0
+                    else
+                      if m.backUrl != ""
+                        image m.backUrl alt=`${m.authorDisplayName}の外カメ` width="100%" height=180 object-fit="cover" border-radius=10
+                      if m.frontUrl != ""
+                        image m.frontUrl alt=`${m.authorDisplayName}の内カメ` width="100%" height=120 object-fit="cover" border-radius=10
+                      if m.caption != ""
+                        text m.caption font="-exact-subheadline" color="text.primary" text-align="left" min-width=0
+                      row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                        if m.postedAtLabel != ""
+                          text m.postedAtLabel font="-exact-caption1" color="text.secondary"
+                        if m.reactionPreview != ""
+                          text m.reactionPreview font="-exact-caption1" color="accent.fill"
+                        if m.retakes > 0
+                          text `撮り直し ${m.retakes}回` font="-exact-caption1" color="text.secondary"
+                        if m.hasLocation
+                          text m.locationLabel font="-exact-caption1" color="text.secondary"
+
+              if feed.hasMore and feed.nextCursor != ""
+                button press=loadMore buttonStyle="bordered" testId="moments-feed-more"
+                  text "さらに読み込む"
+
+component MomentNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state backAssetId = ""
+  state frontAssetId = ""
+  state caption = ""
+  state audience = "friends"
+  state audienceTouched = false
+  state includeLocation = false
+  state locationTouched = false
+  state latText = "35.6595"
+  state lngText = "139.7004"
+  state retakesCount = 0
+  state formError = ""
+  state noticeMsg = ""
+
+  resource time = exactTime() as shape Time
+  resource today = momentsLoadToday(authGen, isMinor) when authGen > 0 as shape MomentsTodayData else empty()
+
+  mutation postOp as shape MomentsPostResult refreshes today then afterPost
+
+  derive busy = pending(postOp)
+  derive effectiveAudience = audienceTouched ? audience : (today.defaultAudience != "" ? today.defaultAudience : "friends")
+  derive effectiveLocation = isMinor ? (locationTouched ? includeLocation : false) : (locationTouched ? includeLocation : today.defaultShareLocation)
+  derive captionLength = caption.trim().length
+
+  action editBackAsset(v: string)
+    backAssetId = v
+    formError = ""
+
+  action editFrontAsset(v: string)
+    frontAssetId = v
+    formError = ""
+
+  action editCaption(v: string)
+    caption = v
+    formError = ""
+
+  action setAudience(next: string)
+    audience = next
+    audienceTouched = true
+    formError = ""
+
+  action toggleLocation(v: bool)
+    includeLocation = v
+    locationTouched = true
+    formError = ""
+
+  action editLat(v: string)
+    latText = v
+    formError = ""
+
+  action editLng(v: string)
+    lngText = v
+    formError = ""
+
+  action incRetakes
+    if retakesCount < 99
+      retakesCount = retakesCount + 1
+
+  action decRetakes
+    if retakesCount > 0
+      retakesCount = retakesCount - 1
+
+  action submitPost
+    if not busy
+      let b = backAssetId.trim()
+      let f = frontAssetId.trim()
+      if b == "" or f == ""
+        formError = "外カメと内カメの両方のメディアアセットIDを入力してください。"
+      else if b == f
+        formError = "外カメと内カメに同じメディアは指定できません。"
+      else if captionLength > 100
+        formError = "ひとことは100文字以内で入力してください。"
+      else
+        let latVal = effectiveLocation ? momentsParseNum(latText, 0) : 0
+        let lngVal = effectiveLocation ? momentsParseNum(lngText, 0) : 0
+        formError = ""
+        noticeMsg = ""
+        send postOp = momentsPostMoment(b, f, caption, effectiveAudience, effectiveLocation, latVal, lngVal, retakesCount, isMinor, time.epochAtZero + performanceNow())
+
+  action afterPost
+    match postOp
+      case some(res)
+        if res.ok
+          formError = ""
+          noticeMsg = res.message
+          backAssetId = ""
+          frontAssetId = ""
+          caption = ""
+          retakesCount = 0
+          if res.momentId != ""
+            openRoute(`/moments/${res.momentId}`)
+          else
+            openRoute("/moments")
+        else
+          formError = res.error
+      case none
+        formError = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="moments-new-screen"
+      SubRouteHeader(title="いまの瞬間を撮る", back=back, backId="moments-new-back")
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="公開範囲は「ともだち」または「親しい友達」のみに制限されています。一般公開はできず、位置情報タグも初期設定オフです。", badge="安全保護", cardId="moments-new-minor-notice")
+
+          ActionNotice(message=formError, isError=true, noticeId="moments-new-error")
+          ActionNotice(message=noticeMsg, isError=false, noticeId="moments-new-notice")
+          ActionNotice(message=today.error, isError=true, noticeId="moments-new-today-error")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="moments-new-prompt-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 8rem" min-width=0
+                image "symbol:timer" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                text (today.hasPrompt ? `合図の日付: ${today.date}` : "今日の合図を確認中") font="-exact-headline" color="text.primary" min-width=0 flex="1 1 8rem"
+              text (today.posted ? "投稿済み" : (today.hasPrompt ? "受付中" : "合図待ち")) font="-exact-caption1" font-weight=700 color=(today.posted ? "status.success" : "accent.fill")
+            if today.onTimeUntilLabel != "" and not today.posted
+              text `時間内の締切: ${today.onTimeUntilLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+
+          if today.posted
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="status.success" gap=10 min-width=0 testId="moments-new-already-posted"
+              text "今日の瞬間はすでにシェア済みです!" font="-exact-headline" color="status.success" min-width=0
+              text "ともだちの瞬間を見たり、思い出カレンダーを振り返ることができます。" font="-exact-subheadline" color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                if today.hasMine and today.mine.id != ""
+                  button press=openRoute(`/moments/${today.mine.id}`) buttonStyle="filled" testId="moments-new-open-mine"
+                    text "自分の瞬間を見る"
+                button press=openRoute("/moments") buttonStyle="bordered" testId="moments-new-open-friends"
+                  text "みんなの瞬間を見る"
+                button press=openRoute("/moments/memories") buttonStyle="bordered" testId="moments-new-open-memories"
+                  text "カレンダーを見る"
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-new-media-card"
+              text "外カメ・内カメのメディア参照" font="-exact-headline" color="text.primary" min-width=0
+              text "外カメ (メイン写真) アセットID" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=backAssetId input=editBackAsset placeholder="例: asset_back_01" aria-label="外カメのアセットID" autocapitalize="none" autocorrect="off" testId="moments-new-back-input"
+
+              text "内カメ (インカメラ) アセットID" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=frontAssetId input=editFrontAsset placeholder="例: asset_front_01" aria-label="内カメのアセットID" autocapitalize="none" autocorrect="off" testId="moments-new-front-input"
+
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `撮り直し回数: ${retakesCount}回` font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=decRetakes buttonStyle="bordered" disabled=(retakesCount <= 0) aria-label="撮り直し回数を減らす" testId="moments-new-retakes-dec"
+                    text "−"
+                  button press=incRetakes buttonStyle="bordered" disabled=(retakesCount >= 99) aria-label="撮り直し回数を増やす" testId="moments-new-retakes-inc"
+                    text "＋"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-new-caption-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "ひとこと (任意)" font="-exact-footnote" font-weight=600 color="text.secondary" flex="1 1 8rem" min-width=0
+                text `${captionLength}/100` font="-exact-caption1" color=(captionLength > 100 ? "status.danger" : "text.secondary")
+              input type="text" value=caption input=editCaption maxlength=100 placeholder="いま何してる？ (100文字まで)" aria-label="ひとこと" testId="moments-new-caption-input"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-new-audience-card"
+              text "見せる相手 (公開範囲)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setAudience("friends") buttonStyle=(effectiveAudience == "friends" ? "filled" : "bordered") testId="moments-new-audience-friends"
+                  text "ともだち (FRIENDS)"
+                button press=setAudience("close_friends") buttonStyle=(effectiveAudience == "close_friends" ? "filled" : "bordered") testId="moments-new-audience-close"
+                  text "親しい友達 (CLOSE_FRIENDS)"
+              if isMinor
+                text "未成年アカウントは「ともだち」または「親しい友達」以外に公開されません。" font="-exact-caption1" color="accent.fill" min-width=0 testId="moments-new-minor-visibility-note"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-new-location-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "撮った場所をタグ付け" font="-exact-subheadline" color="text.primary" min-width=0
+                  text (isMinor ? "未成年保護モード: 初期設定オフ。地図で位置を共有中のともだちにのみ表示されます。" : "地図であなたの正確な位置が見えるともだちにだけ表示されます。") font="-exact-caption1" color="text.secondary" min-width=0
+                input type="checkbox" switch checked=effectiveLocation change=toggleLocation aria-label="撮った場所をタグ付け" testId="moments-new-location-toggle"
+
+              if isMinor
+                text "安全のため、未成年アカウントでは位置情報タグは初期状態でオフになっています。" font="-exact-caption1" color="accent.fill" min-width=0 testId="moments-new-minor-location-notice"
+
+              if effectiveLocation
+                row flex-wrap="wrap" gap=8 min-width=0
+                  input type="text" value=latText input=editLat placeholder="緯度 (例: 35.6595)" aria-label="緯度" flex="1 1 8rem" min-width=0 testId="moments-new-lat-input"
+                  input type="text" value=lngText input=editLng placeholder="経度 (例: 139.7004)" aria-label="経度" flex="1 1 8rem" min-width=0 testId="moments-new-lng-input"
+
+            button press=submitPost buttonStyle="filled" testId="moments-new-submit"
+              text (busy ? "シェア中…" : "いまの瞬間をシェアする")
+
+component MomentsMemoriesScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state selectedYear = 0
+  state selectedMonth = 0
+  state viewMode = "grid"
+
+  resource memories = momentsLoadMemories(authGen, selectedYear, selectedMonth, isMinor) when authGen > 0 as shape MomentsMemoriesResult else empty()
+
+  derive activeYear = selectedYear > 0 ? selectedYear : (memories.year > 0 ? memories.year : 2026)
+  derive activeMonth = selectedMonth > 0 ? selectedMonth : (memories.month > 0 ? memories.month : 1)
+  derive atLatestMonth = memories.todayYear > 0 and (activeYear > memories.todayYear or (activeYear == memories.todayYear and activeMonth >= memories.todayMonth))
+  derive atLatestYear = memories.todayYear > 0 and activeYear >= memories.todayYear
+
+  action prevMonth
+    if activeMonth <= 1
+      selectedYear = activeYear - 1
+      selectedMonth = 12
+    else
+      selectedYear = activeYear
+      selectedMonth = activeMonth - 1
+
+  action nextMonth
+    if not atLatestMonth
+      if activeMonth >= 12
+        selectedYear = activeYear + 1
+        selectedMonth = 1
+      else
+        selectedYear = activeYear
+        selectedMonth = activeMonth + 1
+
+  action prevYear
+    if activeYear > 1970
+      selectedYear = activeYear - 1
+      selectedMonth = activeMonth
+
+  action nextYear
+    if not atLatestYear
+      selectedYear = activeYear + 1
+      selectedMonth = activeMonth
+
+  action openMonthFromRecap(m: number)
+    selectedYear = activeYear
+    selectedMonth = m
+    viewMode = "grid"
+
+  action setViewMode(nextMode: string)
+    viewMode = nextMode
+
+  action reloadMemories
+    refresh memories
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="moments-memories-screen"
+      SubRouteHeader(title="思い出カレンダー", back=back, backId="moments-memories-back")
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=memories.error, isError=true, noticeId="moments-memories-error")
+
+          if isMinor
+            FeatureCard(title="思い出アーカイブ", subtitle="過去の瞬間はあなた本人だけが閲覧でき、外部に公開されることはありません。", badge="本人限定", cardId="moments-memories-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-memories-controls"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              button press=prevYear buttonStyle="bordered" disabled=(activeYear <= 1970) testId="moments-memories-prev-year"
+                text "前の年"
+              text `${activeYear}年` font="-exact-headline" color="text.primary"
+              button press=nextYear buttonStyle="bordered" disabled=atLatestYear testId="moments-memories-next-year"
+                text "次の年"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              button press=prevMonth buttonStyle="bordered" testId="moments-memories-prev-month"
+                text "前の月"
+              text `${activeYear}年${activeMonth}月` font="-exact-title3" font-weight=700 color="text.primary"
+              button press=nextMonth buttonStyle="bordered" disabled=atLatestMonth testId="moments-memories-next-month"
+                text "次の月"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setViewMode("grid") buttonStyle=(viewMode == "grid" ? "filled" : "bordered") testId="moments-memories-mode-grid"
+                  text "月別カレンダー"
+                button press=setViewMode("recap") buttonStyle=(viewMode == "recap" ? "filled" : "bordered") testId="moments-memories-mode-recap"
+                  text "年間まとめ"
+              button press=reloadMemories buttonStyle="borderless" aria-label="更新" testId="moments-memories-refresh"
+                image "symbol:refresh"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="moments-memories-month-stats"
+            text `${activeYear}年${activeMonth}月の記録` font="-exact-headline" color="text.primary" min-width=0
+            StatRow(label="この月のシェア", value=`${memories.monthPostedCount}日`)
+            StatRow(label="時間内のシェア", value=`${memories.monthOnTimeCount}回`)
+            StatRow(label="時間内率", value=`${memories.monthOnTimePercent}%`)
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="moments-memories-year-stats"
+            text `${activeYear}年 年間まとめ` font="-exact-headline" color="text.primary" min-width=0
+            StatRow(label="年間の合計投稿", value=`${memories.yearPostedCount}日`)
+            StatRow(label="年間の時間内投稿", value=`${memories.yearOnTimeCount}回`)
+            StatRow(label="投稿した月数", value=`${memories.yearActiveMonths}ヶ月`)
+            StatRow(label="年間 時間内率", value=`${memories.yearOnTimePercent}%`)
+
+          if viewMode == "grid"
+            if pending(memories) and memories.days.length == 0
+              column padding=20 align-items="center" min-width=0 testId="moments-memories-loading"
+                text "思い出を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if memories.days.length == 0
+              column padding=12 gap=10 align-items="center" min-width=0 testId="moments-memories-empty"
+                EmptyState(symbol="symbol:history", title="この月の思い出はありません", message="合図に合わせて瞬間をシェアすると、カレンダーに記録が残ります。")
+                  button press=openRoute("/moments/new") buttonStyle="filled" testId="moments-memories-empty-new"
+                    text "今日の瞬間を撮る"
+            else
+              column gap=10 min-width=0 testId="moments-memories-days-list"
+                text `${activeYear}年${activeMonth}月の瞬間 (${memories.days.length}件)` font="-exact-headline" color="text.primary" min-width=0
+                for d in memories.days key=d.date
+                  if d.momentId != ""
+                    button press=openRoute(`/moments/${d.momentId}`) appearance="none" width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`moments-memory-day-${d.date}`
+                      column width="100%" min-width=0 gap=8 align-items="stretch"
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          text d.date font="-exact-headline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                          row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                            text d.lateLabel font="-exact-caption1" font-weight=700 color=(d.onTime ? "status.success" : "accent.fill")
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                        if d.backUrl != ""
+                          image d.backUrl alt=`${d.date}の瞬間` width="100%" height=160 object-fit="cover" border-radius=10
+                  else
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`moments-memory-day-${d.date}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text d.date font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                        text d.lateLabel font="-exact-caption1" font-weight=700 color=(d.onTime ? "status.success" : "accent.fill")
+          else
+            column gap=10 min-width=0 testId="moments-memories-recap-list"
+              text `${activeYear}年 月別サマリー` font="-exact-headline" color="text.primary" min-width=0
+              for rm in memories.recapMonths key=rm.month
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`moments-recap-month-${activeYear}-${rm.month}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text rm.label font="-exact-headline" color="text.primary" flex="1 1 6rem" min-width=0
+                    text (rm.available ? `${rm.postedCount}日 (時間内 ${rm.onTimeCount}回)` : "これから") font="-exact-subheadline" color=(rm.postedCount > 0 ? "accent.fill" : "text.secondary")
+                  if rm.previewUrl != ""
+                    image rm.previewUrl alt=`${rm.label}の代表写真` width="100%" height=120 object-fit="cover" border-radius=10
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=openMonthFromRecap(rm.month) buttonStyle="bordered" disabled=(not rm.available) testId=`moments-recap-open-month-${rm.month}`
+                      text "この月のカレンダー"
+                    if rm.latestMomentId != ""
+                      button press=openRoute(`/moments/${rm.latestMomentId}`) buttonStyle="borderless" testId=`moments-recap-open-latest-${rm.month}`
+                        text `最新 (${rm.latestDate}) を開く`
+
+component MomentDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state selfieAssetInput = ""
+  state stampInput = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource detail = momentsLoadDetail(authGen, itemId, isMinor) when authGen > 0 and itemId != "" as shape MomentsDetailResult else empty()
+
+  mutation reactOp as shape MomentsActionResult refreshes detail then afterReact
+  mutation deleteOp as shape MomentsActionResult then afterDelete
+
+  derive busy = pending(reactOp) or pending(deleteOp)
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action editSelfieAsset(v: string)
+    selfieAssetInput = v
+
+  action editStampInput(v: string)
+    stampInput = v
+
+  action sendRealmoji(emojiKey: string)
+    if not busy and detail.found and detail.canReact
+      noticeMsg = ""
+      noticeIsError = false
+      if detail.moment.myReactionKey == emojiKey
+        send reactOp = momentsRemoveReaction(itemId)
+      else
+        send reactOp = momentsReact(itemId, "realmoji", emojiKey, selfieAssetInput)
+
+  action sendStampReaction
+    if not busy and detail.found and detail.canReact
+      let sid = stampInput.trim()
+      if sid == ""
+        noticeMsg = "スタンプIDを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send reactOp = momentsReact(itemId, "stamp", sid, "")
+
+  action clearReaction
+    if not busy and detail.found and detail.canReact
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = momentsRemoveReaction(itemId)
+
+  action afterReact
+    match reactOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          selfieAssetInput = ""
+          stampInput = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askDelete
+    if not busy and detail.found and detail.canDelete
+      showModal("moments-delete-dialog")
+
+  action confirmDelete
+    if not busy and detail.found and detail.canDelete
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteOp = momentsDeleteMoment(itemId)
+
+  action afterDelete
+    match deleteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="moments-detail-screen"
+      SubRouteHeader(title=(detail.found and detail.moment.authorDisplayName != "" ? `${detail.moment.authorDisplayName}の瞬間` : "瞬間の詳細"), back=back, backId="moments-detail-back")
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="moments-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="moments-detail-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="ボットアカウントの除外や、他者の詳細な位置座標の非表示などの保護が適用されています。", badge="安全保護", cardId="moments-detail-minor-card")
+
+          if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0 testId="moments-detail-loading"
+              text "瞬間を読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if not detail.found
+            column padding=12 gap=10 align-items="center" min-width=0 testId="moments-detail-not-found"
+              EmptyState(symbol="symbol:camera", title="瞬間が見つかりません", message="削除されたか、閲覧できる期限が終了している可能性があります。")
+                button press=openRoute("/moments") buttonStyle="bordered" testId="moments-detail-to-list"
+                  text "みんなの瞬間へ戻る"
+          else if detail.moment.locked
+            column padding=12 gap=10 align-items="center" min-width=0 testId="moments-detail-locked"
+              EmptyState(symbol="symbol:lock", title="自分の瞬間をシェアすると見られます", message="今日の瞬間を投稿すると、ともだちの写真やひとことがロック解除されます。")
+                button press=openRoute("/moments/new") buttonStyle="filled" testId="moments-detail-unlock-cta"
+                  text "今日の瞬間を撮る"
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="moments-detail-meta"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text detail.moment.authorDisplayName font="-exact-headline" color="text.primary" min-width=0
+                  if detail.moment.authorHandle != ""
+                    text `@${detail.moment.authorHandle}` font="-exact-caption1" color="text.secondary" min-width=0
+                text detail.moment.lateLabel font="-exact-caption1" font-weight=700 color=(detail.moment.onTime ? "status.success" : "accent.fill")
+
+              if detail.moment.dayDate != ""
+                StatRow(label="合図の日付", value=detail.moment.dayDate)
+              if detail.moment.postedAtLabel != ""
+                StatRow(label="投稿時刻", value=detail.moment.postedAtLabel)
+              if detail.moment.isMine
+                StatRow(label="公開範囲", value=detail.moment.audienceLabel)
+              if detail.moment.retakes > 0
+                StatRow(label="撮り直し回数", value=`${detail.moment.retakes}回`)
+
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                button press=reloadDetail buttonStyle="borderless" testId="moments-detail-refresh"
+                  image "symbol:refresh" font-size="-exact-subheadline"
+                  text "更新"
+                if detail.moment.authorHandle != ""
+                  button press=openRoute(`/u/${detail.moment.authorHandle}`) buttonStyle="borderless" testId="moments-detail-profile"
+                    text "プロフィールを見る"
+
+            column gap=12 min-width=0 testId="moments-detail-photos"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="moments-detail-back-card"
+                row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                  image "symbol:camera" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                  text "外カメの写真" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                if detail.moment.backUrl != ""
+                  image detail.moment.backUrl alt="外カメの写真" width="100%" height=260 object-fit="cover" border-radius=12
+                else
+                  column padding=20 border-radius=12 background-color="surface.subtle" align-items="center" min-width=0
+                    text (detail.moment.backAssetId != "" ? `アセット: ${detail.moment.backAssetId}` : "外カメ画像なし") font="-exact-caption1" color="text.secondary"
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="moments-detail-front-card"
+                row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                  image "symbol:photo" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                  text "内カメの写真" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                if detail.moment.frontUrl != ""
+                  image detail.moment.frontUrl alt="内カメの写真" width="100%" height=200 object-fit="cover" border-radius=12
+                else
+                  column padding=20 border-radius=12 background-color="surface.subtle" align-items="center" min-width=0
+                    text (detail.moment.frontAssetId != "" ? `アセット: ${detail.moment.frontAssetId}` : "内カメ画像なし") font="-exact-caption1" color="text.secondary"
+
+            if detail.moment.caption != ""
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="moments-detail-caption"
+                text "ひとこと" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                text detail.moment.caption font="-exact-body" color="text.primary" min-width=0
+
+            if detail.moment.hasLocation
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="moments-detail-location"
+                row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                  image "symbol:location-fill" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                  text detail.moment.locationLabel font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+
+            if detail.canReact
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-detail-react-box"
+                row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                  image "symbol:emoji" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                  text "RealMoji / リアクションを送る" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+
+                row flex-wrap="wrap" gap=8 min-width=0 testId="moments-detail-realmoji-chips"
+                  for slot in detail.realmojis key=slot.emojiKey
+                    button press=sendRealmoji(slot.emojiKey) buttonStyle=(detail.moment.myReactionKey == slot.emojiKey ? "filled" : "bordered") testId=`moments-react-${slot.emojiKey}`
+                      text `${slot.glyph} ${slot.label}`
+
+                input type="text" value=selfieAssetInput input=editSelfieAsset placeholder="セルフィーアセットID (⚡いま撮る / 未登録時の登録用)" aria-label="セルフィーアセットID" autocapitalize="none" autocorrect="off" testId="moments-react-selfie-input"
+
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  input type="text" value=stampInput input=editStampInput placeholder="スタンプIDで送る (任意)" aria-label="スタンプID" autocapitalize="none" autocorrect="off" flex="1 1 10rem" min-width=0 testId="moments-react-stamp-input"
+                  button press=sendStampReaction buttonStyle="bordered" disabled=busy testId="moments-react-stamp-send"
+                    text "スタンプ送信"
+
+                if detail.moment.myReactionKey != ""
+                  button press=clearReaction buttonStyle="borderless" testId="moments-react-remove"
+                    text "リアクションを取り消す"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="moments-detail-reactions"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "みんなのリアクション" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                text `${detail.moment.reactionCount}件` font="-exact-caption1" font-weight=700 color="accent.fill"
+
+              if detail.reactions.length == 0
+                text "まだリアクションはありません。" font="-exact-subheadline" color="text.secondary" min-width=0 testId="moments-detail-reactions-empty"
+              else
+                column gap=8 min-width=0 testId="moments-detail-reactions-list"
+                  for r in detail.reactions key=r.id
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId=`moments-reaction-row-${r.id}`
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text r.userDisplayName font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                        if r.createdAtLabel != ""
+                          text r.createdAtLabel font="-exact-caption1" color="text.secondary" min-width=0
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        if r.imageUrl != ""
+                          image r.imageUrl alt=r.label width=36 height=36 object-fit="cover" border-radius=18
+                        text `${r.glyph} ${r.label}` font="-exact-subheadline" font-weight=700 color="text.primary"
+
+            if detail.canReport
+              button press=openRoute(`/engagement/moment/${detail.moment.id}`) buttonStyle="borderless" testId="moments-detail-report-link"
+                image "symbol:alert" font-size="-exact-subheadline"
+                text "この瞬間を通報・詳細を見る"
+
+            if detail.canDelete
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="moments-detail-owner-actions"
+                text "自分の瞬間" font="-exact-headline" color="text.primary" min-width=0
+                text "削除しても、今日の瞬間は1日1回のため再度投稿することはできません。" font="-exact-caption1" color="text.secondary" min-width=0
+                button press=askDelete destructive=true buttonStyle="bordered" disabled=busy testId="moments-delete-btn"
+                  text (pending(deleteOp) ? "削除中…" : "この瞬間を削除")
+
+      dialog id="moments-delete-dialog" role="alertdialog" aria-label="この瞬間を削除しますか？"
+        text "削除しても、今日はもう撮り直せません。元に戻せません。"
+        button press=confirmDelete destructive=true commandfor="moments-delete-dialog" command="close" testId="moments-delete-confirm"
+          text "削除する"
+        button commandfor="moments-delete-dialog" command="close" testId="moments-delete-cancel"
+          text "キャンセル"

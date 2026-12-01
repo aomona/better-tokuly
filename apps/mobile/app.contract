@@ -1,0 +1,822 @@
+use Time, SessionSnapshot, ServerCheckResult, SavedAccountItem, MutationResult, PrepareRealtimeResult, RealtimeStatus, LicenseEntry from "./src/ui/shapes.contract"
+use AreaPlaceholder, StickerSmallButton from "./src/ui/common.contract"
+use ServerScreen, WelcomeScreen, SignInScreen, SignUpScreen, TooYoungGate, BirthdateGate, AccountsScreen from "./src/ui/session.contract"
+use MapTabScreen, MapLayersScreen, MapGatheringsScreen, MapGatheringDetailScreen, MapTripsScreen, MapTripDetailScreen, MapSosScreen, MapBumpScreen from "./src/ui/features/map.contract"
+use ChatTabScreen, ChatNewScreen, ChatRoomScreen, ChatInfoScreen, ChatMediaScreen, CallsScreen, CallActiveScreen, CallDetailScreen from "./src/ui/features/chat.contract"
+use FriendsTabScreen, FriendsRequestsScreen, FriendsAddScreen, FriendsSuggestionsScreen, FriendsQrScreen from "./src/ui/features/friends.contract"
+use NotificationsTabScreen, NotificationsSettingsScreen, NotificationDetailScreen from "./src/ui/features/notifications.contract"
+use SettingsHomeScreen, SettingsPrivacyScreen, SettingsSecurityScreen, SettingsAppearanceScreen, SettingsNotificationsScreen, SettingsLocationScreen, SettingsAccountScreen, SettingsDeleteScreen, SettingsExportScreen from "./src/ui/features/settings.contract"
+use FeedTabScreen, NotesTabScreen, NotesListScreen, NoteNewScreen, NoteDetailScreen, NotelistsScreen, NotelistDetailScreen from "./src/ui/features/notes.contract"
+use StoriesListScreen, StoryNewScreen, StoryDetailScreen from "./src/ui/features/stories.contract"
+use ShortsTabScreen, ShortsFeedScreen, ShortNewScreen, ShortDetailScreen from "./src/ui/features/shorts.contract"
+use VideoFeedScreen, VideoNewScreen, VideoDetailScreen, VideoPartyScreen, ClipsListScreen, ClipDetailScreen, ChannelsListScreen, ChannelDetailScreen from "./src/ui/features/video.contract"
+use LiveListScreen, LiveGoScreen, LiveRoomScreen from "./src/ui/features/live.contract"
+use EngagementCommentsScreen, EngagementDetailScreen from "./src/ui/features/engagement.contract"
+use PlacesListScreen, PlaceNewScreen, PlacesNearbyScreen, PlaceDetailScreen from "./src/ui/features/places.contract"
+use FootprintsHomeScreen, FootprintsFogScreen, FootprintsHeatmapScreen, FootprintDetailScreen from "./src/ui/features/footprints.contract"
+use PlansListScreen, PlanNewScreen, PlansFreeScreen, PlanDetailScreen from "./src/ui/features/plans.contract"
+use QuestHomeScreen, QuestMissionsScreen, QuestBadgesScreen, QuestLeaderboardScreen, QuestDetailScreen from "./src/ui/features/quest.contract"
+use StampsStoreScreen, StampsPassportScreen, StampsRalliesScreen, StampsScanScreen, StampDetailScreen from "./src/ui/features/stamps.contract"
+use ProfileEditScreen, ProfileBookScreen, UserProfileScreen, UserFriendsScreen, UserMediaScreen, FollowsScreen from "./src/ui/features/profile.contract"
+use CommunityListScreen, CommunityNewScreen, CommunityDetailScreen, CommunityModScreen from "./src/ui/features/community.contract"
+use FederationHomeScreen, FederationRelaysScreen, FederationDomainScreen from "./src/ui/features/federation.contract"
+use EmojiBrowseScreen, EmojiNewScreen, EmojiPacksScreen, EmojiDetailScreen from "./src/ui/features/emoji.contract"
+use SearchScreen, SearchTrendsScreen from "./src/ui/features/search.contract"
+use AskHomeScreen, AskNewScreen, AskInboxScreen, AskDetailScreen from "./src/ui/features/ask.contract"
+use NewsListScreen, NewsDetailScreen from "./src/ui/features/news.contract"
+use HistoryHomeScreen, HistoryOnThisDayScreen, HistoryRecapScreen, HistoryYearScreen from "./src/ui/features/history.contract"
+use MomentsListScreen, MomentNewScreen, MomentsMemoriesScreen, MomentDetailScreen from "./src/ui/features/moments.contract"
+use SchoolHomeScreen, SchoolTimetableScreen, SchoolStudyScreen, SchoolCampusScreen, SchoolRoomDetailScreen from "./src/ui/features/school.contract"
+use SpacesListScreen, SpaceNewScreen, SpaceDetailScreen from "./src/ui/features/spaces.contract"
+use MiniAppsHomeScreen, MiniAppsStoreScreen, MiniAppsPermsScreen, MiniAppDetailScreen from "./src/ui/features/miniapps.contract"
+use WalletHomeScreen, WalletPassScreen, WalletHistoryScreen, WalletPayoutsScreen, WalletGiftsScreen from "./src/ui/features/wallet.contract"
+use MediaLibraryScreen, MediaCaptureScreen, MediaTrimScreen, MediaUploadScreen from "./src/ui/features/media.contract"
+use WebHandoffScreen, WebViewScreen, OpenLinkScreen from "./src/ui/features/web.contract"
+
+routes nav
+  tab map "/"
+    openLink "/open"
+    mapLayers "/map/layers"
+    mapGatherings "/map/gatherings"
+    mapGatheringDetail "/map/gatherings/:id"
+    mapTrips "/map/trips"
+    mapTripDetail "/map/trips/:id"
+    mapSos "/map/sos"
+    mapBump "/map/bump"
+    places "/places"
+    placeNew "/places/new"
+    placeNearby "/places/nearby"
+    placeDetail "/places/:id"
+    footprints "/footprints"
+    footprintsFog "/footprints/fog"
+    footprintsHeatmap "/footprints/heatmap"
+    footprintDetail "/footprints/:id"
+    plans "/plans"
+    planNew "/plans/new"
+    plansFree "/plans/free"
+    planDetail "/plans/:id"
+    quest "/quest"
+    questMissions "/quest/missions"
+    questBadges "/quest/badges"
+    questLeaderboard "/quest/leaderboard"
+    questDetail "/quest/:id"
+    school "/school"
+    schoolTimetable "/school/timetable"
+    schoolStudy "/school/study"
+    schoolCampus "/school/campus"
+    schoolRoomDetail "/school/rooms/:id"
+    stamps "/stamps"
+    stampsPassport "/stamps/passport"
+    stampsRallies "/stamps/rallies"
+    stampsScan "/stamps/scan"
+    stampDetail "/stamps/:id"
+    moments "/moments"
+    momentsNew "/moments/new"
+    momentsMemories "/moments/memories"
+    momentDetail "/moments/:id"
+    miniapps "/miniapps"
+    miniappsStore "/miniapps/store"
+    miniappsPerms "/miniapps/perms"
+    miniappDetail "/miniapps/:id"
+  tab chat "/chat"
+    chatNew "/chat/new"
+    chatInfo "/chat/:id/info"
+    chatMedia "/chat/:id/media"
+    chatRoom "/chat/:id"
+    calls "/calls"
+    callActive "/calls/active/:id"
+    callDetail "/calls/:id"
+    spaces "/spaces"
+    spaceNew "/spaces/new"
+    spaceDetail "/spaces/:id"
+    ask "/ask"
+    askNew "/ask/new"
+    askInbox "/ask/inbox"
+    askDetail "/ask/:id"
+  tab notes "/notes"
+    notesAll "/notes/all"
+    noteNew "/notes/new"
+    noteDetail "/notes/:id"
+    notelists "/notelists"
+    notelistDetail "/notelists/:id"
+    feed "/feed"
+    stories "/stories"
+    storyNew "/stories/new"
+    storyDetail "/stories/:id"
+    video "/video"
+    videoNew "/video/new"
+    videoParty "/video/parties/:id"
+    videoDetail "/video/:id"
+    clips "/clips"
+    clipDetail "/clips/:id"
+    channels "/channels"
+    channelDetail "/channels/:id"
+    live "/live"
+    liveGo "/live/go"
+    liveDetail "/live/:id"
+    news "/news"
+    newsDetail "/news/:id"
+    search "/search"
+    searchTrends "/search/trends"
+    engagementComments "/engagement/comments/:id"
+    engagementDetail "/engagement/:kind/:id"
+  tab shorts "/shorts"
+    shortNew "/shorts/new"
+    shortDetail "/shorts/:id"
+  tab notifications "/notifications"
+    notificationsSettings "/notifications/settings"
+    notificationDetail "/notifications/:id"
+    history "/history"
+    historyOnThisDay "/history/on-this-day"
+    historyRecap "/history/recap"
+    historyYear "/history/:year"
+  tab me "/me"
+    friends "/friends"
+    friendsRequests "/friends/requests"
+    friendsAdd "/friends/add"
+    friendsSuggestions "/friends/suggestions"
+    friendsQr "/friends/qr"
+    profileEdit "/profile/edit"
+    profileBook "/profile/book"
+    userFriends "/u/:handle/friends"
+    userMedia "/u/:handle/media"
+    userProfile "/u/:handle"
+    community "/community"
+    communityNew "/community/new"
+    communityMod "/community/:id/mod"
+    communityDetail "/community/:id"
+    federation "/federation"
+    federationRelays "/federation/relays"
+    federationDomain "/federation/domain"
+    follows "/follows"
+    emoji "/emoji"
+    emojiNew "/emoji/new"
+    emojiPacks "/emoji/packs"
+    emojiDetail "/emoji/:id"
+    accounts "/me/accounts"
+    accountsAdd "/me/accounts/add"
+    accountsServer "/me/accounts/server"
+    settings "/me/settings"
+    settingsPrivacy "/me/settings/privacy"
+    settingsSecurity "/me/settings/security"
+    settingsAppearance "/me/settings/appearance"
+    settingsNotifications "/me/settings/notifications"
+    settingsLocation "/me/settings/location"
+    settingsAccount "/me/settings/account"
+    settingsDelete "/me/settings/delete"
+    settingsExport "/me/settings/export"
+    licenses "/me/licenses"
+    wallet "/me/wallet"
+    walletPass "/me/wallet/pass"
+    walletHistory "/me/wallet/history"
+    walletPayouts "/me/wallet/payouts"
+    walletGifts "/me/wallet/gifts"
+    media "/me/media"
+    mediaCapture "/me/media/capture"
+    mediaTrim "/me/media/trim"
+    mediaUpload "/me/media/upload"
+    webHandoff "/me/web"
+    webView "/me/web/view"
+
+component TokulyApp
+  state bootTick = 1
+  state accountsRev = 0
+  state rtRev = 1
+
+  // Auth / session overlay mode: "" (normal), "welcome", "server", "signin", "signup"
+  state authView = ""
+  state formError = ""
+  state draftServerUrl = "http://127.0.0.1:8787"
+  state draftIdentifier = ""
+  state draftPassword = ""
+  state draftHandle = ""
+  state draftDisplayName = ""
+  state draftEmail = ""
+  state draftBirthYear = "2000"
+  state draftBirthMonth = "01"
+  state draftBirthDay = "01"
+
+  resource time = exactTime() as shape Time
+  resource session = bootSession(bootTick) as shape SessionSnapshot else empty()
+  resource savedAccounts = listAccounts() when session.status == "signed_in" or accountsRev > 0 as shape SavedAccountItem[] else empty()
+  resource licenses = loadLicenses() when top(nav).name == "licenses" as shape LicenseEntry[] else empty()
+  resource rtPrepared = prepareRealtime(rtRev) when session.status == "signed_in" and not session.tooYoung and not session.needsBirthdate as shape PrepareRealtimeResult else empty()
+  resource rtStatus = realtimeStream(rtPrepared.revision) when rtPrepared.ok and rtPrepared.revision == rtRev as shape RealtimeStatus else empty()
+
+  mutation sessionOp as shape SessionSnapshot refreshes session, savedAccounts then afterSessionOp
+  mutation serverProbe as shape ServerCheckResult then afterServerProbe
+
+  derive current = top(nav)
+  derive isSignedIn = session.status == "signed_in"
+  derive isBlocked = session.tooYoung or session.needsBirthdate
+  derive showShell = isSignedIn and not isBlocked and authView == ""
+  derive showTabBar = showShell and (current.name == "map" or current.name == "chat" or current.name == "notes" or current.name == "shorts" or current.name == "notifications" or current.name == "me")
+  derive authBusy = pending(sessionOp) or pending(serverProbe)
+  derive activeAuthView = authView != "" ? authView : (isSignedIn ? "" : "welcome")
+  derive activeServerUrl = session.serverUrl != "" ? session.serverUrl : "http://127.0.0.1:8787"
+  derive canRegister = session.status == "" or session.allowRegistration
+  derive unreadBadges = 0
+
+  action pick(tabName: string)
+    nav = select(nav, tabName)
+
+  action follow(url: string)
+    nav = go(nav, url)
+
+  action back
+    nav = back(nav)
+
+  action openRoute(url: string)
+    nav = push(nav, url)
+
+  action openAuth(viewName: string)
+    formError = ""
+    if viewName == "server"
+      draftServerUrl = activeServerUrl
+    authView = viewName
+
+  action closeAuthOverlay
+    formError = ""
+    draftPassword = ""
+    authView = ""
+
+  action leaveAuthForm
+    formError = ""
+    draftPassword = ""
+    if isSignedIn
+      authView = ""
+    else
+      authView = "welcome"
+
+  action editServerUrl(v: string)
+    draftServerUrl = v
+
+  action usePresetServer(url: string)
+    draftServerUrl = url
+
+  action editIdentifier(v: string)
+    draftIdentifier = v
+
+  action editPassword(v: string)
+    draftPassword = v
+
+  action editHandle(v: string)
+    draftHandle = v
+
+  action editDisplayName(v: string)
+    draftDisplayName = v
+
+  action editEmail(v: string)
+    draftEmail = v
+
+  action editBirthYear(v: string)
+    draftBirthYear = v
+
+  action editBirthMonth(v: string)
+    draftBirthMonth = v
+
+  action editBirthDay(v: string)
+    draftBirthDay = v
+
+  action submitServer
+    if not authBusy
+      formError = ""
+      send serverProbe = checkServer(draftServerUrl)
+
+  action afterServerProbe
+    match serverProbe
+      case some(r)
+        if r.ok
+          send sessionOp = selectServer(r.url, time.epochAtZero + performanceNow())
+        else
+          formError = r.error
+      case none
+        formError = ""
+
+  action submitSignIn
+    if not authBusy
+      formError = ""
+      send sessionOp = signIn(activeServerUrl, draftIdentifier, draftPassword, time.epochAtZero + performanceNow())
+
+  action submitSignUp
+    if not authBusy
+      formError = ""
+      send sessionOp = signUp(activeServerUrl, draftHandle, draftDisplayName, draftEmail, draftPassword, draftBirthYear, draftBirthMonth, draftBirthDay, time.epochAtZero + performanceNow())
+
+  action submitBirthdate
+    if not authBusy
+      formError = ""
+      send sessionOp = setBirthdate(draftBirthYear, draftBirthMonth, draftBirthDay, time.epochAtZero + performanceNow())
+
+  action doSwitchAccount(serverUrl: string, accountId: string)
+    if not authBusy
+      formError = ""
+      send sessionOp = switchAccount(serverUrl, accountId, time.epochAtZero + performanceNow())
+
+  action doRemoveAccount(serverUrl: string, accountId: string)
+    if not authBusy
+      formError = ""
+      send sessionOp = removeAccount(serverUrl, accountId, time.epochAtZero + performanceNow())
+
+  action doSignOut
+    if not authBusy
+      formError = ""
+      send sessionOp = signOutCurrent(time.epochAtZero + performanceNow())
+
+  action afterSessionOp
+    match sessionOp
+      case some(res)
+        formError = res.error
+        if res.error == ""
+          draftIdentifier = ""
+          draftPassword = ""
+          draftHandle = ""
+          draftDisplayName = ""
+          draftEmail = ""
+          authView = ""
+          bootTick = bootTick + 1
+          if res.status == "signed_out"
+            accountsRev = 0
+            nav = select(nav, "map")
+          else
+            accountsRev = accountsRev + 1
+            rtRev = rtRev + 1
+      case none
+        formError = ""
+
+  view
+    main navigationKey=`${current.id}` navigationBack="back" navigate=follow testId="tokuly-root" width="100%" height="100%" display="flex" flex-direction="column" position="relative" background-color="surface.page" color="text.primary"
+      column testId="panels" flex=1 min-height=0 position="relative" display=(showShell ? "flex" : "none")
+        for t in nav.tabs key=t.name
+          column role="tabpanel" id=`panel-${t.name}` testId=`panel-${t.name}` position="absolute" inset=0
+            for e in t.stack key=e.id
+              column navigationKey=`${e.id}` navigationScroll=`content-${e.id}` testId=`screen-${e.name}` position="absolute" inset=0 display="flex" flex-direction="column" background-color="surface.page"
+                if e.name == "map"
+                  MapTabScreen(authGen=session.authGen, isMinor=session.minor, userHandle=session.handle, displayName=session.displayName, serverUrl=session.serverUrl, realtimeState=rtStatus.state, openRoute=openRoute, back=back)
+                else if e.name == "openLink"
+                  OpenLinkScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mapLayers"
+                  MapLayersScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mapGatherings"
+                  MapGatheringsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mapGatheringDetail"
+                  MapGatheringDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "mapTrips"
+                  MapTripsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mapTripDetail"
+                  MapTripDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "mapSos"
+                  MapSosScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mapBump"
+                  MapBumpScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "places"
+                  PlacesListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "placeNew"
+                  PlaceNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "placeNearby"
+                  PlacesNearbyScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "placeDetail"
+                  PlaceDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "footprints"
+                  FootprintsHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "footprintsFog"
+                  FootprintsFogScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "footprintsHeatmap"
+                  FootprintsHeatmapScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "footprintDetail"
+                  FootprintDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "plans"
+                  PlansListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "planNew"
+                  PlanNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "plansFree"
+                  PlansFreeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "planDetail"
+                  PlanDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "quest"
+                  QuestHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "questMissions"
+                  QuestMissionsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "questBadges"
+                  QuestBadgesScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "questLeaderboard"
+                  QuestLeaderboardScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "questDetail"
+                  QuestDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "stamps"
+                  StampsStoreScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "stampsPassport"
+                  StampsPassportScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "stampsRallies"
+                  StampsRalliesScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "stampsScan"
+                  StampsScanScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "stampDetail"
+                  StampDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "moments"
+                  MomentsListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "momentsNew"
+                  MomentNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "momentsMemories"
+                  MomentsMemoriesScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "momentDetail"
+                  MomentDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "school"
+                  SchoolHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "schoolTimetable"
+                  SchoolTimetableScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "schoolStudy"
+                  SchoolStudyScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "schoolCampus"
+                  SchoolCampusScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "schoolRoomDetail"
+                  SchoolRoomDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "miniapps"
+                  MiniAppsHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "miniappsStore"
+                  MiniAppsStoreScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "miniappsPerms"
+                  MiniAppsPermsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "miniappDetail"
+                  MiniAppDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "feed"
+                  FeedTabScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "notes"
+                  NotesTabScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "notesAll"
+                  NotesListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "noteNew"
+                  NoteNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "noteDetail"
+                  NoteDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "notelists"
+                  NotelistsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "notelistDetail"
+                  NotelistDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "stories"
+                  StoriesListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "storyNew"
+                  StoryNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "storyDetail"
+                  StoryDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "shorts"
+                  ShortsTabScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "shortNew"
+                  ShortNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "shortDetail"
+                  ShortDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "video"
+                  VideoFeedScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "videoNew"
+                  VideoNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "videoParty"
+                  VideoPartyScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "videoDetail"
+                  VideoDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "clips"
+                  ClipsListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "clipDetail"
+                  ClipDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "channels"
+                  ChannelsListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "channelDetail"
+                  ChannelDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "live"
+                  LiveListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "liveGo"
+                  LiveGoScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "liveDetail"
+                  LiveRoomScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "engagementComments"
+                  EngagementCommentsScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "engagementDetail"
+                  EngagementDetailScreen(authGen=session.authGen, isMinor=session.minor, kind=e.params.kind, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "search"
+                  SearchScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "searchTrends"
+                  SearchTrendsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "news"
+                  NewsListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "newsDetail"
+                  NewsDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "chat"
+                  ChatTabScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "chatNew"
+                  ChatNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "chatRoom"
+                  ChatRoomScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "chatInfo"
+                  ChatInfoScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "chatMedia"
+                  ChatMediaScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "calls"
+                  CallsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "callActive"
+                  CallActiveScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "callDetail"
+                  CallDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "spaces"
+                  SpacesListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "spaceNew"
+                  SpaceNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "spaceDetail"
+                  SpaceDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "ask"
+                  AskHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "askNew"
+                  AskNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "askInbox"
+                  AskInboxScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "askDetail"
+                  AskDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "friends"
+                  FriendsTabScreen(authGen=session.authGen, isMinor=session.minor, userHandle=session.handle, openRoute=openRoute, back=back)
+                else if e.name == "friendsRequests"
+                  FriendsRequestsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "friendsAdd"
+                  FriendsAddScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "friendsSuggestions"
+                  FriendsSuggestionsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "friendsQr"
+                  FriendsQrScreen(authGen=session.authGen, isMinor=session.minor, userHandle=session.handle, openRoute=openRoute, back=back)
+                else if e.name == "profileEdit"
+                  ProfileEditScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "profileBook"
+                  ProfileBookScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "userFriends"
+                  UserFriendsScreen(authGen=session.authGen, isMinor=session.minor, handle=e.params.handle, openRoute=openRoute, back=back)
+                else if e.name == "userMedia"
+                  UserMediaScreen(authGen=session.authGen, isMinor=session.minor, handle=e.params.handle, openRoute=openRoute, back=back)
+                else if e.name == "userProfile"
+                  UserProfileScreen(authGen=session.authGen, isMinor=session.minor, handle=e.params.handle, openRoute=openRoute, back=back)
+                else if e.name == "follows"
+                  FollowsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "community"
+                  CommunityListScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "communityNew"
+                  CommunityNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "communityMod"
+                  CommunityModScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "communityDetail"
+                  CommunityDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "federation"
+                  FederationHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "federationRelays"
+                  FederationRelaysScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "federationDomain"
+                  FederationDomainScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "emoji"
+                  EmojiBrowseScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "emojiNew"
+                  EmojiNewScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "emojiPacks"
+                  EmojiPacksScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "emojiDetail"
+                  EmojiDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "notifications"
+                  NotificationsTabScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "notificationsSettings"
+                  NotificationsSettingsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "notificationDetail"
+                  NotificationDetailScreen(authGen=session.authGen, isMinor=session.minor, itemId=e.params.id, openRoute=openRoute, back=back)
+                else if e.name == "history"
+                  HistoryHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "historyOnThisDay"
+                  HistoryOnThisDayScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "historyRecap"
+                  HistoryRecapScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "historyYear"
+                  HistoryYearScreen(authGen=session.authGen, isMinor=session.minor, year=e.params.year, openRoute=openRoute, back=back)
+                else if e.name == "me"
+                  column flex=1 min-height=0 background-color="surface.page" testId="me-tab-screen"
+                    header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="12px 16px 8px 16px" background-color="surface.page"
+                      text t("mobile.tabs.me") role="heading" aria-level=1 font-size="min(1.5rem, 26px)" font-weight=900 color="text.primary" flex=1 min-width=0
+                      button appearance="none" press=openRoute("/me/settings") aria-label=t("settings.title") testId="me-settings-btn" width=40 height=40 padding=0 border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center"
+                        image "symbol:settings" color="text.primary" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+                    scroll flex=1 min-height=0
+                      column padding="4px 16px 28px 16px" gap=14 min-width=0
+                        column padding=18 border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=12 min-width=0 testId="me-hero-card"
+                          row align-items="center" gap=14 min-width=0
+                            column width=64 height=64 border-radius=999 background-color="accent.soft" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" align-items="center" justify-content="center"
+                              text (session.displayName != "" ? session.displayName.slice(0, 1) : "@") font-size="min(1.75rem, 30px)" font-weight=900 color="accent.fill"
+                            column flex=1 min-width=0 gap=4
+                              text `${session.displayName} (@${session.handle})` font-size="min(-exact-headline, 20px)" font-weight=900 color="text.primary" min-width=0 testId="me-user-heading"
+                              text t("exact.me.activeServer", server=session.serverUrl) font-size="min(-exact-caption1, 14px)" color="text.secondary" min-width=0 testId="me-server-label"
+                              if session.minor
+                                row align-self="flex-start" padding="3px 10px" border-radius=999 background-color="sticker.sun" border-width=1.5 border-style="solid" border-color="text.primary"
+                                  text t("exact.me.minorBadge") font-size="min(-exact-caption2, 13px)" font-weight=900 color="text.primary" testId="me-minor-badge"
+
+                        row width="100%" box-sizing="border-box" padding="12px 8px" border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=4 min-width=0 testId="me-stats-card"
+                          button appearance="none" flex=1 min-width=0 press=openRoute("/friends") display="flex" flex-direction="column" align-items="center" gap=2 padding="4px 2px" testId="me-tile-friends"
+                            image "symbol:people" color="accent.fill" font-size="min(-exact-headline, 18px)" aria-hidden=true
+                            text "ともだち" font-size="min(-exact-caption1, 13px)" font-weight=900 color="text.primary"
+                          button appearance="none" flex=1 min-width=0 press=openRoute("/friends/qr") display="flex" flex-direction="column" align-items="center" gap=2 padding="4px 2px" testId="me-tile-invite"
+                            image "symbol:add" color="sticker.pink" font-size="min(-exact-headline, 18px)" aria-hidden=true
+                            text "紹介・QR" font-size="min(-exact-caption1, 13px)" font-weight=900 color="text.primary"
+                          button appearance="none" flex=1 min-width=0 press=openRoute("/map/bump") display="flex" flex-direction="column" align-items="center" gap=2 padding="4px 2px" testId="me-tile-bump"
+                            image "symbol:pin" color="sticker.mint" font-size="min(-exact-headline, 18px)" aria-hidden=true
+                            text "バンプ" font-size="min(-exact-caption1, 13px)" font-weight=900 color="text.primary"
+                          button appearance="none" flex=1 min-width=0 press=openRoute("/history") display="flex" flex-direction="column" align-items="center" gap=2 padding="4px 2px" testId="me-tile-history"
+                            image "symbol:history" color="accent.strong" font-size="min(-exact-headline, 18px)" aria-hidden=true
+                            text "閲覧" font-size="min(-exact-caption1, 13px)" font-weight=900 color="text.primary"
+
+                        column padding="6px 14px" border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=2 min-width=0
+                          button appearance="none" press=openRoute("/friends") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-friends"
+                            text t("mobile.tabs.friends") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/me/accounts") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-accounts"
+                            text t("exact.session.accountsTitle") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute(`/u/${session.handle}`) width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-profile"
+                            text "マイプロフィール" font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/profile/edit") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-profile-edit"
+                            text "プロフィール編集" font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/profile/book") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-profile-book"
+                            text "プロフィールブック" font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/follows") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-follows"
+                            text "フォロー・フォロワー" font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/me/settings") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-settings"
+                            text t("settings.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/me/licenses") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" testId="me-link-licenses"
+                            text t("exact.area.licenses") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+
+                        text t("exact.me.hubTitle") font-size="min(-exact-caption1, 14px)" font-weight=900 color="text.secondary" padding="4px 4px 0 4px"
+                        column padding="6px 14px" border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=2 min-width=0
+                          button appearance="none" press=openRoute("/feed") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-feed"
+                            text "フィード" font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/me/wallet") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-wallet"
+                            text t("wallet.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/stamps") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-stamps"
+                            text t("stamps.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/footprints") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-footprints"
+                            text t("footprints.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/places") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-places"
+                            text t("places.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/plans") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-plans"
+                            text t("plans.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/quest") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-quest"
+                            text t("quest.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/school") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-school"
+                            text t("school.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/spaces") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-spaces"
+                            text t("spaces.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/live") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-live"
+                            text t("exact.area.live") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/shorts") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-shorts"
+                            text t("exact.area.shorts") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/video") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-video"
+                            text t("exact.area.video") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/stories") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-stories"
+                            text t("exact.area.stories") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/moments") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-moments"
+                            text t("moments.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/miniapps") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-miniapps"
+                            text t("exact.area.miniapps") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/news") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-news"
+                            text t("news.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/history") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-history"
+                            text t("history.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/community") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-community"
+                            text t("community.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/federation") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-federation"
+                            text t("federation.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/search") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-search"
+                            text t("search.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/ask") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-ask"
+                            text t("ask.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/emoji") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-emoji"
+                            text t("emoji.title") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/me/media") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" border-bottom-width=1 border-bottom-style="solid" border-bottom-color="border.hairline" testId="me-link-media"
+                            text t("exact.area.media") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                          button appearance="none" press=openRoute("/me/web") width="100%" box-sizing="border-box" padding="11px 4px" display="flex" align-items="center" justify-content="space-between" testId="me-link-web"
+                            text t("exact.area.web") font-size="min(-exact-body, 17px)" font-weight=800 color="text.primary"
+                            image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                else if e.name == "accounts"
+                  AccountsScreen(accounts=savedAccounts, busy=authBusy, error=formError, onSwitch=doSwitchAccount, onRemove=doRemoveAccount, onAddAccount=openAuth("signin"), onSwitchServer=openAuth("server"), onSignOut=doSignOut, back=back)
+                else if e.name == "accountsAdd"
+                  SignInScreen(serverUrl=activeServerUrl, identifier=draftIdentifier, password=draftPassword, busy=authBusy, error=formError, editIdentifier=editIdentifier, editPassword=editPassword, submit=submitSignIn, openSignUp=openAuth("signup"), back=back)
+                else if e.name == "accountsServer"
+                  ServerScreen(urlValue=draftServerUrl, defaultUrl="http://127.0.0.1:8787", busy=authBusy, error=formError, canCancel=true, editUrl=editServerUrl, usePreset=usePresetServer, submit=submitServer, cancel=back)
+                else if e.name == "settings"
+                  SettingsHomeScreen(authGen=session.authGen, isMinor=session.minor, userHandle=session.handle, openRoute=openRoute, back=back)
+                else if e.name == "settingsPrivacy"
+                  SettingsPrivacyScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "settingsSecurity"
+                  SettingsSecurityScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "settingsAppearance"
+                  SettingsAppearanceScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "settingsNotifications"
+                  SettingsNotificationsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "settingsLocation"
+                  SettingsLocationScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "settingsAccount"
+                  SettingsAccountScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "settingsDelete"
+                  SettingsDeleteScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "settingsExport"
+                  SettingsExportScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "wallet"
+                  WalletHomeScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "walletPass"
+                  WalletPassScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "walletHistory"
+                  WalletHistoryScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "walletPayouts"
+                  WalletPayoutsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "walletGifts"
+                  WalletGiftsScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "media"
+                  MediaLibraryScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mediaCapture"
+                  MediaCaptureScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mediaTrim"
+                  MediaTrimScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "mediaUpload"
+                  MediaUploadScreen(authGen=session.authGen, isMinor=session.minor, openRoute=openRoute, back=back)
+                else if e.name == "webHandoff"
+                  WebHandoffScreen(authGen=session.authGen, isMinor=session.minor, serverUrl=session.serverUrl, openRoute=openRoute, back=back)
+                else if e.name == "webView"
+                  WebViewScreen(authGen=session.authGen, isMinor=session.minor, serverUrl=session.serverUrl, openRoute=openRoute, back=back)
+                else if e.name == "licenses"
+                  column flex=1 min-height=0 background-color="surface.page"
+                    header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+                      button press=back aria-label=t("exact.area.back") testId="licenses-back"
+                        image "symbol:back"
+                      text "OSS Licenses" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+                    list id=`content-${e.id}` appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+                      section
+                        for lic in licenses key=`${lic.name}@${lic.version}`
+                          row padding-top=8 padding-bottom=8
+                            column flex=1 min-width=0 gap=2
+                              text `${lic.name} (${lic.version})` font="-exact-headline"
+                              text lic.license font="-exact-caption1" color="text.secondary"
+                else
+                  AreaPlaceholder(areaTitle=e.name, routePath=e.url, back=back)
+
+      row role="tablist" testId="tabs" display=(showTabBar ? "flex" : "none") padding="6px 4px 8px 4px" background-color="surface.card" border-top-width=1 border-top-style="solid" border-top-color="border.hairline" align-items="center" justify-content="space-around"
+        button appearance="none" role="tab" aria-controls="panel-map" aria-selected=(nav.tab == "map") press=pick("map") testId="tab-map" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 2px"
+          image (nav.tab == "map" ? "symbol:location-fill" : "symbol:pin") color=(nav.tab == "map" ? "accent.fill" : "text.secondary") font-size="min(-exact-title3, 22px)" aria-hidden=true
+          text t("mobile.tabs.map") font-size="min(-exact-caption2, 14px)" font-weight=(nav.tab == "map" ? 900 : 700) color=(nav.tab == "map" ? "accent.fill" : "text.secondary")
+        button appearance="none" role="tab" aria-controls="panel-chat" aria-selected=(nav.tab == "chat") press=pick("chat") testId="tab-chat" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 2px"
+          image "symbol:messages" color=(nav.tab == "chat" ? "accent.fill" : "text.secondary") font-size="min(-exact-title3, 22px)" aria-hidden=true
+          text t("mobile.tabs.chat") font-size="min(-exact-caption2, 14px)" font-weight=(nav.tab == "chat" ? 900 : 700) color=(nav.tab == "chat" ? "accent.fill" : "text.secondary")
+        button appearance="none" role="tab" aria-controls="panel-notes" aria-selected=(nav.tab == "notes") press=pick("notes") testId="tab-notes" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 2px"
+          image "symbol:compose" color=(nav.tab == "notes" ? "accent.fill" : "text.secondary") font-size="min(-exact-title3, 22px)" aria-hidden=true
+          text t("mobile.tabs.notes") font-size="min(-exact-caption2, 14px)" font-weight=(nav.tab == "notes" ? 900 : 700) color=(nav.tab == "notes" ? "accent.fill" : "text.secondary")
+        button appearance="none" role="tab" aria-controls="panel-shorts" aria-selected=(nav.tab == "shorts") press=pick("shorts") testId="tab-shorts" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 2px"
+          image (nav.tab == "shorts" ? "symbol:play-fill" : "symbol:play") color=(nav.tab == "shorts" ? "accent.fill" : "text.secondary") font-size="min(-exact-title3, 22px)" aria-hidden=true
+          text t("mobile.tabs.shorts") font-size="min(-exact-caption2, 14px)" font-weight=(nav.tab == "shorts" ? 900 : 700) color=(nav.tab == "shorts" ? "accent.fill" : "text.secondary")
+        button appearance="none" role="tab" aria-controls="panel-notifications" aria-selected=(nav.tab == "notifications") press=pick("notifications") testId="tab-notifications" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 2px"
+          row align-items="center" justify-content="center" gap=3
+            image (nav.tab == "notifications" ? "symbol:notifications-fill" : "symbol:notifications") color=(nav.tab == "notifications" ? "accent.fill" : "text.secondary") font-size="min(-exact-title3, 22px)" aria-hidden=true
+            if unreadBadges > 0
+              row background-color="sticker.pink" border-radius=999 padding="1px 5px"
+                text `${unreadBadges}` font-size="min(-exact-caption2, 16px)" font-weight=900 color="#ffffff" font-variant-numeric="tabular-nums"
+          text t("mobile.tabs.inbox") font-size="min(-exact-caption2, 14px)" font-weight=(nav.tab == "notifications" ? 900 : 700) color=(nav.tab == "notifications" ? "accent.fill" : "text.secondary")
+        button appearance="none" role="tab" aria-controls="panel-me" aria-selected=(nav.tab == "me") press=pick("me") testId="tab-me" flex=1 min-width=0 display="flex" flex-direction="column" align-items="center" justify-content="center" gap=2 padding="4px 2px"
+          image (nav.tab == "me" ? "symbol:person-fill" : "symbol:person") color=(nav.tab == "me" ? "accent.fill" : "text.secondary") font-size="min(-exact-title3, 22px)" aria-hidden=true
+          text t("mobile.tabs.me") font-size="min(-exact-caption2, 14px)" font-weight=(nav.tab == "me" ? 900 : 700) color=(nav.tab == "me" ? "accent.fill" : "text.secondary")
+
+      if not showShell
+        column position="absolute" inset=0 background-color="surface.page" testId="session-gate"
+          if session.tooYoung
+            TooYoungGate(handle=session.handle, signOut=doSignOut)
+          else if session.needsBirthdate
+            BirthdateGate(handle=session.handle, birthYear=draftBirthYear, birthMonth=draftBirthMonth, birthDay=draftBirthDay, busy=authBusy, error=formError, editBirthYear=editBirthYear, editBirthMonth=editBirthMonth, editBirthDay=editBirthDay, submit=submitBirthdate, signOut=doSignOut)
+          else if activeAuthView == "server"
+            ServerScreen(urlValue=draftServerUrl, defaultUrl="http://127.0.0.1:8787", busy=authBusy, error=formError, canCancel=true, editUrl=editServerUrl, usePreset=usePresetServer, submit=submitServer, cancel=closeAuthOverlay)
+          else if activeAuthView == "signin"
+            SignInScreen(serverUrl=activeServerUrl, identifier=draftIdentifier, password=draftPassword, busy=authBusy, error=formError, editIdentifier=editIdentifier, editPassword=editPassword, submit=submitSignIn, openSignUp=openAuth("signup"), back=leaveAuthForm)
+          else if activeAuthView == "signup"
+            SignUpScreen(serverUrl=activeServerUrl, handle=draftHandle, displayName=draftDisplayName, email=draftEmail, password=draftPassword, birthYear=draftBirthYear, birthMonth=draftBirthMonth, birthDay=draftBirthDay, busy=authBusy, error=formError, editHandle=editHandle, editDisplayName=editDisplayName, editEmail=editEmail, editPassword=editPassword, editBirthYear=editBirthYear, editBirthMonth=editBirthMonth, editBirthDay=editBirthDay, submit=submitSignUp, back=leaveAuthForm)
+          else
+            WelcomeScreen(serverUrl=activeServerUrl, allowRegistration=canRegister, error=formError, hasCancel=isSignedIn, openSignIn=openAuth("signin"), openSignUp=openAuth("signup"), openServer=openAuth("server"), cancel=closeAuthOverlay)

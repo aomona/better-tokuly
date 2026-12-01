@@ -1,0 +1,60 @@
+shape Time
+  epochAtZero: number
+  utcOffset: number
+
+shape SessionSnapshot
+  status: string
+  serverUrl: string
+  serverName: string
+  allowRegistration: bool
+  passkeysAvailable: bool
+  accountId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  email: string
+  bio: string
+  minor: bool
+  tooYoung: bool
+  needsBirthdate: bool
+  deletionScheduled: bool
+  authGen: number
+  error: string
+
+shape ServerCheckResult
+  ok: bool
+  url: string
+  serverName: string
+  passkeysAvailable: bool
+  error: string
+
+shape SavedAccountItem
+  serverUrl: string
+  accountId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  active: bool
+
+shape MutationResult
+  ok: bool
+  error: string
+
+shape PrepareRealtimeResult
+  ok: bool
+  revision: number
+  wsUrl: string
+  error: string
+
+shape RealtimeStatus
+  state: string
+  connectionId: string
+  lastEventType: string
+  error: string
+
+shape LicenseEntry
+  name: string
+  version: string
+  license: string
+  url: string
+  text: string

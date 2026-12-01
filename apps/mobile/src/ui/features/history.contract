@@ -1,0 +1,1023 @@
+use EmptyState, SummaryCard, StatBar from "exact:content"
+use FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape HistoryActionReply
+  ok: bool
+  message: string
+  error: string
+
+shape HistoryActivityItem
+  activity: string
+  label: string
+  emoji: string
+  distanceMeters: number
+  distanceLabel: string
+  durationSeconds: number
+  durationLabel: string
+  sharePercent: number
+
+shape HistoryStatsSummary
+  distanceMeters: number
+  distanceLabel: string
+  visitCount: number
+  placeCount: number
+  countryCount: number
+  regionCount: number
+  cellCount: number
+  bumpCount: number
+  nightsAway: number
+  maxSpeedKmhLabel: string
+  countriesSummary: string
+  activities: HistoryActivityItem[]
+
+shape HistoryDaySummaryItem
+  date: string
+  dayOfMonth: number
+  distanceMeters: number
+  distanceLabel: string
+  visitCount: number
+  newCellCount: number
+  hasMemo: bool
+  topLocality: string
+  thumbnailUrl: string
+
+shape HistoryFriendItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+
+shape HistoryVisitItem
+  id: string
+  name: string
+  locality: string
+  date: string
+  arrivedAtMs: number
+  arrivedAtLabel: string
+  timeRangeLabel: string
+  durationSeconds: number
+  durationLabel: string
+  checkIn: bool
+  ongoing: bool
+  message: string
+  placeId: string
+  withFriendsCount: number
+  withFriendsNames: string
+  lat: number
+  lng: number
+  emoji: string
+
+shape HistoryNightItem
+  date: string
+  name: string
+  atHome: bool
+  timeRangeLabel: string
+  withFriendsCount: number
+  withFriendsNames: string
+  placeId: string
+  lat: number
+  lng: number
+
+shape HistoryYearLinkItem
+  year: number
+  label: string
+  visitCount: number
+
+shape HistoryHomeData
+  recordingEnabled: bool
+  retentionDays: number
+  retentionLabel: string
+  timeZone: string
+  todayYmd: string
+  selectedYear: number
+  selectedMonth: number
+  selectedMonthLabel: string
+  periodFilter: string
+  stats: HistoryStatsSummary
+  activeDays: HistoryDaySummaryItem[]
+  monthDistanceLabel: string
+  monthVisitCount: number
+  monthActiveDayCount: number
+  visits: HistoryVisitItem[]
+  nights: HistoryNightItem[]
+  availableYears: HistoryYearLinkItem[]
+  hasRecapTeaser: bool
+  recapTitle: string
+  recapActivityCount: number
+  recapActiveDayCount: number
+  minorSafetyNotice: string
+  error: string
+
+shape HistoryMemoryYearItem
+  year: number
+  yearsAgo: number
+  yearsAgoLabel: string
+  date: string
+  distanceMeters: number
+  distanceLabel: string
+  visitCount: number
+  newCellCount: number
+  topLocality: string
+  memoText: string
+  memoPhotoUrl: string
+  friendsMetCount: number
+  friendsMetNames: string
+  highlightsSummary: string
+  shareSummary: string
+  visits: HistoryVisitItem[]
+
+shape HistoryOnThisDayData
+  targetMmDd: string
+  targetLabel: string
+  todayYmd: string
+  timeZone: string
+  recordingEnabled: bool
+  checkedYearsCount: number
+  checkedYearsSummary: string
+  memories: HistoryMemoryYearItem[]
+  minorSafetyNotice: string
+  error: string
+
+shape HistoryRecapHighlightItem
+  typeKey: string
+  emoji: string
+  text: string
+  value: number
+
+shape HistoryRecapKindItem
+  kind: string
+  label: string
+  count: number
+  fraction: number
+
+shape HistoryRecapFriendItem
+  userId: string
+  handle: string
+  displayName: string
+  count: number
+
+shape HistoryRecapPlaceItem
+  placeId: string
+  name: string
+  emoji: string
+  visitCount: number
+  locality: string
+
+shape HistoryRecapDayItem
+  date: string
+  count: number
+
+shape HistoryRecapData
+  periodKind: string
+  title: string
+  startDate: string
+  endDate: string
+  timeZone: string
+  complete: bool
+  activityCount: number
+  activeDayCount: number
+  bumpCount: number
+  newFriendCount: number
+  placeCount: number
+  regionCount: number
+  areaCount: number
+  busiestDayDate: string
+  busiestDayCount: number
+  busiestDayLabel: string
+  mostBumpedFriendName: string
+  mostBumpedFriendHandle: string
+  mostBumpedFriendCount: number
+  highlights: HistoryRecapHighlightItem[]
+  kinds: HistoryRecapKindItem[]
+  topBumpFriends: HistoryRecapFriendItem[]
+  newFriends: HistoryRecapFriendItem[]
+  topPlaces: HistoryRecapPlaceItem[]
+  regionNames: string[]
+  days: HistoryRecapDayItem[]
+  distanceMeters: number
+  distanceLabel: string
+  maxSpeedKmhLabel: string
+  historyVisitCount: number
+  historyCellCount: number
+  nightsAway: number
+  activities: HistoryActivityItem[]
+  prevAnchorDate: string
+  nextAnchorDate: string
+  canGoNext: bool
+  shareText: string
+  minorSafetyNotice: string
+  error: string
+
+shape HistoryMonthSummaryItem
+  month: number
+  label: string
+  activeDayCount: number
+  visitCount: number
+  newCellCount: number
+  distanceMeters: number
+  distanceLabel: string
+
+shape HistoryDayDetailData
+  date: string
+  found: bool
+  distanceMeters: number
+  distanceLabel: string
+  visitCount: number
+  newCellCount: number
+  hasMemo: bool
+  memoText: string
+  memoPhotoCount: number
+  topLocality: string
+  maxSpeedKmhLabel: string
+  hasPolyline: bool
+  polylinePointCount: number
+  friendsMet: HistoryFriendItem[]
+  visits: HistoryVisitItem[]
+
+shape HistoryYearData
+  found: bool
+  mode: string
+  inputParam: string
+  year: number
+  monthFilter: number
+  selectedDate: string
+  prevDate: string
+  nextDate: string
+  timeZone: string
+  recordingEnabled: bool
+  stats: HistoryStatsSummary
+  recapTitle: string
+  recapActivityCount: number
+  recapActiveDayCount: number
+  recapHighlights: string[]
+  months: HistoryMonthSummaryItem[]
+  days: HistoryDaySummaryItem[]
+  visits: HistoryVisitItem[]
+  selectedDay: HistoryDayDetailData
+  minorSafetyNotice: string
+  error: string
+
+component HistoryHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state selectedYear = 0
+  state selectedMonth = 0
+  state activeTab = "days"
+  state periodFilter = "all"
+  state awayOnly = false
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource home = historyLoadHome(authGen, isMinor, selectedYear, selectedMonth, periodFilter) when authGen > 0 as shape HistoryHomeData else empty()
+
+  mutation toggleRecordingOp as shape HistoryActionReply refreshes home then onToggleRecordingDone
+
+  derive effectiveYear = selectedYear > 0 ? selectedYear : home.selectedYear
+  derive effectiveMonth = selectedMonth > 0 ? selectedMonth : home.selectedMonth
+  derive displayedNights = awayOnly ? home.nights.filter(n => not n.atHome) : home.nights
+  derive isFutureNextMonth = home.todayYmd != "" and effectiveYear > 0 and effectiveMonth > 0 and (`${effectiveYear}-${effectiveMonth < 10 ? "0" : ""}${effectiveMonth}` >= home.todayYmd.slice(0, 7))
+
+  action reloadHome
+    noticeMessage = ""
+    noticeError = false
+    refresh home
+
+  action pickTab(nextTab: string)
+    activeTab = nextTab
+
+  action pickPeriod(nextPeriod: string)
+    periodFilter = nextPeriod
+
+  action toggleAwayOnly(checked: bool)
+    awayOnly = checked
+
+  action prevMonth
+    if effectiveYear > 0 and effectiveMonth > 0
+      if effectiveMonth == 1
+        selectedYear = effectiveYear - 1
+        selectedMonth = 12
+      else
+        selectedYear = effectiveYear
+        selectedMonth = effectiveMonth - 1
+
+  action nextMonth
+    if effectiveYear > 0 and effectiveMonth > 0 and not isFutureNextMonth
+      if effectiveMonth == 12
+        selectedYear = effectiveYear + 1
+        selectedMonth = 1
+      else
+        selectedYear = effectiveYear
+        selectedMonth = effectiveMonth + 1
+
+  action jumpCurrentMonth
+    selectedYear = 0
+    selectedMonth = 0
+
+  action toggleRecording(checked: bool)
+    if not pending(toggleRecordingOp)
+      noticeMessage = ""
+      noticeError = false
+      send toggleRecordingOp = historyToggleRecording(checked, isMinor)
+
+  action enableRecordingNow
+    if not pending(toggleRecordingOp)
+      noticeMessage = ""
+      noticeError = false
+      send toggleRecordingOp = historyToggleRecording(true, isMinor)
+
+  action onToggleRecordingDone
+    match toggleRecordingOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="history-home-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="history-home-back"
+          image "symbol:back"
+        text "りれき" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=reloadHome aria-label="再読み込み" testId="history-home-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor or home.minorSafetyNotice != ""
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="history-home-minor-note"
+              text (home.minorSafetyNotice != "" ? home.minorSafetyNotice : "18歳未満保護モード: 位置履歴とあしあとの共有範囲はともだちまたは自分のみに制限されています。") font="-exact-footnote" color="text.primary" min-width=0
+
+          if home.error != ""
+            ActionNotice(message=home.error, isError=true, noticeId="history-home-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="history-home-notice")
+
+          column testId="history-recording-card" padding=14 border-radius=14 background-color=(home.recordingEnabled ? "surface.card" : "surface.subtle") border-width=1 border-style="solid" border-color=(home.recordingEnabled ? "border.hairline" : "status.danger") gap=8 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (home.recordingEnabled ? "位置・滞在履歴の記録: オン" : "位置・滞在履歴の記録: オフ") font="-exact-headline" color=(home.recordingEnabled ? "text.primary" : "status.danger") min-width=0
+                text (home.recordingEnabled ? `書かなくていい日記を記録中 (${home.retentionLabel})` : "現在は履歴が記録されません。過去の記録は引き続き確認できます。") font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=home.recordingEnabled change=toggleRecording aria-label="位置・滞在履歴を記録する" testId="history-recording-switch"
+            if not home.recordingEnabled
+              row flex-wrap="wrap" gap=8 min-width=0 testId="history-recording-off-banner"
+                button press=enableRecordingNow buttonStyle="filled" testId="history-recording-enable-btn"
+                  text (pending(toggleRecordingOp) ? "更新中…" : "記録をオンに戻す")
+                button press=openRoute("/me/settings/location") buttonStyle="bordered" testId="history-recording-settings-btn"
+                  text "詳細設定"
+
+          column testId="history-summary-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            SummaryCard(label="これまでの総移動距離", value=home.stats.distanceLabel, detail=`${home.stats.visitCount}か所 · ${home.stats.cellCount}マス開拓`, progress=none, symbol=some("symbol:history"))
+            StatRow(label="訪れた場所 / 地域", value=`${home.stats.placeCount}か所 · ${home.stats.regionCount}地域`)
+            StatRow(label="お泊まり / バンプ", value=`${home.stats.nightsAway}泊 · ${home.stats.bumpCount}回`)
+            if home.timeZone != ""
+              StatRow(label="タイムゾーン", value=home.timeZone)
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="history-nav-shortcuts"
+            button press=openRoute("/history/on-this-day") buttonStyle="filled" testId="history-go-on-this-day"
+              image "symbol:sparkles" font-size="-exact-subheadline"
+              text "この日の思い出"
+            button press=openRoute("/history/recap") buttonStyle="bordered" testId="history-go-recap"
+              image "symbol:star" font-size="-exact-subheadline"
+              text "まとめ (リキャップ)"
+            if home.selectedYear > 0
+              button press=openRoute(`/history/${home.selectedYear}`) buttonStyle="bordered" testId="history-go-current-year"
+                text `${home.selectedYear}年を見る`
+
+          if home.hasRecapTeaser
+            column testId="history-recap-teaser" padding=14 border-radius=14 background-color="accent.soft" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0
+              FeatureCard(title=home.recapTitle, subtitle=`${home.recapActiveDayCount}日アクティブ · ${home.recapActivityCount}件のログ`, badge="まとめ", cardId="history-recap-teaser-meta")
+              button press=openRoute("/history/recap") buttonStyle="bordered" testId="history-recap-teaser-open"
+                text "リキャップを開く"
+
+          if home.availableYears.length > 0
+            column gap=8 min-width=0 testId="history-years-strip"
+              text "年ごとの記録" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                for yr in home.availableYears key=yr.year
+                  button press=openRoute(`/history/${yr.year}`) buttonStyle="bordered" testId=`history-year-chip-${yr.year}`
+                    text (yr.visitCount > 0 ? `${yr.label} (${yr.visitCount})` : yr.label)
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="history-tabs"
+            button press=pickTab("days") buttonStyle=(activeTab == "days" ? "filled" : "bordered") testId="history-tab-days"
+              text "日別"
+            button press=pickTab("visits") buttonStyle=(activeTab == "visits" ? "filled" : "bordered") testId="history-tab-visits"
+              text `訪問 (${home.visits.length})`
+            button press=pickTab("nights") buttonStyle=(activeTab == "nights" ? "filled" : "bordered") testId="history-tab-nights"
+              text `お泊まり (${home.nights.length})`
+            button press=pickTab("stats") buttonStyle=(activeTab == "stats" ? "filled" : "bordered") testId="history-tab-stats"
+              text "きろく"
+
+          if activeTab == "days"
+            column gap=10 min-width=0 testId="history-days-section"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  button press=prevMonth buttonStyle="bordered" testId="history-month-prev"
+                    text "前の月"
+                  text (home.selectedMonthLabel != "" ? home.selectedMonthLabel : "カレンダー") font="-exact-headline" color="text.primary" min-width=0
+                  button press=nextMonth buttonStyle="bordered" disabled=isFutureNextMonth testId="history-month-next"
+                    text "次の月"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text `${home.monthActiveDayCount}日おでかけ · ${home.monthDistanceLabel} · ${home.monthVisitCount}か所` font="-exact-subheadline" color="text.secondary" flex="1 1 10rem" min-width=0
+                  if selectedYear > 0
+                    button press=jumpCurrentMonth buttonStyle="borderless" testId="history-month-reset"
+                      text "最新月へ"
+              if home.activeDays.length == 0
+                EmptyState(symbol="symbol:location", title="この月のきろくはまだありません", message="おでかけすると、その日の移動距離や立ち寄りスポットが自動で残ります。")
+              else
+                for d in home.activeDays key=d.date
+                  column testId=`history-day-card-${d.date}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                    FeatureCard(title=`${d.date}${d.hasMemo ? " 📝" : ""}`, subtitle=`${d.distanceLabel} · ${d.visitCount}か所${d.topLocality != "" ? ` · ${d.topLocality}` : ""}`, badge=(d.newCellCount > 0 ? `+${d.newCellCount}マス` : `${d.visitCount}か所`), cardId=`history-day-meta-${d.date}`)
+                    button press=openRoute(`/history/${d.date}`) buttonStyle="bordered" testId=`history-day-open-${d.date}`
+                      text "この日のタイムラインを見る"
+
+          else if activeTab == "visits"
+            column gap=10 min-width=0 testId="history-visits-section"
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=pickPeriod("all") buttonStyle=(periodFilter == "all" ? "filled" : "bordered") testId="history-visits-all"
+                  text "すべて"
+                button press=pickPeriod("7d") buttonStyle=(periodFilter == "7d" ? "filled" : "bordered") testId="history-visits-7d"
+                  text "7日間"
+                button press=pickPeriod("30d") buttonStyle=(periodFilter == "30d" ? "filled" : "bordered") testId="history-visits-30d"
+                  text "30日間"
+                button press=pickPeriod("month") buttonStyle=(periodFilter == "month" ? "filled" : "bordered") testId="history-visits-month"
+                  text "選択月"
+              if home.visits.length == 0
+                EmptyState(symbol="symbol:location-fill", title="滞在履歴がありません", message="同じ場所に数分滞在するかチェックインすると、ここに履歴が並びます。")
+              else
+                for v in home.visits key=v.id
+                  column testId=`history-visit-card-${v.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                    FeatureCard(title=`${v.emoji} ${v.name}`, subtitle=`${v.date != "" ? `${v.date} ` : ""}${v.timeRangeLabel}${v.locality != "" ? ` · ${v.locality}` : ""}`, badge=(v.checkIn ? "チェックイン" : v.durationLabel), cardId=`history-visit-meta-${v.id}`)
+                    if v.message != ""
+                      text v.message font="-exact-footnote" color="text.primary" min-width=0
+                    if v.withFriendsNames != ""
+                      text `一緒: ${v.withFriendsNames}` font="-exact-caption1" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if v.date != ""
+                        button press=openRoute(`/history/${v.date}`) buttonStyle="bordered" testId=`history-visit-day-${v.id}`
+                          text "この日を見る"
+                      if v.placeId != ""
+                        button press=openRoute(`/places/${v.placeId}`) buttonStyle="borderless" testId=`history-visit-place-${v.id}`
+                          text "場所を見る"
+
+          else if activeTab == "nights"
+            column gap=10 min-width=0 testId="history-nights-section"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0
+                text "おうち以外（お泊まり）だけ表示" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                input type="checkbox" switch checked=awayOnly change=toggleAwayOnly aria-label="おうち以外だけ表示" testId="history-nights-away-switch"
+              if displayedNights.length == 0
+                EmptyState(symbol="symbol:star", title="お泊まりのきろくはありません", message="夜を過ごした場所が記録されるとここに表示されます。")
+              else
+                for n in displayedNights key=`${n.date}:${n.name}`
+                  column testId=`history-night-card-${n.date}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                    FeatureCard(title=`${n.atHome ? "🏠" : "🌙"} ${n.name}`, subtitle=`${n.date}${n.timeRangeLabel != "" ? ` · ${n.timeRangeLabel}` : ""}`, badge=(n.atHome ? "おうち" : "お泊まり"), cardId=`history-night-meta-${n.date}`)
+                    if n.withFriendsNames != ""
+                      text `一緒: ${n.withFriendsNames}` font="-exact-caption1" color="text.secondary" min-width=0
+                    if n.date != ""
+                      button press=openRoute(`/history/${n.date}`) buttonStyle="bordered" testId=`history-night-day-${n.date}`
+                        text "この日を見る"
+
+          else
+            column gap=10 min-width=0 testId="history-stats-section"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                text "移動と探検のきろく" font="-exact-headline" color="text.primary" min-width=0
+                StatRow(label="総移動距離", value=home.stats.distanceLabel)
+                StatRow(label="最高速度", value=home.stats.maxSpeedKmhLabel)
+                StatRow(label="訪れた国", value=(home.stats.countriesSummary != "" ? `${home.stats.countryCount}か国 ${home.stats.countriesSummary}` : `${home.stats.countryCount}か国`))
+                StatRow(label="開拓マス / 都道府県・地域", value=`${home.stats.cellCount}マス · ${home.stats.regionCount}地域`)
+                StatRow(label="お泊まり / バンプ", value=`${home.stats.nightsAway}泊 · ${home.stats.bumpCount}回`)
+              if home.stats.activities.length > 0
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                  text "移動手段ごとの距離" font="-exact-headline" color="text.primary" min-width=0
+                  for act in home.stats.activities key=act.activity
+                    StatBar(label=`${act.emoji} ${act.label}`, value=`${act.distanceLabel} (${act.durationLabel})`, fraction=(act.sharePercent / 100), tint=none)
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openRoute("/footprints") buttonStyle="bordered" testId="history-stats-go-footprints"
+                  text "あしあとマップへ"
+                button press=openRoute("/history/recap") buttonStyle="filled" testId="history-stats-go-recap"
+                  text "まとめを見る"
+
+component HistoryOnThisDayScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state mmDdInput = ""
+  state activeMmDd = ""
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource memoriesData = historyLoadOnThisDay(authGen, isMinor, activeMmDd) when authGen > 0 as shape HistoryOnThisDayData else empty()
+
+  action reloadMemories
+    noticeMessage = ""
+    noticeError = false
+    refresh memoriesData
+
+  action editMmDd(v: string)
+    mmDdInput = v
+
+  action lookupMmDd
+    activeMmDd = mmDdInput.trim()
+    noticeMessage = ""
+    noticeError = false
+
+  action resetToday
+    mmDdInput = ""
+    activeMmDd = ""
+    noticeMessage = ""
+    noticeError = false
+
+  action shareMemory(yearsAgoLabel: string, shareText: string)
+    share(title=`この日の思い出 (${yearsAgoLabel})`, text=shareText)
+
+  action copyMemory(shareText: string)
+    copyText(shareText)
+    noticeMessage = "思い出のテキストをコピーしました。"
+    noticeError = false
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="history-on-this-day-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="history-otd-back"
+          image "symbol:back"
+        text "この日の思い出" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadMemories aria-label="再読み込み" testId="history-otd-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor or memoriesData.minorSafetyNotice != ""
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="history-otd-minor-note"
+              text (memoriesData.minorSafetyNotice != "" ? memoriesData.minorSafetyNotice : "18歳未満保護モード: 思い出の共有はプライバシーに配慮して管理されています。") font="-exact-footnote" color="text.primary" min-width=0
+
+          if memoriesData.error != ""
+            ActionNotice(message=memoriesData.error, isError=true, noticeId="history-otd-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="history-otd-notice")
+
+          column testId="history-otd-hero" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            SummaryCard(label="ふりかえる日付", value=(memoriesData.targetLabel != "" ? memoriesData.targetLabel : "今日"), detail=(memoriesData.checkedYearsCount > 0 ? `過去${memoriesData.checkedYearsCount}年分 (${memoriesData.checkedYearsSummary})` : "過去の同じ日を探索"), progress=none, symbol=some("symbol:sparkles"))
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=mmDdInput input=editMmDd placeholder="別の日をみる (例: 12-01)" aria-label="月日を指定" flex="1 1 10rem" min-width=0 testId="history-otd-mmdd-input"
+              button press=lookupMmDd buttonStyle="bordered" testId="history-otd-lookup-btn"
+                text "表示"
+              if activeMmDd != ""
+                button press=resetToday buttonStyle="borderless" testId="history-otd-reset-btn"
+                  text "今日に戻す"
+
+          if memoriesData.memories.length == 0
+            EmptyState(symbol="symbol:sparkles", title="この日の過去のきろくはまだありません", message="過去の同じ日に訪れた場所やメモが残ると、ここに毎年の思い出が並びます。")
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openRoute("/history") buttonStyle="filled" testId="history-otd-go-home"
+                  text "りれき一覧へ"
+                button press=openRoute("/history/recap") buttonStyle="bordered" testId="history-otd-go-recap"
+                  text "まとめを見る"
+          else
+            for m in memoriesData.memories key=m.year
+              column testId=`history-otd-card-${m.year}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                FeatureCard(title=m.yearsAgoLabel, subtitle=(m.highlightsSummary != "" ? m.highlightsSummary : `${m.distanceLabel} · ${m.visitCount}か所`), badge=m.date, cardId=`history-otd-meta-${m.year}`)
+                StatRow(label="移動距離 / 立ち寄り", value=`${m.distanceLabel} · ${m.visitCount}か所`)
+                if m.newCellCount > 0
+                  StatRow(label="新しく開拓したマス", value=`+${m.newCellCount} マス`)
+                if m.topLocality != ""
+                  StatRow(label="主なエリア", value=m.topLocality)
+                if m.friendsMetCount > 0
+                  StatRow(label="会ったともだち", value=`${m.friendsMetCount}人 (${m.friendsMetNames})`)
+                if m.memoText != ""
+                  column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0
+                    text "この日のメモ" font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                    text m.memoText font="-exact-subheadline" color="text.primary" min-width=0
+                if m.visits.length > 0
+                  column gap=6 min-width=0
+                    text "立ち寄ったスポット" font="-exact-caption1" font-weight=700 color="text.secondary" min-width=0
+                    for v in m.visits key=v.id
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0
+                        text `${v.emoji} ${v.name}` font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                        text (v.timeRangeLabel != "" ? v.timeRangeLabel : v.durationLabel) font="-exact-caption1" color="text.secondary"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=openRoute(`/history/${m.date}`) buttonStyle="filled" testId=`history-otd-open-day-${m.year}`
+                    text "この日を見る"
+                  button press=openRoute(`/history/${m.year}`) buttonStyle="bordered" testId=`history-otd-open-year-${m.year}`
+                    text `${m.year}年のきろく`
+                  button press=shareMemory(m.yearsAgoLabel, m.shareSummary) buttonStyle="bordered" testId=`history-otd-share-${m.year}`
+                    image "symbol:share" font-size="-exact-subheadline"
+                    text "シェア"
+                  button press=copyMemory(m.shareSummary) buttonStyle="borderless" testId=`history-otd-copy-${m.year}`
+                    text "コピー"
+
+component HistoryRecapScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state periodKind = "year"
+  state anchorDate = ""
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource recap = historyLoadRecap(authGen, isMinor, periodKind, anchorDate) when authGen > 0 as shape HistoryRecapData else empty()
+
+  action reloadRecap
+    noticeMessage = ""
+    noticeError = false
+    refresh recap
+
+  action pickPeriodKind(nextKind: string)
+    periodKind = nextKind
+    anchorDate = ""
+    noticeMessage = ""
+    noticeError = false
+
+  action goPrevPeriod
+    if recap.prevAnchorDate != ""
+      anchorDate = recap.prevAnchorDate
+
+  action goNextPeriod
+    if recap.canGoNext and recap.nextAnchorDate != ""
+      anchorDate = recap.nextAnchorDate
+
+  action goLatestPeriod
+    anchorDate = ""
+
+  action shareRecap
+    share(title=(recap.title != "" ? recap.title : "Tokuly まとめ"), text=recap.shareText)
+
+  action copyRecap
+    copyText(recap.shareText)
+    noticeMessage = "まとめのテキストをコピーしました。"
+    noticeError = false
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="history-recap-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="history-recap-back"
+          image "symbol:back"
+        text "まとめ (リキャップ)" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadRecap aria-label="再読み込み" testId="history-recap-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor or recap.minorSafetyNotice != ""
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="history-recap-minor-note"
+              text (recap.minorSafetyNotice != "" ? recap.minorSafetyNotice : "18歳未満保護モード: 公開範囲に配慮して集計されています。") font="-exact-footnote" color="text.primary" min-width=0
+
+          if recap.error != ""
+            ActionNotice(message=recap.error, isError=true, noticeId="history-recap-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="history-recap-notice")
+
+          column testId="history-recap-controls" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickPeriodKind("year") buttonStyle=(periodKind == "year" ? "filled" : "bordered") testId="history-recap-mode-year"
+                text "年間まとめ"
+              button press=pickPeriodKind("month") buttonStyle=(periodKind == "month" ? "filled" : "bordered") testId="history-recap-mode-month"
+                text "月間まとめ"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              button press=goPrevPeriod buttonStyle="bordered" disabled=(recap.prevAnchorDate == "") testId="history-recap-prev"
+                text "前の期間"
+              button press=goLatestPeriod buttonStyle="borderless" testId="history-recap-latest"
+                text "最新へ"
+              button press=goNextPeriod buttonStyle="bordered" disabled=(not recap.canGoNext) testId="history-recap-next"
+                text "次の期間"
+
+          column testId="history-recap-hero" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            SummaryCard(label=(recap.startDate != "" ? `${recap.startDate} 〜 ${recap.endDate}` : "集計期間"), value=(recap.distanceLabel != "" ? recap.distanceLabel : "0 m"), detail=`${recap.title != "" ? recap.title : "まとめ"} · ${recap.activeDayCount}日アクティブ`, progress=none, symbol=some("symbol:star"))
+            StatRow(label="ステータス", value=(recap.complete ? "期間終了（確定）" : "進行中（これまでの集計）"))
+            StatRow(label="総アクティビティ / 滞在", value=`${recap.activityCount}件 · ${recap.historyVisitCount}回`)
+            StatRow(label="開拓マス / お泊まり / 最高速度", value=`${recap.historyCellCount}マス · ${recap.nightsAway}泊 · ${recap.maxSpeedKmhLabel}`)
+            StatRow(label="バンプ / 新しいともだち", value=`${recap.bumpCount}回 · +${recap.newFriendCount}人`)
+            StatRow(label="訪れた場所 / 地域", value=`${recap.placeCount}か所 · ${recap.regionCount}地域`)
+            if recap.busiestDayDate != ""
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `いちばんアクティブだった日: ${recap.busiestDayLabel}` font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                button press=openRoute(`/history/${recap.busiestDayDate}`) buttonStyle="borderless" testId="history-recap-busiest-open"
+                  text "この日を見る"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=shareRecap buttonStyle="filled" testId="history-recap-share-btn"
+                image "symbol:share" font-size="-exact-subheadline"
+                text "まとめをシェア"
+              button press=copyRecap buttonStyle="bordered" testId="history-recap-copy-btn"
+                text "コピー"
+              if recap.startDate != ""
+                button press=openRoute(`/history/${recap.startDate.slice(0, 4)}`) buttonStyle="bordered" testId="history-recap-open-year"
+                  text `${recap.startDate.slice(0, 4)}年の詳細`
+
+          if recap.highlights.length == 0 and recap.activityCount == 0 and recap.historyVisitCount == 0
+            EmptyState(symbol="symbol:star", title="この期間のまとめはまだありません", message="おでかけや記録が増えると、ハイライトやランキングがここに生成されます。")
+          else
+            if recap.highlights.length > 0
+              column testId="history-recap-highlights" gap=10 min-width=0
+                text "ハイライト" font="-exact-headline" color="text.primary" min-width=0
+                for h in recap.highlights key=`${h.typeKey}:${h.text}`
+                  FeatureCard(title=`${h.emoji} ${h.text}`, subtitle="", badge=(h.value > 0 ? `${h.value}` : ""), cardId=`history-recap-hl-${h.typeKey}`)
+
+            if recap.activities.length > 0
+              column testId="history-recap-activities" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                text "移動手段の距離内訳" font="-exact-headline" color="text.primary" min-width=0
+                for act in recap.activities key=act.activity
+                  StatBar(label=`${act.emoji} ${act.label}`, value=`${act.distanceLabel} (${act.durationLabel})`, fraction=(act.sharePercent / 100), tint=none)
+
+            if recap.topPlaces.length > 0
+              column testId="history-recap-places" gap=10 min-width=0
+                text "よく訪れたスポット" font="-exact-headline" color="text.primary" min-width=0
+                for p in recap.topPlaces key=`${p.placeId}:${p.name}`
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                    FeatureCard(title=`${p.emoji} ${p.name}`, subtitle=p.locality, badge=(p.visitCount > 0 ? `${p.visitCount}回` : "訪問"), cardId=`history-recap-place-${p.name}`)
+                    if p.placeId != ""
+                      button press=openRoute(`/places/${p.placeId}`) buttonStyle="borderless" testId=`history-recap-place-open-${p.placeId}`
+                        text "場所のページへ"
+
+            if recap.kinds.length > 0
+              column testId="history-recap-kinds" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                text "アクティビティの内訳" font="-exact-headline" color="text.primary" min-width=0
+                for k in recap.kinds key=k.kind
+                  StatBar(label=k.label, value=`${k.count}件`, fraction=k.fraction, tint=none)
+
+            if recap.mostBumpedFriendName != "" or recap.topBumpFriends.length > 0 or recap.newFriends.length > 0
+              column testId="history-recap-friends" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                text "ともだちとの思い出" font="-exact-headline" color="text.primary" min-width=0
+                if recap.mostBumpedFriendName != ""
+                  StatRow(label="いちばんバンプしたともだち", value=`${recap.mostBumpedFriendName} (${recap.mostBumpedFriendCount}回)`)
+                for f in recap.topBumpFriends key=`bump:${f.userId}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${f.displayName} (${f.count}回)` font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                    if f.handle != ""
+                      button press=openRoute(`/u/${f.handle}`) buttonStyle="borderless" testId=`history-recap-friend-${f.handle}`
+                        text "プロフィール"
+                if recap.newFriends.length > 0
+                  text `新しくなったともだち: ${recap.newFriends.length}人` font="-exact-caption1" color="text.secondary" min-width=0
+
+            if recap.regionNames.length > 0
+              column testId="history-recap-regions" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                text "新しく開拓したエリア" font="-exact-headline" color="text.primary" min-width=0
+                text recap.regionNames.join(" / ") font="-exact-subheadline" color="text.secondary" min-width=0
+
+component HistoryYearScreen
+  props
+    authGen: number
+    isMinor: bool
+    year: string
+    openRoute: action
+    back: action
+
+  state monthFilter = 0
+  state memoDraft = ""
+  state memoDirty = false
+  state deleteIncludeFootprints = false
+  state deleteScope = "target"
+  state rangeFrom = ""
+  state rangeTo = ""
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource yearData = historyLoadYear(year, authGen, isMinor, monthFilter) when authGen > 0 as shape HistoryYearData else empty()
+
+  mutation saveMemoOp as shape HistoryActionReply refreshes yearData then onMemoDone
+  mutation deleteOp as shape HistoryActionReply refreshes yearData then onDeleteDone
+
+  derive busy = pending(saveMemoOp) or pending(deleteOp)
+  derive effectiveMemo = memoDirty ? memoDraft : yearData.selectedDay.memoText
+  derive effectiveDeleteScope = deleteScope == "range" ? "range" : (yearData.mode == "day" ? "day" : "year")
+  derive effectiveRangeFrom = rangeFrom.trim() != "" ? rangeFrom.trim() : (yearData.mode == "day" ? yearData.selectedDate : `${yearData.year}-01-01`)
+  derive effectiveRangeTo = rangeTo.trim() != "" ? rangeTo.trim() : (yearData.mode == "day" ? yearData.selectedDate : `${yearData.year}-12-31`)
+
+  action reloadYear
+    noticeMessage = ""
+    noticeError = false
+    refresh yearData
+
+  action pickMonth(m: number)
+    monthFilter = m
+
+  action editMemo(v: string)
+    memoDraft = v
+    memoDirty = true
+
+  action saveMemo
+    if not busy and yearData.mode == "day" and yearData.selectedDate != ""
+      noticeMessage = ""
+      noticeError = false
+      send saveMemoOp = historySaveDayMemo(yearData.selectedDate, effectiveMemo)
+
+  action onMemoDone
+    match saveMemoOp
+      case some(r)
+        if r.ok
+          memoDirty = false
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action setDeleteScope(nextScope: string)
+    deleteScope = nextScope
+
+  action toggleDeleteFootprints(checked: bool)
+    deleteIncludeFootprints = checked
+
+  action editRangeFrom(v: string)
+    rangeFrom = v
+
+  action editRangeTo(v: string)
+    rangeTo = v
+
+  action confirmDeleteHistory
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      if effectiveDeleteScope == "range"
+        send deleteOp = historyDeleteHistory("range", effectiveRangeFrom, effectiveRangeTo, deleteIncludeFootprints, yearData.timeZone)
+      else if yearData.mode == "day"
+        send deleteOp = historyDeleteHistory("day", yearData.selectedDate, yearData.selectedDate, deleteIncludeFootprints, yearData.timeZone)
+      else
+        send deleteOp = historyDeleteHistory("year", `${yearData.year}`, "", deleteIncludeFootprints, yearData.timeZone)
+
+  action onDeleteDone
+    match deleteOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="history-year-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="history-year-back"
+          image "symbol:back"
+        text (yearData.mode == "day" ? (yearData.selectedDate != "" ? yearData.selectedDate : year) : (year != "" ? `${year}年のりれき` : "年のりれき")) role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadYear aria-label="再読み込み" testId="history-year-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor or yearData.minorSafetyNotice != ""
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="history-year-minor-note"
+              text (yearData.minorSafetyNotice != "" ? yearData.minorSafetyNotice : "18歳未満保護モード: 履歴は本人のアカウント専用として安全に管理されています。") font="-exact-footnote" color="text.primary" min-width=0
+
+          if yearData.error != ""
+            ActionNotice(message=yearData.error, isError=true, noticeId="history-year-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="history-year-notice")
+
+          if not yearData.found
+            EmptyState(symbol="symbol:location", title="きろくが見つかりません", message="年（例: 2026）または日付（例: 2026-12-01）のページから履歴を確認できます。")
+              button press=openRoute("/history") buttonStyle="filled" testId="history-year-go-home"
+                text "りれきトップへ"
+
+          else if yearData.mode == "day"
+            column gap=14 min-width=0 testId="history-day-detail"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                if yearData.prevDate != ""
+                  button press=openRoute(`/history/${yearData.prevDate}`) buttonStyle="bordered" testId="history-day-prev"
+                    text `◀ ${yearData.prevDate}`
+                if yearData.year > 0
+                  button press=openRoute(`/history/${yearData.year}`) buttonStyle="borderless" testId="history-day-open-year"
+                    text `${yearData.year}年へ`
+                if yearData.nextDate != ""
+                  button press=openRoute(`/history/${yearData.nextDate}`) buttonStyle="bordered" testId="history-day-next"
+                    text `${yearData.nextDate} ▶`
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="history-day-summary-card"
+                SummaryCard(label="この日のまとめ", value=yearData.selectedDay.distanceLabel, detail=`${yearData.selectedDay.visitCount}か所 · +${yearData.selectedDay.newCellCount}マス`, progress=none, symbol=some("symbol:location-fill"))
+                if yearData.selectedDay.topLocality != ""
+                  StatRow(label="主なエリア", value=yearData.selectedDay.topLocality)
+                StatRow(label="最高速度", value=yearData.selectedDay.maxSpeedKmhLabel)
+                StatRow(label="移動ルート", value=(yearData.selectedDay.hasPolyline ? `記録あり (${yearData.selectedDay.polylinePointCount}地点)` : "ルートデータなし"))
+
+              if yearData.selectedDay.friendsMet.length > 0
+                column padding=14 border-radius=14 background-color="accent.soft" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId="history-day-friends"
+                  text `${yearData.selectedDay.friendsMet.length}人のともだちと会ったよ！` font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for f in yearData.selectedDay.friendsMet key=f.userId
+                      if f.handle != ""
+                        button press=openRoute(`/u/${f.handle}`) buttonStyle="bordered" testId=`history-day-friend-${f.handle}`
+                          text f.displayName
+                      else
+                        text f.displayName font="-exact-subheadline" color="text.primary"
+
+              column gap=10 min-width=0 testId="history-day-timeline"
+                text "タイムライン" font="-exact-headline" color="text.primary" min-width=0
+                if yearData.selectedDay.visits.length == 0
+                  EmptyState(symbol="symbol:history", title="立ち寄った場所はありません", message="おうちでのんびりした日や、記録オフの日の可能性があります。メモを残すこともできます。")
+                else
+                  for v in yearData.selectedDay.visits key=v.id
+                    column testId=`history-day-visit-${v.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                      FeatureCard(title=`${v.emoji} ${v.name}`, subtitle=`${v.timeRangeLabel}${v.locality != "" ? ` · ${v.locality}` : ""}`, badge=(v.checkIn ? "チェックイン" : v.durationLabel), cardId=`history-day-visit-card-${v.id}`)
+                      if v.message != ""
+                        text v.message font="-exact-footnote" color="text.primary" min-width=0
+                      if v.withFriendsNames != ""
+                        text `一緒: ${v.withFriendsNames}` font="-exact-caption1" color="text.secondary" min-width=0
+                      if v.placeId != ""
+                        button press=openRoute(`/places/${v.placeId}`) buttonStyle="borderless" testId=`history-day-visit-place-${v.id}`
+                          text "場所のページを見る"
+
+              column testId="history-day-memo-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                text "この日のメモ" font="-exact-headline" color="text.primary" min-width=0
+                if yearData.selectedDay.memoPhotoCount > 0
+                  text `添付写真 ${yearData.selectedDay.memoPhotoCount}枚（保存時もそのまま保持されます）` font="-exact-caption1" color="text.secondary" min-width=0
+                input type="text" value=effectiveMemo input=editMemo placeholder="今日はどんな日だった？" aria-label="この日のメモ" testId="history-day-memo-input"
+                button press=saveMemo buttonStyle="filled" testId="history-day-memo-save"
+                  text (pending(saveMemoOp) ? "保存中…" : "メモを保存")
+
+              if yearData.days.length > 0
+                column gap=8 min-width=0 testId="history-day-siblings"
+                  text `${yearData.year}年${yearData.monthFilter}月のアクティブ日` font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for d in yearData.days.slice(0, 12) key=d.date
+                      button press=openRoute(`/history/${d.date}`) buttonStyle=(d.date == yearData.selectedDate ? "filled" : "bordered") testId=`history-day-sibling-${d.date}`
+                        text `${d.dayOfMonth}日`
+
+          else
+            column gap=14 min-width=0 testId="history-year-overview"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="history-year-stats-card"
+                SummaryCard(label=(yearData.recapTitle != "" ? yearData.recapTitle : `${yearData.year}年のまとめ`), value=yearData.stats.distanceLabel, detail=`${yearData.stats.visitCount}か所 · ${yearData.stats.cellCount}マス開拓`, progress=none, symbol=some("symbol:history"))
+                StatRow(label="訪れた場所 / 地域", value=`${yearData.stats.placeCount}か所 · ${yearData.stats.regionCount}地域`)
+                StatRow(label="お泊まり / バンプ / 最高速度", value=`${yearData.stats.nightsAway}泊 · ${yearData.stats.bumpCount}回 · ${yearData.stats.maxSpeedKmhLabel}`)
+                if yearData.stats.countriesSummary != ""
+                  StatRow(label="訪れた国", value=`${yearData.stats.countryCount}か国 ${yearData.stats.countriesSummary}`)
+                if yearData.recapHighlights.length > 0
+                  column gap=4 min-width=0
+                    for hl in yearData.recapHighlights.slice(0, 3) key=hl
+                      text `✨ ${hl}` font="-exact-footnote" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=openRoute("/history/recap") buttonStyle="bordered" testId="history-year-go-recap"
+                    text "リキャップカードを見る"
+                  button press=openRoute("/history/on-this-day") buttonStyle="borderless" testId="history-year-go-otd"
+                    text "この日の思い出"
+
+              column gap=8 min-width=0 testId="history-year-month-filters"
+                text "月でしぼり込み" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=pickMonth(0) buttonStyle=(monthFilter == 0 ? "filled" : "bordered") testId="history-year-month-all"
+                    text "全月"
+                  for m in yearData.months key=m.month
+                    button press=pickMonth(m.month) buttonStyle=(monthFilter == m.month ? "filled" : "bordered") testId=`history-year-month-${m.month}`
+                      text `${m.label} (${m.activeDayCount}日)`
+
+              if yearData.months.length > 0 and monthFilter == 0
+                column gap=8 min-width=0 testId="history-year-months-summary"
+                  text "月別サマリー" font="-exact-headline" color="text.primary" min-width=0
+                  for m in yearData.months key=m.month
+                    column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                      FeatureCard(title=`${yearData.year}年${m.label}`, subtitle=`${m.activeDayCount}日おでかけ · ${m.visitCount}か所${m.newCellCount > 0 ? ` · +${m.newCellCount}マス` : ""}`, badge=m.distanceLabel, cardId=`history-year-month-card-${m.month}`)
+
+              column gap=10 min-width=0 testId="history-year-days-list"
+                text `日別タイムライン (${yearData.days.length}日)` font="-exact-headline" color="text.primary" min-width=0
+                if yearData.days.length == 0
+                  EmptyState(symbol="symbol:location", title="この年の記録はまだありません", message="他の年を選ぶか、マップを開いておでかけを記録しよう。")
+                else
+                  for d in yearData.days key=d.date
+                    column testId=`history-year-day-${d.date}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                      FeatureCard(title=`${d.date}${d.hasMemo ? " 📝" : ""}`, subtitle=`${d.distanceLabel} · ${d.visitCount}か所${d.topLocality != "" ? ` · ${d.topLocality}` : ""}`, badge=(d.newCellCount > 0 ? `+${d.newCellCount}マス` : `${d.visitCount}か所`), cardId=`history-year-day-card-${d.date}`)
+                      button press=openRoute(`/history/${d.date}`) buttonStyle="bordered" testId=`history-year-day-open-${d.date}`
+                        text "この日の詳細を見る"
+
+              if yearData.visits.length > 0
+                column gap=10 min-width=0 testId="history-year-visits-list"
+                  text `この期間の訪問 (${yearData.visits.length}件)` font="-exact-headline" color="text.primary" min-width=0
+                  for v in yearData.visits.slice(0, 20) key=v.id
+                    column testId=`history-year-visit-${v.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                      FeatureCard(title=`${v.emoji} ${v.name}`, subtitle=`${v.date} ${v.timeRangeLabel}${v.locality != "" ? ` · ${v.locality}` : ""}`, badge=(v.checkIn ? "チェックイン" : v.durationLabel), cardId=`history-year-visit-meta-${v.id}`)
+                      if v.date != ""
+                        button press=openRoute(`/history/${v.date}`) buttonStyle="borderless" testId=`history-year-visit-day-${v.id}`
+                          text "この日を開く"
+
+          if yearData.found
+            column testId="history-delete-section" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="status.danger" gap=10 min-width=0
+              text "履歴の削除" font="-exact-headline" color="status.danger" min-width=0
+              text "指定した日または期間の移動ルート・滞在履歴を削除できます。削除した履歴はもとに戻せません。" font="-exact-footnote" color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setDeleteScope("target") buttonStyle=(effectiveDeleteScope != "range" ? "filled" : "bordered") testId="history-delete-scope-target"
+                  text (yearData.mode == "day" ? `この日 (${yearData.selectedDate})` : `${yearData.year}年全体`)
+                button press=setDeleteScope("range") buttonStyle=(effectiveDeleteScope == "range" ? "filled" : "bordered") testId="history-delete-scope-range"
+                  text "日付範囲を指定"
+              if effectiveDeleteScope == "range"
+                column gap=8 min-width=0
+                  input type="text" value=effectiveRangeFrom input=editRangeFrom placeholder="開始日 (YYYY-MM-DD)" aria-label="削除開始日" testId="history-delete-from-input"
+                  input type="text" value=effectiveRangeTo input=editRangeTo placeholder="終了日 (YYYY-MM-DD)" aria-label="削除終了日" testId="history-delete-to-input"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "この期間に新しく開拓したあしあとマスも消す" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                input type="checkbox" switch checked=deleteIncludeFootprints change=toggleDeleteFootprints aria-label="あしあとも一緒に削除" testId="history-delete-footprints-switch"
+              button commandfor="history-delete-dialog" command="show-modal" buttonStyle="bordered" destructive=true disabled=busy testId="history-year-delete-open"
+                text (pending(deleteOp) ? "削除中…" : "選択した期間の履歴を削除…")
+
+      dialog id="history-delete-dialog" role="alertdialog" aria-label="履歴を削除しますか？"
+        text (effectiveDeleteScope == "range" ? `${effectiveRangeFrom} 〜 ${effectiveRangeTo} の移動ルートと訪問履歴を完全に削除します。この操作は取り消せません。` : (yearData.mode == "day" ? `${yearData.selectedDate} の移動ルートと訪問履歴を完全に削除します。この操作は取り消せません。` : `${yearData.year}年全体の移動ルートと訪問履歴を完全に削除します。この操作は取り消せません。`))
+        button press=confirmDeleteHistory destructive=true commandfor="history-delete-dialog" command="close" testId="history-year-delete-confirm"
+          text "削除する"
+        button commandfor="history-delete-dialog" command="close" testId="history-year-delete-cancel"
+          text "キャンセル"

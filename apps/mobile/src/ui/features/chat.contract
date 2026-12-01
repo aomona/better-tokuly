@@ -1,0 +1,981 @@
+use EmptyState from "exact:content"
+use StickerSmallButton, CountBadge from "../common.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice, SegmentedTrack, SegmentedChip from "../feature-kit.contract"
+use StoryMediaItem, StorySummary, StoryReelItem, MapStoryTrayItem, StoriesFeedResult from "./stories.contract"
+
+shape ChatConversationItem
+  id: string
+  kind: string
+  title: string
+  subtitle: string
+  lastMessageText: string
+  lastSenderName: string
+  lastActivityLabel: string
+  lastActivityMs: number
+  unreadCount: number
+  unreadMentionCount: number
+  pinned: bool
+  muted: bool
+  archived: bool
+  readOnly: bool
+  isRequestPending: bool
+  activeCallId: string
+  memberCount: number
+  peerHandle: string
+  avatarUrl: string
+
+shape ChatConversationsResult
+  conversations: ChatConversationItem[]
+  unreadInbox: number
+  unreadRequests: number
+  unreadArchived: number
+  totalBadge: number
+  error: string
+
+shape ChatFriendItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  nickname: string
+
+shape ChatFriendsResult
+  friends: ChatFriendItem[]
+  error: string
+
+shape ChatCreateResult
+  ok: bool
+  conversationId: string
+  title: string
+  error: string
+
+shape ChatMessageItem
+  id: string
+  conversationId: string
+  seq: number
+  senderId: string
+  senderName: string
+  senderHandle: string
+  mine: bool
+  kind: string
+  text: string
+  replyToText: string
+  replyToSender: string
+  attachmentCount: number
+  attachmentSummary: string
+  reactionSummary: string
+  pinned: bool
+  edited: bool
+  deleted: bool
+  readCount: number
+  createdAtMs: number
+  timeLabel: string
+
+shape ChatMessagesResult
+  messages: ChatMessageItem[]
+  olderCursor: string
+  hasOlder: bool
+  newerCursor: string
+  hasNewer: bool
+  error: string
+
+shape ChatSendResult
+  ok: bool
+  messageId: string
+  error: string
+
+shape ChatActionResult
+  ok: bool
+  error: string
+
+shape ChatMarkReadResult
+  ok: bool
+  readSeq: number
+  unreadCount: number
+  error: string
+
+shape ChatMemberItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  role: string
+  isBot: bool
+  verified: bool
+  joinedLabel: string
+
+shape ChatConversationInfo
+  id: string
+  kind: string
+  title: string
+  memberCount: number
+  readOnly: bool
+  pinned: bool
+  muted: bool
+  archived: bool
+  isRequestPending: bool
+  requestMessagesLeft: number
+  activeCallId: string
+  peerHandle: string
+  lastSeq: number
+  readSeq: number
+  presentCount: number
+  members: ChatMemberItem[]
+  error: string
+
+shape ChatMediaItem
+  messageId: string
+  seq: number
+  senderId: string
+  assetId: string
+  kind: string
+  fileName: string
+  contentType: string
+  url: string
+  previewUrl: string
+  sizeLabel: string
+  createdAtLabel: string
+
+shape ChatSharedMediaResult
+  items: ChatMediaItem[]
+  error: string
+
+shape ChatCallItem
+  id: string
+  conversationId: string
+  startedById: string
+  startedByName: string
+  startedByHandle: string
+  video: bool
+  state: string
+  endReason: string
+  durationSeconds: number
+  durationLabel: string
+  startedAtLabel: string
+  startedAtMs: number
+  outgoing: bool
+  missed: bool
+  participantSummary: string
+
+shape ChatCallsResult
+  calls: ChatCallItem[]
+  error: string
+
+shape ChatCallParticipantItem
+  userId: string
+  displayName: string
+  handle: string
+  state: string
+
+shape ChatCallDetail
+  id: string
+  conversationId: string
+  startedByName: string
+  startedByHandle: string
+  video: bool
+  state: string
+  endReason: string
+  durationSeconds: number
+  durationLabel: string
+  startedAtLabel: string
+  roomName: string
+  livekitUrl: string
+  participants: ChatCallParticipantItem[]
+  error: string
+
+shape ChatStartCallResult
+  ok: bool
+  callId: string
+  conversationId: string
+  roomName: string
+  livekitUrl: string
+  video: bool
+  error: string
+
+component ChatTabScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state filter = "inbox"
+  resource convs = chatLoadConversations(filter) when authGen > 0 as shape ChatConversationsResult else empty()
+  resource stories = storiesLoadFeed(authGen, isMinor) when authGen > 0 and filter == "inbox" as shape StoriesFeedResult else empty()
+
+  action setFilter(next: string)
+    filter = next
+
+  action reloadList
+    refresh convs
+    refresh stories
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="chat-tab-root"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="12px 16px 8px 16px" background-color="surface.page"
+        text "チャット" role="heading" aria-level=1 font-size="min(1.5rem, 26px)" font-weight=900 color="text.primary" flex=1 min-width=0
+        button appearance="none" press=reloadList aria-label="更新" testId="chat-refresh-btn" width=36 height=36 padding=0 border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" display="flex" align-items="center" justify-content="center"
+          image "symbol:refresh" color="text.primary" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+        button appearance="none" press=openRoute("/calls") aria-label="通話履歴" testId="chat-calls-btn" width=36 height=36 padding=0 border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center"
+          image "symbol:history" color="text.primary" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+        StickerSmallButton(label="新規", primary=true, disabled=false, press=openRoute("/chat/new"), btnId="chat-new-btn")
+      scroll flex=1 min-height=0
+        column padding="4px 16px 24px 16px" gap=12 min-width=0
+          SegmentedTrack(trackId="chat-filter-track")
+            SegmentedChip(label="受信トレイ", badge=convs.unreadInbox, selected=(filter == "inbox"), press=setFilter("inbox"), chipId="chat-filter-inbox")
+            SegmentedChip(label="リクエスト", badge=convs.unreadRequests, selected=(filter == "requests"), press=setFilter("requests"), chipId="chat-filter-requests")
+            SegmentedChip(label="アーカイブ", badge=convs.unreadArchived, selected=(filter == "archived"), press=setFilter("archived"), chipId="chat-filter-archived")
+
+          row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+            button appearance="none" press=openRoute("/calls") padding="6px 12px" border-radius=999 background-color="surface.card" border-width=1.5 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" gap=6 testId="chat-go-calls"
+              image "symbol:phone" color="text.primary" font-size="min(-exact-caption1, 14px)" aria-hidden=true
+              text "通話" font-size="min(-exact-caption1, 15px)" font-weight=800 color="text.primary"
+            button appearance="none" press=openRoute("/spaces") padding="6px 12px" border-radius=999 background-color="surface.card" border-width=1.5 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" gap=6 testId="chat-go-spaces"
+              text "音声スペース" font-size="min(-exact-caption1, 15px)" font-weight=800 color="text.primary"
+            button appearance="none" press=openRoute("/ask") padding="6px 12px" border-radius=999 background-color="surface.card" border-width=1.5 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" gap=6 testId="chat-go-ask"
+              text "質問箱" font-size="min(-exact-caption1, 15px)" font-weight=800 color="text.primary"
+
+          if filter == "inbox"
+            row flex-wrap="wrap" gap=10 align-items="center" padding="10px 12px" border-radius=20 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" min-width=0 testId="chat-story-tray"
+              button appearance="none" press=openRoute("/stories") display="flex" align-items="center" gap=8 padding="4px 8px" border-radius=12 background-color="accent.soft" border-width=1.5 border-style="solid" border-color="text.primary" testId="chat-stories-open"
+                image "symbol:add" color="accent.fill" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+                text (stories.unseenReelCount > 0 ? `ストーリー (${stories.unseenReelCount})` : "ストーリー") font-size="min(-exact-caption1, 14px)" font-weight=900 color="text.primary"
+              for reel in stories.reels.slice(0, 5) key=reel.userId
+                button appearance="none" press=openRoute(reel.firstStoryId != "" ? `/stories/${reel.firstStoryId}` : "/stories") display="flex" align-items="center" gap=6 padding="4px 10px" border-radius=999 background-color=(reel.hasUnseen ? "surface.subtle" : "surface.raised") border-width=1.5 border-style="solid" border-color=(reel.hasUnseen ? "accent.fill" : "border.hairline") testId=`chat-story-${reel.userId}`
+                  text reel.displayName font-size="min(-exact-caption1, 14px)" font-weight=800 color="text.primary"
+
+          if isMinor and filter == "requests"
+            column padding=12 border-radius=16 background-color="surface.subtle" border-width=1.5 border-style="solid" border-color="accent.fill" min-width=0 testId="chat-minor-requests-note"
+              text "未成年保護モード: 知らない人からのメッセージリクエストに個人情報を送らないでください。" font-size="min(-exact-footnote, 15px)" font-weight=700 color="text.secondary" min-width=0
+          ActionNotice(message=convs.error, isError=true, noticeId="chat-list-error")
+          if pending(convs) and convs.conversations.length == 0
+            text "会話を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="chat-list-loading"
+          else if convs.conversations.length == 0
+            column padding="28px 16px" gap=12 align-items="center" border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" min-width=0 testId="chat-list-empty"
+              EmptyState(symbol="symbol:messages", title="会話がありません", message="右上の「新規」から新しいチャットを始められます。")
+              StickerSmallButton(label="新しいチャット", primary=true, disabled=false, press=openRoute("/chat/new"), btnId="chat-empty-new")
+          else
+            for c in convs.conversations key=c.id
+              button appearance="none" press=openRoute(`/chat/${c.id}`) width="100%" box-sizing="border-box" padding="12px 14px" border-radius=20 background-color=(c.unreadCount > 0 ? "accent.soft" : "surface.card") border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 3px 0 0 shadow.ink" min-width=0 testId=`chat-conv-${c.id}`
+                row width="100%" min-width=0 align-items="center" gap=12
+                  column width=44 height=44 border-radius=999 background-color=(c.unreadCount > 0 ? "accent.fill" : "surface.subtle") border-width=2 border-style="solid" border-color="text.primary" align-items="center" justify-content="center"
+                    text (c.title != "" ? c.title.slice(0, 1) : "💬") font-size="min(-exact-headline, 18px)" font-weight=900 color=(c.unreadCount > 0 ? "accent.on" : "text.primary")
+                  column flex=1 min-width=0 gap=4 text-align="left" align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                      text c.title font-size="min(-exact-headline, 18px)" font-weight=900 color="text.primary" flex="1 1 8rem" min-width=0 text-align="left"
+                      if c.pinned
+                        text "ピン" font-size="min(-exact-caption2, 13px)" font-weight=900 color="accent.fill"
+                      if c.muted
+                        text "消音" font-size="min(-exact-caption2, 13px)" color="text.secondary"
+                      if c.activeCallId != ""
+                        text "通話中" font-size="min(-exact-caption1, 13px)" font-weight=900 color="status.success"
+                      if c.lastActivityLabel != ""
+                        text c.lastActivityLabel font-size="min(-exact-caption1, 14px)" color="text.secondary"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text (c.lastMessageText != "" ? c.lastMessageText : c.subtitle) font-size="min(-exact-subheadline, 16px)" font-weight=(c.unreadCount > 0 ? 700 : 500) color=(c.unreadCount > 0 ? "text.primary" : "text.secondary") flex="1 1 10rem" min-width=0 text-align="left"
+                      if c.unreadCount > 0
+                        column testId=`chat-unread-${c.id}`
+                          CountBadge(count=c.unreadCount)
+
+component ChatNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state mode = "direct"
+  state searchQuery = ""
+  state groupName = ""
+  state targetIdsText = ""
+  state formError = ""
+
+  resource friendsRes = chatLoadFriends(searchQuery) when authGen > 0 as shape ChatFriendsResult else empty()
+  mutation createOp as shape ChatCreateResult then afterCreate
+
+  derive selectedIds = targetIdsText.split(",").map(s => s.trim()).filter(s => s != "")
+  derive activeError = formError != "" ? formError : friendsRes.error
+
+  action setMode(next: string)
+    mode = next
+    formError = ""
+
+  action editSearch(v: string)
+    searchQuery = v
+
+  action editGroupName(v: string)
+    groupName = v
+
+  action editTargetIds(v: string)
+    targetIdsText = v
+
+  action toggleFriend(uid: string)
+    if mode == "direct"
+      targetIdsText = selectedIds.includes(uid) ? "" : uid
+    else
+      if selectedIds.includes(uid)
+        targetIdsText = selectedIds.filter(x => x != uid).join(", ")
+      else
+        targetIdsText = selectedIds.concat([uid]).join(", ")
+
+  action submitCreate
+    if not pending(createOp)
+      if targetIdsText.trim() == ""
+        formError = "相手を選択するかユーザーIDを入力してください。"
+      else if mode == "group" and groupName.trim() == ""
+        formError = "グループ名を入力してください。"
+      else
+        formError = ""
+        send createOp = chatCreateConversation(mode, groupName, targetIdsText)
+
+  action startBotChat
+    if not pending(createOp)
+      formError = ""
+      send createOp = chatCreateConversation("bot", "", "")
+
+  action afterCreate
+    match createOp
+      case some(res)
+        if res.ok and res.conversationId != ""
+          formError = ""
+          openRoute(`/chat/${res.conversationId}`)
+        else
+          formError = res.error
+      case none
+        formError = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="chat-new-root"
+      SubRouteHeader(title="新しいチャット", back=back, backId="chat-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=setMode("direct") buttonStyle=(mode == "direct" ? "bordered" : "borderless") testId="chat-new-mode-direct"
+              text "ダイレクト"
+            button press=setMode("group") buttonStyle=(mode == "group" ? "bordered" : "borderless") testId="chat-new-mode-group"
+              text "グループ"
+            button press=startBotChat buttonStyle="bordered" testId="chat-new-bot"
+              text "Tokuly Bot と話す"
+          if isMinor
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="chat-new-minor-note"
+              text "未成年保護モード: ともだち以外の相手とはプライバシー設定により会話が制限される場合があります。" font="-exact-footnote" color="text.secondary" min-width=0
+          ActionNotice(message=activeError, isError=true, noticeId="chat-new-error")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            if mode == "group"
+              text "グループ名" font="-exact-footnote" font-weight=600 color="text.secondary"
+              input type="text" value=groupName input=editGroupName placeholder="例: おでかけ計画" aria-label="グループ名" testId="chat-new-group-name"
+            text "相手のユーザーID" font="-exact-footnote" font-weight=600 color="text.secondary"
+            input type="text" value=targetIdsText input=editTargetIds placeholder="ユーザーID（複数ならカンマ区切り）" aria-label="相手のユーザーID" testId="chat-new-target-input"
+            button press=submitCreate buttonStyle="filled" testId="chat-new-submit"
+              text (pending(createOp) ? "作成中…" : (mode == "group" ? "グループを作成" : "チャットを開く"))
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "ともだちから選ぶ" font="-exact-headline" color="text.primary"
+            input type="text" value=searchQuery input=editSearch placeholder="名前・ハンドルで検索" aria-label="ともだちを検索" testId="chat-new-search"
+            if pending(friendsRes) and friendsRes.friends.length == 0
+              text "ともだちを読み込み中…" font="-exact-footnote" color="text.secondary"
+            else if friendsRes.friends.length == 0
+              text "表示できるともだちがいません。上の欄にユーザーIDを直接入力できます。" font="-exact-footnote" color="text.secondary"
+            else
+              for f in friendsRes.friends key=f.userId
+                button press=toggleFriend(f.userId) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color=(selectedIds.includes(f.userId) ? "accent.soft" : "surface.subtle") border-width=1 border-style="solid" border-color=(selectedIds.includes(f.userId) ? "accent.fill" : "border.hairline") min-width=0 testId=`chat-new-friend-${f.userId}`
+                  row width="100%" flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 8rem" min-width=0 gap=2 text-align="left" align-items="stretch"
+                      text (f.nickname != "" ? `${f.nickname} (${f.displayName})` : f.displayName) font="-exact-headline" color="text.primary" min-width=0
+                      text `@${f.handle}` font="-exact-caption1" color="text.secondary" min-width=0
+                    text (selectedIds.includes(f.userId) ? "選択中" : "選択") font="-exact-caption1" font-weight=700 color=(selectedIds.includes(f.userId) ? "accent.fill" : "text.secondary")
+
+component ChatRoomScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state draftText = ""
+  state replyToId = ""
+  state replyToPreview = ""
+  state beforeCursor = ""
+  state actionError = ""
+  state noticeText = ""
+
+  resource info = chatLoadConversationInfo(itemId) when authGen > 0 and itemId != "" as shape ChatConversationInfo else empty()
+  resource thread = chatLoadMessages(itemId, beforeCursor) when authGen > 0 and itemId != "" as shape ChatMessagesResult else empty()
+
+  mutation sendOp as shape ChatSendResult refreshes thread, info then afterSend
+  mutation deleteOp as shape ChatActionResult refreshes thread, info then afterDelete
+  mutation readOp as shape ChatMarkReadResult refreshes info then afterRead
+  mutation requestOp as shape ChatActionResult refreshes info, thread then afterRequest
+  mutation callOp as shape ChatStartCallResult refreshes info then afterCall
+
+  derive activeError = actionError != "" ? actionError : (info.error != "" ? info.error : thread.error)
+
+  action editDraft(v: string)
+    draftText = v
+
+  action pickReply(msgId: string, preview: string)
+    replyToId = msgId
+    replyToPreview = preview
+
+  action clearReply
+    replyToId = ""
+    replyToPreview = ""
+
+  action loadOlder
+    if thread.hasOlder and thread.olderCursor != ""
+      beforeCursor = thread.olderCursor
+
+  action loadLatest
+    beforeCursor = ""
+    refresh thread
+
+  action sendMsg
+    if not pending(sendOp)
+      if draftText.trim() == ""
+        actionError = "メッセージを入力してください。"
+      else
+        actionError = ""
+        noticeText = ""
+        send sendOp = chatSendMessage(itemId, draftText.trim(), replyToId)
+
+  action afterSend
+    match sendOp
+      case some(res)
+        if res.ok
+          draftText = ""
+          replyToId = ""
+          replyToPreview = ""
+          beforeCursor = ""
+          actionError = ""
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  action deleteMsg(msgId: string)
+    if not pending(deleteOp)
+      actionError = ""
+      noticeText = ""
+      send deleteOp = chatDeleteMessage(msgId)
+
+  action afterDelete
+    match deleteOp
+      case some(res)
+        if res.ok
+          noticeText = "メッセージを取り消しました。"
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  action markAllRead
+    if not pending(readOp)
+      actionError = ""
+      noticeText = ""
+      send readOp = chatMarkRead(itemId, "")
+
+  action afterRead
+    match readOp
+      case some(res)
+        if res.ok
+          noticeText = "既読にしました。"
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  action respondRequest(accept: bool)
+    if not pending(requestOp)
+      actionError = ""
+      noticeText = ""
+      send requestOp = chatRespondRequest(itemId, accept)
+
+  action afterRequest
+    match requestOp
+      case some(res)
+        if res.ok
+          noticeText = "リクエストを更新しました。"
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  action startCall(video: bool)
+    if not pending(callOp)
+      actionError = ""
+      send callOp = chatStartCall(itemId, video)
+
+  action joinOngoingCall
+    if not pending(callOp) and info.activeCallId != ""
+      actionError = ""
+      send callOp = chatJoinCall(info.activeCallId)
+
+  action afterCall
+    match callOp
+      case some(res)
+        if res.ok and res.callId != ""
+          openRoute(`/calls/active/${res.callId}`)
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="chat-room-root"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="chat-room-back"
+          image "symbol:back"
+        text (info.title != "" ? info.title : "チャット") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute(`/chat/${itemId}/media`) aria-label="共有メディア" testId="chat-room-media-btn"
+          image "symbol:photo"
+        button press=openRoute(`/chat/${itemId}/info`) aria-label="会話情報" testId="chat-room-info-btn"
+          image "symbol:info"
+      column flex=1 min-height=0 min-width=0
+        scroll flex=1 min-height=0
+          column padding=16 gap=10 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0
+              text (info.kind == "group" ? `グループ (${info.memberCount}人)` : (info.peerHandle != "" ? `@${info.peerHandle}` : "ダイレクト")) font="-exact-caption1" color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+                button press=markAllRead buttonStyle="bordered" testId="chat-room-mark-read"
+                  text "既読にする"
+                if info.activeCallId != ""
+                  button press=joinOngoingCall buttonStyle="bordered" testId="chat-room-join-call"
+                    text "通話に参加"
+                else if not info.readOnly and not info.isRequestPending
+                  button press=startCall(false) buttonStyle="bordered" testId="chat-room-voice-call"
+                    text "音声通話"
+                  button press=startCall(true) buttonStyle="bordered" testId="chat-room-video-call"
+                    text "ビデオ"
+                button press=openRoute(`/chat/${itemId}/info`) buttonStyle="borderless" testId="chat-room-link-info"
+                  text "会話詳細"
+                button press=openRoute(`/chat/${itemId}/media`) buttonStyle="borderless" testId="chat-room-link-media"
+                  text "共有メディア"
+            ActionNotice(message=activeError, isError=true, noticeId="chat-room-error")
+            ActionNotice(message=noticeText, isError=false, noticeId="chat-room-notice")
+            if thread.hasOlder
+              button press=loadOlder buttonStyle="bordered" testId="chat-room-load-older"
+                text "以前のメッセージを読み込む"
+            if beforeCursor != ""
+              button press=loadLatest buttonStyle="borderless" testId="chat-room-load-latest"
+                text "最新のメッセージに戻る"
+            if pending(thread) and thread.messages.length == 0
+              text "メッセージを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="chat-room-loading"
+            else if thread.messages.length == 0
+              EmptyState(symbol="symbol:messages", title="まだメッセージがありません", message="下の入力欄からメッセージを送ってみましょう。")
+            else
+              for m in thread.messages key=m.id
+                column align-items=(m.mine ? "flex-end" : "flex-start") gap=4 min-width=0 testId=`chat-msg-${m.id}`
+                  row flex-wrap="wrap" gap=6 align-items="center" min-width=0
+                    text (m.mine ? "あなた" : m.senderName) font="-exact-caption1" font-weight=700 color="text.secondary"
+                    if m.timeLabel != ""
+                      text m.timeLabel font="-exact-caption2" color="text.secondary"
+                    if m.edited
+                      text "(編集済み)" font="-exact-caption2" color="text.secondary"
+                  column padding=12 border-radius=16 max-width="82%" box-sizing="border-box" background-color=(m.mine ? "AccentColor" : "surface.card") border-width=1 border-style="solid" border-color=(m.mine ? "AccentColor" : "border.hairline") gap=4 min-width=0
+                    if m.replyToText != ""
+                      column padding="6px 8px" border-radius=8 background-color="surface.subtle" gap=2 min-width=0
+                        if m.replyToSender != ""
+                          text `↩ ${m.replyToSender}` font="-exact-caption2" font-weight=700 color="text.secondary" min-width=0
+                        text m.replyToText font="-exact-caption1" color="text.secondary" min-width=0
+                    text m.text white-space="pre-wrap" color=(m.mine ? "AccentColorText" : "text.primary") min-width=0
+                    if m.attachmentSummary != ""
+                      text `📎 ${m.attachmentSummary}` font="-exact-caption1" color=(m.mine ? "AccentColorText" : "text.secondary") min-width=0
+                    if m.reactionSummary != ""
+                      text m.reactionSummary font="-exact-caption1" color=(m.mine ? "AccentColorText" : "text.secondary") min-width=0
+                    if m.mine and m.readCount > 0
+                      text `既読 ${m.readCount}` font="-exact-caption2" color="AccentColorText"
+                  if not m.deleted
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=pickReply(m.id, m.text) buttonStyle="borderless" testId=`chat-msg-reply-${m.id}`
+                        text "返信"
+                      if m.mine
+                        button press=deleteMsg(m.id) buttonStyle="borderless" destructive=true testId=`chat-msg-delete-${m.id}`
+                          text "取り消し"
+        if info.isRequestPending
+          column padding=14 gap=8 background-color="surface.card" border-top-width=1 border-top-style="solid" border-top-color="border.hairline" min-width=0 testId="chat-room-request-bar"
+            text "メッセージリクエスト" font="-exact-headline" color="text.primary"
+            if isMinor
+              text "未成年保護モード: 知らない相手からのリクエストは慎重に判断してください。" font="-exact-footnote" color="status.danger" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=respondRequest(true) buttonStyle="filled" testId="chat-room-request-accept"
+                text "承認する"
+              button press=respondRequest(false) buttonStyle="bordered" destructive=true testId="chat-room-request-decline"
+                text "拒否する"
+        else if info.readOnly
+          column padding=14 background-color="surface.subtle" border-top-width=1 border-top-style="solid" border-top-color="border.hairline" min-width=0 testId="chat-room-readonly"
+            text "この会話ではメッセージを送信できません。" font="-exact-footnote" color="text.secondary" text-align="center"
+        else
+          column padding="8px 12px" gap=8 background-color="surface.card" border-top-width=1 border-top-style="solid" border-top-color="border.hairline" min-width=0
+            if replyToId != ""
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0
+                text `返信先: ${replyToPreview}` font="-exact-caption1" color="text.secondary" flex="1 1 8rem" min-width=0
+                button press=clearReply buttonStyle="borderless" testId="chat-room-cancel-reply"
+                  text "解除"
+            row align-items="flex-end" gap=8 min-width=0
+              textarea value=draftText input=editDraft rows=1 max-height=120 placeholder="メッセージを入力" aria-label="メッセージを入力" flex=1 min-width=0 testId="chat-room-composer"
+              button press=sendMsg buttonStyle="filled" testId="chat-room-send"
+                text (pending(sendOp) ? "送信中" : "送信")
+
+component ChatInfoScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state noticeText = ""
+  state actionError = ""
+
+  resource info = chatLoadConversationInfo(itemId) when authGen > 0 and itemId != "" as shape ChatConversationInfo else empty()
+  mutation prefOp as shape ChatActionResult refreshes info then afterPref
+  mutation leaveOp as shape ChatActionResult then afterLeave
+  mutation callOp as shape ChatStartCallResult then afterCall
+
+  derive activeError = actionError != "" ? actionError : info.error
+
+  action togglePin(v: bool)
+    if not pending(prefOp)
+      actionError = ""
+      noticeText = ""
+      send prefOp = chatUpdatePreferences(itemId, v, info.muted, info.archived)
+
+  action toggleMute(v: bool)
+    if not pending(prefOp)
+      actionError = ""
+      noticeText = ""
+      send prefOp = chatUpdatePreferences(itemId, info.pinned, v, info.archived)
+
+  action toggleArchive(v: bool)
+    if not pending(prefOp)
+      actionError = ""
+      noticeText = ""
+      send prefOp = chatUpdatePreferences(itemId, info.pinned, info.muted, v)
+
+  action afterPref
+    match prefOp
+      case some(res)
+        if res.ok
+          noticeText = "設定を保存しました。"
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  action leaveConversation
+    if not pending(leaveOp)
+      actionError = ""
+      send leaveOp = chatLeaveConversation(itemId, info.kind)
+
+  action afterLeave
+    match leaveOp
+      case some(res)
+        if res.ok
+          back()
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  action startVoiceCall
+    if not pending(callOp)
+      actionError = ""
+      send callOp = chatStartCall(itemId, false)
+
+  action afterCall
+    match callOp
+      case some(res)
+        if res.ok and res.callId != ""
+          openRoute(`/calls/active/${res.callId}`)
+        else
+          actionError = res.error
+      case none
+        actionError = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="chat-info-root"
+      SubRouteHeader(title="会話情報", back=back, backId="chat-info-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeError, isError=true, noticeId="chat-info-error")
+          ActionNotice(message=noticeText, isError=false, noticeId="chat-info-notice")
+          if isMinor
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="chat-info-minor-note"
+              text "未成年保護モードが有効です。" font="-exact-footnote" color="text.secondary"
+          FeatureCard(title=(info.title != "" ? info.title : "会話"), subtitle=(info.kind == "group" ? "グループチャット" : "ダイレクトチャット"), badge=`${info.memberCount}人`, cardId="chat-info-card")
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute(`/chat/${itemId}/media`) buttonStyle="bordered" testId="chat-info-media-btn"
+              text "共有メディアを見る"
+            if info.peerHandle != ""
+              button press=openRoute(`/u/${info.peerHandle}`) buttonStyle="bordered" testId="chat-info-profile-btn"
+                text "プロフィール"
+            if not info.readOnly and not info.isRequestPending
+              button press=startVoiceCall buttonStyle="bordered" testId="chat-info-call-btn"
+                text "音声通話"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+            StatRow(label="最新メッセージ番号", value=`#${info.lastSeq}`)
+            StatRow(label="既読位置", value=`#${info.readSeq}`)
+            StatRow(label="現在オンライン", value=`${info.presentCount}人`)
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "通知・表示設定" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "上部にピン留め" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=togglePin(not info.pinned) buttonStyle=(info.pinned ? "bordered" : "borderless") testId="chat-info-pin-switch"
+                text (info.pinned ? "オン" : "オフ")
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "通知を消音" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=toggleMute(not info.muted) buttonStyle=(info.muted ? "bordered" : "borderless") testId="chat-info-mute-switch"
+                text (info.muted ? "オン" : "オフ")
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "アーカイブ" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=toggleArchive(not info.archived) buttonStyle=(info.archived ? "bordered" : "borderless") testId="chat-info-archive-switch"
+                text (info.archived ? "オン" : "オフ")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+            text `メンバー (${info.members.length})` font="-exact-headline" color="text.primary"
+            for m in info.members key=m.userId
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding-top=6 padding-bottom=6 min-width=0 testId=`chat-info-member-${m.userId}`
+                column flex="1 1 8rem" min-width=0 gap=2
+                  text m.displayName font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                  if m.handle != ""
+                    text `@${m.handle}` font="-exact-caption1" color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=6
+                  if m.isBot
+                    text "Bot" font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if m.role == "owner"
+                    text "オーナー" font="-exact-caption1" font-weight=700 color="accent.fill"
+                  else if m.role == "admin"
+                    text "管理者" font="-exact-caption1" font-weight=700 color="accent.fill"
+          button press=leaveConversation buttonStyle="bordered" destructive=true testId="chat-info-leave-btn"
+            text (info.kind == "group" ? "グループを退出する" : "会話をリストから非表示にする")
+
+component ChatMediaScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state mediaFilter = "visual"
+  resource mediaRes = chatLoadSharedMedia(itemId, mediaFilter) when authGen > 0 and itemId != "" as shape ChatSharedMediaResult else empty()
+
+  action setMediaFilter(next: string)
+    mediaFilter = next
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="chat-media-root"
+      SubRouteHeader(title="共有メディア", back=back, backId="chat-media-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=setMediaFilter("visual") buttonStyle=(mediaFilter == "visual" ? "bordered" : "borderless") testId="chat-media-tab-visual"
+              text "写真・動画"
+            button press=setMediaFilter("audio") buttonStyle=(mediaFilter == "audio" ? "bordered" : "borderless") testId="chat-media-tab-audio"
+              text "音声"
+            button press=setMediaFilter("files") buttonStyle=(mediaFilter == "files" ? "bordered" : "borderless") testId="chat-media-tab-files"
+              text "ファイル"
+          if isMinor
+            text "未成年保護モードが適用されています。" font="-exact-caption1" color="text.secondary"
+          ActionNotice(message=mediaRes.error, isError=true, noticeId="chat-media-error")
+          if pending(mediaRes) and mediaRes.items.length == 0
+            text "共有メディアを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="chat-media-loading"
+          else if mediaRes.items.length == 0
+            EmptyState(symbol="symbol:photo", title="共有メディアはありません", message="この会話で共有されたメディアやファイルがここに表示されます。")
+          else
+            for item in mediaRes.items key=`${item.messageId}-${item.assetId}`
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`chat-media-item-${item.assetId}`
+                if item.kind == "image" and item.previewUrl != ""
+                  image item.previewUrl alt=item.fileName width="100%" height=180 object-fit="cover" border-radius=10
+                FeatureCard(title=item.fileName, subtitle=`${item.kind} ・ ${item.contentType}${item.sizeLabel != "" ? ` (${item.sizeLabel})` : ""}`, badge=item.createdAtLabel, cardId=`chat-media-card-${item.assetId}`)
+                button press=openRoute(`/chat/${itemId}`) buttonStyle="borderless" testId=`chat-media-open-chat-${item.assetId}`
+                  text "会話へ戻る"
+
+component CallsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state callFilter = "all"
+  resource callsRes = chatLoadCalls(callFilter) when authGen > 0 as shape ChatCallsResult else empty()
+
+  action setCallFilter(next: string)
+    callFilter = next
+
+  action reloadCalls
+    refresh callsRes
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="calls-root"
+      SubRouteHeader(title="通話履歴", back=back, backId="calls-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+            button press=setCallFilter("all") buttonStyle=(callFilter == "all" ? "bordered" : "borderless") testId="calls-tab-all"
+              text "すべて"
+            button press=setCallFilter("missed") buttonStyle=(callFilter == "missed" ? "bordered" : "borderless") testId="calls-tab-missed"
+              text "不在着信"
+            button press=reloadCalls buttonStyle="borderless" aria-label="更新" testId="calls-refresh-btn"
+              image "symbol:refresh"
+          if isMinor
+            text "未成年保護モード: 通話相手の設定に応じて発信制限が適用される場合があります。" font="-exact-caption1" color="text.secondary"
+          ActionNotice(message=callsRes.error, isError=true, noticeId="calls-error")
+          if pending(callsRes) and callsRes.calls.length == 0
+            text "通話履歴を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="calls-loading"
+          else if callsRes.calls.length == 0
+            EmptyState(symbol="symbol:phone", title="通話履歴はありません", message="チャット画面から音声通話やビデオ通話を始められます。")
+          else
+            for c in callsRes.calls key=c.id
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(c.state == "active" or c.state == "ringing" ? "status.success" : "border.hairline") gap=8 min-width=0 testId=`calls-row-${c.id}`
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text c.startedByName font="-exact-headline" color=(c.missed ? "status.danger" : "text.primary") flex="1 1 8rem" min-width=0
+                  text (c.video ? "ビデオ" : "音声") font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if c.startedAtLabel != ""
+                    text c.startedAtLabel font="-exact-caption1" color="text.secondary"
+                text (c.state == "active" or c.state == "ringing" ? "通話中 / 呼び出し中" : (c.missed ? "不在着信" : (c.durationSeconds > 0 ? `通話時間: ${c.durationLabel}` : (c.outgoing ? "発信キャンセル / 未応答" : "応答なし")))) font="-exact-subheadline" color="text.secondary" min-width=0
+                if c.participantSummary != ""
+                  text c.participantSummary font="-exact-caption1" color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  if c.state == "active" or c.state == "ringing"
+                    button press=openRoute(`/calls/active/${c.id}`) buttonStyle="bordered" testId=`calls-join-${c.id}`
+                      text "通話画面へ"
+                  button press=openRoute(`/calls/${c.id}`) buttonStyle="bordered" testId=`calls-detail-${c.id}`
+                    text "詳細"
+                  if c.conversationId != ""
+                    button press=openRoute(`/chat/${c.conversationId}`) buttonStyle="borderless" testId=`calls-chat-${c.id}`
+                      text "会話を開く"
+
+component CallActiveScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state micMuted = false
+  state cameraOn = false
+  state speakerOn = true
+  state endError = ""
+
+  resource callDetail = chatLoadCallDetail(itemId) when authGen > 0 and itemId != "" as shape ChatCallDetail else empty()
+  mutation endOp as shape ChatActionResult then afterEnd
+
+  derive activeError = endError != "" ? endError : callDetail.error
+
+  action toggleMic
+    micMuted = not micMuted
+
+  action toggleCam
+    cameraOn = not cameraOn
+
+  action toggleSpeaker
+    speakerOn = not speakerOn
+
+  action hangUp
+    if not pending(endOp)
+      endError = ""
+      send endOp = chatEndCall(itemId)
+
+  action afterEnd
+    match endOp
+      case some(res)
+        if res.ok
+          back()
+        else
+          endError = res.error
+      case none
+        endError = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="calls-active-root"
+      SubRouteHeader(title="通話中", back=back, backId="calls-active-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=16 min-width=0
+          ActionNotice(message=activeError, isError=true, noticeId="calls-active-error")
+          if isMinor
+            text "未成年保護モードが有効です。" font="-exact-caption1" color="text.secondary"
+          column padding=20 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" align-items="center" gap=10 min-width=0 testId="calls-rtc-placeholder"
+            image (callDetail.video or cameraOn ? "symbol:camera" : "symbol:phone") font-size="2.25rem" color="accent.fill" aria-hidden=true
+            text (callDetail.startedByName != "" ? callDetail.startedByName : `通話 ${itemId}`) font="-exact-title2" font-weight=700 color="text.primary" text-align="center" min-width=0
+            text (callDetail.state == "ended" ? "通話終了" : (callDetail.video ? "LiveKit ビデオ通話 (接続待機)" : "LiveKit 音声通話 (接続待機)")) font="-exact-subheadline" color="accent.fill" text-align="center" min-width=0
+            if callDetail.roomName != ""
+              text `Room: ${callDetail.roomName}` font="-exact-caption1" color="text.secondary" text-align="center" min-width=0
+            if callDetail.livekitUrl != ""
+              text callDetail.livekitUrl font="-exact-caption2" color="text.secondary" text-align="center" min-width=0
+            tokuly-rtc-view kind="call" roomId=itemId roomStatus=(callDetail.state != "" ? callDetail.state : "connected") cameraOn=(callDetail.video or cameraOn ? "true" : "false") micOn=(micMuted ? "false" : "true") participants=`${callDetail.participants.length}` aria-label="通話ステージ" width="100%" height=160 testId="calls-rtc-native-view"
+            text "tokuly-rtc-view (WebRTC / LiveKit) ネイティブメディアブリッジが接続されています。" font="-exact-footnote" color="text.secondary" text-align="center" min-width=0
+            row flex-wrap="wrap" gap=8 justify-content="center" min-width=0
+              text (micMuted ? "マイク: ミュート" : "マイク: オン") font="-exact-caption1" color="text.secondary"
+              text (cameraOn ? "カメラ: オン" : "カメラ: オフ") font="-exact-caption1" color="text.secondary"
+              text (speakerOn ? "スピーカー: オン" : "スピーカー: 受話口") font="-exact-caption1" color="text.secondary"
+          row flex-wrap="wrap" gap=8 justify-content="center" min-width=0
+            button press=toggleMic buttonStyle="bordered" testId="calls-active-mute"
+              text (micMuted ? "ミュート解除" : "ミュート")
+            button press=toggleCam buttonStyle="bordered" testId="calls-active-camera"
+              text (cameraOn ? "カメラOFF" : "カメラON")
+            button press=toggleSpeaker buttonStyle="bordered" testId="calls-active-speaker"
+              text (speakerOn ? "スピーカーON" : "受話口")
+            button press=hangUp buttonStyle="filled" destructive=true testId="calls-active-end"
+              text (pending(endOp) ? "終了中…" : "通話を終了")
+          if callDetail.participants.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+              text `参加者 (${callDetail.participants.length})` font="-exact-headline" color="text.primary"
+              for p in callDetail.participants key=p.userId
+                StatRow(label=p.displayName, value=p.state)
+          if callDetail.conversationId != ""
+            button press=openRoute(`/chat/${callDetail.conversationId}`) buttonStyle="borderless" testId="calls-active-open-chat"
+              text "チャット画面を開く"
+
+component CallDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state redialError = ""
+
+  resource callDetail = chatLoadCallDetail(itemId) when authGen > 0 and itemId != "" as shape ChatCallDetail else empty()
+  mutation redialOp as shape ChatStartCallResult then afterRedial
+
+  derive activeError = redialError != "" ? redialError : callDetail.error
+
+  action redialCall
+    if not pending(redialOp) and callDetail.conversationId != ""
+      redialError = ""
+      send redialOp = chatStartCall(callDetail.conversationId, callDetail.video)
+
+  action afterRedial
+    match redialOp
+      case some(res)
+        if res.ok and res.callId != ""
+          openRoute(`/calls/active/${res.callId}`)
+        else
+          redialError = res.error
+      case none
+        redialError = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="calls-detail-root"
+      SubRouteHeader(title="通話の詳細", back=back, backId="calls-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeError, isError=true, noticeId="calls-detail-error")
+          if isMinor
+            text "未成年保護モードが有効です。" font="-exact-caption1" color="text.secondary"
+          FeatureCard(title=(callDetail.startedByName != "" ? callDetail.startedByName : "通話"), subtitle=(callDetail.video ? "ビデオ通話" : "音声通話"), badge=callDetail.state, cardId="calls-detail-card")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+            StatRow(label="状態", value=callDetail.state)
+            StatRow(label="終了理由", value=callDetail.endReason)
+            StatRow(label="通話時間", value=callDetail.durationLabel)
+            if callDetail.startedAtLabel != ""
+              StatRow(label="開始日時", value=callDetail.startedAtLabel)
+          if callDetail.participants.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+              text `参加者 (${callDetail.participants.length})` font="-exact-headline" color="text.primary"
+              for p in callDetail.participants key=p.userId
+                StatRow(label=p.displayName, value=p.state)
+          row flex-wrap="wrap" gap=8 min-width=0
+            if callDetail.state == "ringing" or callDetail.state == "active"
+              button press=openRoute(`/calls/active/${itemId}`) buttonStyle="bordered" testId="calls-detail-open-active"
+                text "通話画面へ"
+            if callDetail.conversationId != ""
+              button press=openRoute(`/chat/${callDetail.conversationId}`) buttonStyle="bordered" testId="calls-detail-open-chat"
+                text "会話を開く"
+              button press=redialCall buttonStyle="filled" testId="calls-detail-redial"
+                text (pending(redialOp) ? "発信中…" : "もう一度発信")

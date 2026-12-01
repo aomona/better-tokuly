@@ -1,0 +1,1636 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape AskBoxSettingsItem
+  boxOpen: bool
+  audience: string
+  audienceLabel: string
+  boxPrompt: string
+  allowSigned: bool
+  allowImages: bool
+  mutedWordsCsv: string
+  mutedWordsCount: number
+  inPolls: bool
+  allowHints: bool
+  minorRestricted: bool
+  minorNotice: string
+
+shape AskInboxCountsItem
+  unread: number
+  inbox: number
+  answered: number
+  archived: number
+  filtered: number
+
+shape AskQuestionItem
+  id: string
+  ownerId: string
+  ownerHandle: string
+  ownerDisplayName: string
+  ownerAvatarUrl: string
+  text: string
+  imageUrl: string
+  anonymous: bool
+  askerId: string
+  askerHandle: string
+  askerDisplayName: string
+  askerLabel: string
+  createdAtMs: number
+  createdAtLabel: string
+  hasAnswer: bool
+  answerText: string
+  answerImageUrl: string
+  answerStampName: string
+  answerAudience: string
+  answerAudienceLabel: string
+  answeredAtLabel: string
+  answerEdited: bool
+  folder: string
+  folderLabel: string
+  read: bool
+  sentByMe: bool
+  sentState: string
+  sentStateLabel: string
+  likeCount: number
+  commentCount: number
+  path: string
+
+shape AskPromptItem
+  id: string
+  ownerId: string
+  ownerHandle: string
+  ownerDisplayName: string
+  text: string
+  emoji: string
+  open: bool
+  statusLabel: string
+  createdAtLabel: string
+  closesAtLabel: string
+  publishedCount: number
+  responseCount: number
+  unseenCount: number
+  heldCount: number
+  responded: bool
+  canRespond: bool
+  anonymousAvailable: bool
+  isMine: bool
+  path: string
+
+shape AskPromptResponseItem
+  id: string
+  promptId: string
+  text: string
+  anonymous: bool
+  responderHandle: string
+  responderName: string
+  createdAtLabel: string
+  published: bool
+  held: bool
+  seen: bool
+  sentByMe: bool
+
+shape AskPollChoiceItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+
+shape AskPollRoundItem
+  roundId: string
+  state: string
+  pollCount: number
+  answeredCount: number
+  pollId: string
+  position: number
+  questionId: string
+  questionText: string
+  questionEmoji: string
+  shufflesLeft: number
+  nextRoundAtLabel: string
+  rewardCoins: number
+  choices: AskPollChoiceItem[]
+  error: string
+
+shape AskFlameHintItem
+  kind: string
+  text: string
+  value: string
+
+shape AskFlameItem
+  id: string
+  questionId: string
+  questionText: string
+  questionEmoji: string
+  createdAtLabel: string
+  seen: bool
+  nextHintPrice: number
+  hintsCount: number
+  hintsSummary: string
+  hints: AskFlameHintItem[]
+
+shape AskTopFlameItem
+  rank: number
+  userId: string
+  handle: string
+  displayName: string
+  count: number
+
+shape AskSenderBlockItem
+  id: string
+  source: string
+  sourceLabel: string
+  preview: string
+  createdAtLabel: string
+
+shape AskCommentItem
+  id: string
+  authorHandle: string
+  authorName: string
+  text: string
+  createdAtLabel: string
+  likeCount: number
+
+shape AskHomeResult
+  myHandle: string
+  settings: AskBoxSettingsItem
+  counts: AskInboxCountsItem
+  qaFeed: AskQuestionItem[]
+  sentQuestions: AskQuestionItem[]
+  friendPrompts: AskPromptItem[]
+  myPrompts: AskPromptItem[]
+  pollRound: AskPollRoundItem
+  flamesTotal: number
+  flamesUnseen: number
+  flamesThisWeek: number
+  flames: AskFlameItem[]
+  topFlames: AskTopFlameItem[]
+  myWeeklyFlames: number
+  minorNotice: string
+  error: string
+
+shape AskBoxResult
+  found: bool
+  ownerId: string
+  ownerHandle: string
+  ownerDisplayName: string
+  open: bool
+  prompt: string
+  audience: string
+  audienceLabel: string
+  allowSigned: bool
+  allowImages: bool
+  canAsk: bool
+  anonymousAvailable: bool
+  minorAnonymousRestricted: bool
+  minorNotice: string
+  shareUrl: string
+  answerCount: number
+  answers: AskQuestionItem[]
+  error: string
+
+shape AskInboxResult
+  folder: string
+  counts: AskInboxCountsItem
+  questions: AskQuestionItem[]
+  sentQuestions: AskQuestionItem[]
+  blocks: AskSenderBlockItem[]
+  settings: AskBoxSettingsItem
+  minorNotice: string
+  error: string
+
+shape AskPollsResult
+  round: AskPollRoundItem
+  total: number
+  unseen: number
+  thisWeek: number
+  flames: AskFlameItem[]
+  top: AskTopFlameItem[]
+  myCount: number
+  error: string
+
+shape AskDetailResult
+  found: bool
+  kind: string
+  itemId: string
+  isOwner: bool
+  reportedInSession: bool
+  blockedInSession: bool
+  question: AskQuestionItem
+  comments: AskCommentItem[]
+  prompt: AskPromptItem
+  promptResponses: AskPromptResponseItem[]
+  myPromptResponseText: string
+  flame: AskFlameItem
+  minorNotice: string
+  error: string
+
+shape AskActionResult
+  ok: bool
+  id: string
+  status: string
+  message: string
+  error: string
+
+shape AskPollActionResult
+  ok: bool
+  round: AskPollRoundItem
+  message: string
+  error: string
+
+shape AskHintBuyResult
+  ok: bool
+  flame: AskFlameItem
+  hintText: string
+  coinsSpent: number
+  error: string
+
+shape AskInspectResult
+  ok: bool
+  senderHandle: string
+  senderName: string
+  recipientHandle: string
+  signed: bool
+  dropped: bool
+  senderBanned: bool
+  preview: string
+  error: string
+
+component AskHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state feedUserInput = ""
+  state activeFeedUser = ""
+  state showSettingsPanel = false
+  state draftBoxPrompt = ""
+  state draftMutedWords = ""
+  state promptDraftText = ""
+  state promptDraftEmoji = "💭"
+  state promptDurationSec = 86400
+  state activePromptId = ""
+  state promptReplyText = ""
+  state promptReplyAnon = true
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource homeData = askLoadHome(authGen, isMinor, activeFeedUser) when authGen > 0 as shape AskHomeResult else empty()
+
+  mutation settingsOp as shape AskActionResult refreshes homeData then afterAction
+  mutation promptCreateOp as shape AskActionResult refreshes homeData then afterPromptCreate
+  mutation promptRespondOp as shape AskActionResult refreshes homeData then afterPromptRespond
+  mutation voteOp as shape AskPollActionResult refreshes homeData then afterPollOp
+  mutation markSeenOp as shape AskActionResult refreshes homeData then afterAction
+
+  derive effectiveBoxPrompt = draftBoxPrompt != "" ? draftBoxPrompt : homeData.settings.boxPrompt
+  derive effectiveMutedWords = draftMutedWords != "" ? draftMutedWords : homeData.settings.mutedWordsCsv
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh homeData
+
+  action toggleSettingsPanel
+    if not showSettingsPanel
+      draftBoxPrompt = homeData.settings.boxPrompt
+      draftMutedWords = homeData.settings.mutedWordsCsv
+    showSettingsPanel = not showSettingsPanel
+
+  action toggleBoxOpen(nextOpen: bool)
+    if not pending(settingsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = askUpdateSettings(nextOpen, homeData.settings.audience, homeData.settings.boxPrompt, homeData.settings.allowSigned, homeData.settings.allowImages, homeData.settings.mutedWordsCsv, homeData.settings.inPolls, homeData.settings.allowHints, isMinor)
+
+  action toggleAllowSigned(nextSigned: bool)
+    if not pending(settingsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = askUpdateSettings(homeData.settings.boxOpen, homeData.settings.audience, homeData.settings.boxPrompt, nextSigned, homeData.settings.allowImages, homeData.settings.mutedWordsCsv, homeData.settings.inPolls, homeData.settings.allowHints, isMinor)
+
+  action toggleInPolls(nextPolls: bool)
+    if not pending(settingsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = askUpdateSettings(homeData.settings.boxOpen, homeData.settings.audience, homeData.settings.boxPrompt, homeData.settings.allowSigned, homeData.settings.allowImages, homeData.settings.mutedWordsCsv, nextPolls, homeData.settings.allowHints, isMinor)
+
+  action toggleAllowHints(nextHints: bool)
+    if not pending(settingsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = askUpdateSettings(homeData.settings.boxOpen, homeData.settings.audience, homeData.settings.boxPrompt, homeData.settings.allowSigned, homeData.settings.allowImages, homeData.settings.mutedWordsCsv, homeData.settings.inPolls, nextHints, isMinor)
+
+  action setAudience(nextAudience: string)
+    if not pending(settingsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = askUpdateSettings(homeData.settings.boxOpen, nextAudience, effectiveBoxPrompt, homeData.settings.allowSigned, homeData.settings.allowImages, effectiveMutedWords, homeData.settings.inPolls, homeData.settings.allowHints, isMinor)
+
+  action editBoxPrompt(v: string)
+    draftBoxPrompt = v
+
+  action editMutedWords(v: string)
+    draftMutedWords = v
+
+  action saveSettingsText
+    if not pending(settingsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = askUpdateSettings(homeData.settings.boxOpen, homeData.settings.audience, effectiveBoxPrompt, homeData.settings.allowSigned, homeData.settings.allowImages, effectiveMutedWords, homeData.settings.inPolls, homeData.settings.allowHints, isMinor)
+
+  action editFeedUser(v: string)
+    feedUserInput = v
+
+  action applyFeedUser
+    activeFeedUser = feedUserInput.trim()
+
+  action resetFeedUser
+    feedUserInput = ""
+    activeFeedUser = ""
+
+  action editPromptText(v: string)
+    promptDraftText = v
+
+  action editPromptEmoji(v: string)
+    promptDraftEmoji = v
+
+  action setPromptDuration(sec: number)
+    promptDurationSec = sec
+
+  action submitNewPrompt
+    if not pending(promptCreateOp)
+      let trimmed = promptDraftText.trim()
+      if trimmed == ""
+        noticeMsg = "お題の内容を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send promptCreateOp = askCreatePrompt(trimmed, promptDraftEmoji, promptDurationSec, isMinor)
+
+  action startReplyPrompt(promptId: string)
+    if activePromptId == promptId
+      activePromptId = ""
+    else
+      activePromptId = promptId
+      promptReplyText = ""
+      promptReplyAnon = true
+
+  action editPromptReply(v: string)
+    promptReplyText = v
+
+  action togglePromptReplyAnon(nextVal: bool)
+    promptReplyAnon = nextVal
+
+  action submitPromptReply(promptId: string)
+    if not pending(promptRespondOp) and promptId != ""
+      let trimmed = promptReplyText.trim()
+      if trimmed == ""
+        noticeMsg = "お題への回答を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send promptRespondOp = askRespondPrompt(promptId, trimmed, promptReplyAnon, isMinor)
+
+  action voteQuickPoll(pollId: string, userId: string)
+    if not pending(voteOp) and pollId != "" and userId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send voteOp = askVotePoll(pollId, userId)
+
+  action markFlamesSeen
+    if not pending(markSeenOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send markSeenOp = askMarkFlamesSeen(true)
+
+  action afterAction
+    match settingsOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        match markSeenOp
+          case some(mres)
+            noticeMsg = mres.ok ? mres.message : mres.error
+            noticeIsError = not mres.ok
+          case none
+            noticeMsg = ""
+
+  action afterPromptCreate
+    match promptCreateOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          promptDraftText = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterPromptRespond
+    match promptRespondOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          promptReplyText = ""
+          activePromptId = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterPollOp
+    match voteOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="ask-home-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="ask-home-back"
+          image "symbol:back"
+        text "質問箱" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=openRoute("/ask/inbox") aria-label="受信箱" testId="ask-home-header-inbox"
+          image "symbol:mail"
+        button press=openRoute("/ask/new") aria-label="質問・ほめことばを送る" testId="ask-home-header-new"
+          image "symbol:add"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="ask-home-notice")
+          ActionNotice(message=homeData.error, isError=true, noticeId="ask-home-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle=homeData.minorNotice, badge="安全設定", cardId="ask-home-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-home-box-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (homeData.myHandle != "" ? `@${homeData.myHandle} の質問箱` : "じぶんの質問箱") font="-exact-headline" color="text.primary" min-width=0
+                text `💌 ${homeData.settings.boxPrompt}` font="-exact-subheadline" color="text.primary" min-width=0 testId="ask-home-box-prompt"
+              text (homeData.settings.boxOpen ? "受付中" : "おやすみ中") font="-exact-caption1" font-weight=700 color=(homeData.settings.boxOpen ? "status.success" : "text.secondary") testId="ask-home-box-status"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "質問を受け付ける" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=homeData.settings.boxOpen change=toggleBoxOpen aria-label="質問を受け付ける" testId="ask-home-open-switch"
+
+            StatRow(label="受け取れる相手", value=homeData.settings.audienceLabel)
+            StatRow(label="受信箱の未読", value=`${homeData.counts.unread}件（合計 ${homeData.counts.inbox}件）`)
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/ask/inbox") buttonStyle="filled" testId="ask-home-open-inbox"
+                text (homeData.counts.unread > 0 ? `受信箱 (${homeData.counts.unread})` : "受信箱を開く")
+              button press=openRoute("/ask/new") buttonStyle="bordered" testId="ask-home-open-new"
+                text "質問・ほめことばを送る"
+              button press=toggleSettingsPanel buttonStyle="bordered" testId="ask-home-toggle-settings"
+                text (showSettingsPanel ? "設定を閉じる" : "匿名・モデレーション設定")
+              button press=reloadAll buttonStyle="borderless" aria-label="更新" testId="ask-home-refresh"
+                image "symbol:refresh"
+
+            if showSettingsPanel
+              column padding=12 border-radius=12 background-color="surface.subtle" gap=10 min-width=0 testId="ask-home-settings-panel"
+                text "質問箱とプライバシー設定" font="-exact-headline" color="text.primary" min-width=0
+                text "質問できる人" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=setAudience("friends") buttonStyle=(homeData.settings.audience == "friends" ? "filled" : "bordered") testId="ask-settings-audience-friends"
+                    text "ともだちだけ"
+                  button press=setAudience("signed_in") buttonStyle=(homeData.settings.audience == "signed_in" ? "filled" : "bordered") testId="ask-settings-audience-signed-in"
+                    text "Tokulyのみんな"
+                if isMinor
+                  text "※ 未成年保護モードでは「ともだちだけ」のみ選択できます。" font="-exact-caption1" color="accent.fill" min-width=0
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "名前つきの質問も許可する" font="-exact-footnote" color="text.primary" flex="1 1 10rem" min-width=0
+                  input type="checkbox" switch checked=homeData.settings.allowSigned change=toggleAllowSigned aria-label="名前つきの質問も許可する" testId="ask-settings-allow-signed"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "ともだちのほめ投票に出る" font="-exact-footnote" color="text.primary" flex="1 1 10rem" min-width=0
+                  input type="checkbox" switch checked=homeData.settings.inPolls change=toggleInPolls aria-label="ほめ投票に出る" testId="ask-settings-in-polls"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "ほめことばのヒント購入を許可" font="-exact-footnote" color="text.primary" flex="1 1 10rem" min-width=0
+                  input type="checkbox" switch checked=homeData.settings.allowHints change=toggleAllowHints aria-label="ヒント購入を許可" testId="ask-settings-allow-hints"
+                text "質問箱のひとこと（80文字以内）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                input type="text" value=effectiveBoxPrompt input=editBoxPrompt placeholder="なんでも質問してね！" aria-label="質問箱のひとこと" testId="ask-settings-prompt-input"
+                text "NGワード（カンマ区切り・該当質問はフィルターへ移動）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                input type="text" value=effectiveMutedWords input=editMutedWords placeholder="例: NGワード1, NGワード2" aria-label="NGワード" testId="ask-settings-muted-input"
+                button press=saveSettingsText buttonStyle="filled" testId="ask-settings-save"
+                  text (pending(settingsOp) ? "保存中..." : "設定を保存")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-home-prompts-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "今日のお題（ともだちに聞く）" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              text `${homeData.friendPrompts.length}件募集中` font="-exact-caption1" color="accent.fill"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=promptDraftEmoji input=editPromptEmoji placeholder="💭" aria-label="お題の絵文字" width="4rem" testId="ask-prompt-emoji-input"
+              input type="text" value=promptDraftText input=editPromptText submit=submitNewPrompt placeholder="例: 私の第一印象は？" aria-label="お題のテキスト" flex="1 1 10rem" min-width=0 testId="ask-prompt-text-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setPromptDuration(3600) buttonStyle=(promptDurationSec == 3600 ? "filled" : "bordered") testId="ask-prompt-dur-1h"
+                text "1時間"
+              button press=setPromptDuration(21600) buttonStyle=(promptDurationSec == 21600 ? "filled" : "bordered") testId="ask-prompt-dur-6h"
+                text "6時間"
+              button press=setPromptDuration(86400) buttonStyle=(promptDurationSec == 86400 ? "filled" : "bordered") testId="ask-prompt-dur-24h"
+                text "24時間"
+              button press=submitNewPrompt buttonStyle="filled" testId="ask-prompt-create-btn"
+                text (pending(promptCreateOp) ? "作成中..." : "お題を出す")
+
+            if homeData.friendPrompts.length == 0
+              text "いま募集中のともだちのお題はありません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="ask-home-prompts-empty"
+            else
+              for p in homeData.friendPrompts key=p.id
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=8 min-width=0 testId=`ask-friend-prompt-${p.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                    text `${p.emoji} ${p.text}` font="-exact-subheadline" font-weight=700 color="text.primary" flex="1 1 10rem" min-width=0
+                    text p.statusLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                  text `${p.ownerDisplayName} (@${p.ownerHandle}) · 公開 ${p.publishedCount}件` font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if p.canRespond and not p.responded
+                      button press=startReplyPrompt(p.id) buttonStyle="filled" testId=`ask-prompt-reply-toggle-${p.id}`
+                        text (activePromptId == p.id ? "閉じる" : "回答を送る")
+                    button press=openRoute(`/ask/prompt:${p.id}`) buttonStyle="bordered" testId=`ask-prompt-open-${p.id}`
+                      text "お題を開く"
+                  if activePromptId == p.id
+                    column gap=8 min-width=0
+                      input type="text" value=promptReplyText input=editPromptReply placeholder="回答を書いてね" aria-label="お題への回答" testId=`ask-prompt-reply-input-${p.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                          input type="checkbox" switch checked=promptReplyAnon change=togglePromptReplyAnon aria-label="匿名で回答する" testId=`ask-prompt-reply-anon-${p.id}`
+                          text (promptReplyAnon ? "匿名で回答" : "名前つきで回答") font="-exact-caption1" color="text.secondary"
+                        button press=submitPromptReply(p.id) buttonStyle="filled" testId=`ask-prompt-reply-submit-${p.id}`
+                          text (pending(promptRespondOp) ? "送信中..." : "送信")
+
+            if homeData.myPrompts.length > 0
+              text "じぶんが出したお題" font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+              for mp in homeData.myPrompts key=mp.id
+                button press=openRoute(`/ask/prompt:${mp.id}`) appearance="none" width="100%" padding=0 border-width=0 background-color="transparent" testId=`ask-my-prompt-${mp.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 width="100%" padding=10 border-radius=10 background-color="surface.subtle" box-sizing="border-box" min-width=0
+                    text `${mp.emoji} ${mp.text}` font="-exact-footnote" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+                    text `回答 ${mp.responseCount}件` font="-exact-caption1" color="accent.fill"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-home-compliments-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "ほめ投票・もらった🔥" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              if homeData.flamesUnseen > 0
+                button press=markFlamesSeen buttonStyle="bordered" testId="ask-flames-mark-seen"
+                  text `新着 ${homeData.flamesUnseen}件を既読`
+            StatRow(label="合計🔥 / 今週", value=`${homeData.flamesTotal}個 / 今週 ${homeData.flamesThisWeek}個`)
+
+            if homeData.pollRound.state == "active" and homeData.pollRound.pollId != ""
+              column padding=12 border-radius=12 background-color="surface.subtle" gap=8 min-width=0 testId="ask-home-active-poll"
+                text `${homeData.pollRound.questionEmoji} ${homeData.pollRound.questionText} (${homeData.pollRound.position}/${homeData.pollRound.pollCount})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for ch in homeData.pollRound.choices key=ch.userId
+                    button press=voteQuickPoll(homeData.pollRound.pollId, ch.userId) buttonStyle="bordered" testId=`ask-home-poll-choice-${ch.userId}`
+                      text ch.displayName
+            else if homeData.pollRound.error != ""
+              text homeData.pollRound.error font="-exact-caption1" color="text.secondary" min-width=0
+            else
+              text (homeData.pollRound.nextRoundAtLabel != "" ? `次のほめ投票: ${homeData.pollRound.nextRoundAtLabel}` : "ほめ投票は「送る・投票」画面から遊べます。") font="-exact-caption1" color="text.secondary" min-width=0
+
+            if homeData.flames.length == 0
+              text "まだ届いた🔥はありません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="ask-home-flames-empty"
+            else
+              for fl in homeData.flames key=fl.id
+                button press=openRoute(`/ask/flame:${fl.id}`) appearance="none" width="100%" padding=0 border-width=0 background-color="transparent" testId=`ask-home-flame-${fl.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 width="100%" padding=10 border-radius=10 background-color="surface.subtle" box-sizing="border-box" min-width=0
+                    column flex="1 1 10rem" min-width=0 align-items="flex-start" gap=2
+                      text `${fl.questionEmoji} ${fl.questionText}` font="-exact-footnote" font-weight=600 color="text.primary" text-align="left" min-width=0
+                      text (fl.hintsSummary != "" ? `ヒント: ${fl.hintsSummary}` : "誰かがあなたを選びました") font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                    image "symbol:forward-chevron"
+
+            if homeData.topFlames.length > 0
+              text `今週の🔥ランキング（あなた: ${homeData.myWeeklyFlames}回）` font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+              for tf in homeData.topFlames key=tf.userId
+                StatRow(label=`#${tf.rank} ${tf.displayName}`, value=`${tf.count}🔥`)
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-home-qa-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (activeFeedUser != "" ? `@${activeFeedUser} のQ&Aフィード` : "Q&Aフィード") font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              text `${homeData.qaFeed.length}件` font="-exact-caption1" color="text.secondary"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=feedUserInput input=editFeedUser submit=applyFeedUser placeholder="他ユーザーの@ハンドルで絞り込み" aria-label="Q&Aを見るハンドル" autocapitalize="none" autocorrect="off" flex="1 1 10rem" min-width=0 testId="ask-home-feed-user-input"
+              button press=applyFeedUser buttonStyle="bordered" testId="ask-home-feed-user-apply"
+                text "表示"
+              if activeFeedUser != ""
+                button press=resetFeedUser buttonStyle="borderless" testId="ask-home-feed-user-reset"
+                  text "自分に戻す"
+
+            if pending(homeData) and homeData.qaFeed.length == 0
+              text "Q&Aを読み込み中..." font="-exact-subheadline" color="text.secondary" testId="ask-home-loading"
+            else if homeData.qaFeed.length == 0
+              EmptyState(symbol="symbol:sparkles", title="まだQ&Aがありません", message="届いた質問に答えるとここに表示されます。")
+                button press=openRoute("/ask/inbox") testId="ask-home-empty-inbox"
+                  text "受信箱を確認する"
+            else
+              for qa in homeData.qaFeed key=qa.id
+                button press=openRoute(`/ask/${qa.id}`) appearance="none" width="100%" padding=0 border-width=0 background-color="transparent" testId=`ask-qa-item-${qa.id}`
+                  column width="100%" padding=12 border-radius=12 background-color="surface.subtle" gap=6 box-sizing="border-box" min-width=0 align-items="flex-start"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 width="100%" min-width=0
+                      text `${qa.askerLabel} → @${qa.ownerHandle}` font="-exact-caption1" color="text.secondary" min-width=0
+                      text qa.answerAudienceLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+                    text `Q. ${qa.text}` font="-exact-subheadline" font-weight=700 color="text.primary" text-align="left" min-width=0
+                    if qa.hasAnswer
+                      text `A. ${qa.answerText}` font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      text `♥ ${qa.likeCount}` font="-exact-caption2" color="text.secondary"
+                      text `💬 ${qa.commentCount}` font="-exact-caption2" color="text.secondary"
+                      if qa.answeredAtLabel != ""
+                        text qa.answeredAtLabel font="-exact-caption2" color="text.secondary"
+
+          if homeData.sentQuestions.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="ask-home-sent-section"
+              text `送った質問 (${homeData.sentQuestions.length}件)` font="-exact-headline" color="text.primary" min-width=0
+              for sq in homeData.sentQuestions key=sq.id
+                button press=openRoute(`/ask/${sq.id}`) appearance="none" width="100%" padding=0 border-width=0 background-color="transparent" testId=`ask-sent-item-${sq.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 width="100%" padding=10 border-radius=10 background-color="surface.subtle" box-sizing="border-box" min-width=0
+                    column flex="1 1 10rem" min-width=0 align-items="flex-start" gap=2
+                      text sq.text font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+                      text `${sq.ownerDisplayName} さんへ · ${sq.sentStateLabel}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                    image "symbol:forward-chevron"
+
+component AskNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state mode = "question"
+  state recipientInput = ""
+  state checkedHandle = ""
+  state bodyText = ""
+  state category = "general"
+  state wantAnonymous = true
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource boxData = askLoadBox(checkedHandle, authGen, isMinor) when authGen > 0 and checkedHandle != "" as shape AskBoxResult else empty()
+  resource pollsData = askLoadPolls(authGen, isMinor) when authGen > 0 and mode == "compliment" as shape AskPollsResult else empty()
+
+  mutation submitQuestionOp as shape AskActionResult then afterSubmit
+  mutation submitComplimentOp as shape AskActionResult then afterSubmitCompliment
+  mutation voteOp as shape AskPollActionResult refreshes pollsData then afterPollAction
+  mutation shuffleOp as shape AskPollActionResult refreshes pollsData then afterPollAction
+  mutation skipOp as shape AskPollActionResult refreshes pollsData then afterPollAction
+
+  derive isAnonymousRestricted = isMinor and ((boxData.found and boxData.minorAnonymousRestricted) or boxData.audience == "signed_in")
+  derive effectiveAnonymous = isAnonymousRestricted ? false : (boxData.found and not boxData.anonymousAvailable and boxData.allowSigned ? false : wantAnonymous)
+  derive bodyLen = bodyText.trim().length
+
+  action setMode(nextMode: string)
+    mode = nextMode
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editRecipient(v: string)
+    recipientInput = v
+
+  action inspectRecipientBox
+    let cleaned = recipientInput.trim()
+    if cleaned == ""
+      noticeMsg = "相手のハンドルを入力してください。"
+      noticeIsError = true
+    else
+      noticeMsg = ""
+      noticeIsError = false
+      checkedHandle = cleaned
+
+  action setCategory(nextCat: string)
+    category = nextCat
+
+  action editBody(v: string)
+    bodyText = v
+
+  action toggleAnonymous(nextVal: bool)
+    wantAnonymous = nextVal
+
+  action submitForm
+    let trimmedTarget = recipientInput.trim()
+    let trimmedBody = bodyText.trim()
+    if trimmedTarget == ""
+      noticeMsg = "送る相手のハンドルを入力してください。"
+      noticeIsError = true
+    else if trimmedBody == ""
+      noticeMsg = mode == "compliment" ? "ほめことばを入力してください。" : "質問内容を入力してください。"
+      noticeIsError = true
+    else if mode == "question" and not pending(submitQuestionOp)
+      noticeMsg = ""
+      noticeIsError = false
+      let audHint = boxData.found ? boxData.audience : ""
+      send submitQuestionOp = askSubmitQuestion(trimmedTarget, trimmedBody, category, effectiveAnonymous, isMinor, audHint)
+    else if mode == "compliment" and not pending(submitComplimentOp)
+      noticeMsg = ""
+      noticeIsError = false
+      let audHint = boxData.found ? boxData.audience : ""
+      send submitComplimentOp = askSubmitCompliment(trimmedTarget, trimmedBody, "compliment", effectiveAnonymous, isMinor, audHint)
+
+  action voteChoice(pollId: string, userId: string)
+    if pollId != "" and userId != "" and not pending(voteOp) and not pending(shuffleOp) and not pending(skipOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send voteOp = askVotePoll(pollId, userId)
+
+  action shuffleCurrentPoll(pollId: string)
+    if pollId != "" and not pending(voteOp) and not pending(shuffleOp) and not pending(skipOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send shuffleOp = askShufflePoll(pollId)
+
+  action skipCurrentPoll(pollId: string)
+    if pollId != "" and not pending(voteOp) and not pending(shuffleOp) and not pending(skipOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send skipOp = askSkipPoll(pollId)
+
+  action afterSubmit
+    match submitQuestionOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          bodyText = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterSubmitCompliment
+    match submitComplimentOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          bodyText = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterPollAction
+    match voteOp
+      case some(v)
+        noticeMsg = v.ok ? v.message : v.error
+        noticeIsError = not v.ok
+      case none
+        match shuffleOp
+          case some(s)
+            noticeMsg = s.ok ? s.message : s.error
+            noticeIsError = not s.ok
+          case none
+            match skipOp
+              case some(k)
+                noticeMsg = k.ok ? k.message : k.error
+                noticeIsError = not k.ok
+              case none
+                noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="ask-new-screen"
+      SubRouteHeader(title="送る・ほめ投票", back=back, backId="ask-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="ask-new-notice")
+          if boxData.error != ""
+            ActionNotice(message=boxData.error, isError=true, noticeId="ask-new-box-error")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="ask-new-mode-toggle"
+            button press=setMode("question") buttonStyle=(mode == "question" ? "filled" : "bordered") testId="ask-new-mode-question"
+              text "質問を送る"
+            button press=setMode("compliment") buttonStyle=(mode == "compliment" ? "filled" : "bordered") testId="ask-new-mode-compliment"
+              text "ほめことば"
+
+          if isMinor
+            FeatureCard(title="未成年保護の安全ルール", subtitle="外部URLを含む送信や、公開質問箱への匿名送信は制限されます。信頼できるともだちと安心して楽しもう。", badge="安全保護", cardId="ask-new-minor-card")
+
+          if mode == "compliment"
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-new-poll-card"
+              text "ほめ投票（ともだちをこっそりほめる）" font="-exact-headline" color="text.primary" min-width=0
+              if pollsData.round.state == "active" and pollsData.round.pollId != ""
+                text `${pollsData.round.questionEmoji} ${pollsData.round.questionText}` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                text `進捗: ${pollsData.round.position} / ${pollsData.round.pollCount}` font="-exact-caption1" color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for ch in pollsData.round.choices key=ch.userId
+                    button press=voteChoice(pollsData.round.pollId, ch.userId) buttonStyle="filled" testId=`ask-new-poll-choice-${ch.userId}`
+                      text `🔥 ${ch.displayName}`
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=shuffleCurrentPoll(pollsData.round.pollId) buttonStyle="bordered" testId="ask-new-poll-shuffle"
+                    text `シャッフル (残り${pollsData.round.shufflesLeft}回)`
+                  button press=skipCurrentPoll(pollsData.round.pollId) buttonStyle="bordered" testId="ask-new-poll-skip"
+                    text "スキップ"
+              else if pollsData.round.error != ""
+                text pollsData.round.error font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                text (pollsData.round.nextRoundAtLabel != "" ? `次のほめ投票ラウンド: ${pollsData.round.nextRoundAtLabel}` : "ほめ投票を読み込み中またはクールダウン中です。") font="-exact-footnote" color="text.secondary" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-new-form-card"
+            text (mode == "compliment" ? "相手を選んでほめことばを送る" : "質問を送る") font="-exact-headline" color="text.primary" min-width=0
+            text "相手のハンドル" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=recipientInput input=editRecipient submit=inspectRecipientBox placeholder="例: alice または @alice" aria-label="送る相手のハンドル" autocapitalize="none" autocorrect="off" flex="1 1 10rem" min-width=0 testId="ask-new-recipient-input"
+              button press=inspectRecipientBox buttonStyle="bordered" testId="ask-new-check-box"
+                text "箱を確認"
+
+            if boxData.found
+              column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId="ask-new-box-preview"
+                text `${boxData.ownerDisplayName} (@${boxData.ownerHandle}) の質問箱` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                text `💌 ${boxData.prompt}` font="-exact-footnote" color="text.primary" min-width=0
+                text `${boxData.audienceLabel} · ${boxData.open ? (boxData.canAsk ? "送信可能" : "送信対象外") : "おやすみ中"}` font="-exact-caption1" color="text.secondary" min-width=0
+
+            if mode == "question"
+              text "カテゴリ" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0 testId="ask-new-category-row"
+                button press=setCategory("general") buttonStyle=(category == "general" ? "filled" : "bordered") testId="ask-new-cat-general"
+                  text "一般"
+                button press=setCategory("daily") buttonStyle=(category == "daily" ? "filled" : "bordered") testId="ask-new-cat-daily"
+                  text "日常"
+                button press=setCategory("school") buttonStyle=(category == "school" ? "filled" : "bordered") testId="ask-new-cat-school"
+                  text "学校"
+                button press=setCategory("hobby") buttonStyle=(category == "hobby" ? "filled" : "bordered") testId="ask-new-cat-hobby"
+                  text "趣味"
+                button press=setCategory("advice") buttonStyle=(category == "advice" ? "filled" : "bordered") testId="ask-new-cat-advice"
+                  text "相談"
+                button press=setCategory("secret") buttonStyle=(category == "secret" ? "filled" : "bordered") testId="ask-new-cat-secret"
+                  text "ひみつ"
+
+            text (mode == "compliment" ? "ほめことばの内容" : "質問の内容") font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=bodyText input=editBody rows=4 maxlength=300 placeholder=(mode == "compliment" ? "いつもありがとう！すてきなところを伝えよう" : "聞いてみたいことを書いてね（300文字以内）") aria-label="本文" min-width=0 testId="ask-new-body-input"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `${bodyLen} / 300文字` font="-exact-caption1" color="text.secondary"
+              text (effectiveAnonymous ? "🙈 匿名で届きます" : "🙋 名前つきで届きます") font="-exact-caption1" font-weight=700 color="accent.fill"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "匿名で送る" font="-exact-subheadline" color="text.primary" min-width=0
+                if isAnonymousRestricted
+                  text "未成年保護モード：公開設定の箱には匿名送信できないため名前つきに切り替わります。" font="-exact-caption1" color="status.danger" min-width=0 testId="ask-new-anon-minor-notice"
+                else if isMinor
+                  text "未成年保護モード：ともだち限定の質問箱にのみ匿名で送れます。" font="-exact-caption1" color="accent.fill" min-width=0 testId="ask-new-anon-minor-notice"
+              input type="checkbox" switch checked=effectiveAnonymous change=toggleAnonymous disabled=isAnonymousRestricted aria-label="匿名で送る" testId="ask-new-anon-switch"
+
+            button press=submitForm buttonStyle="filled" testId="ask-new-submit"
+              text ((pending(submitQuestionOp) or pending(submitComplimentOp)) ? "送信中..." : (mode == "compliment" ? "ほめことばを送る" : "質問を送る"))
+
+component AskInboxScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state activeFolder = "inbox"
+  state inlineAnswerId = ""
+  state inlineAnswerText = ""
+  state inlineAudience = "friends"
+  state showModerationPanel = false
+  state draftMutedWords = ""
+  state modalTargetId = ""
+  state modalTargetPreview = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource inboxData = askLoadInbox(authGen, activeFolder, isMinor) when authGen > 0 as shape AskInboxResult else empty()
+
+  mutation answerOp as shape AskActionResult refreshes inboxData then afterAnswer
+  mutation modOp as shape AskActionResult refreshes inboxData then afterMod
+  mutation readOp as shape AskActionResult refreshes inboxData then afterRead
+  mutation settingsOp as shape AskActionResult refreshes inboxData then afterSettings
+  mutation unblockOp as shape AskActionResult refreshes inboxData then afterUnblock
+
+  derive effectiveMutedWords = draftMutedWords != "" ? draftMutedWords : inboxData.settings.mutedWordsCsv
+
+  action selectFolder(folder: string)
+    activeFolder = folder
+    inlineAnswerId = ""
+    noticeMsg = ""
+    noticeIsError = false
+
+  action reloadInbox
+    noticeMsg = ""
+    noticeIsError = false
+    refresh inboxData
+
+  action markAllRead
+    if not pending(readOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send readOp = askMarkRead("", true)
+
+  action startInlineAnswer(questionId: string)
+    if inlineAnswerId == questionId
+      inlineAnswerId = ""
+    else
+      inlineAnswerId = questionId
+      inlineAnswerText = ""
+      inlineAudience = "friends"
+
+  action editInlineAnswer(v: string)
+    inlineAnswerText = v
+
+  action setInlineAudience(aud: string)
+    inlineAudience = aud
+
+  action submitInlineAnswer(questionId: string)
+    if questionId != "" and not pending(answerOp)
+      let trimmed = inlineAnswerText.trim()
+      if trimmed == ""
+        noticeMsg = "回答を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send answerOp = askAnswerQuestion(questionId, trimmed, inlineAudience, false, isMinor)
+
+  action archiveQuestion(questionId: string)
+    if questionId != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("archive", questionId)
+
+  action unarchiveQuestion(questionId: string)
+    if questionId != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("unarchive", questionId)
+
+  action releaseQuestion(questionId: string)
+    if questionId != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("release", questionId)
+
+  action withdrawSent(questionId: string)
+    if questionId != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("withdraw", questionId)
+
+  action askBlockSender(questionId: string, preview: string)
+    modalTargetId = questionId
+    modalTargetPreview = preview
+    showModal("ask-inbox-block-dialog")
+
+  action confirmBlockSender
+    if modalTargetId != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("block_sender", modalTargetId)
+
+  action askDeleteQuestion(questionId: string, preview: string)
+    modalTargetId = questionId
+    modalTargetPreview = preview
+    showModal("ask-inbox-delete-dialog")
+
+  action confirmDeleteQuestion
+    if modalTargetId != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("delete", modalTargetId)
+
+  action toggleModerationPanel
+    if not showModerationPanel
+      draftMutedWords = inboxData.settings.mutedWordsCsv
+    showModerationPanel = not showModerationPanel
+
+  action editMutedWords(v: string)
+    draftMutedWords = v
+
+  action saveMutedWords
+    if not pending(settingsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = askUpdateSettings(inboxData.settings.boxOpen, inboxData.settings.audience, inboxData.settings.boxPrompt, inboxData.settings.allowSigned, inboxData.settings.allowImages, effectiveMutedWords, inboxData.settings.inPolls, inboxData.settings.allowHints, isMinor)
+
+  action unblockSender(blockId: string)
+    if blockId != "" and not pending(unblockOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send unblockOp = askUnblockSender(blockId)
+
+  action afterAnswer
+    match answerOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          inlineAnswerId = ""
+          inlineAnswerText = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterMod
+    match modOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+        if res.ok
+          modalTargetId = ""
+          modalTargetPreview = ""
+      case none
+        noticeMsg = ""
+
+  action afterRead
+    match readOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action afterSettings
+    match settingsOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action afterUnblock
+    match unblockOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="ask-inbox-screen"
+      SubRouteHeader(title="質問の受信箱", back=back, backId="ask-inbox-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="ask-inbox-notice")
+          ActionNotice(message=inboxData.error, isError=true, noticeId="ask-inbox-error")
+
+          if isMinor
+            FeatureCard(title="受信箱の安全保護", subtitle=inboxData.minorNotice, badge="未成年保護", cardId="ask-inbox-minor-card")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="ask-inbox-tabs"
+            button press=selectFolder("inbox") buttonStyle=(activeFolder == "inbox" ? "filled" : "bordered") testId="ask-inbox-tab-inbox"
+              text (inboxData.counts.unread > 0 ? `新着 (${inboxData.counts.unread})` : `新着 (${inboxData.counts.inbox})`)
+            button press=selectFolder("answered") buttonStyle=(activeFolder == "answered" ? "filled" : "bordered") testId="ask-inbox-tab-answered"
+              text `回答済み (${inboxData.counts.answered})`
+            button press=selectFolder("archived") buttonStyle=(activeFolder == "archived" ? "filled" : "bordered") testId="ask-inbox-tab-archived"
+              text `アーカイブ (${inboxData.counts.archived})`
+            button press=selectFolder("filtered") buttonStyle=(activeFolder == "filtered" ? "filled" : "bordered") testId="ask-inbox-tab-filtered"
+              text `フィルター (${inboxData.counts.filtered})`
+            button press=selectFolder("sent") buttonStyle=(activeFolder == "sent" ? "filled" : "bordered") testId="ask-inbox-tab-sent"
+              text "送った質問"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="ask-inbox-controls"
+            if activeFolder == "inbox" and inboxData.counts.unread > 0
+              button press=markAllRead buttonStyle="bordered" testId="ask-inbox-mark-read"
+                text "すべて既読にする"
+            button press=toggleModerationPanel buttonStyle="bordered" testId="ask-inbox-toggle-mod"
+              text (showModerationPanel ? "ミュート管理を閉じる" : `ミュート・ブロック (${inboxData.blocks.length})`)
+            button press=reloadInbox buttonStyle="borderless" aria-label="更新" testId="ask-inbox-refresh"
+              image "symbol:refresh"
+
+          if showModerationPanel
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-inbox-mod-panel"
+              text "NGワード設定（自動フィルター）" font="-exact-headline" color="text.primary" min-width=0
+              input type="text" value=effectiveMutedWords input=editMutedWords placeholder="カンマ区切りでNGワードを入力" aria-label="NGワード" testId="ask-inbox-muted-input"
+              button press=saveMutedWords buttonStyle="filled" testId="ask-inbox-muted-save"
+                text (pending(settingsOp) ? "保存中..." : "NGワードを保存")
+              text `ブロックした送り主 (${inboxData.blocks.length}件)` font="-exact-headline" color="text.primary" min-width=0
+              if inboxData.blocks.length == 0
+                text "ブロック中の送り主はいません。" font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                for blk in inboxData.blocks key=blk.id
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId=`ask-inbox-block-${blk.id}`
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text `${blk.sourceLabel}: ${blk.preview}` font="-exact-footnote" color="text.primary" min-width=0
+                      if blk.createdAtLabel != ""
+                        text blk.createdAtLabel font="-exact-caption2" color="text.secondary" min-width=0
+                    button press=unblockSender(blk.id) buttonStyle="bordered" testId=`ask-inbox-unblock-${blk.id}`
+                      text "解除"
+
+          if activeFolder == "sent"
+            if inboxData.sentQuestions.length == 0
+              EmptyState(symbol="symbol:send", title="送った質問はありません", message="ともだちの質問箱に質問を送ってみよう！")
+                button press=openRoute("/ask/new") testId="ask-inbox-sent-new"
+                  text "質問を送る"
+            else
+              column gap=10 min-width=0 testId="ask-inbox-sent-list"
+                for sq in inboxData.sentQuestions key=sq.id
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`ask-inbox-sent-${sq.id}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                      text `${sq.ownerDisplayName} さんへ` font="-exact-caption1" color="text.secondary" min-width=0
+                      text sq.sentStateLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text sq.text font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(`/ask/${sq.id}`) buttonStyle="bordered" testId=`ask-inbox-sent-open-${sq.id}`
+                        text "詳細を見る"
+                      if sq.sentState == "waiting"
+                        button press=withdrawSent(sq.id) buttonStyle="bordered" destructive=true testId=`ask-inbox-sent-withdraw-${sq.id}`
+                          text "取り消す"
+          else if pending(inboxData) and inboxData.questions.length == 0
+            text "受信箱を読み込み中..." font="-exact-subheadline" color="text.secondary" testId="ask-inbox-loading"
+          else if inboxData.questions.length == 0
+            EmptyState(symbol="symbol:mail", title="このフォルダは空です", message="質問箱をシェアして、ともだちから質問を集めよう！")
+              button press=openRoute("/ask/new") testId="ask-inbox-empty-new"
+                text "送る・投票へ"
+          else
+            column gap=10 min-width=0 testId="ask-inbox-list"
+              for q in inboxData.questions key=q.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId=`ask-inbox-item-${q.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                    text q.askerLabel font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      if not q.read and activeFolder == "inbox"
+                        text "未読" font="-exact-caption2" font-weight=700 color="status.danger"
+                      if q.createdAtLabel != ""
+                        text q.createdAtLabel font="-exact-caption2" color="text.secondary"
+                  text q.text font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+
+                  if q.hasAnswer
+                    column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0
+                      text `A. ${q.answerText}` font="-exact-footnote" color="text.primary" min-width=0
+                      text q.answerAudienceLabel font="-exact-caption2" color="accent.fill"
+
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if not q.hasAnswer
+                      button press=startInlineAnswer(q.id) buttonStyle="filled" testId=`ask-inbox-inline-btn-${q.id}`
+                        text (inlineAnswerId == q.id ? "回答入力を閉じる" : "ここで答える")
+                    button press=openRoute(`/ask/${q.id}`) buttonStyle="bordered" testId=`ask-inbox-open-${q.id}`
+                      text "詳細を開く"
+                    if activeFolder == "inbox"
+                      button press=archiveQuestion(q.id) buttonStyle="bordered" testId=`ask-inbox-archive-${q.id}`
+                        text "拒否・アーカイブ"
+                    else if activeFolder == "archived"
+                      button press=unarchiveQuestion(q.id) buttonStyle="bordered" testId=`ask-inbox-unarchive-${q.id}`
+                        text "受信箱に戻す"
+                    else if activeFolder == "filtered"
+                      button press=releaseQuestion(q.id) buttonStyle="bordered" testId=`ask-inbox-release-${q.id}`
+                        text "受信箱へ許可"
+                    button press=askBlockSender(q.id, q.text) buttonStyle="bordered" destructive=true testId=`ask-inbox-block-${q.id}`
+                      text "送り主をブロック"
+                    button press=askDeleteQuestion(q.id, q.text) buttonStyle="bordered" destructive=true testId=`ask-inbox-delete-${q.id}`
+                      text "削除"
+
+                  if inlineAnswerId == q.id
+                    column padding=12 border-radius=12 background-color="surface.subtle" gap=8 min-width=0 testId=`ask-inbox-inline-form-${q.id}`
+                      textarea value=inlineAnswerText input=editInlineAnswer rows=3 maxlength=1000 placeholder="回答を入力してね（1000文字以内）" aria-label="インライン回答" min-width=0 testId=`ask-inbox-inline-input-${q.id}`
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=setInlineAudience("friends") buttonStyle=(inlineAudience == "friends" ? "filled" : "bordered") testId=`ask-inbox-aud-friends-${q.id}`
+                          text "ともだち"
+                        button press=setInlineAudience("private") buttonStyle=(inlineAudience == "private" ? "filled" : "bordered") testId=`ask-inbox-aud-private-${q.id}`
+                          text "ひみつ"
+                        if not isMinor
+                          button press=setInlineAudience("public") buttonStyle=(inlineAudience == "public" ? "filled" : "bordered") testId=`ask-inbox-aud-public-${q.id}`
+                            text "みんなに公開"
+                      button press=submitInlineAnswer(q.id) buttonStyle="filled" testId=`ask-inbox-inline-submit-${q.id}`
+                        text (pending(answerOp) ? "送信中..." : "回答を送信")
+
+      dialog id="ask-inbox-block-dialog" role="alertdialog" aria-label="この送り主をブロックしますか？"
+        text `「${modalTargetPreview}」を送った相手をブロックします。今後は同じ人からの質問や🔥が届かなくなります（相手にはわかりません）。`
+        button press=confirmBlockSender destructive=true commandfor="ask-inbox-block-dialog" command="close" testId="ask-inbox-block-confirm"
+          text "ブロックする"
+        button commandfor="ask-inbox-block-dialog" command="close" testId="ask-inbox-block-cancel"
+          text "キャンセル"
+
+      dialog id="ask-inbox-delete-dialog" role="alertdialog" aria-label="この質問を削除しますか？"
+        text `「${modalTargetPreview}」を削除します。回答もいっしょに消え、元に戻せません。`
+        button press=confirmDeleteQuestion destructive=true commandfor="ask-inbox-delete-dialog" command="close" testId="ask-inbox-delete-confirm"
+          text "削除する"
+        button commandfor="ask-inbox-delete-dialog" command="close" testId="ask-inbox-delete-cancel"
+          text "キャンセル"
+
+component AskDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state answerDraft = ""
+  state answerAudience = "friends"
+  state commentDraft = ""
+  state promptRespDraft = ""
+  state promptRespAnon = true
+  state reportCategory = "spam"
+  state reportReason = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource detail = askLoadDetail(itemId, authGen, isMinor) when authGen > 0 and itemId != "" as shape AskDetailResult else empty()
+
+  mutation answerOp as shape AskActionResult refreshes detail then afterAnswer
+  mutation deleteAnsOp as shape AskActionResult refreshes detail then afterMod
+  mutation modOp as shape AskActionResult refreshes detail then afterMod
+  mutation commentOp as shape AskActionResult refreshes detail then afterComment
+  mutation reportOp as shape AskActionResult refreshes detail then afterReport
+  mutation inspectOp as shape AskInspectResult then afterInspect
+  mutation promptRespOp as shape AskActionResult refreshes detail then afterPromptResp
+  mutation promptManageOp as shape AskActionResult refreshes detail then afterMod
+  mutation buyHintOp as shape AskHintBuyResult refreshes detail then afterBuyHint
+
+  derive effectiveAnswerText = answerDraft != "" ? answerDraft : detail.question.answerText
+
+  action openModModal
+    showModal("ask-detail-mod-dialog")
+
+  action editAnswer(v: string)
+    answerDraft = v
+
+  action setAnswerAudience(aud: string)
+    answerAudience = aud
+
+  action submitAnswer
+    if itemId != "" and not pending(answerOp)
+      let trimmed = effectiveAnswerText.trim()
+      if trimmed == ""
+        noticeMsg = "回答を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send answerOp = askAnswerQuestion(detail.question.id != "" ? detail.question.id : itemId, trimmed, answerAudience, detail.question.hasAnswer, isMinor)
+
+  action removeAnswer
+    if detail.question.id != "" and not pending(deleteAnsOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteAnsOp = askDeleteAnswer(detail.question.id)
+
+  action editComment(v: string)
+    commentDraft = v
+
+  action submitComment
+    if detail.question.id != "" and not pending(commentOp)
+      let trimmed = commentDraft.trim()
+      if trimmed == ""
+        noticeMsg = "コメントを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send commentOp = askPostComment(detail.question.id, trimmed, isMinor)
+
+  action editPromptResponse(v: string)
+    promptRespDraft = v
+
+  action togglePromptRespAnon(nextVal: bool)
+    promptRespAnon = nextVal
+
+  action submitPromptResponse
+    if detail.prompt.id != "" and not pending(promptRespOp)
+      let trimmed = promptRespDraft.trim()
+      if trimmed == ""
+        noticeMsg = "お題への回答を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send promptRespOp = askRespondPrompt(detail.prompt.id, trimmed, promptRespAnon, isMinor)
+
+  action managePrompt(act: string, targetId: string)
+    if targetId != "" and not pending(promptManageOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send promptManageOp = askManagePrompt(act, targetId)
+
+  action buyNextHint
+    if detail.flame.id != "" and not pending(buyHintOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send buyHintOp = askBuyFlameHint(detail.flame.id, time.epochAtZero + performanceNow())
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action submitReport
+    let targetId = detail.question.id != "" ? detail.question.id : itemId
+    if targetId != "" and not pending(reportOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reportOp = askReportItem(targetId, reportCategory, reportReason.trim())
+      close("ask-detail-mod-dialog")
+
+  action blockCurrentSender
+    if not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      if detail.kind == "flame" and detail.flame.id != ""
+        send modOp = askModerateQuestion("block_flame", detail.flame.id)
+      else if detail.question.id != ""
+        send modOp = askModerateQuestion("block_sender", detail.question.id)
+      close("ask-detail-mod-dialog")
+
+  action archiveCurrentQuestion
+    if detail.question.id != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("archive", detail.question.id)
+      close("ask-detail-mod-dialog")
+
+  action deleteCurrentQuestion
+    if detail.question.id != "" and not pending(modOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send modOp = askModerateQuestion("delete", detail.question.id)
+      close("ask-detail-mod-dialog")
+
+  action inspectCurrentItem
+    if not pending(inspectOp)
+      let targetKind = detail.kind == "flame" ? "flame" : "question"
+      let targetId = detail.kind == "flame" ? detail.flame.id : (detail.question.id != "" ? detail.question.id : itemId)
+      send inspectOp = askInspectItem(targetKind, targetId)
+
+  action afterAnswer
+    match answerOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+        if res.ok
+          answerDraft = ""
+      case none
+        noticeMsg = ""
+
+  action afterMod
+    match modOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        match deleteAnsOp
+          case some(dres)
+            noticeMsg = dres.ok ? dres.message : dres.error
+            noticeIsError = not dres.ok
+          case none
+            match promptManageOp
+              case some(pres)
+                noticeMsg = pres.ok ? pres.message : pres.error
+                noticeIsError = not pres.ok
+              case none
+                noticeMsg = ""
+
+  action afterComment
+    match commentOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          commentDraft = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterReport
+    match reportOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          reportReason = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterInspect
+    match inspectOp
+      case some(res)
+        if res.ok
+          noticeMsg = `モデレーション確認: ${res.signed ? `@${res.senderHandle}` : "匿名送信"} (dropped=${res.dropped ? "true" : "false"})`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterPromptResp
+    match promptRespOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          promptRespDraft = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterBuyHint
+    match buyHintOp
+      case some(res)
+        if res.ok
+          noticeMsg = `ヒントを購入しました: ${res.hintText} (-${res.coinsSpent}コイン)`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="ask-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="ask-detail-back"
+          image "symbol:back"
+        text (detail.kind == "prompt" ? "お題の詳細" : detail.kind == "flame" ? "ほめことばの詳細" : "質問と回答") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openModModal aria-label="通報・モデレーション" testId="ask-detail-header-mod"
+          image "symbol:alert"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="ask-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="ask-detail-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle=detail.minorNotice, badge="安全設定", cardId="ask-detail-minor-card")
+
+          if pending(detail) and not detail.found
+            text "詳細を読み込み中..." font="-exact-subheadline" color="text.secondary" testId="ask-detail-loading"
+          else if not detail.found
+            EmptyState(symbol="symbol:info", title="項目が見つかりません", message="削除されたか、閲覧できる対象ではないようです。")
+              button press=back testId="ask-detail-empty-back"
+                text "戻る"
+          else if detail.kind == "prompt"
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-detail-prompt-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `${detail.prompt.emoji} ${detail.prompt.text}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                text detail.prompt.statusLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+              text `${detail.prompt.ownerDisplayName} (@${detail.prompt.ownerHandle}) · 公開 ${detail.prompt.publishedCount}件` font="-exact-caption1" color="text.secondary" min-width=0
+              if detail.isOwner
+                row flex-wrap="wrap" gap=8 min-width=0
+                  if detail.prompt.open
+                    button press=managePrompt("close", detail.prompt.id) buttonStyle="bordered" testId="ask-detail-prompt-close"
+                      text "お題を締め切る"
+                  button press=managePrompt("delete", detail.prompt.id) buttonStyle="bordered" destructive=true testId="ask-detail-prompt-delete"
+                    text "お題を削除"
+              else if detail.prompt.canRespond and not detail.prompt.responded
+                column gap=8 min-width=0
+                  textarea value=promptRespDraft input=editPromptResponse rows=3 maxlength=300 placeholder="お題への回答を書いてね" aria-label="お題への回答" min-width=0 testId="ask-detail-prompt-resp-input"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      input type="checkbox" switch checked=promptRespAnon change=togglePromptRespAnon aria-label="匿名で回答する" testId="ask-detail-prompt-resp-anon"
+                      text (promptRespAnon ? "匿名で回答" : "名前つきで回答") font="-exact-caption1" color="text.secondary"
+                    button press=submitPromptResponse buttonStyle="filled" testId="ask-detail-prompt-resp-submit"
+                      text (pending(promptRespOp) ? "送信中..." : "回答を送る")
+              else if detail.myPromptResponseText != ""
+                text `あなたの回答: ${detail.myPromptResponseText}` font="-exact-footnote" color="accent.fill" min-width=0
+
+            column gap=10 min-width=0 testId="ask-detail-prompt-responses"
+              text `お題の回答 (${detail.promptResponses.length}件)` font="-exact-headline" color="text.primary" min-width=0
+              for pr in detail.promptResponses key=pr.id
+                column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`ask-detail-pr-${pr.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                    text pr.responderName font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                    text (pr.held ? "フィルター保留" : pr.published ? "公開中" : "未公開") font="-exact-caption2" color="text.secondary"
+                  text pr.text font="-exact-subheadline" color="text.primary" min-width=0
+                  if detail.isOwner
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if pr.held
+                        button press=managePrompt("release", pr.id) buttonStyle="bordered" testId=`ask-detail-pr-release-${pr.id}`
+                          text "受け取る"
+                      else
+                        button press=managePrompt(pr.published ? "unpublish" : "publish", pr.id) buttonStyle="bordered" testId=`ask-detail-pr-pub-${pr.id}`
+                          text (pr.published ? "非公開にする" : "公開する")
+                      button press=managePrompt("delete_response", pr.id) buttonStyle="bordered" destructive=true testId=`ask-detail-pr-del-${pr.id}`
+                        text "削除"
+
+          else if detail.kind == "flame"
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-detail-flame-card"
+              text `${detail.flame.questionEmoji} ${detail.flame.questionText}` font="-exact-headline" color="text.primary" min-width=0
+              text (detail.flame.createdAtLabel != "" ? `受信: ${detail.flame.createdAtLabel}` : "ともだちがあなたを選びました") font="-exact-caption1" color="text.secondary" min-width=0
+              if detail.flame.hints.length > 0
+                for ht in detail.flame.hints key=ht.kind
+                  FeatureCard(title=ht.text, subtitle=`ヒント種別: ${ht.kind}`, badge="取得済み", cardId=`ask-detail-hint-${ht.kind}`)
+              row flex-wrap="wrap" gap=8 min-width=0
+                if detail.flame.nextHintPrice > 0
+                  button press=buyNextHint buttonStyle="filled" testId="ask-detail-buy-hint"
+                    text (pending(buyHintOp) ? "購入中..." : `ヒントを見る (${detail.flame.nextHintPrice}コイン)`)
+                button press=openModModal buttonStyle="bordered" testId="ask-detail-flame-mod"
+                  text "送り主をブロック"
+
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-detail-question-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `${detail.question.askerLabel} → @${detail.question.ownerHandle}` font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                if detail.question.createdAtLabel != ""
+                  text detail.question.createdAtLabel font="-exact-caption2" color="text.secondary"
+              if detail.question.sentByMe
+                text "あなたが送った質問" font="-exact-caption1" font-weight=700 color="status.success"
+              text detail.question.text font="-exact-title3" font-weight=700 color="text.primary" min-width=0 testId="ask-detail-question-text"
+              if detail.reportedInSession
+                text "通報済み" font="-exact-caption1" font-weight=700 color="status.danger"
+              if detail.blockedInSession
+                text "送り主をブロック済み" font="-exact-caption1" font-weight=700 color="status.danger"
+
+              if detail.question.hasAnswer
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId="ask-detail-answer-card"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                    text `@${detail.question.ownerHandle} の回答` font="-exact-caption1" font-weight=700 color="text.secondary"
+                    text detail.question.answerAudienceLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+                  text detail.question.answerText font="-exact-body" color="text.primary" min-width=0 testId="ask-detail-answer-text"
+                  row flex-wrap="wrap" gap=10 min-width=0
+                    text `♥ ${detail.question.likeCount}` font="-exact-caption1" color="text.secondary"
+                    text `💬 ${detail.question.commentCount}` font="-exact-caption1" color="text.secondary"
+                    if detail.question.answeredAtLabel != ""
+                      text detail.question.answeredAtLabel font="-exact-caption1" color="text.secondary"
+              else if not detail.isOwner
+                text "まだ回答はありません（回答待ち）" font="-exact-footnote" color="text.secondary" min-width=0
+
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openModModal buttonStyle="bordered" testId="ask-detail-open-mod"
+                  image "symbol:alert" font-size="-exact-subheadline"
+                  text "通報・ブロック・管理"
+                if not detail.isOwner
+                  button press=openRoute("/ask/new") buttonStyle="bordered" testId="ask-detail-ask-too"
+                    text "質問を送る"
+
+            if detail.isOwner
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-detail-composer-card"
+                text (detail.question.hasAnswer ? "回答を編集する" : "回答を書く") font="-exact-headline" color="text.primary" min-width=0
+                textarea value=effectiveAnswerText input=editAnswer rows=4 maxlength=1000 placeholder="回答を入力してね（1000文字以内）" aria-label="回答本文" min-width=0 testId="ask-detail-answer-input"
+                text "公開範囲" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=setAnswerAudience("friends") buttonStyle=(answerAudience == "friends" ? "filled" : "bordered") testId="ask-detail-aud-friends"
+                    text "ともだち"
+                  button press=setAnswerAudience("private") buttonStyle=(answerAudience == "private" ? "filled" : "bordered") testId="ask-detail-aud-private"
+                    text "ひみつ"
+                  if not isMinor
+                    button press=setAnswerAudience("public") buttonStyle=(answerAudience == "public" ? "filled" : "bordered") testId="ask-detail-aud-public"
+                      text "みんなに公開"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=submitAnswer buttonStyle="filled" testId="ask-detail-answer-submit"
+                    text (pending(answerOp) ? "送信中..." : (detail.question.hasAnswer ? "回答を更新" : "回答を送信"))
+                  if detail.question.hasAnswer
+                    button press=removeAnswer buttonStyle="bordered" destructive=true testId="ask-detail-answer-delete"
+                      text "回答を取り消す"
+
+            if detail.question.hasAnswer
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="ask-detail-thread-card"
+                text `コメントスレッド (${detail.comments.length}件)` font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  input type="text" value=commentDraft input=editComment submit=submitComment placeholder="このQ&Aにコメントする" aria-label="Q&Aへのコメント" flex="1 1 10rem" min-width=0 testId="ask-detail-comment-input"
+                  button press=submitComment buttonStyle="filled" testId="ask-detail-comment-submit"
+                    text (pending(commentOp) ? "送信中..." : "投稿")
+                if detail.comments.length == 0
+                  text "まだコメントはありません。" font="-exact-footnote" color="text.secondary" min-width=0
+                else
+                  for cm in detail.comments key=cm.id
+                    column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId=`ask-detail-comment-${cm.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                        text `${cm.authorName} (@${cm.authorHandle})` font="-exact-caption1" font-weight=700 color="text.primary" min-width=0
+                        if cm.createdAtLabel != ""
+                          text cm.createdAtLabel font="-exact-caption2" color="text.secondary"
+                      text cm.text font="-exact-footnote" color="text.primary" min-width=0
+
+      dialog id="ask-detail-mod-dialog" aria-label="通報・ブロック・モデレーション" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "通報・ブロック・モデレーション" font="-exact-headline" color="text.primary" min-width=0
+          text "通報カテゴリ" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          select value=reportCategory change=setReportCategory aria-label="通報カテゴリ" min-width=0 testId="ask-detail-report-category"
+            option "スパム・迷惑行為" value="spam"
+            option "いやがらせ・いじめ" value="harassment"
+            option "差別・ヘイト" value="hate"
+            option "性的な表現" value="sexual"
+            option "暴力・危険な行為" value="violence"
+            option "自傷・自殺の助長" value="self_harm"
+            option "違法な内容" value="illegal"
+            option "なりすまし" value="impersonation"
+            option "著作権侵害" value="copyright"
+            option "その他" value="other"
+          text "詳しい理由（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=reportReason input=editReportReason rows=3 maxlength=1000 placeholder="問題の詳細があれば記入してください" aria-label="通報の詳細" min-width=0 testId="ask-detail-report-reason"
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=submitReport buttonStyle="filled" testId="ask-detail-report-submit"
+              text (pending(reportOp) ? "通報中..." : "通報を送信")
+            if detail.isOwner
+              button press=blockCurrentSender buttonStyle="bordered" destructive=true testId="ask-detail-mod-block"
+                text "送り主をブロック"
+              if detail.kind == "question" and not detail.question.hasAnswer
+                button press=archiveCurrentQuestion buttonStyle="bordered" testId="ask-detail-mod-archive"
+                  text "アーカイブ"
+              if detail.kind == "question"
+                button press=deleteCurrentQuestion buttonStyle="bordered" destructive=true testId="ask-detail-mod-delete"
+                  text "質問を削除"
+            button press=inspectCurrentItem buttonStyle="bordered" testId="ask-detail-mod-inspect"
+              text "スタッフ確認"
+            button commandfor="ask-detail-mod-dialog" command="close" buttonStyle="bordered" testId="ask-detail-mod-close"
+              text "閉じる"

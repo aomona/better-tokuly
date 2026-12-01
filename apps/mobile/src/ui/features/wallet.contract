@@ -1,0 +1,1458 @@
+use EmptyState, StatBar from "exact:content"
+use Time from "../shapes.contract"
+use FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape WalletBalanceInfo
+  coins: number
+  coinsLabel: string
+  earnings: number
+  earningsLabel: string
+  revision: number
+
+shape WalletDailyBonusInfo
+  available: bool
+  claimable: bool
+  streak: number
+  nextCoins: number
+  nextCycleDay: number
+  nextClaimAtMs: number
+  nextClaimAtLabel: string
+  cycle: number[]
+  longestStreak: number
+  totalClaims: number
+
+shape WalletSpendingLimitInfo
+  hasCeiling: bool
+  ceilingYen: number
+  hasOwnLimit: bool
+  ownLimitYen: number
+  hasLimit: bool
+  limitYen: number
+  spentYen: number
+  remainingYen: number
+  usagePercent: number
+  resetsAtMs: number
+  resetsAtLabel: string
+  summaryLabel: string
+
+shape WalletCoinPackageItem
+  id: string
+  sku: string
+  coins: number
+  bonusCoins: number
+  totalCoins: number
+  priceMinor: number
+  currency: string
+  priceLabel: string
+  badge: string
+  badgeLabel: string
+  sortOrder: number
+  availableUntilLabel: string
+  overLimit: bool
+
+shape WalletPurchaseItem
+  id: string
+  status: string
+  statusLabel: string
+  packageId: string
+  sku: string
+  coins: number
+  bonusCoins: number
+  totalCoins: number
+  priceMinor: number
+  currency: string
+  priceLabel: string
+  provider: string
+  providerLabel: string
+  checkoutUrl: string
+  failureReason: string
+  createdAtMs: number
+  createdAtLabel: string
+  completedAtLabel: string
+  isPending: bool
+
+shape WalletPassPlanItem
+  id: string
+  name: string
+  badge: string
+  priceLabel: string
+  priceMinor: number
+  currency: string
+  billingCycleLabel: string
+  monthlyBonusCoins: number
+  summary: string
+  perks: string[]
+  isCurrent: bool
+  serverPackageId: string
+
+shape WalletPassStatusData
+  active: bool
+  planId: string
+  planName: string
+  status: string
+  statusLabel: string
+  autoRenew: bool
+  renewsAtMs: number
+  renewsAtLabel: string
+  perks: string[]
+  plans: WalletPassPlanItem[]
+  balance: WalletBalanceInfo
+  limit: WalletSpendingLimitInfo
+  packages: WalletCoinPackageItem[]
+  providers: string[]
+  recentPurchases: WalletPurchaseItem[]
+  minorBlocked: bool
+  minorNotice: string
+  error: string
+
+shape WalletLedgerItem
+  id: string
+  kind: string
+  kindLabel: string
+  reason: string
+  description: string
+  coinsDelta: number
+  earningsDelta: number
+  deltaLabel: string
+  isPositive: bool
+  isEarnings: bool
+  amount: number
+  fee: number
+  counterpartHandle: string
+  counterpartName: string
+  counterpartHidden: bool
+  refunded: bool
+  refundOfEntryId: string
+  memoSummary: string
+  createdAtMs: number
+  createdAtLabel: string
+
+shape WalletEarningsByReasonItem
+  reason: string
+  label: string
+  gross: number
+  fee: number
+  net: number
+  count: number
+  sharePercent: number
+
+shape WalletEarningsSeriesItem
+  periodStartMs: number
+  periodLabel: string
+  gross: number
+  fee: number
+  net: number
+  count: number
+
+shape WalletPayoutTermsInfo
+  minCoins: number
+  currency: string
+  minorPer100Coins: number
+  rateLabel: string
+  platformFeePercent: number
+  termsLabel: string
+
+shape WalletPayoutRequestItem
+  id: string
+  status: string
+  statusLabel: string
+  coins: number
+  payoutMinor: number
+  currency: string
+  payoutLabel: string
+  method: number
+  methodKey: string
+  methodLabel: string
+  destination: string
+  note: string
+  reviewNote: string
+  paymentReference: string
+  createdAtMs: number
+  createdAtLabel: string
+  reviewedAtLabel: string
+  paidAtLabel: string
+  canCancel: bool
+
+shape WalletPayoutAccountInfo
+  configured: bool
+  method: number
+  methodKey: string
+  methodLabel: string
+  destination: string
+  note: string
+  updatedAtLabel: string
+
+shape WalletEarningsSummaryData
+  available: number
+  pendingPayout: number
+  lifetimeEarned: number
+  lifetimePaidOut: number
+  periodGross: number
+  periodFee: number
+  periodNet: number
+  periodCount: number
+  range: string
+  terms: WalletPayoutTermsInfo
+  byReason: WalletEarningsByReasonItem[]
+  series: WalletEarningsSeriesItem[]
+  hasOpenRequest: bool
+  canRequestPayout: bool
+  coinsToMinimum: number
+  progressPercent: number
+
+shape WalletHomeData
+  balance: WalletBalanceInfo
+  bonus: WalletDailyBonusInfo
+  limit: WalletSpendingLimitInfo
+  passActive: bool
+  passPlanName: string
+  passStatusLabel: string
+  earningsAvailable: number
+  earningsPendingPayout: number
+  earningsLifetimeEarned: number
+  minPayoutCoins: number
+  featuredPackages: WalletCoinPackageItem[]
+  recentEntries: WalletLedgerItem[]
+  minorBlocked: bool
+  minorNotice: string
+  error: string
+
+shape WalletHistoryData
+  filter: string
+  entries: WalletLedgerItem[]
+  purchases: WalletPurchaseItem[]
+  nextCursor: string
+  hasMore: bool
+  totalLoaded: number
+  error: string
+
+shape WalletPayoutsData
+  summary: WalletEarningsSummaryData
+  account: WalletPayoutAccountInfo
+  requests: WalletPayoutRequestItem[]
+  nextCursor: string
+  hasMore: bool
+  minorBlocked: bool
+  minorNotice: string
+  error: string
+
+shape WalletChannelItem
+  id: string
+  handle: string
+  name: string
+  subscriberCount: number
+
+shape WalletGiftTierItem
+  level: number
+  minCoins: number
+  color: string
+  backgroundColor: string
+  textColor: string
+  maxMessageLength: number
+  highlightSeconds: number
+
+shape WalletGiftItem
+  id: string
+  direction: string
+  streamId: string
+  streamTitle: string
+  channelId: string
+  channelHandle: string
+  channelName: string
+  senderId: string
+  senderHandle: string
+  senderName: string
+  coins: number
+  netCoins: number
+  tier: number
+  message: string
+  createdAtMs: number
+  createdAtLabel: string
+
+shape WalletGiftsData
+  tab: string
+  selectedChannelId: string
+  channels: WalletChannelItem[]
+  sentGifts: WalletGiftItem[]
+  receivedGifts: WalletGiftItem[]
+  sentNextCursor: string
+  sentHasMore: bool
+  receivedNextCursor: string
+  receivedHasMore: bool
+  receivedTotalCoins: number
+  receivedTotalNetCoins: number
+  receivedGiftCount: number
+  earningsGiftNet: number
+  earningsGiftCount: number
+  platformFeePercent: number
+  minGiftCoins: number
+  maxGiftCoins: number
+  tiers: WalletGiftTierItem[]
+  balanceCoins: number
+  bonusClaimable: bool
+  bonusNextCoins: number
+  minorBlocked: bool
+  minorNotice: string
+  error: string
+
+shape WalletActionReply
+  ok: bool
+  message: string
+  error: string
+  balanceCoins: number
+  balanceEarnings: number
+
+shape WalletPurchaseReply
+  ok: bool
+  purchaseId: string
+  status: string
+  statusLabel: string
+  checkoutUrl: string
+  coinsAdded: number
+  balanceCoins: number
+  message: string
+  error: string
+
+shape WalletPassReply
+  ok: bool
+  active: bool
+  planId: string
+  planName: string
+  status: string
+  statusLabel: string
+  autoRenew: bool
+  message: string
+  error: string
+
+shape WalletPayoutReply
+  ok: bool
+  payoutId: string
+  status: string
+  statusLabel: string
+  coins: number
+  payoutLabel: string
+  balanceEarnings: number
+  message: string
+  error: string
+
+shape WalletGiftReply
+  ok: bool
+  giftId: string
+  coins: number
+  balanceCoins: number
+  message: string
+  error: string
+
+fn walletParseInt(raw: string, fallback: number): number =
+  match parseNumber(raw.trim()) { case some(v) => floor(v), case none => fallback }
+
+fn walletAtNum(xs: number[], index: number): number =
+  match xs.at(index) { case some(v) => v, case none => 0 }
+
+fn walletClampFraction(percent: number): number =
+  min(1, max(0, percent / 100))
+
+fn walletProviderTitle(provider: string): string =
+  provider == "development" ? "開発用テスト決済" : provider == "stripe" ? "クレジットカード / Stripe" : provider == "apple" ? "App Store" : provider == "google" ? "Google Play" : provider
+
+component WalletNavRow
+  props
+    title: string
+    subtitle: string
+    symbolName: string
+    badge: string
+    route: string
+    openRoute: action
+    rowId: string
+  view
+    button press=openRoute(route) appearance="none" width="100%" box-sizing="border-box" padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=rowId
+      row flex-wrap="wrap" align-items="center" gap=10 width="100%" min-width=0
+        image symbolName color="accent.fill" aria-hidden=true
+        column flex="1 1 10rem" min-width=0 gap=2 text-align="left" align-items="stretch"
+          row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+            text title font="-exact-headline" color="text.primary" min-width=0
+            if badge != ""
+              text badge font="-exact-caption2" font-weight=700 color="accent.fill"
+          text subtitle font="-exact-caption1" color="text.secondary" min-width=0
+        image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+
+component WalletLedgerRowCard
+  props
+    item: WalletLedgerItem
+    cardId: string
+  view
+    column padding=12 border-radius=12 background-color="surface.subtle" gap=4 min-width=0 testId=cardId
+      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+        column flex="1 1 10rem" min-width=0 gap=2
+          text item.description font="-exact-subheadline" font-weight=700 color=(item.refunded ? "text.secondary" : "text.primary") min-width=0
+          row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+            text item.kindLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+            if item.counterpartName != ""
+              text item.counterpartName font="-exact-caption2" color="text.secondary" min-width=0
+            if item.refunded
+              text "返金済み" font="-exact-caption2" font-weight=700 color="status.danger"
+        text item.deltaLabel font="-exact-headline" font-variant-numeric="tabular-nums" color=(item.isPositive ? "status.success" : "text.primary")
+      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+        if item.memoSummary != ""
+          text item.memoSummary font="-exact-caption2" color="text.secondary" flex="1 1 8rem" min-width=0
+        if item.fee > 0
+          text `手数料 ${item.fee}コイン` font="-exact-caption2" color="text.secondary"
+        if item.createdAtLabel != ""
+          text item.createdAtLabel font="-exact-caption2" color="text.secondary"
+
+component WalletHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource homeData = walletLoadHome(authGen, isMinor) when authGen > 0 as shape WalletHomeData else empty()
+  resource time = exactTime() as shape Time
+
+  mutation bonusMut as shape WalletActionReply refreshes homeData then afterBonus
+  mutation buyMut as shape WalletPurchaseReply refreshes homeData then afterBuy
+
+  derive effectiveMinor = isMinor or homeData.minorBlocked
+  derive busy = pending(bonusMut) or pending(buyMut)
+  derive activeNotice = noticeMsg != "" ? noticeMsg : homeData.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (homeData.error != "")
+
+  action reloadHome
+    noticeMsg = ""
+    noticeIsError = false
+    refresh homeData
+
+  action claimBonus
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send bonusMut = walletClaimDailyBonus()
+
+  action afterBonus
+    match bonusMut
+      case some(r)
+        if r.ok
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action quickBuyPackage(packageId: string)
+    if not busy
+      if effectiveMinor
+        noticeMsg = "未成年保護モードが有効なため、コインの購入はできません。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send buyMut = walletStartPurchase(packageId, "", effectiveMinor, time.epochAtZero + performanceNow())
+
+  action afterBuy
+    match buyMut
+      case some(r)
+        if r.ok
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="wallet-home-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="wallet-home-back"
+          image "symbol:back"
+        text "ウォレット" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=reloadHome aria-label="ウォレットを更新" testId="wallet-home-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="wallet-home-notice")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護モード", subtitle=(homeData.minorNotice != "" ? homeData.minorNotice : "18歳未満のアカウントではコイン購入・有料パス・出金・ギフト送信が制限されています。"), badge="保護中", cardId="wallet-home-minor-card")
+
+          column padding=16 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=10 min-width=0 testId="wallet-home-balance-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "コイン残高" font="-exact-subheadline" font-weight=700 color="text.secondary" flex="1 1 8rem" min-width=0
+              text `rev.${homeData.balance.revision}` font="-exact-caption2" color="text.secondary"
+            text homeData.balance.coinsLabel font="-exact-large-title" font-weight=800 font-variant-numeric="tabular-nums" color="text.primary" min-width=0 testId="wallet-home-coins"
+            text homeData.limit.summaryLabel font="-exact-caption1" color="text.secondary" min-width=0 testId="wallet-home-limit-summary"
+            if homeData.limit.hasLimit
+              StatBar(label="今月の利用状況", value=`${homeData.limit.usagePercent}%`, fraction=walletClampFraction(homeData.limit.usagePercent), tint=none)
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/me/wallet/pass") buttonStyle=(effectiveMinor ? "bordered" : "filled") testId="wallet-home-go-pass-btn"
+                text (effectiveMinor ? "パス・上限を確認" : "Tokuly Pass・コイン")
+              button press=openRoute("/me/wallet/history") buttonStyle="bordered" testId="wallet-home-go-history-btn"
+                text "取引履歴を見る"
+
+          if homeData.bonus.available
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-home-bonus-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "毎日のログインボーナス" font="-exact-headline" color="text.primary" min-width=0
+                  text (homeData.bonus.claimable ? `今日のぶん（+${homeData.bonus.nextCoins}コイン）を受け取れます` : "今日のボーナスは受け取り済みです") font="-exact-caption1" color="text.secondary" min-width=0
+                if homeData.bonus.streak > 0
+                  text `${homeData.bonus.streak}日連続` font="-exact-caption1" font-weight=700 color="accent.fill" testId="wallet-home-bonus-streak"
+              row flex-wrap="wrap" gap=6 min-width=0
+                for idx in range(homeData.bonus.cycle.length) key=idx
+                  column padding=8 border-radius=10 background-color=(idx + 1 == homeData.bonus.nextCycleDay and homeData.bonus.claimable ? "accent.soft" : "surface.subtle") border-width=1 border-style="solid" border-color=(idx + 1 == homeData.bonus.nextCycleDay and homeData.bonus.claimable ? "accent.fill" : "border.hairline") align-items="center" gap=2 min-width=0
+                    text `${idx + 1}日目` font="-exact-caption2" color="text.secondary"
+                    text `+${walletAtNum(homeData.bonus.cycle, idx)}` font="-exact-footnote" font-weight=700 color="text.primary"
+              if homeData.bonus.claimable
+                button press=claimBonus buttonStyle="filled" testId="wallet-home-bonus-claim"
+                  text (pending(bonusMut) ? "受け取り中..." : `ボーナスを受け取る (+${homeData.bonus.nextCoins}コイン)`)
+              else if homeData.bonus.nextClaimAtLabel != ""
+                text `次回受け取り可能: ${homeData.bonus.nextClaimAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="wallet-home-pass-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "Tokuly Pass" font="-exact-headline" color="text.primary" min-width=0
+                text (homeData.passActive ? `${homeData.passPlanName} ・ ${homeData.passStatusLabel}` : "限定スタンプやボーナスコインが受け取れるメンバーシップ") font="-exact-caption1" color="text.secondary" min-width=0
+              text homeData.passStatusLabel font="-exact-caption1" font-weight=700 color=(homeData.passActive ? "status.success" : "accent.fill") testId="wallet-home-pass-status"
+            button press=openRoute("/me/wallet/pass") buttonStyle="bordered" testId="wallet-home-pass-open"
+              text (effectiveMinor ? "プラン詳細と利用上限を見る" : "プランと特典を管理")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="wallet-home-earnings-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "クリエイター収益" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              text `${homeData.minPayoutCoins}コインから出金` font="-exact-caption2" color="text.secondary"
+            StatRow(label="出金可能な収益", value=`${homeData.earningsAvailable} コイン`)
+            StatRow(label="申請中の出金", value=`${homeData.earningsPendingPayout} コイン`)
+            StatRow(label="これまでの累計収益", value=`${homeData.earningsLifetimeEarned} コイン`)
+            button press=openRoute("/me/wallet/payouts") buttonStyle="bordered" testId="wallet-home-payouts-open"
+              text "収益詳細と出金管理へ"
+
+          if homeData.featuredPackages.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-home-bundles-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "コインパック" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                button press=openRoute("/me/wallet/pass") buttonStyle="borderless" testId="wallet-home-bundles-all"
+                  text "すべて見る"
+              for pkg in homeData.featuredPackages key=pkg.id
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId=`wallet-home-pkg-${pkg.id}`
+                  column flex="1 1 9rem" min-width=0 gap=2
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      text `${pkg.totalCoins} コイン` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                      if pkg.badgeLabel != ""
+                        text pkg.badgeLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+                    if pkg.bonusCoins > 0
+                      text `内ボーナス +${pkg.bonusCoins} コイン` font="-exact-caption2" color="text.secondary" min-width=0
+                  if effectiveMinor
+                    button buttonStyle="bordered" disabled=true testId=`wallet-home-pkg-blocked-${pkg.id}`
+                      text "保護制限中"
+                  else if pkg.overLimit
+                    button buttonStyle="bordered" disabled=true testId=`wallet-home-pkg-limit-${pkg.id}`
+                      text "上限超過"
+                  else
+                    button press=quickBuyPackage(pkg.id) buttonStyle="bordered" testId=`wallet-home-pkg-buy-${pkg.id}`
+                      text pkg.priceLabel
+
+          column gap=8 min-width=0 testId="wallet-home-nav"
+            text "ウォレットメニュー" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            WalletNavRow(title="Tokuly Pass・コインショップ", subtitle="メンバーシップ管理、コイン購入、利用上限", symbolName="symbol:sparkles", badge=(homeData.passActive ? "加入中" : ""), route="/me/wallet/pass", openRoute=openRoute, rowId="wallet-nav-pass")
+            WalletNavRow(title="コイン・収益の履歴", subtitle="すべて・獲得・支出・ギフトの取引台帳", symbolName="symbol:history", badge="", route="/me/wallet/history", openRoute=openRoute, rowId="wallet-nav-history")
+            WalletNavRow(title="収益と出金", subtitle="クリエイター収益の内訳・受取口座・出金申請", symbolName="symbol:chart", badge="", route="/me/wallet/payouts", openRoute=openRoute, rowId="wallet-nav-payouts")
+            WalletNavRow(title="ギフトと応援統計", subtitle="受け取ったギフト・贈ったギフト履歴", symbolName="symbol:star", badge="", route="/me/wallet/gifts", openRoute=openRoute, rowId="wallet-nav-gifts")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-home-recent-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "最近の取引" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=openRoute("/me/wallet/history") buttonStyle="borderless" testId="wallet-home-recent-all"
+                text "すべて見る"
+            if pending(homeData) and homeData.recentEntries.length == 0
+              text "取引履歴を読み込み中..." font="-exact-footnote" color="text.secondary" testId="wallet-home-recent-loading"
+            else if homeData.recentEntries.length == 0
+              EmptyState(symbol="symbol:list", title="まだ取引がありません", message="ログインボーナスを受け取ったりギフトを贈るとここに記録されます。")
+            else
+              column gap=8 min-width=0
+                for entry in homeData.recentEntries key=entry.id
+                  WalletLedgerRowCard(item=entry, cardId=`wallet-home-entry-${entry.id}`)
+
+component WalletPassScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state selectedProvider = ""
+  state limitDraft = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource passData = walletLoadPass(authGen, isMinor) when authGen > 0 as shape WalletPassStatusData else empty()
+  resource time = exactTime() as shape Time
+
+  mutation passMut as shape WalletPassReply refreshes passData then afterPass
+  mutation buyMut as shape WalletPurchaseReply refreshes passData then afterBuy
+  mutation limitMut as shape WalletActionReply refreshes passData then afterLimit
+
+  derive effectiveMinor = isMinor or passData.minorBlocked
+  derive busy = pending(passMut) or pending(buyMut) or pending(limitMut)
+  derive activeProvider = selectedProvider != "" ? selectedProvider : (passData.providers.length > 0 ? match passData.providers.at(0) { case some(p) => p, case none => "" } : "")
+  derive activeNotice = noticeMsg != "" ? noticeMsg : passData.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (passData.error != "")
+
+  action reloadPass
+    noticeMsg = ""
+    noticeIsError = false
+    refresh passData
+
+  action pickProvider(p: string)
+    selectedProvider = p
+
+  action subscribePlan(planId: string)
+    if not busy
+      if effectiveMinor
+        noticeMsg = "未成年保護モードが有効なため、Tokuly Pass の有料プランには加入できません。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send passMut = walletManagePass("subscribe", planId, activeProvider, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action cancelPass
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send passMut = walletManagePass("cancel", passData.planId, activeProvider, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action restorePass
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send passMut = walletManagePass("restore", passData.planId, activeProvider, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action afterPass
+    match passMut
+      case some(r)
+        if r.ok
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action buyPackage(packageId: string)
+    if not busy
+      if effectiveMinor
+        noticeMsg = "未成年保護モードが有効なため、コインの購入はできません。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send buyMut = walletStartPurchase(packageId, activeProvider, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action confirmPendingPurchase(purchaseId: string)
+    if not busy
+      if effectiveMinor
+        noticeMsg = "未成年保護モードが有効なため、購入の確定操作はできません。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send buyMut = walletConfirmPurchase(purchaseId, "", effectiveMinor)
+
+  action cancelPendingPurchase(purchaseId: string)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send buyMut = walletCancelPurchase(purchaseId)
+
+  action afterBuy
+    match buyMut
+      case some(r)
+        if r.ok
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editLimitDraft(v: string)
+    limitDraft = v
+
+  action savePresetLimit(yen: number)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send limitMut = walletSetSpendingLimit(yen, false, effectiveMinor)
+
+  action saveCustomLimit
+    if not busy
+      let parsed = walletParseInt(limitDraft, -1)
+      if parsed < 0
+        noticeMsg = "利用上限を0以上の数字で入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send limitMut = walletSetSpendingLimit(parsed, false, effectiveMinor)
+
+  action clearOwnLimit
+    if not busy
+      if effectiveMinor
+        noticeMsg = "18歳未満のアカウントでは利用上限を解除できません。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send limitMut = walletSetSpendingLimit(0, true, effectiveMinor)
+
+  action afterLimit
+    match limitMut
+      case some(r)
+        if r.ok
+          limitDraft = ""
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="wallet-pass-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="wallet-pass-back"
+          image "symbol:back"
+        text "Tokuly Pass・コイン" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadPass aria-label="更新" testId="wallet-pass-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="wallet-pass-notice")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護モード: 購入・課金制限", subtitle=(passData.minorNotice != "" ? passData.minorNotice : "18歳未満のアカウントでは Tokuly Pass の有料登録とコイン購入はできません。月間上限の引き下げのみ変更可能です。"), badge="購入ブロック", cardId="wallet-pass-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(passData.active ? "status.success" : "border.hairline") gap=10 min-width=0 testId="wallet-pass-status-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "現在のメンバーシップ" font="-exact-headline" color="text.primary" min-width=0
+                text passData.planName font="-exact-subheadline" font-weight=700 color="accent.fill" min-width=0 testId="wallet-pass-current-plan"
+              text passData.statusLabel font="-exact-caption1" font-weight=700 color=(passData.active ? "status.success" : "text.secondary") testId="wallet-pass-status-label"
+            if passData.renewsAtLabel != ""
+              StatRow(label=(passData.autoRenew ? "次回更新予定" : "有効期限"), value=passData.renewsAtLabel)
+            StatRow(label="現在のコイン残高", value=passData.balance.coinsLabel)
+            column gap=4 min-width=0 testId="wallet-pass-perks"
+              text "Tokuly Pass の特典" font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+              for perk in passData.perks key=perk
+                row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                  image "symbol:checkmark" font="-exact-footnote" color="status.success" aria-hidden=true
+                  text perk font="-exact-footnote" color="text.primary" flex="1 1 10rem" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              if passData.active and not effectiveMinor
+                button press=cancelPass buttonStyle="bordered" destructive=true disabled=busy testId="wallet-pass-cancel-btn"
+                  text "自動更新を停止"
+              button press=restorePass buttonStyle="bordered" disabled=busy testId="wallet-pass-restore-btn"
+                text "購入状態を復元"
+
+          column gap=10 min-width=0 testId="wallet-pass-plans-section"
+            text "Tokuly Pass プラン" font="-exact-headline" color="text.primary" min-width=0
+            for plan in passData.plans key=plan.id
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(plan.isCurrent ? "status.success" : "border.hairline") gap=8 min-width=0 testId=`wallet-pass-plan-${plan.id}`
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      text plan.name font="-exact-headline" color="text.primary" min-width=0
+                      if plan.badge != ""
+                        text plan.badge font="-exact-caption2" font-weight=700 color="accent.fill"
+                    text plan.billingCycleLabel font="-exact-caption1" color="text.secondary" min-width=0
+                  text plan.priceLabel font="-exact-headline" font-weight=700 color="accent.fill"
+                text plan.summary font="-exact-footnote" color="text.secondary" min-width=0
+                if effectiveMinor
+                  button buttonStyle="bordered" disabled=true testId=`wallet-pass-sub-blocked-${plan.id}`
+                    text "18歳未満は購入できません"
+                else if plan.isCurrent
+                  button buttonStyle="bordered" disabled=true testId=`wallet-pass-sub-current-${plan.id}`
+                    text "現在利用中"
+                else
+                  button press=subscribePlan(plan.id) buttonStyle="filled" testId=`wallet-pass-sub-${plan.id}`
+                    text (pending(passMut) ? "処理中..." : `${plan.name} に加入する`)
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-pass-shop-card"
+            text "コインショップ" font="-exact-headline" color="text.primary" min-width=0
+            if passData.providers.length > 1
+              row flex-wrap="wrap" gap=8 min-width=0 testId="wallet-pass-providers"
+                for prov in passData.providers key=prov
+                  button press=pickProvider(prov) buttonStyle=(activeProvider == prov ? "filled" : "bordered") testId=`wallet-pass-provider-${prov}`
+                    text walletProviderTitle(prov)
+            if passData.packages.length == 0
+              EmptyState(symbol="symbol:bag", title="販売中のコインパックはありません", message="このサーバーでは決済プロバイダーが未設定か、公開中のパックがありません。ログインボーナスでコインを集められます。")
+            else
+              for pkg in passData.packages key=pkg.id
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId=`wallet-pass-pkg-${pkg.id}`
+                  column flex="1 1 9rem" min-width=0 gap=2
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      text `${pkg.coins} コイン` font="-exact-headline" color="text.primary" min-width=0
+                      if pkg.badgeLabel != ""
+                        text pkg.badgeLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+                    if pkg.bonusCoins > 0
+                      text `+${pkg.bonusCoins} ボーナスコイン（計 ${pkg.totalCoins}）` font="-exact-caption1" color="status.success" min-width=0
+                    if pkg.availableUntilLabel != ""
+                      text `販売終了: ${pkg.availableUntilLabel}` font="-exact-caption2" color="text.secondary" min-width=0
+                  if effectiveMinor
+                    button buttonStyle="bordered" disabled=true testId=`wallet-pass-pkg-blocked-${pkg.id}`
+                      text "購入不可（保護中）"
+                  else if pkg.overLimit
+                    button buttonStyle="bordered" disabled=true testId=`wallet-pass-pkg-overlimit-${pkg.id}`
+                      text `${pkg.priceLabel}（上限超過）`
+                  else
+                    button press=buyPackage(pkg.id) buttonStyle="filled" testId=`wallet-pass-pkg-buy-${pkg.id}`
+                      text (pending(buyMut) ? "処理中..." : pkg.priceLabel)
+
+          if passData.recentPurchases.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-pass-purchases-card"
+              text "最近のコイン購入" font="-exact-headline" color="text.primary" min-width=0
+              for pur in passData.recentPurchases key=pur.id
+                column padding=10 border-radius=10 background-color="surface.subtle" gap=6 min-width=0 testId=`wallet-pass-purchase-${pur.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 9rem" min-width=0 gap=2
+                      text `${pur.totalCoins} コイン (${pur.priceLabel})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                      text `${pur.providerLabel} ・ ${pur.createdAtLabel}` font="-exact-caption2" color="text.secondary" min-width=0
+                    text pur.statusLabel font="-exact-caption1" font-weight=700 color=(pur.status == "completed" ? "status.success" : pur.status == "failed" ? "status.danger" : "accent.fill")
+                  if pur.isPending
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if not effectiveMinor
+                        button press=confirmPendingPurchase(pur.id) buttonStyle="bordered" disabled=busy testId=`wallet-pass-purchase-confirm-${pur.id}`
+                          text "支払いを確認"
+                      button press=cancelPendingPurchase(pur.id) buttonStyle="bordered" destructive=true disabled=busy testId=`wallet-pass-purchase-cancel-${pur.id}`
+                        text "購入をキャンセル"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-pass-limit-card"
+            text "今月の利用上限（使いすぎ防止）" font="-exact-headline" color="text.primary" min-width=0
+            text passData.limit.summaryLabel font="-exact-footnote" color="text.secondary" min-width=0
+            if passData.limit.hasCeiling
+              StatRow(label="18歳未満の法定上限", value=`¥${passData.limit.ceilingYen}/月`)
+            if passData.limit.resetsAtLabel != ""
+              StatRow(label="次回リセット", value=passData.limit.resetsAtLabel)
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=savePresetLimit(1000) buttonStyle="bordered" disabled=busy testId="wallet-pass-limit-1000"
+                text "¥1,000"
+              button press=savePresetLimit(3000) buttonStyle="bordered" disabled=busy testId="wallet-pass-limit-3000"
+                text "¥3,000"
+              button press=savePresetLimit(5000) buttonStyle="bordered" disabled=busy testId="wallet-pass-limit-5000"
+                text "¥5,000"
+              if not effectiveMinor
+                button press=savePresetLimit(10000) buttonStyle="bordered" disabled=busy testId="wallet-pass-limit-10000"
+                  text "¥10,000"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=limitDraft input=editLimitDraft inputmode="numeric" placeholder="上限金額を入力（円）" aria-label="月間利用上限金額" flex="1 1 10rem" min-width=0 testId="wallet-pass-limit-input"
+              button press=saveCustomLimit buttonStyle="filled" testId="wallet-pass-limit-save"
+                text "上限を設定"
+            if not effectiveMinor and passData.limit.hasOwnLimit
+              button press=clearOwnLimit buttonStyle="bordered" destructive=true disabled=busy testId="wallet-pass-limit-clear"
+                text "自分で設定した上限を解除"
+
+component WalletHistoryScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state filter = "all"
+  state cursor = ""
+
+  resource historyData = walletLoadHistory(authGen, filter, cursor, 30) when authGen > 0 as shape WalletHistoryData else empty()
+
+  action setFilter(nextFilter: string)
+    filter = nextFilter
+    cursor = ""
+
+  action reloadHistory
+    refresh historyData
+
+  action nextPage
+    if historyData.hasMore and historyData.nextCursor != ""
+      cursor = historyData.nextCursor
+
+  action firstPage
+    cursor = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="wallet-history-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="wallet-history-back"
+          image "symbol:back"
+        text "コイン・収益の履歴" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadHistory aria-label="履歴を更新" testId="wallet-history-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=historyData.error, isError=true, noticeId="wallet-history-error")
+
+          if isMinor
+            text "未成年保護モードが有効です。ログインボーナスや無料スタンプの利用履歴を確認できます。" font="-exact-footnote" color="text.secondary" min-width=0 testId="wallet-history-minor-note"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="wallet-history-filters"
+            button press=setFilter("all") buttonStyle=(filter == "all" ? "filled" : "bordered") testId="wallet-history-filter-all"
+              text "すべて"
+            button press=setFilter("earn") buttonStyle=(filter == "earn" ? "filled" : "bordered") testId="wallet-history-filter-earn"
+              text "収益・獲得"
+            button press=setFilter("spend") buttonStyle=(filter == "spend" ? "filled" : "bordered") testId="wallet-history-filter-spend"
+              text "利用・支出"
+            button press=setFilter("gift") buttonStyle=(filter == "gift" ? "filled" : "bordered") testId="wallet-history-filter-gift"
+              text "ギフト"
+
+          if pending(historyData) and historyData.entries.length == 0
+            column padding=20 align-items="center" min-width=0 testId="wallet-history-loading"
+              text "履歴を読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if historyData.entries.length == 0
+            EmptyState(symbol="symbol:history", title="該当する履歴はまだありません", message="フィルターを切り替えるか、ウォレットホームからログインボーナスを受け取ってみましょう。")
+              button press=openRoute("/me/wallet") buttonStyle="bordered" testId="wallet-history-empty-home"
+                text "ウォレットへ戻る"
+          else
+            column gap=8 min-width=0 testId="wallet-history-list"
+              for item in historyData.entries key=item.id
+                WalletLedgerRowCard(item=item, cardId=`wallet-history-entry-${item.id}`)
+
+          if historyData.hasMore or cursor != ""
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId="wallet-history-pagination"
+              if cursor != ""
+                button press=firstPage buttonStyle="bordered" testId="wallet-history-first-page"
+                  text "最初のページへ"
+              if historyData.hasMore and historyData.nextCursor != ""
+                button press=nextPage buttonStyle="bordered" testId="wallet-history-next-page"
+                  text "次のページを見る"
+
+          if historyData.purchases.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="wallet-history-purchases-card"
+              text "コイン購入の記録" font="-exact-headline" color="text.primary" min-width=0
+              for pur in historyData.purchases key=pur.id
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0 testId=`wallet-history-pur-${pur.id}`
+                  column flex="1 1 9rem" min-width=0 gap=2
+                    text `${pur.totalCoins} コイン` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                    text `${pur.priceLabel} ・ ${pur.createdAtLabel}` font="-exact-caption2" color="text.secondary" min-width=0
+                  text pur.statusLabel font="-exact-caption1" font-weight=700 color=(pur.status == "completed" ? "status.success" : pur.status == "failed" ? "status.danger" : "accent.fill")
+
+component WalletPayoutsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state range = "30d"
+  state cursor = ""
+  state showAccountForm = false
+  state accountMethod = 1
+  state accountDestination = ""
+  state accountNote = ""
+  state reqCoinsText = ""
+  state reqMethod = 1
+  state reqMethodTouched = false
+  state reqDestination = ""
+  state reqDestTouched = false
+  state reqNote = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource payoutData = walletLoadPayouts(authGen, isMinor, range, cursor) when authGen > 0 as shape WalletPayoutsData else empty()
+  resource time = exactTime() as shape Time
+
+  mutation accountMut as shape WalletActionReply refreshes payoutData then afterAccount
+  mutation requestMut as shape WalletPayoutReply refreshes payoutData then afterRequest
+  mutation cancelMut as shape WalletPayoutReply refreshes payoutData then afterCancel
+
+  derive effectiveMinor = isMinor or payoutData.minorBlocked
+  derive busy = pending(accountMut) or pending(requestMut) or pending(cancelMut)
+  derive activeNotice = noticeMsg != "" ? noticeMsg : payoutData.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (payoutData.error != "")
+  derive effectiveReqMethod = reqMethodTouched ? reqMethod : (payoutData.account.configured and payoutData.account.method > 0 ? payoutData.account.method : reqMethod)
+  derive effectiveReqDest = reqDestTouched ? reqDestination : (reqDestination != "" ? reqDestination : payoutData.account.destination)
+
+  action reloadPayouts
+    noticeMsg = ""
+    noticeIsError = false
+    refresh payoutData
+
+  action setRange(nextRange: string)
+    range = nextRange
+    cursor = ""
+
+  action nextPage
+    if payoutData.hasMore and payoutData.nextCursor != ""
+      cursor = payoutData.nextCursor
+
+  action firstPage
+    cursor = ""
+
+  action toggleAccountForm
+    if not showAccountForm
+      accountMethod = payoutData.account.method > 0 ? payoutData.account.method : 1
+      if accountDestination == ""
+        accountDestination = payoutData.account.destination
+      if accountNote == ""
+        accountNote = payoutData.account.note
+    showAccountForm = not showAccountForm
+
+  action pickAccountMethod(v: string)
+    accountMethod = walletParseInt(v, 1)
+
+  action editAccountDestination(v: string)
+    accountDestination = v
+
+  action editAccountNote(v: string)
+    accountNote = v
+
+  action submitAccount
+    if not busy
+      if effectiveMinor
+        noticeMsg = "未成年保護モードが有効なため、出金先口座の設定はできません。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send accountMut = walletSavePayoutAccount(accountMethod, accountDestination, accountNote, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action afterAccount
+    match accountMut
+      case some(r)
+        if r.ok
+          noticeMsg = r.message
+          noticeIsError = false
+          showAccountForm = false
+          reqMethod = accountMethod
+          reqMethodTouched = true
+          reqDestination = accountDestination
+          reqDestTouched = true
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editReqCoins(v: string)
+    reqCoinsText = v
+
+  action fillMaxCoins
+    reqCoinsText = `${payoutData.summary.available}`
+
+  action pickReqMethod(v: string)
+    reqMethodTouched = true
+    reqMethod = walletParseInt(v, 1)
+
+  action editReqDestination(v: string)
+    reqDestTouched = true
+    reqDestination = v
+
+  action applySavedAccount
+    if payoutData.account.configured
+      reqMethodTouched = true
+      reqMethod = payoutData.account.method > 0 ? payoutData.account.method : 1
+      reqDestTouched = true
+      reqDestination = payoutData.account.destination
+
+  action editReqNote(v: string)
+    reqNote = v
+
+  action submitPayoutRequest
+    if not busy
+      if effectiveMinor
+        noticeMsg = "未成年保護モードが有効なため、収益の出金申請はできません。"
+        noticeIsError = true
+      else
+        let coins = walletParseInt(reqCoinsText, 0)
+        if coins <= 0
+          noticeMsg = "出金するコイン数を1以上の数字で入力してください。"
+          noticeIsError = true
+        else if effectiveReqDest.trim() == ""
+          noticeMsg = "受け取り先の情報を入力してください。"
+          noticeIsError = true
+        else
+          noticeMsg = ""
+          noticeIsError = false
+          send requestMut = walletRequestPayout(coins, effectiveReqMethod, effectiveReqDest, reqNote, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action afterRequest
+    match requestMut
+      case some(r)
+        if r.ok
+          reqCoinsText = ""
+          reqNote = ""
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action cancelPayout(payoutId: string)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send cancelMut = walletCancelPayout(payoutId)
+
+  action afterCancel
+    match cancelMut
+      case some(r)
+        if r.ok
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="wallet-payouts-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="wallet-payouts-back"
+          image "symbol:back"
+        text "収益と出金" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadPayouts aria-label="収益情報を更新" testId="wallet-payouts-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="wallet-payouts-notice")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護モード: 出金機能の制限", subtitle=(payoutData.minorNotice != "" ? payoutData.minorNotice : "18歳未満のアカウントでは出金先口座の設定および出金申請はできません。収益の集計のみ確認できます。"), badge="出金ブロック", cardId="wallet-payouts-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-payouts-overview-card"
+            text "収益サマリー" font="-exact-headline" color="text.primary" min-width=0
+            StatRow(label="出金可能な収益", value=`${payoutData.summary.available} コイン`)
+            StatRow(label="審査中・処理待ち", value=`${payoutData.summary.pendingPayout} コイン`)
+            StatRow(label="これまでの累計収益", value=`${payoutData.summary.lifetimeEarned} コイン`)
+            StatRow(label="これまでの出金済み", value=`${payoutData.summary.lifetimePaidOut} コイン`)
+            StatBar(label="最低出金額までの進捗", value=`${payoutData.summary.progressPercent}%`, fraction=walletClampFraction(payoutData.summary.progressPercent), tint=none)
+            text payoutData.summary.terms.termsLabel font="-exact-caption1" color="text.secondary" min-width=0 testId="wallet-payouts-terms"
+            if payoutData.summary.coinsToMinimum > 0
+              text `あと ${payoutData.summary.coinsToMinimum} コインで最低出金額（${payoutData.summary.terms.minCoins}コイン）に達します。` font="-exact-caption1" color="accent.fill" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-payouts-breakdown-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "期間別内訳" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              row flex-wrap="wrap" gap=6 min-width=0
+                button press=setRange("7d") buttonStyle=(range == "7d" ? "filled" : "bordered") testId="wallet-payouts-range-7d"
+                  text "7日"
+                button press=setRange("30d") buttonStyle=(range == "30d" ? "filled" : "bordered") testId="wallet-payouts-range-30d"
+                  text "30日"
+                button press=setRange("12m") buttonStyle=(range == "12m" ? "filled" : "bordered") testId="wallet-payouts-range-12m"
+                  text "12か月"
+            StatRow(label="期間内の受取収益（純額）", value=`${payoutData.summary.periodNet} コイン`)
+            StatRow(label="総額 / 手数料 / 件数", value=`${payoutData.summary.periodGross} / ${payoutData.summary.periodFee} / ${payoutData.summary.periodCount}件`)
+            if payoutData.summary.byReason.length == 0
+              text "この期間の収益内訳はまだありません。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              for r in payoutData.summary.byReason key=r.reason
+                column gap=4 min-width=0 testId=`wallet-payouts-reason-${r.reason}`
+                  StatBar(label=`${r.label} (${r.count}件)`, value=`${r.net} コイン`, fraction=walletClampFraction(r.sharePercent), tint=none)
+
+          if not effectiveMinor
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-payouts-account-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "受け取り口座の設定" font="-exact-headline" color="text.primary" min-width=0
+                  text (payoutData.account.configured ? `${payoutData.account.methodLabel}: ${payoutData.account.destination}` : "出金先の口座や受け取り方法が未設定です") font="-exact-caption1" color="text.secondary" min-width=0
+                button press=toggleAccountForm buttonStyle="bordered" testId="wallet-payouts-account-toggle"
+                  text (showAccountForm ? "閉じる" : (payoutData.account.configured ? "変更する" : "設定する"))
+              if showAccountForm
+                column gap=8 padding-top=4 min-width=0 testId="wallet-payouts-account-form"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text "受け取り方法" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                    select value=`${accountMethod}` change=pickAccountMethod aria-label="受け取り方法" testId="wallet-payouts-account-method" min-width=0
+                      option "銀行振込" value="1"
+                      option "PayPal" value="2"
+                      option "ギフトカード" value="3"
+                      option "その他" value="4"
+                  input type="text" value=accountDestination input=editAccountDestination placeholder="銀行口座・PayPalメールアドレス等" aria-label="受け取り先情報" testId="wallet-payouts-account-dest"
+                  input type="text" value=accountNote input=editAccountNote placeholder="口座メモ（任意）" aria-label="口座メモ" testId="wallet-payouts-account-note"
+                  button press=submitAccount buttonStyle="filled" testId="wallet-payouts-account-save"
+                    text (pending(accountMut) ? "保存中..." : "受け取り口座を保存")
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-payouts-form-card"
+              text "出金を申請する" font="-exact-headline" color="text.primary" min-width=0
+              if payoutData.summary.hasOpenRequest
+                text "現在進行中の出金申請が1件あるため、完了または取り消し後に次の申請ができます。" font="-exact-footnote" color="accent.fill" min-width=0 testId="wallet-payouts-open-warning"
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                input type="text" value=reqCoinsText input=editReqCoins inputmode="numeric" placeholder=`コイン数 (${payoutData.summary.terms.minCoins}以上)` aria-label="出金コイン数" flex="1 1 10rem" min-width=0 testId="wallet-payouts-req-coins"
+                button press=fillMaxCoins buttonStyle="bordered" testId="wallet-payouts-req-max"
+                  text "全額入力"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "受け取り方法" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                select value=`${effectiveReqMethod}` change=pickReqMethod aria-label="出金申請の受け取り方法" testId="wallet-payouts-req-method" min-width=0
+                  option "銀行振込" value="1"
+                  option "PayPal" value="2"
+                  option "ギフトカード" value="3"
+                  option "その他" value="4"
+              input type="text" value=effectiveReqDest input=editReqDestination placeholder="受け取り先（銀行口座 / PayPal / メール）" aria-label="出金受け取り先" testId="wallet-payouts-req-dest"
+              if payoutData.account.configured
+                button press=applySavedAccount buttonStyle="borderless" testId="wallet-payouts-req-use-saved"
+                  text `保存済みの口座（${payoutData.account.methodLabel}）を反映`
+              input type="text" value=reqNote input=editReqNote placeholder="運営への連絡事項（任意・500文字以内）" aria-label="運営へのメッセージ" testId="wallet-payouts-req-note"
+              text "申請したコインは審査完了までロックされます。審査は運営が確認後に行われます。" font="-exact-caption2" color="text.secondary" min-width=0
+              button press=submitPayoutRequest buttonStyle="filled" testId="wallet-payouts-req-submit"
+                text (pending(requestMut) ? "申請中..." : "出金を申請する")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-payouts-requests-card"
+            text `出金申請履歴 (${payoutData.requests.length})` font="-exact-headline" color="text.primary" min-width=0
+            if pending(payoutData) and payoutData.requests.length == 0
+              text "出金履歴を読み込み中..." font="-exact-footnote" color="text.secondary"
+            else if payoutData.requests.length == 0
+              EmptyState(symbol="symbol:document", title="出金申請はまだありません", message="収益が最低出金額に達するとここから申請できます。")
+            else
+              for req in payoutData.requests key=req.id
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`wallet-payout-item-${req.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 9rem" min-width=0 gap=2
+                      text `${req.coins} コイン (${req.payoutLabel})` font="-exact-headline" color="text.primary" min-width=0
+                      text `${req.methodLabel} ・ ${req.createdAtLabel}` font="-exact-caption2" color="text.secondary" min-width=0
+                    text req.statusLabel font="-exact-caption1" font-weight=700 color=(req.status == "paid" or req.status == "approved" ? "status.success" : req.status == "rejected" ? "status.danger" : "accent.fill")
+                  if req.destination != ""
+                    text `受取先: ${req.destination}` font="-exact-caption1" color="text.secondary" min-width=0
+                  if req.reviewNote != ""
+                    text `運営メモ: ${req.reviewNote}` font="-exact-caption1" color=(req.status == "rejected" ? "status.danger" : "text.primary") min-width=0
+                  if req.paymentReference != ""
+                    text `支払控え: ${req.paymentReference}` font="-exact-caption2" color="text.secondary" min-width=0
+                  if req.canCancel
+                    button press=cancelPayout(req.id) buttonStyle="bordered" destructive=true disabled=busy testId=`wallet-payout-cancel-${req.id}`
+                      text "申請を取り消す"
+
+            if payoutData.hasMore or cursor != ""
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                if cursor != ""
+                  button press=firstPage buttonStyle="bordered" testId="wallet-payouts-first-page"
+                    text "最初のページへ"
+                if payoutData.hasMore and payoutData.nextCursor != ""
+                  button press=nextPage buttonStyle="bordered" testId="wallet-payouts-next-page"
+                    text "次のページを見る"
+
+component WalletGiftsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state tab = "received"
+  state selectedChannelId = ""
+  state cursor = ""
+  state showSendForm = false
+  state streamIdDraft = ""
+  state coinsDraft = "100"
+  state messageDraft = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource giftsData = walletLoadGifts(authGen, isMinor, tab, selectedChannelId, cursor) when authGen > 0 as shape WalletGiftsData else empty()
+  resource time = exactTime() as shape Time
+
+  mutation bonusMut as shape WalletActionReply refreshes giftsData then afterBonus
+  mutation sendGiftMut as shape WalletGiftReply refreshes giftsData then afterSendGift
+
+  derive effectiveMinor = isMinor or giftsData.minorBlocked
+  derive busy = pending(bonusMut) or pending(sendGiftMut)
+  derive activeNotice = noticeMsg != "" ? noticeMsg : giftsData.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (giftsData.error != "")
+  derive activeItems = tab == "sent" ? giftsData.sentGifts : giftsData.receivedGifts
+  derive activeHasMore = tab == "sent" ? giftsData.sentHasMore : giftsData.receivedHasMore
+  derive activeNextCursor = tab == "sent" ? giftsData.sentNextCursor : giftsData.receivedNextCursor
+
+  action reloadGifts
+    noticeMsg = ""
+    noticeIsError = false
+    refresh giftsData
+
+  action setTab(nextTab: string)
+    tab = nextTab
+    cursor = ""
+
+  action pickChannel(v: string)
+    selectedChannelId = v
+    cursor = ""
+
+  action nextPage
+    if activeHasMore and activeNextCursor != ""
+      cursor = activeNextCursor
+
+  action firstPage
+    cursor = ""
+
+  action claimDailyBonus
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send bonusMut = walletClaimDailyBonus()
+
+  action afterBonus
+    match bonusMut
+      case some(r)
+        if r.ok
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleSendForm
+    showSendForm = not showSendForm
+
+  action editStreamId(v: string)
+    streamIdDraft = v
+
+  action pickPresetCoins(v: string)
+    coinsDraft = v
+
+  action editCoins(v: string)
+    coinsDraft = v
+
+  action editMessage(v: string)
+    messageDraft = v
+
+  action submitSendGift
+    if not busy
+      if effectiveMinor
+        noticeMsg = "未成年保護モードが有効なため、ギフト（投げ銭）の送信はできません。"
+        noticeIsError = true
+      else
+        let coins = walletParseInt(coinsDraft, 0)
+        if streamIdDraft.trim() == ""
+          noticeMsg = "配信IDを入力してください。"
+          noticeIsError = true
+        else if coins <= 0
+          noticeMsg = "贈るコイン数を1以上の数字で入力してください。"
+          noticeIsError = true
+        else
+          noticeMsg = ""
+          noticeIsError = false
+          send sendGiftMut = walletSendGift(streamIdDraft, coins, messageDraft, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action afterSendGift
+    match sendGiftMut
+      case some(r)
+        if r.ok
+          messageDraft = ""
+          showSendForm = false
+          noticeMsg = r.message
+          noticeIsError = false
+        else
+          noticeMsg = r.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="wallet-gifts-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="wallet-gifts-back"
+          image "symbol:back"
+        text "ギフトと特典" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadGifts aria-label="ギフト履歴を更新" testId="wallet-gifts-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="wallet-gifts-notice")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護モード: ギフト送信の制限", subtitle=(giftsData.minorNotice != "" ? giftsData.minorNotice : "18歳未満のアカウントではライブギフトの送信や有料課金は制限されています。受け取り履歴や無料ログインボーナスは利用できます。"), badge="制限中", cardId="wallet-gifts-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="wallet-gifts-stats-card"
+            text "クリエイターギフト統計" font="-exact-headline" color="text.primary" min-width=0
+            StatRow(label="受け取ったギフト総額", value=`${giftsData.receivedTotalCoins} コイン`)
+            StatRow(label="クリエイター純収益", value=`${giftsData.receivedTotalNetCoins} コイン`)
+            StatRow(label="ギフト収益（累計集計）", value=`${giftsData.earningsGiftNet} コイン (${giftsData.earningsGiftCount}件)`)
+            StatRow(label="プラットフォーム手数料", value=`${giftsData.platformFeePercent}%`)
+            StatRow(label="保有コイン残高", value=`${giftsData.balanceCoins} コイン`)
+            row flex-wrap="wrap" gap=8 min-width=0
+              if giftsData.bonusClaimable
+                button press=claimDailyBonus buttonStyle="filled" testId="wallet-gifts-bonus-claim"
+                  text (pending(bonusMut) ? "受取中..." : `今日のログインボーナス (+${giftsData.bonusNextCoins}コイン)`)
+              button press=openRoute("/me/wallet/payouts") buttonStyle="bordered" testId="wallet-gifts-go-payouts"
+                text "収益・出金画面へ"
+
+          if not effectiveMinor
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="wallet-gifts-send-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "ライブ配信へギフトを贈る" font="-exact-headline" color="text.primary" min-width=0
+                  text `対応範囲: ${giftsData.minGiftCoins} 〜 ${giftsData.maxGiftCoins} コイン` font="-exact-caption1" color="text.secondary" min-width=0
+                button press=toggleSendForm buttonStyle="bordered" testId="wallet-gifts-send-toggle"
+                  text (showSendForm ? "閉じる" : "ギフトを送る")
+              if showSendForm
+                column gap=8 padding-top=4 min-width=0 testId="wallet-gifts-send-form"
+                  input type="text" value=streamIdDraft input=editStreamId placeholder="配信IDまたはショートID" aria-label="配信ID" testId="wallet-gifts-send-stream"
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    button press=pickPresetCoins("100") buttonStyle=(coinsDraft == "100" ? "filled" : "bordered") testId="wallet-gifts-preset-100"
+                      text "100コイン"
+                    button press=pickPresetCoins("500") buttonStyle=(coinsDraft == "500" ? "filled" : "bordered") testId="wallet-gifts-preset-500"
+                      text "500コイン"
+                    button press=pickPresetCoins("1000") buttonStyle=(coinsDraft == "1000" ? "filled" : "bordered") testId="wallet-gifts-preset-1000"
+                      text "1000コイン"
+                    button press=pickPresetCoins("5000") buttonStyle=(coinsDraft == "5000" ? "filled" : "bordered") testId="wallet-gifts-preset-5000"
+                      text "5000コイン"
+                  input type="text" value=coinsDraft input=editCoins inputmode="numeric" placeholder="贈るコイン数" aria-label="贈るコイン数" testId="wallet-gifts-send-coins"
+                  input type="text" value=messageDraft input=editMessage placeholder="応援メッセージ（任意・200文字以内）" aria-label="応援メッセージ" testId="wallet-gifts-send-message"
+                  button press=submitSendGift buttonStyle="filled" testId="wallet-gifts-send-submit"
+                    text (pending(sendGiftMut) ? "送信中..." : "ギフトを送信する")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="wallet-gifts-tabs"
+            button press=setTab("received") buttonStyle=(tab == "received" ? "filled" : "bordered") testId="wallet-gifts-tab-received"
+              text "受け取ったギフト"
+            button press=setTab("sent") buttonStyle=(tab == "sent" ? "filled" : "bordered") testId="wallet-gifts-tab-sent"
+              text "贈ったギフト"
+
+          if tab == "received" and giftsData.channels.length > 1
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "対象チャンネル" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=giftsData.selectedChannelId change=pickChannel aria-label="対象チャンネル" testId="wallet-gifts-channel-select" min-width=0
+                for ch in giftsData.channels key=ch.id
+                  option ch.name value=ch.id
+
+          if pending(giftsData) and activeItems.length == 0
+            column padding=20 align-items="center" min-width=0 testId="wallet-gifts-loading"
+              text "ギフト履歴を読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if activeItems.length == 0
+            EmptyState(symbol="symbol:star", title=(tab == "received" ? "受け取ったギフトはまだありません" : "贈ったギフトはまだありません"), message=(tab == "received" ? "チャンネルのライブ配信でギフトを受け取ると、ここに記録が表示されます。" : "ライブ配信からクリエイターにギフトを贈ると、ここに表示されます。"))
+              button press=openRoute("/live") buttonStyle="bordered" testId="wallet-gifts-empty-live"
+                text "ライブ配信を見る"
+          else
+            column gap=8 min-width=0 testId="wallet-gifts-list"
+              for g in activeItems key=g.id
+                column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`wallet-gift-item-${g.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 9rem" min-width=0 gap=2
+                      text (g.direction == "received" ? g.senderName : (g.channelName != "" ? g.channelName : "ライブ配信チャンネル")) font="-exact-headline" color="text.primary" min-width=0
+                      text (g.streamTitle != "" ? g.streamTitle : "配信") font="-exact-caption1" color="text.secondary" min-width=0
+                    column align-items="flex-end" gap=2 min-width=0
+                      text `${g.coins} コイン` font="-exact-headline" font-weight=700 color="accent.fill"
+                      if g.direction == "received" and g.netCoins > 0
+                        text `収益 +${g.netCoins}` font="-exact-caption2" color="status.success"
+                  if g.message != ""
+                    text g.message font="-exact-subheadline" white-space="pre-wrap" color="text.primary" min-width=0
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `Tier ${g.tier} ・ ${g.createdAtLabel}` font="-exact-caption2" color="text.secondary" flex="1 1 8rem" min-width=0
+                    if g.streamId != ""
+                      button press=openRoute(`/live/${g.streamId}`) buttonStyle="borderless" testId=`wallet-gift-open-stream-${g.id}`
+                        text "配信を開く"
+
+          if activeHasMore or cursor != ""
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId="wallet-gifts-pagination"
+              if cursor != ""
+                button press=firstPage buttonStyle="bordered" testId="wallet-gifts-first-page"
+                  text "最初のページへ"
+              if activeHasMore and activeNextCursor != ""
+                button press=nextPage buttonStyle="bordered" testId="wallet-gifts-next-page"
+                  text "次のページを見る"

@@ -1,0 +1,1183 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape MiniAppScopeItem
+  scope: string
+  label: string
+  description: string
+  domain: string
+  write: bool
+  sensitive: bool
+  financial: bool
+  granted: bool
+  blockedForMinor: bool
+
+shape MiniAppSummaryItem
+  id: string
+  name: string
+  iconUrl: string
+  initial: string
+  launchUrl: string
+  origin: string
+  launchUrlSafe: bool
+  launchUrlWarning: string
+  developerId: string
+  developerHandle: string
+  developerName: string
+  developerVerified: bool
+  category: string
+  categoryLabel: string
+  scopesCsv: string
+  scopeCount: number
+  grantedScopesCsv: string
+  grantedCount: number
+  installed: bool
+  pinned: bool
+  recent: bool
+  launchCount: number
+  lastLaunchedMs: number
+  lastLaunchedLabel: string
+  ageRestricted: bool
+  hasFinancialScope: bool
+  minorBlocked: bool
+  minorReason: string
+  stateLabel: string
+
+shape MiniAppCategoryOption
+  key: string
+  label: string
+  count: number
+
+shape MiniAppReviewQueueItem
+  appId: string
+  appName: string
+  draftName: string
+  draftLaunchUrl: string
+  draftLaunchUrlSafe: bool
+  draftScopesCsv: string
+  ownerId: string
+  ownerHandle: string
+  ownerName: string
+  stateCode: string
+  stateLabel: string
+  revision: number
+  reviewNote: string
+  submittedAtLabel: string
+  hasLiveCopy: bool
+  liveLaunchUrl: string
+  isOwnApp: bool
+
+shape MiniAppsHomeResult
+  pinned: MiniAppSummaryItem[]
+  installed: MiniAppSummaryItem[]
+  recent: MiniAppSummaryItem[]
+  recommended: MiniAppSummaryItem[]
+  reviewQueue: MiniAppReviewQueueItem[]
+  installedCount: number
+  pinnedCount: number
+  recentCount: number
+  authorizedCount: number
+  filteredMinorCount: number
+  canModerate: bool
+  pendingReviewCount: number
+  error: string
+
+shape MiniAppsStoreResult
+  query: string
+  category: string
+  apps: MiniAppSummaryItem[]
+  categories: MiniAppCategoryOption[]
+  nextCursor: string
+  hasMore: bool
+  totalVisible: number
+  filteredMinorCount: number
+  error: string
+
+shape MiniAppAuthorizedItem
+  appId: string
+  name: string
+  description: string
+  iconUrl: string
+  initial: string
+  homepageUrl: string
+  homepageUrlSafe: bool
+  privacyPolicyUrl: string
+  ownerHandle: string
+  ownerName: string
+  ownerVerified: bool
+  userCount: number
+  sourceKind: string
+  sourceLabel: string
+  scopes: MiniAppScopeItem[]
+  scopeCount: number
+  hasSensitiveScope: bool
+  hasFinancialScope: bool
+  minorFlagged: bool
+  authorizedAtMs: number
+  authorizedAtLabel: string
+  lastUsedAtMs: number
+  lastUsedAtLabel: string
+
+shape MiniAppsPermsResult
+  items: MiniAppAuthorizedItem[]
+  totalCount: number
+  oauthCount: number
+  miniappGrantCount: number
+  sensitiveCount: number
+  minorFlaggedCount: number
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape MiniAppCommentReviewItem
+  id: string
+  authorHandle: string
+  authorName: string
+  authorVerified: bool
+  text: string
+  likeCount: number
+  createdAtMs: number
+  createdAtLabel: string
+  isAuthor: bool
+
+shape MiniAppManifestReviewInfo
+  available: bool
+  stateCode: string
+  stateLabel: string
+  revision: number
+  reviewNote: string
+  submittedAtLabel: string
+  reviewedAtLabel: string
+  approvedAtLabel: string
+
+shape MiniAppDetailResult
+  found: bool
+  app: MiniAppSummaryItem
+  description: string
+  homepageUrl: string
+  homepageUrlSafe: bool
+  privacyPolicyUrl: string
+  privacyPolicyUrlSafe: bool
+  userCount: number
+  createdAtLabel: string
+  scopes: MiniAppScopeItem[]
+  grantedScopesCsv: string
+  manifestReview: MiniAppManifestReviewInfo
+  likeCount: number
+  commentCount: number
+  viewerLiked: bool
+  interactionsEnabled: bool
+  commentsEnabled: bool
+  reviews: MiniAppCommentReviewItem[]
+  reportedInSession: bool
+  sandboxFlags: string
+  cspRule: string
+  bridgeMethodsCsv: string
+  error: string
+
+shape MiniAppLaunchResult
+  ok: bool
+  appId: string
+  appName: string
+  sessionId: string
+  resolvedUrl: string
+  origin: string
+  cardPath: string
+  sandboxFlags: string
+  cspRule: string
+  grantedScopesCsv: string
+  launchedAtMs: number
+  launchedAtLabel: string
+  launchCount: number
+  signInReady: bool
+  message: string
+  error: string
+
+shape MiniAppActionResult
+  ok: bool
+  action: string
+  appId: string
+  targetId: string
+  active: bool
+  message: string
+  error: string
+
+shape MiniAppSignInResult
+  ok: bool
+  appId: string
+  code: string
+  message: string
+  error: string
+
+component MiniAppIconTile
+  props
+    iconUrl: string
+    name: string
+    initial: string
+  view
+    if iconUrl != ""
+      image iconUrl alt=name width=48 height=48 object-fit="cover" border-radius=12
+    else
+      column padding=12 border-radius=12 background-color="surface.subtle" align-items="center" justify-content="center"
+        image "symbol:sparkles" font-size="1.25rem" color="accent.fill" aria-hidden=true
+
+component MiniAppSummaryCard
+  props
+    app: MiniAppSummaryItem
+    cardTestId: string
+    openRoute: action
+  view
+    button press=openRoute(`/miniapps/${app.id}`) appearance="none" width="100%" box-sizing="border-box" padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(app.pinned ? "accent.fill" : "border.hairline") min-width=0 testId=cardTestId
+      row width="100%" flex-wrap="wrap" align-items="center" gap=10 min-width=0
+        MiniAppIconTile(iconUrl=app.iconUrl, name=app.name, initial=app.initial)
+        column flex="1 1 10rem" min-width=0 gap=4 text-align="left" align-items="stretch"
+          row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+            text (app.name != "" ? app.name : "ミニアプリ") font="-exact-headline" color="text.primary" min-width=0
+            if app.developerVerified
+              text "認証済み" font="-exact-caption2" font-weight=700 color="accent.fill"
+            if app.pinned
+              text "ピン留め" font="-exact-caption2" font-weight=700 color="status.success"
+            if not app.launchUrlSafe
+              text "要URL確認" font="-exact-caption2" font-weight=700 color="status.danger"
+          text `${app.developerName}${app.developerHandle != "" ? ` (@${app.developerHandle})` : ""} ・ ${app.categoryLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+          if app.scopesCsv != ""
+            text `要求権限: ${app.scopesCsv}` font="-exact-caption2" color="text.secondary" min-width=0
+        row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+          text app.stateLabel font="-exact-caption1" font-weight=700 color=(app.minorBlocked or not app.launchUrlSafe ? "status.danger" : (app.installed or app.pinned ? "status.success" : "accent.fill"))
+          image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+
+component MiniAppsHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state showModQueue = false
+  state rejectAppId = ""
+  state rejectAppName = ""
+  state rejectRevision = 0
+  state rejectNote = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource homeRes = miniappsLoadHome(isMinor, authGen) when authGen > 0 as shape MiniAppsHomeResult else empty()
+
+  mutation actOp as shape MiniAppActionResult refreshes homeRes then afterActOp
+
+  derive busy = pending(actOp)
+  derive activeNotice = noticeText != "" ? noticeText : homeRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (homeRes.error != "")
+
+  action reloadHome
+    noticeText = ""
+    noticeIsError = false
+    refresh homeRes
+
+  action togglePin(appId: string)
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsTogglePin(appId)
+
+  action clearRecent(appId: string)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsClearRecent(appId)
+
+  action toggleModQueue
+    showModQueue = not showModQueue
+
+  action approveManifest(appId: string, revision: number)
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsModerateReview(appId, revision, true, "")
+
+  action openRejectDialog(appId: string, appName: string, revision: number)
+    rejectAppId = appId
+    rejectAppName = appName
+    rejectRevision = revision
+    rejectNote = ""
+    showModal("miniapps-home-reject-dialog")
+
+  action setRejectNote(v: string)
+    rejectNote = v
+
+  action confirmRejectManifest
+    if rejectAppId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsModerateReview(rejectAppId, rejectRevision, false, rejectNote)
+      close("miniapps-home-reject-dialog")
+
+  action afterActOp
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if res.action == "reject_manifest"
+            rejectAppId = ""
+            rejectAppName = ""
+            rejectRevision = 0
+            rejectNote = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="miniapps-home-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="miniapps-home-back"
+          image "symbol:back"
+        text "ミニアプリ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/miniapps/store") aria-label="ミニアプリストア" testId="miniapps-home-header-store"
+          image "symbol:search"
+        button press=openRoute("/miniapps/perms") aria-label="連携と権限" testId="miniapps-home-header-perms"
+          image "symbol:lock"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" align-items="center" gap=8 min-width=0 testId="miniapps-home-shortcuts"
+            button press=openRoute("/miniapps/store") buttonStyle="filled" testId="miniapps-home-go-store"
+              image "symbol:search" font-size="-exact-subheadline"
+              text "ストアで探す"
+            button press=openRoute("/miniapps/perms") buttonStyle="bordered" testId="miniapps-home-go-perms"
+              image "symbol:lock" font-size="-exact-subheadline"
+              text "連携・権限管理"
+            if homeRes.canModerate
+              button press=toggleModQueue buttonStyle=(showModQueue ? "filled" : "bordered") testId="miniapps-home-toggle-mod"
+                image "symbol:checkmark" font-size="-exact-subheadline"
+                text `審査キュー (${homeRes.pendingReviewCount})`
+            button press=reloadHome buttonStyle="borderless" aria-label="更新" testId="miniapps-home-refresh"
+              image "symbol:refresh"
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle=(homeRes.filteredMinorCount > 0 ? `未認証・年齢制限・決済権限を含む${homeRes.filteredMinorCount}件のミニアプリを非表示にしました。` : "認証済みの安全なミニアプリのみ利用できます。決済や年齢制限のある機能は制限されています。"), badge="保護中", cardId="miniapps-home-minor-card")
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="miniapps-home-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="miniapps-home-stats"
+            StatRow(label="追加済みミニアプリ", value=`${homeRes.installedCount}件`)
+            StatRow(label="ピン留め / 最近使用", value=`${homeRes.pinnedCount}件 / ${homeRes.recentCount}件`)
+            StatRow(label="連携中のOAuthアプリ", value=`${homeRes.authorizedCount}件`)
+
+          if showModQueue and homeRes.canModerate
+            column gap=8 min-width=0 testId="miniapps-home-mod-section"
+              text `審査待ちマニフェスト (${homeRes.reviewQueue.length}件)` font="-exact-headline" color="text.primary" min-width=0
+              if homeRes.reviewQueue.length == 0
+                EmptyState(symbol="symbol:checkmark", title="審査待ちはありません", message="現在、審査キューは空です。")
+              else
+                for rq in homeRes.reviewQueue key=rq.appId
+                  column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`miniapps-mod-item-${rq.appId}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text rq.draftName font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                      text `Rev.${rq.revision} ・ ${rq.stateLabel}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text `申請者: ${rq.ownerName}${rq.ownerHandle != "" ? ` (@${rq.ownerHandle})` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                    text `起動URL: ${rq.draftLaunchUrl}` font="-exact-caption2" color=(rq.draftLaunchUrlSafe ? "text.secondary" : "status.danger") min-width=0
+                    if rq.draftScopesCsv != ""
+                      text `要求スコープ: ${rq.draftScopesCsv}` font="-exact-caption2" color="text.secondary" min-width=0
+                    if rq.isOwnApp
+                      text "自分が作成したアプリは審査できません。" font="-exact-caption1" color="text.secondary" min-width=0
+                    else
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=approveManifest(rq.appId, rq.revision) buttonStyle="filled" testId=`miniapps-mod-approve-${rq.appId}`
+                          text "承認して公開"
+                        button press=openRejectDialog(rq.appId, rq.draftName, rq.revision) buttonStyle="bordered" destructive=true disabled=busy testId=`miniapps-mod-reject-${rq.appId}`
+                          text "却下する"
+
+          if pending(homeRes) and homeRes.installed.length == 0 and homeRes.recent.length == 0 and homeRes.recommended.length == 0
+            text "ミニアプリを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="miniapps-home-loading"
+          else
+            if homeRes.pinned.length > 0
+              column gap=8 min-width=0 testId="miniapps-home-pinned-section"
+                text `ピン留め (${homeRes.pinned.length}件)` font="-exact-headline" color="text.primary" min-width=0
+                for app in homeRes.pinned key=app.id
+                  column gap=6 min-width=0 testId=`miniapps-home-pinned-${app.id}`
+                    MiniAppSummaryCard(app=app, cardTestId=`miniapps-home-pinned-card-${app.id}`, openRoute=openRoute)
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(`/miniapps/${app.id}`) buttonStyle="bordered" testId=`miniapps-home-pinned-open-${app.id}`
+                        image "symbol:play" font-size="-exact-subheadline"
+                        text "詳細・起動"
+                      button press=togglePin(app.id) buttonStyle="borderless" disabled=busy testId=`miniapps-home-pinned-unpin-${app.id}`
+                        image "symbol:pin" font-size="-exact-subheadline"
+                        text "ピン解除"
+
+            if homeRes.recent.length > 0
+              column gap=8 min-width=0 testId="miniapps-home-recent-section"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text `最近つかったミニアプリ (${homeRes.recent.length}件)` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=clearRecent("") buttonStyle="borderless" disabled=busy testId="miniapps-home-recent-clear-all"
+                    text "すべて消す"
+                for app in homeRes.recent key=app.id
+                  column gap=6 min-width=0 testId=`miniapps-home-recent-${app.id}`
+                    MiniAppSummaryCard(app=app, cardTestId=`miniapps-home-recent-card-${app.id}`, openRoute=openRoute)
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${app.launchCount}回起動${app.lastLaunchedLabel != "" ? ` ・ ${app.lastLaunchedLabel}` : ""}` font="-exact-caption2" color="text.secondary" flex="1 1 8rem" min-width=0
+                      button press=clearRecent(app.id) buttonStyle="borderless" disabled=busy testId=`miniapps-home-recent-remove-${app.id}`
+                        text "履歴から外す"
+
+            column gap=8 min-width=0 testId="miniapps-home-installed-section"
+              text `追加済みミニアプリ (${homeRes.installed.length}件)` font="-exact-headline" color="text.primary" min-width=0
+              if homeRes.installed.length == 0
+                EmptyState(symbol="symbol:sparkles", title="追加済みのミニアプリがありません", message="ミニアプリストアから便利なツールやともだちと遊べるアプリを追加しましょう。")
+                  button press=openRoute("/miniapps/store") buttonStyle="filled" testId="miniapps-home-empty-store"
+                    text "ストアを見る"
+              else
+                for app in homeRes.installed key=app.id
+                  column gap=6 min-width=0 testId=`miniapps-home-installed-${app.id}`
+                    MiniAppSummaryCard(app=app, cardTestId=`miniapps-home-installed-card-${app.id}`, openRoute=openRoute)
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(`/miniapps/${app.id}`) buttonStyle="bordered" testId=`miniapps-home-installed-open-${app.id}`
+                        image "symbol:play" font-size="-exact-subheadline"
+                        text "ひらく"
+                      button press=togglePin(app.id) buttonStyle="bordered" disabled=busy testId=`miniapps-home-installed-pin-${app.id}`
+                        image "symbol:pin" font-size="-exact-subheadline"
+                        text (app.pinned ? "ピン解除" : "ピン留め")
+
+            if homeRes.recommended.length > 0
+              column gap=8 min-width=0 testId="miniapps-home-recommended-section"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "ストアのおすすめ" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=openRoute("/miniapps/store") buttonStyle="borderless" testId="miniapps-home-more-store"
+                    text "ストアを見る"
+                for app in homeRes.recommended key=app.id
+                  MiniAppSummaryCard(app=app, cardTestId=`miniapps-home-rec-${app.id}`, openRoute=openRoute)
+
+      dialog id="miniapps-home-reject-dialog" aria-label="ミニアプリを却下する" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text `「${rejectAppName}」の審査を却下` font="-exact-headline" color="text.primary" min-width=0
+          text "却下理由（開発者に通知されます・必須）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=rejectNote input=setRejectNote rows=3 maxlength=500 placeholder="例: 起動URLやプライバシー説明が不十分です" aria-label="却下理由" min-width=0 testId="miniapps-home-reject-note"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="miniapps-home-reject-dialog" command="close" buttonStyle="bordered" testId="miniapps-home-reject-cancel"
+              text "キャンセル"
+            button press=confirmRejectManifest buttonStyle="bordered" destructive=true disabled=busy testId="miniapps-home-reject-confirm"
+              text "却下を確定"
+
+component MiniAppsStoreScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state searchDraft = ""
+  state activeQuery = ""
+  state category = "all"
+  state cursor = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource storeRes = miniappsLoadStore(activeQuery, category, isMinor, cursor, authGen) when authGen > 0 as shape MiniAppsStoreResult else empty()
+
+  mutation installOp as shape MiniAppActionResult refreshes storeRes then afterInstallOp
+  mutation pinOp as shape MiniAppActionResult refreshes storeRes then afterPinOp
+
+  derive busy = pending(installOp) or pending(pinOp)
+  derive activeNotice = noticeText != "" ? noticeText : storeRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (storeRes.error != "")
+
+  action editSearch(v: string)
+    searchDraft = v
+
+  action submitSearch
+    noticeText = ""
+    noticeIsError = false
+    cursor = ""
+    activeQuery = searchDraft.trim()
+
+  action clearFilters
+    noticeText = ""
+    noticeIsError = false
+    searchDraft = ""
+    activeQuery = ""
+    category = "all"
+    cursor = ""
+
+  action pickCategory(next: string)
+    noticeText = ""
+    noticeIsError = false
+    cursor = ""
+    category = next
+
+  action reloadStore
+    noticeText = ""
+    noticeIsError = false
+    cursor = ""
+    refresh storeRes
+
+  action nextPage
+    if storeRes.hasMore and storeRes.nextCursor != ""
+      cursor = storeRes.nextCursor
+
+  action installApp(appId: string)
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send installOp = miniappsInstallApp(appId, isMinor, time.epochAtZero + performanceNow())
+
+  action togglePin(appId: string)
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send pinOp = miniappsTogglePin(appId)
+
+  action afterInstallOp
+    match installOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action afterPinOp
+    match pinOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="miniapps-store-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="miniapps-store-back"
+          image "symbol:back"
+        text "ミニアプリストア" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/miniapps") aria-label="マイミニアプリ" testId="miniapps-store-header-home"
+          image "symbol:list"
+        button press=openRoute("/miniapps/perms") aria-label="連携と権限" testId="miniapps-store-header-perms"
+          image "symbol:lock"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="miniapps-store-search-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=searchDraft input=editSearch submit=submitSearch maxlength=50 placeholder="ミニアプリ名で検索" aria-label="ミニアプリを検索" flex="1 1 10rem" min-width=0 testId="miniapps-store-search-input"
+              button press=submitSearch buttonStyle="filled" testId="miniapps-store-search-btn"
+                text "検索"
+              if activeQuery != "" or category != "all"
+                button press=clearFilters buttonStyle="bordered" testId="miniapps-store-clear-btn"
+                  text "クリア"
+              button press=reloadStore buttonStyle="borderless" aria-label="更新" testId="miniapps-store-refresh"
+                image "symbol:refresh"
+
+            row flex-wrap="wrap" gap=8 min-width=0 testId="miniapps-store-categories"
+              if storeRes.categories.length > 0
+                for cat in storeRes.categories key=cat.key
+                  button press=pickCategory(cat.key) buttonStyle=(category == cat.key ? "filled" : "bordered") testId=`miniapps-store-cat-${cat.key}`
+                    text `${cat.label} (${cat.count})`
+              else
+                button press=pickCategory("all") buttonStyle=(category == "all" ? "filled" : "bordered") testId="miniapps-store-cat-all"
+                  text "すべて"
+                button press=pickCategory("social") buttonStyle=(category == "social" ? "filled" : "bordered") testId="miniapps-store-cat-social"
+                  text "ともだち・交流"
+                button press=pickCategory("utility") buttonStyle=(category == "utility" ? "filled" : "bordered") testId="miniapps-store-cat-utility"
+                  text "便利ツール"
+                button press=pickCategory("games") buttonStyle=(category == "games" ? "filled" : "bordered") testId="miniapps-store-cat-games"
+                  text "ゲーム・あそび"
+                button press=pickCategory("account") buttonStyle=(category == "account" ? "filled" : "bordered") testId="miniapps-store-cat-account"
+                  text "外部連携"
+                button press=pickCategory("verified") buttonStyle=(category == "verified" ? "filled" : "bordered") testId="miniapps-store-cat-verified"
+                  text "認証済み"
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle=(storeRes.filteredMinorCount > 0 ? `未認証・年齢制限・決済権限を含む${storeRes.filteredMinorCount}件のアプリを除外して表示しています。` : "安全性が確認されたミニアプリのみ表示しています。"), badge="保護中", cardId="miniapps-store-minor-card")
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="miniapps-store-notice")
+
+          if pending(storeRes) and storeRes.apps.length == 0
+            text "ミニアプリストアを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="miniapps-store-loading"
+          else if storeRes.apps.length == 0
+            EmptyState(symbol="symbol:search", title="該当するミニアプリがありません", message="検索キーワードやカテゴリを変えて試してみてください。")
+              if activeQuery != "" or category != "all"
+                button press=clearFilters buttonStyle="bordered" testId="miniapps-store-empty-reset"
+                  text "条件をリセット"
+          else
+            text (activeQuery != "" ? `「${activeQuery}」の検索結果 (${storeRes.totalVisible}件)` : `公開中のミニアプリ (${storeRes.totalVisible}件)`) font="-exact-headline" color="text.primary" min-width=0 testId="miniapps-store-count-label"
+            for app in storeRes.apps key=app.id
+              column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`miniapps-store-item-${app.id}`
+                MiniAppSummaryCard(app=app, cardTestId=`miniapps-store-card-${app.id}`, openRoute=openRoute)
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=openRoute(`/miniapps/${app.id}`) buttonStyle="bordered" testId=`miniapps-store-detail-${app.id}`
+                    image "symbol:info" font-size="-exact-subheadline"
+                    text "詳細・起動"
+                  if app.installed
+                    button press=togglePin(app.id) buttonStyle="bordered" disabled=busy testId=`miniapps-store-pin-${app.id}`
+                      image "symbol:pin" font-size="-exact-subheadline"
+                      text (app.pinned ? "ピン解除" : "ピン留め")
+                  else if app.launchUrlSafe and not app.minorBlocked
+                    button press=installApp(app.id) buttonStyle="filled" testId=`miniapps-store-install-${app.id}`
+                      image "symbol:add" font-size="-exact-subheadline"
+                      text "追加する"
+                  else
+                    button press=openRoute(`/miniapps/${app.id}`) buttonStyle="bordered" disabled=true testId=`miniapps-store-blocked-${app.id}`
+                      text "追加不可"
+
+            if storeRes.hasMore and storeRes.nextCursor != ""
+              button press=nextPage buttonStyle="bordered" testId="miniapps-store-more"
+                text "さらに読み込む"
+
+component MiniAppsPermsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state cursor = ""
+  state revokeTargetId = ""
+  state revokeTargetName = ""
+  state revokeTargetKind = "oauth"
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource permsRes = miniappsLoadPerms(isMinor, cursor, authGen) when authGen > 0 as shape MiniAppsPermsResult else empty()
+
+  mutation revokeOp as shape MiniAppActionResult refreshes permsRes then afterRevoke
+
+  derive busy = pending(revokeOp)
+  derive activeNotice = noticeText != "" ? noticeText : permsRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (permsRes.error != "")
+
+  action reloadPerms
+    noticeText = ""
+    noticeIsError = false
+    cursor = ""
+    refresh permsRes
+
+  action nextPage
+    if permsRes.hasMore and permsRes.nextCursor != ""
+      cursor = permsRes.nextCursor
+
+  action requestRevoke(appId: string, name: string, sourceKind: string)
+    revokeTargetId = appId
+    revokeTargetName = name
+    revokeTargetKind = sourceKind
+    showModal("miniapps-perms-revoke-dialog")
+
+  action confirmRevoke
+    if revokeTargetId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send revokeOp = miniappsRevokePermission(revokeTargetId, revokeTargetKind)
+      close("miniapps-perms-revoke-dialog")
+
+  action afterRevoke
+    match revokeOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          revokeTargetId = ""
+          revokeTargetName = ""
+          revokeTargetKind = "oauth"
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="miniapps-perms-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="miniapps-perms-back"
+          image "symbol:back"
+        text "連携と権限管理" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/miniapps") aria-label="マイミニアプリ" testId="miniapps-perms-header-home"
+          image "symbol:list"
+        button press=openRoute("/miniapps/store") aria-label="ミニアプリストア" testId="miniapps-perms-header-store"
+          image "symbol:search"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="miniapps-perms-summary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "許可済みのアプリ連携" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=reloadPerms buttonStyle="borderless" aria-label="更新" testId="miniapps-perms-refresh"
+                image "symbol:refresh"
+            StatRow(label="許可中のアプリ合計", value=`${permsRes.totalCount}件`)
+            StatRow(label="OAuthアプリ / ミニアプリ権限", value=`${permsRes.oauthCount}件 / ${permsRes.miniappGrantCount}件`)
+            StatRow(label="注意が必要な権限を含むアプリ", value=`${permsRes.sensitiveCount}件`)
+
+          if isMinor
+            FeatureCard(title="未成年保護・権限チェック", subtitle=(permsRes.minorFlaggedCount > 0 ? `${permsRes.minorFlaggedCount}件のアプリに決済・機密・未認証の権限が含まれています。不要なものは取り消してください。` : "未成年保護モードが有効です。不審な連携はいつでもこの画面から取り消せます。"), badge=(permsRes.minorFlaggedCount > 0 ? "要確認" : "保護中"), cardId="miniapps-perms-minor-card")
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="miniapps-perms-notice")
+
+          if pending(permsRes) and permsRes.items.length == 0
+            text "連携済みアプリを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="miniapps-perms-loading"
+          else if permsRes.items.length == 0
+            EmptyState(symbol="symbol:lock", title="許可済みのアプリはありません", message="ミニアプリや外部アプリに権限を許可すると、ここに一覧表示されいつでも取り消せます。")
+              button press=openRoute("/miniapps/store") buttonStyle="bordered" testId="miniapps-perms-empty-store"
+                text "ストアを見る"
+          else
+            for item in permsRes.items key=item.appId
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(item.minorFlagged ? "status.danger" : "border.hairline") gap=10 min-width=0 testId=`miniapps-perms-item-${item.appId}`
+                row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                  MiniAppIconTile(iconUrl=item.iconUrl, name=item.name, initial=item.initial)
+                  column flex="1 1 10rem" min-width=0 gap=3
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      text item.name font="-exact-headline" color="text.primary" min-width=0
+                      text item.sourceLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+                      if item.ownerVerified
+                        text "認証済み" font="-exact-caption2" font-weight=700 color="status.success"
+                      if item.minorFlagged
+                        text "未成年要注意" font="-exact-caption2" font-weight=700 color="status.danger"
+                    text `提供元: ${item.ownerName}${item.ownerHandle != "" ? ` (@${item.ownerHandle})` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                    if item.authorizedAtLabel != "" or item.lastUsedAtLabel != ""
+                      text `${item.authorizedAtLabel != "" ? `許可: ${item.authorizedAtLabel}` : ""}${item.lastUsedAtLabel != "" ? ` ・ 最終利用: ${item.lastUsedAtLabel}` : ""}` font="-exact-caption2" color="text.secondary" min-width=0
+
+                if item.description != ""
+                  text item.description font="-exact-footnote" color="text.secondary" min-width=0
+
+                column gap=6 min-width=0 testId=`miniapps-perms-scopes-${item.appId}`
+                  text `許可されているスコープ (${item.scopeCount}個)` font="-exact-caption1" font-weight=700 color="text.primary" min-width=0
+                  if item.scopes.length == 0
+                    text "明示的なスコープはありません" font="-exact-caption2" color="text.secondary" min-width=0
+                  else
+                    for sc in item.scopes key=sc.scope
+                      column padding=10 border-radius=10 background-color="surface.subtle" border-width=1 border-style="solid" border-color=(sc.financial or sc.sensitive ? "status.danger" : "border.hairline") gap=3 min-width=0 testId=`miniapps-perms-scope-${item.appId}-${sc.scope}`
+                        row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                          text sc.label font="-exact-caption1" font-weight=700 color="text.primary" min-width=0
+                          text sc.scope font="-exact-caption2" color="text.secondary" min-width=0
+                          if sc.financial
+                            text "決済・金融" font="-exact-caption2" font-weight=700 color="status.danger"
+                          else if sc.sensitive
+                            text "要注意" font="-exact-caption2" font-weight=700 color="status.danger"
+                          if sc.write
+                            text "書き込み" font="-exact-caption2" color="accent.fill"
+                        if sc.description != ""
+                          text sc.description font="-exact-caption2" color="text.secondary" min-width=0
+
+                row flex-wrap="wrap" gap=8 min-width=0
+                  if item.sourceKind == "miniapp" or item.sourceKind == "both"
+                    button press=openRoute(`/miniapps/${item.appId}`) buttonStyle="bordered" testId=`miniapps-perms-detail-${item.appId}`
+                      text "ミニアプリを見る"
+                  button press=requestRevoke(item.appId, item.name, item.sourceKind) buttonStyle="bordered" destructive=true disabled=busy testId=`miniapps-perms-revoke-${item.appId}`
+                    text "アクセスを取り消す"
+
+            if permsRes.hasMore and permsRes.nextCursor != ""
+              button press=nextPage buttonStyle="bordered" testId="miniapps-perms-more"
+                text "さらに読み込む"
+
+      dialog id="miniapps-perms-revoke-dialog" role="alertdialog" aria-label="アクセス権を取り消す"
+        text `「${revokeTargetName}」へのアクセス許可を取り消しますか？このアプリが保持しているトークンや権限は即座に無効になります。`
+        button press=confirmRevoke destructive=true commandfor="miniapps-perms-revoke-dialog" command="close" testId="miniapps-perms-revoke-confirm"
+          text "取り消す"
+        button commandfor="miniapps-perms-revoke-dialog" command="close" testId="miniapps-perms-revoke-cancel"
+          text "キャンセル"
+
+component MiniAppDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state cardPathDraft = "/"
+  state sessionActive = false
+  state reviewRating = 5
+  state reviewDraft = ""
+  state reportCategory = "spam"
+  state reportReason = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource detailRes = miniappsLoadDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape MiniAppDetailResult else empty()
+
+  mutation actOp as shape MiniAppActionResult refreshes detailRes then afterActOp
+  mutation launchOp as shape MiniAppLaunchResult refreshes detailRes then afterLaunchOp
+  mutation signInOp as shape MiniAppSignInResult then afterSignInOp
+
+  derive busy = pending(actOp) or pending(launchOp) or pending(signInOp)
+  derive appId = detailRes.app.id != "" ? detailRes.app.id : itemId
+  derive activeNotice = noticeText != "" ? noticeText : detailRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (detailRes.error != "")
+  derive hasUngrantedScopes = detailRes.app.scopeCount > detailRes.app.grantedCount
+  derive launchAllowed = detailRes.app.launchUrlSafe and not detailRes.app.minorBlocked
+
+  action reloadAll
+    noticeText = ""
+    noticeIsError = false
+    refresh detailRes
+
+  action editCardPath(v: string)
+    cardPathDraft = v
+
+  action installApp
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsInstallApp(appId, isMinor, time.epochAtZero + performanceNow())
+
+  action requestUninstall
+    if appId != "" and not busy
+      if detailRes.app.grantedCount > 0
+        showModal("miniapps-detail-uninstall-dialog")
+      else
+        noticeText = ""
+        noticeIsError = false
+        send actOp = miniappsUninstallApp(appId)
+
+  action confirmUninstall
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsUninstallApp(appId)
+
+  action togglePin
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsTogglePin(appId)
+
+  action grantAllSafeScopes
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsGrantScopes(appId, "", isMinor)
+
+  action revokeAllScopes
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsRevokePermission(appId, "miniapp")
+
+  action launchSession
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send launchOp = miniappsLaunchSession(appId, cardPathDraft, isMinor, time.epochAtZero + performanceNow())
+
+  action closeSession
+    sessionActive = false
+
+  action testBridgeSignIn
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send signInOp = miniappsStartSignIn(appId, "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", isMinor)
+
+  action toggleLike
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsToggleLike(appId, detailRes.viewerLiked)
+
+  action setRating(r: number)
+    reviewRating = r
+
+  action editReview(v: string)
+    reviewDraft = v
+
+  action submitReview
+    if appId != "" and not busy
+      if reviewDraft.trim() == ""
+        noticeText = "レビュー内容を入力してください。"
+        noticeIsError = true
+      else
+        noticeText = ""
+        noticeIsError = false
+        send actOp = miniappsSubmitReview(appId, reviewRating, reviewDraft)
+
+  action deleteReview(commentId: string)
+    if commentId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsDeleteReview(commentId)
+
+  action openReportModal
+    reportCategory = "spam"
+    reportReason = ""
+    showModal("miniapps-detail-report-dialog")
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action submitReport
+    if appId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = miniappsReportApp(appId, reportCategory, reportReason)
+      close("miniapps-detail-report-dialog")
+
+  action afterActOp
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if res.action == "review"
+            reviewDraft = ""
+            reviewRating = 5
+          if res.action == "report"
+            reportReason = ""
+          if res.action == "uninstall"
+            sessionActive = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action afterLaunchOp
+    match launchOp
+      case some(res)
+        if res.ok
+          sessionActive = true
+          noticeText = res.message
+          noticeIsError = false
+        else
+          sessionActive = false
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        sessionActive = false
+
+  action afterSignInOp
+    match signInOp
+      case some(res)
+        if res.ok
+          noticeText = `${res.message} (code: ${res.code})`
+          noticeIsError = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="miniapps-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="miniapps-detail-back"
+          image "symbol:back"
+        text (detailRes.app.name != "" ? detailRes.app.name : "ミニアプリ詳細") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openReportModal aria-label="このミニアプリを通報" testId="miniapps-detail-header-report"
+          image "symbol:alert"
+        button press=openRoute("/miniapps/perms") aria-label="連携と権限" testId="miniapps-detail-header-perms"
+          image "symbol:lock"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="miniapps-detail-notice")
+
+          if pending(detailRes) and not detailRes.found
+            text "ミニアプリを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="miniapps-detail-loading"
+          else if not detailRes.found
+            EmptyState(symbol="symbol:sparkles", title="ミニアプリが見つかりません", message="未承認、削除済み、または指定されたIDが正しくない可能性があります。")
+              button press=openRoute("/miniapps/store") buttonStyle="filled" testId="miniapps-detail-notfound-store"
+                text "ストアへ戻る"
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="miniapps-detail-hero"
+              row flex-wrap="wrap" align-items="center" gap=12 min-width=0
+                MiniAppIconTile(iconUrl=detailRes.app.iconUrl, name=detailRes.app.name, initial=detailRes.app.initial)
+                column flex="1 1 10rem" min-width=0 gap=4
+                  row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                    text detailRes.app.name font="-exact-headline" color="text.primary" min-width=0 testId="miniapps-detail-name"
+                    if detailRes.app.developerVerified
+                      text "認証済み開発者" font="-exact-caption2" font-weight=700 color="accent.fill"
+                    if detailRes.app.pinned
+                      text "ピン留め中" font="-exact-caption2" font-weight=700 color="status.success"
+                  text `開発: ${detailRes.app.developerName}${detailRes.app.developerHandle != "" ? ` (@${detailRes.app.developerHandle})` : ""}` font="-exact-subheadline" color="text.secondary" min-width=0 testId="miniapps-detail-developer"
+                  text `${detailRes.app.categoryLabel} ・ ${detailRes.app.stateLabel}` font="-exact-caption1" font-weight=700 color=(detailRes.app.minorBlocked or not detailRes.app.launchUrlSafe ? "status.danger" : "accent.fill") min-width=0
+
+              if detailRes.description != ""
+                text detailRes.description font="-exact-subheadline" color="text.primary" min-width=0 testId="miniapps-detail-description"
+
+              StatRow(label="承認済みオリジン", value=(detailRes.app.origin != "" ? detailRes.app.origin : "未検証"))
+              if detailRes.userCount > 0
+                StatRow(label="利用者数", value=`${detailRes.userCount}人`)
+              if detailRes.app.launchCount > 0
+                StatRow(label="あなたの起動回数", value=`${detailRes.app.launchCount}回${detailRes.app.lastLaunchedLabel != "" ? ` (${detailRes.app.lastLaunchedLabel})` : ""}`)
+              if detailRes.homepageUrl != ""
+                StatRow(label="ホームページ", value=(detailRes.homepageUrlSafe ? detailRes.homepageUrl : "非HTTPSリンク（無効）"))
+              if detailRes.privacyPolicyUrl != ""
+                StatRow(label="プライバシーポリシー", value=(detailRes.privacyPolicyUrlSafe ? detailRes.privacyPolicyUrl : "非HTTPSリンク（無効）"))
+
+              if detailRes.manifestReview.available
+                column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId="miniapps-detail-manifest-review"
+                  text `マニフェスト審査: ${detailRes.manifestReview.stateLabel} (Rev.${detailRes.manifestReview.revision})` font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                  if detailRes.manifestReview.reviewNote != ""
+                    text `審査メモ: ${detailRes.manifestReview.reviewNote}` font="-exact-footnote" color="status.danger" min-width=0
+
+              if detailRes.app.minorBlocked
+                column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="status.danger" gap=4 min-width=0 testId="miniapps-detail-minor-blocked"
+                  text "未成年保護モードによる利用制限" font="-exact-footnote" font-weight=700 color="status.danger" min-width=0
+                  text detailRes.app.minorReason font="-exact-footnote" color="text.secondary" min-width=0
+
+              if not detailRes.app.launchUrlSafe
+                column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="status.danger" gap=4 min-width=0 testId="miniapps-detail-url-warning"
+                  text "起動URLセキュリティ警告" font="-exact-footnote" font-weight=700 color="status.danger" min-width=0
+                  text detailRes.app.launchUrlWarning font="-exact-footnote" color="text.secondary" min-width=0
+
+              row flex-wrap="wrap" gap=8 min-width=0 testId="miniapps-detail-actions"
+                if detailRes.app.installed
+                  button press=togglePin buttonStyle="bordered" disabled=busy testId="miniapps-detail-pin-btn"
+                    image "symbol:pin" font-size="-exact-subheadline"
+                    text (detailRes.app.pinned ? "ピン解除" : "ピン留め")
+                  button press=requestUninstall buttonStyle="bordered" destructive=true disabled=busy testId="miniapps-detail-uninstall-btn"
+                    text "アンインストール"
+                else if launchAllowed
+                  button press=installApp buttonStyle="filled" testId="miniapps-detail-install-btn"
+                    image "symbol:add" font-size="-exact-subheadline"
+                    text "ミニアプリを追加"
+                else
+                  button press=reloadAll buttonStyle="bordered" disabled=true testId="miniapps-detail-install-blocked"
+                    text "追加できません"
+
+                button press=toggleLike buttonStyle=(detailRes.viewerLiked ? "filled" : "bordered") testId="miniapps-detail-like-btn"
+                  image "symbol:heart" font-size="-exact-subheadline"
+                  text `いいね ${detailRes.likeCount}`
+
+                button press=openReportModal buttonStyle="bordered" testId="miniapps-detail-report-btn"
+                  image "symbol:alert" font-size="-exact-subheadline"
+                  text (detailRes.reportedInSession ? "通報済み" : "通報する")
+
+                button press=reloadAll buttonStyle="borderless" aria-label="更新" testId="miniapps-detail-refresh"
+                  image "symbol:refresh"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="miniapps-detail-perms-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `要求されている権限 (${detailRes.scopes.length}個)` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                text `許可済み: ${detailRes.app.grantedCount}個` font="-exact-caption1" font-weight=700 color=(detailRes.app.grantedCount > 0 ? "status.success" : "text.secondary")
+              if detailRes.scopes.length == 0
+                text "このミニアプリは追加のアカウント権限を要求しません。" font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                for sc in detailRes.scopes key=sc.scope
+                  column padding=10 border-radius=10 background-color="surface.subtle" border-width=1 border-style="solid" border-color=(sc.blockedForMinor or sc.financial ? "status.danger" : (sc.granted ? "status.success" : "border.hairline")) gap=4 min-width=0 testId=`miniapps-detail-scope-${sc.scope}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text sc.label font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                        text sc.scope font="-exact-caption2" color="text.secondary"
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        if sc.blockedForMinor
+                          text "未成年制限" font="-exact-caption2" font-weight=700 color="status.danger"
+                        else if sc.financial
+                          text "決済・金融" font="-exact-caption2" font-weight=700 color="status.danger"
+                        else if sc.sensitive
+                          text "要注意" font="-exact-caption2" font-weight=700 color="accent.fill"
+                        text (sc.granted ? "許可済み" : "未許可") font="-exact-caption2" font-weight=700 color=(sc.granted ? "status.success" : "text.secondary")
+                    text sc.description font="-exact-footnote" color="text.secondary" min-width=0
+
+                row flex-wrap="wrap" gap=8 min-width=0
+                  if launchAllowed and hasUngrantedScopes
+                    button press=grantAllSafeScopes buttonStyle="filled" testId="miniapps-detail-grant-btn"
+                      image "symbol:checkmark" font-size="-exact-subheadline"
+                      text "権限を許可する"
+                  if detailRes.app.grantedCount > 0
+                    button press=revokeAllScopes buttonStyle="bordered" destructive=true disabled=busy testId="miniapps-detail-revoke-btn"
+                      text "許可を取り消す"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="miniapps-detail-sandbox-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "サンドボックス起動・プレビュー" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                text (detailRes.app.launchUrlSafe ? "HTTPS検証済み" : "起動不可") font="-exact-caption1" font-weight=700 color=(detailRes.app.launchUrlSafe ? "status.success" : "status.danger")
+              text `起動URL: ${detailRes.app.launchUrl}` font="-exact-caption1" color="text.secondary" min-width=0 testId="miniapps-detail-launch-url"
+              text `隔離ポリシー: sandbox="${detailRes.sandboxFlags}" / ${detailRes.cspRule}` font="-exact-caption2" color="text.secondary" min-width=0
+              text `利用可能なブリッジ: ${detailRes.bridgeMethodsCsv}` font="-exact-caption2" color="text.secondary" min-width=0
+
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                input type="text" value=cardPathDraft input=editCardPath placeholder="/?tab=main" aria-label="起動パス" flex="1 1 10rem" min-width=0 testId="miniapps-detail-path-input"
+                if launchAllowed
+                  button press=launchSession buttonStyle="filled" testId="miniapps-detail-launch-btn"
+                    image "symbol:play" font-size="-exact-subheadline"
+                    text (pending(launchOp) ? "起動中…" : "セッション起動")
+                else
+                  button press=launchSession buttonStyle="bordered" disabled=true testId="miniapps-detail-launch-blocked-btn"
+                    text "起動制限中"
+
+              if sessionActive
+                match launchOp
+                  case some(sess)
+                    if sess.ok
+                      column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=6 min-width=0 testId="miniapps-detail-sandbox-surface"
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                            image "symbol:globe" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                            text "サンドボックス実行中" font="-exact-headline" color="accent.fill" min-width=0
+                          button press=closeSession buttonStyle="borderless" testId="miniapps-detail-sandbox-close"
+                            text "閉じる"
+                        StatRow(label="検証済みURL", value=sess.resolvedUrl)
+                        StatRow(label="固定オリジン", value=sess.origin)
+                        StatRow(label="CSP制限", value=sess.cspRule)
+                        StatRow(label="付与スコープ", value=(sess.grantedScopesCsv != "" ? sess.grantedScopesCsv : "なし"))
+                        StatRow(label="起動回数", value=`${sess.launchCount}回目${sess.launchedAtLabel != "" ? ` (${sess.launchedAtLabel})` : ""}`)
+                        if sess.signInReady
+                          button press=testBridgeSignIn buttonStyle="bordered" disabled=busy testId="miniapps-detail-signin-test"
+                            image "symbol:link" font-size="-exact-subheadline"
+                            text "PKCEサインインコードを発行"
+                  case none
+                    text "セッション情報を準備しています…" font="-exact-caption1" color="text.secondary" min-width=0
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="miniapps-detail-reviews-card"
+              text `レビュー・評価 (${detailRes.commentCount}件)` font="-exact-headline" color="text.primary" min-width=0
+              if detailRes.commentsEnabled
+                column gap=8 min-width=0
+                  row flex-wrap="wrap" align-items="center" gap=6 min-width=0 testId="miniapps-detail-rating-row"
+                    text "評価:" font="-exact-footnote" color="text.secondary"
+                    for r in [1, 2, 3, 4, 5] key=r
+                      button press=setRating(r) buttonStyle=(reviewRating == r ? "filled" : "bordered") testId=`miniapps-detail-rate-${r}`
+                        image "symbol:star" font-size="-exact-caption1"
+                        text `${r}`
+                  textarea value=reviewDraft input=editReview rows=2 maxlength=950 placeholder="使い心地やおすすめのポイントをレビューしよう" aria-label="レビューを入力" min-width=0 testId="miniapps-detail-review-input"
+                  button press=submitReview buttonStyle="filled" testId="miniapps-detail-review-submit"
+                    text (pending(actOp) ? "送信中…" : "レビューを投稿")
+
+              if detailRes.reviews.length == 0
+                text "まだレビューはありません。最初のレビューを投稿してみましょう。" font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                for rev in detailRes.reviews key=rev.id
+                  column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId=`miniapps-detail-review-${rev.id}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${rev.authorName}${rev.authorHandle != "" ? ` (@${rev.authorHandle})` : ""}` font="-exact-caption1" font-weight=700 color="text.primary" flex="1 1 8rem" min-width=0
+                      if rev.createdAtLabel != ""
+                        text rev.createdAtLabel font="-exact-caption2" color="text.secondary"
+                    text rev.text white-space="pre-wrap" font="-exact-subheadline" color="text.primary" min-width=0
+                    if rev.isAuthor
+                      button press=deleteReview(rev.id) buttonStyle="borderless" destructive=true disabled=busy testId=`miniapps-detail-review-del-${rev.id}`
+                        text "削除する"
+
+      dialog id="miniapps-detail-uninstall-dialog" role="alertdialog" aria-label="ミニアプリを削除しますか？"
+        text `「${detailRes.app.name}」をアンインストールすると、許可済みの権限（${detailRes.grantedScopesCsv}）もすべて取り消されます。`
+        button press=confirmUninstall destructive=true commandfor="miniapps-detail-uninstall-dialog" command="close" testId="miniapps-detail-uninstall-confirm"
+          text "アンインストール"
+        button commandfor="miniapps-detail-uninstall-dialog" command="close" testId="miniapps-detail-uninstall-cancel"
+          text "キャンセル"
+
+      dialog id="miniapps-detail-report-dialog" aria-label="ミニアプリを通報" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "ミニアプリを通報" font="-exact-headline" color="text.primary" min-width=0
+          text `対象: ${detailRes.app.name != "" ? detailRes.app.name : appId}` font="-exact-footnote" color="text.secondary" min-width=0
+          text "通報の理由" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          select value=reportCategory change=setReportCategory aria-label="通報の理由" min-width=0 testId="miniapps-detail-report-category"
+            option "スパム・詐欺・フィッシング" value="spam"
+            option "なりすまし・虚偽表示" value="impersonation"
+            option "性的なコンテンツ" value="sexual"
+            option "違法・危険な行為" value="illegal"
+            option "いやがらせ・いじめ" value="harassment"
+            option "著作権・知的財産権の侵害" value="copyright"
+            option "その他" value="other"
+          text "詳しい状況（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=reportReason input=editReportReason rows=3 maxlength=1000 placeholder="不審な画面やフィッシングの疑いなど、問題の詳細を記入してください" aria-label="通報の詳細" min-width=0 testId="miniapps-detail-report-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="miniapps-detail-report-dialog" command="close" buttonStyle="bordered" testId="miniapps-detail-report-cancel"
+              text "キャンセル"
+            button press=submitReport buttonStyle="filled" testId="miniapps-detail-report-submit"
+              text "通報を送信"

@@ -1,0 +1,3345 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape CommunitySummaryItem
+  id: string
+  handle: string
+  name: string
+  description: string
+  iconUrl: string
+  bannerUrl: string
+  categoryKey: string
+  categoryEmoji: string
+  categoryLabel: string
+  visibilityKey: string
+  visibilityLabel: string
+  schoolName: string
+  memberCount: number
+  maxMembers: number
+  threadCount: number
+  tagsCsv: string
+  memberStatus: string
+  memberStatusLabel: string
+  viewerRole: string
+  viewerRoleLabel: string
+  isMember: bool
+  isStaff: bool
+  hasUnread: bool
+  pendingRequestCount: number
+  reviewQueueCount: number
+  friendsSummary: string
+  createdAtLabel: string
+  lastActivityLabel: string
+
+shape CommunityCategoryOption
+  key: string
+  emoji: string
+  label: string
+
+shape CommunityTagItem
+  tag: string
+  communityCount: number
+
+shape CommunityDiscoveryData
+  joined: CommunitySummaryItem[]
+  requested: CommunitySummaryItem[]
+  directory: CommunitySummaryItem[]
+  trending: CommunitySummaryItem[]
+  friendsCommunities: CommunitySummaryItem[]
+  schoolCommunities: CommunitySummaryItem[]
+  schoolName: string
+  categories: CommunityCategoryOption[]
+  popularTags: CommunityTagItem[]
+  maxOwned: number
+  ownedCount: number
+  hasMoreDirectory: bool
+  directoryNextCursor: string
+  error: string
+
+shape CommunityInvitePreviewResult
+  ok: bool
+  found: bool
+  community: CommunitySummaryItem
+  inviterDisplayName: string
+  inviterHandle: string
+  error: string
+
+shape CommunityHandleCheckResult
+  ok: bool
+  available: bool
+  normalized: string
+  reason: string
+  message: string
+  error: string
+
+shape CommunityCreateResult
+  ok: bool
+  communityId: string
+  handle: string
+  name: string
+  visibilityKey: string
+  minorGuarded: bool
+  message: string
+  error: string
+
+shape CommunityRuleItem
+  title: string
+  body: string
+
+shape CommunityChannelItem
+  id: string
+  name: string
+  description: string
+  emoji: string
+  anonymous: bool
+  moderatorOnly: bool
+  slowModeSeconds: number
+  threadCount: number
+  hasUnread: bool
+  canPost: bool
+
+shape CommunityPollOptionItem
+  id: string
+  text: string
+  voteCount: number
+  percent: number
+  votedByMe: bool
+
+shape CommunityThreadItem
+  id: string
+  shortId: string
+  communityId: string
+  channelId: string
+  channelName: string
+  title: string
+  body: string
+  authorId: string
+  authorHandle: string
+  authorDisplayName: string
+  isAnonymous: bool
+  pseudonymLabel: string
+  tagsCsv: string
+  pinned: bool
+  locked: bool
+  announcement: bool
+  hidden: bool
+  hiddenReasonLabel: string
+  replyCount: number
+  likeCount: number
+  likedByMe: bool
+  myReactionEmoji: string
+  commentCount: number
+  unread: bool
+  unreadReplyCount: number
+  isMine: bool
+  canEdit: bool
+  canDelete: bool
+  canModerate: bool
+  canReply: bool
+  hasPoll: bool
+  pollMultiple: bool
+  pollClosed: bool
+  pollVoterCount: number
+  pollResultsVisible: bool
+  pollOptions: CommunityPollOptionItem[]
+  createdAtLabel: string
+  lastActivityLabel: string
+
+shape CommunityReplyItem
+  id: string
+  threadId: string
+  number: number
+  body: string
+  authorId: string
+  authorHandle: string
+  authorDisplayName: string
+  isAnonymous: bool
+  pseudonymLabel: string
+  replyToExcerpt: string
+  replyToAuthor: string
+  byThreadAuthor: bool
+  likeCount: number
+  likedByMe: bool
+  myReactionEmoji: string
+  isMine: bool
+  canDelete: bool
+  hidden: bool
+  createdAtLabel: string
+
+shape CommunityEventItem
+  id: string
+  communityId: string
+  title: string
+  description: string
+  organizerName: string
+  organizerHandle: string
+  startsAtMs: number
+  startsAtLabel: string
+  endsAtLabel: string
+  online: bool
+  onlineUrl: string
+  placeName: string
+  placeAddress: string
+  capacity: number
+  goingCount: number
+  waitlistCount: number
+  interestedCount: number
+  attendedCount: number
+  cancelled: bool
+  cancelReason: string
+  myRsvp: string
+  myRsvpLabel: string
+  waitlistPosition: number
+  canManage: bool
+  isFull: bool
+
+shape CommunityMemberItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  deleted: bool
+  roleKey: string
+  roleLabel: string
+  joinedAtLabel: string
+  timedOut: bool
+  timeoutUntilLabel: string
+  timeoutReason: string
+  isSelf: bool
+  canManage: bool
+
+shape CommunityDetailData
+  found: bool
+  canRead: bool
+  community: CommunitySummaryItem
+  ownerHandle: string
+  ownerDisplayName: string
+  rules: CommunityRuleItem[]
+  joinQuestions: string[]
+  joinQuestionsCount: number
+  channels: CommunityChannelItem[]
+  pinnedThreads: CommunityThreadItem[]
+  threads: CommunityThreadItem[]
+  announcements: CommunityThreadItem[]
+  selectedThreadFound: bool
+  selectedThread: CommunityThreadItem
+  replies: CommunityReplyItem[]
+  events: CommunityEventItem[]
+  members: CommunityMemberItem[]
+  canPost: bool
+  canCreateEvent: bool
+  canModerate: bool
+  canManageMembers: bool
+  canInvite: bool
+  membersCanInvite: bool
+  membersCanCreateEvents: bool
+  isTimedOut: bool
+  timeoutUntilLabel: string
+  banReason: string
+  banExpiresLabel: string
+  notificationLevelKey: string
+  showOnProfile: bool
+  error: string
+
+shape CommunityJoinAnswerItem
+  question: string
+  answer: string
+
+shape CommunityJoinRequestItem
+  id: string
+  communityId: string
+  userId: string
+  handle: string
+  displayName: string
+  answers: CommunityJoinAnswerItem[]
+  answersSummary: string
+  createdAtLabel: string
+
+shape CommunityBanItem
+  userId: string
+  handle: string
+  displayName: string
+  reason: string
+  bannedByName: string
+  expiresAtLabel: string
+  createdAtLabel: string
+
+shape CommunityReviewItem
+  id: string
+  targetKind: string
+  threadId: string
+  threadTitle: string
+  body: string
+  authorLabel: string
+  isAnonymous: bool
+  reasonKey: string
+  reasonLabel: string
+  reportCount: number
+  hiddenAtLabel: string
+
+shape CommunityModLogItem
+  id: string
+  actionKey: string
+  actionLabel: string
+  actorLabel: string
+  targetLabel: string
+  reason: string
+  siteModeration: bool
+  createdAtLabel: string
+
+shape CommunityInviteItem
+  id: string
+  code: string
+  url: string
+  note: string
+  creatorLabel: string
+  useCount: number
+  maxUses: number
+  expiresAtLabel: string
+
+shape CommunityModData
+  found: bool
+  community: CommunitySummaryItem
+  isStaff: bool
+  canManageMembers: bool
+  canModerateContent: bool
+  canManageSafety: bool
+  canManageCommunity: bool
+  canManageChannels: bool
+  canViewLog: bool
+  canManageRoles: bool
+  canCreateInvite: bool
+  viewerRoleRank: number
+  joinRequests: CommunityJoinRequestItem[]
+  members: CommunityMemberItem[]
+  bans: CommunityBanItem[]
+  reviewQueue: CommunityReviewItem[]
+  modLog: CommunityModLogItem[]
+  invites: CommunityInviteItem[]
+  channels: CommunityChannelItem[]
+  rules: CommunityRuleItem[]
+  rulesText: string
+  mutedWordsCsv: string
+  autoHideReports: number
+  effectiveAutoHideReports: number
+  error: string
+
+shape CommunityActionReply
+  ok: bool
+  message: string
+  error: string
+
+shape CommunityJoinReply
+  ok: bool
+  status: string
+  statusLabel: string
+  message: string
+  error: string
+
+shape CommunityThreadReply
+  ok: bool
+  threadId: string
+  shortId: string
+  message: string
+  error: string
+
+shape CommunityReactReply
+  ok: bool
+  liked: bool
+  emoji: string
+  likeCount: number
+  message: string
+  error: string
+
+shape CommunityEventReply
+  ok: bool
+  eventId: string
+  rsvpStatus: string
+  rsvpLabel: string
+  message: string
+  error: string
+
+shape CommunityInviteCreateReply
+  ok: bool
+  inviteId: string
+  code: string
+  url: string
+  message: string
+  error: string
+
+fn communityParseCap(raw: string): number =
+  match parseNumber(raw.trim()) { case some(v) => v, case none => 0 }
+
+component CommunityCardRow
+  props
+    item: CommunitySummaryItem
+    prefix: string
+    openRoute: action
+  view
+    column padding=14
+      border-radius=14
+      background-color="surface.card"
+      border-width=1
+      border-style="solid"
+      border-color=(item.hasUnread ? "AccentColor" : "border.hairline")
+      gap=8
+      min-width=0
+      testId=`community-card-${prefix}-${item.id}`
+      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+        text `${item.categoryEmoji} ${item.name}` font="-exact-headline"
+          color="text.primary"
+          flex="1 1 10rem"
+          min-width=0
+        text item.visibilityLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+      row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+        if item.handle != ""
+          text `@${item.handle}` font="-exact-caption1" color="text.secondary"
+        text `${item.memberCount}人` font="-exact-caption1" color="text.secondary"
+        text `スレッド ${item.threadCount}` font="-exact-caption1" color="text.secondary"
+        if item.isMember
+          text "参加中" font="-exact-caption1" font-weight=700 color="status.success"
+        else if item.memberStatus == "requested"
+          text "承認待ち" font="-exact-caption1" font-weight=700 color="accent.fill"
+        if item.hasUnread
+          text "新着あり" font="-exact-caption1" font-weight=700 color="status.danger"
+      if item.description != ""
+        text item.description font="-exact-footnote" color="text.secondary" min-width=0
+      if item.friendsSummary != ""
+        text item.friendsSummary font="-exact-caption1" color="accent.fill" min-width=0
+      if item.tagsCsv != ""
+        text item.tagsCsv font="-exact-caption1" color="text.secondary" min-width=0
+      row flex-wrap="wrap" gap=8 min-width=0
+        button press=openRoute(`/community/${item.id}`)
+          buttonStyle="bordered"
+          testId=`community-open-${prefix}-${item.id}`
+          text "コミュニティを開く"
+          image "symbol:forward-chevron" font-size="-exact-subheadline"
+
+component CommunityThreadCard
+  props
+    t: CommunityThreadItem
+    selectedId: string
+    busy: bool
+    onSelect: action
+    onReactLike: action
+    onReactEmoji: action
+    onPin: action
+    onLock: action
+    onAnnounce: action
+    onVotePoll: action
+    onReport: action
+    onDelete: action
+  view
+    column padding=14
+      border-radius=14
+      background-color="surface.card"
+      border-width=1
+      border-style="solid"
+      border-color=(selectedId == t.id ? "AccentColor" : "border.hairline")
+      gap=8
+      min-width=0
+      testId=`community-thread-${t.id}`
+      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+        if t.pinned
+          text "📌 ピン留め" font="-exact-caption2" font-weight=700 color="accent.fill"
+        if t.announcement
+          text "📣 お知らせ" font="-exact-caption2" font-weight=700 color="accent.fill"
+        if t.locked
+          text "🔒 ロック中" font="-exact-caption2" font-weight=700 color="text.secondary"
+        if t.hidden
+          text `⚠️ ${t.hiddenReasonLabel}` font="-exact-caption2"
+            font-weight=700
+            color="status.danger"
+        if t.channelName != ""
+          text t.channelName font="-exact-caption2" color="text.secondary"
+      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+        text t.title font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+        if t.createdAtLabel != ""
+          text t.createdAtLabel font="-exact-caption2" color="text.secondary"
+      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+        text (t.isAnonymous ? `🎭 ${t.pseudonymLabel}` : t.authorDisplayName) font="-exact-caption1"
+          font-weight=600
+          color="text.secondary"
+          min-width=0
+        if t.isMine
+          text "(あなた)" font="-exact-caption2" color="accent.fill"
+      if t.body != ""
+        text t.body font="-exact-body" color="text.primary" white-space="pre-wrap" min-width=0
+      if t.tagsCsv != ""
+        text t.tagsCsv font="-exact-caption1" color="accent.fill" min-width=0
+      if t.hasPoll
+        column padding=10
+          border-radius=10
+          background-color="surface.subtle"
+          gap=6
+          min-width=0
+          testId=`community-thread-poll-${t.id}`
+          row flex-wrap="wrap"
+            align-items="center"
+            justify-content="space-between"
+            gap=6
+            min-width=0
+            text (t.pollClosed ? "📊 アンケート (終了)" : "📊 アンケート") font="-exact-caption1"
+              font-weight=700
+              color="text.primary"
+              flex="1 1 8rem"
+              min-width=0
+            text `${t.pollVoterCount}票` font="-exact-caption2" color="text.secondary"
+          for opt in t.pollOptions key=opt.id
+            row flex-wrap="wrap"
+              align-items="center"
+              justify-content="space-between"
+              gap=8
+              min-width=0
+              button press=onVotePoll(t.id, opt.id)
+                buttonStyle=(opt.votedByMe ? "filled" : "bordered")
+                testId=`community-poll-opt-${t.id}-${opt.id}`
+                text opt.text
+              if t.pollResultsVisible or t.pollClosed
+                text `${opt.voteCount}票 (${opt.percent}%)` font="-exact-caption1"
+                  color="text.secondary"
+      row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+        button press=onSelect(t.id)
+          buttonStyle=(selectedId == t.id ? "filled" : "bordered")
+          testId=`community-thread-replies-btn-${t.id}`
+          image "symbol:reply" font-size="-exact-subheadline"
+          text `返信 ${t.replyCount}`
+        button press=onReactLike(t.id, t.likedByMe)
+          buttonStyle=(t.likedByMe ? "filled" : "bordered")
+          testId=`community-thread-like-${t.id}`
+          image "symbol:heart" font-size="-exact-subheadline"
+          text `${t.likeCount}`
+        button press=onReactEmoji(t.id, t.myReactionEmoji == "👍")
+          buttonStyle=(t.myReactionEmoji == "👍" ? "filled" : "bordered")
+          testId=`community-thread-emoji-${t.id}`
+          text "👍"
+        if t.canModerate
+          button press=onPin(t.id, not t.pinned)
+            buttonStyle="bordered"
+            disabled=busy
+            testId=`community-thread-pin-${t.id}`
+            image "symbol:pin" font-size="-exact-subheadline"
+            text (t.pinned ? "ピン解除" : "ピン留め")
+          button press=onLock(t.id, not t.locked)
+            buttonStyle="bordered"
+            disabled=busy
+            testId=`community-thread-lock-${t.id}`
+            image "symbol:lock" font-size="-exact-subheadline"
+            text (t.locked ? "ロック解除" : "ロック")
+          button press=onAnnounce(t.id, not t.announcement)
+            buttonStyle="borderless"
+            disabled=busy
+            testId=`community-thread-announce-${t.id}`
+            text (t.announcement ? "お知らせ解除" : "お知らせ化")
+        if not t.isMine
+          button press=onReport("thread", t.id)
+            buttonStyle="borderless"
+            disabled=busy
+            testId=`community-thread-report-${t.id}`
+            text "通報"
+        if t.canDelete
+          button press=onDelete(t.id)
+            buttonStyle="borderless"
+            destructive=true
+            disabled=busy
+            testId=`community-thread-delete-${t.id}`
+            text "削除"
+
+component CommunityListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state activeTab = "joined"
+  state searchInput = ""
+  state searchQuery = ""
+  state selectedCategory = "all"
+  state sortMode = "members"
+  state inviteInput = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource data = communityLoadDiscovery(authGen, activeTab, searchQuery, selectedCategory, sortMode, isMinor) when authGen > 0 as shape CommunityDiscoveryData else empty()
+
+  mutation previewMut as shape CommunityInvitePreviewResult then afterPreview
+  mutation inviteJoinMut as shape CommunityJoinReply refreshes data then afterInviteJoin
+
+  derive busy = pending(previewMut) or pending(inviteJoinMut)
+
+  action reload
+    noticeMsg = ""
+    noticeIsError = false
+    refresh data
+
+  action pickTab(next: string)
+    activeTab = next
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editSearch(v: string)
+    searchInput = v
+
+  action submitSearch
+    let clean = searchInput.trim()
+    searchQuery = clean
+    if activeTab == "joined" and clean != ""
+      activeTab = "discover"
+    noticeMsg = ""
+    noticeIsError = false
+
+  action clearSearch
+    searchInput = ""
+    searchQuery = ""
+
+  action pickCategory(catKey: string)
+    selectedCategory = selectedCategory == catKey ? "all" : catKey
+    noticeMsg = ""
+    noticeIsError = false
+
+  action pickCategoryTab(catKey: string)
+    selectedCategory = catKey
+    activeTab = "categories"
+    noticeMsg = ""
+    noticeIsError = false
+
+  action pickTag(tag: string)
+    searchInput = tag
+    searchQuery = tag
+    activeTab = "discover"
+    noticeMsg = ""
+    noticeIsError = false
+
+  action pickSort(nextSort: string)
+    sortMode = nextSort
+
+  action editInviteInput(v: string)
+    inviteInput = v
+
+  action previewInvite
+    if not busy
+      if inviteInput.trim() == ""
+        noticeMsg = "招待コードまたはリンクを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send previewMut = communityPreviewInvite(inviteInput)
+
+  action afterPreview
+    match previewMut
+      case some(res)
+        if not res.ok
+          noticeMsg = res.error
+          noticeIsError = true
+        else
+          noticeMsg = `「${res.community.name}」の招待が見つかりました。`
+          noticeIsError = false
+      case none
+        noticeMsg = ""
+
+  action joinByInvite
+    if not busy
+      if inviteInput.trim() == ""
+        noticeMsg = "招待コードまたはリンクを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send inviteJoinMut = communityJoin("", inviteInput, "")
+
+  action afterInviteJoin
+    match inviteJoinMut
+      case some(res)
+        if res.ok
+          inviteInput = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="community-list-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="community-list-back"
+          image "symbol:back"
+        text "コミュニティ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="更新" testId="community-list-refresh"
+          image "symbol:refresh"
+        button press=openRoute("/community/new")
+          aria-label="コミュニティを作成"
+          testId="community-list-header-new"
+          image "symbol:add"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            FeatureCard(
+              title="あんしんコミュニティ",
+              subtitle="未成年保護モードが有効です。成人向けや非公開の秘密コミュニティは非表示・制限されています。",
+              badge="未成年保護",
+              cardId="community-list-minor-card"
+            )
+
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="community-list-notice")
+          ActionNotice(message=data.error, isError=true, noticeId="community-list-error")
+
+          row flex-wrap="wrap"
+            align-items="center"
+            justify-content="space-between"
+            gap=8
+            min-width=0
+            testId="community-list-top-actions"
+            row role="tablist" flex-wrap="wrap" gap=8 min-width=0 testId="community-list-tabs"
+              button role="tab"
+                aria-selected=(activeTab == "joined")
+                press=pickTab("joined")
+                buttonStyle=(activeTab == "joined" ? "filled" : "bordered")
+                testId="community-tab-joined"
+                text `参加中 (${data.joined.length})`
+              button role="tab"
+                aria-selected=(activeTab == "discover")
+                press=pickTab("discover")
+                buttonStyle=(activeTab == "discover" ? "filled" : "bordered")
+                testId="community-tab-discover"
+                text "さがす"
+              button role="tab"
+                aria-selected=(activeTab == "categories")
+                press=pickTab("categories")
+                buttonStyle=(activeTab == "categories" ? "filled" : "bordered")
+                testId="community-tab-categories"
+                text "カテゴリ"
+            button press=openRoute("/community/new") buttonStyle="filled" testId="community-go-new"
+              image "symbol:add" font-size="-exact-subheadline"
+              text "つくる"
+
+          column padding=14
+            border-radius=14
+            background-color="surface.card"
+            border-width=1
+            border-style="solid"
+            border-color="border.hairline"
+            gap=8
+            min-width=0
+            testId="community-search-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text"
+                value=searchInput
+                input=editSearch
+                submit=submitSearch
+                placeholder="名前・キーワード・タグでコミュニティ検索…"
+                aria-label="コミュニティを検索"
+                flex="1 1 12rem"
+                min-width=0
+                testId="community-search-input"
+              button press=submitSearch buttonStyle="bordered" testId="community-search-submit"
+                image "symbol:search" font-size="-exact-subheadline"
+                text "検索"
+              if searchQuery != ""
+                button press=clearSearch buttonStyle="borderless" testId="community-search-clear"
+                  text "クリア"
+
+          if activeTab == "joined"
+            column gap=12 min-width=0 testId="community-joined-section"
+              if data.requested.length > 0
+                column gap=8 min-width=0 testId="community-requested-list"
+                  text `承認待ち (${data.requested.length})` font="-exact-headline"
+                    color="text.primary"
+                    min-width=0
+                  for req in data.requested key=req.id
+                    CommunityCardRow(item=req, prefix="req", openRoute=openRoute)
+
+              if pending(data) and data.joined.length == 0
+                column padding=20 align-items="center" min-width=0
+                  text "コミュニティを読み込み中…" font="-exact-subheadline"
+                    color="text.secondary"
+                    testId="community-joined-loading"
+              else if data.joined.length == 0
+                EmptyState(
+                  symbol="symbol:people",
+                  title="まだ参加中のコミュニティがありません",
+                  message="クラスや部活、趣味のコミュニティを探したり、新しく作ってみよう。"
+                )
+                  button press=pickTab("discover")
+                    buttonStyle="bordered"
+                    testId="community-empty-discover"
+                    text "コミュニティを探す"
+              else
+                column gap=10 min-width=0 testId="community-joined-list"
+                  for c in data.joined key=c.id
+                    CommunityCardRow(item=c, prefix="joined", openRoute=openRoute)
+
+              if data.friendsCommunities.length > 0
+                column gap=8 min-width=0 testId="community-friends-suggestions"
+                  text "ともだちが参加中のコミュニティ" font="-exact-headline" color="text.primary" min-width=0
+                  for fc in data.friendsCommunities key=fc.id
+                    CommunityCardRow(item=fc, prefix="friend", openRoute=openRoute)
+
+              if data.schoolCommunities.length > 0
+                column gap=8 min-width=0 testId="community-school-suggestions"
+                  text (data.schoolName != "" ? `${data.schoolName} のコミュニティ` : "同じ学校のコミュニティ") font="-exact-headline"
+                    color="text.primary"
+                    min-width=0
+                  for sc in data.schoolCommunities key=sc.id
+                    CommunityCardRow(item=sc, prefix="school", openRoute=openRoute)
+
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=8
+                min-width=0
+                testId="community-invite-join-card"
+                text "招待コード・リンクで参加" font="-exact-headline" color="text.primary" min-width=0
+                text "招待コードや /join/... リンクを入力するとプレビュー・参加ができます。" font="-exact-caption1"
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  input type="text"
+                    value=inviteInput
+                    input=editInviteInput
+                    placeholder="招待コードまたはリンク"
+                    aria-label="招待コード"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    flex="1 1 10rem"
+                    min-width=0
+                    testId="community-invite-input"
+                  button press=previewInvite
+                    buttonStyle="bordered"
+                    disabled=busy
+                    testId="community-invite-preview-btn"
+                    text "確認"
+                  button press=joinByInvite buttonStyle="filled" testId="community-invite-join-btn"
+                    text (pending(inviteJoinMut) ? "参加中…" : "参加")
+                match previewMut
+                  case some(prev)
+                    if prev.found
+                      CommunityCardRow(item=prev.community, prefix="preview", openRoute=openRoute)
+                  case none
+                    text "" font="-exact-caption2" color="text.secondary"
+
+          else if activeTab == "discover"
+            column gap=12 min-width=0 testId="community-discover-section"
+              row flex-wrap="wrap" gap=8 min-width=0 testId="community-sort-row"
+                button press=pickSort("members")
+                  buttonStyle=(sortMode == "members" ? "filled" : "bordered")
+                  testId="community-sort-members"
+                  text "メンバー数順"
+                button press=pickSort("active")
+                  buttonStyle=(sortMode == "active" ? "filled" : "bordered")
+                  testId="community-sort-active"
+                  text "アクティブ順"
+                button press=pickSort("new")
+                  buttonStyle=(sortMode == "new" ? "filled" : "bordered")
+                  testId="community-sort-new"
+                  text "新着順"
+
+              if data.popularTags.length > 0
+                column gap=6 min-width=0 testId="community-popular-tags"
+                  text "人気のタグ" font="-exact-subheadline"
+                    font-weight=700
+                    color="text.secondary"
+                    min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for tag in data.popularTags key=tag.tag
+                      button press=pickTag(tag.tag)
+                        buttonStyle="bordered"
+                        testId=`community-tag-${tag.tag}`
+                        text `#${tag.tag} (${tag.communityCount})`
+
+              if data.trending.length > 0 and searchQuery == ""
+                column gap=8 min-width=0 testId="community-trending-section"
+                  text "いま盛り上がっているコミュニティ" font="-exact-headline" color="text.primary" min-width=0
+                  for tr in data.trending key=tr.id
+                    CommunityCardRow(item=tr, prefix="trend", openRoute=openRoute)
+
+              column gap=8 min-width=0 testId="community-directory-section"
+                text (searchQuery != "" ? `「${searchQuery}」の検索結果 (${data.directory.length})` : `コミュニティ一覧 (${data.directory.length})`) font="-exact-headline"
+                  color="text.primary"
+                  min-width=0
+                if pending(data) and data.directory.length == 0
+                  column padding=20 align-items="center" min-width=0
+                    text "コミュニティを検索中…" font="-exact-subheadline"
+                      color="text.secondary"
+                      testId="community-discover-loading"
+                else if data.directory.length == 0
+                  EmptyState(
+                    symbol="symbol:search",
+                    title="コミュニティが見つかりません",
+                    message="別のキーワードやカテゴリを試すか、新しく作成してみよう。"
+                  )
+                    button press=openRoute("/community/new")
+                      buttonStyle="bordered"
+                      testId="community-discover-empty-new"
+                      text "新しく作成する"
+                else
+                  for dir in data.directory key=dir.id
+                    CommunityCardRow(item=dir, prefix="dir", openRoute=openRoute)
+
+          else
+            column gap=12 min-width=0 testId="community-categories-section"
+              text "カテゴリで探す" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0 testId="community-category-chips"
+                button press=pickCategory("all")
+                  buttonStyle=(selectedCategory == "all" ? "filled" : "bordered")
+                  testId="community-cat-all"
+                  text "すべて"
+                for cat in data.categories key=cat.key
+                  button press=pickCategory(cat.key)
+                    buttonStyle=(selectedCategory == cat.key ? "filled" : "bordered")
+                    testId=`community-cat-${cat.key}`
+                    text `${cat.emoji} ${cat.label}`
+              if data.directory.length == 0
+                EmptyState(
+                  symbol="symbol:sparkles",
+                  title="該当するコミュニティがありません",
+                  message="このカテゴリの最初のコミュニティを作ってみよう。"
+                )
+                  button press=openRoute("/community/new")
+                    buttonStyle="bordered"
+                    testId="community-cat-empty-new"
+                    text "コミュニティをつくる"
+              else
+                for c in data.directory key=c.id
+                  CommunityCardRow(item=c, prefix="cat", openRoute=openRoute)
+
+component CommunityNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state name = ""
+  state handle = ""
+  state description = ""
+  state categoryKey = "club"
+  state visibilityKey = "public"
+  state ageRestricted = false
+  state schoolName = ""
+  state tagsCsv = ""
+  state rulesText = ""
+  state joinQuestionsText = ""
+  state membersCanInvite = true
+  state membersCanCreateEvents = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  mutation checkHandleMut as shape CommunityHandleCheckResult then afterCheckHandle
+  mutation createMut as shape CommunityCreateResult then afterCreate
+
+  derive busy = pending(checkHandleMut) or pending(createMut)
+  derive usesSchool = categoryKey == "school" or categoryKey == "club"
+
+  action editName(v: string)
+    name = v
+
+  action editHandle(v: string)
+    handle = v
+
+  action editDescription(v: string)
+    description = v
+
+  action pickCategory(k: string)
+    categoryKey = k
+
+  action editSchoolName(v: string)
+    schoolName = v
+
+  action pickVisibility(v: string)
+    if isMinor and (v == "hidden" or v == "adult")
+      noticeMsg = "未成年保護モードでは非公開・年齢制限コミュニティを選択できません。"
+      noticeIsError = true
+    else
+      visibilityKey = v
+      noticeMsg = ""
+      noticeIsError = false
+
+  action toggleAgeRestricted(v: bool)
+    if isMinor and v
+      ageRestricted = false
+      noticeMsg = "未成年保護モードでは成人向け・年齢制限設定をオンにできません。"
+      noticeIsError = true
+    else
+      ageRestricted = v
+
+  action editTags(v: string)
+    tagsCsv = v
+
+  action editRules(v: string)
+    rulesText = v
+
+  action editJoinQuestions(v: string)
+    joinQuestionsText = v
+
+  action toggleCanInvite(v: bool)
+    membersCanInvite = v
+
+  action toggleCanEvents(v: bool)
+    membersCanCreateEvents = v
+
+  action checkHandle
+    if not busy
+      if handle.trim() == ""
+        noticeMsg = "ハンドルを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send checkHandleMut = communityCheckHandle(handle)
+
+  action afterCheckHandle
+    match checkHandleMut
+      case some(res)
+        if res.ok
+          handle = res.normalized
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action submitCreate
+    if not busy
+      if name.trim() == ""
+        noticeMsg = "コミュニティ名を入力してください。"
+        noticeIsError = true
+      else if handle.trim() == ""
+        noticeMsg = "ハンドルを入力してください。"
+        noticeIsError = true
+      else if isMinor and ageRestricted
+        noticeMsg = "未成年保護モードでは成人向けコミュニティを作成できません。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send createMut = communityCreate(name, handle, description, categoryKey, visibilityKey, tagsCsv, schoolName, rulesText, joinQuestionsText, membersCanInvite, membersCanCreateEvents, isMinor, ageRestricted)
+
+  action afterCreate
+    match createMut
+      case some(res)
+        if res.ok
+          let target = res.communityId != "" ? res.communityId : res.handle
+          if target != ""
+            openRoute(`/community/${target}`)
+          else
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="community-new-screen"
+      SubRouteHeader(title="コミュニティをつくる", back=back, backId="community-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            FeatureCard(
+              title="未成年保護モード",
+              subtitle="成人向け（R18/NSFW）および招待のみの非公開コミュニティの作成は制限されています。",
+              badge="安全保護",
+              cardId="community-new-minor-card"
+            )
+
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="community-new-notice")
+
+          column padding=14
+            border-radius=14
+            background-color="surface.card"
+            border-width=1
+            border-style="solid"
+            border-color="border.hairline"
+            gap=10
+            min-width=0
+            testId="community-new-basic-card"
+            text "基本情報" font="-exact-headline" color="text.primary" min-width=0
+            text "コミュニティ名（1〜50文字）" font="-exact-footnote"
+              font-weight=600
+              color="text.secondary"
+              min-width=0
+            input type="text"
+              value=name
+              input=editName
+              maxlength=50
+              placeholder="例: 3年B組、テニス部、〇〇推し会"
+              aria-label="コミュニティ名"
+              testId="community-new-name"
+
+            text "ハンドル（3〜24文字・英小文字/数字/_/-）" font="-exact-footnote"
+              font-weight=600
+              color="text.secondary"
+              min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text"
+                value=handle
+                input=editHandle
+                maxlength=24
+                placeholder="my_community"
+                aria-label="ハンドル"
+                autocapitalize="none"
+                autocorrect="off"
+                flex="1 1 10rem"
+                min-width=0
+                testId="community-new-handle"
+              button press=checkHandle
+                buttonStyle="bordered"
+                disabled=busy
+                testId="community-new-check-handle"
+                text (pending(checkHandleMut) ? "確認中…" : "空き確認")
+
+            text "紹介文" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=description
+              input=editDescription
+              rows=3
+              maxlength=1000
+              placeholder="どんな場所？どんな人に参加してほしい？"
+              aria-label="紹介文"
+              testId="community-new-description"
+
+          column padding=14
+            border-radius=14
+            background-color="surface.card"
+            border-width=1
+            border-style="solid"
+            border-color="border.hairline"
+            gap=10
+            min-width=0
+            testId="community-new-category-card"
+            text "カテゴリ" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="community-new-category-pills"
+              button press=pickCategory("school")
+                buttonStyle=(categoryKey == "school" ? "filled" : "bordered")
+                testId="community-new-cat-school"
+                text "🏫 学校・クラス"
+              button press=pickCategory("club")
+                buttonStyle=(categoryKey == "club" ? "filled" : "bordered")
+                testId="community-new-cat-club"
+                text "⚽ 部活・サークル"
+              button press=pickCategory("game")
+                buttonStyle=(categoryKey == "game" ? "filled" : "bordered")
+                testId="community-new-cat-game"
+                text "🎮 ゲーム"
+              button press=pickCategory("oshi")
+                buttonStyle=(categoryKey == "oshi" ? "filled" : "bordered")
+                testId="community-new-cat-oshi"
+                text "💖 推し活"
+              button press=pickCategory("local")
+                buttonStyle=(categoryKey == "local" ? "filled" : "bordered")
+                testId="community-new-cat-local"
+                text "🏘️ 地元"
+              button press=pickCategory("study")
+                buttonStyle=(categoryKey == "study" ? "filled" : "bordered")
+                testId="community-new-cat-study"
+                text "📚 勉強"
+              button press=pickCategory("tech")
+                buttonStyle=(categoryKey == "tech" ? "filled" : "bordered")
+                testId="community-new-cat-tech"
+                text "💻 テック"
+              button press=pickCategory("other")
+                buttonStyle=(categoryKey == "other" ? "filled" : "bordered")
+                testId="community-new-cat-other"
+                text "✨ その他"
+
+            if usesSchool
+              input type="text"
+                value=schoolName
+                input=editSchoolName
+                maxlength=100
+                placeholder="学校名（空欄ならプロフィールの学校）"
+                aria-label="学校名"
+                testId="community-new-school"
+
+            text "タグ（スペースまたはカンマ区切り・10個まで）" font="-exact-footnote"
+              font-weight=600
+              color="text.secondary"
+              min-width=0
+            input type="text"
+              value=tagsCsv
+              input=editTags
+              placeholder="#文化祭 #初心者歓迎"
+              aria-label="タグ"
+              autocapitalize="none"
+              testId="community-new-tags"
+
+          column padding=14
+            border-radius=14
+            background-color="surface.card"
+            border-width=1
+            border-style="solid"
+            border-color="border.hairline"
+            gap=10
+            min-width=0
+            testId="community-new-visibility-card"
+            text "公開範囲・参加ポリシー" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="community-new-vis-row"
+              button press=pickVisibility("public")
+                buttonStyle=(visibilityKey == "public" ? "filled" : "bordered")
+                testId="community-new-vis-public"
+                text "だれでもOK（公開）"
+              button press=pickVisibility("restricted")
+                buttonStyle=(visibilityKey == "restricted" ? "filled" : "bordered")
+                testId="community-new-vis-restricted"
+                text "承認制（メンバー限定）"
+              if not isMinor
+                button press=pickVisibility("hidden")
+                  buttonStyle=(visibilityKey == "hidden" ? "filled" : "bordered")
+                  testId="community-new-vis-hidden"
+                  text "招待のみ（非公開）"
+
+            if visibilityKey == "restricted"
+              column gap=6 min-width=0
+                text "参加リクエスト時の質問（1行につき1問・最大5問）" font="-exact-caption1"
+                  color="text.secondary"
+                  min-width=0
+                textarea value=joinQuestionsText
+                  input=editJoinQuestions
+                  rows=2
+                  placeholder="例: 参加したい理由を教えてください"
+                  aria-label="参加質問"
+                  testId="community-new-questions"
+
+            if not isMinor
+              row flex-wrap="wrap"
+                align-items="center"
+                justify-content="space-between"
+                gap=8
+                min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "成人向け・年齢制限（18+）" font="-exact-subheadline" color="text.primary" min-width=0
+                  text "成人向けコンテンツを含む場合にオンにします" font="-exact-caption1"
+                    color="text.secondary"
+                    min-width=0
+                input type="checkbox" switch
+                  checked=ageRestricted
+                  change=toggleAgeRestricted
+                  aria-label="成人向け設定"
+                  testId="community-new-adult-switch"
+
+            row flex-wrap="wrap"
+              align-items="center"
+              justify-content="space-between"
+              gap=8
+              min-width=0
+              text "メンバーも招待コードを作れる" font="-exact-subheadline"
+                color="text.primary"
+                flex="1 1 10rem"
+                min-width=0
+              input type="checkbox" switch
+                checked=membersCanInvite
+                change=toggleCanInvite
+                aria-label="メンバーによる招待"
+                testId="community-new-can-invite"
+
+            row flex-wrap="wrap"
+              align-items="center"
+              justify-content="space-between"
+              gap=8
+              min-width=0
+              text "メンバーもイベントを作れる" font="-exact-subheadline"
+                color="text.primary"
+                flex="1 1 10rem"
+                min-width=0
+              input type="checkbox" switch
+                checked=membersCanCreateEvents
+                change=toggleCanEvents
+                aria-label="メンバーによるイベント作成"
+                testId="community-new-can-events"
+
+            text "コミュニティルール（任意・1行に1件「タイトル: 説明」）" font="-exact-footnote"
+              font-weight=600
+              color="text.secondary"
+              min-width=0
+            textarea value=rulesText
+              input=editRules
+              rows=3
+              placeholder="思いやり: お互いを尊重しよう"
+              aria-label="ルール"
+              testId="community-new-rules"
+
+          button press=submitCreate buttonStyle="filled" testId="community-new-submit"
+            text (pending(createMut) ? "作成中…" : "コミュニティを作成する")
+
+component CommunityDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state activeTab = "board"
+  state selectedChannelId = ""
+  state sortMode = "hot"
+  state selectedThreadId = ""
+  state showPastEvents = false
+  state memberQueryInput = ""
+  state memberQuery = ""
+  state memberRoleFilter = ""
+
+  state showThreadComposer = false
+  state composerChannelId = ""
+  state threadTitle = ""
+  state threadBody = ""
+  state threadTagsCsv = ""
+  state showPollBuilder = false
+  state pollOptionsText = ""
+  state pollMultiple = false
+  state replyBody = ""
+
+  state showEventComposer = false
+  state evTitle = ""
+  state evStartsAt = ""
+  state evEndsAt = ""
+  state evOnline = false
+  state evPlaceName = ""
+  state evAddress = ""
+  state evOnlineUrl = ""
+  state evCapacity = ""
+  state evDesc = ""
+
+  state joinInviteCode = ""
+  state joinAnswersText = ""
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource detail = communityLoadDetail(authGen, itemId, selectedChannelId, sortMode, selectedThreadId, showPastEvents, memberQuery, memberRoleFilter, isMinor) when authGen > 0 and itemId != "" as shape CommunityDetailData else empty()
+
+  mutation joinMut as shape CommunityJoinReply refreshes detail then afterJoin
+  mutation leaveMut as shape CommunityActionReply refreshes detail then afterAction
+  mutation cancelReqMut as shape CommunityActionReply refreshes detail then afterCancelReq
+  mutation notifyMut as shape CommunityActionReply refreshes detail then afterNotify
+  mutation threadMut as shape CommunityThreadReply refreshes detail then afterCreateThread
+  mutation replyMut as shape CommunityActionReply refreshes detail then afterCreateReply
+  mutation deleteThreadMut as shape CommunityActionReply refreshes detail then afterDeleteThread
+  mutation deleteReplyMut as shape CommunityActionReply refreshes detail then afterDeleteReply
+  mutation reactMut as shape CommunityReactReply refreshes detail then afterReact
+  mutation pinMut as shape CommunityActionReply refreshes detail then afterPin
+  mutation lockMut as shape CommunityActionReply refreshes detail then afterLock
+  mutation announceMut as shape CommunityActionReply refreshes detail then afterAnnounce
+  mutation pollMut as shape CommunityActionReply refreshes detail then afterPoll
+  mutation eventMut as shape CommunityEventReply refreshes detail then afterCreateEvent
+  mutation rsvpMut as shape CommunityEventReply refreshes detail then afterRsvp
+  mutation cancelEvMut as shape CommunityActionReply refreshes detail then afterCancelEvent
+  mutation reportMut as shape CommunityActionReply then afterReport
+
+  derive busy = pending(joinMut) or pending(leaveMut) or pending(cancelReqMut) or pending(notifyMut) or pending(threadMut) or pending(replyMut) or pending(deleteThreadMut) or pending(deleteReplyMut) or pending(reactMut) or pending(pinMut) or pending(lockMut) or pending(announceMut) or pending(pollMut) or pending(eventMut) or pending(rsvpMut) or pending(cancelEvMut) or pending(reportMut)
+  derive activeCommId = detail.community.id != "" ? detail.community.id : itemId
+  derive effectivePostChannelId = composerChannelId != "" ? composerChannelId : selectedChannelId
+
+  action reload
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action pickTab(next: string)
+    activeTab = next
+    noticeMsg = ""
+    noticeIsError = false
+
+  action pickChannel(chId: string)
+    selectedChannelId = chId
+    selectedThreadId = ""
+
+  action pickSort(nextSort: string)
+    sortMode = nextSort
+
+  action selectThread(threadId: string)
+    selectedThreadId = selectedThreadId == threadId ? "" : threadId
+
+  action toggleThreadComposer
+    showThreadComposer = not showThreadComposer
+
+  action pickComposerChannel(chId: string)
+    composerChannelId = chId
+
+  action editThreadTitle(v: string)
+    threadTitle = v
+
+  action editThreadBody(v: string)
+    threadBody = v
+
+  action editThreadTags(v: string)
+    threadTagsCsv = v
+
+  action togglePollBuilder
+    showPollBuilder = not showPollBuilder
+
+  action editPollOptions(v: string)
+    pollOptionsText = v
+
+  action togglePollMultiple(v: bool)
+    pollMultiple = v
+
+  action submitThread
+    if not busy
+      if threadTitle.trim() == ""
+        noticeMsg = "スレッドのタイトルを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send threadMut = communityCreateThread(activeCommId, effectivePostChannelId, threadTitle, threadBody, threadTagsCsv, pollOptionsText, pollMultiple)
+
+  action afterCreateThread
+    match threadMut
+      case some(res)
+        if res.ok
+          threadTitle = ""
+          threadBody = ""
+          threadTagsCsv = ""
+          pollOptionsText = ""
+          showPollBuilder = false
+          showThreadComposer = false
+          if res.threadId != ""
+            selectedThreadId = res.threadId
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editReplyBody(v: string)
+    replyBody = v
+
+  action submitReply
+    if not busy and selectedThreadId != ""
+      if replyBody.trim() == ""
+        noticeMsg = "返信の本文を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send replyMut = communityCreateReply(selectedThreadId, replyBody, "")
+
+  action afterCreateReply
+    match replyMut
+      case some(res)
+        if res.ok
+          replyBody = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action reactLike(threadId: string, activeNow: bool)
+    if not busy and threadId != ""
+      send reactMut = communityReactPost("thread", threadId, "like", "", activeNow)
+
+  action reactEmoji(threadId: string, activeNow: bool)
+    if not busy and threadId != ""
+      send reactMut = communityReactPost("thread", threadId, "emoji", "👍", activeNow)
+
+  action reactReplyLike(replyId: string, activeNow: bool)
+    if not busy and replyId != ""
+      send reactMut = communityReactPost("reply", replyId, "like", "", activeNow)
+
+  action afterReact
+    match reactMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action togglePin(threadId: string, nextVal: bool)
+    if not busy and threadId != ""
+      send pinMut = communityPinThread(threadId, nextVal)
+
+  action afterPin
+    match pinMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action toggleLock(threadId: string, nextVal: bool)
+    if not busy and threadId != ""
+      send lockMut = communityLockThread(threadId, nextVal)
+
+  action afterLock
+    match lockMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action toggleAnnounce(threadId: string, nextVal: bool)
+    if not busy and threadId != ""
+      send announceMut = communitySetAnnouncement(threadId, nextVal)
+
+  action afterAnnounce
+    match announceMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action votePoll(threadId: string, optId: string)
+    if not busy and threadId != "" and optId != ""
+      send pollMut = communityVotePoll(threadId, optId)
+
+  action afterPoll
+    match pollMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action deleteThread(threadId: string)
+    if not busy and threadId != ""
+      send deleteThreadMut = communityDeleteThread(threadId, "")
+
+  action afterDeleteThread
+    match deleteThreadMut
+      case some(res)
+        if res.ok
+          selectedThreadId = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action deleteReply(replyId: string)
+    if not busy and replyId != ""
+      send deleteReplyMut = communityDeleteReply(replyId, "")
+
+  action afterDeleteReply
+    match deleteReplyMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action reportPost(kind: string, targetId: string)
+    if not busy and targetId != ""
+      send reportMut = communityReportPost(kind, targetId, "spam", "")
+
+  action afterReport
+    match reportMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action editJoinInvite(v: string)
+    joinInviteCode = v
+
+  action editJoinAnswers(v: string)
+    joinAnswersText = v
+
+  action doJoin
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send joinMut = communityJoin(activeCommId, joinInviteCode, joinAnswersText)
+
+  action afterJoin
+    match joinMut
+      case some(res)
+        if res.ok
+          joinInviteCode = ""
+          joinAnswersText = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askLeave
+    if not busy
+      showModal("community-leave-dialog")
+
+  action confirmLeave
+    if not busy
+      send leaveMut = communityLeave(activeCommId)
+
+  action afterAction
+    match leaveMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action doCancelJoinRequest
+    if not busy
+      send cancelReqMut = communityCancelJoinRequest(activeCommId)
+
+  action afterCancelReq
+    match cancelReqMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action cycleNotifyLevel
+    if not busy
+      let next = detail.notificationLevelKey == "all" ? "mentions" : (detail.notificationLevelKey == "mentions" ? "none" : "all")
+      send notifyMut = communityUpdateMembership(activeCommId, next, detail.showOnProfile)
+
+  action afterNotify
+    match notifyMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action setEventsPast(past: bool)
+    showPastEvents = past
+
+  action toggleEventComposer
+    showEventComposer = not showEventComposer
+
+  action editEvTitle(v: string)
+    evTitle = v
+
+  action editEvStartsAt(v: string)
+    evStartsAt = v
+
+  action editEvEndsAt(v: string)
+    evEndsAt = v
+
+  action toggleEvOnline(v: bool)
+    evOnline = v
+
+  action editEvPlaceName(v: string)
+    evPlaceName = v
+
+  action editEvAddress(v: string)
+    evAddress = v
+
+  action editEvOnlineUrl(v: string)
+    evOnlineUrl = v
+
+  action editEvCapacity(v: string)
+    evCapacity = v
+
+  action editEvDesc(v: string)
+    evDesc = v
+
+  action submitEvent
+    if not busy
+      if evTitle.trim() == ""
+        noticeMsg = "イベント名を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send eventMut = communityCreateEvent(activeCommId, evTitle, evDesc, evStartsAt, evEndsAt, evOnline, evPlaceName, evAddress, evOnlineUrl, communityParseCap(evCapacity), time.epochAtZero + performanceNow())
+
+  action afterCreateEvent
+    match eventMut
+      case some(res)
+        if res.ok
+          evTitle = ""
+          evDesc = ""
+          evStartsAt = ""
+          evEndsAt = ""
+          evPlaceName = ""
+          evAddress = ""
+          evOnlineUrl = ""
+          evCapacity = ""
+          showEventComposer = false
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doRsvp(eventId: string, answerKey: string)
+    if not busy and eventId != ""
+      send rsvpMut = communityRsvpEvent(eventId, answerKey)
+
+  action afterRsvp
+    match rsvpMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action doCancelEvent(eventId: string)
+    if not busy and eventId != ""
+      send cancelEvMut = communityCancelEvent(eventId, "")
+
+  action afterCancelEvent
+    match cancelEvMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action editMemberQuery(v: string)
+    memberQueryInput = v
+
+  action submitMemberSearch
+    memberQuery = memberQueryInput.trim()
+
+  action pickMemberRoleFilter(roleKey: string)
+    memberRoleFilter = roleKey
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="community-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="community-detail-back"
+          image "symbol:back"
+        text (detail.found and detail.community.name != "" ? detail.community.name : "コミュニティ") role="heading"
+          aria-level=2
+          flex="1 1 8rem"
+          min-width=0
+        button press=reload aria-label="更新" testId="community-detail-refresh"
+          image "symbol:refresh"
+        button press=openRoute(`/community/${itemId}/mod`)
+          aria-label="モデレーション"
+          testId="community-detail-header-mod"
+          image "symbol:settings"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="community-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="community-detail-error")
+
+          if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0
+              text "コミュニティ情報を読み込み中…" font="-exact-subheadline"
+                color="text.secondary"
+                testId="community-detail-loading"
+          else if not detail.found
+            EmptyState(
+              symbol="symbol:people",
+              title="コミュニティが見つかりません",
+              message="削除されたか、招待された人だけが見られるコミュニティです。"
+            )
+              button press=back buttonStyle="bordered" testId="community-detail-notfound-back"
+                text "戻る"
+          else
+            column padding=16
+              border-radius=16
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=10
+              min-width=0
+              testId="community-detail-header-card"
+              row flex-wrap="wrap"
+                align-items="center"
+                justify-content="space-between"
+                gap=8
+                min-width=0
+                text `${detail.community.categoryEmoji} ${detail.community.name}` font="-exact-title2"
+                  color="text.primary"
+                  flex="1 1 10rem"
+                  min-width=0
+                  testId="community-detail-title"
+                text detail.community.visibilityLabel font="-exact-caption1"
+                  font-weight=700
+                  color="accent.fill"
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                if detail.community.handle != ""
+                  text `@${detail.community.handle}` font="-exact-caption1" color="text.secondary"
+                text detail.community.categoryLabel font="-exact-caption1" color="text.secondary"
+                text `${detail.community.memberCount}人` font="-exact-caption1"
+                  color="text.secondary"
+                text `スレッド ${detail.community.threadCount}` font="-exact-caption1"
+                  color="text.secondary"
+                if detail.community.schoolName != ""
+                  text `🏫 ${detail.community.schoolName}` font="-exact-caption1"
+                    color="text.secondary"
+              if detail.community.description != ""
+                text detail.community.description font="-exact-body"
+                  color="text.primary"
+                  white-space="pre-wrap"
+                  min-width=0
+                  testId="community-detail-desc"
+              if detail.community.tagsCsv != ""
+                text detail.community.tagsCsv font="-exact-caption1" color="accent.fill" min-width=0
+              if detail.isTimedOut
+                ActionNotice(
+                  message=`タイムアウト中です（${detail.timeoutUntilLabel} まで投稿・投票・出欠回答が制限されます）`,
+                  isError=true,
+                  noticeId="community-detail-timeout-notice"
+                )
+
+              if detail.community.memberStatus == "banned"
+                ActionNotice(
+                  message=`参加が制限されています${detail.banReason != "" ? `（理由: ${detail.banReason}）` : ""}`,
+                  isError=true,
+                  noticeId="community-detail-banned-notice"
+                )
+              else if detail.community.memberStatus == "requested"
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  text "参加リクエスト承認待ち" font="-exact-subheadline"
+                    font-weight=700
+                    color="accent.fill"
+                    flex="1 1 8rem"
+                    min-width=0
+                  button press=doCancelJoinRequest
+                    buttonStyle="bordered"
+                    disabled=busy
+                    testId="community-detail-cancel-request"
+                    text "リクエスト取消"
+              else if detail.community.isMember
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  if detail.community.viewerRoleLabel != ""
+                    text `役割: ${detail.community.viewerRoleLabel}` font="-exact-caption1"
+                      font-weight=700
+                      color="status.success"
+                  button press=cycleNotifyLevel
+                    buttonStyle="bordered"
+                    disabled=busy
+                    testId="community-detail-notify-btn"
+                    text `通知: ${detail.notificationLevelKey == "all" ? "すべて" : (detail.notificationLevelKey == "mentions" ? "メンション" : "オフ")}`
+                  button press=openRoute(`/community/${itemId}/mod`)
+                    buttonStyle="bordered"
+                    testId="community-detail-mod-link"
+                    image "symbol:settings" font-size="-exact-subheadline"
+                    text (detail.community.isStaff ? "モデレーション・管理" : "ルール・管理")
+                  if detail.community.viewerRole != "owner"
+                    button press=askLeave
+                      buttonStyle="bordered"
+                      destructive=true
+                      disabled=busy
+                      testId="community-detail-leave-btn"
+                      text "退出する"
+              else
+                column gap=8 min-width=0 testId="community-detail-join-panel"
+                  if detail.joinQuestions.length > 0
+                    column gap=4 min-width=0
+                      text "参加時の質問:" font="-exact-caption1"
+                        font-weight=700
+                        color="text.secondary"
+                        min-width=0
+                      for q in detail.joinQuestions key=q
+                        text `• ${q}` font="-exact-caption1" color="text.secondary" min-width=0
+                      textarea value=joinAnswersText
+                        input=editJoinAnswers
+                        rows=2
+                        placeholder="質問への回答（1行につき1問）"
+                        aria-label="参加質問への回答"
+                        testId="community-detail-join-answers"
+                  row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                    input type="text"
+                      value=joinInviteCode
+                      input=editJoinInvite
+                      placeholder="招待コード（任意）"
+                      aria-label="招待コード"
+                      autocapitalize="none"
+                      flex="1 1 8rem"
+                      min-width=0
+                      testId="community-detail-join-invite"
+                    button press=doJoin buttonStyle="filled" testId="community-detail-join-btn"
+                      text (pending(joinMut) ? "処理中…" : (detail.community.visibilityKey == "public" ? "参加する" : "参加リクエスト"))
+                    button press=openRoute(`/community/${itemId}/mod`)
+                      buttonStyle="bordered"
+                      testId="community-detail-mod-link"
+                      text "管理・ルール"
+
+            if detail.rules.length > 0
+              column padding=12
+                border-radius=12
+                background-color="surface.subtle"
+                gap=4
+                min-width=0
+                testId="community-detail-rules-box"
+                text `コミュニティルール (${detail.rules.length}件)` font="-exact-subheadline"
+                  font-weight=700
+                  color="text.primary"
+                  min-width=0
+                for rule in detail.rules key=rule.title
+                  text (rule.body != "" ? `• ${rule.title}: ${rule.body}` : `• ${rule.title}`) font="-exact-caption1"
+                    color="text.secondary"
+                    min-width=0
+
+            if not detail.canRead
+              EmptyState(
+                symbol="symbol:lock",
+                title="メンバー限定コミュニティです",
+                message="参加すると掲示板・イベント・メンバー一覧を閲覧できます。"
+              )
+            else
+              row role="tablist" flex-wrap="wrap" gap=8 min-width=0 testId="community-detail-tabs"
+                button role="tab"
+                  aria-selected=(activeTab == "board")
+                  press=pickTab("board")
+                  buttonStyle=(activeTab == "board" ? "filled" : "bordered")
+                  testId="community-detail-tab-board"
+                  text `掲示板 (${detail.pinnedThreads.length + detail.threads.length})`
+                button role="tab"
+                  aria-selected=(activeTab == "events")
+                  press=pickTab("events")
+                  buttonStyle=(activeTab == "events" ? "filled" : "bordered")
+                  testId="community-detail-tab-events"
+                  text `イベント (${detail.events.length})`
+                button role="tab"
+                  aria-selected=(activeTab == "members")
+                  press=pickTab("members")
+                  buttonStyle=(activeTab == "members" ? "filled" : "bordered")
+                  testId="community-detail-tab-members"
+                  text `メンバー (${detail.community.memberCount})`
+
+              if activeTab == "board"
+                column gap=12 min-width=0 testId="community-board-section"
+                  if detail.channels.length > 0
+                    row flex-wrap="wrap" gap=8 min-width=0 testId="community-board-channels"
+                      button press=pickChannel("")
+                        buttonStyle=(selectedChannelId == "" ? "filled" : "bordered")
+                        testId="community-channel-all"
+                        text "すべて"
+                      for ch in detail.channels key=ch.id
+                        button press=pickChannel(ch.id)
+                          buttonStyle=(selectedChannelId == ch.id ? "filled" : "bordered")
+                          testId=`community-channel-${ch.id}`
+                          text `${ch.emoji != "" ? `${ch.emoji} ` : ""}${ch.name}${ch.anonymous ? " (匿名)" : ""}`
+
+                  row flex-wrap="wrap"
+                    align-items="center"
+                    justify-content="space-between"
+                    gap=8
+                    min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0 testId="community-board-sort"
+                      button press=pickSort("hot")
+                        buttonStyle=(sortMode == "hot" ? "filled" : "bordered")
+                        testId="community-board-sort-hot"
+                        text "人気"
+                      button press=pickSort("new")
+                        buttonStyle=(sortMode == "new" ? "filled" : "bordered")
+                        testId="community-board-sort-new"
+                        text "新着"
+                      button press=pickSort("top")
+                        buttonStyle=(sortMode == "top" ? "filled" : "bordered")
+                        testId="community-board-sort-top"
+                        text "トップ"
+                    if detail.canPost or detail.community.isMember
+                      button press=toggleThreadComposer
+                        buttonStyle=(showThreadComposer ? "bordered" : "filled")
+                        testId="community-board-compose-toggle"
+                        image "symbol:compose" font-size="-exact-subheadline"
+                        text (showThreadComposer ? "閉じる" : "スレッドを立てる")
+
+                  if detail.announcements.length > 0
+                    column padding=12
+                      border-radius=12
+                      background-color="surface.subtle"
+                      border-width=1
+                      border-style="solid"
+                      border-color="accent.fill"
+                      gap=6
+                      min-width=0
+                      testId="community-board-announcements"
+                      text "📣 お知らせ" font="-exact-subheadline"
+                        font-weight=700
+                        color="accent.fill"
+                        min-width=0
+                      for ann in detail.announcements key=ann.id
+                        button press=selectThread(ann.id)
+                          buttonStyle="borderless"
+                          testId=`community-announcement-${ann.id}`
+                          text ann.title
+
+                  if showThreadComposer
+                    column padding=14
+                      border-radius=14
+                      background-color="surface.card"
+                      border-width=1
+                      border-style="solid"
+                      border-color="accent.fill"
+                      gap=10
+                      min-width=0
+                      testId="community-board-composer"
+                      text "新しいスレッドを投稿" font="-exact-headline" color="text.primary" min-width=0
+                      if detail.channels.length > 0
+                        row flex-wrap="wrap" gap=6 min-width=0
+                          for ch in detail.channels key=ch.id
+                            button press=pickComposerChannel(ch.id)
+                              buttonStyle=(effectivePostChannelId == ch.id ? "filled" : "bordered")
+                              testId=`community-compose-ch-${ch.id}`
+                              text `${ch.emoji != "" ? `${ch.emoji} ` : ""}${ch.name}`
+                      input type="text"
+                        value=threadTitle
+                        input=editThreadTitle
+                        maxlength=100
+                        placeholder="スレッドのタイトル（必須・100文字まで）"
+                        aria-label="スレッドタイトル"
+                        testId="community-compose-title"
+                      textarea value=threadBody
+                        input=editThreadBody
+                        rows=4
+                        maxlength=5000
+                        placeholder="みんなに共有したいことを書こう…"
+                        aria-label="スレッド本文"
+                        testId="community-compose-body"
+                      input type="text"
+                        value=threadTagsCsv
+                        input=editThreadTags
+                        placeholder="タグ（任意・例: #質問 #相談）"
+                        aria-label="スレッドタグ"
+                        autocapitalize="none"
+                        testId="community-compose-tags"
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=togglePollBuilder
+                          buttonStyle="bordered"
+                          testId="community-compose-poll-toggle"
+                          text (showPollBuilder ? "アンケートを閉じる" : "📊 アンケートを追加")
+                      if showPollBuilder
+                        column gap=6 min-width=0 testId="community-compose-poll-box"
+                          textarea value=pollOptionsText
+                            input=editPollOptions
+                            rows=3
+                            placeholder="選択肢を1行に1つずつ入力（2〜6個）"
+                            aria-label="アンケート選択肢"
+                            testId="community-compose-poll-options"
+                          row flex-wrap="wrap"
+                            align-items="center"
+                            justify-content="space-between"
+                            gap=8
+                            min-width=0
+                            text "複数選択を許可する" font="-exact-footnote"
+                              color="text.secondary"
+                              flex="1 1 8rem"
+                              min-width=0
+                            input type="checkbox" switch
+                              checked=pollMultiple
+                              change=togglePollMultiple
+                              aria-label="複数選択可"
+                              testId="community-compose-poll-multi"
+                      button press=submitThread
+                        buttonStyle="filled"
+                        testId="community-compose-submit"
+                        text (pending(threadMut) ? "投稿中…" : "スレッドを投稿する")
+
+                  if selectedThreadId != "" and detail.selectedThreadFound
+                    column padding=14
+                      border-radius=14
+                      background-color="surface.subtle"
+                      border-width=1
+                      border-style="solid"
+                      border-color="AccentColor"
+                      gap=10
+                      min-width=0
+                      testId="community-thread-replies-panel"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text `💬 ${detail.selectedThread.title} の返信 (${detail.replies.length})` font="-exact-headline"
+                          color="text.primary"
+                          flex="1 1 10rem"
+                          min-width=0
+                        button press=selectThread(selectedThreadId)
+                          buttonStyle="borderless"
+                          testId="community-replies-close"
+                          text "閉じる"
+                      if detail.selectedThread.body != ""
+                        text detail.selectedThread.body font="-exact-footnote"
+                          color="text.secondary"
+                          white-space="pre-wrap"
+                          min-width=0
+                      if detail.replies.length == 0
+                        text "まだ返信がありません。最初の返信を書いてみよう。" font="-exact-footnote"
+                          color="text.secondary"
+                          min-width=0
+                          testId="community-replies-empty"
+                      else
+                        for rep in detail.replies key=rep.id
+                          column padding=10
+                            border-radius=10
+                            background-color="surface.card"
+                            gap=6
+                            min-width=0
+                            testId=`community-reply-${rep.id}`
+                            row flex-wrap="wrap"
+                              align-items="center"
+                              justify-content="space-between"
+                              gap=6
+                              min-width=0
+                              text `#${rep.number} ${rep.isAnonymous ? `🎭 ${rep.pseudonymLabel}` : rep.authorDisplayName}` font="-exact-subheadline"
+                                font-weight=700
+                                color="text.primary"
+                                flex="1 1 8rem"
+                                min-width=0
+                              if rep.createdAtLabel != ""
+                                text rep.createdAtLabel font="-exact-caption2"
+                                  color="text.secondary"
+                            if rep.replyToExcerpt != ""
+                              text `↪ ${rep.replyToAuthor}: ${rep.replyToExcerpt}` font="-exact-caption2"
+                                color="accent.fill"
+                                min-width=0
+                            text rep.body font="-exact-body"
+                              color="text.primary"
+                              white-space="pre-wrap"
+                              min-width=0
+                            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                              button press=reactReplyLike(rep.id, rep.likedByMe)
+                                buttonStyle=(rep.likedByMe ? "filled" : "bordered")
+                                testId=`community-reply-like-${rep.id}`
+                                image "symbol:heart" font-size="-exact-caption1"
+                                text `${rep.likeCount}`
+                              if not rep.isMine
+                                button press=reportPost("reply", rep.id)
+                                  buttonStyle="borderless"
+                                  disabled=busy
+                                  testId=`community-reply-report-${rep.id}`
+                                  text "通報"
+                              if rep.canDelete
+                                button press=deleteReply(rep.id)
+                                  buttonStyle="borderless"
+                                  destructive=true
+                                  disabled=busy
+                                  testId=`community-reply-delete-${rep.id}`
+                                  text "削除"
+                      if (detail.canPost or detail.community.isMember) and not detail.selectedThread.locked
+                        row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                          input type="text"
+                            value=replyBody
+                            input=editReplyBody
+                            submit=submitReply
+                            placeholder="スレッドに返信を書く…"
+                            aria-label="返信を入力"
+                            flex="1 1 10rem"
+                            min-width=0
+                            testId="community-reply-input"
+                          button press=submitReply
+                            buttonStyle="filled"
+                            testId="community-reply-submit"
+                            image "symbol:send" font-size="-exact-subheadline"
+                            text (pending(replyMut) ? "送信中…" : "返信")
+
+                  if detail.pinnedThreads.length > 0
+                    column gap=8 min-width=0 testId="community-pinned-threads"
+                      for pt in detail.pinnedThreads key=pt.id
+                        CommunityThreadCard(
+                          t=pt,
+                          selectedId=selectedThreadId,
+                          busy=busy,
+                          onSelect=selectThread,
+                          onReactLike=reactLike,
+                          onReactEmoji=reactEmoji,
+                          onPin=togglePin,
+                          onLock=toggleLock,
+                          onAnnounce=toggleAnnounce,
+                          onVotePoll=votePoll,
+                          onReport=reportPost,
+                          onDelete=deleteThread
+                        )
+
+                  if detail.threads.length == 0 and detail.pinnedThreads.length == 0
+                    EmptyState(
+                      symbol="symbol:feeds",
+                      title="まだスレッドがありません",
+                      message="「スレッドを立てる」から話題を投稿してみよう。"
+                    )
+                  else
+                    column gap=10 min-width=0 testId="community-threads-list"
+                      for t in detail.threads key=t.id
+                        CommunityThreadCard(
+                          t=t,
+                          selectedId=selectedThreadId,
+                          busy=busy,
+                          onSelect=selectThread,
+                          onReactLike=reactLike,
+                          onReactEmoji=reactEmoji,
+                          onPin=togglePin,
+                          onLock=toggleLock,
+                          onAnnounce=toggleAnnounce,
+                          onVotePoll=votePoll,
+                          onReport=reportPost,
+                          onDelete=deleteThread
+                        )
+
+              else if activeTab == "events"
+                column gap=12 min-width=0 testId="community-events-section"
+                  row flex-wrap="wrap"
+                    align-items="center"
+                    justify-content="space-between"
+                    gap=8
+                    min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=setEventsPast(false)
+                        buttonStyle=(not showPastEvents ? "filled" : "bordered")
+                        testId="community-events-upcoming"
+                        text "これからのイベント"
+                      button press=setEventsPast(true)
+                        buttonStyle=(showPastEvents ? "filled" : "bordered")
+                        testId="community-events-past"
+                        text "過去のイベント"
+                    if detail.canCreateEvent or detail.community.isMember
+                      button press=toggleEventComposer
+                        buttonStyle=(showEventComposer ? "bordered" : "filled")
+                        testId="community-event-create-toggle"
+                        image "symbol:add" font-size="-exact-subheadline"
+                        text (showEventComposer ? "閉じる" : "イベントを作成")
+
+                  if showEventComposer
+                    column padding=14
+                      border-radius=14
+                      background-color="surface.card"
+                      border-width=1
+                      border-style="solid"
+                      border-color="accent.fill"
+                      gap=10
+                      min-width=0
+                      testId="community-event-composer"
+                      text "新しいイベントを作成" font="-exact-headline" color="text.primary" min-width=0
+                      input type="text"
+                        value=evTitle
+                        input=editEvTitle
+                        maxlength=100
+                        placeholder="イベント名（必須）"
+                        aria-label="イベント名"
+                        testId="community-event-title"
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        input type="text"
+                          value=evStartsAt
+                          input=editEvStartsAt
+                          placeholder="開始: 2026-12-20 18:00"
+                          aria-label="開始日時"
+                          flex="1 1 9rem"
+                          min-width=0
+                          testId="community-event-start"
+                        input type="text"
+                          value=evEndsAt
+                          input=editEvEndsAt
+                          placeholder="終了: 2026-12-20 20:00"
+                          aria-label="終了日時"
+                          flex="1 1 9rem"
+                          min-width=0
+                          testId="community-event-end"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text "オンライン開催にする" font="-exact-subheadline"
+                          color="text.primary"
+                          flex="1 1 8rem"
+                          min-width=0
+                        input type="checkbox" switch
+                          checked=evOnline
+                          change=toggleEvOnline
+                          aria-label="オンライン開催"
+                          testId="community-event-online"
+                      if evOnline
+                        input type="text"
+                          value=evOnlineUrl
+                          input=editEvOnlineUrl
+                          placeholder="参加URL (https://...)"
+                          aria-label="オンラインURL"
+                          autocapitalize="none"
+                          testId="community-event-online-url"
+                      else
+                        input type="text"
+                          value=evPlaceName
+                          input=editEvPlaceName
+                          maxlength=100
+                          placeholder="開催場所の名前（例: 第2体育館）"
+                          aria-label="開催場所"
+                          testId="community-event-place"
+                        input type="text"
+                          value=evAddress
+                          input=editEvAddress
+                          maxlength=200
+                          placeholder="住所・案内（任意）"
+                          aria-label="住所"
+                          testId="community-event-address"
+                      input type="text"
+                        value=evCapacity
+                        input=editEvCapacity
+                        placeholder="定員（0または空欄で無制限）"
+                        aria-label="定員"
+                        testId="community-event-capacity"
+                      textarea value=evDesc
+                        input=editEvDesc
+                        rows=3
+                        maxlength=3000
+                        placeholder="イベントの内容や持ち物など"
+                        aria-label="イベント説明"
+                        testId="community-event-desc"
+                      button press=submitEvent buttonStyle="filled" testId="community-event-submit"
+                        text (pending(eventMut) ? "作成中…" : "イベントを公開する")
+
+                  if detail.events.length == 0
+                    EmptyState(
+                      symbol="symbol:star",
+                      title=(showPastEvents ? "過去のイベントはありません" : "予定されているイベントはありません"),
+                      message="コミュニティのイベントを作成したり参加表明してみよう。"
+                    )
+                  else
+                    column gap=10 min-width=0 testId="community-events-list"
+                      for ev in detail.events key=ev.id
+                        column padding=14
+                          border-radius=14
+                          background-color="surface.card"
+                          border-width=1
+                          border-style="solid"
+                          border-color=(ev.cancelled ? "status.danger" : "border.hairline")
+                          gap=8
+                          min-width=0
+                          testId=`community-event-card-${ev.id}`
+                          row flex-wrap="wrap"
+                            align-items="center"
+                            justify-content="space-between"
+                            gap=8
+                            min-width=0
+                            text ev.title font="-exact-headline"
+                              color="text.primary"
+                              flex="1 1 10rem"
+                              min-width=0
+                            if ev.cancelled
+                              text "中止" font="-exact-caption1" font-weight=700 color="status.danger"
+                            else if ev.myRsvpLabel != ""
+                              text ev.myRsvpLabel font="-exact-caption1"
+                                font-weight=700
+                                color="accent.fill"
+                          row flex-wrap="wrap" gap=8 min-width=0
+                            if ev.startsAtLabel != ""
+                              text `🕒 ${ev.startsAtLabel}${ev.endsAtLabel != "" ? ` 〜 ${ev.endsAtLabel}` : ""}` font="-exact-caption1"
+                                color="text.secondary"
+                            text (ev.online ? "💻 オンライン" : `📍 ${ev.placeName}`) font="-exact-caption1"
+                              color="text.secondary"
+                          if ev.description != ""
+                            text ev.description font="-exact-footnote"
+                              color="text.primary"
+                              min-width=0
+                          row flex-wrap="wrap" gap=8 min-width=0
+                            text (ev.capacity > 0 ? `参加 ${ev.goingCount}/${ev.capacity}人` : `参加 ${ev.goingCount}人`) font="-exact-caption1"
+                              color="text.secondary"
+                            if ev.waitlistCount > 0
+                              text `キャンセル待ち ${ev.waitlistCount}人` font="-exact-caption1"
+                                color="text.secondary"
+                            text `気になる ${ev.interestedCount}人` font="-exact-caption1"
+                              color="text.secondary"
+                          if not ev.cancelled and detail.community.isMember
+                            row flex-wrap="wrap" gap=8 min-width=0
+                              button press=doRsvp(ev.id, "going")
+                                buttonStyle=(ev.myRsvp == "going" or ev.myRsvp == "waitlisted" ? "filled" : "bordered")
+                                testId=`community-rsvp-going-${ev.id}`
+                                text (ev.isFull ? "キャンセル待ち" : "参加する")
+                              button press=doRsvp(ev.id, "interested")
+                                buttonStyle=(ev.myRsvp == "interested" ? "filled" : "bordered")
+                                testId=`community-rsvp-interested-${ev.id}`
+                                text "気になる"
+                              button press=doRsvp(ev.id, "not_going")
+                                buttonStyle=(ev.myRsvp == "not_going" ? "filled" : "bordered")
+                                testId=`community-rsvp-no-${ev.id}`
+                                text "不参加"
+                              if ev.canManage
+                                button press=doCancelEvent(ev.id)
+                                  buttonStyle="borderless"
+                                  destructive=true
+                                  disabled=busy
+                                  testId=`community-event-cancel-${ev.id}`
+                                  text "中止する"
+
+              else
+                column gap=12 min-width=0 testId="community-members-section"
+                  if not detail.community.isMember
+                    EmptyState(
+                      symbol="symbol:people",
+                      title="メンバー一覧は参加者のみ閲覧できます",
+                      message="コミュニティに参加するとメンバー一覧を見ることができます。"
+                    )
+                  else
+                    row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                      input type="text"
+                        value=memberQueryInput
+                        input=editMemberQuery
+                        submit=submitMemberSearch
+                        placeholder="名前・@ハンドルで検索"
+                        aria-label="メンバー検索"
+                        flex="1 1 10rem"
+                        min-width=0
+                        testId="community-member-search"
+                      button press=submitMemberSearch
+                        buttonStyle="bordered"
+                        testId="community-member-search-btn"
+                        text "検索"
+                    row flex-wrap="wrap" gap=8 min-width=0 testId="community-member-role-filters"
+                      button press=pickMemberRoleFilter("")
+                        buttonStyle=(memberRoleFilter == "" ? "filled" : "bordered")
+                        testId="community-role-all"
+                        text "全員"
+                      button press=pickMemberRoleFilter("owner")
+                        buttonStyle=(memberRoleFilter == "owner" ? "filled" : "bordered")
+                        testId="community-role-owner"
+                        text "オーナー"
+                      button press=pickMemberRoleFilter("admin")
+                        buttonStyle=(memberRoleFilter == "admin" ? "filled" : "bordered")
+                        testId="community-role-admin"
+                        text "管理者"
+                      button press=pickMemberRoleFilter("moderator")
+                        buttonStyle=(memberRoleFilter == "moderator" ? "filled" : "bordered")
+                        testId="community-role-mod"
+                        text "モデレーター"
+                      button press=pickMemberRoleFilter("member")
+                        buttonStyle=(memberRoleFilter == "member" ? "filled" : "bordered")
+                        testId="community-role-member"
+                        text "メンバー"
+                    if detail.members.length == 0
+                      EmptyState(
+                        symbol="symbol:people",
+                        title="該当するメンバーが見つかりません",
+                        message="検索条件を変えてみてください。"
+                      )
+                    else
+                      column gap=8 min-width=0 testId="community-members-list"
+                        for m in detail.members key=m.userId
+                          row flex-wrap="wrap"
+                            align-items="center"
+                            justify-content="space-between"
+                            gap=8
+                            padding=12
+                            border-radius=12
+                            background-color="surface.card"
+                            border-width=1
+                            border-style="solid"
+                            border-color="border.hairline"
+                            min-width=0
+                            testId=`community-member-${m.userId}`
+                            column flex="1 1 10rem" min-width=0 gap=2
+                              text m.displayName font="-exact-headline"
+                                color="text.primary"
+                                min-width=0
+                              if m.handle != ""
+                                text `@${m.handle}` font="-exact-caption1"
+                                  color="text.secondary"
+                                  min-width=0
+                              if m.timedOut
+                                text `⏱️ タイムアウト中 (${m.timeoutUntilLabel} まで)` font="-exact-caption2"
+                                  color="status.danger"
+                                  min-width=0
+                            row flex-wrap="wrap" align-items="center" gap=6
+                              if m.roleLabel != ""
+                                text m.roleLabel font="-exact-caption1"
+                                  font-weight=700
+                                  color="accent.fill"
+                              if m.handle != "" and not m.deleted
+                                button press=openRoute(`/u/${m.handle}`)
+                                  buttonStyle="bordered"
+                                  testId=`community-member-profile-${m.handle}`
+                                  text "プロフィール"
+
+      dialog id="community-leave-dialog" role="alertdialog" aria-label="コミュニティから退出しますか？"
+        text "再参加するには再度参加手続き（承認制の場合は再承認）が必要になります。"
+        button press=confirmLeave
+          destructive=true
+          commandfor="community-leave-dialog"
+          command="close"
+          testId="community-leave-confirm"
+          text "退出する"
+        button commandfor="community-leave-dialog" command="close" testId="community-leave-cancel"
+          text "キャンセル"
+
+component CommunityModScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state activeTab = "requests"
+  state actionReason = ""
+  state rulesDraft = ""
+  state rulesInitialized = false
+  state mutedWordsDraft = ""
+  state thresholdDraft = "0"
+  state safetyInitialized = false
+  state inviteNote = ""
+  state inviteMaxUses = ""
+  state chName = ""
+  state chEmoji = "💬"
+  state chDesc = ""
+  state chModOnly = false
+  state chAnon = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource modData = communityLoadMod(authGen, itemId, isMinor) when authGen > 0 and itemId != "" as shape CommunityModData else empty()
+
+  mutation reqMut as shape CommunityActionReply refreshes modData then afterAction
+  mutation roleMut as shape CommunityActionReply refreshes modData then afterRole
+  mutation kickMut as shape CommunityActionReply refreshes modData then afterKick
+  mutation banMut as shape CommunityActionReply refreshes modData then afterBan
+  mutation unbanMut as shape CommunityActionReply refreshes modData then afterUnban
+  mutation timeoutMut as shape CommunityActionReply refreshes modData then afterTimeout
+  mutation reviewMut as shape CommunityActionReply refreshes modData then afterReview
+  mutation rulesMut as shape CommunityActionReply refreshes modData then afterRules
+  mutation safetyMut as shape CommunityActionReply refreshes modData then afterSafety
+  mutation inviteMut as shape CommunityInviteCreateReply refreshes modData then afterInvite
+  mutation revokeMut as shape CommunityActionReply refreshes modData then afterRevoke
+  mutation channelMut as shape CommunityActionReply refreshes modData then afterChannel
+
+  derive busy = pending(reqMut) or pending(roleMut) or pending(kickMut) or pending(banMut) or pending(unbanMut) or pending(timeoutMut) or pending(reviewMut) or pending(rulesMut) or pending(safetyMut) or pending(inviteMut) or pending(revokeMut) or pending(channelMut)
+  derive activeCommId = modData.community.id != "" ? modData.community.id : itemId
+  derive effectiveRulesText = rulesInitialized ? rulesDraft : modData.rulesText
+  derive effectiveMutedWords = safetyInitialized ? mutedWordsDraft : modData.mutedWordsCsv
+
+  action reload
+    noticeMsg = ""
+    noticeIsError = false
+    refresh modData
+
+  action pickTab(next: string)
+    activeTab = next
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editReason(v: string)
+    actionReason = v
+
+  action respondRequest(requestId: string, approve: bool)
+    if not busy and requestId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send reqMut = communityRespondJoinRequest(requestId, approve)
+
+  action afterAction
+    match reqMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action changeRole(userId: string, roleKey: string)
+    if not busy and userId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send roleMut = communitySetMemberRole(activeCommId, userId, roleKey)
+
+  action afterRole
+    match roleMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action kickMember(userId: string)
+    if not busy and userId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send kickMut = communityKickMember(activeCommId, userId, actionReason)
+
+  action afterKick
+    match kickMut
+      case some(res)
+        if res.ok
+          actionReason = ""
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action banMember(userId: string)
+    if not busy and userId != ""
+      let reason = actionReason.trim() != "" ? actionReason.trim() : "コミュニティルール違反"
+      noticeMsg = ""
+      noticeIsError = false
+      send banMut = communityBanMember(activeCommId, userId, reason, 0, time.epochAtZero + performanceNow())
+
+  action afterBan
+    match banMut
+      case some(res)
+        if res.ok
+          actionReason = ""
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action unbanMember(userId: string)
+    if not busy and userId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send unbanMut = communityUnbanMember(activeCommId, userId)
+
+  action afterUnban
+    match unbanMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action setTimeout(userId: string, seconds: number)
+    if not busy and userId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send timeoutMut = communityTimeoutMember(activeCommId, userId, seconds, actionReason)
+
+  action afterTimeout
+    match timeoutMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action reviewPost(kind: string, targetId: string, decision: string)
+    if not busy and targetId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send reviewMut = communityReviewPost(kind, targetId, decision, actionReason)
+
+  action afterReview
+    match reviewMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action editRules(v: string)
+    rulesInitialized = true
+    rulesDraft = v
+
+  action saveRules
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send rulesMut = communityUpdateRules(activeCommId, effectiveRulesText)
+
+  action afterRules
+    match rulesMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action editMutedWords(v: string)
+    safetyInitialized = true
+    mutedWordsDraft = v
+
+  action editThreshold(v: string)
+    thresholdDraft = v
+
+  action saveSafety
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send safetyMut = communityUpdateSafety(activeCommId, effectiveMutedWords, communityParseCap(thresholdDraft))
+
+  action afterSafety
+    match safetyMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action editInviteNote(v: string)
+    inviteNote = v
+
+  action editInviteMaxUses(v: string)
+    inviteMaxUses = v
+
+  action createInvite
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send inviteMut = communityCreateInvite(activeCommId, communityParseCap(inviteMaxUses), 0, inviteNote)
+
+  action afterInvite
+    match inviteMut
+      case some(res)
+        if res.ok
+          inviteNote = ""
+          inviteMaxUses = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action revokeInvite(inviteId: string)
+    if not busy and inviteId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send revokeMut = communityRevokeInvite(inviteId)
+
+  action afterRevoke
+    match revokeMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action editChName(v: string)
+    chName = v
+
+  action editChEmoji(v: string)
+    chEmoji = v
+
+  action editChDesc(v: string)
+    chDesc = v
+
+  action toggleChModOnly(v: bool)
+    chModOnly = v
+
+  action toggleChAnon(v: bool)
+    chAnon = v
+
+  action createChannel
+    if not busy
+      if chName.trim() == ""
+        noticeMsg = "チャンネル名を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send channelMut = communityCreateChannel(activeCommId, chName, chDesc, chEmoji, chModOnly, chAnon)
+
+  action afterChannel
+    match channelMut
+      case some(res)
+        if res.ok
+          chName = ""
+          chDesc = ""
+          chModOnly = false
+          chAnon = false
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="community-mod-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="community-mod-back"
+          image "symbol:back"
+        text (modData.found and modData.community.name != "" ? `${modData.community.name} · 管理` : "モデレーション") role="heading"
+          aria-level=2
+          flex="1 1 8rem"
+          min-width=0
+        button press=reload aria-label="更新" testId="community-mod-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="community-mod-notice")
+          ActionNotice(message=modData.error, isError=true, noticeId="community-mod-error")
+
+          if pending(modData) and not modData.found
+            column padding=20 align-items="center" min-width=0
+              text "管理コンソールを読み込み中…" font="-exact-subheadline"
+                color="text.secondary"
+                testId="community-mod-loading"
+          else if not modData.found
+            EmptyState(
+              symbol="symbol:lock",
+              title="コミュニティが見つかりません",
+              message="アクセス権限がないか、コミュニティが存在しません。"
+            )
+              button press=back buttonStyle="bordered" testId="community-mod-notfound-back"
+                text "戻る"
+          else
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=8
+              min-width=0
+              testId="community-mod-overview"
+              FeatureCard(
+                title=modData.community.name,
+                subtitle=`@${modData.community.handle} · ${modData.community.visibilityLabel}`,
+                badge=(modData.community.viewerRoleLabel != "" ? modData.community.viewerRoleLabel : "閲覧中"),
+                cardId="community-mod-header-card"
+              )
+              StatRow(label="参加リクエスト待ち", value=`${modData.joinRequests.length}件`)
+              StatRow(label="通報・確認待ち投稿", value=`${modData.reviewQueue.length}件`)
+              StatRow(
+                label="メンバー数 / BAN数",
+                value=`${modData.members.length}人 / ${modData.bans.length}人`
+              )
+
+            row role="tablist" flex-wrap="wrap" gap=8 min-width=0 testId="community-mod-tabs"
+              button role="tab"
+                aria-selected=(activeTab == "requests")
+                press=pickTab("requests")
+                buttonStyle=(activeTab == "requests" ? "filled" : "bordered")
+                testId="community-mod-tab-requests"
+                text `参加申請 (${modData.joinRequests.length})`
+              button role="tab"
+                aria-selected=(activeTab == "members")
+                press=pickTab("members")
+                buttonStyle=(activeTab == "members" ? "filled" : "bordered")
+                testId="community-mod-tab-members"
+                text `メンバー (${modData.members.length})`
+              button role="tab"
+                aria-selected=(activeTab == "reports")
+                press=pickTab("reports")
+                buttonStyle=(activeTab == "reports" ? "filled" : "bordered")
+                testId="community-mod-tab-reports"
+                text `通報・確認 (${modData.reviewQueue.length})`
+              button role="tab"
+                aria-selected=(activeTab == "rules")
+                press=pickTab("rules")
+                buttonStyle=(activeTab == "rules" ? "filled" : "bordered")
+                testId="community-mod-tab-rules"
+                text "ルール・設定"
+
+            if activeTab == "requests"
+              column gap=10 min-width=0 testId="community-mod-requests-section"
+                if not modData.canManageMembers
+                  FeatureCard(
+                    title="権限が必要です",
+                    subtitle="参加リクエストの承認・見送りにはメンバー管理権限（モデレーター以上）が必要です。",
+                    badge="閲覧制限",
+                    cardId="community-mod-requests-perm"
+                  )
+                else if modData.joinRequests.length == 0
+                  EmptyState(
+                    symbol="symbol:checkmark",
+                    title="承認待ちのリクエストはありません",
+                    message="新しい参加リクエストが届くとここに表示されます。"
+                  )
+                else
+                  for req in modData.joinRequests key=req.id
+                    column padding=14
+                      border-radius=14
+                      background-color="surface.card"
+                      border-width=1
+                      border-style="solid"
+                      border-color="border.hairline"
+                      gap=8
+                      min-width=0
+                      testId=`community-mod-req-${req.id}`
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text req.displayName font="-exact-headline"
+                          color="text.primary"
+                          flex="1 1 8rem"
+                          min-width=0
+                        if req.createdAtLabel != ""
+                          text req.createdAtLabel font="-exact-caption2" color="text.secondary"
+                      if req.handle != ""
+                        text `@${req.handle}` font="-exact-caption1"
+                          color="text.secondary"
+                          min-width=0
+                      if req.answers.length > 0
+                        column padding=10
+                          border-radius=10
+                          background-color="surface.subtle"
+                          gap=4
+                          min-width=0
+                          for ans in req.answers key=ans.question
+                            column gap=2 min-width=0
+                              text ans.question font="-exact-caption1"
+                                font-weight=700
+                                color="text.secondary"
+                                min-width=0
+                              text ans.answer font="-exact-footnote"
+                                color="text.primary"
+                                min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=respondRequest(req.id, true)
+                          buttonStyle="filled"
+                          testId=`community-mod-req-approve-${req.id}`
+                          image "symbol:checkmark" font-size="-exact-subheadline"
+                          text "承認する"
+                        button press=respondRequest(req.id, false)
+                          buttonStyle="bordered"
+                          disabled=busy
+                          testId=`community-mod-req-reject-${req.id}`
+                          image "symbol:close" font-size="-exact-subheadline"
+                          text "見送る"
+
+            else if activeTab == "members"
+              column gap=12 min-width=0 testId="community-mod-members-section"
+                column padding=12
+                  border-radius=12
+                  background-color="surface.card"
+                  border-width=1
+                  border-style="solid"
+                  border-color="border.hairline"
+                  gap=6
+                  min-width=0
+                  text "管理操作の理由（タイムアウト・退出・BAN時に使用）" font="-exact-caption1"
+                    font-weight=700
+                    color="text.secondary"
+                    min-width=0
+                  input type="text"
+                    value=actionReason
+                    input=editReason
+                    maxlength=300
+                    placeholder="理由（BAN時は必須・例: スパム行為）"
+                    aria-label="管理操作の理由"
+                    testId="community-mod-reason-input"
+
+                if modData.members.length == 0
+                  EmptyState(
+                    symbol="symbol:people",
+                    title="メンバー情報が表示できません",
+                    message="メンバーのみ一覧を表示できます。"
+                  )
+                else
+                  for m in modData.members key=m.userId
+                    column padding=14
+                      border-radius=14
+                      background-color="surface.card"
+                      border-width=1
+                      border-style="solid"
+                      border-color="border.hairline"
+                      gap=8
+                      min-width=0
+                      testId=`community-mod-member-${m.userId}`
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text `${m.displayName}${m.handle != "" ? ` (@${m.handle})` : ""}` font="-exact-headline"
+                          color="text.primary"
+                          flex="1 1 10rem"
+                          min-width=0
+                        text m.roleLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if m.timedOut
+                        text `⏱️ タイムアウト中: ${m.timeoutUntilLabel}${m.timeoutReason != "" ? ` (${m.timeoutReason})` : ""}` font="-exact-caption1"
+                          color="status.danger"
+                          min-width=0
+                      if m.canManage
+                        row flex-wrap="wrap" gap=8 min-width=0
+                          if m.roleKey != "member"
+                            button press=changeRole(m.userId, "member")
+                              buttonStyle="bordered"
+                              disabled=busy
+                              testId=`community-mod-role-member-${m.userId}`
+                              text "メンバーにする"
+                          if m.roleKey != "moderator"
+                            button press=changeRole(m.userId, "moderator")
+                              buttonStyle="bordered"
+                              disabled=busy
+                              testId=`community-mod-role-mod-${m.userId}`
+                              text "モデレーターに"
+                          if modData.viewerRoleRank >= 4 and m.roleKey != "admin"
+                            button press=changeRole(m.userId, "admin")
+                              buttonStyle="bordered"
+                              disabled=busy
+                              testId=`community-mod-role-admin-${m.userId}`
+                              text "管理者に"
+                          if m.timedOut
+                            button press=setTimeout(m.userId, 0)
+                              buttonStyle="bordered"
+                              disabled=busy
+                              testId=`community-mod-untimeout-${m.userId}`
+                              text "タイムアウト解除"
+                          else
+                            button press=setTimeout(m.userId, 3600)
+                              buttonStyle="bordered"
+                              disabled=busy
+                              testId=`community-mod-timeout-${m.userId}`
+                              text "1時間タイムアウト"
+                          button press=kickMember(m.userId)
+                            buttonStyle="bordered"
+                            destructive=true
+                            disabled=busy
+                            testId=`community-mod-kick-${m.userId}`
+                            text "退出させる"
+                          button press=banMember(m.userId)
+                            buttonStyle="bordered"
+                            destructive=true
+                            disabled=busy
+                            testId=`community-mod-ban-${m.userId}`
+                            text "BANする"
+
+                if modData.bans.length > 0
+                  column gap=8 min-width=0 testId="community-mod-bans-list"
+                    text `BAN済みユーザー (${modData.bans.length}人)` font="-exact-headline"
+                      color="text.primary"
+                      min-width=0
+                    for b in modData.bans key=b.userId
+                      column padding=12
+                        border-radius=12
+                        background-color="surface.subtle"
+                        gap=6
+                        min-width=0
+                        testId=`community-mod-ban-row-${b.userId}`
+                        row flex-wrap="wrap"
+                          align-items="center"
+                          justify-content="space-between"
+                          gap=8
+                          min-width=0
+                          text `${b.displayName}${b.handle != "" ? ` (@${b.handle})` : ""}` font="-exact-subheadline"
+                            font-weight=700
+                            color="text.primary"
+                            flex="1 1 8rem"
+                            min-width=0
+                          text (b.expiresAtLabel != "" ? `${b.expiresAtLabel}まで` : "無期限") font="-exact-caption1"
+                            color="status.danger"
+                        if b.reason != ""
+                          text `理由: ${b.reason}` font="-exact-footnote"
+                            color="text.secondary"
+                            min-width=0
+                        button press=unbanMember(b.userId)
+                          buttonStyle="bordered"
+                          disabled=busy
+                          testId=`community-mod-unban-${b.userId}`
+                          text "BANを解除する"
+
+            else if activeTab == "reports"
+              column gap=12 min-width=0 testId="community-mod-reports-section"
+                column padding=12
+                  border-radius=12
+                  background-color="surface.card"
+                  border-width=1
+                  border-style="solid"
+                  border-color="border.hairline"
+                  gap=6
+                  min-width=0
+                  text "対処メモ・理由（削除時にログへ記録）" font="-exact-caption1"
+                    font-weight=700
+                    color="text.secondary"
+                    min-width=0
+                  input type="text"
+                    value=actionReason
+                    input=editReason
+                    maxlength=300
+                    placeholder="対処理由（任意）"
+                    aria-label="審査理由"
+                    testId="community-mod-review-reason"
+
+                if not modData.canModerateContent
+                  FeatureCard(
+                    title="審査権限が必要です",
+                    subtitle="通報やNGワードにより非表示になった投稿の確認・復元・削除にはコンテンツ管理権限が必要です。",
+                    badge="閲覧制限",
+                    cardId="community-mod-reports-perm"
+                  )
+                else if modData.reviewQueue.length == 0
+                  EmptyState(
+                    symbol="symbol:checkmark",
+                    title="確認待ちの通報・投稿はありません",
+                    message="通報が基準件数を超えた投稿やNGワードに該当した投稿がここに表示されます。"
+                  )
+                else
+                  for item in modData.reviewQueue key=`${item.targetKind}:${item.id}`
+                    column padding=14
+                      border-radius=14
+                      background-color="surface.card"
+                      border-width=1
+                      border-style="solid"
+                      border-color="status.danger"
+                      gap=8
+                      min-width=0
+                      testId=`community-mod-review-${item.id}`
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text `${item.targetKind == "reply" ? "返信" : "スレッド"} · ${item.reasonLabel}` font="-exact-caption1"
+                          font-weight=700
+                          color="status.danger"
+                          flex="1 1 8rem"
+                          min-width=0
+                        if item.hiddenAtLabel != ""
+                          text item.hiddenAtLabel font="-exact-caption2" color="text.secondary"
+                      text item.threadTitle font="-exact-headline" color="text.primary" min-width=0
+                      text `投稿者: ${item.authorLabel}` font="-exact-caption1"
+                        color="text.secondary"
+                        min-width=0
+                      if item.body != ""
+                        text item.body font="-exact-body"
+                          color="text.primary"
+                          white-space="pre-wrap"
+                          min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=reviewPost(item.targetKind, item.id, "restore")
+                          buttonStyle="filled"
+                          testId=`community-mod-review-restore-${item.id}`
+                          image "symbol:checkmark" font-size="-exact-subheadline"
+                          text "復元して公開"
+                        button press=reviewPost(item.targetKind, item.id, "remove")
+                          buttonStyle="bordered"
+                          destructive=true
+                          disabled=busy
+                          testId=`community-mod-review-remove-${item.id}`
+                          image "symbol:alert" font-size="-exact-subheadline"
+                          text "削除する"
+
+                if modData.modLog.length > 0
+                  column gap=8 min-width=0 testId="community-mod-log-list"
+                    text `管理ログ (${modData.modLog.length}件)` font="-exact-headline"
+                      color="text.primary"
+                      min-width=0
+                    for log in modData.modLog key=log.id
+                      column padding=12
+                        border-radius=12
+                        background-color="surface.subtle"
+                        gap=4
+                        min-width=0
+                        testId=`community-mod-log-${log.id}`
+                        row flex-wrap="wrap"
+                          align-items="center"
+                          justify-content="space-between"
+                          gap=6
+                          min-width=0
+                          text log.actionLabel font="-exact-subheadline"
+                            font-weight=700
+                            color="text.primary"
+                            flex="1 1 8rem"
+                            min-width=0
+                          if log.createdAtLabel != ""
+                            text log.createdAtLabel font="-exact-caption2" color="text.secondary"
+                        text `実行: ${log.actorLabel}${log.targetLabel != "" ? ` → 対象: ${log.targetLabel}` : ""}` font="-exact-caption1"
+                          color="text.secondary"
+                          min-width=0
+                        if log.reason != ""
+                          text `理由: ${log.reason}` font="-exact-caption1"
+                            color="text.secondary"
+                            min-width=0
+
+            else
+              column gap=12 min-width=0 testId="community-mod-rules-section"
+                column padding=14
+                  border-radius=14
+                  background-color="surface.card"
+                  border-width=1
+                  border-style="solid"
+                  border-color="border.hairline"
+                  gap=10
+                  min-width=0
+                  testId="community-mod-rules-card"
+                  text "コミュニティルール" font="-exact-headline" color="text.primary" min-width=0
+                  if modData.rules.length > 0
+                    for r in modData.rules key=r.title
+                      text (r.body != "" ? `• ${r.title}: ${r.body}` : `• ${r.title}`) font="-exact-footnote"
+                        color="text.secondary"
+                        min-width=0
+                  else
+                    text "ルールはまだ設定されていません。" font="-exact-footnote"
+                      color="text.secondary"
+                      min-width=0
+                  if modData.canManageCommunity
+                    textarea value=effectiveRulesText
+                      input=editRules
+                      rows=4
+                      placeholder="1行につき1件「タイトル: 説明」"
+                      aria-label="コミュニティルール編集"
+                      testId="community-mod-rules-input"
+                    button press=saveRules buttonStyle="filled" testId="community-mod-rules-save"
+                      text (pending(rulesMut) ? "保存中…" : "ルールを保存する")
+
+                if modData.canManageSafety
+                  column padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    gap=10
+                    min-width=0
+                    testId="community-mod-safety-card"
+                    text "安全設定・NGワード" font="-exact-headline" color="text.primary" min-width=0
+                    text `現在の自動非表示しきい値: ${modData.effectiveAutoHideReports}件の通報` font="-exact-caption1"
+                      color="text.secondary"
+                      min-width=0
+                    input type="text"
+                      value=effectiveMutedWords
+                      input=editMutedWords
+                      placeholder="NGワード（カンマ区切り）"
+                      aria-label="NGワード"
+                      testId="community-mod-muted-words"
+                    input type="text"
+                      value=thresholdDraft
+                      input=editThreshold
+                      placeholder="自動非表示の通報数（0=標準, 2〜50）"
+                      aria-label="自動非表示しきい値"
+                      testId="community-mod-threshold"
+                    button press=saveSafety
+                      buttonStyle="bordered"
+                      disabled=busy
+                      testId="community-mod-safety-save"
+                      text (pending(safetyMut) ? "保存中…" : "安全設定を保存")
+
+                if modData.canCreateInvite
+                  column padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    gap=10
+                    min-width=0
+                    testId="community-mod-invites-card"
+                    text `招待リンク管理 (${modData.invites.length}件)` font="-exact-headline"
+                      color="text.primary"
+                      min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      input type="text"
+                        value=inviteNote
+                        input=editInviteNote
+                        maxlength=100
+                        placeholder="メモ（任意）"
+                        aria-label="招待メモ"
+                        flex="1 1 8rem"
+                        min-width=0
+                        testId="community-mod-invite-note"
+                      input type="text"
+                        value=inviteMaxUses
+                        input=editInviteMaxUses
+                        placeholder="上限回数 (0=無制限)"
+                        aria-label="最大使用回数"
+                        flex="1 1 6rem"
+                        min-width=0
+                        testId="community-mod-invite-max"
+                      button press=createInvite
+                        buttonStyle="bordered"
+                        disabled=busy
+                        testId="community-mod-invite-create"
+                        text "招待を作成"
+                    for inv in modData.invites key=inv.id
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        padding=10
+                        border-radius=10
+                        background-color="surface.subtle"
+                        min-width=0
+                        testId=`community-mod-invite-${inv.id}`
+                        column flex="1 1 9rem" min-width=0 gap=2
+                          text `コード: ${inv.code}` font="-exact-subheadline"
+                            font-weight=700
+                            color="text.primary"
+                            min-width=0
+                          text (inv.maxUses > 0 ? `使用 ${inv.useCount}/${inv.maxUses}回` : `使用 ${inv.useCount}回`) font="-exact-caption1"
+                            color="text.secondary"
+                            min-width=0
+                          if inv.note != ""
+                            text inv.note font="-exact-caption2" color="text.secondary" min-width=0
+                        button press=revokeInvite(inv.id)
+                          buttonStyle="borderless"
+                          destructive=true
+                          disabled=busy
+                          testId=`community-mod-invite-revoke-${inv.id}`
+                          text "無効にする"
+
+                if modData.canManageChannels
+                  column padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    gap=10
+                    min-width=0
+                    testId="community-mod-channels-card"
+                    text `チャンネル追加 (${modData.channels.length}個)` font="-exact-headline"
+                      color="text.primary"
+                      min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      input type="text"
+                        value=chEmoji
+                        input=editChEmoji
+                        maxlength=4
+                        placeholder="💬"
+                        aria-label="絵文字"
+                        flex="0 1 4rem"
+                        min-width=0
+                        testId="community-mod-ch-emoji"
+                      input type="text"
+                        value=chName
+                        input=editChName
+                        maxlength=30
+                        placeholder="チャンネル名"
+                        aria-label="チャンネル名"
+                        flex="1 1 10rem"
+                        min-width=0
+                        testId="community-mod-ch-name"
+                    input type="text"
+                      value=chDesc
+                      input=editChDesc
+                      maxlength=200
+                      placeholder="チャンネルの説明（任意）"
+                      aria-label="チャンネル説明"
+                      testId="community-mod-ch-desc"
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      min-width=0
+                      text "モデレーター以上のみ投稿可" font="-exact-footnote"
+                        color="text.primary"
+                        flex="1 1 9rem"
+                        min-width=0
+                      input type="checkbox" switch
+                        checked=chModOnly
+                        change=toggleChModOnly
+                        aria-label="投稿制限"
+                        testId="community-mod-ch-modonly"
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      min-width=0
+                      text "匿名チャンネルにする" font="-exact-footnote"
+                        color="text.primary"
+                        flex="1 1 9rem"
+                        min-width=0
+                      input type="checkbox" switch
+                        checked=chAnon
+                        change=toggleChAnon
+                        aria-label="匿名チャンネル"
+                        testId="community-mod-ch-anon"
+                    button press=createChannel
+                      buttonStyle="bordered"
+                      disabled=busy
+                      testId="community-mod-ch-create"
+                      text "チャンネルを追加"

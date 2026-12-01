@@ -1,0 +1,1575 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape PlanSummaryItem
+  id: string
+  title: string
+  emoji: string
+  description: string
+  timeLabel: string
+  startDate: string
+  placeName: string
+  placeAddress: string
+  status: string
+  statusLabel: string
+  over: bool
+  myRole: string
+  myRsvp: string
+  myRsvpLabel: string
+  goingCount: number
+  maybeCount: number
+  declinedCount: number
+  invitedCount: number
+  waitlistedCount: number
+  capacity: number
+  hostUserId: string
+  hostName: string
+  hostHandle: string
+  guestsCanInvite: bool
+  remindDayBefore: bool
+  remindMinutesBefore: number
+  checklistCount: number
+  checklistDoneCount: number
+  expenseCount: number
+  commentCount: number
+  pollId: string
+  cancelReason: string
+
+shape PollSlotItem
+  id: string
+  label: string
+  date: string
+  yesCount: number
+  maybeCount: number
+  noCount: number
+  myAnswer: string
+  myAnswerLabel: string
+  isBest: bool
+  isFinal: bool
+
+shape PollSummaryItem
+  id: string
+  shortId: string
+  routeId: string
+  title: string
+  description: string
+  status: string
+  statusLabel: string
+  creatorId: string
+  creatorName: string
+  creatorHandle: string
+  deadlineLabel: string
+  participantCount: number
+  answeredCount: number
+  bestSlotId: string
+  finalSlotId: string
+  planId: string
+  mine: bool
+  answeredByMe: bool
+  openToFriends: bool
+  slotCount: number
+  bestSlotLabel: string
+
+shape CountdownItem
+  id: string
+  title: string
+  emoji: string
+  date: string
+  nextDate: string
+  daysLeft: number
+  daysLeftLabel: string
+  repeatsYearly: bool
+  sharing: string
+  sharingLabel: string
+  ownerId: string
+  ownerName: string
+  ownerHandle: string
+  isMine: bool
+
+shape AnniversaryItem
+  id: string
+  kind: string
+  kindLabel: string
+  status: string
+  statusLabel: string
+  title: string
+  emoji: string
+  startDate: string
+  countStartDay: bool
+  days: number
+  daysLabel: string
+  partnerId: string
+  partnerName: string
+  partnerHandle: string
+  invitedByMe: bool
+  nextMilestoneLabel: string
+  nextMilestoneDaysLeft: number
+
+shape BirthdayItem
+  userId: string
+  handle: string
+  displayName: string
+  month: number
+  day: number
+  nextDate: string
+  daysLeft: number
+  daysLeftLabel: string
+
+shape CalendarEntryItem
+  key: string
+  kind: string
+  kindLabel: string
+  date: string
+  timeLabel: string
+  title: string
+  emoji: string
+  refId: string
+  routePath: string
+  rsvpLabel: string
+  userHandle: string
+  userName: string
+
+shape PlansOverviewResult
+  planFilter: string
+  plans: PlanSummaryItem[]
+  invitedPendingCount: number
+  polls: PollSummaryItem[]
+  openPollsWaitingCount: number
+  countdowns: CountdownItem[]
+  anniversaries: AnniversaryItem[]
+  birthdays: BirthdayItem[]
+  shareBirthday: bool
+  calendarMonth: string
+  prevCalendarMonth: string
+  nextCalendarMonth: string
+  calendarEntries: CalendarEntryItem[]
+  calendarSummary: string
+  freeFriendsCount: number
+  myFreeActive: bool
+  myFreeSummary: string
+  error: string
+
+shape PlansFriendOption
+  userId: string
+  handle: string
+  displayName: string
+
+shape PlansFriendsResult
+  friends: PlansFriendOption[]
+  error: string
+
+shape FreeStatusItem
+  id: string
+  userId: string
+  handle: string
+  displayName: string
+  windowKey: string
+  windowLabel: string
+  timeRangeLabel: string
+  note: string
+  areaName: string
+  freeNow: bool
+  answeredByMe: bool
+  audienceKey: string
+  audienceLabel: string
+  answerCount: number
+  endsAtMs: number
+  endsAtLabel: string
+
+shape FreeAnswerItem
+  userId: string
+  handle: string
+  displayName: string
+  message: string
+  createdAtLabel: string
+
+shape PlansFreeBoardResult
+  hasMine: bool
+  mine: FreeStatusItem
+  statuses: FreeStatusItem[]
+  answers: FreeAnswerItem[]
+  friends: PlansFriendOption[]
+  error: string
+
+shape PlansFreeAnswerResult
+  ok: bool
+  userId: string
+  handle: string
+  displayName: string
+  conversationId: string
+  suggestedPlace: string
+  message: string
+  error: string
+
+shape PlansOpenChatResult
+  ok: bool
+  conversationId: string
+  routePath: string
+  error: string
+
+shape PlanParticipantItem
+  userId: string
+  handle: string
+  displayName: string
+  role: string
+  roleLabel: string
+  rsvp: string
+  rsvpLabel: string
+  comment: string
+  waitlistPosition: number
+
+shape PlanChecklistItem
+  id: string
+  kind: string
+  kindLabel: string
+  text: string
+  done: bool
+  claimedByMe: bool
+
+shape PollParticipantItem
+  userId: string
+  handle: string
+  displayName: string
+  invited: bool
+  answered: bool
+  comment: string
+  answersSummary: string
+
+shape PlanDetailResult
+  found: bool
+  itemType: string
+  resolvedId: string
+  plan: PlanSummaryItem
+  participants: PlanParticipantItem[]
+  checklist: PlanChecklistItem[]
+  poll: PollSummaryItem
+  pollSlots: PollSlotItem[]
+  pollParticipants: PollParticipantItem[]
+  countdown: CountdownItem
+  anniversary: AnniversaryItem
+  friends: PlansFriendOption[]
+  canEdit: bool
+  canCancelOrDelete: bool
+  canLeave: bool
+  canRsvp: bool
+  error: string
+
+shape PlansCreateResult
+  ok: bool
+  itemType: string
+  itemId: string
+  routePath: string
+  message: string
+  error: string
+
+shape PlansActionResult
+  ok: bool
+  message: string
+  rsvp: string
+  routePath: string
+  error: string
+
+component PlansListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state mode = "plans"
+  state planFilter = "upcoming"
+  state calendarMonth = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource overview = plansLoadOverview(authGen, planFilter, calendarMonth, isMinor) when authGen > 0 as shape PlansOverviewResult else empty()
+
+  mutation coupleOp as shape PlansActionResult refreshes overview then onCoupleDone
+  mutation birthdayOp as shape PlansActionResult refreshes overview then onBirthdayDone
+
+  derive busy = pending(coupleOp) or pending(birthdayOp)
+
+  action setMode(nextMode: string)
+    mode = nextMode
+    noticeMsg = ""
+    noticeIsError = false
+    if nextMode == "calendar" and calendarMonth == ""
+      let at = time.epochAtZero + performanceNow()
+      let iso = formatDate(at, time.utcOffset, "iso")
+      if iso.length >= 7
+        calendarMonth = iso.slice(0, 7)
+
+  action setPlanFilter(nextFilter: string)
+    planFilter = nextFilter
+    noticeMsg = ""
+    noticeIsError = false
+
+  action reloadOverview
+    noticeMsg = ""
+    noticeIsError = false
+    refresh overview
+
+  action prevMonth
+    if overview.prevCalendarMonth != ""
+      calendarMonth = overview.prevCalendarMonth
+
+  action nextMonth
+    if overview.nextCalendarMonth != ""
+      calendarMonth = overview.nextCalendarMonth
+
+  action jumpThisMonth
+    let at = time.epochAtZero + performanceNow()
+    let iso = formatDate(at, time.utcOffset, "iso")
+    if iso.length >= 7
+      calendarMonth = iso.slice(0, 7)
+
+  action respondCouple(annivId: string, accept: bool)
+    if annivId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send coupleOp = plansRespondCoupleInvite(annivId, accept)
+
+  action toggleShareBirthday(nextVal: bool)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send birthdayOp = plansToggleShareBirthday(nextVal)
+
+  action onCoupleDone
+    match coupleOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onBirthdayDone
+    match birthdayOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="plans-list-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="plans-list-back"
+          image "symbol:back"
+        text "あそぶ・予定" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/plans/free") aria-label="ひまステータス" testId="plans-header-free-btn"
+          image "symbol:sparkles"
+        button press=openRoute("/plans/new") aria-label="新しくつくる" testId="plans-header-new-btn"
+          image "symbol:add"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="plans-list-notice")
+          ActionNotice(message=overview.error, isError=true, noticeId="plans-list-error")
+
+          if isMinor
+            FeatureCard(title="安全に予定をたのしもう", subtitle="予定や日程調整はともだち限定で共有されます。自宅の住所など個人情報は書かないでね。", badge="未成年保護", cardId="plans-list-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-free-banner"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (overview.myFreeActive ? "ひま公開中！" : "今、ひま？") font="-exact-headline" color="text.primary" min-width=0
+                text (overview.myFreeActive ? overview.myFreeSummary : (overview.freeFriendsCount > 0 ? `ひまなともだち ${overview.freeFriendsCount}人` : "ひまを設定してともだちをさそおう")) font="-exact-subheadline" color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openRoute("/plans/free") buttonStyle=(overview.myFreeActive ? "filled" : "bordered") testId="plans-open-free-btn"
+                  text (overview.freeFriendsCount > 0 ? `ひまボード (${overview.freeFriendsCount})` : "ひまボード")
+                button press=openRoute("/plans/new") buttonStyle="filled" testId="plans-open-new-btn"
+                  text "予定・調整をつくる"
+
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="plans-mode-tabs"
+              button press=setMode("plans") buttonStyle=(mode == "plans" ? "filled" : "bordered") testId="plans-mode-plans"
+                text "予定一覧"
+              button press=setMode("polls") buttonStyle=(mode == "polls" ? "filled" : "bordered") testId="plans-mode-polls"
+                text (overview.openPollsWaitingCount > 0 ? `調整投票 (${overview.openPollsWaitingCount})` : "調整投票")
+              button press=setMode("moments") buttonStyle=(mode == "moments" ? "filled" : "bordered") testId="plans-mode-moments"
+                text "記念日・カウントダウン"
+              button press=setMode("calendar") buttonStyle=(mode == "calendar" ? "filled" : "bordered") testId="plans-mode-calendar"
+                text "カレンダー"
+            button press=reloadOverview buttonStyle="borderless" aria-label="更新" testId="plans-list-refresh"
+              image "symbol:refresh"
+
+          if mode == "plans"
+            row flex-wrap="wrap" gap=8 min-width=0 testId="plans-filter-tabs"
+              button press=setPlanFilter("upcoming") buttonStyle=(planFilter == "upcoming" ? "filled" : "bordered") testId="plans-filter-upcoming"
+                text "これから"
+              button press=setPlanFilter("invited") buttonStyle=(planFilter == "invited" ? "filled" : "bordered") testId="plans-filter-invited"
+                text (overview.invitedPendingCount > 0 ? `未回答 (${overview.invitedPendingCount})` : "未回答")
+              button press=setPlanFilter("past") buttonStyle=(planFilter == "past" ? "filled" : "bordered") testId="plans-filter-past"
+                text "おわった"
+
+            if pending(overview) and overview.plans.length == 0
+              column padding=20 align-items="center" min-width=0 testId="plans-loading"
+                text "予定を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if overview.plans.length == 0
+              EmptyState(symbol="symbol:calendar", title=(planFilter == "invited" ? "返事待ちのおさそいはありません" : (planFilter == "past" ? "おわった予定はまだありません" : "予定はまだありません")), message="ともだちをさそってあそぶ予定をつくってみよう！")
+                button press=openRoute("/plans/new") testId="plans-empty-new-btn"
+                  text "予定をつくる"
+            else
+              column gap=10 min-width=0 testId="plans-items-list"
+                for p in overview.plans key=p.id
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(p.status == "cancelled" ? "status.danger" : "border.hairline") gap=8 min-width=0 testId=`plans-card-${p.id}`
+                    button press=openRoute(`/plans/${p.id}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`plans-open-${p.id}`
+                      column width="100%" min-width=0 gap=6 align-items="stretch"
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          text `${p.emoji} ${p.title}` font="-exact-headline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                          text (p.status == "cancelled" ? "中止" : p.myRsvpLabel) font="-exact-caption1" font-weight=700 color=(p.status == "cancelled" ? "status.danger" : "accent.fill")
+                        text p.timeLabel font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                        if p.placeName != ""
+                          text `📍 ${p.placeName}` font="-exact-footnote" color="text.secondary" text-align="left" min-width=0
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          text `参加 ${p.goingCount}人 · ${p.statusLabel}` font="-exact-caption1" color="text.secondary"
+                          image "symbol:forward-chevron" color="text.secondary"
+
+          else if mode == "polls"
+            if pending(overview) and overview.polls.length == 0
+              column padding=20 align-items="center" min-width=0 testId="plans-polls-loading"
+                text "日程調整を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if overview.polls.length == 0
+              EmptyState(symbol="symbol:calendar", title="日程調整はまだありません", message="候補日をあげてともだちに○△×で答えてもらおう！")
+                button press=openRoute("/plans/new") testId="plans-polls-empty-new-btn"
+                  text "日程調整をつくる"
+            else
+              column gap=10 min-width=0 testId="plans-polls-list"
+                for q in overview.polls key=q.id
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(q.status == "open" and not q.answeredByMe ? "AccentColor" : "border.hairline") gap=8 min-width=0 testId=`plans-poll-card-${q.id}`
+                    button press=openRoute(`/plans/${q.routeId}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`plans-poll-open-${q.id}`
+                      column width="100%" min-width=0 gap=6 align-items="stretch"
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          text `🗳️ ${q.title}` font="-exact-headline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                          text q.statusLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                        if q.bestSlotLabel != ""
+                          text `いちばん人気: ${q.bestSlotLabel}` font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          text `回答 ${q.answeredCount}/${q.participantCount}人${q.answeredByMe ? " · 回答済" : " · 未回答"}` font="-exact-caption1" color=(q.answeredByMe ? "text.secondary" : "accent.fill")
+                          image "symbol:forward-chevron" color="text.secondary"
+
+          else if mode == "moments"
+            column gap=14 min-width=0 testId="plans-moments-view"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-countdowns-section"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text `カウントダウン (${overview.countdowns.length})` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=openRoute("/plans/new") buttonStyle="bordered" testId="plans-countdown-add-btn"
+                    text "つくる"
+                if overview.countdowns.length == 0
+                  text "カウントダウンはまだありません。テストや旅行までを数えよう！" font="-exact-footnote" color="text.secondary" min-width=0 testId="plans-countdowns-empty"
+                else
+                  for c in overview.countdowns key=c.id
+                    button press=openRoute(`/plans/countdown:${c.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`plans-countdown-card-${c.id}`
+                      column width="100%" min-width=0 gap=4 align-items="stretch"
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          text `${c.emoji} ${c.title}` font="-exact-headline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                          text c.daysLeftLabel font="-exact-headline" color="accent.fill"
+                        text `${c.nextDate}${c.repeatsYearly ? " · 毎年" : ""}${c.ownerName != "" ? ` · ${c.ownerName}` : ""}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-anniversaries-section"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text `記念日カウンター (${overview.anniversaries.length})` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=openRoute("/plans/new") buttonStyle="bordered" testId="plans-anniv-add-btn"
+                    text "はじめる"
+                if overview.anniversaries.length == 0
+                  text "ともだちやパートナーとの記念日はまだありません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="plans-anniv-empty"
+                else
+                  for a in overview.anniversaries key=a.id
+                    column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`plans-anniv-card-${a.id}`
+                      button press=openRoute(`/plans/anniv:${a.id}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`plans-anniv-open-${a.id}`
+                        column width="100%" min-width=0 gap=4 align-items="stretch"
+                          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                            text `${a.emoji} ${a.partnerName} · ${a.title}` font="-exact-headline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                            text (a.status == "pending" ? a.statusLabel : a.daysLabel) font="-exact-headline" color="accent.fill"
+                          text (a.nextMilestoneLabel != "" ? `${a.startDate}から · 次: ${a.nextMilestoneLabel}` : `${a.startDate}から`) font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                      if a.status == "pending" and not a.invitedByMe
+                        row flex-wrap="wrap" gap=8 min-width=0
+                          button press=respondCouple(a.id, true) buttonStyle="filled" testId=`plans-anniv-accept-${a.id}`
+                            text "OKする"
+                          button press=respondCouple(a.id, false) buttonStyle="bordered" testId=`plans-anniv-decline-${a.id}`
+                            text "ごめんなさい"
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-birthdays-section"
+                text `ともだちの誕生日 (${overview.birthdays.length})` font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text "自分の誕生日をともだちに見せる" font="-exact-subheadline" color="text.primary" min-width=0
+                    text "月と日のみ表示（生まれた年は非公開）" font="-exact-caption1" color="text.secondary" min-width=0
+                  input type="checkbox" switch checked=overview.shareBirthday change=toggleShareBirthday aria-label="自分の誕生日をともだちに見せる" testId="plans-share-birthday-switch"
+                if overview.birthdays.length == 0
+                  text "誕生日を共有しているともだちはまだいません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="plans-birthdays-empty"
+                else
+                  for b in overview.birthdays key=b.userId
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId=`plans-birthday-${b.userId}`
+                      text `🎂 ${b.displayName} (${b.month}月${b.day}日)` font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                      text b.daysLeftLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+
+          else
+            column gap=12 min-width=0 testId="plans-calendar-view"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text (overview.calendarMonth != "" ? `📅 ${overview.calendarMonth}` : "📅 カレンダー") font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0 testId="plans-calendar-month-label"
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    button press=prevMonth buttonStyle="bordered" disabled=(overview.prevCalendarMonth == "") testId="plans-calendar-prev"
+                      text "前の月"
+                    button press=jumpThisMonth buttonStyle="bordered" testId="plans-calendar-today"
+                      text "今月"
+                    button press=nextMonth buttonStyle="bordered" disabled=(overview.nextCalendarMonth == "") testId="plans-calendar-next"
+                      text "次の月"
+                text overview.calendarSummary font="-exact-footnote" color="text.secondary" min-width=0 testId="plans-calendar-summary"
+
+              if overview.calendarEntries.length == 0
+                EmptyState(symbol="symbol:calendar", title="この月のイベントはありません", message="予定やカウントダウンを追加するとカレンダーにまとまります。")
+                  button press=openRoute("/plans/new") testId="plans-calendar-empty-new"
+                    text "予定をつくる"
+              else
+                column gap=8 min-width=0 testId="plans-calendar-entries"
+                  for ce in overview.calendarEntries key=ce.key
+                    column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`plans-cal-entry-${ce.key}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${ce.emoji} ${ce.title}` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                        text ce.kindLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${ce.date} · ${ce.timeLabel}${ce.rsvpLabel != "" ? ` · ${ce.rsvpLabel}` : ""}` font="-exact-caption1" color="text.secondary" flex="1 1 10rem" min-width=0
+                        if ce.routePath != ""
+                          button press=openRoute(ce.routePath) buttonStyle="borderless" testId=`plans-cal-open-${ce.refId != "" ? ce.refId : ce.userHandle}`
+                            text "開く"
+
+component PlanNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state createTab = "plan"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  // Plan form state
+  state planTitle = ""
+  state planEmoji = "🎉"
+  state planDesc = ""
+  state planWhen = "tbd"
+  state planDate = ""
+  state planTime = ""
+  state planPlace = ""
+  state planAddress = ""
+  state planCapacity = ""
+  state guestsCanInvite = true
+  state selectedInviteIdsCsv = ""
+
+  // Poll form state
+  state pollTitle = ""
+  state pollDesc = ""
+  state pollDatesCsv = ""
+  state pollTime = ""
+  state pollOpenToFriends = true
+  state pollDeadlineDate = ""
+
+  // Anniversary / Countdown form state
+  state momentKind = "countdown"
+  state cdTitle = ""
+  state cdEmoji = "⏳"
+  state cdDate = ""
+  state cdYearly = false
+  state cdSharing = "private"
+  state annivPartnerId = ""
+  state annivStartDate = ""
+
+  resource time = exactTime() as shape Time
+  resource friendsData = plansLoadFriends(authGen) when authGen > 0 as shape PlansFriendsResult else empty()
+
+  mutation createPlanOp as shape PlansCreateResult then onCreatePlanDone
+  mutation createPollOp as shape PlansCreateResult then onCreatePollDone
+  mutation createCountdownOp as shape PlansCreateResult then onCreateCountdownDone
+  mutation startAnnivOp as shape PlansCreateResult then onStartAnnivDone
+
+  derive busy = pending(createPlanOp) or pending(createPollOp) or pending(createCountdownOp) or pending(startAnnivOp)
+  derive selectedIds = selectedInviteIdsCsv.split(",").map(x => x.trim()).filter(x => x != "")
+
+  action switchTab(nextTab: string)
+    createTab = nextTab
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editPlanTitle(v: string)
+    planTitle = v
+
+  action pickPlanEmoji(e: string)
+    planEmoji = e
+
+  action editPlanDesc(v: string)
+    planDesc = v
+
+  action setPlanWhen(w: string)
+    planWhen = w
+
+  action editPlanDate(v: string)
+    planDate = v
+
+  action editPlanTime(v: string)
+    planTime = v
+
+  action editPlanPlace(v: string)
+    planPlace = v
+
+  action editPlanAddress(v: string)
+    planAddress = v
+
+  action editPlanCapacity(v: string)
+    planCapacity = v
+
+  action setGuestsCanInvite(v: bool)
+    guestsCanInvite = v
+
+  action toggleInvitee(uid: string)
+    if selectedIds.includes(uid)
+      selectedInviteIdsCsv = selectedIds.filter(x => x != uid).join(", ")
+    else
+      selectedInviteIdsCsv = selectedIds.concat([uid]).join(", ")
+
+  action fillTodayForPlan
+    let at = time.epochAtZero + performanceNow()
+    planDate = formatDate(at, time.utcOffset, "iso")
+    if planWhen == "tbd"
+      planWhen = "date"
+
+  action editPollTitle(v: string)
+    pollTitle = v
+
+  action editPollDesc(v: string)
+    pollDesc = v
+
+  action editPollDates(v: string)
+    pollDatesCsv = v
+
+  action editPollTime(v: string)
+    pollTime = v
+
+  action setPollOpenToFriends(v: bool)
+    pollOpenToFriends = v
+
+  action editPollDeadline(v: string)
+    pollDeadlineDate = v
+
+  action addSamplePollDates
+    let at = time.epochAtZero + performanceNow()
+    let d1 = formatDate(at + 86400000, time.utcOffset, "iso")
+    let d2 = formatDate(at + 172800000, time.utcOffset, "iso")
+    pollDatesCsv = `${d1}, ${d2}`
+
+  action setMomentKind(k: string)
+    momentKind = k
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editCdTitle(v: string)
+    cdTitle = v
+
+  action pickCdEmoji(e: string)
+    cdEmoji = e
+
+  action editCdDate(v: string)
+    cdDate = v
+
+  action setCdYearly(v: bool)
+    cdYearly = v
+
+  action setCdSharing(s: string)
+    cdSharing = s
+
+  action pickAnnivPartner(uid: string)
+    annivPartnerId = uid
+
+  action editAnnivStartDate(v: string)
+    annivStartDate = v
+
+  action submitPlan
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send createPlanOp = plansCreatePlan(planTitle, planEmoji, planDesc, planWhen, planDate, planTime, planPlace, planAddress, selectedInviteIdsCsv, planCapacity, guestsCanInvite, time.epochAtZero + performanceNow())
+
+  action submitPoll
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send createPollOp = plansCreatePoll(pollTitle, pollDesc, pollDatesCsv, pollTime, pollOpenToFriends, pollDeadlineDate, selectedInviteIdsCsv, time.epochAtZero + performanceNow())
+
+  action submitMoment
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      if momentKind == "countdown"
+        send createCountdownOp = plansCreateCountdown(cdTitle, cdEmoji, cdDate, cdYearly, cdSharing, selectedInviteIdsCsv)
+      else
+        send startAnnivOp = plansStartAnniversary(momentKind, annivPartnerId, annivStartDate)
+
+  action onCreatePlanDone
+    match createPlanOp
+      case some(res)
+        if res.ok
+          if res.routePath != ""
+            openRoute(res.routePath)
+          else
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onCreatePollDone
+    match createPollOp
+      case some(res)
+        if res.ok
+          if res.routePath != ""
+            openRoute(res.routePath)
+          else
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onCreateCountdownDone
+    match createCountdownOp
+      case some(res)
+        if res.ok
+          if res.routePath != ""
+            openRoute(res.routePath)
+          else
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onStartAnnivDone
+    match startAnnivOp
+      case some(res)
+        if res.ok
+          if res.routePath != ""
+            openRoute(res.routePath)
+          else
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="plans-new-screen"
+      SubRouteHeader(title="新しくつくる", back=back, backId="plans-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="plans-new-notice")
+
+          if isMinor
+            FeatureCard(title="作成時のヒント", subtitle="ともだちだけを招待して、待ち合わせ場所には公共の目印など安全な場所を書こう。", badge="未成年保護", cardId="plans-new-minor-card")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="plans-new-tabs"
+            button press=switchTab("plan") buttonStyle=(createTab == "plan" ? "filled" : "bordered") testId="plans-new-tab-plan"
+              text "予定"
+            button press=switchTab("poll") buttonStyle=(createTab == "poll" ? "filled" : "bordered") testId="plans-new-tab-poll"
+              text "日程調整"
+            button press=switchTab("anniv") buttonStyle=(createTab == "anniv" ? "filled" : "bordered") testId="plans-new-tab-anniv"
+              text "記念日・カウントダウン"
+
+          if createTab == "plan"
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-new-plan-form"
+              text "あたらしい予定" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=6 min-width=0
+                for em in ["🎉", "🎤", "☕", "🍽️", "🎬", "🎮"] key=em
+                  button press=pickPlanEmoji(em) buttonStyle=(planEmoji == em ? "filled" : "bordered") testId=`plans-new-emoji-${em}`
+                    text em
+              text "なにをする？" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=planTitle input=editPlanTitle placeholder="例: 放課後カラオケ" aria-label="予定のタイトル" maxlength=80 testId="plans-new-title-input"
+              text "メモ（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              textarea value=planDesc input=editPlanDesc rows=3 maxlength=2000 placeholder="集合場所や持ち物など" aria-label="予定のメモ" testId="plans-new-desc-input"
+
+              text "いつ？" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setPlanWhen("tbd") buttonStyle=(planWhen == "tbd" ? "filled" : "bordered") testId="plans-new-when-tbd"
+                  text "まだ未定"
+                button press=setPlanWhen("date") buttonStyle=(planWhen == "date" ? "filled" : "bordered") testId="plans-new-when-date"
+                  text "日にちだけ"
+                button press=setPlanWhen("time") buttonStyle=(planWhen == "time" ? "filled" : "bordered") testId="plans-new-when-time"
+                  text "時間も"
+                button press=fillTodayForPlan buttonStyle="borderless" testId="plans-new-fill-today"
+                  text "今日を入れる"
+
+              if planWhen != "tbd"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  input type="date" value=planDate change=editPlanDate aria-label="開催日" flex="1 1 10rem" min-width=0 testId="plans-new-date-input"
+                  if planWhen == "time"
+                    input type="text" value=planTime input=editPlanTime placeholder="例: 18:00" aria-label="開始時刻" flex="1 1 8rem" min-width=0 testId="plans-new-time-input"
+
+              text "どこで？（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=planPlace input=editPlanPlace placeholder="例: 渋谷駅 ハチ公前" aria-label="場所の名前" testId="plans-new-place-input"
+              input type="text" value=planAddress input=editPlanAddress placeholder="住所や目印（任意）" aria-label="場所の住所" testId="plans-new-address-input"
+
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "定員（空欄で制限なし）" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                input type="text" value=planCapacity input=editPlanCapacity inputmode="numeric" placeholder="なし" aria-label="定員" testId="plans-new-capacity-input"
+
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "ゲストも他のともだちを招待できる" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                input type="checkbox" switch checked=guestsCanInvite change=setGuestsCanInvite aria-label="ゲストも招待できる" testId="plans-new-guests-invite-switch"
+
+              if friendsData.friends.length > 0
+                text `さそうともだち (${selectedIds.length}人選択中)` font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0 testId="plans-new-friend-chips"
+                  for f in friendsData.friends key=f.userId
+                    button press=toggleInvitee(f.userId) buttonStyle=(selectedIds.includes(f.userId) ? "filled" : "bordered") testId=`plans-new-invite-${f.handle}`
+                      text f.displayName
+
+              button press=submitPlan buttonStyle="filled" testId="plans-new-submit-plan"
+                text (pending(createPlanOp) ? "作成中…" : "この予定でさそう！")
+
+          else if createTab == "poll"
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-new-poll-form"
+              text "日程調整をつくる" font="-exact-headline" color="text.primary" min-width=0
+              text "タイトル" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=pollTitle input=editPollTitle placeholder="例: 来週のごはん会" aria-label="日程調整のタイトル" maxlength=80 testId="plans-new-poll-title"
+              text "メモ（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              textarea value=pollDesc input=editPollDesc rows=2 maxlength=1000 placeholder="お店の希望やエリアなど" aria-label="日程調整のメモ" testId="plans-new-poll-desc"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "候補日 (YYYY-MM-DD をカンマ区切り)" font="-exact-footnote" font-weight=600 color="text.secondary" flex="1 1 10rem" min-width=0
+                button press=addSamplePollDates buttonStyle="borderless" testId="plans-new-poll-fill-dates"
+                  text "明日・明後日を入れる"
+              textarea value=pollDatesCsv input=editPollDates rows=2 placeholder="例: 2026-12-10, 2026-12-12" aria-label="候補日" testId="plans-new-poll-dates"
+              input type="text" value=pollTime input=editPollTime placeholder="開始時刻（任意・空欄で終日 例: 19:00）" aria-label="候補の開始時刻" testId="plans-new-poll-time"
+              input type="date" value=pollDeadlineDate change=editPollDeadline aria-label="回答しめきり日（任意）" testId="plans-new-poll-deadline"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "リンクを知っているともだちも回答できる" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                input type="checkbox" switch checked=pollOpenToFriends change=setPollOpenToFriends aria-label="リンクからの参加を許可" testId="plans-new-poll-open-switch"
+
+              if friendsData.friends.length > 0
+                text `招待するともだち (${selectedIds.length}人選択中)` font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for f in friendsData.friends key=f.userId
+                    button press=toggleInvitee(f.userId) buttonStyle=(selectedIds.includes(f.userId) ? "filled" : "bordered") testId=`plans-new-poll-invite-${f.handle}`
+                      text f.displayName
+
+              button press=submitPoll buttonStyle="filled" testId="plans-new-submit-poll"
+                text (pending(createPollOp) ? "作成中…" : "日程調整をつくる！")
+
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-new-moment-form"
+              text "記念日・カウントダウン" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setMomentKind("countdown") buttonStyle=(momentKind == "countdown" ? "filled" : "bordered") testId="plans-new-moment-countdown"
+                  text "カウントダウン"
+                button press=setMomentKind("friendship") buttonStyle=(momentKind == "friendship" ? "filled" : "bordered") testId="plans-new-moment-friendship"
+                  text "ともだち記念日"
+                button press=setMomentKind("couple") buttonStyle=(momentKind == "couple" ? "filled" : "bordered") testId="plans-new-moment-couple"
+                  text "カップル記念日"
+
+              if momentKind == "countdown"
+                row flex-wrap="wrap" gap=6 min-width=0
+                  for em in ["⏳", "🎂", "🎸", "✈️", "📝", "🎓"] key=em
+                    button press=pickCdEmoji(em) buttonStyle=(cdEmoji == em ? "filled" : "bordered") testId=`plans-new-cd-emoji-${em}`
+                      text em
+                input type="text" value=cdTitle input=editCdTitle placeholder="例: 文化祭 / 期末テスト" aria-label="カウントダウンのタイトル" maxlength=60 testId="plans-new-cd-title"
+                input type="date" value=cdDate change=editCdDate aria-label="目標日" testId="plans-new-cd-date"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "毎年くり返す" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  input type="checkbox" switch checked=cdYearly change=setCdYearly aria-label="毎年くり返す" testId="plans-new-cd-yearly"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=setCdSharing("private") buttonStyle=(cdSharing == "private" ? "filled" : "bordered") testId="plans-new-cd-share-private"
+                    text "じぶんだけ"
+                  button press=setCdSharing("profile") buttonStyle=(cdSharing == "profile" ? "filled" : "bordered") testId="plans-new-cd-share-profile"
+                    text "プロフィールにピン留め"
+                button press=submitMoment buttonStyle="filled" testId="plans-new-submit-moment"
+                  text (pending(createCountdownOp) ? "作成中…" : "カウントダウンをつくる！")
+
+              else
+                text (momentKind == "couple" ? "パートナーをえらぶ（相手がOKすると始まります）" : "ともだちをえらぶ（すぐにカウントが始まります）") font="-exact-footnote" color="text.secondary" min-width=0
+                if friendsData.friends.length == 0
+                  text "ともだちリストを読み込み中、またはともだちがまだいません。" font="-exact-footnote" color="text.secondary" min-width=0
+                else
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for f in friendsData.friends key=f.userId
+                      button press=pickAnnivPartner(f.userId) buttonStyle=(annivPartnerId == f.userId ? "filled" : "bordered") testId=`plans-new-anniv-friend-${f.handle}`
+                        text f.displayName
+                text "はじまりの日（任意・空欄で自動設定）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                input type="date" value=annivStartDate change=editAnnivStartDate aria-label="はじまりの日" testId="plans-new-anniv-date"
+                button press=submitMoment buttonStyle="filled" testId="plans-new-submit-anniv"
+                  text (pending(startAnnivOp) ? "送信中…" : (momentKind == "couple" ? "カップル記念日にさそう" : "ともだち記念日をはじめる"))
+
+component PlansFreeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state windowKey = "now"
+  state noteText = ""
+  state areaName = ""
+  state audienceKey = "friends"
+  state chosenIdsCsv = ""
+  state inviteMessage = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource board = plansLoadFreeBoard(authGen, isMinor) when authGen > 0 as shape PlansFreeBoardResult else empty()
+
+  mutation setOp as shape PlansActionResult refreshes board then onSetFreeDone
+  mutation clearOp as shape PlansActionResult refreshes board then onClearFreeDone
+  mutation answerOp as shape PlansFreeAnswerResult refreshes board then onAnswered
+  mutation chatOp as shape PlansOpenChatResult then onChatOpened
+
+  derive busy = pending(setOp) or pending(clearOp) or pending(answerOp) or pending(chatOp)
+  derive chosenIds = chosenIdsCsv.split(",").map(x => x.trim()).filter(x => x != "")
+
+  action setWindow(w: string)
+    windowKey = w
+
+  action editNote(v: string)
+    noteText = v
+
+  action editArea(v: string)
+    areaName = v
+
+  action setAudience(a: string)
+    audienceKey = a
+
+  action toggleChosen(uid: string)
+    if chosenIds.includes(uid)
+      chosenIdsCsv = chosenIds.filter(x => x != uid).join(", ")
+    else
+      chosenIdsCsv = chosenIds.concat([uid]).join(", ")
+
+  action editInviteMessage(v: string)
+    inviteMessage = v
+
+  action reloadBoard
+    noticeMsg = ""
+    noticeIsError = false
+    refresh board
+
+  action publishFree
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send setOp = plansSetFreeStatus(windowKey, noteText, areaName, audienceKey, chosenIdsCsv, time.epochAtZero + performanceNow())
+
+  action clearFree
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send clearOp = plansClearFreeStatus()
+
+  action sendAsobo(userId: string)
+    if userId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send answerOp = plansAnswerFreeStatus(userId, inviteMessage, false)
+
+  action openChatWith(userId: string)
+    if userId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send chatOp = plansOpenFriendChat(userId)
+
+  action onSetFreeDone
+    match setOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onClearFreeDone
+    match clearOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onAnswered
+    match answerOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          inviteMessage = ""
+          if res.conversationId != ""
+            openRoute(`/chat/${res.conversationId}`)
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onChatOpened
+    match chatOp
+      case some(res)
+        if res.ok and res.routePath != ""
+          openRoute(res.routePath)
+        else if res.error != ""
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="plans-free-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="plans-free-back"
+          image "symbol:back"
+        text "ひまボード" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadBoard aria-label="更新" testId="plans-free-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="plans-free-notice")
+          ActionNotice(message=board.error, isError=true, noticeId="plans-free-error")
+
+          if isMinor
+            FeatureCard(title="安全設定", subtitle="ひまステータスはともだちだけに見えます。詳しい自宅や学校の位置は書かずに、駅名など広いエリア名を使おう。", badge="未成年保護", cardId="plans-free-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(board.hasMine ? "AccentColor" : "border.hairline") gap=10 min-width=0 testId="plans-free-mine-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (board.hasMine ? "あなたのひま（公開中）" : "ひまを知らせる") font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              if board.hasMine
+                text `${board.mine.windowLabel} · あそぼ ${board.mine.answerCount}件` font="-exact-caption1" font-weight=700 color="accent.fill"
+
+            if board.hasMine
+              column padding=10 border-radius=12 background-color="surface.subtle" gap=4 min-width=0 testId="plans-free-active-summary"
+                if board.mine.timeRangeLabel != ""
+                  text `時間帯: ${board.mine.timeRangeLabel}` font="-exact-subheadline" color="text.primary" min-width=0
+                if board.mine.note != ""
+                  text `ひとこと: ${board.mine.note}` font="-exact-footnote" color="text.primary" min-width=0
+                if board.mine.areaName != ""
+                  text `エリア: ${board.mine.areaName}` font="-exact-caption1" color="text.secondary" min-width=0
+                text `公開範囲: ${board.mine.audienceLabel}${board.mine.endsAtLabel != "" ? ` · ${board.mine.endsAtLabel}まで` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+              button press=clearFree buttonStyle="bordered" destructive=true testId="plans-free-clear-btn"
+                text (pending(clearOp) ? "終了中…" : "ひまをおわりにする")
+
+            text "いつひま？" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setWindow("now") buttonStyle=(windowKey == "now" ? "filled" : "bordered") testId="plans-free-win-now"
+                text "今ひま"
+              button press=setWindow("today") buttonStyle=(windowKey == "today" ? "filled" : "bordered") testId="plans-free-win-today"
+                text "今日ずっと"
+              button press=setWindow("tonight") buttonStyle=(windowKey == "tonight" ? "filled" : "bordered") testId="plans-free-win-tonight"
+                text "今夜"
+              button press=setWindow("weekend") buttonStyle=(windowKey == "weekend" ? "filled" : "bordered") testId="plans-free-win-weekend"
+                text "週末"
+              button press=setWindow("custom") buttonStyle=(windowKey == "custom" ? "filled" : "bordered") testId="plans-free-win-custom"
+                text "3時間だけ"
+
+            input type="text" value=noteText input=editNote maxlength=60 placeholder="ひとこと（例: カラオケ行きたい〜）" aria-label="ひとこと" testId="plans-free-note-input"
+            input type="text" value=areaName input=editArea maxlength=40 placeholder="エリア名（任意 例: 渋谷あたり）" aria-label="エリア名" testId="plans-free-area-input"
+
+            text "だれに見せる？" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setAudience("friends") buttonStyle=(audienceKey == "friends" ? "filled" : "bordered") testId="plans-free-aud-friends"
+                text "ともだち全員"
+              button press=setAudience("best_friends") buttonStyle=(audienceKey == "best_friends" ? "filled" : "bordered") testId="plans-free-aud-best"
+                text "親友だけ"
+              button press=setAudience("chosen") buttonStyle=(audienceKey == "chosen" ? "filled" : "bordered") testId="plans-free-aud-chosen"
+                text (chosenIds.length > 0 ? `えらぶ (${chosenIds.length})` : "えらぶ")
+
+            if audienceKey == "chosen" and board.friends.length > 0
+              row flex-wrap="wrap" gap=8 min-width=0
+                for f in board.friends key=f.userId
+                  button press=toggleChosen(f.userId) buttonStyle=(chosenIds.includes(f.userId) ? "filled" : "bordered") testId=`plans-free-choose-${f.handle}`
+                    text f.displayName
+
+            button press=publishFree buttonStyle="filled" testId="plans-free-publish-btn"
+              text (pending(setOp) ? "公開中…" : (board.hasMine ? "ひまを更新する" : "ひまを公開する！"))
+
+          if board.answers.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-free-answers-section"
+              text `届いた「あそぼ！」 (${board.answers.length})` font="-exact-headline" color="text.primary" min-width=0
+              for ans in board.answers key=`${ans.userId}:${ans.createdAtLabel}`
+                column padding=10 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`plans-free-ans-${ans.userId}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text ans.displayName font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                    if ans.createdAtLabel != ""
+                      text ans.createdAtLabel font="-exact-caption1" color="text.secondary"
+                  if ans.message != ""
+                    text ans.message font="-exact-subheadline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=openChatWith(ans.userId) buttonStyle="filled" testId=`plans-free-ans-chat-${ans.userId}`
+                      text "チャットする"
+                    button press=openRoute("/plans/new") buttonStyle="bordered" testId=`plans-free-ans-plan-${ans.userId}`
+                      text "予定をたてる"
+
+          column gap=10 min-width=0 testId="plans-free-friends-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `ひまなともだち (${board.statuses.length})` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            input type="text" value=inviteMessage input=editInviteMessage maxlength=100 placeholder="さそうときのメッセージ（任意）" aria-label="あそぼメッセージ" testId="plans-free-invite-msg"
+
+            if pending(board) and board.statuses.length == 0
+              text "読み込み中…" font="-exact-subheadline" color="text.secondary" testId="plans-free-loading"
+            else if board.statuses.length == 0
+              EmptyState(symbol="symbol:sparkles", title="いまひまなともだちはいません", message="自分が「ひま！」を公開すると、ともだちから反応が届くかも！")
+                button press=openRoute("/plans/new") testId="plans-free-empty-plan"
+                  text "予定からさそう"
+            else
+              for s in board.statuses key=s.userId
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`plans-free-friend-${s.userId}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 8rem" min-width=0 gap=2
+                      text s.displayName font="-exact-headline" color="text.primary" min-width=0
+                      if s.handle != ""
+                        text `@${s.handle}` font="-exact-caption1" color="text.secondary" min-width=0
+                    text (s.freeNow ? "今ひま" : s.windowLabel) font="-exact-caption1" font-weight=700 color=(s.freeNow ? "status.success" : "accent.fill")
+                  if s.timeRangeLabel != "" or s.areaName != ""
+                    text `${s.timeRangeLabel}${s.areaName != "" ? ` · 📍 ${s.areaName}` : ""}` font="-exact-footnote" color="text.secondary" min-width=0
+                  if s.note != ""
+                    text s.note font="-exact-body" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=sendAsobo(s.userId) buttonStyle=(s.answeredByMe ? "bordered" : "filled") testId=`plans-free-asobo-${s.userId}`
+                      text (s.answeredByMe ? "もう一回あそぼ！" : "あそぼ！")
+                    button press=openChatWith(s.userId) buttonStyle="bordered" testId=`plans-free-chat-${s.userId}`
+                      text "チャット"
+                    button press=openRoute("/plans/new") buttonStyle="borderless" testId=`plans-free-make-plan-${s.userId}`
+                      text "予定にする"
+
+          if board.friends.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="plans-free-quick-invite-friends"
+              text "ともだちをすぐチャットにさそう" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                for f in board.friends key=f.userId
+                  button press=openChatWith(f.userId) buttonStyle="bordered" testId=`plans-free-direct-chat-${f.handle}`
+                    text `${f.displayName} とチャット`
+
+component PlanDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state rsvpComment = ""
+  state voteComment = ""
+  state cancelReason = ""
+  state checklistKind = "bring"
+  state checklistText = ""
+  state inviteSelectedCsv = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+  state deleteMode = "cancel"
+
+  resource detail = plansLoadDetail(authGen, itemId, isMinor) when authGen > 0 as shape PlanDetailResult else empty()
+
+  mutation rsvpOp as shape PlansActionResult refreshes detail then onRsvpDone
+  mutation voteOp as shape PlansActionResult refreshes detail then onVoteDone
+  mutation finalizeOp as shape PlansActionResult refreshes detail then onFinalizeDone
+  mutation togglePollOp as shape PlansActionResult refreshes detail then onTogglePollDone
+  mutation inviteOp as shape PlansActionResult refreshes detail then onInviteDone
+  mutation checklistOp as shape PlansActionResult refreshes detail then onChecklistDone
+  mutation deleteOp as shape PlansActionResult refreshes detail then onDeleteDone
+
+  derive busy = pending(rsvpOp) or pending(voteOp) or pending(finalizeOp) or pending(togglePollOp) or pending(inviteOp) or pending(checklistOp) or pending(deleteOp)
+  derive inviteSelectedIds = inviteSelectedCsv.split(",").map(x => x.trim()).filter(x => x != "")
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action editRsvpComment(v: string)
+    rsvpComment = v
+
+  action editVoteComment(v: string)
+    voteComment = v
+
+  action editCancelReason(v: string)
+    cancelReason = v
+
+  action setChecklistKind(k: string)
+    checklistKind = k
+
+  action editChecklistText(v: string)
+    checklistText = v
+
+  action toggleInviteFriend(uid: string)
+    if inviteSelectedIds.includes(uid)
+      inviteSelectedCsv = inviteSelectedIds.filter(x => x != uid).join(", ")
+    else
+      inviteSelectedCsv = inviteSelectedIds.concat([uid]).join(", ")
+
+  action sendRsvp(rsvpKey: string)
+    if not busy and detail.resolvedId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send rsvpOp = plansRespondRsvp(detail.resolvedId, rsvpKey, rsvpComment)
+
+  action voteSlot(slotId: string, answerKey: string)
+    if not busy and detail.resolvedId != "" and slotId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send voteOp = plansVotePoll(detail.resolvedId, slotId, answerKey, voteComment)
+
+  action finalizeSlot(slotId: string)
+    if not busy and detail.resolvedId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send finalizeOp = plansFinalizePoll(detail.resolvedId, slotId, "", "")
+
+  action togglePollClosed(shouldClose: bool)
+    if not busy and detail.resolvedId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send togglePollOp = plansTogglePollClosed(detail.resolvedId, shouldClose)
+
+  action sendInvite
+    if not busy and detail.resolvedId != "" and inviteSelectedCsv.trim() != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send inviteOp = plansInviteParticipants(detail.itemType, detail.resolvedId, inviteSelectedCsv)
+
+  action toggleChecklist(checkItemId: string, nextDone: bool)
+    if not busy and checkItemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send checklistOp = plansToggleChecklistItem(checkItemId, nextDone)
+
+  action addChecklist
+    if not busy and detail.resolvedId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send checklistOp = plansAddChecklistItem(detail.resolvedId, checklistKind, checklistText)
+
+  action askCancelOrDelete(mode: string)
+    deleteMode = mode
+    showModal("plans-detail-delete-dialog")
+
+  action confirmDeleteOrCancel
+    if not busy and detail.resolvedId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteOp = plansCancelOrDeleteItem(detail.itemType, detail.resolvedId, deleteMode, cancelReason)
+
+  action onRsvpDone
+    match rsvpOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onVoteDone
+    match voteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onFinalizeDone
+    match finalizeOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          if res.routePath != ""
+            openRoute(res.routePath)
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onTogglePollDone
+    match togglePollOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onInviteDone
+    match inviteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          inviteSelectedCsv = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onChecklistDone
+    match checklistOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          checklistText = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onDeleteDone
+    match deleteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          if res.routePath != ""
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="plans-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="plans-detail-back"
+          image "symbol:back"
+        text (detail.itemType == "poll" ? "日程調整" : (detail.itemType == "countdown" ? "カウントダウン" : (detail.itemType == "anniversary" ? "記念日" : "予定のしょうさい"))) role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadDetail aria-label="更新" testId="plans-detail-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="plans-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="plans-detail-error")
+
+          if pending(detail) and not detail.found
+            column padding=24 align-items="center" min-width=0 testId="plans-detail-loading"
+              text "読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if not detail.found
+            EmptyState(symbol="symbol:calendar", title="見つかりませんでした", message="削除・中止されたか、閲覧できない項目です。")
+              button press=openRoute("/plans") testId="plans-detail-notfound-back"
+                text "予定一覧にもどる"
+
+          else if detail.itemType == "plan"
+            column gap=14 min-width=0 testId="plans-detail-plan-body"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(detail.plan.status == "cancelled" ? "status.danger" : "border.hairline") gap=8 min-width=0 testId="plans-detail-plan-card"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text `${detail.plan.emoji} ${detail.plan.title}` font="-exact-title2" font-weight=700 color="text.primary" flex="1 1 8rem" min-width=0 testId="plans-detail-plan-title"
+                  text detail.plan.statusLabel font="-exact-caption1" font-weight=700 color=(detail.plan.status == "cancelled" ? "status.danger" : "accent.fill") testId="plans-detail-plan-status"
+                text `🕒 ${detail.plan.timeLabel}` font="-exact-subheadline" color="text.primary" min-width=0
+                if detail.plan.placeName != ""
+                  text `📍 ${detail.plan.placeName}${detail.plan.placeAddress != "" ? ` (${detail.plan.placeAddress})` : ""}` font="-exact-subheadline" color="text.secondary" min-width=0
+                text `主催: ${detail.plan.hostName}` font="-exact-caption1" color="text.secondary" min-width=0
+                if detail.plan.description != ""
+                  text detail.plan.description font="-exact-body" color="text.primary" white-space="pre-wrap" min-width=0
+                if detail.plan.status == "cancelled" and detail.plan.cancelReason != ""
+                  ActionNotice(message=`中止理由: ${detail.plan.cancelReason}`, isError=true, noticeId="plans-detail-cancel-reason")
+                StatRow(label="参加状況", value=`行く ${detail.plan.goingCount} · たぶん ${detail.plan.maybeCount} · 行けない ${detail.plan.declinedCount}`)
+                if detail.plan.capacity > 0
+                  StatRow(label="定員", value=`${detail.plan.goingCount} / ${detail.plan.capacity}人`)
+
+              if detail.canRsvp
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-detail-rsvp-card"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text "あなたの返事" font="-exact-headline" color="text.primary" min-width=0
+                    text detail.plan.myRsvpLabel font="-exact-caption1" font-weight=700 color="accent.fill" testId="plans-detail-my-rsvp"
+                  input type="text" value=rsvpComment input=editRsvpComment maxlength=140 placeholder="ひとことコメント（任意）" aria-label="返事のひとこと" testId="plans-detail-rsvp-comment"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=sendRsvp("going") buttonStyle=(detail.plan.myRsvp == "going" ? "filled" : "bordered") testId="plans-detail-rsvp-going"
+                      text "行く！"
+                    button press=sendRsvp("maybe") buttonStyle=(detail.plan.myRsvp == "maybe" ? "filled" : "bordered") testId="plans-detail-rsvp-maybe"
+                      text "たぶん"
+                    button press=sendRsvp("declined") buttonStyle=(detail.plan.myRsvp == "declined" ? "filled" : "bordered") testId="plans-detail-rsvp-declined"
+                      text "行けない"
+                  if detail.plan.myRole == "host"
+                    text "主催者は「行く！」のままになります。開催できない場合は下から中止してください。" font="-exact-caption1" color="text.secondary" min-width=0
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-detail-participants-card"
+                text `メンバー (${detail.participants.length})` font="-exact-headline" color="text.primary" min-width=0
+                if detail.participants.length == 0
+                  text "参加メンバーの情報がありません。" font="-exact-footnote" color="text.secondary" min-width=0
+                else
+                  for p in detail.participants key=p.userId
+                    column padding=10 border-radius=12 background-color="surface.subtle" gap=4 min-width=0 testId=`plans-detail-participant-${p.userId}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${p.displayName}${p.roleLabel != "" ? ` (${p.roleLabel})` : ""}` font="-exact-subheadline" font-weight=600 color="text.primary" flex="1 1 8rem" min-width=0
+                        text (p.waitlistPosition > 0 ? `キャンセル待ち #${p.waitlistPosition}` : p.rsvpLabel) font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if p.comment != ""
+                        text p.comment font="-exact-footnote" color="text.secondary" min-width=0
+                      if p.handle != ""
+                        button press=openRoute(`/u/${p.handle}`) buttonStyle="borderless" testId=`plans-detail-participant-profile-${p.handle}`
+                          text `@${p.handle} のプロフィール`
+
+              if (detail.canEdit or detail.plan.guestsCanInvite) and detail.friends.length > 0
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="plans-detail-invite-card"
+                  text "ともだちを追加でさそう" font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for f in detail.friends key=f.userId
+                      button press=toggleInviteFriend(f.userId) buttonStyle=(inviteSelectedIds.includes(f.userId) ? "filled" : "bordered") testId=`plans-detail-invite-chip-${f.handle}`
+                        text f.displayName
+                  if inviteSelectedIds.length > 0
+                    button press=sendInvite buttonStyle="filled" testId="plans-detail-invite-submit"
+                      text (pending(inviteOp) ? "招待中…" : `${inviteSelectedIds.length}人を招待する`)
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-detail-checklist-card"
+                text `持ち物・やること (${detail.checklist.length})` font="-exact-headline" color="text.primary" min-width=0
+                for ci in detail.checklist key=ci.id
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0 testId=`plans-detail-check-${ci.id}`
+                    text `${ci.done ? "✅" : "⬜"} [${ci.kindLabel}] ${ci.text}` font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                    button press=toggleChecklist(ci.id, not ci.done) buttonStyle="bordered" testId=`plans-detail-check-toggle-${ci.id}`
+                      text (ci.done ? "もどす" : "完了")
+                if detail.plan.myRsvp == "going" or detail.plan.myRole == "host"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=setChecklistKind("bring") buttonStyle=(checklistKind == "bring" ? "filled" : "bordered") testId="plans-detail-check-kind-bring"
+                      text "持ち物"
+                    button press=setChecklistKind("todo") buttonStyle=(checklistKind == "todo" ? "filled" : "bordered") testId="plans-detail-check-kind-todo"
+                      text "やること"
+                  row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                    input type="text" value=checklistText input=editChecklistText submit=addChecklist maxlength=100 placeholder="項目を追加…" aria-label="チェックリスト項目" flex="1 1 10rem" min-width=0 testId="plans-detail-check-input"
+                    button press=addChecklist buttonStyle="bordered" testId="plans-detail-check-add"
+                      text "追加"
+
+              if detail.canCancelOrDelete or detail.canLeave
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="plans-detail-danger-card"
+                  if detail.canCancelOrDelete
+                    input type="text" value=cancelReason input=editCancelReason maxlength=200 placeholder="中止理由（任意）" aria-label="中止理由" testId="plans-detail-cancel-reason-input"
+                    button press=askCancelOrDelete("cancel") buttonStyle="bordered" destructive=true testId="plans-detail-cancel-btn"
+                      text "この予定を中止する"
+                  if detail.canLeave
+                    button press=askCancelOrDelete("leave") buttonStyle="bordered" destructive=true testId="plans-detail-leave-btn"
+                      text "この予定から抜ける"
+
+          else if detail.itemType == "poll"
+            column gap=14 min-width=0 testId="plans-detail-poll-body"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="plans-detail-poll-card"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text `🗳️ ${detail.poll.title}` font="-exact-title2" font-weight=700 color="text.primary" flex="1 1 8rem" min-width=0 testId="plans-detail-poll-title"
+                  text detail.poll.statusLabel font="-exact-caption1" font-weight=700 color="accent.fill" testId="plans-detail-poll-status"
+                text `作成者: ${detail.poll.creatorName}${detail.poll.deadlineLabel != "" ? ` · しめきり: ${detail.poll.deadlineLabel}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                if detail.poll.description != ""
+                  text detail.poll.description font="-exact-body" color="text.primary" white-space="pre-wrap" min-width=0
+                StatRow(label="回答状況", value=`${detail.poll.answeredCount} / ${detail.poll.participantCount}人`)
+                if detail.poll.planId != ""
+                  button press=openRoute(`/plans/${detail.poll.planId}`) buttonStyle="filled" testId="plans-detail-poll-open-plan"
+                    text "決定した予定を開く"
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-detail-poll-slots-card"
+                text "候補日と投票" font="-exact-headline" color="text.primary" min-width=0
+                if detail.poll.status == "open"
+                  input type="text" value=voteComment input=editVoteComment maxlength=140 placeholder="ひとことメモ（任意）" aria-label="投票コメント" testId="plans-detail-poll-comment"
+
+                for s in detail.pollSlots key=s.id
+                  column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color=(s.isFinal or s.isBest ? "AccentColor" : "border.hairline") gap=8 min-width=0 testId=`plans-detail-poll-slot-${s.id}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text s.label font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                      text (s.isFinal ? "★決定" : (s.isBest ? "いちばん人気" : s.myAnswerLabel)) font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text `○ ${s.yesCount} · △ ${s.maybeCount} · × ${s.noCount} (あなた: ${s.myAnswerLabel})` font="-exact-footnote" color="text.secondary" min-width=0
+                    if detail.poll.status == "open"
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=voteSlot(s.id, "yes") buttonStyle=(s.myAnswer == "yes" ? "filled" : "bordered") testId=`plans-detail-vote-yes-${s.id}`
+                          text "○ 参加できる"
+                        button press=voteSlot(s.id, "maybe") buttonStyle=(s.myAnswer == "maybe" ? "filled" : "bordered") testId=`plans-detail-vote-maybe-${s.id}`
+                          text "△ たぶん"
+                        button press=voteSlot(s.id, "no") buttonStyle=(s.myAnswer == "no" ? "filled" : "bordered") testId=`plans-detail-vote-no-${s.id}`
+                          text "× 無理"
+                    if detail.poll.mine and detail.poll.status != "finalized"
+                      button press=finalizeSlot(s.id) buttonStyle="bordered" testId=`plans-detail-finalize-${s.id}`
+                        text "この日で予定を確定"
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="plans-detail-poll-participants-card"
+                text `参加者 (${detail.pollParticipants.length})` font="-exact-headline" color="text.primary" min-width=0
+                if detail.pollParticipants.length == 0
+                  text "まだ参加者がいません。" font="-exact-footnote" color="text.secondary" min-width=0
+                else
+                  for pp in detail.pollParticipants key=pp.userId
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0 testId=`plans-detail-poll-part-${pp.userId}`
+                      text pp.displayName font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                      text (pp.answered ? pp.answersSummary : "未回答") font="-exact-caption1" font-weight=700 color=(pp.answered ? "accent.fill" : "text.secondary")
+
+              if detail.poll.mine and detail.friends.length > 0
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="plans-detail-poll-invite-card"
+                  text "ともだちを追加で招待" font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for f in detail.friends key=f.userId
+                      button press=toggleInviteFriend(f.userId) buttonStyle=(inviteSelectedIds.includes(f.userId) ? "filled" : "bordered") testId=`plans-detail-poll-invite-chip-${f.handle}`
+                        text f.displayName
+                  if inviteSelectedIds.length > 0
+                    button press=sendInvite buttonStyle="filled" testId="plans-detail-poll-invite-submit"
+                      text (pending(inviteOp) ? "招待中…" : `${inviteSelectedIds.length}人を招待する`)
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="plans-detail-poll-manage-card"
+                if detail.poll.mine and detail.poll.status != "finalized"
+                  button press=togglePollClosed(detail.poll.status == "open") buttonStyle="bordered" testId="plans-detail-poll-toggle-close"
+                    text (detail.poll.status == "open" ? "回答をしめきる" : "回答受付を再開する")
+                if detail.canCancelOrDelete
+                  button press=askCancelOrDelete("delete") buttonStyle="bordered" destructive=true testId="plans-detail-poll-delete-btn"
+                    text "この日程調整を削除する"
+                if detail.canLeave
+                  button press=askCancelOrDelete("leave") buttonStyle="bordered" destructive=true testId="plans-detail-poll-leave-btn"
+                    text "この日程調整から抜ける"
+
+          else if detail.itemType == "countdown"
+            column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-detail-countdown-card"
+              text `${detail.countdown.emoji} ${detail.countdown.title}` font="-exact-title2" font-weight=700 color="text.primary" min-width=0
+              text detail.countdown.daysLeftLabel font="-exact-title1" font-weight=700 color="accent.fill" min-width=0
+              StatRow(label="目標日", value=detail.countdown.nextDate)
+              StatRow(label="共有範囲", value=detail.countdown.sharingLabel)
+              if detail.canCancelOrDelete
+                button press=askCancelOrDelete("delete") buttonStyle="bordered" destructive=true testId="plans-detail-countdown-delete-btn"
+                  text "カウントダウンを削除する"
+
+          else if detail.itemType == "anniversary"
+            column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="plans-detail-anniv-card"
+              text `${detail.anniversary.emoji} ${detail.anniversary.partnerName} · ${detail.anniversary.title}` font="-exact-title2" font-weight=700 color="text.primary" min-width=0
+              text (detail.anniversary.status == "pending" ? detail.anniversary.statusLabel : detail.anniversary.daysLabel) font="-exact-title1" font-weight=700 color="accent.fill" min-width=0
+              StatRow(label="種類", value=detail.anniversary.kindLabel)
+              StatRow(label="はじまりの日", value=detail.anniversary.startDate)
+              if detail.anniversary.nextMilestoneLabel != ""
+                StatRow(label="次の記念日", value=detail.anniversary.nextMilestoneLabel)
+              if detail.canCancelOrDelete
+                button press=askCancelOrDelete("delete") buttonStyle="bordered" destructive=true testId="plans-detail-anniv-end-btn"
+                  text "カウンターを終了する"
+
+      dialog id="plans-detail-delete-dialog" role="alertdialog" aria-label="操作の確認"
+        text (deleteMode == "leave" ? "本当にこの項目から抜けますか？" : (deleteMode == "cancel" ? "この予定を中止しますか？参加者全員に通知が届きます。" : "本当に削除・終了しますか？この操作は取り消せません。"))
+        button press=confirmDeleteOrCancel destructive=true commandfor="plans-detail-delete-dialog" command="close" testId="plans-detail-delete-confirm"
+          text (deleteMode == "cancel" ? "中止する" : (deleteMode == "leave" ? "抜ける" : "削除する"))
+        button commandfor="plans-detail-delete-dialog" command="close" testId="plans-detail-delete-cancel"
+          text "キャンセル"

@@ -1,0 +1,1658 @@
+use EmptyState from "exact:content"
+use FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape NewsSourceItem
+  id: string
+  name: string
+  siteUrl: string
+  siteUrlSafe: bool
+  host: string
+  faviconUrl: string
+  language: string
+  followed: bool
+  muted: bool
+
+shape NewsArticleItem
+  id: string
+  title: string
+  rawUrl: string
+  safeUrl: string
+  urlSafe: bool
+  urlScheme: string
+  urlWarning: string
+  host: string
+  summary: string
+  imageUrl: string
+  sourceId: string
+  sourceName: string
+  sourceSiteUrl: string
+  sourceSiteUrlSafe: bool
+  sourceHost: string
+  sourceFaviconUrl: string
+  sourceLanguage: string
+  sourceFollowed: bool
+  sourceMuted: bool
+  tags: string[]
+  tagsCsv: string
+  category: string
+  categoryLabel: string
+  publishedAtMs: number
+  publishedAtLabel: string
+  randomPick: bool
+  clicked: bool
+  feedback: string
+  path: string
+  clickCount: number
+  likeCount: number
+  dislikeCount: number
+  commentCount: number
+  bookmarkCount: number
+  shareCount: number
+  bookmarked: bool
+  viewerLiked: bool
+  viewerDisliked: bool
+  matchesFollowedTopic: bool
+  reportedInSession: bool
+
+shape NewsFeedResult
+  articles: NewsArticleItem[]
+  nextCursor: string
+  hasMore: bool
+  recommended: bool
+  category: string
+  order: string
+  activeTag: string
+  activeSourceId: string
+  activeSourceName: string
+  activeLang: string
+  query: string
+  availableLanguages: string[]
+  filteredMinorCount: number
+  filteredMutedCount: number
+  error: string
+
+shape NewsInterestItem
+  tag: string
+  score: number
+  strengthPercent: number
+  followed: bool
+  muted: bool
+
+shape NewsPopularTagItem
+  tag: string
+  articleCount: number
+  isInterest: bool
+  followed: bool
+  muted: bool
+
+shape NewsTopicsAndSourcesResult
+  interests: NewsInterestItem[]
+  avoided: NewsInterestItem[]
+  popular: NewsPopularTagItem[]
+  followedTopics: string[]
+  mutedTopics: string[]
+  sources: NewsSourceItem[]
+  trainingEnabled: bool
+  trainingAvailable: bool
+  error: string
+
+shape NewsDetailResult
+  found: bool
+  minorBlocked: bool
+  article: NewsArticleItem
+  related: NewsArticleItem[]
+  error: string
+
+shape NewsFeedbackResult
+  ok: bool
+  articleId: string
+  feedback: string
+  error: string
+
+shape NewsBookmarkResult
+  ok: bool
+  articleId: string
+  bookmarked: bool
+  bookmarkCount: number
+  error: string
+
+shape NewsReactionResult
+  ok: bool
+  articleId: string
+  viewerLiked: bool
+  viewerDisliked: bool
+  likeCount: number
+  dislikeCount: number
+  error: string
+
+shape NewsShareResult
+  ok: bool
+  articleId: string
+  shareCount: number
+  url: string
+  error: string
+
+shape NewsReportResult
+  ok: bool
+  articleId: string
+  reportId: string
+  status: string
+  error: string
+
+shape NewsPreferenceResult
+  ok: bool
+  targetId: string
+  active: bool
+  message: string
+  error: string
+
+shape NewsTrainingConsentResult
+  ok: bool
+  enabled: bool
+  available: bool
+  error: string
+
+shape NewsActionResult
+  ok: bool
+  error: string
+
+component NewsListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state showTopics = false
+  state showSources = false
+  state category = "all"
+  state orderMode = "recommended"
+  state activeTag = ""
+  state activeSourceId = ""
+  state activeLang = ""
+  state searchDraft = ""
+  state activeQuery = ""
+  state cursor = ""
+  state topicDraft = ""
+  state resetClearHistory = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource feedData = newsLoadFeed(authGen, category, orderMode, activeTag, activeSourceId, activeLang, activeQuery, cursor, isMinor) when authGen > 0 as shape NewsFeedResult else empty()
+  resource metaData = newsLoadTopicsAndSources(authGen, isMinor) when authGen > 0 as shape NewsTopicsAndSourcesResult else empty()
+
+  mutation feedbackMut as shape NewsFeedbackResult queue refreshes feedData, metaData then afterFeedback
+  mutation bookmarkMut as shape NewsBookmarkResult queue refreshes feedData then afterBookmark
+  mutation sourceFollowMut as shape NewsPreferenceResult refreshes feedData, metaData then afterPreference
+  mutation sourceMuteMut as shape NewsPreferenceResult refreshes feedData, metaData then afterPreference
+  mutation topicFollowMut as shape NewsPreferenceResult refreshes feedData, metaData then afterPreference
+  mutation topicMuteMut as shape NewsPreferenceResult refreshes feedData, metaData then afterPreference
+  mutation trainingMut as shape NewsTrainingConsentResult refreshes metaData then afterTraining
+  mutation resetMut as shape NewsActionResult refreshes feedData, metaData then afterReset
+
+  derive busy = pending(feedbackMut) or pending(bookmarkMut) or pending(sourceFollowMut) or pending(sourceMuteMut) or pending(topicFollowMut) or pending(topicMuteMut) or pending(trainingMut) or pending(resetMut)
+  derive hasActiveFilters = activeTag != "" or activeSourceId != "" or activeLang != "" or activeQuery != "" or category != "all"
+  derive activeNotice = noticeMsg != "" ? noticeMsg : (feedData.error != "" ? feedData.error : metaData.error)
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (feedData.error != "" or metaData.error != "")
+
+  action pickCategory(next: string)
+    noticeMsg = ""
+    noticeIsError = false
+    showTopics = false
+    showSources = false
+    category = next
+    cursor = ""
+
+  action toggleTopicsPanel
+    noticeMsg = ""
+    noticeIsError = false
+    let next = not showTopics
+    showTopics = next
+    if next
+      showSources = false
+
+  action toggleSourcesPanel
+    noticeMsg = ""
+    noticeIsError = false
+    let next = not showSources
+    showSources = next
+    if next
+      showTopics = false
+
+  action setOrder(nextOrder: string)
+    noticeMsg = ""
+    noticeIsError = false
+    orderMode = nextOrder
+    cursor = ""
+    if nextOrder == "recommended"
+      activeTag = ""
+      activeSourceId = ""
+
+  action pickTag(tag: string)
+    noticeMsg = ""
+    noticeIsError = false
+    showTopics = false
+    showSources = false
+    if activeTag == tag
+      activeTag = ""
+    else
+      activeTag = tag
+      category = "all"
+    cursor = ""
+
+  action pickSource(sourceId: string)
+    noticeMsg = ""
+    noticeIsError = false
+    showTopics = false
+    showSources = false
+    activeSourceId = sourceId
+    category = "all"
+    cursor = ""
+
+  action clearSourceFilter
+    activeSourceId = ""
+    cursor = ""
+
+  action pickLang(lang: string)
+    if activeLang == lang
+      activeLang = ""
+    else
+      activeLang = lang
+    cursor = ""
+
+  action editSearch(v: string)
+    searchDraft = v
+
+  action submitSearch
+    noticeMsg = ""
+    noticeIsError = false
+    showTopics = false
+    showSources = false
+    activeQuery = searchDraft.trim()
+    cursor = ""
+
+  action clearAllFilters
+    searchDraft = ""
+    activeQuery = ""
+    activeTag = ""
+    activeSourceId = ""
+    activeLang = ""
+    category = "all"
+    cursor = ""
+    showTopics = false
+    showSources = false
+    noticeMsg = ""
+    noticeIsError = false
+
+  action nextPage
+    if feedData.hasMore and feedData.nextCursor != ""
+      cursor = feedData.nextCursor
+
+  action firstPage
+    cursor = ""
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh feedData
+    refresh metaData
+
+  action doFeedback(articleId: string, nextMode: string)
+    if articleId != "" and not pending(feedbackMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send feedbackMut = newsSendFeedback(articleId, nextMode)
+
+  action afterFeedback
+    match feedbackMut
+      case some(res)
+        if res.ok
+          if res.feedback == "more"
+            noticeMsg = "りょうかい！似たニュースを増やします。"
+          else if res.feedback == "less"
+            noticeMsg = "りょうかい！似たニュースを少なめにします。"
+          else
+            noticeMsg = "フィードバックを取り消しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doBookmark(articleId: string, desired: bool)
+    if articleId != "" and not pending(bookmarkMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send bookmarkMut = newsToggleBookmark(articleId, desired)
+
+  action afterBookmark
+    match bookmarkMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.bookmarked ? "記事を保存済みに追加しました。" : "保存済みから外しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editTopicDraft(v: string)
+    topicDraft = v
+
+  action submitFollowTopic
+    let clean = topicDraft.trim()
+    if clean == ""
+      noticeMsg = "フォローしたいトピック名を入力してください。"
+      noticeIsError = true
+    else if not pending(topicFollowMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send topicFollowMut = newsToggleTopicFollow(clean, true)
+      topicDraft = ""
+
+  action toggleTopicFollow(topic: string, desired: bool)
+    if topic != "" and not pending(topicFollowMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send topicFollowMut = newsToggleTopicFollow(topic, desired)
+
+  action toggleTopicMute(topic: string, desired: bool)
+    if topic != "" and not pending(topicMuteMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send topicMuteMut = newsToggleTopicMute(topic, desired)
+
+  action toggleSourceFollow(sourceId: string, desired: bool)
+    if sourceId != "" and not pending(sourceFollowMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send sourceFollowMut = newsToggleSourceFollow(sourceId, desired)
+
+  action toggleSourceMute(sourceId: string, desired: bool)
+    if sourceId != "" and not pending(sourceMuteMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send sourceMuteMut = newsToggleSourceMute(sourceId, desired)
+
+  action afterPreference
+    match sourceFollowMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        match sourceMuteMut
+          case some(res2)
+            noticeMsg = res2.ok ? res2.message : res2.error
+            noticeIsError = not res2.ok
+          case none
+            match topicFollowMut
+              case some(res3)
+                noticeMsg = res3.ok ? res3.message : res3.error
+                noticeIsError = not res3.ok
+              case none
+                match topicMuteMut
+                  case some(res4)
+                    noticeMsg = res4.ok ? res4.message : res4.error
+                    noticeIsError = not res4.ok
+                  case none
+                    noticeMsg = ""
+
+  action toggleTraining(nextVal: bool)
+    if not isMinor and not pending(trainingMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send trainingMut = newsSetTrainingConsent(nextVal, isMinor)
+
+  action afterTraining
+    match trainingMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.enabled ? "おすすめ改善への協力をオンにしました。" : "おすすめ改善への協力をオフにしました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleResetHistory(nextVal: bool)
+    resetClearHistory = nextVal
+
+  action askResetInterests
+    showModal("news-reset-dialog")
+
+  action confirmResetInterests
+    if not pending(resetMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send resetMut = newsResetInterests(resetClearHistory)
+
+  action afterReset
+    match resetMut
+      case some(res)
+        if res.ok
+          noticeMsg = "おすすめの設定をリセットしました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action openSourceUrl(url: string)
+    if url != ""
+      openURL(url)
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="news-list-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="news-list-back"
+          image "symbol:back"
+        text "ニュース" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadAll aria-label="更新" testId="news-list-header-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0 testId="news-list-chips"
+            button press=pickCategory("all")
+              buttonStyle=(not showTopics and not showSources and category == "all" ? "filled" : "bordered")
+              testId="news-chip-all"
+              text "すべて"
+            button press=pickCategory("tech")
+              buttonStyle=(not showTopics and not showSources and category == "tech" ? "filled" : "bordered")
+              testId="news-chip-tech"
+              text "テクノロジー"
+            button press=pickCategory("culture")
+              buttonStyle=(not showTopics and not showSources and category == "culture" ? "filled" : "bordered")
+              testId="news-chip-culture"
+              text "カルチャー"
+            button press=pickCategory("local")
+              buttonStyle=(not showTopics and not showSources and category == "local" ? "filled" : "bordered")
+              testId="news-chip-local"
+              text "地域"
+            button press=pickCategory("saved")
+              buttonStyle=(not showTopics and not showSources and category == "saved" ? "filled" : "bordered")
+              testId="news-chip-saved"
+              image "symbol:bookmark" font-size="-exact-subheadline"
+              text "保存済み"
+            button press=toggleTopicsPanel
+              buttonStyle=(showTopics ? "filled" : "bordered")
+              testId="news-chip-topics"
+              image "symbol:adjust" font-size="-exact-subheadline"
+              text "トピック設定"
+            button press=toggleSourcesPanel
+              buttonStyle=(showSources ? "filled" : "bordered")
+              testId="news-chip-sources"
+              image "symbol:globe" font-size="-exact-subheadline"
+              text "ソース管理"
+
+          row flex-wrap="wrap" align-items="center" gap=8 min-width=0 testId="news-search-bar"
+            input type="text"
+              value=searchDraft
+              input=editSearch
+              submit=submitSearch
+              placeholder="キーワード・タグ・提供元で検索"
+              aria-label="ニュース検索"
+              flex="1 1 10rem"
+              min-width=0
+              testId="news-search-input"
+            button press=submitSearch buttonStyle="filled" testId="news-search-submit"
+              image "symbol:search" font-size="-exact-subheadline"
+              text "検索"
+            if hasActiveFilters or searchDraft != ""
+              button press=clearAllFilters buttonStyle="bordered" testId="news-search-clear"
+                text "クリア"
+
+          if isMinor
+            FeatureCard(
+              title="あんしんニュース",
+              subtitle="未成年保護モードが有効です。成人向け・制限対象のニュースは非表示になります。",
+              badge="未成年保護",
+              cardId="news-list-minor-card"
+            )
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="news-list-notice")
+
+          if showTopics
+            column gap=12
+              padding=12
+              border-radius=14
+              background-color="surface.subtle"
+              border-width=1
+              border-style="solid"
+              border-color="accent.fill"
+              min-width=0
+              testId="news-topics-panel"
+              row flex-wrap="wrap"
+                align-items="center"
+                justify-content="space-between"
+                gap=8
+                min-width=0
+                text "トピック・興味の設定" font="-exact-headline"
+                  color="text.primary"
+                  flex="1 1 8rem"
+                  min-width=0
+                button press=toggleTopicsPanel buttonStyle="borderless" testId="news-topics-close"
+                  text "閉じる"
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=10
+                min-width=0
+                text "興味のあるトピックをフォローしたり、控えたいトピックをミュートできます。" font="-exact-footnote"
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  input type="text"
+                    value=topicDraft
+                    input=editTopicDraft
+                    submit=submitFollowTopic
+                    placeholder="トピックを追加 (例: ai, 音楽)"
+                    aria-label="フォローするトピック"
+                    flex="1 1 10rem"
+                    min-width=0
+                    testId="news-topic-input"
+                  button press=submitFollowTopic buttonStyle="filled" testId="news-topic-add"
+                    text "フォロー"
+
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=8
+                min-width=0
+                testId="news-followed-topics-card"
+                text `フォロー中のトピック (${metaData.followedTopics.length})` font="-exact-headline"
+                  color="text.primary"
+                  min-width=0
+                if metaData.followedTopics.length == 0
+                  text "フォロー中のトピックはまだありません。" font="-exact-footnote"
+                    color="text.secondary"
+                    min-width=0
+                else
+                  for ft in metaData.followedTopics key=ft
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      padding=10
+                      border-radius=10
+                      background-color="surface.subtle"
+                      min-width=0
+                      testId=`news-followed-topic-${ft}`
+                      text `#${ft}` font="-exact-subheadline"
+                        font-weight=700
+                        color="text.primary"
+                        flex="1 1 8rem"
+                        min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=pickTag(ft)
+                          buttonStyle="bordered"
+                          testId=`news-topic-view-${ft}`
+                          text "記事を見る"
+                        button press=toggleTopicFollow(ft, false)
+                          buttonStyle="bordered"
+                          disabled=busy
+                          testId=`news-topic-unfollow-${ft}`
+                          text "解除"
+
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=8
+                min-width=0
+                testId="news-interests-card"
+                text "よく読むタグ" font="-exact-headline" color="text.primary" min-width=0
+                if metaData.interests.length == 0
+                  text "まだ好みデータがありません。記事を読んだりフィードバックすると記録されます。" font="-exact-footnote"
+                    color="text.secondary"
+                    min-width=0
+                else
+                  for item in metaData.interests key=item.tag
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      padding=10
+                      border-radius=10
+                      background-color="surface.subtle"
+                      min-width=0
+                      testId=`news-interest-row-${item.tag}`
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text `#${item.tag}` font="-exact-subheadline"
+                          font-weight=700
+                          color="text.primary"
+                          min-width=0
+                        text `関心度 ${item.strengthPercent}%` font="-exact-caption1"
+                          color="text.secondary"
+                          min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=pickTag(item.tag)
+                          buttonStyle="bordered"
+                          testId=`news-interest-open-${item.tag}`
+                          text "記事"
+                        button press=toggleTopicFollow(item.tag, not item.followed)
+                          buttonStyle=(item.followed ? "filled" : "bordered")
+                          testId=`news-interest-follow-${item.tag}`
+                          text (item.followed ? "フォロー中" : "フォロー")
+                        button press=toggleTopicMute(item.tag, not item.muted)
+                          buttonStyle="bordered"
+                          disabled=busy
+                          testId=`news-interest-mute-${item.tag}`
+                          text (item.muted ? "ミュート解除" : "ミュート")
+
+              if metaData.avoided.length > 0
+                column padding=14
+                  border-radius=14
+                  background-color="surface.card"
+                  border-width=1
+                  border-style="solid"
+                  border-color="border.hairline"
+                  gap=8
+                  min-width=0
+                  testId="news-avoided-card"
+                  text "少なめにしているタグ" font="-exact-headline" color="text.primary" min-width=0
+                  for av in metaData.avoided key=av.tag
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      padding=10
+                      border-radius=10
+                      background-color="surface.subtle"
+                      min-width=0
+                      text `#${av.tag}` font="-exact-subheadline"
+                        color="text.secondary"
+                        flex="1 1 8rem"
+                        min-width=0
+                      text `強さ ${av.strengthPercent}%` font="-exact-caption1" color="text.secondary"
+
+              if metaData.popular.length > 0
+                column padding=14
+                  border-radius=14
+                  background-color="surface.card"
+                  border-width=1
+                  border-style="solid"
+                  border-color="border.hairline"
+                  gap=8
+                  min-width=0
+                  testId="news-popular-tags-card"
+                  text "いま多いタグ" font="-exact-headline" color="text.primary" min-width=0
+                  for pt in metaData.popular key=pt.tag
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      padding=10
+                      border-radius=10
+                      background-color="surface.subtle"
+                      min-width=0
+                      testId=`news-popular-row-${pt.tag}`
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text `#${pt.tag}` font="-exact-subheadline"
+                          font-weight=700
+                          color="text.primary"
+                          min-width=0
+                        text `${pt.articleCount}件の記事` font="-exact-caption1"
+                          color="text.secondary"
+                          min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=pickTag(pt.tag)
+                          buttonStyle="bordered"
+                          testId=`news-popular-open-${pt.tag}`
+                          text "見る"
+                        button press=toggleTopicFollow(pt.tag, not pt.followed)
+                          buttonStyle=(pt.followed ? "filled" : "bordered")
+                          testId=`news-popular-follow-${pt.tag}`
+                          text (pt.followed ? "フォロー中" : "フォロー")
+                        button press=toggleTopicMute(pt.tag, not pt.muted)
+                          buttonStyle="bordered"
+                          disabled=busy
+                          testId=`news-popular-mute-${pt.tag}`
+                          text (pt.muted ? "解除" : "ミュート")
+
+              if metaData.mutedTopics.length > 0
+                column padding=14
+                  border-radius=14
+                  background-color="surface.card"
+                  border-width=1
+                  border-style="solid"
+                  border-color="border.hairline"
+                  gap=8
+                  min-width=0
+                  testId="news-muted-topics-card"
+                  text `ミュート中のトピック (${metaData.mutedTopics.length})` font="-exact-headline"
+                    color="text.primary"
+                    min-width=0
+                  for mt in metaData.mutedTopics key=mt
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      padding=10
+                      border-radius=10
+                      background-color="surface.subtle"
+                      min-width=0
+                      text `#${mt}` font="-exact-subheadline"
+                        color="text.secondary"
+                        flex="1 1 8rem"
+                        min-width=0
+                      button press=toggleTopicMute(mt, false)
+                        buttonStyle="bordered"
+                        disabled=busy
+                        testId=`news-muted-topic-unmute-${mt}`
+                        text "ミュート解除"
+
+              if not isMinor and metaData.trainingAvailable
+                column padding=14
+                  border-radius=14
+                  background-color="surface.card"
+                  border-width=1
+                  border-style="solid"
+                  border-color="border.hairline"
+                  gap=8
+                  min-width=0
+                  testId="news-training-card"
+                  row flex-wrap="wrap"
+                    align-items="center"
+                    justify-content="space-between"
+                    gap=8
+                    min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text "おすすめの改善に協力する" font="-exact-subheadline"
+                        font-weight=700
+                        color="text.primary"
+                        min-width=0
+                      text "どの記事をいつ開いたかを匿名化しておすすめの学習に活用します。" font="-exact-caption1"
+                        color="text.secondary"
+                        min-width=0
+                    input type="checkbox" switch
+                      checked=metaData.trainingEnabled
+                      change=toggleTraining
+                      aria-label="おすすめの改善に協力する"
+                      testId="news-training-switch"
+
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=10
+                min-width=0
+                testId="news-reset-card"
+                text "おすすめをリセット" font="-exact-headline" color="text.primary" min-width=0
+                text "タグの好みデータを初期化して最初からやり直せます。" font="-exact-footnote"
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap"
+                  align-items="center"
+                  justify-content="space-between"
+                  gap=8
+                  min-width=0
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text "読んだ履歴も消す" font="-exact-subheadline" color="text.primary" min-width=0
+                    text "どの記事を開いたかの記録もリセットします" font="-exact-caption1"
+                      color="text.secondary"
+                      min-width=0
+                  input type="checkbox" switch
+                    checked=resetClearHistory
+                    change=toggleResetHistory
+                    aria-label="読んだ履歴も消す"
+                    testId="news-reset-history-switch"
+                button press=askResetInterests
+                  buttonStyle="bordered"
+                  destructive=true
+                  disabled=busy
+                  testId="news-reset-btn"
+                  text "おすすめをリセット"
+
+          if showSources
+            column gap=10
+              padding=12
+              border-radius=14
+              background-color="surface.subtle"
+              border-width=1
+              border-style="solid"
+              border-color="accent.fill"
+              min-width=0
+              testId="news-sources-panel"
+              row flex-wrap="wrap"
+                align-items="center"
+                justify-content="space-between"
+                gap=8
+                min-width=0
+                text "ニュースの提供元管理" font="-exact-headline"
+                  color="text.primary"
+                  flex="1 1 8rem"
+                  min-width=0
+                button press=toggleSourcesPanel buttonStyle="borderless" testId="news-sources-close"
+                  text "閉じる"
+              text "提供元ごとのフォローやミュート、記事の絞り込みを行えます。" font="-exact-footnote"
+                color="text.secondary"
+                min-width=0
+              if pending(metaData) and metaData.sources.length == 0
+                column padding=20 align-items="center" min-width=0
+                  text "提供元を読み込み中…" font="-exact-subheadline"
+                    color="text.secondary"
+                    testId="news-sources-loading"
+              else if metaData.sources.length == 0
+                EmptyState(
+                  symbol="symbol:globe",
+                  title="提供元が登録されていません",
+                  message="配信ソースが追加されるとここに一覧表示されます。"
+                )
+              else
+                for s in metaData.sources key=s.id
+                  column padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    gap=10
+                    min-width=0
+                    testId=`news-source-card-${s.id}`
+                    row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                      if s.faviconUrl != ""
+                        image s.faviconUrl alt=s.name
+                          width=32
+                          height=32
+                          object-fit="contain"
+                          border-radius=6
+                      else
+                        image "symbol:globe" font="-exact-title3"
+                          color="accent.fill"
+                          aria-hidden=true
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                          text s.name font="-exact-headline" color="text.primary" min-width=0
+                          if s.followed
+                            text "フォロー中" font="-exact-caption2" font-weight=700 color="accent.fill"
+                          if s.muted
+                            text "ミュート中" font="-exact-caption2"
+                              font-weight=700
+                              color="status.danger"
+                        text `${s.language != "" ? s.language : "news"} · ${s.host != "" ? s.host : s.siteUrl}` font="-exact-caption1"
+                          color="text.secondary"
+                          min-width=0
+                    row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                      button press=pickSource(s.id)
+                        buttonStyle="bordered"
+                        testId=`news-source-filter-${s.id}`
+                        text "記事を見る"
+                      button press=toggleSourceFollow(s.id, not s.followed)
+                        buttonStyle=(s.followed ? "filled" : "bordered")
+                        testId=`news-source-follow-${s.id}`
+                        image "symbol:follow" font-size="-exact-subheadline"
+                        text (s.followed ? "フォロー中" : "フォロー")
+                      button press=toggleSourceMute(s.id, not s.muted)
+                        buttonStyle="bordered"
+                        destructive=s.muted
+                        disabled=busy
+                        testId=`news-source-mute-${s.id}`
+                        image "symbol:speaker-mute" font-size="-exact-subheadline"
+                        text (s.muted ? "ミュート解除" : "ミュート")
+                      if s.siteUrlSafe
+                        button press=openSourceUrl(s.siteUrl)
+                          buttonStyle="borderless"
+                          testId=`news-source-site-${s.id}`
+                          image "symbol:link" font-size="-exact-subheadline"
+                          text "サイトを開く"
+
+          column gap=10 min-width=0 testId="news-feed-panel"
+            if category != "saved"
+              row flex-wrap="wrap"
+                align-items="center"
+                justify-content="space-between"
+                gap=8
+                min-width=0
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  button press=setOrder("recommended")
+                    buttonStyle=(orderMode == "recommended" and activeTag == "" and activeSourceId == "" ? "filled" : "bordered")
+                    testId="news-order-recommended"
+                    image "symbol:sparkles" font-size="-exact-subheadline"
+                    text "おすすめ"
+                  button press=setOrder("latest")
+                    buttonStyle=(orderMode == "latest" or activeTag != "" or activeSourceId != "" ? "filled" : "bordered")
+                    testId="news-order-latest"
+                    text "新着"
+                if feedData.availableLanguages.length > 1
+                  row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                    for lang in feedData.availableLanguages key=lang
+                      button press=pickLang(lang)
+                        buttonStyle=(activeLang == lang ? "filled" : "bordered")
+                        testId=`news-lang-${lang}`
+                        text lang
+
+            if activeSourceId != "" or activeTag != "" or activeQuery != ""
+              row flex-wrap="wrap"
+                align-items="center"
+                gap=8
+                padding=10
+                border-radius=12
+                background-color="surface.subtle"
+                min-width=0
+                testId="news-active-filters"
+                if activeSourceId != ""
+                  button press=clearSourceFilter
+                    buttonStyle="bordered"
+                    testId="news-active-source-clear"
+                    text `提供元: ${feedData.activeSourceName != "" ? feedData.activeSourceName : activeSourceId} ×`
+                if activeTag != ""
+                  button press=pickTag(activeTag)
+                    buttonStyle="bordered"
+                    testId="news-active-tag-clear"
+                    text `#${activeTag} ×`
+                if activeQuery != ""
+                  text `検索: 「${activeQuery}」` font="-exact-footnote"
+                    color="text.secondary"
+                    min-width=0
+
+            if metaData.followedTopics.length > 0 or metaData.popular.length > 0
+              row flex-wrap="wrap"
+                align-items="center"
+                gap=6
+                min-width=0
+                testId="news-quick-topic-chips"
+                for ft in metaData.followedTopics key=ft
+                  button press=pickTag(ft)
+                    buttonStyle=(activeTag == ft ? "filled" : "bordered")
+                    testId=`news-quick-followed-${ft}`
+                    image "symbol:star-fill" font-size="-exact-caption1"
+                    text `#${ft}`
+                for pt in metaData.popular key=pt.tag
+                  if not pt.muted and not pt.followed
+                    button press=pickTag(pt.tag)
+                      buttonStyle=(activeTag == pt.tag ? "filled" : "bordered")
+                      testId=`news-quick-tag-${pt.tag}`
+                      text `#${pt.tag}`
+
+            if feedData.filteredMinorCount > 0 or feedData.filteredMutedCount > 0
+              row flex-wrap="wrap" gap=8 min-width=0 testId="news-filter-summary"
+                if feedData.filteredMinorCount > 0
+                  text `未成年保護により ${feedData.filteredMinorCount}件を非表示` font="-exact-caption1"
+                    color="text.secondary"
+                    min-width=0
+                if feedData.filteredMutedCount > 0
+                  text `ミュート設定により ${feedData.filteredMutedCount}件を非表示` font="-exact-caption1"
+                    color="text.secondary"
+                    min-width=0
+
+            if pending(feedData) and feedData.articles.length == 0
+              column padding=20 align-items="center" min-width=0
+                text "ニュースを読み込み中…" font="-exact-subheadline"
+                  color="text.secondary"
+                  testId="news-list-loading"
+            else if feedData.articles.length == 0
+              if hasActiveFilters
+                EmptyState(
+                  symbol="symbol:article",
+                  title="この条件のニュースが見つかりません",
+                  message="絞り込みや検索条件を外すと、他のニュースが表示されます。"
+                )
+                  button press=clearAllFilters
+                    buttonStyle="bordered"
+                    testId="news-empty-clear-filters"
+                    text "絞り込みを外す"
+              else
+                EmptyState(
+                  symbol="symbol:article",
+                  title=(category == "saved" ? "保存済みのニュースはありません" : "ニュースはまだ届いていません"),
+                  message=(category == "saved" ? "気になる記事を「保存」すると、ここからいつでも読み返せます。" : "新しい記事が入るとここに表示されます。")
+                )
+            else
+              column gap=10 min-width=0 testId="news-article-list"
+                for a in feedData.articles key=a.id
+                  column padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    gap=8
+                    min-width=0
+                    testId=`news-article-card-${a.id}`
+                    button press=openRoute(`/news/${a.id}`)
+                      appearance="none"
+                      width="100%"
+                      box-sizing="border-box"
+                      padding=0
+                      border-width=0
+                      background-color="transparent"
+                      min-width=0
+                      testId=`news-article-open-${a.id}`
+                      column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                        if a.imageUrl != ""
+                          image a.imageUrl alt=a.title
+                            width="100%"
+                            height=160
+                            object-fit="cover"
+                            border-radius=10
+                        row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                          text (a.sourceName != "" ? a.sourceName : "ニュース") font="-exact-caption1"
+                            font-weight=700
+                            color="text.secondary"
+                            min-width=0
+                          if a.sourceLanguage != ""
+                            text a.sourceLanguage font="-exact-caption2"
+                              text-transform="uppercase"
+                              color="text.secondary"
+                          if a.publishedAtLabel != ""
+                            text `· ${a.publishedAtLabel}` font="-exact-caption1"
+                              color="text.secondary"
+                          if a.randomPick
+                            text "ランダム" font="-exact-caption2" font-weight=700 color="accent.fill"
+                          if a.clicked
+                            text "既読" font="-exact-caption2" color="text.secondary"
+                          if a.sourceFollowed
+                            text "フォロー中" font="-exact-caption2" font-weight=700 color="accent.fill"
+                        text a.title font="-exact-headline"
+                          color=(a.clicked ? "text.secondary" : "text.primary")
+                          text-align="left"
+                          min-width=0
+                        if a.summary != ""
+                          text a.summary font="-exact-footnote"
+                            color="text.secondary"
+                            text-align="left"
+                            min-width=0
+                        if a.tagsCsv != ""
+                          text a.tagsCsv font="-exact-caption2"
+                            color="accent.fill"
+                            text-align="left"
+                            min-width=0
+                        row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                          text `読了 ${a.clickCount}` font="-exact-caption2" color="text.secondary"
+                          if a.likeCount > 0
+                            text `いいね ${a.likeCount}` font="-exact-caption2" color="text.secondary"
+                          if a.commentCount > 0
+                            text `コメント ${a.commentCount}` font="-exact-caption2"
+                              color="text.secondary"
+                          if a.bookmarkCount > 0
+                            text `保存 ${a.bookmarkCount}` font="-exact-caption2"
+                              color="text.secondary"
+                    row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                      button press=doFeedback(a.id, a.feedback == "more" ? "clear" : "more")
+                        buttonStyle=(a.feedback == "more" ? "filled" : "bordered")
+                        testId=`news-feedback-more-${a.id}`
+                        text "もっと見たい"
+                      button press=doFeedback(a.id, a.feedback == "less" ? "clear" : "less")
+                        buttonStyle=(a.feedback == "less" ? "filled" : "bordered")
+                        testId=`news-feedback-less-${a.id}`
+                        text "少なめに"
+                      button press=doBookmark(a.id, not a.bookmarked)
+                        buttonStyle=(a.bookmarked ? "filled" : "bordered")
+                        testId=`news-bookmark-btn-${a.id}`
+                        image (a.bookmarked ? "symbol:bookmark-fill" : "symbol:bookmark") font-size="-exact-subheadline"
+                        text (a.bookmarked ? "保存済" : "保存")
+                      button press=openRoute(`/engagement/comments/${a.id}`)
+                        buttonStyle="bordered"
+                        testId=`news-comments-btn-${a.id}`
+                        image "symbol:reply" font-size="-exact-subheadline"
+                        text "コメント"
+
+            if cursor != "" or feedData.hasMore
+              row flex-wrap="wrap" justify-content="space-between" gap=8 min-width=0
+                if cursor != ""
+                  button press=firstPage buttonStyle="bordered" testId="news-first-page"
+                    text "最初に戻る"
+                if feedData.hasMore
+                  button press=nextPage buttonStyle="bordered" testId="news-next-page"
+                    text "もっと見る"
+
+      dialog id="news-reset-dialog" role="alertdialog" aria-label="おすすめをリセットしますか？"
+        text "タグの好みと「もっと見たい」「少なめに」の記録がリセットされます。元には戻せません。"
+        button press=confirmResetInterests
+          destructive=true
+          commandfor="news-reset-dialog"
+          command="close"
+          testId="news-reset-confirm"
+          text "リセットする"
+        button commandfor="news-reset-dialog" command="close" testId="news-reset-cancel"
+          text "キャンセル"
+
+component NewsDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state reportCategory = "spam"
+  state reportReason = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource detail = newsLoadDetail(authGen, itemId, isMinor) when authGen > 0 and itemId != "" as shape NewsDetailResult else empty()
+
+  mutation feedbackMut as shape NewsFeedbackResult refreshes detail then afterFeedback
+  mutation bookmarkMut as shape NewsBookmarkResult refreshes detail then afterBookmark
+  mutation reactMut as shape NewsReactionResult refreshes detail then afterReaction
+  mutation shareMut as shape NewsShareResult refreshes detail then afterShare
+  mutation reportMut as shape NewsReportResult refreshes detail then afterReport
+  mutation sourceFollowMut as shape NewsPreferenceResult refreshes detail then afterSourcePref
+  mutation sourceMuteMut as shape NewsPreferenceResult refreshes detail then afterSourcePref
+
+  derive busy = pending(feedbackMut) or pending(bookmarkMut) or pending(reactMut) or pending(shareMut) or pending(reportMut) or pending(sourceFollowMut) or pending(sourceMuteMut)
+  derive activeNotice = noticeMsg != "" ? noticeMsg : detail.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (detail.error != "")
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action toggleSourceFollow
+    if detail.found and detail.article.sourceId != "" and not pending(sourceFollowMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send sourceFollowMut = newsToggleSourceFollow(detail.article.sourceId, not detail.article.sourceFollowed)
+
+  action toggleSourceMute
+    if detail.found and detail.article.sourceId != "" and not pending(sourceMuteMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send sourceMuteMut = newsToggleSourceMute(detail.article.sourceId, not detail.article.sourceMuted)
+
+  action afterSourcePref
+    match sourceFollowMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        match sourceMuteMut
+          case some(res2)
+            noticeMsg = res2.ok ? res2.message : res2.error
+            noticeIsError = not res2.ok
+          case none
+            noticeMsg = ""
+
+  action openExternalArticle
+    if detail.found and detail.article.urlSafe and detail.article.safeUrl != ""
+      openURL(detail.article.safeUrl)
+
+  action copyExternalArticleUrl
+    if detail.found and detail.article.urlSafe and detail.article.safeUrl != ""
+      copyText(detail.article.safeUrl)
+      noticeMsg = "記事URLをコピーしました。"
+      noticeIsError = false
+
+  action openSourceWebsite
+    if detail.found and detail.article.sourceSiteUrlSafe and detail.article.sourceSiteUrl != ""
+      openURL(detail.article.sourceSiteUrl)
+
+  action doBookmark
+    if detail.found and not pending(bookmarkMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send bookmarkMut = newsToggleBookmark(itemId, not detail.article.bookmarked)
+
+  action afterBookmark
+    match bookmarkMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.bookmarked ? "ブックマークに保存しました。" : "ブックマークを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doLike
+    if detail.found and not pending(reactMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactMut = newsToggleReaction(itemId, "like", not detail.article.viewerLiked)
+
+  action afterReaction
+    match reactMut
+      case some(res)
+        if not res.ok
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doShare
+    if detail.found and not pending(shareMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send shareMut = newsShareArticle(itemId, "link_copy")
+
+  action afterShare
+    match shareMut
+      case some(res)
+        if res.ok
+          if res.url != ""
+            copyText(res.url)
+            noticeMsg = "共有リンクをコピーしました！"
+          else
+            noticeMsg = "共有を記録しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doFeedback(nextMode: string)
+    if detail.found and not pending(feedbackMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send feedbackMut = newsSendFeedback(itemId, nextMode)
+
+  action afterFeedback
+    match feedbackMut
+      case some(res)
+        if res.ok
+          if res.feedback == "more"
+            noticeMsg = "りょうかい！似たニュースを増やします。"
+          else if res.feedback == "less"
+            noticeMsg = "りょうかい！似たニュースを少なめにします。"
+          else
+            noticeMsg = "フィードバックを取り消しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action openReportDialog
+    if detail.found
+      reportCategory = "spam"
+      reportReason = ""
+      showModal("news-detail-report-dialog")
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action submitReport
+    if detail.found and not pending(reportMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send reportMut = newsReportArticle(itemId, reportCategory, reportReason)
+      close("news-detail-report-dialog")
+
+  action afterReport
+    match reportMut
+      case some(res)
+        if res.ok
+          noticeMsg = "記事の通報を送信しました。運営チームが確認します。"
+          noticeIsError = false
+          reportReason = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="news-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="news-detail-back"
+          image "symbol:back"
+        text "ニュース詳細" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadDetail aria-label="更新" testId="news-detail-refresh"
+          image "symbol:refresh"
+        if detail.found
+          button press=openReportDialog aria-label="この記事を通報" testId="news-detail-header-report"
+            image "symbol:alert"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="news-detail-notice")
+
+          if isMinor
+            FeatureCard(
+              title="未成年保護モード",
+              subtitle="不審な外部リンクや不適切な記事を見かけたら「通報」やソースミュートを利用してください。",
+              badge="安全保護",
+              cardId="news-detail-minor-card"
+            )
+
+          if detail.minorBlocked
+            EmptyState(
+              symbol="symbol:lock",
+              title="未成年保護モードで制限されています",
+              message="この記事は未成年保護モードにより表示できません。"
+            )
+              button press=back buttonStyle="bordered" testId="news-detail-minor-back"
+                text "戻る"
+          else if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0
+              text "ニュースを読み込み中…" font="-exact-subheadline"
+                color="text.secondary"
+                testId="news-detail-loading"
+          else if not detail.found
+            EmptyState(
+              symbol="symbol:article",
+              title="このニュースはもう読めないみたい",
+              message="配信が終わったか、取り下げられた記事です。"
+            )
+              button press=openRoute("/news") buttonStyle="bordered" testId="news-detail-go-list"
+                text "ニュース一覧へ"
+          else
+            if detail.article.imageUrl != ""
+              image detail.article.imageUrl alt=detail.article.title
+                width="100%"
+                height=200
+                object-fit="cover"
+                border-radius=12
+                testId="news-detail-hero"
+
+            column padding=16
+              border-radius=16
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=10
+              min-width=0
+              testId="news-detail-header-card"
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                if detail.article.categoryLabel != ""
+                  text detail.article.categoryLabel font="-exact-caption1"
+                    font-weight=700
+                    color="accent.fill"
+                if detail.article.publishedAtLabel != ""
+                  text detail.article.publishedAtLabel font="-exact-caption1" color="text.secondary"
+                if detail.article.randomPick
+                  text "ランダムピックアップ" font="-exact-caption1" font-weight=700 color="accent.fill"
+                if detail.article.clicked
+                  text "既読" font="-exact-caption1" color="text.secondary"
+                if detail.article.reportedInSession
+                  text "通報済み" font="-exact-caption1" font-weight=700 color="status.danger"
+              text detail.article.title font="-exact-title2"
+                color="text.primary"
+                min-width=0
+                testId="news-detail-title"
+
+              column padding=12
+                border-radius=12
+                background-color="surface.subtle"
+                gap=8
+                min-width=0
+                testId="news-detail-source-box"
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  if detail.article.sourceFaviconUrl != ""
+                    image detail.article.sourceFaviconUrl alt=detail.article.sourceName
+                      width=28
+                      height=28
+                      object-fit="contain"
+                      border-radius=6
+                  else
+                    image "symbol:globe" font="-exact-title3" color="accent.fill" aria-hidden=true
+                  column flex="1 1 8rem" min-width=0 gap=2
+                    text (detail.article.sourceName != "" ? detail.article.sourceName : "配信元") font="-exact-subheadline"
+                      font-weight=700
+                      color="text.primary"
+                      min-width=0
+                      testId="news-detail-source-name"
+                    text `${detail.article.sourceLanguage != "" ? detail.article.sourceLanguage : "news"} · ${detail.article.sourceHost != "" ? detail.article.sourceHost : "提供元"}` font="-exact-caption1"
+                      color="text.secondary"
+                      min-width=0
+                if detail.article.sourceId != ""
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=toggleSourceFollow
+                      buttonStyle=(detail.article.sourceFollowed ? "filled" : "bordered")
+                      testId="news-detail-source-follow"
+                      image "symbol:follow" font-size="-exact-subheadline"
+                      text (detail.article.sourceFollowed ? "提供元をフォロー中" : "提供元をフォロー")
+                    button press=toggleSourceMute
+                      buttonStyle="bordered"
+                      destructive=detail.article.sourceMuted
+                      disabled=busy
+                      testId="news-detail-source-mute"
+                      image "symbol:speaker-mute" font-size="-exact-subheadline"
+                      text (detail.article.sourceMuted ? "ミュート解除" : "提供元をミュート")
+                    if detail.article.sourceSiteUrlSafe
+                      button press=openSourceWebsite
+                        buttonStyle="borderless"
+                        testId="news-detail-source-site"
+                        image "symbol:link" font-size="-exact-subheadline"
+                        text "公式サイト"
+
+            if detail.article.randomPick
+              FeatureCard(
+                title="ランダムピックアップ",
+                subtitle="あなたの普段の好みとは別の分野からランダムに選ばれたニュースです。新しい発見をお楽しみください。",
+                badge="発見",
+                cardId="news-detail-random-card"
+              )
+
+            column padding=16
+              border-radius=16
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=10
+              min-width=0
+              testId="news-detail-body-card"
+              text "記事の概要・本文抜粋" font="-exact-headline" color="text.primary" min-width=0
+              if detail.article.summary != ""
+                text detail.article.summary font="-exact-body"
+                  color="text.primary"
+                  white-space="pre-wrap"
+                  min-width=0
+                  testId="news-detail-summary"
+              else
+                text "この記事は外部サイトのフィードから配信されています。詳しい本文は下の外部リンクから確認できます。" font="-exact-subheadline"
+                  color="text.secondary"
+                  min-width=0
+                  testId="news-detail-summary-empty"
+              if detail.article.tags.length > 0
+                row flex-wrap="wrap" gap=6 min-width=0 testId="news-detail-tags"
+                  for tag in detail.article.tags key=tag
+                    button press=openRoute("/news")
+                      buttonStyle="bordered"
+                      testId=`news-detail-tag-${tag}`
+                      text `#${tag}`
+
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color=(detail.article.urlSafe ? "border.hairline" : "status.danger")
+              gap=8
+              min-width=0
+              testId="news-detail-url-preview"
+              row flex-wrap="wrap"
+                align-items="center"
+                justify-content="space-between"
+                gap=8
+                min-width=0
+                text "外部リンク検証プレビュー" font="-exact-headline"
+                  color="text.primary"
+                  flex="1 1 8rem"
+                  min-width=0
+                text (detail.article.urlSafe ? "安全なURL" : "制限済み") font="-exact-caption1"
+                  font-weight=700
+                  color=(detail.article.urlSafe ? "status.success" : "status.danger")
+              if detail.article.host != ""
+                StatRow(label="遷移先ホスト", value=detail.article.host)
+              if detail.article.urlScheme != ""
+                StatRow(label="スキーム", value=detail.article.urlScheme)
+              if detail.article.safeUrl != ""
+                text detail.article.safeUrl font="-exact-footnote"
+                  color="text.secondary"
+                  min-width=0
+                  testId="news-detail-safe-url"
+              else if detail.article.rawUrl != ""
+                text detail.article.rawUrl font="-exact-footnote" color="text.secondary" min-width=0
+              if detail.article.urlSafe
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=openExternalArticle
+                    buttonStyle="filled"
+                    testId="news-detail-open-external"
+                    image "symbol:open-app" font-size="-exact-subheadline"
+                    text "記事を読む（外部ブラウザ）"
+                  button press=copyExternalArticleUrl
+                    buttonStyle="bordered"
+                    testId="news-detail-copy-url"
+                    image "symbol:copy" font-size="-exact-subheadline"
+                    text "URLをコピー"
+              else
+                text (detail.article.urlWarning != "" ? detail.article.urlWarning : "安全な外部URLを確認できなかったため、外部遷移は無効化されています。") font="-exact-footnote"
+                  color="status.danger"
+                  min-width=0
+                  testId="news-detail-url-blocked"
+
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=10
+              min-width=0
+              testId="news-detail-actions-card"
+              StatRow(label="読了人数", value=`${detail.article.clickCount}人`)
+              StatRow(label="いいね", value=`${detail.article.likeCount}`)
+              StatRow(label="コメント", value=`${detail.article.commentCount}`)
+              StatRow(label="ブックマーク", value=`${detail.article.bookmarkCount}`)
+              StatRow(label="シェア", value=`${detail.article.shareCount}`)
+
+              row flex-wrap="wrap" gap=8 min-width=0 testId="news-detail-action-buttons"
+                button press=doLike
+                  buttonStyle=(detail.article.viewerLiked ? "filled" : "bordered")
+                  testId="news-detail-like-btn"
+                  image (detail.article.viewerLiked ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                  text (detail.article.viewerLiked ? "いいね済" : "いいね")
+                button press=doBookmark
+                  buttonStyle=(detail.article.bookmarked ? "filled" : "bordered")
+                  testId="news-detail-bookmark-btn"
+                  image (detail.article.bookmarked ? "symbol:bookmark-fill" : "symbol:bookmark") font-size="-exact-subheadline"
+                  text (detail.article.bookmarked ? "保存済" : "保存する")
+                button press=doShare
+                  buttonStyle="bordered"
+                  disabled=busy
+                  testId="news-detail-share-btn"
+                  image "symbol:share" font-size="-exact-subheadline"
+                  text "シェア"
+                button press=openRoute(`/engagement/comments/${itemId}`)
+                  buttonStyle="bordered"
+                  testId="news-detail-comments-link"
+                  image "symbol:messages" font-size="-exact-subheadline"
+                  text `コメント (${detail.article.commentCount})`
+                button press=openRoute(`/engagement/news_article/${itemId}`)
+                  buttonStyle="bordered"
+                  testId="news-detail-engagement-link"
+                  text "リアクション詳細"
+                button press=openReportDialog
+                  buttonStyle="bordered"
+                  destructive=true
+                  disabled=busy
+                  testId="news-detail-report-btn"
+                  image "symbol:alert" font-size="-exact-subheadline"
+                  text "通報する"
+
+              column padding=12
+                border-radius=12
+                background-color="surface.subtle"
+                gap=8
+                min-width=0
+                testId="news-detail-feedback-box"
+                text "このニュース、どうだった？" font="-exact-subheadline"
+                  font-weight=700
+                  color="text.primary"
+                  min-width=0
+                text "フィードバックに応じておすすめの並び順が調整されます。" font="-exact-caption1"
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=doFeedback(detail.article.feedback == "more" ? "clear" : "more")
+                    buttonStyle=(detail.article.feedback == "more" ? "filled" : "bordered")
+                    testId="news-detail-feedback-more"
+                    text "もっと見たい"
+                  button press=doFeedback(detail.article.feedback == "less" ? "clear" : "less")
+                    buttonStyle=(detail.article.feedback == "less" ? "filled" : "bordered")
+                    testId="news-detail-feedback-less"
+                    text "少なめに"
+
+            if detail.related.length > 0
+              column gap=10 min-width=0 testId="news-detail-related"
+                text "関連ニュース" font="-exact-headline" color="text.primary" min-width=0
+                for rel in detail.related key=rel.id
+                  button press=openRoute(`/news/${rel.id}`)
+                    appearance="none"
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=12
+                    border-radius=12
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    min-width=0
+                    testId=`news-related-${rel.id}`
+                    column width="100%" min-width=0 gap=4 text-align="left" align-items="stretch"
+                      text rel.title font="-exact-subheadline"
+                        font-weight=700
+                        color=(rel.clicked ? "text.secondary" : "text.primary")
+                        text-align="left"
+                        min-width=0
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text (rel.sourceName != "" ? rel.sourceName : "ニュース") font="-exact-caption1"
+                          color="text.secondary"
+                        if rel.publishedAtLabel != ""
+                          text `· ${rel.publishedAtLabel}` font="-exact-caption1"
+                            color="text.secondary"
+
+      dialog id="news-detail-report-dialog"
+        aria-label="記事を通報"
+        width="100%"
+        max-width="32rem"
+        box-sizing="border-box"
+        padding=16
+        background-color="surface.card"
+        border-radius=16
+        column gap=12 min-width=0
+          text "この記事を通報する" font="-exact-headline" color="text.primary" min-width=0
+          text "通報の理由" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          select value=reportCategory
+            change=setReportCategory
+            aria-label="通報の理由"
+            min-width=0
+            testId="news-detail-report-category"
+            option "スパム・迷惑行為" value="spam"
+            option "いやがらせ・いじめ" value="harassment"
+            option "差別・ヘイトスピーチ" value="hate"
+            option "性的なコンテンツ" value="sexual"
+            option "暴力的・危険な表現" value="violence"
+            option "違法・危険な行為" value="illegal"
+            option "著作権の侵害" value="copyright"
+            option "その他" value="other"
+          text "詳しい状況（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=reportReason
+            input=editReportReason
+            rows=3
+            maxlength=1000
+            placeholder="問題の詳細があれば記入してください"
+            aria-label="通報の詳細"
+            min-width=0
+            testId="news-detail-report-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="news-detail-report-dialog"
+              command="close"
+              buttonStyle="bordered"
+              testId="news-detail-report-cancel"
+              text "キャンセル"
+            button press=submitReport buttonStyle="filled" testId="news-detail-report-submit"
+              text (pending(reportMut) ? "送信中..." : "通報を送信")

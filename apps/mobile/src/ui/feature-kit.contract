@@ -1,0 +1,66 @@
+component SubRouteHeader
+  props
+    title: string
+    back: action
+    backId: string
+  view
+    header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px" background-color="surface.page"
+      button press=back aria-label="戻る" testId=backId
+        image "symbol:back"
+      text title role="heading" aria-level=2 flex="1 1 8rem" font-weight=900 min-width=0
+
+component FeatureCard
+  props
+    title: string
+    subtitle: string
+    badge: string
+    cardId: string
+  view
+    column padding=16 border-radius=24 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=cardId
+      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8
+        text title font="-exact-headline" font-weight=900 color="text.primary" min-width=0 flex="1 1 10rem"
+        if badge != ""
+          text badge font="-exact-caption1" font-weight=900 color="accent.fill"
+      if subtitle != ""
+        text subtitle font="-exact-subheadline" color="text.secondary" min-width=0
+
+component StatRow
+  props
+    label: string
+    value: string
+  view
+    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding-top=6 padding-bottom=6 min-width=0
+      text label font="-exact-subheadline" font-weight=700 color="text.secondary" flex="1 1 8rem" min-width=0
+      text value font="-exact-headline" font-weight=900 color="text.primary"
+
+component ActionNotice
+  props
+    message: string
+    isError: bool
+    noticeId: string
+  view
+    if message != ""
+      column testId=noticeId padding="12px 16px" border-radius=16 background-color="surface.card" border-width=2 border-style="solid" border-color=(isError ? "status.danger" : "status.success") min-width=0
+        text message font="-exact-footnote" font-weight=700 color=(isError ? "status.danger" : "status.success") min-width=0
+
+component SegmentedTrack
+  props
+    trackId: string
+  slot
+  view
+    row testId=trackId flex-wrap="wrap" gap=4 padding=4 border-radius=12 background-color="surface.raised" align-items="center"
+      children
+
+component SegmentedChip
+  props
+    label: string
+    badge: number
+    selected: bool
+    press: action
+    chipId: string
+  view
+    button appearance="none" press=press role="tab" aria-selected=selected testId=chipId padding="6px 12px" min-height=32 border-radius=9 border-width=0 background-color=(selected ? "surface.card" : "transparent") box-shadow=(selected ? "0 1px 2px 0 shadow.ink" : "none") display="flex" align-items="center" justify-content="center" gap=6
+      text label font-size="min(-exact-subheadline, 17px)" font-weight=(selected ? 900 : 800) color=(selected ? "text.primary" : "text.secondary")
+      if badge > 0
+        row background-color="sticker.pink" border-radius=999 padding="1px 6px"
+          text (badge > 99 ? "99+" : `${badge}`) font-size="min(-exact-caption2, 16px)" font-weight=900 color="#ffffff"

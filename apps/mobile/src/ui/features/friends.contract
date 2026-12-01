@@ -1,0 +1,579 @@
+use EmptyState from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape FriendItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  verified: bool
+  bot: bool
+  nickname: string
+  favorite: bool
+  bestFriendRank: number
+  muted: bool
+  online: bool
+  statusEmoji: string
+  statusText: string
+  friendsSinceLabel: string
+  lastSeenLabel: string
+
+shape FriendsListResult
+  friends: FriendItem[]
+  total: number
+  error: string
+
+shape FriendRequestItem
+  id: string
+  direction: string
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  message: string
+  sourceLabel: string
+  mutualCount: number
+  mutualNames: string
+  createdAtLabel: string
+
+shape FriendsRequestsResult
+  incoming: FriendRequestItem[]
+  outgoing: FriendRequestItem[]
+  incomingCount: number
+  error: string
+
+shape FriendsSendResult
+  ok: bool
+  status: string
+  error: string
+
+shape FriendsActionResult
+  ok: bool
+  error: string
+
+shape FriendSuggestionItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  reason: string
+  reasonLabel: string
+  mutualCount: number
+  mutualNames: string
+
+shape FriendsSuggestionsResult
+  suggestions: FriendSuggestionItem[]
+  error: string
+
+shape FriendsInviteResult
+  code: string
+  url: string
+  introCount: number
+  error: string
+
+component FriendsTabScreen
+  props
+    authGen: number
+    isMinor: bool
+    userHandle: string
+    openRoute: action
+    back: action
+  state searchQuery = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+  state aimedUserId = ""
+  state aimedHandle = ""
+  state aimedName = ""
+
+  resource friendsData = friendsLoadList(authGen, searchQuery) when authGen > 0 as shape FriendsListResult else empty()
+  resource reqData = friendsLoadRequests(authGen) when authGen > 0 as shape FriendsRequestsResult else empty()
+
+  mutation removeOp as shape FriendsActionResult refreshes friendsData then afterRemove
+
+  action editSearch(v: string)
+    searchQuery = v
+
+  action clearNotice
+    noticeMsg = ""
+    noticeIsError = false
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh friendsData
+    refresh reqData
+
+  action askRemove(userId: string, handle: string, displayName: string)
+    aimedUserId = userId
+    aimedHandle = handle
+    aimedName = displayName != "" ? displayName : `@${handle}`
+    showModal("friends-remove-dialog")
+
+  action confirmRemove
+    if aimedUserId != "" and not pending(removeOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send removeOp = friendsRemoveFriend(aimedUserId)
+
+  action afterRemove
+    match removeOp
+      case some(res)
+        if res.ok
+          noticeMsg = `@${aimedHandle} をともだちから削除しました。`
+          noticeIsError = false
+          aimedUserId = ""
+          aimedHandle = ""
+          aimedName = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="friends-tab-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="friends-tab-back"
+          image "symbol:back"
+        text "ともだち" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=openRoute("/friends/add") aria-label="友達を追加" testId="friends-add-btn"
+          image "symbol:add"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="friends-tab-notice")
+          ActionNotice(message=friendsData.error, isError=true, noticeId="friends-list-error")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="friends-summary-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (userHandle != "" ? `@${userHandle} のともだち` : "ともだち") font="-exact-headline" color="text.primary" min-width=0
+                text (reqData.incomingCount > 0 ? `リクエスト ${reqData.incomingCount}件が届いています` : "リクエストやおすすめからつながろう") font="-exact-caption1" color="text.secondary" min-width=0
+              button press=reloadAll buttonStyle="bordered" testId="friends-refresh-btn"
+                text (pending(friendsData) ? "更新中..." : "更新")
+            StatRow(label="ともだち数", value=`${friendsData.total}人`)
+            if isMinor
+              text "未成年保護モードが有効です（同年代の安全ルールが適用されます）" font="-exact-caption1" color="accent.fill" min-width=0 testId="friends-minor-note"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="friends-quick-links"
+            button press=openRoute("/friends/requests") buttonStyle="bordered" testId="friends-go-requests"
+              text (reqData.incomingCount > 0 ? `リクエスト (${reqData.incomingCount})` : "リクエスト")
+            button press=openRoute("/friends/suggestions") buttonStyle="bordered" testId="friends-go-suggestions"
+              text "おすすめ"
+            button press=openRoute("/friends/qr") buttonStyle="bordered" testId="friends-go-qr"
+              text "QR・招待"
+            button press=openRoute("/community") buttonStyle="bordered" testId="friends-go-community"
+              text "コミュニティ"
+            button press=openRoute("/federation") buttonStyle="bordered" testId="friends-go-federation"
+              text "連合"
+            button press=openRoute("/emoji") buttonStyle="bordered" testId="friends-go-emoji"
+              text "絵文字"
+
+          column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+            text "ともだちを検索" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=searchQuery input=editSearch placeholder="名前 または @ハンドル" aria-label="ともだちを検索" testId="friends-search-input"
+
+          if pending(friendsData) and friendsData.friends.length == 0
+            column padding=20 align-items="center" testId="friends-loading"
+              text "ともだちを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if friendsData.friends.length == 0
+            EmptyState(symbol="symbol:people", title=(searchQuery.trim() != "" ? "見つかりませんでした" : "まだともだちがいません"), message=(searchQuery.trim() != "" ? "検索キーワードを変えて探してみてね" : "追加やQRコードからともだちを増やそう！"))
+              button press=openRoute("/friends/add") testId="friends-empty-add"
+                text "友達を追加する"
+          else
+            column gap=10 min-width=0 testId="friends-list"
+              for f in friendsData.friends key=f.userId
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`friends-card-${f.handle}`
+                  button press=openRoute(`/u/${f.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 width="100%" min-width=0 box-sizing="border-box" testId=`friends-row-${f.handle}`
+                    column flex=1 min-width=0 align-items="flex-start" gap=2
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text f.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                        if f.online
+                          text "● オンライン" font="-exact-caption1" font-weight=700 color="status.success"
+                        if f.bestFriendRank > 0
+                          text `★親友 #${f.bestFriendRank}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                      text (f.nickname != "" ? `@${f.handle} · ${f.nickname}` : `@${f.handle}`) font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                      if f.statusEmoji != "" or f.statusText != ""
+                        text `${f.statusEmoji} ${f.statusText}`.trim() font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                    image "symbol:forward-chevron"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text (f.friendsSinceLabel != "" ? `ともだち登録: ${f.friendsSinceLabel}` : "ともだち") font="-exact-caption1" color="text.secondary" flex="1 1 10rem" min-width=0
+                    button press=askRemove(f.userId, f.handle, f.displayName) destructive=true aria-label=`${f.displayName} を削除` testId=`friends-remove-${f.handle}`
+                      text "削除"
+
+      dialog id="friends-remove-dialog" role="alertdialog" aria-label="ともだちを削除しますか？"
+        text `${aimedName} をともだちから削除します。この操作は取り消せません。`
+        button press=confirmRemove destructive=true commandfor="friends-remove-dialog" command="close" testId="friends-remove-confirm"
+          text "削除する"
+        button commandfor="friends-remove-dialog" command="close" testId="friends-remove-cancel"
+          text "キャンセル"
+
+component FriendsRequestsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state noticeMsg = ""
+  state noticeIsError = false
+  state activeHandle = ""
+
+  resource reqData = friendsLoadRequests(authGen) when authGen > 0 as shape FriendsRequestsResult else empty()
+  mutation acceptOp as shape FriendsActionResult refreshes reqData then afterAccept
+  mutation declineOp as shape FriendsActionResult refreshes reqData then afterDecline
+
+  action reloadRequests
+    noticeMsg = ""
+    noticeIsError = false
+    refresh reqData
+
+  action acceptRequest(requestId: string, handle: string)
+    if requestId != "" and not pending(acceptOp) and not pending(declineOp)
+      noticeMsg = ""
+      noticeIsError = false
+      activeHandle = handle
+      send acceptOp = friendsAcceptRequest(requestId)
+
+  action declineRequest(requestId: string, handle: string)
+    if requestId != "" and not pending(acceptOp) and not pending(declineOp)
+      noticeMsg = ""
+      noticeIsError = false
+      activeHandle = handle
+      send declineOp = friendsDeclineRequest(requestId, "incoming")
+
+  action cancelOutgoing(requestId: string, handle: string)
+    if requestId != "" and not pending(acceptOp) and not pending(declineOp)
+      noticeMsg = ""
+      noticeIsError = false
+      activeHandle = handle
+      send declineOp = friendsDeclineRequest(requestId, "outgoing")
+
+  action afterAccept
+    match acceptOp
+      case some(res)
+        if res.ok
+          noticeMsg = `@${activeHandle} とともだちになりました！`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterDecline
+    match declineOp
+      case some(res)
+        if res.ok
+          noticeMsg = "リクエストを更新しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="friends-requests-screen"
+      SubRouteHeader(title="友達リクエスト", back=back, backId="friends-requests-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="friends-requests-notice")
+          ActionNotice(message=reqData.error, isError=true, noticeId="friends-requests-error")
+
+          if isMinor
+            FeatureCard(title="プライバシー保護", subtitle="知らない相手からのリクエストは無理に承認しなくて大丈夫です。", badge="安全設定", cardId="friends-requests-minor-card")
+
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text `届いたリクエスト (${reqData.incoming.length})` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+            button press=reloadRequests buttonStyle="bordered" testId="friends-requests-refresh"
+              text (pending(reqData) ? "更新中..." : "更新")
+
+          if pending(reqData) and reqData.incoming.length == 0 and reqData.outgoing.length == 0
+            text "リクエストを読み込み中..." font="-exact-subheadline" color="text.secondary" testId="friends-requests-loading"
+          else if reqData.incoming.length == 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="friends-requests-empty-in"
+              text "届いているリクエストはありません" font="-exact-subheadline" color="text.secondary" min-width=0
+          else
+            column gap=10 min-width=0 testId="friends-requests-incoming-list"
+              for r in reqData.incoming key=r.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId=`friends-incoming-${r.handle}`
+                  button press=openRoute(`/u/${r.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 width="100%" min-width=0 box-sizing="border-box" testId=`friends-incoming-profile-${r.handle}`
+                    column flex=1 min-width=0 align-items="flex-start" gap=2
+                      text r.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                      text (r.sourceLabel != "" ? `@${r.handle} · ${r.sourceLabel}` : `@${r.handle}`) font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                      if r.mutualNames != ""
+                        text r.mutualNames font="-exact-caption1" color="accent.fill" text-align="left" min-width=0
+                      if r.message != ""
+                        text r.message font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+                    image "symbol:forward-chevron"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=acceptRequest(r.id, r.handle) buttonStyle="filled" testId=`friends-accept-${r.handle}`
+                      text (pending(acceptOp) and activeHandle == r.handle ? "承認中..." : "承認")
+                    button press=declineRequest(r.id, r.handle) buttonStyle="bordered" testId=`friends-decline-${r.handle}`
+                      text "拒否"
+
+          text `送信したリクエスト (${reqData.outgoing.length})` font="-exact-headline" color="text.primary" min-width=0 padding-top=8
+          if reqData.outgoing.length == 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="friends-requests-empty-out"
+              text "送信中のリクエストはありません" font="-exact-subheadline" color="text.secondary" min-width=0
+          else
+            column gap=10 min-width=0 testId="friends-requests-outgoing-list"
+              for r in reqData.outgoing key=r.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId=`friends-outgoing-${r.handle}`
+                  button press=openRoute(`/u/${r.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 width="100%" min-width=0 box-sizing="border-box" testId=`friends-outgoing-profile-${r.handle}`
+                    column flex=1 min-width=0 align-items="flex-start" gap=2
+                      text r.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                      text (r.createdAtLabel != "" ? `@${r.handle} · ${r.createdAtLabel}` : `@${r.handle}`) font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                    image "symbol:forward-chevron"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=cancelOutgoing(r.id, r.handle) buttonStyle="bordered" testId=`friends-cancel-${r.handle}`
+                      text "取り消す"
+
+component FriendsAddScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state targetHandle = ""
+  state greetingMsg = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource inviteData = friendsCreateInvite(authGen, false) when authGen > 0 as shape FriendsInviteResult else empty()
+  mutation sendOp as shape FriendsSendResult then afterSend
+
+  action editHandle(v: string)
+    targetHandle = v
+
+  action editGreeting(v: string)
+    greetingMsg = v
+
+  action submitRequest
+    if not pending(sendOp)
+      let trimmed = targetHandle.trim()
+      if trimmed == ""
+        noticeMsg = "追加したい相手のハンドルを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send sendOp = friendsSendRequest(trimmed, "handle", greetingMsg.trim())
+
+  action afterSend
+    match sendOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.status == "friends" ? "相手からもリクエストが届いていたため、ともだちになりました！" : "ともだちリクエストを送りました！"
+          noticeIsError = false
+          targetHandle = ""
+          greetingMsg = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action copyInvite
+    if inviteData.url != ""
+      copyText(inviteData.url)
+      noticeMsg = "招待リンクをコピーしました！"
+      noticeIsError = false
+
+  action shareInvite
+    if inviteData.url != ""
+      if inviteData.url.startsWith("http")
+        share(title="Tokuly 招待リンク", text="Tokulyでともだちになろう！", url=inviteData.url)
+      else
+        copyText(inviteData.url)
+        noticeMsg = "招待リンクをコピーしました！"
+        noticeIsError = false
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="friends-add-screen"
+      SubRouteHeader(title="友達を追加", back=back, backId="friends-add-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="friends-add-notice")
+          if isMinor
+            FeatureCard(title="安全ガイド", subtitle="実際に知っている友達や安心できる相手とだけつながろう。", badge="未成年保護", cardId="friends-add-minor-card")
+
+          column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "ハンドルで追加" font="-exact-headline" color="text.primary" min-width=0
+            text "ハンドル" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=targetHandle input=editHandle submit=submitRequest placeholder="例: alice または @alice" aria-label="相手のハンドル" autocapitalize="none" autocorrect="off" testId="friends-add-handle-input"
+            text "ひとことメッセージ（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=greetingMsg input=editGreeting submit=submitRequest placeholder="よろしくね！" aria-label="ひとことメッセージ" testId="friends-add-message-input"
+            button press=submitRequest buttonStyle="filled" testId="friends-add-submit"
+              text (pending(sendOp) ? "送信中..." : "リクエストを送る")
+
+          column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "そのほかの追加方法" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/friends/qr") buttonStyle="bordered" testId="friends-add-open-qr"
+                text "QRコード・招待リンク"
+              button press=openRoute("/friends/suggestions") buttonStyle="bordered" testId="friends-add-open-suggestions"
+                text "もしかして、友達!?"
+
+          column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "自分の招待リンク" font="-exact-headline" color="text.primary" min-width=0
+            if inviteData.error != ""
+              ActionNotice(message=inviteData.error, isError=true, noticeId="friends-add-invite-error")
+            else
+              text (inviteData.url != "" ? inviteData.url : "招待リンクを読み込み中...") font="-exact-footnote" color="text.secondary" min-width=0 testId="friends-add-my-invite-url"
+              if inviteData.introCount > 0
+                StatRow(label="招待で参加した人数", value=`${inviteData.introCount}人`)
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=copyInvite buttonStyle="bordered" testId="friends-add-copy-invite"
+                  text "リンクをコピー"
+                button press=shareInvite buttonStyle="bordered" testId="friends-add-share-invite"
+                  text "リンクをシェア"
+
+component FriendsSuggestionsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state noticeMsg = ""
+  state noticeIsError = false
+  state sentHandle = ""
+
+  resource sugData = friendsLoadSuggestions(authGen, 20) when authGen > 0 as shape FriendsSuggestionsResult else empty()
+  mutation sendSugOp as shape FriendsSendResult refreshes sugData then afterSend
+
+  action reloadSuggestions
+    noticeMsg = ""
+    noticeIsError = false
+    refresh sugData
+
+  action addSuggested(userId: string, handle: string)
+    if userId != "" and not pending(sendSugOp)
+      noticeMsg = ""
+      noticeIsError = false
+      sentHandle = handle
+      send sendSugOp = friendsSendRequest(userId, "suggestion", "")
+
+  action afterSend
+    match sendSugOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.status == "friends" ? `@${sentHandle} とともだちになりました！` : `@${sentHandle} にリクエストを送りました！`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="friends-suggestions-screen"
+      SubRouteHeader(title="もしかして、友達!?", back=back, backId="friends-suggestions-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="friends-suggestions-notice")
+          ActionNotice(message=sugData.error, isError=true, noticeId="friends-suggestions-error")
+
+          if isMinor
+            FeatureCard(title="安全なおすすめ", subtitle="同年代で共通のつながりがあるユーザーだけが表示されます。", badge="未成年保護", cardId="friends-suggestions-minor-card")
+
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text "知り合いかも" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+            button press=reloadSuggestions buttonStyle="bordered" testId="friends-suggestions-refresh"
+              text (pending(sugData) ? "更新中..." : "再読み込み")
+
+          if pending(sugData) and sugData.suggestions.length == 0
+            text "おすすめを読み込み中..." font="-exact-subheadline" color="text.secondary" testId="friends-suggestions-loading"
+          else if sugData.suggestions.length == 0
+            EmptyState(symbol="symbol:sparkles", title="おすすめはまだありません", message="ともだちが増えたり学校を設定すると表示されるよ！")
+              button press=openRoute("/friends/add") testId="friends-suggestions-empty-add"
+                text "ハンドルで追加"
+          else
+            column gap=10 min-width=0 testId="friends-suggestions-list"
+              for s in sugData.suggestions key=s.userId
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId=`friends-sug-card-${s.handle}`
+                  button press=openRoute(`/u/${s.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 width="100%" min-width=0 box-sizing="border-box" testId=`friends-sug-profile-${s.handle}`
+                    column flex=1 min-width=0 align-items="flex-start" gap=2
+                      text s.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                      text `@${s.handle} · ${s.reasonLabel}` font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                      if s.mutualNames != ""
+                        text s.mutualNames font="-exact-caption1" color="accent.fill" text-align="left" min-width=0
+                    image "symbol:forward-chevron"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=addSuggested(s.userId, s.handle) buttonStyle="filled" testId=`friends-sug-add-${s.handle}`
+                      text (pending(sendSugOp) and sentHandle == s.handle ? "送信中..." : "ともだち追加")
+
+component FriendsQrScreen
+  props
+    authGen: number
+    isMinor: bool
+    userHandle: string
+    openRoute: action
+    back: action
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource inviteData = friendsCreateInvite(authGen, false) when authGen > 0 as shape FriendsInviteResult else empty()
+  mutation regenOp as shape FriendsInviteResult refreshes inviteData then afterRegen
+
+  action copyCode
+    if inviteData.url != ""
+      copyText(inviteData.url)
+      noticeMsg = "招待リンクをコピーしました！"
+      noticeIsError = false
+
+  action shareCode
+    if inviteData.url != ""
+      if inviteData.url.startsWith("http")
+        share(title="Tokuly QR招待", text=`@${userHandle} さんからの招待リンク`, url=inviteData.url)
+      else
+        copyText(inviteData.url)
+        noticeMsg = "招待リンクをコピーしました！"
+        noticeIsError = false
+
+  action regenerateInvite
+    if not pending(regenOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send regenOp = friendsCreateInvite(authGen, true)
+
+  action afterRegen
+    match regenOp
+      case some(res)
+        if res.error != ""
+          noticeMsg = res.error
+          noticeIsError = true
+        else
+          noticeMsg = "新しい招待コードを発行しました（古いリンクは無効になりました）。"
+          noticeIsError = false
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="friends-qr-screen"
+      SubRouteHeader(title="QRコード・招待", back=back, backId="friends-qr-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="friends-qr-notice")
+          ActionNotice(message=inviteData.error, isError=true, noticeId="friends-qr-error")
+
+          if isMinor
+            FeatureCard(title="共有時の注意", subtitle="信頼できる友達だけにリンクやコードを送ってね。", badge="未成年保護", cardId="friends-qr-minor-card")
+
+          column padding=18 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 align-items="center" min-width=0 testId="friends-qr-card"
+            column padding=18 border-radius=16 background-color="surface.subtle" border-width=2 border-style="solid" border-color="AccentColor" align-items="center" justify-content="center" gap=6 min-width=0
+              image "symbol:people" font-size="2.25rem" color="AccentColor" aria-hidden=true
+              text (userHandle != "" ? `@${userHandle}` : "マイ招待カード") font="-exact-headline" color="text.primary" text-align="center" min-width=0
+              text (inviteData.code != "" ? inviteData.code : "--------") font="-exact-title2" font-weight=700 color="AccentColor" text-align="center" min-width=0 testId="friends-qr-code"
+            text "このコードまたは招待リンクをシェアしてともだちになろう！" font="-exact-subheadline" color="text.secondary" text-align="center" min-width=0
+            text (inviteData.url != "" ? inviteData.url : "招待URLを読み込み中...") font="-exact-footnote" color="text.primary" text-align="center" min-width=0 testId="friends-qr-url"
+            StatRow(label="招待で参加した人数", value=`${inviteData.introCount}人`)
+
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=shareCode buttonStyle="filled" testId="friends-qr-share"
+              text "招待リンクをシェア"
+            button press=copyCode buttonStyle="bordered" testId="friends-qr-copy"
+              text "リンクをコピー"
+            button press=regenerateInvite buttonStyle="bordered" testId="friends-qr-reset"
+              text (pending(regenOp) ? "再発行中..." : "コードを再発行")
+
+          button press=openRoute("/friends/add") buttonStyle="bordered" testId="friends-qr-to-add"
+            text "ハンドルで友達を追加する"

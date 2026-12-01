@@ -35,29 +35,16 @@ updates:
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5
     groups:
-      # Expo decides the versions of React Native and of its own modules
-      # (`npx expo install --fix`): they move together, by hand, per SDK.
-      expo-sdk:
-        patterns: ["expo", "expo-*", "@expo/*", "react-native", "react-native-*", "jest-expo", "babel-preset-expo"]
       js-patch-and-minor:
         update-types: [minor, patch]
     ignore:
-      # NativeWind 4 is built on Tailwind CSS 3; the web app's Tailwind 4 comes from the catalog.
+      # React 19 / Tailwind CSS 4 move in coordinated catalog steps across apps/web.
       - dependency-name: tailwindcss
-        versions: [">=4"]
-      - dependency-name: expo
         update-types: ["version-update:semver-major"]
-      - dependency-name: react-native
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # The rest of what Expo pins per SDK (`npx expo install --check`): native modules and
-      # the React it was built with. They move with the SDK, never on their own (#150 broke them).
-      - dependency-name: "react-native-*"
-      - dependency-name: "expo-*"
-      - dependency-name: "@expo/*"
-      - dependency-name: "@shopify/flash-list"
-      - dependency-name: "@maplibre/maplibre-react-native"
       - dependency-name: react
+        update-types: ["version-update:semver-major"]
       - dependency-name: react-dom
+        update-types: ["version-update:semver-major"]
     cooldown: { default-days: 7 }
 
   - package-ecosystem: docker

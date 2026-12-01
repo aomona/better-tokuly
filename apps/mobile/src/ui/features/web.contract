@@ -1,0 +1,430 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape WebPresetItem
+  key: string
+  title: string
+  subtitle: string
+  path: string
+  minorAllowed: bool
+  disabled: bool
+  guardReason: string
+
+shape WebAuditEntry
+  id: string
+  kind: string
+  kindLabel: string
+  target: string
+  detail: string
+  ok: bool
+  atMs: number
+  atLabel: string
+
+shape WebPreparedSession
+  ok: bool
+  path: string
+  targetUrl: string
+  handoffUrl: string
+  serverOrigin: string
+  verifierHeaderName: string
+  verifierPreview: string
+  mode: string
+  modeLabel: string
+  expiresAtMs: number
+  expiresAtLabel: string
+  createdAtMs: number
+  createdAtLabel: string
+  error: string
+
+shape WebHandoffState
+  serverUrl: string
+  serverOrigin: string
+  originValid: bool
+  originMessage: string
+  isMinor: bool
+  bridgePhase: string
+  bridgeModulesLoaded: bool
+  webDataModuleName: string
+  webDataClearSupported: bool
+  webDataStatusLabel: string
+  lastClearedAtMs: number
+  lastClearedAtLabel: string
+  clearCount: number
+  presets: WebPresetItem[]
+  hasPrepared: bool
+  prepared: WebPreparedSession
+  auditEntries: WebAuditEntry[]
+  error: string
+
+shape WebOriginCheckResult
+  ok: bool
+  normalizedUrl: string
+  targetPath: string
+  serverOrigin: string
+  minorBlocked: bool
+  reason: string
+
+shape WebClearDataResult
+  ok: bool
+  clearedAtMs: number
+  clearedAtLabel: string
+  clearCount: number
+  bridgePhase: string
+  nativeCleared: bool
+  message: string
+  error: string
+
+shape WebDeepLinkResult
+  ok: bool
+  inputUrl: string
+  normalizedPath: string
+  routePath: string
+  handoffPath: string
+  kind: string
+  kindLabel: string
+  targetOrigin: string
+  sameOrigin: bool
+  opensWebHandoff: bool
+  blockedByMinor: bool
+  error: string
+
+component WebHandoffScreen
+  props
+    authGen: number
+    isMinor: bool
+    serverUrl: string
+    openRoute: action
+    back: action
+
+  state targetInput = "/settings"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource handoffState = webLoadHandoffState(authGen, isMinor, serverUrl) when authGen > 0 as shape WebHandoffState else empty()
+  derive effectiveServerUrl = handoffState.serverUrl != "" ? handoffState.serverUrl : serverUrl
+  derive effectiveMinor = isMinor or handoffState.isMinor
+  resource originCheck = webValidateOrigin(authGen, effectiveServerUrl, targetInput, effectiveMinor) when authGen > 0 as shape WebOriginCheckResult else empty()
+
+  mutation prepareOp as shape WebPreparedSession refreshes handoffState then afterPrepare
+  mutation clearOp as shape WebClearDataResult refreshes handoffState then afterClear
+
+  derive busy = pending(prepareOp) or pending(clearOp)
+
+  action reloadState
+    noticeMsg = ""
+    noticeIsError = false
+    refresh handoffState
+
+  action editTarget(v: string)
+    targetInput = v
+    noticeMsg = ""
+    noticeIsError = false
+
+  action selectPreset(presetPath: string, minorAllowed: bool)
+    if effectiveMinor and not minorAllowed
+      noticeMsg = "18歳未満のアカウントではウォレット・収益関連のWebダッシュボードは利用できません。"
+      noticeIsError = true
+    else
+      targetInput = presetPath
+      noticeMsg = ""
+      noticeIsError = false
+
+  action submitPrepare
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send prepareOp = webPrepareHandoff(targetInput, effectiveMinor, effectiveServerUrl, time.epochAtZero + performanceNow())
+
+  action afterPrepare
+    match prepareOp
+      case some(res)
+        if res.ok
+          noticeMsg = "同一オリジンのWeb引き継ぎを準備しました。"
+          noticeIsError = false
+          openRoute("/me/web/view")
+        else
+          noticeMsg = res.error != "" ? res.error : "引き継ぎの準備に失敗しました。"
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action clearWebCache
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send clearOp = webClearWebData(time.epochAtZero + performanceNow())
+
+  action afterClear
+    match clearOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error != "" ? res.error : "Webデータの消去に失敗しました。"
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="web-handoff-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="web-handoff-back"
+          image "symbol:back"
+        text "Web引き継ぎ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadState aria-label="更新" testId="web-handoff-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=handoffState.error, isError=true, noticeId="web-handoff-load-error")
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="web-handoff-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="web-origin-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              image "symbol:globe" color="accent.fill" aria-hidden=true
+              text "アクティブサーバー（同一オリジン検証）" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            StatRow(label="サーバーURL", value=(effectiveServerUrl != "" ? effectiveServerUrl : "未設定"))
+            StatRow(label="許可オリジン", value=(handoffState.serverOrigin != "" ? handoffState.serverOrigin : "未確定"))
+            StatRow(label="検証方式", value="PKCE SHA-256 + x-tokuly-handoff-verifier")
+            if effectiveMinor
+              text "未成年保護モードが有効です（ウォレット・収益関連のWebショートカットは制限されます）" font="-exact-caption1" color="accent.fill" min-width=0 testId="web-minor-banner"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="web-target-card"
+            text "遷移先パス / 同一オリジンURL" font="-exact-headline" color="text.primary" min-width=0
+            input type="text" value=targetInput input=editTarget submit=submitPrepare placeholder="/settings または https://..." aria-label="Web引き継ぎ先のパスまたはURL" testId="web-target-input"
+            row flex-wrap="wrap" align-items="center" gap=8 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId="web-origin-validator"
+              image (originCheck.ok ? "symbol:checkmark" : "symbol:alert") color=(originCheck.ok ? "status.success" : "status.danger") aria-hidden=true
+              text (originCheck.ok ? `同一オリジン確認OK: ${originCheck.normalizedUrl}` : (originCheck.reason != "" ? originCheck.reason : "遷移先URLを確認中...")) font="-exact-footnote" color=(originCheck.ok ? "status.success" : "status.danger") flex="1 1 10rem" min-width=0 testId="web-origin-status"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=submitPrepare buttonStyle="filled" testId="web-prepare-btn"
+                text (pending(prepareOp) ? "引き継ぎを準備中..." : "引き継ぎを準備して開く")
+              if handoffState.hasPrepared and handoffState.prepared.ok
+                button press=openRoute("/me/web/view") buttonStyle="bordered" testId="web-open-prepared-view"
+                  text "準備済みビューへ"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="web-presets-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              image "symbol:sparkles" color="accent.fill" aria-hidden=true
+              text "Webダッシュボードプリセット" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              for p in handoffState.presets key=p.key
+                button press=selectPreset(p.path, p.minorAllowed) buttonStyle="bordered" disabled=p.disabled testId=`web-preset-${p.key}`
+                  text (p.disabled ? `${p.title}（制限中）` : p.title)
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/open") buttonStyle="bordered" testId="web-go-open-link"
+                text "ディープリンク検証 (/open)"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="web-data-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              image "symbol:lock" color="accent.fill" aria-hidden=true
+              text "ローカルWebデータ管理 (tokuly-web-data)" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            StatRow(label="ネイティブ状態", value=(handoffState.bridgePhase != "" ? handoffState.bridgePhase : "phase-3-native"))
+            StatRow(label="モジュール", value=handoffState.webDataModuleName)
+            text handoffState.webDataStatusLabel font="-exact-caption1" color="text.secondary" min-width=0 testId="web-data-status-label"
+            StatRow(label="消去実行回数", value=(handoffState.lastClearedAtLabel != "" ? `${handoffState.clearCount}回 (${handoffState.lastClearedAtLabel})` : `${handoffState.clearCount}回`))
+            button press=clearWebCache buttonStyle="bordered" destructive=true disabled=busy testId="web-clear-data-btn"
+              text (pending(clearOp) ? "消去しています..." : "Cookie・Webデータを消去")
+
+          if handoffState.auditEntries.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="web-audit-card"
+              text "最近の引き継ぎ・検証履歴" font="-exact-headline" color="text.primary" min-width=0
+              for entry in handoffState.auditEntries key=entry.id
+                column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId=`web-audit-${entry.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text entry.kindLabel font="-exact-caption1" font-weight=700 color=(entry.ok ? "status.success" : "status.danger") flex="1 1 8rem" min-width=0
+                    if entry.atLabel != ""
+                      text entry.atLabel font="-exact-caption2" color="text.secondary"
+                  text entry.target font="-exact-footnote" color="text.primary" min-width=0
+                  text entry.detail font="-exact-caption1" color="text.secondary" min-width=0
+
+component WebViewScreen
+  props
+    authGen: number
+    isMinor: bool
+    serverUrl: string
+    openRoute: action
+    back: action
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource handoffState = webLoadHandoffState(authGen, isMinor, serverUrl) when authGen > 0 as shape WebHandoffState else empty()
+
+  mutation clearOp as shape WebClearDataResult refreshes handoffState then afterClear
+
+  derive prepared = handoffState.prepared
+  derive preparedOk = handoffState.hasPrepared and prepared.ok and prepared.handoffUrl != ""
+
+  action launchExternalBrowser
+    if preparedOk
+      openURL(prepared.handoffUrl)
+      noticeMsg = "検証済みの同一オリジンURLをブラウザで開きました。"
+      noticeIsError = false
+    else
+      noticeMsg = "有効な同一オリジン引き継ぎURLが準備されていません。"
+      noticeIsError = true
+
+  action copyPreparedUrl
+    if preparedOk
+      copyText(prepared.handoffUrl)
+      noticeMsg = "検証済みURLをコピーしました。"
+      noticeIsError = false
+
+  action clearWebCache
+    if not pending(clearOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send clearOp = webClearWebData(time.epochAtZero + performanceNow())
+
+  action afterClear
+    match clearOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error != "" ? res.error : "Webデータの消去に失敗しました。"
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="web-view-screen"
+      SubRouteHeader(title="Web引き継ぎビュー", back=back, backId="web-view-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=handoffState.error, isError=true, noticeId="web-view-load-error")
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="web-view-notice")
+
+          FeatureCard(title="同一オリジン・セッション隔離保護", subtitle="セッショントークンはURLに含まれず、検証済みワンタイム引き継ぎとアカウント切替時のtokuly-web-data自動消去で保護されます。", badge=(preparedOk ? "検証済み" : "未準備"), cardId="web-security-banner")
+
+          if preparedOk
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="web-view-preview-card"
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                image "symbol:checkmark" color="status.success" aria-hidden=true
+                text "検証済み引き継ぎプレビュー" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              StatRow(label="接続オリジン", value=prepared.serverOrigin)
+              StatRow(label="対象パス", value=prepared.path)
+              StatRow(label="引き継ぎ方式", value=prepared.modeLabel)
+              StatRow(label="検証ヘッダー", value=prepared.verifierHeaderName)
+              if prepared.expiresAtLabel != ""
+                StatRow(label="有効期限", value=prepared.expiresAtLabel)
+              column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0
+                text "検証済みURL" font="-exact-caption1" font-weight=600 color="text.secondary" min-width=0
+                text prepared.handoffUrl font="-exact-footnote" color="text.primary" min-width=0 testId="web-view-verified-url"
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=launchExternalBrowser buttonStyle="filled" testId="web-view-open-browser"
+                  text "外部ブラウザで開く"
+                button press=copyPreparedUrl buttonStyle="bordered" testId="web-view-copy-url"
+                  text "URLをコピー"
+          else
+            EmptyState(symbol="symbol:globe", title="引き継ぎURLがありません", message="Web引き継ぎ設定画面で同一オリジンURLを検証し、セッションを準備してください。")
+              button press=back testId="web-view-return-handoff"
+                text "引き継ぎ設定に戻る"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="web-view-clear-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              image "symbol:lock" color="accent.fill" aria-hidden=true
+              text "Webセッション・Cookie消去" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            text handoffState.webDataStatusLabel font="-exact-caption1" color="text.secondary" min-width=0
+            StatRow(label="消去実行回数", value=`${handoffState.clearCount}回`)
+            button press=clearWebCache buttonStyle="bordered" destructive=true disabled=pending(clearOp) testId="web-view-clear-btn"
+              text (pending(clearOp) ? "消去しています..." : "Webデータを消去")
+
+component OpenLinkScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state linkInput = "tokuly://notes/n1"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource handoffState = webLoadHandoffState(authGen, isMinor, "") when authGen > 0 as shape WebHandoffState else empty()
+  resource resolved = webResolveDeepLink(linkInput, isMinor, handoffState.serverUrl, 0) when authGen > 0 and linkInput.trim() != "" as shape WebDeepLinkResult else empty()
+
+  mutation resolveOp as shape WebDeepLinkResult refreshes handoffState then afterResolve
+
+  action editLink(v: string)
+    linkInput = v
+    noticeMsg = ""
+    noticeIsError = false
+
+  action pickSample(sampleUrl: string)
+    linkInput = sampleUrl
+    noticeMsg = ""
+    noticeIsError = false
+
+  action verifyAndRecord
+    if not pending(resolveOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send resolveOp = webResolveDeepLink(linkInput, isMinor, handoffState.serverUrl, time.epochAtZero + performanceNow())
+
+  action afterResolve
+    match resolveOp
+      case some(res)
+        if res.ok
+          noticeMsg = `ルート ${res.routePath} に解決されました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error != "" ? res.error : "リンクの検証に失敗しました。"
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action openResolvedRoute
+    if resolved.ok and resolved.routePath != ""
+      openRoute(resolved.routePath)
+    else
+      noticeMsg = resolved.error != "" ? resolved.error : "有効なTokulyリンクを入力してください。"
+      noticeIsError = true
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="web-open-link-screen"
+      SubRouteHeader(title="リンクを開く", back=back, backId="web-open-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="web-open-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="web-open-input-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              image "symbol:link" color="accent.fill" aria-hidden=true
+              text "Tokuly ディープリンク / ユニバーサルURL" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            text "tokuly:// スキームまたはアクティブサーバーと同一オリジンの https:// URL を検証し、対応する画面を開きます。" font="-exact-caption1" color="text.secondary" min-width=0
+            input type="text" value=linkInput input=editLink submit=verifyAndRecord placeholder="tokuly://notes/n1 または https://..." aria-label="リンクURL入力" testId="web-open-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickSample("tokuly://notes/n1") buttonStyle="bordered" testId="web-open-sample-note"
+                text "ノート例"
+              button press=pickSample(`${handoffState.serverOrigin != "" ? handoffState.serverOrigin : "http://127.0.0.1:8787"}/u/alice`) buttonStyle="bordered" testId="web-open-sample-user"
+                text "プロフィール例"
+              button press=pickSample("tokuly://chat/c1") buttonStyle="bordered" testId="web-open-sample-chat"
+                text "チャット例"
+              button press=pickSample("https://evil.example/steal") buttonStyle="bordered" testId="web-open-sample-evil"
+                text "外部URL拒否例"
+            button press=verifyAndRecord buttonStyle="bordered" disabled=pending(resolveOp) testId="web-open-verify-btn"
+              text (pending(resolveOp) ? "検証中..." : "リンク検証をログに記録")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="web-open-result-card"
+            if linkInput.trim() == ""
+              text "URLまたはディープリンクを入力すると解決結果が表示されます。" font="-exact-footnote" color="text.secondary" min-width=0
+            else if resolved.ok
+              ActionNotice(message=`安全なリンクです (${resolved.kindLabel})`, isError=false, noticeId="web-open-safe-notice")
+              StatRow(label="種別", value=resolved.kindLabel)
+              StatRow(label="内部ルート", value=resolved.routePath)
+              StatRow(label="正規化パス", value=resolved.normalizedPath)
+              if resolved.handoffPath != ""
+                StatRow(label="引き継ぎパス", value=resolved.handoffPath)
+              if resolved.targetOrigin != ""
+                StatRow(label="検証オリジン", value=resolved.targetOrigin)
+              button press=openResolvedRoute buttonStyle="filled" testId="web-open-launch-btn"
+                text `この画面を開く (${resolved.routePath})`
+            else
+              ActionNotice(message=(resolved.error != "" ? resolved.error : "安全でないリンクのため開けません。"), isError=true, noticeId="web-open-reject-notice")
+              FeatureCard(title=(resolved.blockedByMinor ? "未成年制限によりブロック" : "セキュリティ検証によりブロック"), subtitle=(resolved.error != "" ? resolved.error : "外部オリジンや不正なスキームのURLはブロックされます。"), badge="BLOCKED", cardId="web-open-blocked-card")

@@ -1,0 +1,54 @@
+# Installs Bun, clones the pinned Exact checkout (`apps/mobile/EXACT_REF`),
+# ensures the `apps/mobile/gen` symlink exists, and prepares Exact's Rust toolchain
+# so @tokuly/mobile Contract/Forma/Web builds and tests run cleanly in CI.
+name: Set up Exact for mobile
+description: Prepares Exact checkout, Bun, and Exact toolchain cache for @tokuly/mobile.
+inputs:
+  restore-cache:
+    description: Restore cached Exact compiler tools from ~/.cache/exact/tools.
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Install Bun
+      run: |
+        curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.5"
+        echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
+      shell: bash
+    - name: Check out pinned Exact runtime and link generated protos
+      id: exact
+      run: |
+        ref="$(tr -d '[:space:]' < apps/mobile/EXACT_REF)"
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        if [ ! -e apps/mobile/.exact/checkout/scripts/app-cli.mjs ]; then
+          rm -rf apps/mobile/.exact/checkout
+          mkdir -p apps/mobile/.exact
+          git clone --filter=blob:none --no-checkout https://github.com/expo/exact.git apps/mobile/.exact/checkout
+          git -C apps/mobile/.exact/checkout checkout "$ref"
+        fi
+        ln -sfn ../../packages/api/src/gen apps/mobile/gen
+        toolchain="$(sed -n 's/^channel = "\(.*\)"/\1/p' apps/mobile/.exact/checkout/rust-toolchain.toml)"
+        echo "toolchain=$toolchain" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - name: Install Exact Rust toolchain
+      uses: ./.github/actions/setup-rust
+      with:
+        toolchain: ${{ steps.exact.outputs.toolchain }}
+    - name: Restore Exact compiler tools cache
+      if: inputs.restore-cache == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/exact/tools
+        key: exact-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.exact.outputs.ref }}
+        restore-keys: exact-tools-${{ runner.os }}-${{ runner.arch }}-
+    - name: Warm Exact compiler tools on main cache miss
+      if: github.ref == 'refs/heads/main'
+      run: |
+        mkdir -p ~/.cache/exact/tools
+      shell: bash
+    - name: Save Exact compiler tools cache
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/exact/tools
+        key: exact-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.exact.outputs.ref }}

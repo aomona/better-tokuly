@@ -1,0 +1,243 @@
+use SavedAccountItem from "./shapes.contract"
+use TokulyLogo, StickerPrimaryButton, StickerSecondaryButton, StickerGhostButton, BrandHero, ErrorBanner from "./common.contract"
+
+fn hostPart(rest: string, fallback: string): string = match rest.split("/").at(0) { case some(h) => (h != "" ? h : fallback), case none => fallback }
+fn hostFromUrl(url: string): string = match url.split("://").at(1) { case some(rest) => hostPart(rest, url), case none => hostPart(url, url) }
+
+component ServerScreen
+  props
+    urlValue: string
+    defaultUrl: string
+    busy: bool
+    error: string
+    canCancel: bool
+    editUrl: action
+    usePreset: action
+    submit: action
+    cancel: action
+  view
+    scroll width="100%" height="100%" background-color="surface.page" color="text.primary"
+      column padding="20px 16px 48px" gap=16 width="100%" max-width="30rem" box-sizing="border-box" align-self="center"
+        if canCancel
+          row align-items="center" justify-content="flex-start"
+            button press=cancel testId="server-cancel" buttonStyle="borderless"
+              image "symbol:back"
+              text t("exact.session.backToWelcome") font-weight=700
+        column gap=6 min-width=0
+          text t("mobile.server.title") role="heading" aria-level=1 font-size="min(1.5rem, 30px)" font-weight=900 color="text.primary" min-width=0
+          text t("mobile.server.lead") font="-exact-subheadline" font-size="min(-exact-subheadline, 20px)" color="text.secondary" min-width=0
+        column gap=6 min-width=0
+          text t("mobile.server.label") font="-exact-subheadline" font-weight=700 color="text.secondary" padding-left=4
+          input type="text" value=urlValue input=editUrl submit=submit placeholder="tokuly.example" aria-label=t("mobile.server.label") testId="server-url-input" min-height=48 padding="12px 16px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary" font="-exact-body"
+          row align-items="center" justify-content="space-between" gap=8
+            text t("mobile.server.switchNote") font="-exact-caption1" font-size="min(-exact-caption1, 18px)" color="text.secondary" flex=1 min-width=0
+            button press=usePreset(defaultUrl) appearance="none" padding="4px 8px" border-width=0 background-color="transparent" testId="server-preset-local"
+              text t("exact.session.serverPresetLocal") font="-exact-caption1" font-weight=700 color="accent.fill"
+        ErrorBanner(message=error, bannerId="server-error")
+        StickerPrimaryButton(label=(busy ? t("exact.session.serverConnecting") : t("mobile.server.submit")), disabled=busy, press=submit, btnId="server-connect")
+
+component WelcomeScreen
+  props
+    serverUrl: string
+    allowRegistration: bool
+    error: string
+    hasCancel: bool
+    openSignIn: action
+    openSignUp: action
+    openServer: action
+    cancel: action
+  view
+    scroll width="100%" height="100%" background-color="surface.page" color="text.primary"
+      column min-height="100%" width="100%" max-width="30rem" align-self="center" box-sizing="border-box" justify-content="space-between"
+        if hasCancel
+          row justify-content="flex-start" padding="12px 24px 0"
+            button press=cancel buttonStyle="borderless" testId="welcome-cancel"
+              image "symbol:back"
+              text t("exact.session.backToWelcome") font-weight=700
+        column flex=1 justify-content="center" align-items="flex-start" gap=10 padding="28px 24px 20px" min-width=0
+          TokulyLogo()
+          text t("common.appName") role="heading" aria-level=1 font-size="min(2.75rem, 48px)" font-weight=900 color="text.primary" min-width=0
+          text t("auth.landing.headline") font-size="min(1.5rem, 28px)" font-weight=900 color="accent.fill" min-width=0
+          text t("common.tagline") font="-exact-body" font-size="min(-exact-body, 22px)" color="text.secondary" min-width=0
+        column width="100%" box-sizing="border-box" padding="12px 24px 32px" gap=14 min-width=0
+          ErrorBanner(message=error, bannerId="welcome-error")
+          if allowRegistration
+            StickerPrimaryButton(label=t("mobile.welcome.signUp"), disabled=false, press=openSignUp, btnId="welcome-sign-up")
+          StickerSecondaryButton(label=t("mobile.welcome.signIn"), disabled=false, press=openSignIn, btnId="welcome-sign-in")
+          if serverUrl != ""
+            StickerGhostButton(label=t("mobile.server.change", host=hostFromUrl(serverUrl)), press=openServer, btnId="change-server")
+
+component SignInScreen
+  props
+    serverUrl: string
+    identifier: string
+    password: string
+    busy: bool
+    error: string
+    editIdentifier: action
+    editPassword: action
+    submit: action
+    openSignUp: action
+    back: action
+  view
+    scroll width="100%" height="100%" background-color="surface.page" color="text.primary"
+      column padding="16px 16px 48px" gap=16 width="100%" max-width="30rem" box-sizing="border-box" align-self="center"
+        row justify-content="flex-start"
+          button press=back buttonStyle="borderless" testId="signin-back"
+            image "symbol:back"
+            text t("mobile.welcome.signIn") font-weight=700
+        column gap=4 min-width=0
+          text t("exact.session.signInTitle") role="heading" aria-level=1 font-size="min(1.5rem, 30px)" font-weight=900 color="text.primary" min-width=0
+          text hostFromUrl(serverUrl) font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+        column gap=6 min-width=0
+          text t("exact.session.identifierLabel") font="-exact-subheadline" font-weight=700 color="text.secondary" padding-left=4
+          input type="text" value=identifier input=editIdentifier placeholder=t("exact.session.identifierPlaceholder") aria-label=t("exact.session.identifierLabel") testId="signin-identifier" min-height=48 padding="12px 16px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary" font="-exact-body"
+        column gap=6 min-width=0
+          text t("exact.session.passwordLabel") font="-exact-subheadline" font-weight=700 color="text.secondary" padding-left=4
+          input type="password" value=password input=editPassword submit=submit placeholder=t("exact.session.passwordPlaceholder") aria-label=t("exact.session.passwordLabel") testId="signin-password" min-height=48 padding="12px 16px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary" font="-exact-body"
+        ErrorBanner(message=error, bannerId="signin-error")
+        StickerPrimaryButton(label=(busy ? t("exact.session.submitting") : t("exact.session.signIn")), disabled=busy, press=submit, btnId="signin-submit")
+        StickerGhostButton(label=t("exact.session.signUp"), press=openSignUp, btnId="signin-to-signup")
+
+component SignUpScreen
+  props
+    serverUrl: string
+    handle: string
+    displayName: string
+    email: string
+    password: string
+    birthYear: string
+    birthMonth: string
+    birthDay: string
+    busy: bool
+    error: string
+    editHandle: action
+    editDisplayName: action
+    editEmail: action
+    editPassword: action
+    editBirthYear: action
+    editBirthMonth: action
+    editBirthDay: action
+    submit: action
+    back: action
+  view
+    scroll width="100%" height="100%" background-color="surface.page" color="text.primary"
+      column padding="16px 16px 48px" gap=14 width="100%" max-width="30rem" box-sizing="border-box" align-self="center"
+        row justify-content="flex-start"
+          button press=back buttonStyle="borderless" testId="signup-back"
+            image "symbol:back"
+            text t("exact.session.backToWelcome") font-weight=700
+        column gap=4 min-width=0
+          text t("exact.session.signUpTitle") role="heading" aria-level=1 font-size="min(1.5rem, 30px)" font-weight=900 color="text.primary" min-width=0
+          text hostFromUrl(serverUrl) font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+        column gap=6 min-width=0
+          text t("exact.session.handleLabel") font="-exact-subheadline" font-weight=700 color="text.secondary" padding-left=4
+          input type="text" value=handle input=editHandle placeholder=t("exact.session.handlePlaceholder") aria-label=t("exact.session.handleLabel") testId="signup-handle" min-height=48 padding="12px 16px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary" font="-exact-body"
+        column gap=6 min-width=0
+          text t("exact.session.displayNameLabel") font="-exact-subheadline" font-weight=700 color="text.secondary" padding-left=4
+          input type="text" value=displayName input=editDisplayName placeholder=t("exact.session.displayNamePlaceholder") aria-label=t("exact.session.displayNameLabel") testId="signup-display-name" min-height=48 padding="12px 16px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary" font="-exact-body"
+        column gap=6 min-width=0
+          text "Email" font="-exact-subheadline" font-weight=700 color="text.secondary" padding-left=4
+          input type="text" value=email input=editEmail placeholder="you@example.com" aria-label="Email" testId="signup-email" min-height=48 padding="12px 16px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary" font="-exact-body"
+        column gap=6 min-width=0
+          text t("exact.session.passwordLabel") font="-exact-subheadline" font-weight=700 color="text.secondary" padding-left=4
+          input type="password" value=password input=editPassword placeholder=t("exact.session.passwordPlaceholder") aria-label=t("exact.session.passwordLabel") testId="signup-password" min-height=48 padding="12px 16px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary" font="-exact-body"
+        row gap=8
+          column flex=2 gap=4 min-width=0
+            text t("exact.session.birthYearLabel") font="-exact-caption1" font-weight=700 color="text.secondary"
+            input type="text" value=birthYear input=editBirthYear placeholder="2000" aria-label=t("exact.session.birthYearLabel") testId="signup-birth-year" min-height=48 padding="10px 12px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary"
+          column flex=1 gap=4 min-width=0
+            text t("exact.session.birthMonthLabel") font="-exact-caption1" font-weight=700 color="text.secondary"
+            input type="text" value=birthMonth input=editBirthMonth placeholder="01" aria-label=t("exact.session.birthMonthLabel") testId="signup-birth-month" min-height=48 padding="10px 12px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary"
+          column flex=1 gap=4 min-width=0
+            text t("exact.session.birthDayLabel") font="-exact-caption1" font-weight=700 color="text.secondary"
+            input type="text" value=birthDay input=editBirthDay placeholder="01" aria-label=t("exact.session.birthDayLabel") testId="signup-birth-day" min-height=48 padding="10px 12px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.card" color="text.primary"
+        ErrorBanner(message=error, bannerId="signup-error")
+        StickerPrimaryButton(label=(busy ? t("exact.session.submitting") : t("exact.session.signUp")), disabled=busy, press=submit, btnId="signup-submit")
+
+component TooYoungGate
+  props
+    handle: string
+    signOut: action
+  view
+    column width="100%" height="100%" background-color="surface.page" color="text.primary" padding=24 box-sizing="border-box" gap=20 justify-content="center" align-items="center" testId="too-young-gate"
+      column max-width="27.5rem" box-sizing="border-box" padding=20 border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=16
+        text t("exact.session.tooYoungTitle") role="heading" aria-level=1 font="-exact-title2" font-weight=900 color="status.danger"
+        text `@${handle}` font="-exact-subheadline" font-weight=700 color="text.secondary"
+        text t("exact.session.tooYoungBody") font="-exact-body" color="text.primary"
+        StickerPrimaryButton(label=t("exact.session.accountsSignOut"), disabled=false, press=signOut, btnId="too-young-signout")
+
+component BirthdateGate
+  props
+    handle: string
+    birthYear: string
+    birthMonth: string
+    birthDay: string
+    busy: bool
+    error: string
+    editBirthYear: action
+    editBirthMonth: action
+    editBirthDay: action
+    submit: action
+    signOut: action
+  view
+    scroll width="100%" height="100%" background-color="surface.page" color="text.primary" testId="birthdate-gate"
+      column padding=24 gap=16 width="100%" max-width="27.5rem" box-sizing="border-box" align-self="center"
+        BrandHero(title=t("exact.session.birthdateTitle"), subtitle=`@${handle}`)
+        ErrorBanner(message=error, bannerId="birthdate-error")
+        column padding=16 border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=12
+          text t("exact.session.birthdateBody") font="-exact-body" color="text.primary"
+          row gap=8
+            column flex=2 gap=4 min-width=0
+              text t("exact.session.birthYearLabel") font="-exact-caption1" font-weight=700 color="text.secondary"
+              input type="text" value=birthYear input=editBirthYear placeholder="2000" aria-label=t("exact.session.birthYearLabel") testId="birthdate-year" min-height=48 padding="10px 12px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.subtle"
+            column flex=1 gap=4 min-width=0
+              text t("exact.session.birthMonthLabel") font="-exact-caption1" font-weight=700 color="text.secondary"
+              input type="text" value=birthMonth input=editBirthMonth placeholder="01" aria-label=t("exact.session.birthMonthLabel") testId="birthdate-month" min-height=48 padding="10px 12px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.subtle"
+            column flex=1 gap=4 min-width=0
+              text t("exact.session.birthDayLabel") font="-exact-caption1" font-weight=700 color="text.secondary"
+              input type="text" value=birthDay input=editBirthDay placeholder="01" aria-label=t("exact.session.birthDayLabel") testId="birthdate-day" min-height=48 padding="10px 12px" box-sizing="border-box" border-radius=16 border-width=2 border-style="solid" border-color="border.hairline" background-color="surface.subtle"
+          StickerPrimaryButton(label=(busy ? t("exact.session.submitting") : t("exact.session.birthdateSubmit")), disabled=busy, press=submit, btnId="birthdate-submit")
+          StickerGhostButton(label=t("exact.session.accountsSignOut"), press=signOut, btnId="birthdate-signout")
+
+component AccountsScreen
+  props
+    accounts: SavedAccountItem[]
+    busy: bool
+    error: string
+    onSwitch: action
+    onRemove: action
+    onAddAccount: action
+    onSwitchServer: action
+    onSignOut: action
+    back: action
+  view
+    column flex=1 min-height=0 background-color="surface.page"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px" background-color="surface.page"
+        button press=back aria-label=t("exact.area.back") testId="accounts-back"
+          image "symbol:back"
+        text t("exact.session.accountsTitle") role="heading" aria-level=2 flex="1 1 8rem" font-weight=900 min-width=0
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ErrorBanner(message=error, bannerId="accounts-error")
+          if accounts.length == 0
+            text t("exact.session.accountsEmpty") color="text.secondary" font="-exact-body"
+          else
+            for acc in accounts key=`${acc.serverUrl}:${acc.accountId}`
+              column padding=16 border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color=(acc.active ? "accent.fill" : "border.hairline") gap=10 min-width=0 testId=`account-row-${acc.handle}`
+                column min-width=0 gap=2
+                  text `${acc.displayName} (@${acc.handle})` font="-exact-headline" font-weight=900 color="text.primary" min-width=0
+                  text acc.serverUrl font="-exact-caption1" font-size="min(-exact-caption1, 22px)" color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 align-items="center"
+                  if acc.active
+                    text t("exact.session.accountsActive") font="-exact-caption1" font-weight=900 color="accent.fill" testId=`account-active-${acc.handle}`
+                  else
+                    button press=onSwitch(acc.serverUrl, acc.accountId) buttonStyle="bordered" disabled=busy testId=`account-switch-${acc.handle}`
+                      text t("exact.session.accountsSwitch")
+                  button press=onRemove(acc.serverUrl, acc.accountId) buttonStyle="borderless" disabled=busy testId=`account-remove-${acc.handle}`
+                    text t("exact.session.accountsRemove") color="status.danger"
+          column gap=12 padding-top=8
+            StickerPrimaryButton(label=t("exact.session.accountsAdd"), disabled=busy, press=onAddAccount, btnId="accounts-add")
+            StickerSecondaryButton(label=t("exact.session.accountsSwitchServer"), disabled=busy, press=onSwitchServer, btnId="accounts-switch-server")
+            button press=onSignOut buttonStyle="bordered" destructive=true disabled=busy testId="accounts-sign-out"
+              text t("exact.session.accountsSignOut") color="status.danger"

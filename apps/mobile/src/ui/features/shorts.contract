@@ -1,0 +1,742 @@
+use EmptyState from "exact:content"
+use GlassIconButton, StickerPrimaryButton, StickerSmallButton from "../common.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape ShortItemData
+  id: string
+  shortId: string
+  title: string
+  caption: string
+  hashtags: string[]
+  channelId: string
+  channelHandle: string
+  channelName: string
+  channelVerified: bool
+  coverUrl: string
+  videoUrl: string
+  hlsUrl: string
+  previewUrl: string
+  assetId: string
+  soundId: string
+  soundTitle: string
+  soundArtist: string
+  durationSeconds: number
+  durationLabel: string
+  width: number
+  height: number
+  visibility: number
+  visibilityLabel: string
+  status: number
+  statusLabel: string
+  reason: string
+  reasonLabel: string
+  friendHandle: string
+  friendDisplayName: string
+  viewCount: number
+  likeCount: number
+  commentCount: number
+  shareCount: number
+  saveCount: number
+  liked: bool
+  saved: bool
+  isOwner: bool
+  commentsEnabled: bool
+  allowRemix: bool
+  allowDuet: bool
+  pinned: bool
+  shareUrl: string
+  createdAtMs: number
+  createdAtLabel: string
+
+shape ShortsFeedResult
+  items: ShortItemData[]
+  feedKind: string
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape ShortDetailResult
+  found: bool
+  short: ShortItemData
+  error: string
+
+shape ShortCreateResult
+  ok: bool
+  shortId: string
+  short: ShortItemData
+  error: string
+
+shape ShortReactResult
+  ok: bool
+  shortId: string
+  action: string
+  liked: bool
+  saved: bool
+  likeCount: number
+  saveCount: number
+  shareCount: number
+  shareUrl: string
+  error: string
+
+shape ShortDeleteResult
+  ok: bool
+  shortId: string
+  error: string
+
+component ShortsFeedScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state feedKind = "for_you"
+  state cursor = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource feedRes = shortsLoadFeed(feedKind, cursor, isMinor, authGen) when authGen > 0 as shape ShortsFeedResult else empty()
+
+  mutation reactOp as shape ShortReactResult refreshes feedRes then afterReact
+
+  derive activeNotice = noticeText != "" ? noticeText : feedRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (feedRes.error != "")
+  derive busy = pending(reactOp)
+
+  action setFeedKind(next: string)
+    noticeText = ""
+    noticeIsError = false
+    cursor = ""
+    feedKind = next
+
+  action reloadFeed
+    noticeText = ""
+    noticeIsError = false
+    cursor = ""
+    refresh feedRes
+
+  action loadNextPage
+    if feedRes.hasMore and feedRes.nextCursor != ""
+      cursor = feedRes.nextCursor
+
+  action toggleLike(shortId: string, currentlyLiked: bool)
+    if shortId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(shortId, currentlyLiked ? "unlike" : "like", not currentlyLiked)
+
+  action toggleSave(shortId: string, currentlySaved: bool)
+    if shortId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(shortId, currentlySaved ? "unsave" : "save", not currentlySaved)
+
+  action afterReact
+    match reactOp
+      case some(r)
+        if r.ok
+          noticeText = r.action == "like" ? "いいねしました。" : r.action == "unlike" ? "いいねを取り消しました。" : r.action == "save" ? "ブックマークに保存しました。" : r.action == "unsave" ? "ブックマークを解除しました。" : "更新しました。"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="shorts-feed-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="shorts-feed-back"
+          image "symbol:back"
+        text "ショート" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/shorts/new") aria-label="ショートを投稿" testId="shorts-compose-btn"
+          image "symbol:add"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="shorts-feed-notice")
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="18歳未満の安全設定により、安全なおすすめ表示と公開範囲の保護が有効です。", badge="保護中", cardId="shorts-feed-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="shorts-feed-toolbar"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row align-items="center" gap=6 min-width=0 flex="1 1 10rem"
+                image "symbol:play" color="accent.fill" font-size="1.125rem" aria-hidden=true
+                text "ショートフィード" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                button press=reloadFeed buttonStyle="borderless" aria-label="更新" testId="shorts-feed-refresh"
+                  image "symbol:refresh"
+                button press=openRoute("/shorts/new") buttonStyle="filled" testId="shorts-feed-new-btn"
+                  image "symbol:add" font-size="-exact-subheadline"
+                  text "投稿する"
+            row flex-wrap="wrap" gap=8 min-width=0 testId="shorts-feed-tabs"
+              button press=setFeedKind("for_you") buttonStyle=(feedKind == "for_you" ? "filled" : "bordered") testId="shorts-tab-for-you"
+                text "おすすめ"
+              button press=setFeedKind("following") buttonStyle=(feedKind == "following" ? "filled" : "bordered") testId="shorts-tab-following"
+                text "フォロー中"
+              button press=setFeedKind("friends") buttonStyle=(feedKind == "friends" ? "filled" : "bordered") testId="shorts-tab-friends"
+                text "ともだち"
+              button press=setFeedKind("mine") buttonStyle=(feedKind == "mine" ? "filled" : "bordered") testId="shorts-tab-mine"
+                text "じぶんの投稿"
+              button press=setFeedKind("saved") buttonStyle=(feedKind == "saved" ? "filled" : "bordered") testId="shorts-tab-saved"
+                text "保存済み"
+              button press=setFeedKind("liked") buttonStyle=(feedKind == "liked" ? "filled" : "bordered") testId="shorts-tab-liked"
+                text "いいね"
+
+          if pending(feedRes) and feedRes.items.length == 0
+            column padding=20 align-items="center" gap=8 min-width=0
+              text "ショート動画を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="shorts-feed-loading"
+          else if feedRes.items.length == 0
+            column padding=12 gap=12 align-items="center" min-width=0 testId="shorts-feed-empty"
+              EmptyState(symbol="symbol:play", title="ショート動画がありません", message="右上の＋ボタンからショート動画を投稿するか、ほかのタブに切り替えてみてください。")
+                button press=openRoute("/shorts/new") buttonStyle="filled" testId="shorts-empty-compose"
+                  text "ショートを投稿"
+          else
+            column gap=12 min-width=0 testId="shorts-feed-list"
+              for s in feedRes.items key=s.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId=`shorts-card-${s.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text (s.channelName != "" ? s.channelName : (s.friendDisplayName != "" ? s.friendDisplayName : "クリエイター")) font="-exact-headline" color="text.primary" min-width=0
+                      if s.channelHandle != "" or s.friendHandle != ""
+                        text `@${s.channelHandle != "" ? s.channelHandle : s.friendHandle}` font="-exact-caption1" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      if s.reasonLabel != ""
+                        text s.reasonLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if s.statusLabel != "" and s.status != 2
+                        text s.statusLabel font="-exact-caption1" font-weight=700 color="status.danger"
+                      if s.durationLabel != ""
+                        text s.durationLabel font="-exact-caption1" color="text.secondary"
+                      if s.visibilityLabel != ""
+                        text s.visibilityLabel font="-exact-caption1" color="text.secondary"
+
+                  button press=openRoute(`/shorts/${s.id}`) appearance="none" width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`shorts-open-${s.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        row align-items="center" gap=6 flex="1 1 10rem" min-width=0
+                          image "symbol:play-fill" color="accent.fill" font-size="1.125rem" aria-hidden=true
+                          text (s.title != "" ? s.title : "ショートを再生") font="-exact-headline" color="text.primary" min-width=0
+                        image "symbol:forward-chevron" color="text.secondary" font-size="1rem" aria-hidden=true
+                      if s.caption != "" and s.caption != s.title
+                        text s.caption font="-exact-subheadline" color="text.secondary" min-width=0
+                      if s.soundTitle != ""
+                        text `♪ ${s.soundTitle}${s.soundArtist != "" ? ` · ${s.soundArtist}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `再生 ${s.viewCount} · いいね ${s.likeCount} · コメント ${s.commentCount}` font="-exact-caption1" color="text.secondary" flex="1 1 10rem" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=toggleLike(s.id, s.liked) buttonStyle=(s.liked ? "filled" : "bordered") testId=`shorts-like-${s.id}`
+                        image (s.liked ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                        text `${s.likeCount}`
+                      button press=toggleSave(s.id, s.saved) buttonStyle=(s.saved ? "filled" : "bordered") testId=`shorts-save-${s.id}`
+                        image (s.saved ? "symbol:bookmark-fill" : "symbol:bookmark") font-size="-exact-subheadline"
+                        text (s.saved ? "保存済み" : "保存")
+                      button press=openRoute(`/engagement/comments/${s.id}`) buttonStyle="bordered" testId=`shorts-comments-${s.id}`
+                        image "symbol:reply" font-size="-exact-subheadline"
+                        text `${s.commentCount}`
+                      button press=openRoute(`/shorts/${s.id}`) buttonStyle="bordered" testId=`shorts-detail-link-${s.id}`
+                        text "詳細"
+
+              if feedRes.hasMore and feedRes.nextCursor != ""
+                button press=loadNextPage buttonStyle="bordered" testId="shorts-feed-more"
+                  text "さらに読み込む"
+
+component ShortNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state title = ""
+  state caption = ""
+  state mediaRef = ""
+  state visibility = 4
+  state commentsEnabled = true
+  state allowRemix = true
+  state allowDuet = true
+  state formError = ""
+  state noticeText = ""
+  state createdShortId = ""
+
+  mutation createOp as shape ShortCreateResult then afterCreate
+
+  action editTitle(v: string)
+    title = v
+
+  action editCaption(v: string)
+    caption = v
+
+  action editMediaRef(v: string)
+    mediaRef = v
+
+  action pickVisibility(v: string)
+    match parseNumber(v)
+      case some(n)
+        visibility = n
+      case none
+        visibility = 4
+
+  action toggleComments(on: bool)
+    commentsEnabled = on
+
+  action toggleRemix(on: bool)
+    allowRemix = on
+
+  action toggleDuet(on: bool)
+    allowDuet = on
+
+  action submitCreate
+    if not pending(createOp)
+      if authGen <= 0
+        formError = "ログインが必要です。"
+        noticeText = ""
+      else
+        let cleanTitle = title.trim()
+        let cleanCaption = caption.trim()
+        let cleanMedia = mediaRef.trim()
+        if cleanMedia == ""
+          formError = "動画のアセットIDまたはメディア参照を入力してください。"
+          noticeText = ""
+        else if cleanTitle.length > 100
+          formError = "タイトルは100文字以内で入力してください。"
+          noticeText = ""
+        else if cleanCaption.length > 500
+          formError = "キャプションは500文字以内で入力してください。"
+          noticeText = ""
+        else
+          formError = ""
+          noticeText = ""
+          send createOp = shortsCreate(cleanTitle, cleanCaption, cleanMedia, visibility, commentsEnabled, allowRemix, allowDuet, isMinor)
+
+  action afterCreate
+    match createOp
+      case some(res)
+        if res.ok and res.shortId != ""
+          formError = ""
+          noticeText = "ショート動画を投稿しました。"
+          createdShortId = res.shortId
+          title = ""
+          caption = ""
+          mediaRef = ""
+          openRoute(`/shorts/${res.shortId}`)
+        else
+          formError = res.error
+          noticeText = ""
+      case none
+        formError = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="shorts-new-screen"
+      SubRouteHeader(title="ショートを投稿", back=back, backId="shorts-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=formError, isError=true, noticeId="shorts-new-error")
+          ActionNotice(message=noticeText, isError=false, noticeId="shorts-new-notice")
+          if isMinor
+            FeatureCard(title="未成年保護ガイド", subtitle="18歳未満の安全設定により、既定の公開範囲は「ともだち」に設定されています。", badge="安全設定", cardId="shorts-new-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "基本情報" font="-exact-headline" color="text.primary" min-width=0
+            text "タイトル（サウンド名）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=title input=editTitle maxlength=100 placeholder="例: 夕暮れの散歩" aria-label="タイトル" testId="shorts-new-title-input"
+            text "キャプション" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=caption input=editCaption rows=3 maxlength=500 placeholder="例: 今日の散歩コース #散歩 #日常" aria-label="キャプション" testId="shorts-new-caption-input"
+            text `${caption.length} / 500文字` font="-exact-caption1" color="text.secondary" text-align="right" min-width=0
+            text "メディア参照（動画アセットID）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=mediaRef input=editMediaRef placeholder="例: asset_short_001" aria-label="メディア参照" autocapitalize="none" autocorrect="off" testId="shorts-new-media-input"
+            row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+              button press=openRoute("/me/media/upload") buttonStyle="bordered" testId="shorts-new-open-media"
+                image "symbol:photo" font-size="-exact-subheadline"
+                text "メディアアップロードを開く"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "公開範囲と許可設定" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "公開範囲" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=`${visibility}` change=pickVisibility aria-label="公開範囲" testId="shorts-new-visibility" min-width=0
+                option "ともだち" value="4"
+                option "フォロワー" value="6"
+                if not isMinor
+                  option "公開" value="1"
+                option "じぶんだけ" value="5"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "コメントを許可" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              input type="checkbox" switch checked=commentsEnabled change=toggleComments aria-label="コメントを許可" testId="shorts-new-comments-switch"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "リミックスを許可" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              input type="checkbox" switch checked=allowRemix change=toggleRemix aria-label="リミックスを許可" testId="shorts-new-remix-switch"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "デュエットを許可" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              input type="checkbox" switch checked=allowDuet change=toggleDuet aria-label="デュエットを許可" testId="shorts-new-duet-switch"
+
+          button press=submitCreate buttonStyle="filled" testId="shorts-new-submit"
+            text (pending(createOp) ? "投稿中…" : "ショートを公開する")
+
+          if createdShortId != ""
+            button press=openRoute(`/shorts/${createdShortId}`) buttonStyle="bordered" testId="shorts-new-open-created"
+              text "投稿したショートを見る"
+
+component ShortDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state noticeText = ""
+  state noticeIsError = false
+  state deleted = false
+  state isPlaying = true
+  state isMuted = true
+  state hasLikeOverride = false
+  state overrideLiked = false
+  state overrideLikeCount = 0
+  state hasSaveOverride = false
+  state overrideSaved = false
+  state overrideSaveCount = 0
+  state hasShareOverride = false
+  state overrideShareCount = 0
+
+  resource detail = shortsLoadDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape ShortDetailResult else empty()
+
+  mutation reactOp as shape ShortReactResult refreshes detail then afterReact
+  mutation deleteOp as shape ShortDeleteResult then afterDelete
+
+  derive activeNotice = noticeText != "" ? noticeText : detail.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (detail.error != "")
+  derive busy = pending(reactOp) or pending(deleteOp)
+  derive targetId = detail.short.id != "" ? detail.short.id : itemId
+  derive effectiveLiked = hasLikeOverride ? overrideLiked : detail.short.liked
+  derive effectiveLikeCount = hasLikeOverride ? overrideLikeCount : detail.short.likeCount
+  derive effectiveSaved = hasSaveOverride ? overrideSaved : detail.short.saved
+  derive effectiveSaveCount = hasSaveOverride ? overrideSaveCount : detail.short.saveCount
+  derive effectiveShareCount = hasShareOverride ? overrideShareCount : detail.short.shareCount
+
+  action reloadDetail
+    noticeText = ""
+    noticeIsError = false
+    hasLikeOverride = false
+    hasSaveOverride = false
+    hasShareOverride = false
+    refresh detail
+
+  action togglePlay
+    isPlaying = not isPlaying
+
+  action toggleMute
+    isMuted = not isMuted
+
+  action toggleLike
+    if not busy and detail.found
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(targetId, effectiveLiked ? "unlike" : "like", not effectiveLiked)
+
+  action toggleBookmark
+    if not busy and detail.found
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(targetId, effectiveSaved ? "unsave" : "save", not effectiveSaved)
+
+  action shareShort
+    if not busy and detail.found
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(targetId, "share", true)
+
+  action afterReact
+    match reactOp
+      case some(r)
+        if r.ok
+          if r.action == "like" or r.action == "unlike"
+            hasLikeOverride = true
+            overrideLiked = r.liked
+            overrideLikeCount = r.likeCount
+            noticeText = r.action == "like" ? "いいねしました。" : "いいねを取り消しました。"
+          else if r.action == "save" or r.action == "unsave"
+            hasSaveOverride = true
+            overrideSaved = r.saved
+            overrideSaveCount = r.saveCount
+            noticeText = r.action == "save" ? "ブックマークに保存しました。" : "ブックマークを解除しました。"
+          else if r.action == "share"
+            hasShareOverride = true
+            overrideShareCount = r.shareCount
+            if r.shareUrl != ""
+              copyText(r.shareUrl)
+              noticeText = "共有リンクをコピーしました。"
+            else
+              noticeText = "シェアを記録しました。"
+          else
+            noticeText = "更新しました。"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action confirmDelete
+    if not busy and detail.found and detail.short.isOwner
+      noticeText = ""
+      noticeIsError = false
+      send deleteOp = shortsDelete(targetId)
+
+  action afterDelete
+    match deleteOp
+      case some(r)
+        if r.ok
+          deleted = true
+          noticeText = "ショート動画を削除しました。"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="shorts-detail-screen"
+      SubRouteHeader(title="ショート詳細", back=back, backId="shorts-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="shorts-detail-notice")
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="安全設定が有効です。不審なリンクや個人情報のやり取りにご注意ください。", badge="保護中", cardId="shorts-detail-minor-card")
+
+          if deleted
+            EmptyState(symbol="symbol:checkmark", title="ショート動画を削除しました", message="このショート動画は削除されました。")
+              button press=back buttonStyle="bordered" testId="shorts-detail-deleted-back"
+                text "フィードへ戻る"
+          else if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0
+              text "読み込み中…" font="-exact-subheadline" color="text.secondary" testId="shorts-detail-loading"
+          else if not detail.found
+            EmptyState(symbol="symbol:play", title="ショート動画が見つかりません", message="削除されたか、閲覧権限がないショート動画です。")
+              button press=back buttonStyle="bordered" testId="shorts-detail-missing-back"
+                text "戻る"
+          else
+            column padding=14 border-radius=16 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0 testId="shorts-detail-player-frame"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                row align-items="center" gap=6 min-width=0
+                  image (isPlaying ? "symbol:play-fill" : "symbol:pause") color="accent.fill" font-size="1.125rem" aria-hidden=true
+                  text (isPlaying ? "再生中" : "一時停止中") font="-exact-headline" color="text.primary" min-width=0 testId="shorts-detail-play-status"
+                row flex-wrap="wrap" gap=6 align-items="center" min-width=0
+                  if detail.short.durationLabel != ""
+                    text detail.short.durationLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if detail.short.visibilityLabel != ""
+                    text detail.short.visibilityLabel font="-exact-caption1" color="text.secondary"
+                  if detail.short.statusLabel != ""
+                    text detail.short.statusLabel font="-exact-caption1" color="text.secondary"
+
+              column padding=16 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" align-items="center" justify-content="center" gap=10 min-width=0 testId="shorts-detail-video-stage"
+                if detail.short.coverUrl != ""
+                  image detail.short.coverUrl alt=detail.short.title width="100%" height=240 object-fit="cover" border-radius=10
+                else
+                  image (isPlaying ? "symbol:play-fill" : "symbol:pause") color="accent.fill" font-size="2.5rem" aria-hidden=true
+                text (detail.short.title != "" ? detail.short.title : "ショート動画") font="-exact-headline" color="text.primary" text-align="center" min-width=0 testId="shorts-detail-title"
+                text (detail.short.videoUrl != "" ? detail.short.videoUrl : (detail.short.assetId != "" ? `アセットID: ${detail.short.assetId}` : "ストリーム準備中")) font="-exact-caption1" color="text.secondary" text-align="center" min-width=0 testId="shorts-detail-media-ref"
+
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                button press=togglePlay buttonStyle="filled" testId="shorts-detail-play-toggle"
+                  image (isPlaying ? "symbol:pause" : "symbol:play") font-size="-exact-subheadline"
+                  text (isPlaying ? "一時停止" : "再生")
+                button press=toggleMute buttonStyle="bordered" testId="shorts-detail-mute-toggle"
+                  image (isMuted ? "symbol:speaker-mute" : "symbol:speaker") font-size="-exact-subheadline"
+                  text (isMuted ? "消音中" : "音声オン")
+                button press=reloadDetail buttonStyle="borderless" aria-label="再読み込み" testId="shorts-detail-refresh"
+                  image "symbol:refresh"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="shorts-detail-info-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text (detail.short.channelName != "" ? detail.short.channelName : "クリエイター") font="-exact-headline" color="text.primary" min-width=0 testId="shorts-detail-channel-name"
+                  if detail.short.channelHandle != ""
+                    text `@${detail.short.channelHandle}` font="-exact-caption1" color="text.secondary" min-width=0
+                if detail.short.channelId != ""
+                  button press=openRoute(`/channels/${detail.short.channelId}`) buttonStyle="bordered" testId="shorts-detail-channel-link"
+                    text "チャンネルを見る"
+              if detail.short.caption != ""
+                text detail.short.caption white-space="pre-wrap" font="-exact-body" color="text.primary" min-width=0 testId="shorts-detail-caption"
+              if detail.short.soundTitle != ""
+                text `♪ ${detail.short.soundTitle}${detail.short.soundArtist != "" ? ` - ${detail.short.soundArtist}` : ""}` font="-exact-footnote" color="text.secondary" min-width=0 testId="shorts-detail-sound"
+              if detail.short.createdAtLabel != ""
+                text `投稿日時: ${detail.short.createdAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+              column gap=2 min-width=0
+                StatRow(label="再生回数", value=`${detail.short.viewCount}`)
+                StatRow(label="いいね", value=`${effectiveLikeCount}`)
+                StatRow(label="ブックマーク", value=`${effectiveSaveCount}`)
+                StatRow(label="コメント", value=`${detail.short.commentCount}`)
+                StatRow(label="シェア", value=`${effectiveShareCount}`)
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="shorts-detail-actions-card"
+              text "リアクションとコメント" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=toggleLike buttonStyle=(effectiveLiked ? "filled" : "bordered") testId="shorts-detail-like-btn"
+                  image (effectiveLiked ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                  text (effectiveLiked ? `いいね済み (${effectiveLikeCount})` : `いいね (${effectiveLikeCount})`)
+                button press=toggleBookmark buttonStyle=(effectiveSaved ? "filled" : "bordered") testId="shorts-detail-bookmark-btn"
+                  image (effectiveSaved ? "symbol:bookmark-fill" : "symbol:bookmark") font-size="-exact-subheadline"
+                  text (effectiveSaved ? `保存済み (${effectiveSaveCount})` : `ブックマーク (${effectiveSaveCount})`)
+                button press=openRoute(`/engagement/comments/${itemId}`) buttonStyle="bordered" testId="shorts-detail-comments-link"
+                  image "symbol:reply" font-size="-exact-subheadline"
+                  text (detail.short.commentsEnabled ? `コメント (${detail.short.commentCount})` : `コメントを見る (${detail.short.commentCount})`)
+                button press=shareShort buttonStyle="bordered" disabled=busy testId="shorts-detail-share-btn"
+                  image "symbol:share" font-size="-exact-subheadline"
+                  text `シェア (${effectiveShareCount})`
+
+            if detail.short.isOwner
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="shorts-detail-owner-card"
+                text "投稿者メニュー" font="-exact-headline" color="text.primary" min-width=0
+                button commandfor="shorts-delete-dialog" command="show-modal" buttonStyle="bordered" destructive=true disabled=busy testId="shorts-detail-delete-btn"
+                  image "symbol:delete" font-size="-exact-subheadline"
+                  text "このショートを削除する"
+
+              dialog id="shorts-delete-dialog" role="alertdialog" aria-label="ショート動画を削除しますか？"
+                text "このショート動画を削除すると元に戻せません。本当に削除しますか？"
+                button press=confirmDelete destructive=true commandfor="shorts-delete-dialog" command="close" testId="shorts-detail-delete-confirm"
+                  text "削除する"
+                button commandfor="shorts-delete-dialog" command="close" testId="shorts-detail-delete-cancel"
+                  text "キャンセル"
+
+fn clampShortIdx(idx: number, total: number): number = total <= 0 ? 0 : (idx < 0 ? 0 : (idx >= total ? total - 1 : idx))
+
+component ShortsTabScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state feedKind = "for_you"
+  state selectedIdx = 0
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource feedRes = shortsLoadFeed(feedKind, "", isMinor, authGen) when authGen > 0 as shape ShortsFeedResult else empty()
+  mutation reactOp as shape ShortReactResult refreshes feedRes then afterReact
+
+  derive safeIdx = clampShortIdx(selectedIdx, feedRes.items.length)
+  derive activeNotice = noticeText != "" ? noticeText : feedRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (feedRes.error != "")
+  derive busy = pending(reactOp)
+
+  action setFeedKind(next: string)
+    feedKind = next
+    selectedIdx = 0
+    noticeText = ""
+    noticeIsError = false
+
+  action prevShort
+    selectedIdx = clampShortIdx(safeIdx - 1, feedRes.items.length)
+
+  action nextShort
+    selectedIdx = clampShortIdx(safeIdx + 1, feedRes.items.length)
+
+  action toggleLike(shortId: string, liked: bool)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(shortId, liked ? "unlike" : "like", not liked)
+
+  action toggleSave(shortId: string, saved: bool)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(shortId, saved ? "unsave" : "save", not saved)
+
+  action shareShort(shortId: string)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send reactOp = shortsReact(shortId, "share", true)
+
+  action afterReact
+    match reactOp
+      case some(r)
+        if r.ok
+          if r.action == "share"
+            noticeText = "共有リンクをコピーしました。"
+          else
+            noticeText = ""
+          noticeIsError = false
+        else if r.error != ""
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = noticeText
+
+  view
+    column flex=1 min-height=0 position="relative" background-color="stage.dark" color="#ffffff" testId="shorts-tab-screen"
+      row position="absolute" top=12 left=14 right=14 z-index=4 align-items="center" justify-content="space-between" gap=8
+        GlassIconButton(symbol="symbol:play", ariaLabel="じぶんの動画", press=openRoute("/video"), btnId="shorts-mine")
+        row role="tablist" align-items="center" gap=14 justify-content="center" flex=1 min-width=0
+          button appearance="none" role="tab" aria-selected=(feedKind == "for_you") press=setFeedKind("for_you") testId="shorts-tab-for-you" display="flex" flex-direction="column" align-items="center" gap=3 padding="4px 6px"
+            text "おすすめ" font-size="min(-exact-subheadline, 16px)" font-weight=(feedKind == "for_you" ? 900 : 700) color=(feedKind == "for_you" ? "#ffffff" : "rgba(255,255,255,0.68)")
+            if feedKind == "for_you"
+              column width=18 height=3 border-radius=999 background-color="#ffffff"
+          button appearance="none" role="tab" aria-selected=(feedKind == "following") press=setFeedKind("following") testId="shorts-tab-following" display="flex" flex-direction="column" align-items="center" gap=3 padding="4px 6px"
+            text "フォロー中" font-size="min(-exact-subheadline, 16px)" font-weight=(feedKind == "following" ? 900 : 700) color=(feedKind == "following" ? "#ffffff" : "rgba(255,255,255,0.68)")
+            if feedKind == "following"
+              column width=18 height=3 border-radius=999 background-color="#ffffff"
+          button appearance="none" role="tab" aria-selected=(feedKind == "friends") press=setFeedKind("friends") testId="shorts-tab-friends" display="flex" flex-direction="column" align-items="center" gap=3 padding="4px 6px"
+            text "ともだち" font-size="min(-exact-subheadline, 16px)" font-weight=(feedKind == "friends" ? 900 : 700) color=(feedKind == "friends" ? "#ffffff" : "rgba(255,255,255,0.68)")
+            if feedKind == "friends"
+              column width=18 height=3 border-radius=999 background-color="#ffffff"
+        GlassIconButton(symbol="symbol:add", ariaLabel="ショートを投稿", press=openRoute("/shorts/new"), btnId="shorts-new")
+
+      if pending(feedRes) and feedRes.items.length == 0
+        column flex=1 min-height=0 justify-content="center" align-items="center" padding=24 gap=12
+          text "ショートを読み込み中…" font-size="min(-exact-subheadline, 16px)" font-weight=700 color="rgba(255,255,255,0.8)" testId="shorts-tab-loading"
+      else if feedRes.items.length == 0
+        column flex=1 min-height=0 justify-content="center" align-items="center" padding=28 gap=14 testId="shorts-tab-empty"
+          column width=72 height=72 border-radius=999 background-color="stage.scrim" border-width=2 border-style="solid" border-color="accent.fill" align-items="center" justify-content="center"
+            image "symbol:play-fill" color="#ffffff" font-size="min(-exact-title1, 28px)" aria-hidden=true
+          text "まだショートがありません" font-size="min(-exact-title2, 22px)" font-weight=900 color="#ffffff" text-align="center"
+          text (isMinor ? "未成年保護モードで安全なショートのみ表示します" : "じぶんのショートを投稿したり、ともだちの投稿を見よう。") font-size="min(-exact-subheadline, 15px)" color="rgba(255,255,255,0.75)" text-align="center" max-width=300
+          column width=210
+            StickerPrimaryButton(label="ショートを投稿", disabled=false, press=openRoute("/shorts/new"), btnId="shorts-empty-new")
+          button appearance="none" press=openRoute("/clips") padding="6px 12px" testId="shorts-empty-clips"
+            text "クリップ・ライブを見る" font-size="min(-exact-caption1, 14px)" font-weight=800 color="rgba(255,255,255,0.82)"
+      else
+        for s in feedRes.items.slice(safeIdx, safeIdx + 1) key=s.id
+          column flex=1 min-height=0 position="relative" padding="72px 16px 20px 16px" justify-content="space-between" testId=`shorts-stage-${s.id}`
+            column align-items="center" justify-content="center" flex=1 min-height=0 gap=10
+              column max-width=360 box-sizing="border-box" padding=20 border-radius=24 background-color="stage.scrim" border-width=1.5 border-style="solid" border-color="rgba(255,255,255,0.22)" align-items="center" gap=8
+                image "symbol:play-fill" color="#ffffff" font-size="min(-exact-title1, 32px)" aria-hidden=true
+                text (s.title != "" ? s.title : "ショート動画") font-size="min(-exact-headline, 18px)" font-weight=900 color="#ffffff" text-align="center"
+                if s.durationLabel != ""
+                  text `${s.durationLabel} · ${s.viewCount}回再生` font-size="min(-exact-caption1, 13px)" font-weight=700 color="rgba(255,255,255,0.78)"
+              if activeNotice != ""
+                text activeNotice font-size="min(-exact-caption1, 13px)" font-weight=800 color="#ffffff"
+
+            row align-items="flex-end" justify-content="space-between" gap=12 width="100%" min-width=0
+              column flex=1 min-width=0 gap=6 padding="0 8px 4px 0"
+                button appearance="none" press=openRoute(s.channelId != "" ? `/channels/${s.channelId}` : `/shorts/${s.id}`) text-align="left"
+                  text (s.channelHandle != "" ? `@${s.channelHandle}` : (s.channelName != "" ? s.channelName : "@creator")) font-size="min(-exact-headline, 17px)" font-weight=900 color="#ffffff"
+                if s.caption != ""
+                  text s.caption font-size="min(-exact-subheadline, 15px)" color="rgba(255,255,255,0.9)" white-space="pre-wrap"
+                if s.soundTitle != ""
+                  text `♪ ${s.soundTitle}` font-size="min(-exact-caption1, 13px)" font-weight=700 color="rgba(255,255,255,0.78)"
+                row flex-wrap="wrap" gap=8 align-items="center"
+                  StickerSmallButton(label="詳細を開く", primary=false, disabled=false, press=openRoute(`/shorts/${s.id}`), btnId=`shorts-open-${s.id}`)
+                  if feedRes.items.length > 1
+                    row gap=6 align-items="center"
+                      button appearance="none" press=prevShort padding="5px 10px" border-radius=999 background-color="stage.scrim" testId="shorts-prev-btn"
+                        text "↑ 前" font-size="min(-exact-caption1, 13px)" font-weight=800 color="#ffffff"
+                      text `${safeIdx + 1}/${feedRes.items.length}` font-size="min(-exact-caption1, 13px)" font-weight=800 color="rgba(255,255,255,0.85)"
+                      button appearance="none" press=nextShort padding="5px 10px" border-radius=999 background-color="stage.scrim" testId="shorts-next-btn"
+                        text "↓ 次" font-size="min(-exact-caption1, 13px)" font-weight=800 color="#ffffff"
+              column align-items="center" gap=10
+                column align-items="center" gap=2
+                  GlassIconButton(symbol=(s.liked ? "symbol:heart-fill" : "symbol:heart"), ariaLabel="いいね", press=toggleLike(s.id, s.liked), btnId=`shorts-like-${s.id}`)
+                  text `${s.likeCount}` font-size="min(-exact-caption2, 16px)" font-weight=800 color="#ffffff"
+                column align-items="center" gap=2
+                  GlassIconButton(symbol="symbol:reply", ariaLabel="コメント", press=openRoute(`/engagement/comments/${s.id}`), btnId=`shorts-comments-${s.id}`)
+                  text `${s.commentCount}` font-size="min(-exact-caption2, 16px)" font-weight=800 color="#ffffff"
+                column align-items="center" gap=2
+                  GlassIconButton(symbol=(s.saved ? "symbol:bookmark-fill" : "symbol:bookmark"), ariaLabel="保存", press=toggleSave(s.id, s.saved), btnId=`shorts-save-${s.id}`)
+                  text `${s.saveCount}` font-size="min(-exact-caption2, 16px)" font-weight=800 color="#ffffff"
+                column align-items="center" gap=2
+                  GlassIconButton(symbol="symbol:share", ariaLabel="シェア", press=shareShort(s.id), btnId=`shorts-share-${s.id}`)
+                  text `${s.shareCount}` font-size="min(-exact-caption2, 16px)" font-weight=800 color="#ffffff"

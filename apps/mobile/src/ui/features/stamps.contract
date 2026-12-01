@@ -1,0 +1,1581 @@
+use EmptyState from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape StampPackSummaryItem
+  id: string
+  shortId: string
+  name: string
+  coverUrl: string
+  creatorId: string
+  creatorHandle: string
+  creatorName: string
+  creatorVerified: bool
+  official: bool
+  price: number
+  priceLabel: string
+  stampCount: number
+  animated: bool
+  tags: string[]
+  tagsText: string
+  status: number
+  statusCode: string
+  statusLabel: string
+  featured: bool
+  installCount: number
+  sendCount: number
+  likeCount: number
+  commentCount: number
+  publishedAtMs: number
+  publishedAtLabel: string
+  previewImageUrl: string
+  installed: bool
+  owned: bool
+  canManage: bool
+  usable: bool
+  stateLabel: string
+
+shape StampItemData
+  id: string
+  packId: string
+  name: string
+  imageUrl: string
+  animationUrl: string
+  formatCode: string
+  animated: bool
+  emoji: string
+  keywords: string[]
+  keywordsText: string
+  personal: bool
+  favorited: bool
+  usable: bool
+  pendingReview: bool
+  createdAtMs: number
+  createdAtLabel: string
+
+shape StampTagItem
+  tag: string
+  packCount: number
+
+shape StampStoreHomeResult
+  mode: string
+  query: string
+  activeTag: string
+  priceFilter: string
+  featured: StampPackSummaryItem[]
+  popular: StampPackSummaryItem[]
+  newest: StampPackSummaryItem[]
+  results: StampPackSummaryItem[]
+  tags: StampTagItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape StampCollectionResult
+  section: string
+  tag: string
+  priceFilter: string
+  packs: StampPackSummaryItem[]
+  popularTags: StampTagItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape StampUsageLogItem
+  id: string
+  stampId: string
+  stampName: string
+  stampImageUrl: string
+  packId: string
+  contextCode: string
+  contextLabel: string
+  sentAtMs: number
+  sentAtLabel: string
+
+shape StampLibraryResult
+  tab: string
+  query: string
+  recentOrder: string
+  installed: StampPackSummaryItem[]
+  purchased: StampPackSummaryItem[]
+  favorites: StampItemData[]
+  recents: StampItemData[]
+  personal: StampItemData[]
+  searchResults: StampItemData[]
+  usageLog: StampUsageLogItem[]
+  moreInstalled: bool
+  moreFavorites: bool
+  morePersonal: bool
+  error: string
+
+shape StampCreatorProfileData
+  trusted: bool
+  packCount: number
+  publishedPackCount: number
+  installCount: number
+  sendCount: number
+  saleCount: number
+  earnings: number
+  feePercent: number
+  maxPacks: number
+  maxStampsPerPack: number
+  minPrice: number
+  maxPrice: number
+
+shape StampReviewQueueItem
+  pack: StampPackSummaryItem
+  description: string
+  submittedAtLabel: string
+  pendingStampCount: number
+  reviewNote: string
+  stampCount: number
+  historyCount: number
+  lastDecisionLabel: string
+  lastModeratorName: string
+
+shape StampStudioResult
+  profile: StampCreatorProfileData
+  statusFilter: string
+  packs: StampPackSummaryItem[]
+  reviewQueue: StampReviewQueueItem[]
+  reviewPendingCount: number
+  canModerate: bool
+  reviewAccessNote: string
+  error: string
+
+shape StampPackReviewMeta
+  hasReview: bool
+  submittedAtLabel: string
+  reviewedAtLabel: string
+  note: string
+  pendingStampCount: number
+  needsReview: bool
+
+shape StampPackDetailResult
+  found: bool
+  pack: StampPackSummaryItem
+  description: string
+  coverStampId: string
+  createdAtLabel: string
+  updatedAtLabel: string
+  review: StampPackReviewMeta
+  stamps: StampItemData[]
+  creatorPacks: StampPackSummaryItem[]
+  minorPurchaseBlocked: bool
+  minorNotice: string
+  reportedInSession: bool
+  error: string
+
+shape StampPackCommentItem
+  id: string
+  authorHandle: string
+  authorName: string
+  text: string
+  likeCount: number
+  createdAtLabel: string
+  isAuthor: bool
+
+shape StampPackCommunityResult
+  likeCount: number
+  commentCount: number
+  viewerLiked: bool
+  interactionsEnabled: bool
+  commentsEnabled: bool
+  comments: StampPackCommentItem[]
+  error: string
+
+shape StampActionResult
+  ok: bool
+  action: string
+  packId: string
+  stampId: string
+  message: string
+  error: string
+
+shape StampPackMutationResult
+  ok: bool
+  pack: StampPackSummaryItem
+  charged: number
+  message: string
+  error: string
+
+shape StampPackStatsResult
+  ok: bool
+  packId: string
+  installCount: number
+  sendCount: number
+  saleCount: number
+  earnings: number
+  likeCount: number
+  topStampNames: string[]
+  error: string
+
+fn parseStampInt(raw: string, fallback: number): number =
+  match parseNumber(raw) { case some(v) => round(v), case none => fallback }
+
+component StampPackRowCard
+  props
+    pack: StampPackSummaryItem
+    cardTestId: string
+    openRoute: action
+  view
+    button press=openRoute(`/stamps/${pack.id != "" ? pack.id : pack.shortId}`) appearance="none" width="100%" box-sizing="border-box" padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(pack.installed ? "accent.fill" : "border.hairline") min-width=0 testId=cardTestId
+      row width="100%" flex-wrap="wrap" align-items="center" gap=10 min-width=0
+        if pack.coverUrl != ""
+          image pack.coverUrl alt=pack.name width=56 height=56 object-fit="contain" border-radius=10
+        else
+          column width=56 height=56 border-radius=10 background-color="surface.subtle" align-items="center" justify-content="center"
+            image "symbol:package" font-size="1.5rem" color="accent.fill" aria-hidden=true
+        column flex="1 1 10rem" min-width=0 gap=4 text-align="left" align-items="stretch"
+          row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+            text (pack.name != "" ? pack.name : "スタンプパック") font="-exact-headline" color="text.primary" min-width=0
+            if pack.official
+              text "公式" font="-exact-caption2" font-weight=700 color="accent.fill"
+            if pack.featured
+              text "おすすめ" font="-exact-caption2" font-weight=700 color="accent.fill"
+            if pack.animated
+              text "うごく" font="-exact-caption2" color="text.secondary"
+          text `${pack.creatorName} ・ ${pack.stampCount}個` font="-exact-caption1" color="text.secondary" min-width=0
+          if pack.tagsText != ""
+            text pack.tagsText font="-exact-caption2" color="text.secondary" min-width=0
+        column align-items="flex-end" gap=4 min-width=0
+          text pack.stateLabel font="-exact-caption1" font-weight=700 color=(pack.installed or pack.owned ? "status.success" : "accent.fill")
+          if pack.installCount > 0
+            text `追加 ${pack.installCount}` font="-exact-caption2" color="text.secondary"
+
+component StampsStoreScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state searchDraft = ""
+  state activeQuery = ""
+  state activeTag = ""
+  state priceFilter = "all"
+
+  resource storeRes = stampsLoadStoreHome(activeQuery, activeTag, priceFilter, authGen) when authGen > 0 as shape StampStoreHomeResult else empty()
+
+  action editSearch(v: string)
+    searchDraft = v
+
+  action submitSearch
+    activeQuery = searchDraft.trim()
+    activeTag = ""
+
+  action clearFilters
+    searchDraft = ""
+    activeQuery = ""
+    activeTag = ""
+    priceFilter = "all"
+
+  action pickTag(tag: string)
+    if activeTag == tag
+      activeTag = ""
+    else
+      activeTag = tag
+      activeQuery = ""
+      searchDraft = ""
+
+  action setPrice(next: string)
+    priceFilter = next
+    if activeQuery == "" and activeTag == "" and next == "all"
+      refresh storeRes
+
+  action reloadStore
+    refresh storeRes
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="stamps-store-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="stamps-store-back"
+          image "symbol:back"
+        text "スタンプストア" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/stamps/passport") aria-label="マイスタンプ" testId="stamps-store-header-passport"
+          image "symbol:bookmark"
+        button press=openRoute("/stamps/scan") aria-label="スタンプスタジオ" testId="stamps-store-header-studio"
+          image "symbol:compose"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0 testId="stamps-store-shortcuts"
+            button press=openRoute("/stamps/passport") buttonStyle="bordered" testId="stamps-store-go-passport"
+              image "symbol:bookmark" font-size="-exact-subheadline"
+              text "マイスタンプ"
+            button press=openRoute("/stamps/rallies") buttonStyle="bordered" testId="stamps-store-go-collections"
+              image "symbol:sparkles" font-size="-exact-subheadline"
+              text "特集・コレクション"
+            button press=openRoute("/stamps/scan") buttonStyle="bordered" testId="stamps-store-go-studio"
+              image "symbol:compose" font-size="-exact-subheadline"
+              text "スタンプスタジオ"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stamps-store-search-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=searchDraft input=editSearch submit=submitSearch placeholder="パック名・#タグで検索" aria-label="スタンプパックを検索" flex="1 1 10rem" min-width=0 testId="stamps-store-search-input"
+              button press=submitSearch buttonStyle="filled" testId="stamps-store-search-btn"
+                text "検索"
+              if activeQuery != "" or activeTag != "" or priceFilter != "all"
+                button press=clearFilters buttonStyle="bordered" testId="stamps-store-clear-btn"
+                  text "クリア"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setPrice("all") buttonStyle=(priceFilter == "all" ? "filled" : "bordered") testId="stamps-store-price-all"
+                  text "すべて"
+                button press=setPrice("free") buttonStyle=(priceFilter == "free" ? "filled" : "bordered") testId="stamps-store-price-free"
+                  text "無料"
+                button press=setPrice("paid") buttonStyle=(priceFilter == "paid" ? "filled" : "bordered") testId="stamps-store-price-paid"
+                  text "有料"
+              button press=reloadStore buttonStyle="borderless" aria-label="更新" testId="stamps-store-refresh"
+                image "symbol:refresh"
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="無料のスタンプパックはそのまま追加できます。有料スタンプの購入には保護者の同意が必要です。", badge="保護中", cardId="stamps-store-minor-card")
+
+          ActionNotice(message=storeRes.error, isError=true, noticeId="stamps-store-error")
+
+          if storeRes.tags.length > 0
+            column gap=8 min-width=0 testId="stamps-store-tags-card"
+              text "人気のタグ" font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                for tg in storeRes.tags key=tg.tag
+                  button press=pickTag(tg.tag) buttonStyle=(activeTag == tg.tag ? "filled" : "bordered") testId=`stamps-store-tag-${tg.tag}`
+                    text `#${tg.tag} (${tg.packCount})`
+
+          if pending(storeRes) and storeRes.featured.length == 0 and storeRes.popular.length == 0 and storeRes.newest.length == 0 and storeRes.results.length == 0
+            text "スタンプストアを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="stamps-store-loading"
+          else if storeRes.mode == "search" or storeRes.mode == "tag"
+            column gap=10 min-width=0 testId="stamps-store-results-section"
+              text (activeQuery != "" ? `「${activeQuery}」の検索結果 (${storeRes.results.length}件)` : (activeTag != "" ? `#${activeTag} のパック (${storeRes.results.length}件)` : `絞り込み結果 (${storeRes.results.length}件)`)) font="-exact-headline" color="text.primary" min-width=0
+              if storeRes.results.length == 0
+                EmptyState(symbol="symbol:search", title="見つかりませんでした", message="別のキーワードやタグで探してみてください。")
+                  button press=clearFilters buttonStyle="bordered" testId="stamps-store-empty-reset"
+                    text "条件をリセット"
+              else
+                for p in storeRes.results key=p.id
+                  StampPackRowCard(pack=p, cardTestId=`stamps-store-result-${p.id}`, openRoute=openRoute)
+          else if storeRes.featured.length == 0 and storeRes.popular.length == 0 and storeRes.newest.length == 0
+            EmptyState(symbol="symbol:package", title="ストアにパックがありません", message="スタンプスタジオから最初のスタンプパックを作成してみましょう。")
+              button press=openRoute("/stamps/scan") buttonStyle="filled" testId="stamps-store-empty-studio"
+                text "スタンプをつくる"
+          else
+            if storeRes.featured.length > 0
+              column gap=8 min-width=0 testId="stamps-store-featured-section"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "おすすめパック" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=openRoute("/stamps/rallies") buttonStyle="borderless" testId="stamps-store-more-collections"
+                    text "もっと見る"
+                for p in storeRes.featured key=p.id
+                  StampPackRowCard(pack=p, cardTestId=`stamps-store-featured-${p.id}`, openRoute=openRoute)
+            if storeRes.popular.length > 0
+              column gap=8 min-width=0 testId="stamps-store-popular-section"
+                text "人気ランキング" font="-exact-headline" color="text.primary" min-width=0
+                for p in storeRes.popular key=p.id
+                  StampPackRowCard(pack=p, cardTestId=`stamps-store-popular-${p.id}`, openRoute=openRoute)
+            if storeRes.newest.length > 0
+              column gap=8 min-width=0 testId="stamps-store-new-section"
+                text "新着スタンプ" font="-exact-headline" color="text.primary" min-width=0
+                for p in storeRes.newest key=p.id
+                  StampPackRowCard(pack=p, cardTestId=`stamps-store-new-${p.id}`, openRoute=openRoute)
+
+component StampsPassportScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state tab = "packs"
+  state searchDraft = ""
+  state searchQuery = ""
+  state recentOrder = "last_used"
+  state editingStampId = ""
+  state editName = ""
+  state editEmoji = ""
+  state editKeywords = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource libRes = stampsLoadLibrary(tab, searchQuery, recentOrder, authGen) when authGen > 0 as shape StampLibraryResult else empty()
+
+  mutation packMut as shape StampPackMutationResult refreshes libRes then afterPackMut
+  mutation actOp as shape StampActionResult refreshes libRes then afterAct
+
+  derive busy = pending(packMut) or pending(actOp)
+  derive activeNotice = noticeText != "" ? noticeText : libRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (libRes.error != "")
+
+  action setTab(next: string)
+    noticeText = ""
+    noticeIsError = false
+    searchQuery = ""
+    searchDraft = ""
+    tab = next
+
+  action editSearch(v: string)
+    searchDraft = v
+
+  action submitSearch
+    noticeText = ""
+    noticeIsError = false
+    searchQuery = searchDraft.trim()
+
+  action clearSearch
+    searchDraft = ""
+    searchQuery = ""
+
+  action setRecentOrder(next: string)
+    recentOrder = next
+
+  action reloadLibrary
+    noticeText = ""
+    noticeIsError = false
+    refresh libRes
+
+  action movePack(packId: string, dir: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsReorderInstalledPacks(packId, dir)
+
+  action uninstallPack(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsUninstallPack(packId)
+
+  action reinstallPack(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsInstallPack(packId)
+
+  action toggleFavorite(stampId: string, currentlyFavorited: bool)
+    if stampId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsToggleFavoriteStamp(stampId, currentlyFavorited)
+
+  action clearRecents(stampId: string)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsClearRecents(stampId)
+
+  action startEditPersonal(stampId: string, name: string, emoji: string, keywordsText: string)
+    editingStampId = stampId
+    editName = name
+    editEmoji = emoji
+    editKeywords = keywordsText
+
+  action cancelEditPersonal
+    editingStampId = ""
+
+  action setEditName(v: string)
+    editName = v
+
+  action setEditEmoji(v: string)
+    editEmoji = v
+
+  action setEditKeywords(v: string)
+    editKeywords = v
+
+  action submitEditPersonal
+    if editingStampId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsUpdatePersonalStamp(editingStampId, editName, editEmoji, editKeywords)
+
+  action deletePersonal(stampId: string)
+    if stampId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsDeletePersonalStamp(stampId)
+
+  action afterPackMut
+    match packMut
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action afterAct
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if res.action == "update_personal"
+            editingStampId = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="stamps-passport-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="stamps-passport-back"
+          image "symbol:back"
+        text "マイスタンプ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/stamps") aria-label="スタンプストア" testId="stamps-passport-header-store"
+          image "symbol:search"
+        button press=openRoute("/stamps/scan") aria-label="スタンプスタジオ" testId="stamps-passport-header-studio"
+          image "symbol:compose"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/stamps") buttonStyle="bordered" testId="stamps-passport-go-store"
+              text "ストアで探す"
+            button press=openRoute("/stamps/rallies") buttonStyle="bordered" testId="stamps-passport-go-collections"
+              text "特集・ランキング"
+            button press=openRoute("/stamps/scan") buttonStyle="bordered" testId="stamps-passport-go-studio"
+              text "スタジオへ"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=searchDraft input=editSearch submit=submitSearch placeholder="持っているスタンプを名前・絵文字で検索" aria-label="ライブラリ内を検索" flex="1 1 10rem" min-width=0 testId="stamps-passport-search-input"
+              button press=submitSearch buttonStyle="filled" testId="stamps-passport-search-btn"
+                text "検索"
+              if searchQuery != ""
+                button press=clearSearch buttonStyle="bordered" testId="stamps-passport-search-clear"
+                  text "解除"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0 testId="stamps-passport-tabs"
+              button press=setTab("packs") buttonStyle=(tab == "packs" and searchQuery == "" ? "filled" : "bordered") testId="stamps-passport-tab-packs"
+                text "追加済みパック"
+              button press=setTab("favorites") buttonStyle=(tab == "favorites" and searchQuery == "" ? "filled" : "bordered") testId="stamps-passport-tab-favorites"
+                text "お気に入り"
+              button press=setTab("recents") buttonStyle=(tab == "recents" and searchQuery == "" ? "filled" : "bordered") testId="stamps-passport-tab-recents"
+                text "さいきん"
+              button press=setTab("purchased") buttonStyle=(tab == "purchased" and searchQuery == "" ? "filled" : "bordered") testId="stamps-passport-tab-purchased"
+                text "購入済み"
+              button press=setTab("personal") buttonStyle=(tab == "personal" and searchQuery == "" ? "filled" : "bordered") testId="stamps-passport-tab-personal"
+                text "じぶんの"
+              button press=setTab("log") buttonStyle=(tab == "log" and searchQuery == "" ? "filled" : "bordered") testId="stamps-passport-tab-log"
+                text "使用履歴"
+              button press=reloadLibrary buttonStyle="borderless" aria-label="更新" testId="stamps-passport-refresh"
+                image "symbol:refresh"
+
+          if isMinor
+            text "未成年保護モードが有効です。追加済み・お気に入りのスタンプは安全に利用できます。" font="-exact-caption1" color="text.secondary" min-width=0
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="stamps-passport-notice")
+
+          if libRes.tab == "search"
+            column gap=10 min-width=0 testId="stamps-passport-search-results"
+              text `「${libRes.query}」の検索結果 (${libRes.searchResults.length}件)` font="-exact-headline" color="text.primary" min-width=0
+              if libRes.searchResults.length == 0
+                EmptyState(symbol="symbol:search", title="該当するスタンプがありません", message="別の言葉や絵文字で探してみてください。")
+              else
+                for s in libRes.searchResults key=s.id
+                  column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-lib-search-${s.id}`
+                    row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                      if s.imageUrl != ""
+                        image s.imageUrl alt=s.name width=48 height=48 object-fit="contain" border-radius=8
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text `${s.emoji != "" ? `${s.emoji} ` : ""}${s.name}` font="-exact-headline" color="text.primary" min-width=0
+                        if s.keywordsText != ""
+                          text s.keywordsText font="-exact-caption2" color="text.secondary" min-width=0
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        button press=toggleFavorite(s.id, s.favorited) buttonStyle=(s.favorited ? "filled" : "bordered") testId=`stamps-lib-search-fav-${s.id}`
+                          image (s.favorited ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                          text (s.favorited ? "解除" : "お気に入り")
+                        if s.packId != ""
+                          button press=openRoute(`/stamps/${s.packId}`) buttonStyle="bordered" testId=`stamps-lib-search-pack-${s.id}`
+                            text "パックを見る"
+          else if libRes.tab == "favorites"
+            column gap=10 min-width=0 testId="stamps-passport-favorites-section"
+              if pending(libRes) and libRes.favorites.length == 0
+                text "お気に入りを読み込み中…" font="-exact-subheadline" color="text.secondary"
+              else if libRes.favorites.length == 0
+                EmptyState(symbol="symbol:heart", title="お気に入りスタンプがありません", message="パック詳細で ♡ を押すとここに集まります。")
+                  button press=openRoute("/stamps") buttonStyle="filled" testId="stamps-passport-fav-to-store"
+                    text "ストアを見る"
+              else
+                for s in libRes.favorites key=s.id
+                  column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-lib-fav-${s.id}`
+                    row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                      if s.imageUrl != ""
+                        image s.imageUrl alt=s.name width=48 height=48 object-fit="contain" border-radius=8
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text `${s.emoji != "" ? `${s.emoji} ` : ""}${s.name}` font="-exact-headline" color="text.primary" min-width=0
+                        if s.keywordsText != ""
+                          text s.keywordsText font="-exact-caption2" color="text.secondary" min-width=0
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        if s.packId != ""
+                          button press=openRoute(`/stamps/${s.packId}`) buttonStyle="bordered" testId=`stamps-lib-fav-pack-${s.id}`
+                            text "パック"
+                        button press=toggleFavorite(s.id, true) buttonStyle="bordered" destructive=true disabled=busy testId=`stamps-lib-fav-remove-${s.id}`
+                          text "お気に入り解除"
+          else if libRes.tab == "recents"
+            column gap=10 min-width=0 testId="stamps-passport-recents-section"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=setRecentOrder("last_used") buttonStyle=(recentOrder == "last_used" ? "filled" : "bordered") testId="stamps-recents-order-last"
+                    text "新しい順"
+                  button press=setRecentOrder("most_used") buttonStyle=(recentOrder == "most_used" ? "filled" : "bordered") testId="stamps-recents-order-most"
+                    text "よく使う順"
+                if libRes.recents.length > 0
+                  button press=clearRecents("") buttonStyle="bordered" destructive=true disabled=busy testId="stamps-recents-clear-all"
+                    text "履歴をすべて消す"
+              if pending(libRes) and libRes.recents.length == 0
+                text "履歴を読み込み中…" font="-exact-subheadline" color="text.secondary"
+              else if libRes.recents.length == 0
+                EmptyState(symbol="symbol:history", title="最近使ったスタンプはありません", message="チャットやノートでスタンプを送るとここに表示されます。")
+              else
+                for s in libRes.recents key=s.id
+                  column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-lib-recent-${s.id}`
+                    row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                      if s.imageUrl != ""
+                        image s.imageUrl alt=s.name width=48 height=48 object-fit="contain" border-radius=8
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text `${s.emoji != "" ? `${s.emoji} ` : ""}${s.name}` font="-exact-headline" color="text.primary" min-width=0
+                        if not s.usable
+                          text "現在使用不可" font="-exact-caption2" color="status.danger"
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        button press=toggleFavorite(s.id, s.favorited) buttonStyle=(s.favorited ? "filled" : "bordered") testId=`stamps-lib-recent-fav-${s.id}`
+                          image (s.favorited ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                          text (s.favorited ? "解除" : "お気に入り")
+                        button press=clearRecents(s.id) buttonStyle="borderless" disabled=busy testId=`stamps-lib-recent-forget-${s.id}`
+                          text "履歴から消す"
+          else if libRes.tab == "purchased"
+            column gap=10 min-width=0 testId="stamps-passport-purchased-section"
+              if pending(libRes) and libRes.purchased.length == 0
+                text "購入済みパックを読み込み中…" font="-exact-subheadline" color="text.secondary"
+              else if libRes.purchased.length == 0
+                EmptyState(symbol="symbol:bag", title="購入したパックはまだありません", message="購入したスタンプパックは外してもここからいつでも再追加できます。")
+              else
+                for p in libRes.purchased key=p.id
+                  column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-lib-purchased-${p.id}`
+                    StampPackRowCard(pack=p, cardTestId=`stamps-lib-purchased-card-${p.id}`, openRoute=openRoute)
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if p.installed
+                        button press=uninstallPack(p.id) buttonStyle="bordered" destructive=true disabled=busy testId=`stamps-lib-purchased-uninstall-${p.id}`
+                          text "ライブラリから外す"
+                      else
+                        button press=reinstallPack(p.id) buttonStyle="filled" testId=`stamps-lib-purchased-reinstall-${p.id}`
+                          text "もう一度追加する"
+          else if libRes.tab == "personal"
+            column gap=10 min-width=0 testId="stamps-passport-personal-section"
+              if editingStampId != ""
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId="stamps-personal-edit-card"
+                  text "じぶんのスタンプを編集" font="-exact-headline" color="text.primary"
+                  input type="text" value=editName input=setEditName placeholder="スタンプ名" aria-label="スタンプ名" min-width=0 testId="stamps-personal-edit-name"
+                  input type="text" value=editEmoji input=setEditEmoji placeholder="絵文字 (1文字)" aria-label="絵文字" min-width=0 testId="stamps-personal-edit-emoji"
+                  input type="text" value=editKeywords input=setEditKeywords placeholder="キーワード（スペース区切り）" aria-label="キーワード" min-width=0 testId="stamps-personal-edit-keywords"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=submitEditPersonal buttonStyle="filled" testId="stamps-personal-edit-save"
+                      text "保存する"
+                    button press=cancelEditPersonal buttonStyle="bordered" testId="stamps-personal-edit-cancel"
+                      text "キャンセル"
+              if pending(libRes) and libRes.personal.length == 0
+                text "じぶんのスタンプを読み込み中…" font="-exact-subheadline" color="text.secondary"
+              else if libRes.personal.length == 0
+                EmptyState(symbol="symbol:emoji", title="じぶんのスタンプはまだありません", message="画像を切り抜いて作成した個人スタンプがここに並びます。")
+              else
+                for s in libRes.personal key=s.id
+                  column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-lib-personal-${s.id}`
+                    row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                      if s.imageUrl != ""
+                        image s.imageUrl alt=s.name width=48 height=48 object-fit="contain" border-radius=8
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text `${s.emoji != "" ? `${s.emoji} ` : ""}${s.name}` font="-exact-headline" color="text.primary" min-width=0
+                        if s.keywordsText != ""
+                          text s.keywordsText font="-exact-caption2" color="text.secondary" min-width=0
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        button press=startEditPersonal(s.id, s.name, s.emoji, s.keywordsText) buttonStyle="bordered" testId=`stamps-lib-personal-edit-${s.id}`
+                          text "編集"
+                        button press=deletePersonal(s.id) buttonStyle="bordered" destructive=true disabled=busy testId=`stamps-lib-personal-del-${s.id}`
+                          text "削除"
+          else if libRes.tab == "log"
+            column gap=10 min-width=0 testId="stamps-passport-log-section"
+              if pending(libRes) and libRes.usageLog.length == 0
+                text "送信履歴を読み込み中…" font="-exact-subheadline" color="text.secondary"
+              else if libRes.usageLog.length == 0
+                EmptyState(symbol="symbol:history", title="送信履歴はまだありません", message="スタンプを送ると、どこでいつ使ったかが記録されます。")
+              else
+                for entry in libRes.usageLog key=entry.id
+                  column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`stamps-lib-log-${entry.id}`
+                    row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                      if entry.stampImageUrl != ""
+                        image entry.stampImageUrl alt=entry.stampName width=40 height=40 object-fit="contain" border-radius=8
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text entry.stampName font="-exact-headline" color="text.primary" min-width=0
+                        text `${entry.contextLabel}で送信${entry.sentAtLabel != "" ? ` ・ ${entry.sentAtLabel}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                      if entry.packId != ""
+                        button press=openRoute(`/stamps/${entry.packId}`) buttonStyle="borderless" testId=`stamps-lib-log-pack-${entry.id}`
+                          text "パック"
+          else
+            column gap=10 min-width=0 testId="stamps-passport-packs-section"
+              if pending(libRes) and libRes.installed.length == 0
+                text "マイスタンプを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="stamps-passport-loading"
+              else if libRes.installed.length == 0
+                EmptyState(symbol="symbol:package", title="追加済みのパックがありません", message="スタンプストアから気になるパックを追加して、チャットで使ってみましょう。")
+                  button press=openRoute("/stamps") buttonStyle="filled" testId="stamps-passport-empty-store"
+                    text "スタンプストアへ"
+              else
+                text `追加済みパック (${libRes.installed.length}件)` font="-exact-headline" color="text.primary" min-width=0
+                for p in libRes.installed key=p.id
+                  column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-lib-installed-${p.id}`
+                    StampPackRowCard(pack=p, cardTestId=`stamps-lib-installed-card-${p.id}`, openRoute=openRoute)
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=movePack(p.id, "up") buttonStyle="bordered" disabled=busy testId=`stamps-lib-up-${p.id}`
+                        text "上へ"
+                      button press=movePack(p.id, "down") buttonStyle="bordered" disabled=busy testId=`stamps-lib-down-${p.id}`
+                        text "下へ"
+                      button press=uninstallPack(p.id) buttonStyle="bordered" destructive=true disabled=busy testId=`stamps-lib-uninstall-${p.id}`
+                        text "外す"
+
+component StampsRalliesScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state section = "featured"
+  state activeTag = ""
+  state priceFilter = "all"
+  state cursor = ""
+
+  resource colRes = stampsLoadCollections(section, activeTag, priceFilter, cursor, authGen) when authGen > 0 as shape StampCollectionResult else empty()
+
+  action setSection(next: string)
+    cursor = ""
+    section = next
+
+  action toggleTag(tag: string)
+    cursor = ""
+    activeTag = activeTag == tag ? "" : tag
+
+  action setPrice(next: string)
+    cursor = ""
+    priceFilter = next
+
+  action nextPage
+    if colRes.hasMore and colRes.nextCursor != ""
+      cursor = colRes.nextCursor
+
+  action reloadCol
+    cursor = ""
+    refresh colRes
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="stamps-collections-screen"
+      SubRouteHeader(title="特集・ランキング", back=back, backId="stamps-collections-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/stamps") buttonStyle="bordered" testId="stamps-col-go-store"
+              text "ストアトップ"
+            button press=openRoute("/stamps/passport") buttonStyle="bordered" testId="stamps-col-go-passport"
+              text "マイスタンプ"
+            button press=openRoute("/stamps/scan") buttonStyle="bordered" testId="stamps-col-go-studio"
+              text "スタンプスタジオ"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setSection("featured") buttonStyle=(section == "featured" ? "filled" : "bordered") testId="stamps-col-tab-featured"
+                  text "おすすめ特集"
+                button press=setSection("popular") buttonStyle=(section == "popular" ? "filled" : "bordered") testId="stamps-col-tab-popular"
+                  text "人気ランキング"
+                button press=setSection("new") buttonStyle=(section == "new" ? "filled" : "bordered") testId="stamps-col-tab-new"
+                  text "新着"
+                button press=setSection("official") buttonStyle=(section == "official" ? "filled" : "bordered") testId="stamps-col-tab-official"
+                  text "Tokuly公式"
+              button press=reloadCol buttonStyle="borderless" aria-label="更新" testId="stamps-col-refresh"
+                image "symbol:refresh"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setPrice("all") buttonStyle=(priceFilter == "all" ? "filled" : "bordered") testId="stamps-col-price-all"
+                text "すべて"
+              button press=setPrice("free") buttonStyle=(priceFilter == "free" ? "filled" : "bordered") testId="stamps-col-price-free"
+                text "無料のみ"
+              button press=setPrice("paid") buttonStyle=(priceFilter == "paid" ? "filled" : "bordered") testId="stamps-col-price-paid"
+                text "有料のみ"
+
+          if colRes.popularTags.length > 0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="stamps-col-tags"
+              for tg in colRes.popularTags key=tg.tag
+                button press=toggleTag(tg.tag) buttonStyle=(activeTag == tg.tag ? "filled" : "bordered") testId=`stamps-col-tag-${tg.tag}`
+                  text `#${tg.tag}`
+
+          if isMinor
+            text "未成年保護モードが有効です。有料パックの購入は制限されています。" font="-exact-caption1" color="text.secondary" min-width=0
+
+          ActionNotice(message=colRes.error, isError=true, noticeId="stamps-col-error")
+
+          if pending(colRes) and colRes.packs.length == 0
+            text "コレクションを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="stamps-col-loading"
+          else if colRes.packs.length == 0
+            EmptyState(symbol="symbol:sparkles", title="該当するパックがありません", message="カテゴリやタグを変えて試してみてください。")
+          else
+            column gap=10 min-width=0 testId="stamps-col-list"
+              for p in colRes.packs key=p.id
+                StampPackRowCard(pack=p, cardTestId=`stamps-col-pack-${p.id}`, openRoute=openRoute)
+              if colRes.hasMore and colRes.nextCursor != ""
+                button press=nextPage buttonStyle="bordered" testId="stamps-col-more"
+                  text "さらに読み込む"
+
+component StampsScanScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state showCreate = false
+  state showReview = false
+  state statusFilter = "all"
+  state newName = ""
+  state newDesc = ""
+  state newTags = ""
+  state newPriceText = "0"
+  state selectedPackId = ""
+  state editMode = ""
+  state editName = ""
+  state editDesc = ""
+  state editTags = ""
+  state editPriceText = "0"
+  state stampAssetId = ""
+  state stampName = ""
+  state stampEmoji = ""
+  state stampKeywords = ""
+  state statsPackId = ""
+  state rejectPackId = ""
+  state rejectPackName = ""
+  state rejectReason = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource studioRes = stampsLoadStudio(statusFilter, authGen) when authGen > 0 as shape StampStudioResult else empty()
+  resource statsRes = stampsLoadPackStats(statsPackId, 30) when authGen > 0 and statsPackId != "" as shape StampPackStatsResult else empty()
+
+  mutation packMut as shape StampPackMutationResult refreshes studioRes then afterPackMut
+  mutation actOp as shape StampActionResult refreshes studioRes then afterActOp
+
+  derive busy = pending(packMut) or pending(actOp)
+  derive activeNotice = noticeText != "" ? noticeText : studioRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (studioRes.error != "")
+
+  action toggleCreate
+    noticeText = ""
+    noticeIsError = false
+    showCreate = not showCreate
+
+  action toggleReview
+    noticeText = ""
+    noticeIsError = false
+    showReview = not showReview
+
+  action setStatusFilter(next: string)
+    statusFilter = next
+
+  action reloadStudio
+    noticeText = ""
+    noticeIsError = false
+    refresh studioRes
+
+  action editNewName(v: string)
+    newName = v
+
+  action editNewDesc(v: string)
+    newDesc = v
+
+  action editNewTags(v: string)
+    newTags = v
+
+  action editNewPrice(v: string)
+    newPriceText = v
+
+  action submitCreatePack
+    if not busy
+      if newName.trim() == ""
+        noticeText = "パック名を入力してください。"
+        noticeIsError = true
+      else
+        let price = parseStampInt(newPriceText.trim(), 0)
+        noticeText = ""
+        noticeIsError = false
+        send packMut = stampsCreatePack(newName, newDesc, newTags, price, isMinor)
+
+  action openEditPanel(packId: string, name: string, tagsText: string, price: number)
+    selectedPackId = packId
+    editMode = "edit"
+    editName = name
+    editDesc = ""
+    editTags = tagsText
+    editPriceText = `${price}`
+
+  action openAddStampPanel(packId: string)
+    selectedPackId = packId
+    editMode = "add_stamp"
+    stampAssetId = ""
+    stampName = ""
+    stampEmoji = ""
+    stampKeywords = ""
+
+  action closePanel
+    selectedPackId = ""
+    editMode = ""
+
+  action setEditName(v: string)
+    editName = v
+
+  action setEditDesc(v: string)
+    editDesc = v
+
+  action setEditTags(v: string)
+    editTags = v
+
+  action setEditPriceText(v: string)
+    editPriceText = v
+
+  action submitEditPack
+    if selectedPackId != "" and not busy
+      let price = parseStampInt(editPriceText.trim(), 0)
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsUpdatePack(selectedPackId, editName, editDesc, editTags, price, "__KEEP__", isMinor)
+
+  action setStampAssetId(v: string)
+    stampAssetId = v
+
+  action setStampName(v: string)
+    stampName = v
+
+  action setStampEmoji(v: string)
+    stampEmoji = v
+
+  action setStampKeywords(v: string)
+    stampKeywords = v
+
+  action submitAddStamp
+    if selectedPackId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsAddStamps(selectedPackId, stampAssetId, stampName, stampEmoji, stampKeywords)
+
+  action submitPackForReview(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsSubmitPack(packId)
+
+  action unpublishPack(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsUnpublishPack(packId)
+
+  action deleteDraftPack(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsDeletePack(packId)
+
+  action toggleStats(packId: string)
+    if statsPackId == packId
+      statsPackId = ""
+    else
+      statsPackId = packId
+
+  action approveReviewPack(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsReviewPackDecision(packId, "approve", "")
+
+  action toggleFeaturePack(packId: string, currentlyFeatured: bool)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsReviewPackDecision(packId, currentlyFeatured ? "unfeature" : "feature", "")
+
+  action openRejectDialog(packId: string, packName: string)
+    rejectPackId = packId
+    rejectPackName = packName
+    rejectReason = ""
+    showModal("stamps-studio-reject-dialog")
+
+  action setRejectReason(v: string)
+    rejectReason = v
+
+  action confirmRejectPack
+    if rejectPackId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsReviewPackDecision(rejectPackId, "reject", rejectReason)
+      close("stamps-studio-reject-dialog")
+
+  action afterPackMut
+    match packMut
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if showCreate and res.pack.id != ""
+            newName = ""
+            newDesc = ""
+            newTags = ""
+            newPriceText = "0"
+            showCreate = false
+          if editMode == "add_stamp"
+            stampAssetId = ""
+            stampName = ""
+            stampEmoji = ""
+            stampKeywords = ""
+          editMode = ""
+          selectedPackId = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action afterActOp
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if res.action == "delete_pack" and statsPackId == res.packId
+            statsPackId = ""
+          if res.action == "reject"
+            rejectPackId = ""
+            rejectReason = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="stamps-studio-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="stamps-studio-back"
+          image "symbol:back"
+        text "スタンプスタジオ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/stamps") aria-label="スタンプストア" testId="stamps-studio-header-store"
+          image "symbol:search"
+        button press=openRoute("/stamps/passport") aria-label="マイスタンプ" testId="stamps-studio-header-passport"
+          image "symbol:bookmark"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="stamps-studio-notice")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="未成年保護モードでは無料パック（0コイン）のみ作成・公開できます。", badge="保護中", cardId="stamps-studio-minor-note")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="stamps-studio-profile-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (studioRes.profile.trusted ? "クリエイター情報（信頼クリエイター）" : "クリエイター情報") font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=reloadStudio buttonStyle="borderless" aria-label="更新" testId="stamps-studio-refresh"
+                image "symbol:refresh"
+            StatRow(label="作成パック / 上限", value=`${studioRes.profile.packCount} / ${studioRes.profile.maxPacks}`)
+            StatRow(label="公開中パック", value=`${studioRes.profile.publishedPackCount}`)
+            StatRow(label="累計インストール / 送信", value=`${studioRes.profile.installCount} / ${studioRes.profile.sendCount}`)
+            StatRow(label="販売数 / 獲得コイン", value=`${studioRes.profile.saleCount}回 / ${studioRes.profile.earnings}コイン`)
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="stamps-studio-tabs"
+            button press=toggleCreate buttonStyle=(showCreate ? "filled" : "bordered") testId="stamps-studio-tab-create"
+              image "symbol:add" font-size="-exact-subheadline"
+              text (showCreate ? "作成フォームを閉じる" : "新規パック作成")
+            button press=toggleReview buttonStyle=(showReview ? "filled" : "bordered") testId="stamps-studio-tab-review"
+              text (studioRes.canModerate ? `審査キュー (${studioRes.reviewPendingCount})` : (showReview ? "審査ステータスを閉じる" : "審査ステータス"))
+
+          if showCreate
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=10 min-width=0 testId="stamps-studio-create-card"
+              text "新しいスタンプパックを作成" font="-exact-headline" color="text.primary"
+              text "パック名（1〜40文字）" font="-exact-footnote" font-weight=600 color="text.secondary"
+              input type="text" value=newName input=editNewName placeholder="例: ゆるねこの毎日" aria-label="パック名" min-width=0 testId="stamps-studio-new-name"
+              text "説明（500文字以内）" font="-exact-footnote" font-weight=600 color="text.secondary"
+              textarea value=newDesc input=editNewDesc rows=3 placeholder="どんなスタンプ？どんなときに使う？" aria-label="パックの説明" min-width=0 testId="stamps-studio-new-desc"
+              text "タグ（スペース区切り・最大10個）" font="-exact-footnote" font-weight=600 color="text.secondary"
+              input type="text" value=newTags input=editNewTags placeholder="#ねこ #ゆるい" aria-label="タグ" min-width=0 testId="stamps-studio-new-tags"
+              text `価格（コイン・0=無料、有料時は${studioRes.profile.minPrice}〜${studioRes.profile.maxPrice}コイン）` font="-exact-footnote" font-weight=600 color="text.secondary"
+              input type="text" inputmode="numeric" value=newPriceText input=editNewPrice placeholder="0" aria-label="価格" min-width=0 testId="stamps-studio-new-price"
+              button press=submitCreatePack buttonStyle="filled" testId="stamps-studio-create-submit"
+                text (pending(packMut) ? "作成中…" : "下書きパックを作成")
+
+          if showReview
+            column gap=10 min-width=0 testId="stamps-studio-review-section"
+              if studioRes.reviewAccessNote != ""
+                FeatureCard(title="審査について", subtitle=studioRes.reviewAccessNote, badge=(studioRes.profile.trusted ? "審査スキップ" : "審査あり"), cardId="stamps-studio-review-note")
+              if studioRes.canModerate
+                if studioRes.reviewQueue.length == 0
+                  EmptyState(symbol="symbol:checkmark", title="審査待ちパックはありません", message="現在、審査キューは空です。")
+                else
+                  for item in studioRes.reviewQueue key=item.pack.id
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-studio-queue-${item.pack.id}`
+                      StampPackRowCard(pack=item.pack, cardTestId=`stamps-studio-queue-card-${item.pack.id}`, openRoute=openRoute)
+                      if item.description != ""
+                        text item.description font="-exact-footnote" color="text.secondary" min-width=0
+                      text `スタンプ数: ${item.stampCount}個（新規審査: ${item.pendingStampCount}個）${item.submittedAtLabel != "" ? ` ・ 提出: ${item.submittedAtLabel}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                      if item.lastDecisionLabel != ""
+                        text `前回判定: ${item.lastDecisionLabel}${item.lastModeratorName != "" ? ` (${item.lastModeratorName})` : ""}` font="-exact-caption2" color="text.secondary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=approveReviewPack(item.pack.id) buttonStyle="filled" testId=`stamps-review-approve-${item.pack.id}`
+                          text "承認して公開"
+                        button press=openRejectDialog(item.pack.id, item.pack.name) buttonStyle="bordered" destructive=true disabled=busy testId=`stamps-review-reject-${item.pack.id}`
+                          text "却下する"
+                        button press=toggleFeaturePack(item.pack.id, item.pack.featured) buttonStyle="bordered" disabled=busy testId=`stamps-review-feature-${item.pack.id}`
+                          text (item.pack.featured ? "おすすめ解除" : "おすすめ掲載")
+              else
+                column gap=8 min-width=0
+                  text "審査中・要修正の自分のパック" font="-exact-headline" color="text.primary"
+                  for p in studioRes.packs key=p.id
+                    if p.status == 2 or p.status == 4 or p.status == 5
+                      column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`stamps-studio-review-mine-${p.id}`
+                        StampPackRowCard(pack=p, cardTestId=`stamps-studio-review-mine-card-${p.id}`, openRoute=openRoute)
+                        text `ステータス: ${p.statusLabel}` font="-exact-caption1" font-weight=700 color=(p.status == 2 ? "accent.fill" : "status.danger")
+                        if p.status == 4 or p.status == 5
+                          button press=submitPackForReview(p.id) buttonStyle="filled" testId=`stamps-studio-resubmit-${p.id}`
+                            text "修正して再提出する"
+
+          column gap=10 min-width=0 testId="stamps-studio-packs-section"
+            row flex-wrap="wrap" gap=8 min-width=0 testId="stamps-studio-status-filters"
+              button press=setStatusFilter("all") buttonStyle=(statusFilter == "all" ? "filled" : "bordered") testId="stamps-studio-filter-all"
+                text "すべて"
+              button press=setStatusFilter("draft") buttonStyle=(statusFilter == "draft" ? "filled" : "bordered") testId="stamps-studio-filter-draft"
+                text "下書き"
+              button press=setStatusFilter("in_review") buttonStyle=(statusFilter == "in_review" ? "filled" : "bordered") testId="stamps-studio-filter-review"
+                text "審査中"
+              button press=setStatusFilter("published") buttonStyle=(statusFilter == "published" ? "filled" : "bordered") testId="stamps-studio-filter-published"
+                text "公開中"
+              button press=setStatusFilter("rejected") buttonStyle=(statusFilter == "rejected" ? "filled" : "bordered") testId="stamps-studio-filter-rejected"
+                text "却下"
+
+            if editMode == "edit" and selectedPackId != ""
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId="stamps-studio-edit-panel"
+                text "パック情報を編集" font="-exact-headline" color="text.primary"
+                input type="text" value=editName input=setEditName placeholder="パック名" aria-label="パック名" min-width=0 testId="stamps-studio-edit-name"
+                textarea value=editDesc input=setEditDesc rows=2 placeholder="説明（更新する場合に入力）" aria-label="説明" min-width=0 testId="stamps-studio-edit-desc"
+                input type="text" value=editTags input=setEditTags placeholder="#タグ" aria-label="タグ" min-width=0 testId="stamps-studio-edit-tags"
+                input type="text" inputmode="numeric" value=editPriceText input=setEditPriceText placeholder="価格" aria-label="価格" min-width=0 testId="stamps-studio-edit-price"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=submitEditPack buttonStyle="filled" testId="stamps-studio-edit-save"
+                    text "変更を保存"
+                  button press=closePanel buttonStyle="bordered" testId="stamps-studio-edit-cancel"
+                    text "閉じる"
+
+            if editMode == "add_stamp" and selectedPackId != ""
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId="stamps-studio-add-stamp-panel"
+                text "スタンプを追加" font="-exact-headline" color="text.primary"
+                input type="text" value=stampAssetId input=setStampAssetId placeholder="スタンプ画像アセットID（ASSET_PURPOSE_STAMP）" aria-label="アセットID" min-width=0 testId="stamps-studio-stamp-asset"
+                input type="text" value=stampName input=setStampName placeholder="スタンプの名前（40文字以内）" aria-label="スタンプ名" min-width=0 testId="stamps-studio-stamp-name"
+                input type="text" value=stampEmoji input=setStampEmoji placeholder="関連する絵文字（1つ）" aria-label="絵文字" min-width=0 testId="stamps-studio-stamp-emoji"
+                input type="text" value=stampKeywords input=setStampKeywords placeholder="検索キーワード（スペース区切り）" aria-label="キーワード" min-width=0 testId="stamps-studio-stamp-keywords"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=submitAddStamp buttonStyle="filled" testId="stamps-studio-stamp-submit"
+                    text "パックに追加"
+                  button press=closePanel buttonStyle="bordered" testId="stamps-studio-stamp-cancel"
+                    text "閉じる"
+
+            if statsPackId != "" and statsRes.ok
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=6 min-width=0 testId="stamps-studio-stats-panel"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "パックの成績（過去30日・累計）" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=toggleStats(statsPackId) buttonStyle="borderless" testId="stamps-studio-stats-close"
+                    text "閉じる"
+                StatRow(label="追加人数", value=`${statsRes.installCount}`)
+                StatRow(label="送信回数", value=`${statsRes.sendCount}`)
+                StatRow(label="販売数 / 収益", value=`${statsRes.saleCount}回 / ${statsRes.earnings}コイン`)
+                StatRow(label="いいね", value=`${statsRes.likeCount}`)
+                if statsRes.topStampNames.length > 0
+                  text `人気スタンプ: ${statsRes.topStampNames.join(" / ")}` font="-exact-caption1" color="text.secondary" min-width=0
+
+            if pending(studioRes) and studioRes.packs.length == 0
+              text "制作パックを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="stamps-studio-loading"
+            else if studioRes.packs.length == 0
+              EmptyState(symbol="symbol:compose", title="制作したパックがありません", message="「新規パック作成」からオリジナルのスタンプパックを作り始めましょう。")
+                button press=toggleCreate buttonStyle="filled" testId="stamps-studio-empty-create"
+                  text "新しいパックを作る"
+            else
+              for p in studioRes.packs key=p.id
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stamps-studio-pack-${p.id}`
+                  StampPackRowCard(pack=p, cardTestId=`stamps-studio-pack-card-${p.id}`, openRoute=openRoute)
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `状態: ${p.statusLabel != "" ? p.statusLabel : "不明"} ・ 送信 ${p.sendCount}回` font="-exact-caption1" color=(p.status == 4 or p.status == 5 ? "status.danger" : "text.secondary") flex="1 1 8rem" min-width=0
+                    row flex-wrap="wrap" gap=6 min-width=0
+                      if p.status == 1 or p.status == 4 or p.status == 5
+                        button press=submitPackForReview(p.id) buttonStyle="filled" testId=`stamps-studio-submit-${p.id}`
+                          text (studioRes.profile.trusted ? "公開する" : "審査に出す")
+                        button press=openAddStampPanel(p.id) buttonStyle="bordered" testId=`stamps-studio-add-${p.id}`
+                          text "スタンプ追加"
+                        button press=openEditPanel(p.id, p.name, p.tagsText, p.price) buttonStyle="bordered" testId=`stamps-studio-edit-${p.id}`
+                          text "編集"
+                        button press=deleteDraftPack(p.id) buttonStyle="bordered" destructive=true disabled=busy testId=`stamps-studio-delete-${p.id}`
+                          text "削除"
+                      else
+                        button press=unpublishPack(p.id) buttonStyle="bordered" disabled=busy testId=`stamps-studio-unpublish-${p.id}`
+                          text (p.status == 2 ? "審査を取り下げる" : "公開をやめる")
+                      button press=toggleStats(p.id) buttonStyle="borderless" testId=`stamps-studio-stats-btn-${p.id}`
+                        text "成績"
+
+      dialog id="stamps-studio-reject-dialog" aria-label="パックを却下する" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text `「${rejectPackName}」を却下` font="-exact-headline" color="text.primary" min-width=0
+          text "却下理由（クリエイターに通知されます）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=rejectReason input=setRejectReason rows=3 maxlength=500 placeholder="例: 視認しにくい画像やガイドライン違反が含まれています" aria-label="却下理由" min-width=0 testId="stamps-studio-reject-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="stamps-studio-reject-dialog" command="close" buttonStyle="bordered" testId="stamps-studio-reject-cancel"
+              text "キャンセル"
+            button press=confirmRejectPack buttonStyle="bordered" destructive=true testId="stamps-studio-reject-confirm"
+              text "却下を確定"
+
+component StampDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state reviewRating = 5
+  state reviewDraft = ""
+  state reportCategory = "copyright"
+  state reportReason = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource detailRes = stampsLoadPackDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape StampPackDetailResult else empty()
+  resource communityRes = stampsLoadPackCommunity(itemId, authGen) when authGen > 0 and itemId != "" as shape StampPackCommunityResult else empty()
+
+  mutation packMut as shape StampPackMutationResult refreshes detailRes then afterPackMut
+  mutation actOp as shape StampActionResult refreshes detailRes, communityRes then afterActOp
+
+  derive busy = pending(packMut) or pending(actOp)
+  derive packId = detailRes.pack.id != "" ? detailRes.pack.id : itemId
+  derive activeNotice = noticeText != "" ? noticeText : detailRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (detailRes.error != "")
+
+  action reloadAll
+    noticeText = ""
+    noticeIsError = false
+    refresh detailRes
+    refresh communityRes
+
+  action installFreeOrOwned
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsInstallPack(packId)
+
+  action confirmPurchase
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsPurchasePack(packId, detailRes.pack.price, isMinor)
+
+  action attemptMinorBlockedPurchase
+    noticeText = "未成年保護モードが有効なため、有料スタンプパックの購入はできません。"
+    noticeIsError = true
+
+  action requestUninstall
+    if packId != "" and not busy
+      if detailRes.pack.status != 3
+        showModal("stamps-detail-uninstall-dialog")
+      else
+        noticeText = ""
+        noticeIsError = false
+        send actOp = stampsUninstallPack(packId)
+
+  action confirmUninstall
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsUninstallPack(packId)
+
+  action submitPackFromDetail
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsSubmitPack(packId)
+
+  action unpublishPackFromDetail
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send packMut = stampsUnpublishPack(packId)
+
+  action toggleStampFavorite(stampId: string, currentlyFavorited: bool)
+    if stampId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsToggleFavoriteStamp(stampId, currentlyFavorited)
+
+  action saveStampToLibrary(stampId: string)
+    if stampId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsSaveStamp(stampId, isMinor)
+
+  action togglePackLike
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsTogglePackLike(packId, communityRes.viewerLiked)
+
+  action setRating(r: number)
+    reviewRating = r
+
+  action editReview(v: string)
+    reviewDraft = v
+
+  action submitReview
+    if packId != "" and not busy
+      if reviewDraft.trim() == ""
+        noticeText = "レビューコメントを入力してください。"
+        noticeIsError = true
+      else
+        noticeText = ""
+        noticeIsError = false
+        send actOp = stampsPostPackReview(packId, reviewRating, reviewDraft)
+
+  action deleteReview(commentId: string)
+    if commentId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsDeletePackReview(commentId)
+
+  action openReportModal
+    reportCategory = "copyright"
+    reportReason = ""
+    showModal("stamps-detail-report-dialog")
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action submitReport
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = stampsReportPack(packId, reportCategory, reportReason)
+      close("stamps-detail-report-dialog")
+
+  action afterPackMut
+    match packMut
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action afterActOp
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if res.action == "review"
+            reviewDraft = ""
+            reviewRating = 5
+          if res.action == "report"
+            reportReason = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="stamps-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="stamps-detail-back"
+          image "symbol:back"
+        text (detailRes.pack.name != "" ? detailRes.pack.name : "スタンプパック詳細") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openReportModal aria-label="このパックを通報" testId="stamps-detail-header-report"
+          image "symbol:alert"
+        button press=openRoute("/stamps/passport") aria-label="マイスタンプ" testId="stamps-detail-header-passport"
+          image "symbol:bookmark"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="stamps-detail-notice")
+
+          if pending(detailRes) and not detailRes.found
+            text "スタンプパックを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="stamps-detail-loading"
+          else if not detailRes.found
+            EmptyState(symbol="symbol:package", title="パックが見つかりません", message="公開が終了したか、指定されたIDが正しくない可能性があります。")
+              button press=openRoute("/stamps") buttonStyle="filled" testId="stamps-detail-notfound-store"
+                text "ストアへ戻る"
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stamps-detail-hero"
+              row flex-wrap="wrap" align-items="center" gap=12 min-width=0
+                if detailRes.pack.coverUrl != ""
+                  image detailRes.pack.coverUrl alt=detailRes.pack.name width=80 height=80 object-fit="contain" border-radius=14
+                else
+                  column width=80 height=80 border-radius=14 background-color="surface.subtle" align-items="center" justify-content="center"
+                    image "symbol:package" font-size="2rem" color="accent.fill" aria-hidden=true
+                column flex="1 1 10rem" min-width=0 gap=4
+                  row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                    text detailRes.pack.name font="-exact-headline" color="text.primary" min-width=0 testId="stamps-detail-name"
+                    if detailRes.pack.official
+                      text "公式" font="-exact-caption2" font-weight=700 color="accent.fill"
+                    if detailRes.pack.animated
+                      text "うごく" font="-exact-caption2" font-weight=700 color="accent.fill"
+                  text `制作: ${detailRes.pack.creatorName}${detailRes.pack.creatorHandle != "" ? ` (@${detailRes.pack.creatorHandle})` : ""}` font="-exact-subheadline" color="text.secondary" min-width=0 testId="stamps-detail-creator"
+                  text `${detailRes.pack.stampCount}個 ・ ${detailRes.pack.stateLabel}` font="-exact-caption1" font-weight=700 color=(detailRes.pack.installed or detailRes.pack.owned ? "status.success" : "accent.fill") min-width=0
+              if detailRes.description != ""
+                text detailRes.description font="-exact-subheadline" color="text.primary" min-width=0 testId="stamps-detail-description"
+              if detailRes.pack.tagsText != ""
+                text detailRes.pack.tagsText font="-exact-caption1" color="accent.fill" min-width=0
+              StatRow(label="追加した人 / 送信回数", value=`${detailRes.pack.installCount}人 / ${detailRes.pack.sendCount}回`)
+              if detailRes.pack.publishedAtLabel != ""
+                StatRow(label="公開日", value=detailRes.pack.publishedAtLabel)
+
+              if detailRes.review.hasReview or detailRes.pack.status != 3
+                column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId="stamps-detail-review-status"
+                  text `公開ステータス: ${detailRes.pack.statusLabel != "" ? detailRes.pack.statusLabel : "不明"}` font="-exact-caption1" font-weight=700 color=(detailRes.pack.status == 4 or detailRes.pack.status == 5 ? "status.danger" : "accent.fill")
+                  if detailRes.review.note != ""
+                    text `モデレーターメモ: ${detailRes.review.note}` font="-exact-footnote" color="status.danger" min-width=0
+
+              if detailRes.minorNotice != ""
+                column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="status.danger" gap=4 min-width=0 testId="stamps-detail-minor-blocked"
+                  text "未成年保護モード: 購入制限" font="-exact-footnote" font-weight=700 color="status.danger"
+                  text detailRes.minorNotice font="-exact-footnote" color="text.secondary" min-width=0
+
+              row flex-wrap="wrap" gap=8 min-width=0 testId="stamps-detail-actions"
+                if detailRes.pack.installed
+                  button press=requestUninstall buttonStyle="bordered" destructive=true disabled=busy testId="stamps-detail-uninstall-btn"
+                    text "マイスタンプから外す"
+                else if detailRes.pack.price == 0 or detailRes.pack.owned
+                  button press=installFreeOrOwned buttonStyle="filled" testId="stamps-detail-install-btn"
+                    text (detailRes.pack.owned ? "もう一度追加する" : "無料で追加する")
+                else if detailRes.minorPurchaseBlocked
+                  button press=attemptMinorBlockedPurchase buttonStyle="bordered" disabled=true testId="stamps-detail-purchase-blocked-btn"
+                    text `${detailRes.pack.price}コインで購入（未成年保護により制限中）`
+                else
+                  button commandfor="stamps-detail-purchase-dialog" command="show-modal" buttonStyle="filled" testId="stamps-detail-buy-btn"
+                    text `${detailRes.pack.price}コインで購入して追加`
+
+                button press=togglePackLike buttonStyle=(communityRes.viewerLiked ? "filled" : "bordered") testId="stamps-detail-like-btn"
+                  image (communityRes.viewerLiked ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                  text `いいね ${communityRes.likeCount > 0 ? communityRes.likeCount : detailRes.pack.likeCount}`
+
+                button press=openReportModal buttonStyle="bordered" testId="stamps-detail-report-btn"
+                  image "symbol:alert" font-size="-exact-subheadline"
+                  text (detailRes.reportedInSession ? "通報済み" : "通報する")
+
+                button press=reloadAll buttonStyle="borderless" aria-label="更新" testId="stamps-detail-refresh"
+                  image "symbol:refresh"
+
+              if detailRes.pack.canManage
+                row flex-wrap="wrap" gap=8 min-width=0 testId="stamps-detail-manage-row"
+                  if detailRes.pack.status == 1 or detailRes.pack.status == 4 or detailRes.pack.status == 5
+                    button press=submitPackFromDetail buttonStyle="bordered" disabled=busy testId="stamps-detail-studio-submit"
+                      text "審査に出す / 公開"
+                  else
+                    button press=unpublishPackFromDetail buttonStyle="bordered" disabled=busy testId="stamps-detail-studio-unpublish"
+                      text "公開を取り下げる"
+                  button press=openRoute("/stamps/scan") buttonStyle="borderless" testId="stamps-detail-open-studio"
+                    text "スタジオで編集"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stamps-detail-stickers-card"
+              text `スタンプ一覧 (${detailRes.stamps.length}個)` font="-exact-headline" color="text.primary"
+              if detailRes.stamps.length == 0
+                text "このパックにはまだスタンプが登録されていません。" font="-exact-footnote" color="text.secondary"
+              else
+                for s in detailRes.stamps key=s.id
+                  row flex-wrap="wrap" align-items="center" gap=10 padding=10 border-radius=12 background-color="surface.subtle" min-width=0 testId=`stamps-detail-stamp-${s.id}`
+                    if s.imageUrl != ""
+                      image s.imageUrl alt=s.name width=56 height=56 object-fit="contain" border-radius=8
+                    else
+                      column width=56 height=56 border-radius=8 background-color="surface.card" align-items="center" justify-content="center"
+                        image "symbol:emoji" font-size="1.5rem" color="accent.fill" aria-hidden=true
+                    column flex="1 1 8rem" min-width=0 gap=2
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text `${s.emoji != "" ? `${s.emoji} ` : ""}${s.name}` font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                        if s.animated
+                          text "うごく" font="-exact-caption2" color="accent.fill"
+                        if s.pendingReview
+                          text "審査待ち" font="-exact-caption2" color="status.danger"
+                      if s.keywordsText != ""
+                        text s.keywordsText font="-exact-caption2" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=6 min-width=0
+                      button press=toggleStampFavorite(s.id, s.favorited) buttonStyle=(s.favorited ? "filled" : "bordered") testId=`stamps-detail-fav-${s.id}`
+                        image (s.favorited ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                        text (s.favorited ? "お気に入り済" : "お気に入り")
+                      button press=saveStampToLibrary(s.id) buttonStyle="bordered" disabled=busy testId=`stamps-detail-save-${s.id}`
+                        image "symbol:download" font-size="-exact-subheadline"
+                        text "保存"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stamps-detail-reviews-card"
+              text `レビュー・コメント (${communityRes.comments.length}件)` font="-exact-headline" color="text.primary"
+              if communityRes.commentsEnabled
+                column gap=8 min-width=0
+                  row flex-wrap="wrap" align-items="center" gap=6 min-width=0 testId="stamps-detail-rating-row"
+                    text "評価:" font="-exact-footnote" color="text.secondary"
+                    for r in [1, 2, 3, 4, 5] key=r
+                      button press=setRating(r) buttonStyle=(reviewRating == r ? "filled" : "bordered") testId=`stamps-detail-rate-${r}`
+                        text `★${r}`
+                  textarea value=reviewDraft input=editReview rows=2 maxlength=950 placeholder="使ってみた感想やおすすめの使い方を書こう！" aria-label="レビューを入力" min-width=0 testId="stamps-detail-review-input"
+                  button press=submitReview buttonStyle="filled" testId="stamps-detail-review-submit"
+                    text (pending(actOp) ? "送信中…" : "レビューを投稿")
+              if communityRes.comments.length == 0
+                text "まだレビューはありません。最初の感想を投稿してみませんか？" font="-exact-footnote" color="text.secondary"
+              else
+                for c in communityRes.comments key=c.id
+                  column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId=`stamps-detail-comment-${c.id}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${c.authorName}${c.authorHandle != "" ? ` (@${c.authorHandle})` : ""}` font="-exact-caption1" font-weight=700 color="text.primary" flex="1 1 8rem" min-width=0
+                      if c.createdAtLabel != ""
+                        text c.createdAtLabel font="-exact-caption2" color="text.secondary"
+                    text c.text white-space="pre-wrap" font="-exact-subheadline" color="text.primary" min-width=0
+                    if c.isAuthor
+                      button press=deleteReview(c.id) buttonStyle="borderless" destructive=true disabled=busy testId=`stamps-detail-comment-del-${c.id}`
+                        text "削除する"
+
+            if detailRes.creatorPacks.length > 0
+              column gap=8 min-width=0 testId="stamps-detail-creator-packs"
+                text `${detailRes.pack.creatorName} のほかのパック` font="-exact-headline" color="text.primary"
+                for cp in detailRes.creatorPacks key=cp.id
+                  StampPackRowCard(pack=cp, cardTestId=`stamps-detail-sibling-${cp.id}`, openRoute=openRoute)
+
+      dialog id="stamps-detail-purchase-dialog" role="alertdialog" aria-label="コインで購入する"
+        text `「${detailRes.pack.name}」を ${detailRes.pack.price}コインで購入し、マイスタンプに追加しますか？`
+        button press=confirmPurchase commandfor="stamps-detail-purchase-dialog" command="close" testId="stamps-detail-purchase-confirm"
+          text `${detailRes.pack.price}コインで購入`
+        button commandfor="stamps-detail-purchase-dialog" command="close" testId="stamps-detail-purchase-cancel"
+          text "キャンセル"
+
+      dialog id="stamps-detail-uninstall-dialog" role="alertdialog" aria-label="このパックを外しますか？"
+        text `「${detailRes.pack.name}」は現在ストアで公開されていないため、外すと再度追加できなくなる場合があります。`
+        button press=confirmUninstall destructive=true commandfor="stamps-detail-uninstall-dialog" command="close" testId="stamps-detail-uninstall-confirm"
+          text "外す"
+        button commandfor="stamps-detail-uninstall-dialog" command="close" testId="stamps-detail-uninstall-cancel"
+          text "キャンセル"
+
+      dialog id="stamps-detail-report-dialog" aria-label="スタンプパックを通報" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "スタンプパックを通報" font="-exact-headline" color="text.primary" min-width=0
+          text `対象: ${detailRes.pack.name != "" ? detailRes.pack.name : packId}` font="-exact-footnote" color="text.secondary" min-width=0
+          text "通報の理由" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          select value=reportCategory change=setReportCategory aria-label="通報の理由" min-width=0 testId="stamps-detail-report-category"
+            option "著作権の侵害・無断転載" value="copyright"
+            option "スパム・迷惑行為" value="spam"
+            option "いやがらせ・いじめ" value="harassment"
+            option "差別・ヘイトスピーチ" value="hate"
+            option "性的なコンテンツ" value="sexual"
+            option "暴力的・危険な表現" value="violence"
+            option "違法・危険な行為" value="illegal"
+            option "なりすまし" value="impersonation"
+            option "その他" value="other"
+          text "詳しい状況（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=reportReason input=editReportReason rows=3 maxlength=1000 placeholder="問題のあるスタンプや詳細があれば記入してください" aria-label="通報の詳細" min-width=0 testId="stamps-detail-report-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="stamps-detail-report-dialog" command="close" buttonStyle="bordered" testId="stamps-detail-report-cancel"
+              text "キャンセル"
+            button press=submitReport buttonStyle="filled" testId="stamps-detail-report-submit"
+              text "通報を送信"

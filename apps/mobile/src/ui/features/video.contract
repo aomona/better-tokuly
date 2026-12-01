@@ -1,0 +1,1498 @@
+use EmptyState from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape VideoCardItem
+  id: string
+  shortId: string
+  title: string
+  thumbnailUrl: string
+  previewUrl: string
+  durationSeconds: number
+  durationLabel: string
+  channelId: string
+  channelHandle: string
+  channelName: string
+  channelIconUrl: string
+  channelVerified: bool
+  viewCount: number
+  likeCount: number
+  commentCount: number
+  publishedAtLabel: string
+  category: number
+  categoryLabel: string
+  visibility: number
+  status: number
+  processing: number
+  origin: number
+  ageRestricted: bool
+  watched: bool
+  resumePositionSeconds: number
+
+shape VideoFeedResult
+  feedKind: string
+  category: number
+  videos: VideoCardItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape VideoRenditionItem
+  name: string
+  width: number
+  height: number
+  bitrateKbps: number
+  codec: string
+  url: string
+  label: string
+
+shape VideoSubtitleItem
+  id: string
+  language: string
+  label: string
+  url: string
+  isDefault: bool
+  formatLabel: string
+  cueCount: number
+
+shape VideoChapterItem
+  startSeconds: number
+  timeLabel: string
+  title: string
+
+shape VideoDetailResult
+  found: bool
+  id: string
+  shortId: string
+  title: string
+  description: string
+  tagsLabel: string
+  game: string
+  durationSeconds: number
+  durationLabel: string
+  viewCount: number
+  likeCount: number
+  dislikeCount: number
+  commentCount: number
+  publishedAtLabel: string
+  category: number
+  categoryLabel: string
+  visibility: number
+  audienceLabel: string
+  ageRestricted: bool
+  commentsEnabled: bool
+  allowLink: bool
+  statusLabel: string
+  processingLabel: string
+  channelId: string
+  channelHandle: string
+  channelName: string
+  channelIconUrl: string
+  channelVerified: bool
+  channelSubscriberCount: number
+  isOwner: bool
+  rating: number
+  inWatchLater: bool
+  subscribed: bool
+  notificationLevel: number
+  resumePositionSeconds: number
+  playbackBlocked: bool
+  playbackBlockReason: string
+  playbackUrl: string
+  hlsUrl: string
+  mp4Url: string
+  posterUrl: string
+  videoWidth: number
+  videoHeight: number
+  frameRate: number
+  hasAudio: bool
+  loudnessLufs: number
+  resolutionLabel: string
+  renditions: VideoRenditionItem[]
+  subtitles: VideoSubtitleItem[]
+  chapters: VideoChapterItem[]
+  related: VideoCardItem[]
+  error: string
+
+shape VideoCreateResult
+  ok: bool
+  videoId: string
+  shortId: string
+  title: string
+  statusLabel: string
+  error: string
+
+shape VideoRateResult
+  ok: bool
+  rating: number
+  likeCount: number
+  error: string
+
+shape VideoPartyMemberItem
+  id: string
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  role: number
+  roleLabel: string
+  isGuest: bool
+  isSelf: bool
+  joinedAtLabel: string
+
+shape VideoPartyMessageItem
+  id: string
+  senderName: string
+  senderRoleLabel: string
+  isGuest: bool
+  text: string
+  stampName: string
+  sentAtLabel: string
+
+shape VideoPartyResult
+  found: bool
+  joined: bool
+  partyId: string
+  code: string
+  inviteUrl: string
+  videoId: string
+  videoShortId: string
+  videoTitle: string
+  playbackUrl: string
+  playing: bool
+  positionSeconds: number
+  positionLabel: string
+  rate: number
+  sequence: number
+  updatedAtMs: number
+  updatedAtLabel: string
+  serverTimeMs: number
+  allowGuests: bool
+  memberCount: number
+  maxMembers: number
+  ended: bool
+  endedAtLabel: string
+  selfMemberId: string
+  selfRole: number
+  selfRoleLabel: string
+  canControlPlayback: bool
+  realtimeTopic: string
+  members: VideoPartyMemberItem[]
+  messages: VideoPartyMessageItem[]
+  error: string
+
+shape VideoPartyJoinResult
+  ok: bool
+  partyId: string
+  code: string
+  videoId: string
+  memberCount: number
+  realtimeTopic: string
+  error: string
+
+shape VideoClipItem
+  id: string
+  shortId: string
+  title: string
+  creatorId: string
+  creatorHandle: string
+  creatorName: string
+  channelId: string
+  channelHandle: string
+  channelName: string
+  streamId: string
+  videoId: string
+  sourceTitle: string
+  startSeconds: number
+  startLabel: string
+  durationSeconds: number
+  durationLabel: string
+  status: number
+  statusLabel: string
+  thumbnailUrl: string
+  playbackUrl: string
+  hlsUrl: string
+  mp4Url: string
+  visibility: number
+  likeCount: number
+  canDelete: bool
+  createdAtLabel: string
+
+shape VideoClipsResult
+  filterKind: string
+  filterValue: string
+  clips: VideoClipItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape VideoClipDetailResult
+  found: bool
+  id: string
+  shortId: string
+  title: string
+  creatorId: string
+  creatorHandle: string
+  creatorName: string
+  channelId: string
+  channelHandle: string
+  channelName: string
+  streamId: string
+  videoId: string
+  sourceTitle: string
+  startSeconds: number
+  startLabel: string
+  durationSeconds: number
+  durationLabel: string
+  status: number
+  statusLabel: string
+  thumbnailUrl: string
+  playbackUrl: string
+  hlsUrl: string
+  mp4Url: string
+  resolutionLabel: string
+  likeCount: number
+  canDelete: bool
+  createdAtLabel: string
+  renditions: VideoRenditionItem[]
+  error: string
+
+shape VideoChannelItem
+  id: string
+  handle: string
+  name: string
+  iconUrl: string
+  verified: bool
+  subscriberCount: number
+  subscriberLabel: string
+  videoCount: number
+  viewCount: number
+  description: string
+  subscribed: bool
+  notificationLevel: number
+  isOwner: bool
+  isDefault: bool
+
+shape VideoChannelsResult
+  tabKind: string
+  channels: VideoChannelItem[]
+  maxChannels: number
+  error: string
+
+shape VideoChannelLinkItem
+  title: string
+  url: string
+
+shape VideoPlaylistItem
+  id: string
+  shortId: string
+  title: string
+  description: string
+  itemCount: number
+  visibilityLabel: string
+  thumbnailUrl: string
+
+shape VideoChannelDetailResult
+  found: bool
+  id: string
+  handle: string
+  name: string
+  iconUrl: string
+  bannerUrl: string
+  verified: bool
+  description: string
+  subscriberCount: number
+  subscriberLabel: string
+  videoCount: number
+  viewCount: number
+  createdAtLabel: string
+  trailerVideoId: string
+  isOwner: bool
+  isDefault: bool
+  subscribed: bool
+  notificationLevel: number
+  links: VideoChannelLinkItem[]
+  videos: VideoCardItem[]
+  playlists: VideoPlaylistItem[]
+  error: string
+
+shape VideoSubscribeResult
+  ok: bool
+  subscribed: bool
+  notificationLevel: number
+  subscriberCount: number
+  error: string
+
+shape VideoCreateChannelResult
+  ok: bool
+  channelId: string
+  handle: string
+  name: string
+  error: string
+
+shape VideoActionReply
+  ok: bool
+  error: string
+
+fn videoToNum(raw: string, fallback: number): number =
+  match parseNumber(raw) { case some(v) => v, case none => fallback }
+
+component VideoCardRow
+  props
+    item: VideoCardItem
+    openRoute: action
+    cardId: string
+  view
+    button press=openRoute(`/video/${item.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=cardId
+      column width="100%" min-width=0 gap=8 align-items="stretch"
+        if item.thumbnailUrl != ""
+          image item.thumbnailUrl alt=item.title width="100%" height=160 object-fit="cover" border-radius=10
+        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+          text item.title font="-exact-headline" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+          if item.durationLabel != "" and item.durationSeconds > 0
+            text item.durationLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+        row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+          if item.channelName != ""
+            text `${item.channelName}${item.channelVerified ? " ✓" : ""}` font="-exact-subheadline" color="text.secondary" min-width=0
+          text `${item.viewCount}回視聴` font="-exact-caption1" color="text.secondary"
+          if item.publishedAtLabel != ""
+            text item.publishedAtLabel font="-exact-caption1" color="text.secondary"
+          if item.categoryLabel != "" and item.category > 0
+            text item.categoryLabel font="-exact-caption1" color="accent.fill"
+          if item.watched
+            text "視聴済み" font="-exact-caption1" font-weight=700 color="status.success"
+          if item.ageRestricted
+            text "18+" font="-exact-caption1" font-weight=700 color="status.danger"
+
+component VideoFeedScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state feedKind = "home"
+  state category = 0
+
+  resource feedData = videoLoadFeed(feedKind, category, isMinor, authGen) when authGen > 0 as shape VideoFeedResult else empty()
+
+  action setFeedKind(next: string)
+    feedKind = next
+
+  action pickCategory(val: string)
+    category = videoToNum(val, 0)
+
+  action reloadFeed
+    refresh feedData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-feed-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="video-feed-back"
+          image "symbol:back"
+        text "動画" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/video/new") aria-label="動画を投稿" testId="video-feed-new-btn"
+          image "symbol:add"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="年齢制限のある動画はフィードに表示されません。", badge="保護中", cardId="video-feed-minor-card")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="video-feed-nav-links"
+            button press=openRoute("/video/new") buttonStyle="bordered" testId="video-feed-go-new"
+              text "動画を投稿"
+            button press=openRoute("/clips") buttonStyle="bordered" testId="video-feed-go-clips"
+              text "クリップ"
+            button press=openRoute("/channels") buttonStyle="bordered" testId="video-feed-go-channels"
+              text "チャンネル"
+
+          row flex-wrap="wrap" gap=8 align-items="center" min-width=0 testId="video-feed-tabs"
+            button press=setFeedKind("home") buttonStyle=(feedKind == "home" ? "filled" : "bordered") testId="video-feed-tab-home"
+              text "おすすめ"
+            button press=setFeedKind("subscriptions") buttonStyle=(feedKind == "subscriptions" ? "filled" : "bordered") testId="video-feed-tab-subs"
+              text "登録チャンネル"
+            button press=setFeedKind("trending") buttonStyle=(feedKind == "trending" ? "filled" : "bordered") testId="video-feed-tab-trending"
+              text "急上昇"
+            button press=reloadFeed buttonStyle="borderless" aria-label="更新" testId="video-feed-refresh"
+              image "symbol:refresh"
+
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0
+            text "ジャンル" font="-exact-subheadline" font-weight=600 color="text.primary" flex="1 1 6rem" min-width=0
+            select value=`${category}` change=pickCategory aria-label="ジャンル" testId="video-feed-category" min-width=0
+              option "すべて" value="0"
+              option "ゲーム" value="1"
+              option "雑談" value="2"
+              option "音楽" value="3"
+              option "エンタメ" value="4"
+              option "日常" value="5"
+              option "旅行" value="6"
+              option "グルメ" value="7"
+              option "スポーツ" value="8"
+              option "教育" value="9"
+              option "テック" value="10"
+              option "アート" value="11"
+              option "ペット" value="12"
+              option "ニュース" value="13"
+              option "その他" value="14"
+
+          ActionNotice(message=feedData.error, isError=true, noticeId="video-feed-error")
+
+          if pending(feedData) and feedData.videos.length == 0
+            column padding=20 align-items="center" min-width=0 testId="video-feed-loading"
+              text "動画を読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if feedData.videos.length == 0
+            EmptyState(symbol="symbol:play", title="動画がまだありません", message=(feedKind == "subscriptions" ? "チャンネルを登録すると、新着動画がここに届きます。" : "新しい動画を投稿するか、再読み込みしてみてください。"))
+              button press=openRoute("/video/new") testId="video-feed-empty-new"
+                text "動画を投稿する"
+          else
+            column gap=10 min-width=0 testId="video-feed-list"
+              for v in feedData.videos key=v.id
+                VideoCardRow(item=v, openRoute=openRoute, cardId=`video-feed-card-${v.id}`)
+
+component VideoNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state selectedChannelId = ""
+  state assetId = ""
+  state title = ""
+  state description = ""
+  state categoryStr = "0"
+  state visibilityStr = "1"
+  state tagsText = ""
+  state game = ""
+  state ageRestricted = false
+  state commentsEnabled = true
+  state publishNow = true
+  state showNewChannel = false
+  state newChHandle = ""
+  state newChName = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+  state createdVideoId = ""
+
+  resource myChannels = videoLoadMyChannels(authGen) when authGen > 0 as shape VideoChannelsResult else empty()
+
+  mutation createOp as shape VideoCreateResult then afterCreate
+  mutation channelOp as shape VideoCreateChannelResult refreshes myChannels then afterCreateChannel
+
+  derive effectiveChannelId = selectedChannelId != "" ? selectedChannelId : match myChannels.channels.at(0) { case some(ch) => ch.id, case none => "" }
+
+  action pickChannel(val: string)
+    selectedChannelId = val
+
+  action editAssetId(v: string)
+    assetId = v
+
+  action editTitle(v: string)
+    title = v
+
+  action editDescription(v: string)
+    description = v
+
+  action pickCategory(val: string)
+    categoryStr = val
+
+  action pickVisibility(val: string)
+    visibilityStr = val
+
+  action editTags(v: string)
+    tagsText = v
+
+  action editGame(v: string)
+    game = v
+
+  action toggleAgeRestricted(nextVal: bool)
+    ageRestricted = isMinor ? false : nextVal
+
+  action toggleCommentsEnabled(nextVal: bool)
+    commentsEnabled = nextVal
+
+  action togglePublishNow(nextVal: bool)
+    publishNow = nextVal
+
+  action toggleNewChannelForm
+    showNewChannel = not showNewChannel
+
+  action editNewChHandle(v: string)
+    newChHandle = v
+
+  action editNewChName(v: string)
+    newChName = v
+
+  action submitNewChannel
+    if not pending(channelOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send channelOp = videoCreateChannel(newChHandle.trim(), newChName.trim(), "")
+
+  action afterCreateChannel
+    match channelOp
+      case some(res)
+        if res.ok
+          selectedChannelId = res.channelId
+          newChHandle = ""
+          newChName = ""
+          showNewChannel = false
+          noticeMsg = `チャンネル「${res.name}」を作成しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action submitVideo
+    if not pending(createOp)
+      noticeMsg = ""
+      noticeIsError = false
+      let catNum = videoToNum(categoryStr, 0)
+      let visNum = videoToNum(visibilityStr, 1)
+      let effectiveAge = isMinor ? false : ageRestricted
+      send createOp = videoCreate(effectiveChannelId, assetId.trim(), title.trim(), description.trim(), catNum, visNum, tagsText.trim(), game.trim(), effectiveAge, commentsEnabled, publishNow)
+
+  action afterCreate
+    match createOp
+      case some(res)
+        if res.ok
+          createdVideoId = res.videoId
+          noticeMsg = `動画「${res.title}」を作成しました（${res.statusLabel}）。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-new-screen"
+      SubRouteHeader(title="動画を投稿", back=back, backId="video-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="video-new-notice")
+          ActionNotice(message=myChannels.error, isError=true, noticeId="video-new-channels-error")
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="年齢制限設定は無効化され、安全な公開設定で投稿されます。", badge="保護中", cardId="video-new-minor-card")
+
+          if createdVideoId != ""
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="status.success" gap=8 min-width=0 testId="video-new-created-card"
+              text "投稿の準備が完了しました" font="-exact-headline" color="status.success" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openRoute(`/video/${createdVideoId}`) buttonStyle="filled" testId="video-new-open-created"
+                  text "動画ページを開く"
+                button press=openRoute("/video") buttonStyle="bordered" testId="video-new-back-feed"
+                  text "動画フィードへ"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-new-channel-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "投稿先チャンネル" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=toggleNewChannelForm buttonStyle="borderless" testId="video-new-toggle-channel"
+                text (showNewChannel ? "閉じる" : "チャンネル新規作成")
+            if myChannels.channels.length == 0
+              text "まだチャンネルがありません。下のフォームからチャンネルを作成してください。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              select value=effectiveChannelId change=pickChannel aria-label="投稿先チャンネル" testId="video-new-channel-select" min-width=0
+                for ch in myChannels.channels key=ch.id
+                  option `${ch.name} (@${ch.handle})` value=ch.id
+            if showNewChannel or myChannels.channels.length == 0
+              column gap=8 padding-top=6 min-width=0 testId="video-new-channel-form"
+                input type="text" value=newChHandle input=editNewChHandle placeholder="チャンネルハンドル (例: mychannel)" aria-label="チャンネルハンドル" autocapitalize="none" autocorrect="off" testId="video-new-ch-handle"
+                input type="text" value=newChName input=editNewChName placeholder="チャンネル名" aria-label="チャンネル名" testId="video-new-ch-name"
+                button press=submitNewChannel buttonStyle="bordered" testId="video-new-ch-submit"
+                  text (pending(channelOp) ? "作成中..." : "チャンネルを作成")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-new-form-card"
+            text "動画情報" font="-exact-headline" color="text.primary" min-width=0
+            text "動画アセットID" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=assetId input=editAssetId placeholder="例: asset_12345" aria-label="動画アセットID" autocapitalize="none" autocorrect="off" testId="video-new-asset-input"
+            button press=openRoute("/me/media/upload") buttonStyle="borderless" testId="video-new-upload-media"
+              text "メディアからアップロードする"
+
+            text "タイトル" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=title input=editTitle maxlength=100 placeholder="動画のタイトル（必須）" aria-label="タイトル" testId="video-new-title-input"
+
+            text "説明" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=description input=editDescription maxlength=5000 placeholder="動画の内容や見どころ" aria-label="説明" testId="video-new-desc-input"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "カテゴリ" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=categoryStr change=pickCategory aria-label="カテゴリ" testId="video-new-category-select" min-width=0
+                option "未選択" value="0"
+                option "ゲーム" value="1"
+                option "雑談" value="2"
+                option "音楽" value="3"
+                option "エンタメ" value="4"
+                option "日常" value="5"
+                option "旅行" value="6"
+                option "グルメ" value="7"
+                option "スポーツ" value="8"
+                option "教育" value="9"
+                option "テック" value="10"
+                option "アート" value="11"
+                option "ペット" value="12"
+                option "ニュース" value="13"
+                option "その他" value="14"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "公開範囲" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=visibilityStr change=pickVisibility aria-label="公開範囲" testId="video-new-visibility-select" min-width=0
+                option "公開" value="1"
+                option "フィード非表示" value="2"
+                option "リンク限定" value="3"
+                option "フォロワー限定" value="6"
+                option "ともだち限定" value="4"
+                option "親しいともだち限定" value="7"
+                option "非公開" value="5"
+
+            text "タグ（カンマ区切り）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=tagsText input=editTags placeholder="例: vlog, 音楽, 解説" aria-label="タグ" testId="video-new-tags-input"
+
+            text "ゲームタイトル（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=game input=editGame placeholder="ゲーム配信・実況の場合" aria-label="ゲームタイトル" testId="video-new-game-input"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "コメントを許可" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              input type="checkbox" switch checked=commentsEnabled change=toggleCommentsEnabled aria-label="コメントを許可" testId="video-new-comments-switch"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "作成後すぐに公開する" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              input type="checkbox" switch checked=publishNow change=togglePublishNow aria-label="作成後すぐに公開する" testId="video-new-publish-switch"
+
+            if not isMinor
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "年齢制限（18歳以上限定）" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                input type="checkbox" switch checked=ageRestricted change=toggleAgeRestricted aria-label="年齢制限" testId="video-new-age-switch"
+
+            button press=submitVideo buttonStyle="filled" testId="video-new-submit"
+              text (pending(createOp) ? "送信中..." : "動画を作成する")
+
+component VideoDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state selectedQuality = ""
+  state selectedStreamUrl = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource videoData = videoLoadDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape VideoDetailResult else empty()
+
+  mutation rateOp as shape VideoRateResult refreshes videoData then afterRate
+  mutation wlOp as shape VideoActionReply refreshes videoData then afterWl
+  mutation subOp as shape VideoSubscribeResult refreshes videoData then afterSub
+
+  derive activePlaybackUrl = selectedStreamUrl != "" ? selectedStreamUrl : videoData.playbackUrl
+  derive activeQualityLabel = selectedQuality != "" ? selectedQuality : (videoData.resolutionLabel != "" ? `自動 (${videoData.resolutionLabel})` : "自動")
+
+  action selectRendition(name: string, url: string)
+    selectedQuality = name
+    selectedStreamUrl = url
+
+  action resetAutoQuality
+    selectedQuality = ""
+    selectedStreamUrl = ""
+
+  action toggleLike
+    if not pending(rateOp) and videoData.id != ""
+      let nextRating = videoData.rating == 2 ? 1 : 2
+      send rateOp = videoRate(videoData.id, nextRating)
+
+  action toggleDislike
+    if not pending(rateOp) and videoData.id != ""
+      let nextRating = videoData.rating == 3 ? 1 : 3
+      send rateOp = videoRate(videoData.id, nextRating)
+
+  action afterRate
+    match rateOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.rating == 2 ? "高評価しました。" : (res.rating == 3 ? "低評価を送信しました。" : "評価を取り消しました。")
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleWatchLater
+    if not pending(wlOp) and videoData.id != ""
+      send wlOp = videoToggleWatchLater(videoData.id, not videoData.inWatchLater)
+
+  action afterWl
+    match wlOp
+      case some(res)
+        if res.ok
+          noticeMsg = videoData.inWatchLater ? "後で見るから削除しました。" : "後で見るに保存しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleSubscribe
+    if not pending(subOp) and videoData.channelId != ""
+      send subOp = videoToggleSubscribe(videoData.channelId, not videoData.subscribed, videoData.notificationLevel, videoData.id)
+
+  action afterSub
+    match subOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.subscribed ? "チャンネル登録しました！" : "チャンネル登録を解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action shareVideo
+    if videoData.id != ""
+      copyText(`/video/${videoData.shortId != "" ? videoData.shortId : videoData.id}`)
+      noticeMsg = "動画リンクをコピーしました。"
+      noticeIsError = false
+
+  action reloadVideo
+    refresh videoData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-detail-screen"
+      SubRouteHeader(title="動画プレイヤー", back=back, backId="video-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="video-detail-notice")
+          ActionNotice(message=videoData.error, isError=true, noticeId="video-detail-error")
+
+          if pending(videoData) and not videoData.found
+            column padding=24 align-items="center" min-width=0 testId="video-detail-loading"
+              text "動画を読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if not videoData.found
+            EmptyState(symbol="symbol:play", title="動画が見つかりません", message="削除されたか、視聴権限がない可能性があります。")
+              button press=reloadVideo buttonStyle="bordered" testId="video-detail-retry"
+                text "再読み込み"
+          else
+            column border-radius=14 overflow="hidden" background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="video-detail-playback-surface"
+              if not videoData.playbackBlocked and activePlaybackUrl != ""
+                if videoData.posterUrl != ""
+                  video src=activePlaybackUrl poster=videoData.posterUrl controls=true playsinline=true width="100%" height=210 testId="video-detail-player"
+                else
+                  video src=activePlaybackUrl controls=true playsinline=true width="100%" height=210 testId="video-detail-player"
+              else
+                column padding=20 gap=8 align-items="center" min-width=0 testId="video-detail-player-fallback"
+                  if videoData.posterUrl != ""
+                    image videoData.posterUrl alt=videoData.title width="100%" height=160 object-fit="cover" border-radius=10
+                  image (videoData.playbackBlocked ? "symbol:lock" : "symbol:play") font-size="2rem" color="accent.fill" aria-hidden=true
+                  text (videoData.playbackBlockReason != "" ? videoData.playbackBlockReason : "再生ソースの準備中です") font="-exact-subheadline" font-weight=600 color="text.primary" text-align="center" min-width=0
+
+            column gap=6 min-width=0
+              text videoData.title font="-exact-title3" font-weight=700 color="text.primary" min-width=0 testId="video-detail-title"
+              row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+                text `${videoData.viewCount}回視聴` font="-exact-caption1" color="text.secondary"
+                if videoData.publishedAtLabel != ""
+                  text videoData.publishedAtLabel font="-exact-caption1" color="text.secondary"
+                if videoData.durationSeconds > 0
+                  text `再生時間 ${videoData.durationLabel}` font="-exact-caption1" color="text.secondary"
+                if videoData.audienceLabel != ""
+                  text videoData.audienceLabel font="-exact-caption1" color="accent.fill"
+                if videoData.ageRestricted
+                  text "18歳以上限定" font="-exact-caption1" font-weight=700 color="status.danger"
+
+            if videoData.channelId != ""
+              column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="video-detail-channel-card"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  button press=openRoute(`/channels/${videoData.channelId}`) flex="1 1 10rem" min-width=0 testId="video-detail-channel-link"
+                    column align-items="flex-start" min-width=0 gap=2
+                      text `${videoData.channelName}${videoData.channelVerified ? " ✓" : ""}` font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                      text `登録者 ${videoData.channelSubscriberCount}人` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                  if not videoData.isOwner
+                    button press=toggleSubscribe buttonStyle=(videoData.subscribed ? "bordered" : "filled") testId="video-detail-subscribe-btn"
+                      text (videoData.subscribed ? "登録済み" : "チャンネル登録")
+
+            row flex-wrap="wrap" gap=8 min-width=0 testId="video-detail-actions"
+              button press=toggleLike buttonStyle=(videoData.rating == 2 ? "filled" : "bordered") testId="video-detail-like-btn"
+                text `いいね (${videoData.likeCount})`
+              button press=toggleDislike buttonStyle=(videoData.rating == 3 ? "filled" : "bordered") testId="video-detail-dislike-btn"
+                text "低評価"
+              button press=toggleWatchLater buttonStyle=(videoData.inWatchLater ? "filled" : "bordered") testId="video-detail-wl-btn"
+                text (videoData.inWatchLater ? "保存済み" : "後で見る")
+              button press=shareVideo buttonStyle="bordered" testId="video-detail-share-btn"
+                text "共有"
+
+            row flex-wrap="wrap" gap=8 min-width=0 testId="video-detail-nav-links"
+              button press=openRoute(`/video/parties/${itemId}`) buttonStyle="filled" testId="video-detail-party-link"
+                text "一緒に見る (パーティー)"
+              button press=openRoute(`/engagement/comments/${itemId}`) buttonStyle="bordered" testId="video-detail-comments-link"
+                text `コメント (${videoData.commentCount})`
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="video-detail-media-meta"
+              text "画質・字幕メタデータ" font="-exact-headline" color="text.primary" min-width=0
+              StatRow(label="現在の画質", value=activeQualityLabel)
+              StatRow(label="解像度 / FPS", value=videoData.resolutionLabel)
+              StatRow(label="音声トラック", value=(videoData.hasAudio ? "あり" : "なし"))
+              if videoData.renditions.length > 0
+                column gap=6 min-width=0
+                  text "画質ストリーム" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=resetAutoQuality buttonStyle=(selectedStreamUrl == "" ? "filled" : "bordered") testId="video-detail-quality-auto"
+                      text "自動"
+                    for r in videoData.renditions key=r.name
+                      button press=selectRendition(r.name, r.url) buttonStyle=(selectedQuality == r.name ? "filled" : "bordered") testId=`video-detail-quality-${r.name}`
+                        text r.label
+              column gap=6 min-width=0 testId="video-detail-captions"
+                text `字幕トラック (${videoData.subtitles.length})` font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                if videoData.subtitles.length == 0
+                  text "字幕トラックはありません" font="-exact-caption1" color="text.secondary" min-width=0
+                else
+                  for s in videoData.subtitles key=s.id
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId=`video-detail-subtitle-${s.id}`
+                      text `${s.label} (${s.language})` font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                      text `${s.formatLabel} · ${s.cueCount}件${s.isDefault ? " · デフォルト" : ""}` font="-exact-caption1" color="accent.fill"
+
+            if videoData.chapters.length > 0
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="video-detail-chapters"
+                text `チャプター (${videoData.chapters.length})` font="-exact-headline" color="text.primary" min-width=0
+                for c in videoData.chapters key=`${c.startSeconds}-${c.title}`
+                  StatRow(label=c.timeLabel, value=c.title)
+
+            if videoData.description != "" or videoData.tagsLabel != "" or videoData.game != ""
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="video-detail-description"
+                text "概要" font="-exact-headline" color="text.primary" min-width=0
+                if videoData.description != ""
+                  text videoData.description font="-exact-subheadline" color="text.primary" min-width=0
+                if videoData.game != ""
+                  text `ゲーム: ${videoData.game}` font="-exact-caption1" color="accent.fill" min-width=0
+                if videoData.tagsLabel != ""
+                  text videoData.tagsLabel font="-exact-caption1" color="text.secondary" min-width=0
+
+            if videoData.related.length > 0
+              column gap=10 min-width=0 testId="video-detail-related"
+                text "関連動画" font="-exact-headline" color="text.primary" min-width=0
+                for rv in videoData.related key=rv.id
+                  VideoCardRow(item=rv, openRoute=openRoute, cardId=`video-detail-related-${rv.id}`)
+
+component VideoPartyScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state joinedPartyId = ""
+  state joinCode = ""
+  state guestName = ""
+  state chatText = ""
+  state seekInput = "0"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  derive effectivePartyId = joinedPartyId != "" ? joinedPartyId : itemId
+
+  resource partyData = videoLoadParty(effectivePartyId, authGen) when authGen > 0 and effectivePartyId != "" as shape VideoPartyResult else empty()
+  resource partyVideo = videoLoadDetail(partyData.videoId, isMinor, authGen) when authGen > 0 and partyData.found and partyData.videoId != "" as shape VideoDetailResult else empty()
+
+  mutation createPartyOp as shape VideoPartyJoinResult refreshes partyData then afterCreateParty
+  mutation joinPartyOp as shape VideoPartyJoinResult refreshes partyData then afterJoinParty
+  mutation leavePartyOp as shape VideoActionReply refreshes partyData then afterLeaveParty
+  mutation playbackOp as shape VideoActionReply refreshes partyData then afterPlaybackOp
+  mutation msgOp as shape VideoActionReply refreshes partyData then afterMsgOp
+
+  action editJoinCode(v: string)
+    joinCode = v
+
+  action editGuestName(v: string)
+    guestName = v
+
+  action editChatText(v: string)
+    chatText = v
+
+  action editSeekInput(v: string)
+    seekInput = v
+
+  action startParty
+    if not pending(createPartyOp) and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send createPartyOp = videoCreateParty(itemId, true, 0)
+
+  action afterCreateParty
+    match createPartyOp
+      case some(res)
+        if res.ok
+          joinedPartyId = res.partyId
+          noticeMsg = `パーティーを開始しました（参加コード: ${res.code}）。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action joinByCode
+    if not pending(joinPartyOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send joinPartyOp = videoJoinParty(joinCode.trim(), guestName.trim())
+
+  action afterJoinParty
+    match joinPartyOp
+      case some(res)
+        if res.ok
+          joinedPartyId = res.partyId
+          joinCode = ""
+          noticeMsg = "ウォッチパーティーに参加しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action leaveCurrentParty
+    if not pending(leavePartyOp) and partyData.partyId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send leavePartyOp = videoLeaveParty(partyData.partyId)
+
+  action afterLeaveParty
+    match leavePartyOp
+      case some(res)
+        if res.ok
+          joinedPartyId = ""
+          noticeMsg = "ウォッチパーティーから退出しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action togglePlayPause
+    if not pending(playbackOp) and partyData.partyId != ""
+      send playbackOp = videoSetPartyPlayback(partyData.partyId, not partyData.playing, partyData.positionSeconds, partyData.rate)
+
+  action setRate(nextRate: number)
+    if not pending(playbackOp) and partyData.partyId != ""
+      send playbackOp = videoSetPartyPlayback(partyData.partyId, partyData.playing, partyData.positionSeconds, nextRate)
+
+  action applySeek
+    if not pending(playbackOp) and partyData.partyId != ""
+      let sec = videoToNum(seekInput, 0)
+      send playbackOp = videoSetPartyPlayback(partyData.partyId, partyData.playing, sec, partyData.rate)
+
+  action afterPlaybackOp
+    match playbackOp
+      case some(res)
+        if res.ok
+          noticeMsg = "再生状態を同期しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action sendChat
+    if not pending(msgOp) and partyData.partyId != ""
+      let trimmed = chatText.trim()
+      if trimmed != ""
+        send msgOp = videoSendPartyMessage(partyData.partyId, trimmed)
+
+  action afterMsgOp
+    match msgOp
+      case some(res)
+        if res.ok
+          chatText = ""
+          noticeMsg = ""
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action copyInvite
+    if partyData.code != ""
+      copyText(partyData.inviteUrl != "" ? partyData.inviteUrl : partyData.code)
+      noticeMsg = "招待リンクをコピーしました。"
+      noticeIsError = false
+
+  action reloadParty
+    refresh partyData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-party-screen"
+      SubRouteHeader(title="ウォッチパーティー", back=back, backId="video-party-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="video-party-notice")
+          if isMinor
+            FeatureCard(title="安全ガイド", subtitle="信頼できるともだちと視聴し、個人情報をチャットに書かないでください。", badge="未成年保護", cardId="video-party-minor-card")
+
+          if not partyData.found
+            if partyData.error != ""
+              ActionNotice(message=partyData.error, isError=true, noticeId="video-party-error")
+
+            column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-party-create-card"
+              text "新しいウォッチパーティー" font="-exact-headline" color="text.primary" min-width=0
+              text "この動画の再生状態を仲間とリアルタイム同期して視聴できます。" font="-exact-footnote" color="text.secondary" min-width=0
+              button press=startParty buttonStyle="filled" testId="video-party-create-btn"
+                text (pending(createPartyOp) ? "作成中..." : "パーティーを作成する")
+
+            column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-party-join-card"
+              text "参加コードで入る" font="-exact-headline" color="text.primary" min-width=0
+              input type="text" value=joinCode input=editJoinCode submit=joinByCode placeholder="参加コードを入力" aria-label="参加コード" autocapitalize="none" autocorrect="off" testId="video-party-code-input"
+              input type="text" value=guestName input=editGuestName placeholder="表示名（ゲスト参加時・任意）" aria-label="表示名" testId="video-party-guest-input"
+              button press=joinByCode buttonStyle="bordered" testId="video-party-join-btn"
+                text (pending(joinPartyOp) ? "参加中..." : "パーティーに参加")
+          else
+            if partyVideo.found and not partyVideo.playbackBlocked and partyVideo.playbackUrl != ""
+              column border-radius=14 overflow="hidden" background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="video-party-player-box"
+                video src=partyVideo.playbackUrl controls=true playsinline=true paused=(not partyData.playing) currentTime=partyData.positionSeconds playbackRate=partyData.rate width="100%" height=200 testId="video-party-player"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="video-party-info-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text (partyData.videoTitle != "" ? partyData.videoTitle : "ウォッチパーティー") font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                text (partyData.ended ? "終了" : (partyData.playing ? "再生中" : "一時停止")) font="-exact-caption1" font-weight=700 color=(partyData.ended ? "status.danger" : "accent.fill")
+              StatRow(label="参加コード", value=partyData.code)
+              StatRow(label="参加人数", value=`${partyData.memberCount} / ${partyData.maxMembers}人`)
+              if partyData.inviteUrl != ""
+                text partyData.inviteUrl font="-exact-caption1" color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=reloadParty buttonStyle="bordered" testId="video-party-sync-btn"
+                  text (pending(partyData) ? "同期中..." : "再同期")
+                button press=copyInvite buttonStyle="bordered" testId="video-party-copy-btn"
+                  text "招待をコピー"
+                if partyData.videoId != ""
+                  button press=openRoute(`/video/${partyData.videoId}`) buttonStyle="bordered" testId="video-party-open-video"
+                    text "動画詳細へ"
+                button press=leaveCurrentParty buttonStyle="bordered" destructive=true testId="video-party-leave-btn"
+                  text (pending(leavePartyOp) ? "退出中..." : "退出する")
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-party-sync-card"
+              text "同期ステータス" font="-exact-headline" color="text.primary" min-width=0
+              StatRow(label="状態", value=(partyData.playing ? "再生中" : "一時停止中"))
+              StatRow(label="現在位置", value=partyData.positionLabel)
+              StatRow(label="再生速度", value=`${partyData.rate}x`)
+              StatRow(label="同期シーケンス", value=`#${partyData.sequence}`)
+              if partyData.realtimeTopic != ""
+                StatRow(label="トピック", value=partyData.realtimeTopic)
+              if partyData.canControlPlayback
+                column gap=8 padding-top=6 min-width=0 testId="video-party-controls"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=togglePlayPause buttonStyle="filled" testId="video-party-play-toggle"
+                      text (partyData.playing ? "全員を一時停止" : "全員を再生")
+                    button press=setRate(1) buttonStyle=(partyData.rate == 1 ? "filled" : "bordered") testId="video-party-rate-1"
+                      text "1x"
+                    button press=setRate(1.5) buttonStyle=(partyData.rate == 1.5 ? "filled" : "bordered") testId="video-party-rate-15"
+                      text "1.5x"
+                    button press=setRate(2) buttonStyle=(partyData.rate == 2 ? "filled" : "bordered") testId="video-party-rate-2"
+                      text "2x"
+                  row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                    input type="text" value=seekInput input=editSeekInput placeholder="秒数 (例: 60)" aria-label="シーク秒数" flex=1 min-width=0 testId="video-party-seek-input"
+                    button press=applySeek buttonStyle="bordered" testId="video-party-seek-btn"
+                      text "位置を同期"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="video-party-participants"
+              text `参加者 (${partyData.members.length})` font="-exact-headline" color="text.primary" min-width=0
+              if partyData.members.length == 0
+                text "参加者がいません" font="-exact-caption1" color="text.secondary" min-width=0
+              else
+                for m in partyData.members key=m.id
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding-top=4 padding-bottom=4 min-width=0 testId=`video-party-member-${m.id}`
+                    column flex="1 1 8rem" min-width=0 gap=2
+                      text `${m.displayName}${m.isSelf ? " (あなた)" : ""}` font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                      if m.handle != ""
+                        text `@${m.handle}` font="-exact-caption1" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=6
+                      text m.roleLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if m.isGuest
+                        text "ゲスト" font="-exact-caption1" color="text.secondary"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-party-chat"
+              text "パーティーチャット" font="-exact-headline" color="text.primary" min-width=0
+              if partyData.messages.length == 0
+                text "まだメッセージはありません" font="-exact-caption1" color="text.secondary" min-width=0
+              else
+                for msg in partyData.messages key=msg.id
+                  column gap=2 min-width=0 testId=`video-party-msg-${msg.id}`
+                    row flex-wrap="wrap" gap=6 align-items="center" min-width=0
+                      text msg.senderName font="-exact-footnote" font-weight=700 color="text.primary"
+                      if msg.sentAtLabel != ""
+                        text msg.sentAtLabel font="-exact-caption2" color="text.secondary"
+                    text (msg.text != "" ? msg.text : msg.stampName) font="-exact-subheadline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+                input type="text" value=chatText input=editChatText submit=sendChat placeholder="チャットを送信..." aria-label="パーティーチャット" flex=1 min-width=0 testId="video-party-chat-input"
+                button press=sendChat buttonStyle="filled" testId="video-party-chat-send"
+                  text (pending(msgOp) ? "送信中..." : "送信")
+
+component ClipsListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state filterKind = "creator"
+  state filterValue = ""
+
+  resource clipsData = videoLoadClips(filterKind, filterValue, isMinor, authGen) when authGen > 0 as shape VideoClipsResult else empty()
+
+  action setFilterKind(next: string)
+    filterKind = next
+
+  action editFilterValue(v: string)
+    filterValue = v
+
+  action reloadClips
+    refresh clipsData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-clips-screen"
+      SubRouteHeader(title="クリップ", back=back, backId="video-clips-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          if isMinor
+            text "未成年保護モードが有効です。" font="-exact-caption1" color="text.secondary" min-width=0
+          row flex-wrap="wrap" gap=8 align-items="center" min-width=0 testId="video-clips-filters"
+            button press=setFilterKind("creator") buttonStyle=(filterKind == "creator" ? "filled" : "bordered") testId="video-clips-tab-creator"
+              text "自分のクリップ"
+            button press=setFilterKind("channel") buttonStyle=(filterKind == "channel" ? "filled" : "bordered") testId="video-clips-tab-channel"
+              text "チャンネル"
+            button press=setFilterKind("video") buttonStyle=(filterKind == "video" ? "filled" : "bordered") testId="video-clips-tab-video"
+              text "動画"
+            button press=setFilterKind("stream") buttonStyle=(filterKind == "stream" ? "filled" : "bordered") testId="video-clips-tab-stream"
+              text "配信"
+            button press=reloadClips buttonStyle="borderless" aria-label="更新" testId="video-clips-refresh"
+              image "symbol:refresh"
+
+          if filterKind != "creator"
+            column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+              text (filterKind == "channel" ? "チャンネルID / ハンドル" : (filterKind == "video" ? "動画ID" : "配信ID")) font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=filterValue input=editFilterValue placeholder="IDを入力して絞り込み" aria-label="クリップ絞り込みID" autocapitalize="none" autocorrect="off" testId="video-clips-filter-input"
+
+          ActionNotice(message=clipsData.error, isError=true, noticeId="video-clips-error")
+
+          if pending(clipsData) and clipsData.clips.length == 0
+            column padding=20 align-items="center" min-width=0 testId="video-clips-loading"
+              text "クリップを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if clipsData.clips.length == 0
+            EmptyState(symbol="symbol:play", title="クリップがありません", message="動画や配信の見どころを切り抜くとここに表示されます。")
+              button press=openRoute("/video") buttonStyle="bordered" testId="video-clips-go-video"
+                text "動画フィードへ"
+          else
+            column gap=10 min-width=0 testId="video-clips-list"
+              for c in clipsData.clips key=c.id
+                button press=openRoute(`/clips/${c.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`video-clips-card-${c.id}`
+                  column width="100%" min-width=0 gap=6 align-items="stretch"
+                    if c.thumbnailUrl != ""
+                      image c.thumbnailUrl alt=c.title width="100%" height=140 object-fit="cover" border-radius=10
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text c.title font="-exact-headline" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+                      text c.durationLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                    if c.sourceTitle != ""
+                      text `元コンテンツ: ${c.sourceTitle}` font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if c.channelName != ""
+                        text c.channelName font="-exact-caption1" color="text.secondary"
+                      text `開始 ${c.startLabel}` font="-exact-caption1" color="text.secondary"
+                      text `♥ ${c.likeCount}` font="-exact-caption1" color="text.secondary"
+                      if c.statusLabel != ""
+                        text c.statusLabel font="-exact-caption1" color="accent.fill"
+
+component ClipDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource clipData = videoLoadClipDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape VideoClipDetailResult else empty()
+
+  mutation deleteOp as shape VideoActionReply then afterDelete
+
+  action confirmDelete
+    if not pending(deleteOp) and clipData.id != ""
+      send deleteOp = videoDeleteClip(clipData.id)
+
+  action afterDelete
+    match deleteOp
+      case some(res)
+        if res.ok
+          back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action reloadClip
+    refresh clipData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-clip-detail-screen"
+      SubRouteHeader(title="クリップ詳細", back=back, backId="video-clip-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="video-clip-detail-notice")
+          ActionNotice(message=clipData.error, isError=true, noticeId="video-clip-detail-error")
+
+          if pending(clipData) and not clipData.found
+            column padding=20 align-items="center" min-width=0 testId="video-clip-detail-loading"
+              text "クリップを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if not clipData.found
+            EmptyState(symbol="symbol:play", title="クリップが見つかりません", message="削除されたか、閲覧権限がない可能性があります。")
+              button press=reloadClip buttonStyle="bordered" testId="video-clip-detail-retry"
+                text "再読み込み"
+          else
+            column border-radius=14 overflow="hidden" background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="video-clip-detail-player-box"
+              if clipData.playbackUrl != ""
+                if clipData.thumbnailUrl != ""
+                  video src=clipData.playbackUrl poster=clipData.thumbnailUrl controls=true playsinline=true width="100%" height=210 testId="video-clip-detail-player"
+                else
+                  video src=clipData.playbackUrl controls=true playsinline=true width="100%" height=210 testId="video-clip-detail-player"
+              else
+                column padding=20 gap=8 align-items="center" min-width=0
+                  image "symbol:play" font-size="2rem" color="accent.fill" aria-hidden=true
+                  text (clipData.statusLabel != "" ? `ステータス: ${clipData.statusLabel}` : "再生ソース準備中") font="-exact-subheadline" color="text.secondary" text-align="center" min-width=0
+
+            FeatureCard(title=clipData.title, subtitle=(clipData.sourceTitle != "" ? `元コンテンツ: ${clipData.sourceTitle}` : clipData.channelName), badge=clipData.durationLabel, cardId="video-clip-detail-card")
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+              StatRow(label="作成者", value=clipData.creatorName)
+              StatRow(label="切り抜き位置", value=`${clipData.startLabel} (${clipData.durationLabel})`)
+              StatRow(label="画質", value=clipData.resolutionLabel)
+              StatRow(label="いいね", value=`${clipData.likeCount}`)
+              if clipData.createdAtLabel != ""
+                StatRow(label="作成日時", value=clipData.createdAtLabel)
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              if clipData.videoId != ""
+                button press=openRoute(`/video/${clipData.videoId}`) buttonStyle="filled" testId="video-clip-detail-open-video"
+                  text "元の動画を見る"
+              if clipData.channelId != ""
+                button press=openRoute(`/channels/${clipData.channelId}`) buttonStyle="bordered" testId="video-clip-detail-open-channel"
+                  text "チャンネルを開く"
+              if clipData.canDelete
+                button press=confirmDelete buttonStyle="bordered" destructive=true testId="video-clip-detail-delete"
+                  text (pending(deleteOp) ? "削除中..." : "クリップを削除")
+
+component ChannelsListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state tabKind = "all"
+  state activeChannelId = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource channelsData = videoLoadChannels(tabKind, authGen) when authGen > 0 as shape VideoChannelsResult else empty()
+
+  mutation subOp as shape VideoSubscribeResult refreshes channelsData then afterSub
+
+  action setTab(next: string)
+    tabKind = next
+
+  action reloadChannels
+    refresh channelsData
+
+  action toggleSub(channelId: string, currentlySubscribed: bool)
+    if not pending(subOp) and channelId != ""
+      activeChannelId = channelId
+      send subOp = videoToggleSubscribe(channelId, not currentlySubscribed, 2, "")
+
+  action afterSub
+    match subOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.subscribed ? "チャンネル登録しました。" : "登録を解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-channels-screen"
+      SubRouteHeader(title="チャンネル", back=back, backId="video-channels-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="video-channels-notice")
+          ActionNotice(message=channelsData.error, isError=true, noticeId="video-channels-error")
+          if isMinor
+            text "未成年保護モードが有効です。" font="-exact-caption1" color="text.secondary" min-width=0
+
+          row flex-wrap="wrap" gap=8 align-items="center" min-width=0 testId="video-channels-tabs"
+            button press=setTab("all") buttonStyle=(tabKind == "all" ? "filled" : "bordered") testId="video-channels-tab-all"
+              text "すべて"
+            button press=setTab("subscriptions") buttonStyle=(tabKind == "subscriptions" ? "filled" : "bordered") testId="video-channels-tab-subs"
+              text "登録済み"
+            button press=setTab("recommended") buttonStyle=(tabKind == "recommended" ? "filled" : "bordered") testId="video-channels-tab-rec"
+              text "おすすめ"
+            button press=setTab("mine") buttonStyle=(tabKind == "mine" ? "filled" : "bordered") testId="video-channels-tab-mine"
+              text "自分のチャンネル"
+            button press=reloadChannels buttonStyle="borderless" aria-label="更新" testId="video-channels-refresh"
+              image "symbol:refresh"
+
+          if pending(channelsData) and channelsData.channels.length == 0
+            column padding=20 align-items="center" min-width=0 testId="video-channels-loading"
+              text "チャンネルを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if channelsData.channels.length == 0
+            EmptyState(symbol="symbol:people", title="チャンネルがありません", message="おすすめのチャンネルが見つかるか、自分のチャンネルを作成できます。")
+              button press=openRoute("/video/new") buttonStyle="bordered" testId="video-channels-go-new"
+                text "動画・チャンネル作成へ"
+          else
+            column gap=10 min-width=0 testId="video-channels-list"
+              for c in channelsData.channels key=c.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`video-channels-card-${c.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    button press=openRoute(`/channels/${c.id}`) flex="1 1 10rem" min-width=0 testId=`video-channels-open-${c.id}`
+                      column align-items="flex-start" min-width=0 gap=2
+                        text `${c.name}${c.verified ? " ✓" : ""}` font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                        text `@${c.handle} · ${c.subscriberLabel}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                    if not c.isOwner
+                      button press=toggleSub(c.id, c.subscribed) buttonStyle=(c.subscribed ? "bordered" : "filled") testId=`video-channels-sub-${c.id}`
+                        text (c.subscribed ? "登録済み" : "登録する")
+                    else
+                      text (c.isDefault ? "メイン" : "所有") font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if c.description != ""
+                    text c.description font="-exact-footnote" color="text.secondary" min-width=0
+
+component ChannelDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state activeTab = "videos"
+  state sortKind = "newest"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource channelData = videoLoadChannelDetail(itemId, sortKind, isMinor, authGen) when authGen > 0 and itemId != "" as shape VideoChannelDetailResult else empty()
+
+  mutation subOp as shape VideoSubscribeResult refreshes channelData then afterSub
+
+  action setTab(next: string)
+    activeTab = next
+
+  action setSort(next: string)
+    sortKind = next
+
+  action toggleSub
+    if not pending(subOp) and channelData.id != ""
+      send subOp = videoToggleSubscribe(channelData.id, not channelData.subscribed, channelData.notificationLevel, "")
+
+  action setNotifLevel(val: string)
+    if not pending(subOp) and channelData.id != ""
+      let lvl = videoToNum(val, 2)
+      send subOp = videoToggleSubscribe(channelData.id, true, lvl, "")
+
+  action afterSub
+    match subOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.subscribed ? "チャンネル登録設定を更新しました。" : "チャンネル登録を解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action reloadChannel
+    refresh channelData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="video-channel-detail-screen"
+      SubRouteHeader(title=(channelData.name != "" ? channelData.name : "チャンネル"), back=back, backId="video-channel-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="video-channel-detail-notice")
+          ActionNotice(message=channelData.error, isError=true, noticeId="video-channel-detail-error")
+
+          if pending(channelData) and not channelData.found
+            column padding=20 align-items="center" min-width=0 testId="video-channel-detail-loading"
+              text "チャンネルを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if not channelData.found
+            EmptyState(symbol="symbol:people", title="チャンネルが見つかりません", message="存在しないか、アクセスできません。")
+              button press=reloadChannel buttonStyle="bordered" testId="video-channel-detail-retry"
+                text "再読み込み"
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-channel-detail-header"
+              if channelData.bannerUrl != ""
+                image channelData.bannerUrl alt=channelData.name width="100%" height=110 object-fit="cover" border-radius=10
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text `${channelData.name}${channelData.verified ? " ✓" : ""}` font="-exact-title3" font-weight=700 color="text.primary" min-width=0
+                  text `@${channelData.handle} · ${channelData.subscriberLabel} · ${channelData.videoCount}本の動画` font="-exact-caption1" color="text.secondary" min-width=0
+                if not channelData.isOwner
+                  button press=toggleSub buttonStyle=(channelData.subscribed ? "bordered" : "filled") testId="video-channel-detail-sub-btn"
+                    text (channelData.subscribed ? "登録済み" : "チャンネル登録")
+              if channelData.subscribed and not channelData.isOwner
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "通知設定" font="-exact-subheadline" color="text.primary" flex="1 1 6rem" min-width=0
+                  select value=`${channelData.notificationLevel}` change=setNotifLevel aria-label="通知設定" testId="video-channel-detail-notif-select" min-width=0
+                    option "すべて" value="3"
+                    option "カスタマイズ" value="2"
+                    option "なし" value="1"
+
+            row flex-wrap="wrap" gap=8 min-width=0 testId="video-channel-detail-tabs"
+              button press=setTab("videos") buttonStyle=(activeTab == "videos" ? "filled" : "bordered") testId="video-channel-detail-tab-videos"
+                text "動画"
+              button press=setTab("playlists") buttonStyle=(activeTab == "playlists" ? "filled" : "bordered") testId="video-channel-detail-tab-playlists"
+                text "再生リスト"
+              button press=setTab("about") buttonStyle=(activeTab == "about" ? "filled" : "bordered") testId="video-channel-detail-tab-about"
+                text "概要"
+
+            if activeTab == "videos"
+              row flex-wrap="wrap" gap=8 min-width=0 testId="video-channel-detail-sorts"
+                button press=setSort("newest") buttonStyle=(sortKind == "newest" ? "filled" : "bordered") testId="video-channel-detail-sort-newest"
+                  text "新しい順"
+                button press=setSort("popular") buttonStyle=(sortKind == "popular" ? "filled" : "bordered") testId="video-channel-detail-sort-popular"
+                  text "人気順"
+                button press=setSort("oldest") buttonStyle=(sortKind == "oldest" ? "filled" : "bordered") testId="video-channel-detail-sort-oldest"
+                  text "古い順"
+              if channelData.videos.length == 0
+                EmptyState(symbol="symbol:play", title="動画がありません", message="まだ公開されている動画はありません。")
+              else
+                column gap=10 min-width=0 testId="video-channel-detail-videos"
+                  for v in channelData.videos key=v.id
+                    VideoCardRow(item=v, openRoute=openRoute, cardId=`video-channel-detail-video-${v.id}`)
+            else if activeTab == "playlists"
+              if channelData.playlists.length == 0
+                EmptyState(symbol="symbol:list", title="再生リストがありません", message="公開された再生リストはまだありません。")
+              else
+                column gap=10 min-width=0 testId="video-channel-detail-playlists"
+                  for p in channelData.playlists key=p.id
+                    FeatureCard(title=p.title, subtitle=(p.description != "" ? p.description : p.visibilityLabel), badge=`${p.itemCount}本`, cardId=`video-channel-detail-pl-${p.id}`)
+            else
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="video-channel-detail-about"
+                text "チャンネル概要" font="-exact-headline" color="text.primary" min-width=0
+                text (channelData.description != "" ? channelData.description : "説明はありません。") font="-exact-subheadline" color="text.primary" min-width=0
+                StatRow(label="登録者数", value=channelData.subscriberLabel)
+                StatRow(label="動画数", value=`${channelData.videoCount}本`)
+                StatRow(label="総視聴回数", value=`${channelData.viewCount}回`)
+                if channelData.createdAtLabel != ""
+                  StatRow(label="開設日", value=channelData.createdAtLabel)
+                if channelData.links.length > 0
+                  column gap=4 min-width=0
+                    text "リンク" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                    for l in channelData.links key=l.url
+                      text `${l.title} (${l.url})` font="-exact-footnote" color="accent.fill" min-width=0

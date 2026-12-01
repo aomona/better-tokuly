@@ -1,0 +1,1011 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use StickerIconButton from "../common.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape MapFriendPosition
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  lat: number
+  lng: number
+  accuracyMeters: number
+  speedMps: number
+  activity: string
+  precision: string
+  locality: string
+  placeName: string
+  placeEmoji: string
+  batteryPercent: number
+  charging: bool
+  online: bool
+  sleeping: bool
+  sharingPaused: bool
+  tripId: string
+  statusEmoji: string
+  statusText: string
+  recordedAtMs: number
+  recordedAtLabel: string
+
+shape MapDashboardData
+  sharing: bool
+  ghostMode: string
+  ghostUntilMs: number
+  ownLat: number
+  ownLng: number
+  ownLocality: string
+  ownUpdatedLabel: string
+  friends: MapFriendPosition[]
+  gatheringCount: number
+  tripCount: number
+  activeSosId: string
+  activeSosMessage: string
+  friendSosCount: number
+  bumpCount: number
+  error: string
+
+shape MapActionReply
+  ok: bool
+  itemId: string
+  message: string
+  error: string
+
+shape MapGatheringMemberItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  arrivedAtMs: number
+  arrivedAtLabel: string
+
+shape MapGatheringItem
+  id: string
+  placeName: string
+  lat: number
+  lng: number
+  memberCount: number
+  startedAtMs: number
+  startedAtLabel: string
+  atPrivatePlace: bool
+  memberNamesSummary: string
+  memberIdsCsv: string
+  members: MapGatheringMemberItem[]
+
+shape MapLiveShareItem
+  id: string
+  label: string
+  url: string
+  expiresAtMs: number
+  expiresAtLabel: string
+  viewCount: number
+
+shape MapGatheringsData
+  gatherings: MapGatheringItem[]
+  liveShares: MapLiveShareItem[]
+  selected: MapGatheringItem
+  found: bool
+  error: string
+
+shape MapTripItem
+  id: string
+  userId: string
+  userHandle: string
+  userDisplayName: string
+  destinationName: string
+  destinationKind: string
+  destinationLat: number
+  destinationLng: number
+  mode: string
+  status: string
+  startedAtMs: number
+  startedAtLabel: string
+  etaMs: number
+  etaLabel: string
+  endedAtMs: number
+  distanceRemainingMeters: number
+  notifyOnArrival: bool
+  isMine: bool
+
+shape MapTripTargetOption
+  id: string
+  kind: string
+  label: string
+  subtitle: string
+
+shape MapTripsData
+  trips: MapTripItem[]
+  selected: MapTripItem
+  found: bool
+  targets: MapTripTargetOption[]
+  error: string
+
+shape MapSosItem
+  id: string
+  userId: string
+  userHandle: string
+  userDisplayName: string
+  message: string
+  startedAtMs: number
+  startedAtLabel: string
+  lat: number
+  lng: number
+  locality: string
+  notifiedCount: number
+  isMine: bool
+
+shape MapSosData
+  mine: MapSosItem
+  hasMine: bool
+  friends: MapSosItem[]
+  friendTargets: MapTripTargetOption[]
+  error: string
+
+shape MapBumpItem
+  id: string
+  partnerId: string
+  partnerHandle: string
+  partnerDisplayName: string
+  placeName: string
+  lat: number
+  lng: number
+  pairCount: number
+  friendRequestCreated: bool
+  createdAtMs: number
+  createdAtLabel: string
+
+shape MapBumpsData
+  bumps: MapBumpItem[]
+  error: string
+
+shape MapBumpActionResult
+  ok: bool
+  matched: bool
+  bumpId: string
+  partnerName: string
+  partnerHandle: string
+  placeName: string
+  pairCount: number
+  friendRequestCreated: bool
+  message: string
+  error: string
+
+shape MapLayerItem
+  id: string
+  title: string
+  subtitle: string
+  enabled: bool
+  count: number
+  routePath: string
+
+shape MapLayersData
+  mapStyle: string
+  distanceUnit: string
+  layers: MapLayerItem[]
+  error: string
+
+component MapTabScreen
+  props
+    authGen: number
+    isMinor: bool
+    userHandle: string
+    displayName: string
+    serverUrl: string
+    realtimeState: string
+    openRoute: action
+    back: action
+
+  state mapLayer = "friends"
+  state activeSheet = ""
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource time = exactTime() as shape Time
+  resource dash = mapLoadDashboard(authGen, isMinor) when authGen > 0 as shape MapDashboardData else empty()
+
+  mutation shareOp as shape MapActionReply refreshes dash then onShareDone
+  mutation reportOp as shape MapActionReply refreshes dash then onReportDone
+
+  derive busy = pending(shareOp) or pending(reportOp)
+  derive currentMode = dash.ghostMode != "" ? dash.ghostMode : (dash.sharing ? "precise" : "paused")
+
+  action pickLayer(next: string)
+    mapLayer = next
+
+  action toggleSheet(next: string)
+    activeSheet = activeSheet == next ? "" : next
+
+  action reloadDash
+    refresh dash
+
+  action setMode(mode: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send shareOp = mapSetSharingMode(mode, 0, "", time.epochAtZero + performanceNow())
+
+  action reportNow
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      let lat = dash.ownLat != 0 ? dash.ownLat : 35.6595
+      let lng = dash.ownLng != 0 ? dash.ownLng : 139.7006
+      send reportOp = mapReportLocation(lat, lng, 12, "still", time.epochAtZero + performanceNow())
+
+  action onShareDone
+    match shareOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onReportDone
+    match reportOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 position="relative" background-color="surface.page" testId="map-screen"
+      tokuly-map position="absolute" inset=0 width="100%" height="100%" mode=(mapLayer == "moments" ? "heatmap" : "map") lat=`${dash.ownLat}` lng=`${dash.ownLng}` pins=`${dash.friends.length}` locality=dash.ownLocality aria-label="ライブマップ" testId="map-native-view"
+
+      column position="absolute" top=12 left=14 right=74 align-items="flex-start" gap=8 z-index=10 min-width=0
+        row flex-wrap="wrap" background-color="surface.card" border-radius=999 padding=4 border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" gap=4 max-width="100%"
+          button appearance="none" press=pickLayer("friends") padding="5px 12px" border-radius=999 border-width=0 background-color=(mapLayer == "friends" ? "accent.fill" : "transparent") testId="map-layer-friends"
+            text `ともだち ${dash.friends.length}` font-size="min(-exact-caption1, 15px)" font-weight=900 color=(mapLayer == "friends" ? "accent.on" : "text.primary")
+          button appearance="none" press=pickLayer("moments") padding="5px 12px" border-radius=999 border-width=0 background-color=(mapLayer == "moments" ? "accent.fill" : "transparent") testId="map-layer-moments"
+            text "モーメント" font-size="min(-exact-caption1, 15px)" font-weight=900 color=(mapLayer == "moments" ? "accent.on" : "text.primary")
+
+        button appearance="none" press=toggleSheet("explore") padding="6px 12px" border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" gap=6 max-width="100%" min-width=0
+          image "symbol:location-fill" color="accent.fill" font="-exact-caption1" aria-hidden=true
+          text `${displayName} (@${userHandle})` font-size="min(-exact-caption1, 15px)" font-weight=900 color="text.primary" min-width=0 testId="map-active-user"
+
+        if isMinor
+          row padding="4px 10px" border-radius=999 background-color="accent.soft" border-width=2 border-style="solid" border-color="text.primary"
+            text "未成年保護モード" font-size="min(-exact-caption2, 14px)" font-weight=800 color="accent.fill" testId="map-minor-badge"
+
+      column position="absolute" top=12 right=14 align-items="center" gap=10 z-index=10
+        StickerIconButton(symbol="symbol:people", ariaLabel="フレンド一覧", press=toggleSheet("list"), btnId="map-friend-list-btn")
+        StickerIconButton(symbol="symbol:moon", ariaLabel="共有モード・ゴースト", press=toggleSheet("sharing"), btnId="map-ghost-btn")
+        StickerIconButton(symbol="symbol:location", ariaLabel="現在地を更新", press=reportNow, btnId="map-report-location-btn")
+        StickerIconButton(symbol="symbol:layers", ariaLabel=t("exact.area.mapLayers"), press=openRoute("/map/layers"), btnId="map-layers-btn")
+
+      column position="absolute" left=12 right=12 bottom=12 z-index=20 border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" padding="12px 14px" gap=8 min-width=0 testId="map-sharing-card"
+        if dash.error != ""
+          ActionNotice(message=dash.error, isError=true, noticeId="map-dashboard-error")
+        ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-dashboard-notice")
+        if dash.activeSosId != ""
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 padding="8px 10px" border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="status.danger" testId="map-active-sos-banner"
+            text (dash.activeSosMessage != "" ? `🆘 ${dash.activeSosMessage}` : "🆘 緊急 SOS 発信中") font-size="min(-exact-caption1, 15px)" font-weight=800 color="status.danger" flex="1 1 8rem" min-width=0
+            button press=openRoute("/map/sos") buttonStyle="bordered" testId="map-open-active-sos"
+              text "管理"
+
+        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+          text `Realtime: ${realtimeState != "" ? realtimeState : "idle"}` font-size="min(-exact-caption1, 15px)" font-weight=700 color="text.secondary" min-width=0 testId="map-realtime-status"
+          text `現在: ${currentMode}` font-size="min(-exact-caption1, 15px)" font-weight=900 color="accent.fill" testId="map-sharing-mode-label"
+          button appearance="none" press=toggleSheet(activeSheet == "" ? "explore" : "") padding="4px 10px" border-radius=999 border-width=1 border-style="solid" border-color="border.hairline" background-color="surface.subtle" testId="map-toggle-sheet"
+            text (activeSheet == "" ? "探索・詳細" : "閉じる") font-size="min(-exact-caption1, 15px)" font-weight=800 color="text.primary"
+
+        row flex-wrap="wrap" gap=6 min-width=0
+          button appearance="none" press=setMode("precise") padding="5px 10px" border-radius=999 border-width=2 border-style="solid" border-color="text.primary" background-color=(currentMode == "precise" ? "accent.fill" : "surface.subtle") testId="map-share-precise"
+            text "精密" font-size="min(-exact-caption1, 15px)" font-weight=800 color=(currentMode == "precise" ? "accent.on" : "text.primary")
+          button appearance="none" press=setMode("blurred") padding="5px 10px" border-radius=999 border-width=2 border-style="solid" border-color="text.primary" background-color=(currentMode == "blurred" ? "accent.fill" : "surface.subtle") testId="map-share-blurred"
+            text "あいまい" font-size="min(-exact-caption1, 15px)" font-weight=800 color=(currentMode == "blurred" ? "accent.on" : "text.primary")
+          button appearance="none" press=setMode("frozen") padding="5px 10px" border-radius=999 border-width=2 border-style="solid" border-color="text.primary" background-color=(currentMode == "frozen" ? "accent.fill" : "surface.subtle") testId="map-share-frozen"
+            text "フリーズ" font-size="min(-exact-caption1, 15px)" font-weight=800 color=(currentMode == "frozen" ? "accent.on" : "text.primary")
+          button appearance="none" press=setMode("paused") padding="5px 10px" border-radius=999 border-width=2 border-style="solid" border-color="text.primary" background-color=(currentMode == "paused" ? "accent.fill" : "surface.subtle") testId="map-share-pause"
+            text "一時停止" font-size="min(-exact-caption1, 15px)" font-weight=800 color=(currentMode == "paused" ? "accent.on" : "text.primary")
+
+        if activeSheet != ""
+          scroll max-height=220 min-height=0
+            column gap=10 min-width=0 padding-top=4
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text (dash.ownLat != 0 or dash.ownLng != 0 ? `現在地: ${dash.ownLat}, ${dash.ownLng}${dash.ownLocality != "" ? ` · ${dash.ownLocality}` : ""}` : "現在地: 東京エリア") font-size="min(-exact-caption1, 15px)" color="text.secondary" flex="1 1 8rem" min-width=0 testId="map-own-coords"
+                button press=reloadDash buttonStyle="bordered" testId="map-refresh-btn"
+                  text (pending(dash) ? "更新中…" : "再読み込み")
+              row flex-wrap="wrap" gap=6 min-width=0 testId="map-quick-actions"
+                button press=openRoute("/map/gatherings") buttonStyle="bordered" testId="map-go-gatherings"
+                  text `集合 (${dash.gatheringCount})`
+                button press=openRoute("/map/trips") buttonStyle="bordered" testId="map-go-trips"
+                  text `おでかけ (${dash.tripCount})`
+                button press=openRoute("/map/sos") buttonStyle="bordered" destructive=(dash.activeSosId != "" or dash.friendSosCount > 0) testId="map-go-sos"
+                  text (dash.friendSosCount > 0 ? `SOS (${dash.friendSosCount})` : "緊急 SOS")
+                button press=openRoute("/map/bump") buttonStyle="bordered" testId="map-go-bump"
+                  text `バンプ (${dash.bumpCount})`
+                button press=openRoute("/places") buttonStyle="bordered" testId="map-go-places"
+                  text t("places.title")
+                button press=openRoute("/stamps") buttonStyle="bordered" testId="map-go-stamps"
+                  text t("stamps.title")
+                button press=openRoute("/plans") buttonStyle="bordered" testId="map-go-plans"
+                  text t("plans.title")
+                button press=openRoute("/quest") buttonStyle="bordered" testId="map-go-quest"
+                  text t("quest.title")
+                button press=openRoute("/footprints") buttonStyle="bordered" testId="map-go-footprints"
+                  text t("footprints.title")
+                button press=openRoute("/school") buttonStyle="bordered" testId="map-go-school"
+                  text t("school.title")
+                button press=openRoute("/moments") buttonStyle="bordered" testId="map-go-moments"
+                  text t("moments.title")
+                button press=openRoute("/miniapps") buttonStyle="bordered" testId="map-go-miniapps"
+                  text t("exact.area.miniapps")
+              column testId="map-friend-list" gap=6 min-width=0
+                if dash.friends.length == 0
+                  text "表示中の友達がいません" font-size="min(-exact-caption1, 15px)" color="text.secondary"
+                else
+                  for f in dash.friends key=f.userId
+                    column testId=`map-friend-${f.userId}` padding=10 border-radius=12 background-color="surface.subtle" gap=4 min-width=0
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                        text `${f.displayName}${f.handle != "" ? ` (@${f.handle})` : ""}` font="-exact-subheadline" font-weight=800 color="text.primary" flex="1 1 8rem" min-width=0
+                        if f.handle != ""
+                          button press=openRoute(`/u/${f.handle}`) buttonStyle="borderless" testId=`map-friend-profile-${f.handle}`
+                            text "プロフィール"
+                      text `${f.placeEmoji != "" ? `${f.placeEmoji} ` : ""}${f.placeName != "" ? f.placeName : (f.locality != "" ? f.locality : `${f.lat}, ${f.lng}`)}` font="-exact-caption1" color="text.secondary" min-width=0
+
+component MapLayersScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource data = mapLoadLayers(authGen) when authGen > 0 as shape MapLayersData else empty()
+
+  mutation layerOp as shape MapActionReply refreshes data then onLayerDone
+
+  action toggleLayer(layerId: string)
+    if not pending(layerOp)
+      noticeMessage = ""
+      noticeError = false
+      send layerOp = mapSetLayer("toggle", layerId)
+
+  action selectStyle(styleId: string)
+    if not pending(layerOp)
+      noticeMessage = ""
+      noticeError = false
+      send layerOp = mapSetLayer("style", styleId)
+
+  action onLayerDone
+    match layerOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="map-layers-screen"
+      SubRouteHeader(title="マップレイヤー", back=back, backId="map-layers-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="map-layers-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-layers-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "地図スタイル" font="-exact-headline" color="text.primary" min-width=0
+            text `距離単位: ${data.distanceUnit != "" ? data.distanceUnit : "km"}` font="-exact-caption1" color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              for st in ["tokuly", "light", "dark", "mono", "satellite"] key=st
+                button press=selectStyle(st) buttonStyle=(data.mapStyle == st ? "filled" : "bordered") testId=`map-style-${st}`
+                  text st
+
+          column gap=10 min-width=0
+            text "表示レイヤー" font="-exact-headline" color="text.primary" min-width=0
+            if data.layers.length == 0
+              EmptyState(symbol="symbol:layers", title="レイヤーを読み込み中", message="利用可能なレイヤーを取得しています。")
+            else
+              for layer in data.layers key=layer.id
+                column testId=`map-layer-${layer.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text layer.title font="-exact-headline" color="text.primary" min-width=0
+                      text layer.subtitle font="-exact-caption1" color="text.secondary" min-width=0
+                    text `${layer.count}件` font="-exact-caption1" font-weight=700 color="accent.fill"
+                  row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+                    button press=toggleLayer(layer.id) buttonStyle=(layer.enabled ? "filled" : "bordered") testId=`map-layer-toggle-${layer.id}`
+                      text (layer.enabled ? "表示中" : "非表示")
+                    if layer.routePath != "/"
+                      button press=openRoute(layer.routePath) buttonStyle="borderless" testId=`map-layer-open-${layer.id}`
+                        text "開く"
+
+component MapGatheringsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state placeName = ""
+  state noteText = ""
+  state createMode = "checkin"
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource data = mapLoadGatherings(authGen, "") when authGen > 0 as shape MapGatheringsData else empty()
+
+  mutation createOp as shape MapActionReply refreshes data then onCreateDone
+  mutation respondOp as shape MapActionReply refreshes data then onRespondDone
+
+  derive busy = pending(createOp) or pending(respondOp)
+
+  action reload
+    refresh data
+
+  action editPlace(v: string)
+    placeName = v
+
+  action editNote(v: string)
+    noteText = v
+
+  action pickCreateMode(mode: string)
+    createMode = mode
+
+  action submitCreate
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send createOp = mapCreateGathering(placeName, noteText, 0, 0, 3600, createMode)
+
+  action reactToGathering(id: string, memberIdsCsv: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send respondOp = mapRespondGathering(id, "emoji", "🔥", memberIdsCsv)
+
+  action revokeShare(shareId: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send respondOp = mapRespondGathering(shareId, "revoke", "", "")
+
+  action onCreateDone
+    match createOp
+      case some(r)
+        if r.ok
+          placeName = ""
+          noteText = ""
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onRespondDone
+    match respondOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="map-gatherings-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="map-gatherings-back"
+          image "symbol:back"
+        text "集合スポット" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="map-gatherings-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="map-gatherings-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-gatherings-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="map-gathering-create-card"
+            text "いまここを共有・チェックイン" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickCreateMode("checkin") buttonStyle=(createMode == "checkin" ? "filled" : "bordered") testId="map-gathering-mode-checkin"
+                text "チェックイン"
+              button press=pickCreateMode("live_share") buttonStyle=(createMode == "live_share" ? "filled" : "bordered") testId="map-gathering-mode-share"
+                text "ライブ共有リンク"
+            input type="text" value=placeName input=editPlace placeholder="場所の名前（例: 渋谷ハチ公前）" aria-label="場所の名前" testId="map-gathering-place-input"
+            input type="text" value=noteText input=editNote placeholder="ひとことメモ（任意）" aria-label="ひとことメモ" testId="map-gathering-msg-input"
+            button press=submitCreate buttonStyle="filled" testId="map-gathering-create-btn"
+              text (pending(createOp) ? "送信中…" : (createMode == "live_share" ? "1時間の共有リンクを作成" : "ここにチェックインする"))
+
+          column gap=10 min-width=0
+            text "集合中のグループ" font="-exact-headline" color="text.primary" min-width=0
+            if data.gatherings.length == 0
+              EmptyState(symbol="symbol:people", title="いま集合中の友達はいません", message="2人以上の友達が同じ場所に集まるとここに表示されます。")
+            else
+              for g in data.gatherings key=g.id
+                column testId=`map-gathering-item-${g.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                  FeatureCard(title=(g.placeName != "" ? g.placeName : "集合スポット"), subtitle=g.memberNamesSummary, badge=`${g.memberCount}人集合中`, cardId=`map-gathering-card-${g.id}`)
+                  if g.startedAtLabel != ""
+                    text `開始: ${g.startedAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=openRoute(`/map/gatherings/${g.id}`) buttonStyle="bordered" testId=`map-gathering-open-${g.id}`
+                      text "詳細を見る"
+                    button press=reactToGathering(g.id, g.memberIdsCsv) buttonStyle="bordered" testId=`map-gathering-react-${g.id}`
+                      text "リアクションを送る"
+
+          if data.liveShares.length > 0
+            column gap=10 min-width=0
+              text "発行中のライブ共有リンク" font="-exact-headline" color="text.primary" min-width=0
+              for s in data.liveShares key=s.id
+                column testId=`map-live-share-${s.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                  text (s.label != "" ? s.label : "ライブ共有") font="-exact-headline" color="text.primary" min-width=0
+                  text s.url font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `閲覧: ${s.viewCount}回${s.expiresAtLabel != "" ? ` · 期限: ${s.expiresAtLabel}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                    button press=revokeShare(s.id) destructive=true buttonStyle="bordered" testId=`map-live-share-revoke-${s.id}`
+                      text "共有を停止"
+
+component MapGatheringDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource data = mapLoadGatherings(authGen, itemId) when authGen > 0 as shape MapGatheringsData else empty()
+
+  mutation respondOp as shape MapActionReply refreshes data then onRespondDone
+
+  action sendReaction(kind: string, emoji: string)
+    if not pending(respondOp)
+      noticeMessage = ""
+      noticeError = false
+      send respondOp = mapRespondGathering(itemId, kind, emoji, data.selected.memberIdsCsv)
+
+  action joinSpot
+    if not pending(respondOp)
+      noticeMessage = ""
+      noticeError = false
+      send respondOp = mapRespondGathering(itemId, "join", "", "")
+
+  action onRespondDone
+    match respondOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="map-gathering-detail-screen"
+      SubRouteHeader(title="集合の詳細", back=back, backId="map-gathering-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="map-gathering-detail-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-gathering-detail-notice")
+
+          if not data.found
+            EmptyState(symbol="symbol:people", title="集合が見つかりません", message="すでに解散したか、表示できない状態です。")
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+              text (data.selected.placeName != "" ? data.selected.placeName : "集合スポット") font="-exact-title2" color="text.primary" min-width=0 testId="map-gathering-detail-title"
+              StatRow(label="参加人数", value=`${data.selected.memberCount}人`)
+              if data.selected.startedAtLabel != ""
+                StatRow(label="開始時刻", value=data.selected.startedAtLabel)
+              StatRow(label="場所タイプ", value=(data.selected.atPrivatePlace ? "プライベートスポット" : "おでかけスポット"))
+              row flex-wrap="wrap" gap=8 min-width=0 padding-top=6
+                button press=sendReaction("hearts", "") buttonStyle="bordered" testId="map-gathering-react-hearts"
+                  text "ハート"
+                button press=sendReaction("drinks", "") buttonStyle="bordered" testId="map-gathering-react-drinks"
+                  text "合流したい"
+                button press=sendReaction("emoji", "🔥") buttonStyle="bordered" testId="map-gathering-react-fire"
+                  text "盛り上げ"
+                button press=joinSpot buttonStyle="filled" testId="map-gathering-join-btn"
+                  text "ここへ合流"
+
+            column gap=8 min-width=0
+              text "集合メンバー" font="-exact-headline" color="text.primary" min-width=0
+              for m in data.selected.members key=m.userId
+                column testId=`map-gathering-member-${m.userId}` padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${m.displayName}${m.handle != "" ? ` (@${m.handle})` : ""}` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                    if m.handle != ""
+                      button press=openRoute(`/u/${m.handle}`) buttonStyle="borderless" testId=`map-gathering-member-profile-${m.handle}`
+                        text "プロフィール"
+                  if m.arrivedAtLabel != ""
+                    text `到着: ${m.arrivedAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+
+component MapTripsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state destinationName = ""
+  state targetKind = "point"
+  state targetId = ""
+  state travelMode = "walk"
+  state notifyArrival = true
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource data = mapLoadTrips(authGen, "") when authGen > 0 as shape MapTripsData else empty()
+
+  mutation startOp as shape MapActionReply refreshes data then onStartDone
+  mutation endOp as shape MapActionReply refreshes data then onEndDone
+
+  derive busy = pending(startOp) or pending(endOp)
+
+  action reload
+    refresh data
+
+  action editDestination(v: string)
+    destinationName = v
+    targetKind = "point"
+    targetId = ""
+
+  action pickTarget(kind: string, id: string, label: string)
+    targetKind = kind
+    targetId = id
+    destinationName = label
+
+  action pickMode(m: string)
+    travelMode = m
+
+  action setNotify(checked: bool)
+    notifyArrival = checked
+
+  action submitStart
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send startOp = mapStartTrip(targetKind, targetId, destinationName, travelMode, notifyArrival, "")
+
+  action finishTrip(tripId: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send endOp = mapEndTrip(tripId)
+
+  action onStartDone
+    match startOp
+      case some(r)
+        if r.ok
+          destinationName = ""
+          targetId = ""
+          targetKind = "point"
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onEndDone
+    match endOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="map-trips-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="map-trips-back"
+          image "symbol:back"
+        text "おでかけ・ETA" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="map-trips-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="map-trips-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-trips-notice")
+
+          column testId="map-trip-start-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "これから向かう場所を共有" font="-exact-headline" color="text.primary" min-width=0
+            input type="text" value=destinationName input=editDestination placeholder="目的地（例: 渋谷駅、カフェ）" aria-label="目的地" testId="map-trip-dest-input"
+            if data.targets.length > 0
+              row flex-wrap="wrap" gap=8 min-width=0
+                for opt in data.targets key=`${opt.kind}:${opt.id}`
+                  button press=pickTarget(opt.kind, opt.id, opt.label) buttonStyle=(targetId == opt.id ? "filled" : "bordered") testId=`map-trip-target-${opt.id}`
+                    text opt.label
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickMode("walk") buttonStyle=(travelMode == "walk" ? "filled" : "bordered") testId="map-trip-mode-walk"
+                text "徒歩"
+              button press=pickMode("bicycle") buttonStyle=(travelMode == "bicycle" ? "filled" : "bordered") testId="map-trip-mode-bicycle"
+                text "自転車"
+              button press=pickMode("drive") buttonStyle=(travelMode == "drive" ? "filled" : "bordered") testId="map-trip-mode-drive"
+                text "車"
+              button press=pickMode("transit") buttonStyle=(travelMode == "transit" ? "filled" : "bordered") testId="map-trip-mode-transit"
+                text "電車"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "到着時に友達へ通知する" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" checked=notifyArrival change=setNotify aria-label="到着時に友達へ通知する" testId="map-trip-notify-switch"
+            button press=submitStart buttonStyle="filled" testId="map-trip-start-btn"
+              text (pending(startOp) ? "開始中…" : "おでかけを開始")
+
+          column gap=10 min-width=0
+            text "移動中のメンバー" font="-exact-headline" color="text.primary" min-width=0
+            if data.trips.length == 0
+              EmptyState(symbol="symbol:running", title="いま移動中の人はいません", message="おでかけを開始すると友達にルートと到着予定時刻が見えます。")
+            else
+              for trip in data.trips key=trip.id
+                column testId=`map-trip-item-${trip.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                  FeatureCard(title=`${trip.userDisplayName} → ${trip.destinationName}`, subtitle=`手段: ${trip.mode}${trip.etaLabel != "" ? ` · 到着予定: ${trip.etaLabel}` : ""}`, badge=trip.status, cardId=`map-trip-card-${trip.id}`)
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=openRoute(`/map/trips/${trip.id}`) buttonStyle="bordered" testId=`map-trip-open-${trip.id}`
+                      text "詳細を見る"
+                    if trip.isMine and trip.status == "active"
+                      button press=finishTrip(trip.id) buttonStyle="bordered" destructive=true testId=`map-trip-end-${trip.id}`
+                        text "おでかけを終了"
+
+component MapTripDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource data = mapLoadTrips(authGen, itemId) when authGen > 0 as shape MapTripsData else empty()
+
+  mutation endOp as shape MapActionReply refreshes data then onEndDone
+
+  action finishTrip
+    if not pending(endOp)
+      noticeMessage = ""
+      noticeError = false
+      send endOp = mapEndTrip(itemId)
+
+  action onEndDone
+    match endOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="map-trip-detail-screen"
+      SubRouteHeader(title="おでかけ詳細", back=back, backId="map-trip-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="map-trip-detail-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-trip-detail-notice")
+
+          if not data.found
+            EmptyState(symbol="symbol:running", title="おでかけが見つかりません", message="すでに終了しているか、閲覧できない状態です。")
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+              text `${data.selected.userDisplayName} → ${data.selected.destinationName}` font="-exact-title2" color="text.primary" min-width=0 testId="map-trip-detail-title"
+              StatRow(label="ステータス", value=data.selected.status)
+              StatRow(label="移動手段", value=data.selected.mode)
+              if data.selected.etaLabel != ""
+                StatRow(label="到着予定", value=data.selected.etaLabel)
+              if data.selected.distanceRemainingMeters > 0
+                StatRow(label="残り距離", value=`${data.selected.distanceRemainingMeters} m`)
+              if data.selected.startedAtLabel != ""
+                StatRow(label="開始時刻", value=data.selected.startedAtLabel)
+              StatRow(label="到着通知", value=(data.selected.notifyOnArrival ? "あり" : "なし"))
+              row flex-wrap="wrap" gap=8 min-width=0 padding-top=6
+                if data.selected.userHandle != ""
+                  button press=openRoute(`/u/${data.selected.userHandle}`) buttonStyle="bordered" testId="map-trip-detail-profile"
+                    text "プロフィールを見る"
+                if data.selected.isMine and data.selected.status == "active"
+                  button press=finishTrip buttonStyle="filled" testId="map-trip-detail-end-btn"
+                    text (pending(endOp) ? "終了中…" : "おでかけを終了する")
+
+component MapSosScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state sosMessage = ""
+  state selectedFriendId = ""
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource data = mapLoadSos(authGen) when authGen > 0 as shape MapSosData else empty()
+
+  mutation triggerOp as shape MapActionReply refreshes data then onSosDone
+  mutation resolveOp as shape MapActionReply refreshes data then onResolveDone
+
+  derive busy = pending(triggerOp) or pending(resolveOp)
+
+  action editMessage(v: string)
+    sosMessage = v
+
+  action toggleFriendTarget(userId: string)
+    if selectedFriendId == userId
+      selectedFriendId = ""
+    else
+      selectedFriendId = userId
+
+  action submitTrigger
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send triggerOp = mapTriggerSos(sosMessage, selectedFriendId)
+
+  action submitResolve
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send resolveOp = mapResolveSos(data.mine.id)
+
+  action onSosDone
+    match triggerOp
+      case some(r)
+        if r.ok
+          sosMessage = ""
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onResolveDone
+    match resolveOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="map-sos-screen"
+      SubRouteHeader(title="緊急 SOS", back=back, backId="map-sos-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="map-sos-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-sos-notice")
+
+          if data.hasMine
+            column testId="map-sos-mine-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="status.danger" gap=8 min-width=0
+              text "SOS を発信中です" font="-exact-headline" color="status.danger" min-width=0
+              if data.mine.message != ""
+                text data.mine.message font="-exact-body" color="text.primary" min-width=0
+              StatRow(label="通知した友達", value=`${data.mine.notifiedCount}人`)
+              if data.mine.startedAtLabel != ""
+                StatRow(label="発信時刻", value=data.mine.startedAtLabel)
+              button press=submitResolve buttonStyle="bordered" destructive=true testId="map-sos-resolve-btn"
+                text (pending(resolveOp) ? "解除中…" : "SOS を解除する")
+          else
+            column testId="map-sos-trigger-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+              text "緊急時に正確な現在地を通知" font="-exact-headline" color="text.primary" min-width=0
+              text "送信するとゴーストモードを一時的に解除し、選んだ友達（未選択時はすべての友達）へ正確な位置を知らせます。" font="-exact-footnote" color="text.secondary" min-width=0
+              input type="text" value=sosMessage input=editMessage placeholder="状況メッセージ（例: 助けて・いまここにいます）" aria-label="SOSメッセージ" testId="map-sos-message-input"
+              if data.friendTargets.length > 0
+                text "通知先を指定（未選択なら全員）" font="-exact-caption1" color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for f in data.friendTargets key=f.id
+                    button press=toggleFriendTarget(f.id) buttonStyle=(selectedFriendId == f.id ? "filled" : "bordered") testId=`map-sos-target-${f.id}`
+                      text f.label
+              button press=submitTrigger buttonStyle="filled" testId="map-sos-trigger-btn"
+                text (pending(triggerOp) ? "送信中…" : "緊急 SOS を送信")
+
+          column gap=10 min-width=0
+            text "友達からの SOS" font="-exact-headline" color="text.primary" min-width=0
+            if data.friends.length == 0
+              EmptyState(symbol="symbol:alert", title="現在アクティブな SOS はありません", message="友達が SOS を発信するとここに優先表示されます。")
+            else
+              for s in data.friends key=s.id
+                column testId=`map-sos-friend-${s.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="status.danger" gap=6 min-width=0
+                  FeatureCard(title=`${s.userDisplayName} が SOS を発信中`, subtitle=(s.message != "" ? s.message : "現在地を確認してください"), badge=s.startedAtLabel, cardId=`map-sos-friend-card-${s.id}`)
+                  text (s.locality != "" ? s.locality : `${s.lat}, ${s.lng}`) font="-exact-footnote" color="text.secondary" min-width=0
+                  if s.userHandle != ""
+                    button press=openRoute(`/u/${s.userHandle}`) buttonStyle="bordered" testId=`map-sos-friend-profile-${s.userHandle}`
+                      text "プロフィールを見る"
+
+component MapBumpScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource time = exactTime() as shape Time
+  resource data = mapLoadBumps(authGen) when authGen > 0 as shape MapBumpsData else empty()
+
+  mutation bumpOp as shape MapBumpActionResult refreshes data then onBumpDone
+
+  action triggerBump
+    if not pending(bumpOp)
+      noticeMessage = ""
+      noticeError = false
+      send bumpOp = mapSendBump(0, 0, 10, 1.8, time.epochAtZero + performanceNow())
+
+  action onBumpDone
+    match bumpOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="map-bump-screen"
+      SubRouteHeader(title="バンプ", back=back, backId="map-bump-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="map-bump-minor-note"
+              text "未成年安全モード: 近くの同年代ユーザーまたは友達とのみバンプできます。" font="-exact-footnote" color="text.primary" min-width=0
+
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="map-bump-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="map-bump-notice")
+
+          column testId="map-bump-action-card" padding=16 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "近くの友達とスマホを合わせてバンプ！" font="-exact-headline" color="text.primary" min-width=0
+            text "同じタイミングで近くのユーザーとバンプを実行すると、出会いを記録してカウントが増えます。" font="-exact-footnote" color="text.secondary" min-width=0
+            button press=triggerBump buttonStyle="filled" testId="map-bump-send-btn"
+              text (pending(bumpOp) ? "近くを探しています…" : "いまバンプする")
+
+          column gap=10 min-width=0
+            text "最近のバンプ履歴" font="-exact-headline" color="text.primary" min-width=0
+            if data.bumps.length == 0
+              EmptyState(symbol="symbol:sparkles", title="バンプ履歴はまだありません", message="友達と近くでバンプするとここに思い出が残ります。")
+            else
+              for b in data.bumps key=b.id
+                column testId=`map-bump-item-${b.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                  FeatureCard(title=`${b.partnerDisplayName}${b.partnerHandle != "" ? ` (@${b.partnerHandle})` : ""}`, subtitle=(b.placeName != "" ? b.placeName : "近くでバンプ"), badge=`${b.pairCount}回目`, cardId=`map-bump-card-${b.id}`)
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text b.createdAtLabel font="-exact-caption1" color="text.secondary" min-width=0
+                    if b.friendRequestCreated
+                      text "友達リクエスト送信済み" font="-exact-caption1" color="accent.fill"
+                    if b.partnerHandle != ""
+                      button press=openRoute(`/u/${b.partnerHandle}`) buttonStyle="borderless" testId=`map-bump-profile-${b.partnerHandle}`
+                        text "プロフィール"

@@ -1,0 +1,695 @@
+use EmptyState from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape StoryMediaItem
+  index: number
+  assetId: string
+  kind: string
+  url: string
+  posterUrl: string
+  caption: string
+  durationSeconds: number
+  width: number
+  height: number
+
+shape StorySummary
+  id: string
+  ownerId: string
+  ownerHandle: string
+  ownerDisplayName: string
+  ownerAvatarUrl: string
+  title: string
+  caption: string
+  audience: string
+  audienceLabel: string
+  itemCount: number
+  mediaKind: string
+  previewUrl: string
+  viewed: bool
+  myReaction: string
+  viewCount: number
+  reactionCount: number
+  expired: bool
+  highlighted: bool
+  isMine: bool
+  createdAtMs: number
+  createdAtLabel: string
+  expiresAtMs: number
+  expiresAtLabel: string
+
+shape StoryReelItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  hasUnseen: bool
+  storyCount: number
+  firstStoryId: string
+  latestStoryTitle: string
+  previewUrl: string
+  latestAtMs: number
+  latestAtLabel: string
+  isMine: bool
+
+shape MapStoryTrayItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  itemCount: number
+  unseenCount: number
+  previewImageUrl: string
+  latestAtMs: number
+  latestAtLabel: string
+  lat: number
+  lng: number
+  locationRedacted: bool
+  firstActivityId: string
+  summary: string
+
+shape StoriesFeedResult
+  reels: StoryReelItem[]
+  stories: StorySummary[]
+  mapStories: MapStoryTrayItem[]
+  myStoryCount: number
+  unseenReelCount: number
+  mapUnseenReelCount: number
+  minorSafeMode: bool
+  error: string
+
+shape StoryArchiveDay
+  date: string
+  storyCount: number
+  coverUrl: string
+
+shape StoryHighlightItem
+  id: string
+  title: string
+  coverUrl: string
+  storyCount: number
+  updatedAtLabel: string
+
+shape StoriesArchiveResult
+  stories: StorySummary[]
+  days: StoryArchiveDay[]
+  highlights: StoryHighlightItem[]
+  selectedDate: string
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape StoryViewerEntry
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  reaction: string
+  viewedAtMs: number
+  viewedAtLabel: string
+
+shape StoryDetailResult
+  found: bool
+  story: StorySummary
+  items: StoryMediaItem[]
+  viewers: StoryViewerEntry[]
+  viewersNextCursor: string
+  viewersHasMore: bool
+  audienceUserCount: number
+  minorSafeMode: bool
+  canReact: bool
+  canReply: bool
+  canDelete: bool
+  error: string
+
+shape StoryCreateResult
+  ok: bool
+  storyId: string
+  title: string
+  audience: string
+  error: string
+
+shape StoryActionResult
+  ok: bool
+  storyId: string
+  viewed: bool
+  myReaction: string
+  viewCount: number
+  reactionCount: number
+  message: string
+  error: string
+
+shape StoryFriendCandidate
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+
+shape StoryFriendsResult
+  friends: StoryFriendCandidate[]
+  error: string
+
+component StoriesListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state tabMode = "feed"
+  state archiveDate = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource feed = storiesLoadFeed(authGen, isMinor) when authGen > 0 as shape StoriesFeedResult else empty()
+  resource archive = storiesLoadArchive(authGen, archiveDate) when authGen > 0 and tabMode == "archive" as shape StoriesArchiveResult else empty()
+
+  derive activeError = tabMode == "archive" ? archive.error : feed.error
+
+  action switchTab(nextMode: string)
+    tabMode = nextMode
+    noticeMsg = ""
+    noticeIsError = false
+
+  action toggleArchiveDate(dateKey: string)
+    archiveDate = archiveDate == dateKey ? "" : dateKey
+
+  action clearArchiveDate
+    archiveDate = ""
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh feed
+    if tabMode == "archive"
+      refresh archive
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="stories-list-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="stories-list-back"
+          image "symbol:back"
+        text "記憶 (ストーリー)" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/stories/new") aria-label="記憶をのこす" testId="stories-header-new-btn"
+          image "symbol:add"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="stories-list-notice")
+          ActionNotice(message=activeError, isError=true, noticeId="stories-list-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="ストーリーの公開範囲はともだち・親しい友達に限定され、マップ記憶の正確な位置座標は表示されません。", badge="安全保護", cardId="stories-minor-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stories-controls-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=switchTab("feed") buttonStyle=(tabMode == "feed" ? "filled" : "bordered") testId="stories-tab-feed"
+                  text "みんなの記憶"
+                button press=switchTab("archive") buttonStyle=(tabMode == "archive" ? "filled" : "bordered") testId="stories-tab-archive"
+                  text "アーカイブ"
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openRoute("/stories/new") buttonStyle="bordered" testId="stories-create-btn"
+                  text "記憶をのこす"
+                button press=reloadAll buttonStyle="borderless" aria-label="更新" testId="stories-refresh-btn"
+                  image "symbol:refresh"
+            if tabMode == "feed"
+              StatRow(label="未読のともだち", value=`${feed.unseenReelCount}人`)
+              StatRow(label="公開中の自分の記憶", value=`${feed.myStoryCount}件`)
+
+          if tabMode == "feed"
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stories-tray-section"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "ストーリートレイ" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                text `${feed.reels.length}人のリール` font="-exact-caption1" color="text.secondary"
+              row flex-wrap="wrap" gap=10 min-width=0 testId="stories-tray-rings"
+                button press=openRoute("/stories/new") padding=10 border-radius=14 background-color="surface.subtle" border-width=1 border-style="solid" border-color="AccentColor" testId="stories-tray-add-ring"
+                  column align-items="center" gap=4 min-width=0
+                    image "symbol:add" font-size="1.375rem" color="AccentColor" aria-hidden=true
+                    text "のこす" font="-exact-caption1" font-weight=700 color="AccentColor"
+                for r in feed.reels key=r.userId
+                  button press=openRoute(`/stories/${r.firstStoryId}`) padding=10 border-radius=14 background-color="surface.subtle" border-width=2 border-style="solid" border-color=(r.hasUnseen and not r.isMine ? "AccentColor" : "border.hairline") testId=`stories-ring-${r.handle != "" ? r.handle : r.userId}`
+                    column align-items="flex-start" gap=2 min-width=0
+                      row flex-wrap="wrap" align-items="center" gap=4 min-width=0
+                        text r.displayName font="-exact-footnote" font-weight=700 color="text.primary"
+                        if r.hasUnseen and not r.isMine
+                          text "NEW" font="-exact-caption2" font-weight=700 color="accent.fill"
+                      text `${r.storyCount}件` font="-exact-caption2" color="text.secondary"
+
+            if pending(feed) and feed.stories.length == 0
+              column padding=20 align-items="center" min-width=0 testId="stories-feed-loading"
+                text "記憶を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if feed.stories.length == 0
+              column padding=12 gap=10 align-items="center" min-width=0 testId="stories-feed-empty"
+                EmptyState(symbol="symbol:sparkles", title="まだ新しい記憶はありません", message="ともだちが24時間限定の記憶をのこすとここに並びます。")
+                  button press=openRoute("/stories/new") buttonStyle="filled" testId="stories-empty-new-btn"
+                    text "最初の記憶をのこす"
+            else
+              column gap=10 min-width=0 testId="stories-feed-list"
+                text "公開中の記憶 (24時間)" font="-exact-headline" color="text.primary" min-width=0
+                for s in feed.stories key=s.id
+                  button press=openRoute(`/stories/${s.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(not s.viewed and not s.isMine ? "AccentColor" : "border.hairline") min-width=0 testId=`stories-item-${s.id}`
+                    column width="100%" min-width=0 gap=6 align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text (s.isMine ? "あなたの記憶" : s.ownerDisplayName) font="-exact-headline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                        text s.audienceLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if s.title != ""
+                        text s.title font="-exact-subheadline" font-weight=600 color="text.primary" text-align="left" min-width=0
+                      if s.caption != ""
+                        text s.caption font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                      if s.previewUrl != ""
+                        image s.previewUrl alt=(s.title != "" ? s.title : "記憶のプレビュー") width="100%" height=160 object-fit="cover" border-radius=10
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        row flex-wrap="wrap" gap=8 min-width=0 flex="1 1 10rem"
+                          text (s.isMine ? `閲覧 ${s.viewCount}人 · リアクション ${s.reactionCount}件` : (s.viewed ? "閲覧済み" : "未読")) font="-exact-caption1" color=(not s.viewed and not s.isMine ? "accent.fill" : "text.secondary")
+                          if s.myReaction != ""
+                            text `リアクション: ${s.myReaction}` font="-exact-caption1" color="text.primary"
+                          if s.createdAtLabel != ""
+                            text s.createdAtLabel font="-exact-caption1" color="text.secondary"
+                        image "symbol:forward-chevron" color="text.secondary"
+
+            if feed.mapStories.length > 0
+              column gap=10 min-width=0 testId="stories-map-section"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "マップの記憶 (48時間)" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  if feed.mapUnseenReelCount > 0
+                    text `未読 ${feed.mapUnseenReelCount}人` font="-exact-caption1" font-weight=700 color="accent.fill"
+                for m in feed.mapStories key=m.userId
+                  button press=openRoute(`/stories/map:${m.userId}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(m.unseenCount > 0 ? "AccentColor" : "border.hairline") min-width=0 testId=`stories-map-item-${m.userId}`
+                    column width="100%" min-width=0 gap=4 align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        row align-items="center" gap=6 min-width=0 flex="1 1 8rem"
+                          image "symbol:location-fill" font-size="1rem" color="accent.fill" aria-hidden=true
+                          text m.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                        text (m.unseenCount > 0 ? `未読 ${m.unseenCount}件` : "確認済み") font="-exact-caption1" font-weight=700 color=(m.unseenCount > 0 ? "accent.fill" : "text.secondary")
+                      text m.summary font="-exact-footnote" color="text.secondary" text-align="left" min-width=0
+                      if m.latestAtLabel != ""
+                        text m.latestAtLabel font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+
+          else
+            if archive.days.length > 0
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="stories-archive-calendar"
+                text "カレンダーから絞り込む" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=clearArchiveDate buttonStyle=(archiveDate == "" ? "filled" : "bordered") testId="stories-archive-all-days"
+                    text "すべて"
+                  for d in archive.days key=d.date
+                    button press=toggleArchiveDate(d.date) buttonStyle=(archiveDate == d.date ? "filled" : "bordered") testId=`stories-archive-day-${d.date}`
+                      text `${d.date} (${d.storyCount})`
+
+            if archive.highlights.length > 0
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="stories-archive-highlights"
+                text "ハイライト" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for h in archive.highlights key=h.id
+                    column padding=10 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=2 min-width=0 testId=`stories-highlight-${h.id}`
+                      row align-items="center" gap=4
+                        image "symbol:star" font-size="0.875rem" color="accent.fill" aria-hidden=true
+                        text h.title font="-exact-footnote" font-weight=700 color="text.primary"
+                      text `${h.storyCount}件` font="-exact-caption2" color="text.secondary"
+
+            if pending(archive) and archive.stories.length == 0
+              column padding=20 align-items="center" min-width=0 testId="stories-archive-loading"
+                text "アーカイブを読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if archive.stories.length == 0
+              column padding=12 gap=10 align-items="center" min-width=0 testId="stories-archive-empty"
+                EmptyState(symbol="symbol:history", title="アーカイブされた記憶はありません", message="のこした記憶は24時間すぎてもここに保存されます。")
+                  button press=openRoute("/stories/new") buttonStyle="bordered" testId="stories-archive-empty-new"
+                    text "記憶をのこす"
+            else
+              column gap=10 min-width=0 testId="stories-archive-list"
+                text (archiveDate != "" ? `${archiveDate} の記憶` : "すべてのアーカイブ") font="-exact-headline" color="text.primary" min-width=0
+                for s in archive.stories key=s.id
+                  button press=openRoute(`/stories/${s.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`stories-archive-item-${s.id}`
+                    column width="100%" min-width=0 gap=6 align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text (s.title != "" ? s.title : "無題の記憶") font="-exact-headline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                        text (s.expired ? "アーカイブ" : "公開中") font="-exact-caption1" font-weight=700 color=(s.expired ? "text.secondary" : "status.success")
+                      if s.caption != ""
+                        text s.caption font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `閲覧 ${s.viewCount}人 · リアクション ${s.reactionCount}件${s.highlighted ? " · ハイライト" : ""}` font="-exact-caption1" color="text.secondary" flex="1 1 10rem" text-align="left" min-width=0
+                        if s.createdAtLabel != ""
+                          text s.createdAtLabel font="-exact-caption1" color="text.secondary"
+
+component StoryNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state title = ""
+  state caption = ""
+  state mood = ""
+  state audience = "friends"
+  state pickedIdsCsv = ""
+  state assetId = ""
+  state formError = ""
+  state noticeMsg = ""
+
+  resource friendsRes = storiesLoadFriends(authGen, "") when authGen > 0 and audience == "close_friends" as shape StoryFriendsResult else empty()
+
+  mutation createOp as shape StoryCreateResult then afterCreate
+
+  derive pickedIds = pickedIdsCsv.split(",").map(s => s.trim()).filter(s => s != "")
+  derive busy = pending(createOp)
+
+  action editTitle(v: string)
+    title = v
+    formError = ""
+
+  action editCaption(v: string)
+    caption = v
+    formError = ""
+
+  action pickMood(nextMood: string)
+    mood = mood == nextMood ? "" : nextMood
+    formError = ""
+
+  action editAssetId(v: string)
+    assetId = v
+    formError = ""
+
+  action setAudience(nextAudience: string)
+    audience = nextAudience
+    formError = ""
+
+  action editPickedIds(v: string)
+    pickedIdsCsv = v
+    formError = ""
+
+  action toggleFriend(uid: string)
+    if pickedIds.includes(uid)
+      pickedIdsCsv = pickedIds.filter(x => x != uid).join(", ")
+    else if pickedIds.length >= 150
+      formError = "親しい友達は150人まで選択できます。"
+    else
+      pickedIdsCsv = pickedIds.concat([uid]).join(", ")
+
+  action submitCreate
+    if not busy
+      if title.trim() == "" and caption.trim() == "" and mood.trim() == "" and assetId.trim() == ""
+        formError = "タイトル・気分・キャプションのいずれかを入力してください。"
+      else if audience == "close_friends" and pickedIds.length == 0
+        formError = "親しい友達を1人以上選択してください。"
+      else
+        formError = ""
+        noticeMsg = ""
+        send createOp = storiesCreateStory(title, caption, mood, audience, pickedIdsCsv, assetId, isMinor)
+
+  action afterCreate
+    match createOp
+      case some(res)
+        if res.ok
+          formError = ""
+          noticeMsg = "記憶をのこしました！"
+          title = ""
+          caption = ""
+          mood = ""
+          assetId = ""
+          if res.storyId != ""
+            openRoute(`/stories/${res.storyId}`)
+          else
+            back()
+        else
+          formError = res.error
+      case none
+        formError = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="stories-new-screen"
+      SubRouteHeader(title="記憶をのこす", back=back, backId="stories-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="ストーリーの公開範囲は「ともだち全員」または「親しい友達」のみに制限されています。", badge="安全設定", cardId="stories-new-minor-card")
+
+          ActionNotice(message=formError, isError=true, noticeId="stories-new-error")
+          ActionNotice(message=noticeMsg, isError=false, noticeId="stories-new-notice")
+          ActionNotice(message=friendsRes.error, isError=true, noticeId="stories-new-friends-error")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stories-new-mood-card"
+            text "いまの気分 (任意)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              for m in ["😊 いい気分", "🎉 わいわい", "☕ まったり", "📍 いまここ", "🌙 おやすみ"] key=m
+                button press=pickMood(m) buttonStyle=(mood == m ? "filled" : "bordered") testId=`stories-new-mood-${m}`
+                  text m
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stories-new-compose-card"
+            text "タイトル" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=title input=editTitle maxlength=140 placeholder="今日はどんな日？ (140文字まで)" aria-label="タイトル" testId="stories-new-title-input"
+
+            text "ひとこと・キャプション" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=caption input=editCaption rows=3 maxlength=200 placeholder="写真やいまの気持ちにひとこと添えよう (200文字まで)" aria-label="キャプション" testId="stories-new-caption-input"
+
+            text "メディアアセットID (任意)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=assetId input=editAssetId placeholder="アップロード済みアセットID (例: asset_123)" aria-label="メディアアセットID" testId="stories-new-asset-input"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stories-new-audience-card"
+            text "見せる相手" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setAudience("friends") buttonStyle=(audience == "friends" ? "filled" : "bordered") testId="stories-new-audience-friends"
+                text "ともだち全員"
+              button press=setAudience("close_friends") buttonStyle=(audience == "close_friends" ? "filled" : "bordered") testId="stories-new-audience-close"
+                text (pickedIds.length > 0 ? `親しい友達 (${pickedIds.length}人)` : "親しい友達")
+
+            if audience == "close_friends"
+              column gap=8 min-width=0 testId="stories-new-close-picker"
+                text "対象ユーザーID (カンマ区切り)" font="-exact-caption1" color="text.secondary" min-width=0
+                input type="text" value=pickedIdsCsv input=editPickedIds placeholder="例: u_alice, u_bob" aria-label="親しい友達のユーザーID" testId="stories-new-close-ids-input"
+                if pending(friendsRes) and friendsRes.friends.length == 0
+                  text "ともだち一覧を読み込み中…" font="-exact-caption1" color="text.secondary"
+                else if friendsRes.friends.length > 0
+                  column gap=6 min-width=0
+                    for f in friendsRes.friends key=f.userId
+                      button press=toggleFriend(f.userId) width="100%" box-sizing="border-box" padding=10 border-radius=10 background-color="surface.subtle" border-width=1 border-style="solid" border-color=(pickedIds.includes(f.userId) ? "AccentColor" : "border.hairline") min-width=0 testId=`stories-new-pick-friend-${f.handle != "" ? f.handle : f.userId}`
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          text `${f.displayName}${f.handle != "" ? ` (@${f.handle})` : ""}` font="-exact-subheadline" color="text.primary" flex="1 1 8rem" text-align="left" min-width=0
+                          if pickedIds.includes(f.userId)
+                            image "symbol:checkmark" font-size="1.125rem" color="accent.fill" aria-hidden=true
+
+          button press=submitCreate buttonStyle="filled" testId="stories-new-submit"
+            text (busy ? "投稿中…" : "記憶をのこす")
+
+component StoryDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state replyText = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource detail = storiesLoadDetail(authGen, itemId, isMinor) when authGen > 0 as shape StoryDetailResult else empty()
+
+  mutation viewOp as shape StoryActionResult refreshes detail then afterView
+  mutation reactOp as shape StoryActionResult refreshes detail then afterReact
+  mutation replyOp as shape StoryActionResult then afterReply
+  mutation deleteOp as shape StoryActionResult then afterDelete
+
+  derive busy = pending(viewOp) or pending(reactOp) or pending(replyOp) or pending(deleteOp)
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action markViewed
+    if not busy and detail.found
+      noticeMsg = ""
+      noticeIsError = false
+      send viewOp = storiesMarkViewed(itemId, "")
+
+  action afterView
+    match viewOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action sendReaction(emoji: string)
+    if not busy and detail.found and detail.canReact
+      let nextEmoji = detail.story.myReaction == emoji ? "" : emoji
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = storiesReactStory(itemId, nextEmoji)
+
+  action afterReact
+    match reactOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editReply(v: string)
+    replyText = v
+
+  action submitReply
+    if not busy and detail.found and detail.canReply
+      if replyText.trim() == ""
+        noticeMsg = "返信メッセージを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send replyOp = storiesReplyStory(detail.story.ownerId, itemId, detail.story.title, replyText)
+
+  action afterReply
+    match replyOp
+      case some(res)
+        if res.ok
+          replyText = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askDelete
+    if not busy and detail.found and detail.canDelete
+      showModal("stories-delete-dialog")
+
+  action confirmDelete
+    if not busy and detail.found and detail.canDelete
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteOp = storiesDeleteStory(itemId)
+
+  action afterDelete
+    match deleteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="stories-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="stories-detail-back"
+          image "symbol:back"
+        text (detail.found and detail.story.title != "" ? detail.story.title : "記憶の詳細") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadDetail aria-label="更新" testId="stories-detail-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="stories-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="stories-detail-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="マップ座標やボット投稿の非表示など、安全な視聴制限が適用されています。", badge="安全保護", cardId="stories-detail-minor-card")
+
+          if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0 testId="stories-detail-loading"
+              text "記憶を読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if not detail.found
+            column padding=12 gap=10 align-items="center" min-width=0 testId="stories-detail-not-found"
+              EmptyState(symbol="symbol:sparkles", title="記憶が見つかりません", message="24時間の公開期限が過ぎたか、削除された可能性があります。")
+                button press=openRoute("/stories") buttonStyle="bordered" testId="stories-detail-to-list"
+                  text "記憶一覧へ戻る"
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="stories-detail-owner-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text detail.story.ownerDisplayName font="-exact-headline" color="text.primary" min-width=0
+                  if detail.story.ownerHandle != ""
+                    text `@${detail.story.ownerHandle}` font="-exact-caption1" color="text.secondary" min-width=0
+                text detail.story.audienceLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+              if detail.story.title != ""
+                text detail.story.title font="-exact-title3" font-weight=700 color="text.primary" min-width=0 testId="stories-detail-title"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text (detail.story.createdAtLabel != "" ? `投稿: ${detail.story.createdAtLabel}` : "記憶") font="-exact-caption1" color="text.secondary" flex="1 1 8rem" min-width=0
+                if detail.story.ownerHandle != ""
+                  button press=openRoute(`/u/${detail.story.ownerHandle}`) buttonStyle="borderless" testId="stories-detail-owner-profile"
+                    text "プロフィールを見る"
+
+            if detail.items.length > 0
+              column gap=10 min-width=0 testId="stories-detail-items"
+                for seg in detail.items key=seg.index
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`stories-detail-segment-${seg.index}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      row align-items="center" gap=6
+                        image (seg.kind == "video" ? "symbol:play" : "symbol:photo") font-size="1rem" color="accent.fill" aria-hidden=true
+                        text `スライド ${seg.index + 1}/${detail.items.length}` font="-exact-caption1" font-weight=700 color="text.secondary"
+                      if seg.durationSeconds > 0
+                        text `${seg.durationSeconds}秒` font="-exact-caption1" color="text.secondary"
+                    if seg.url != ""
+                      image seg.url alt=(seg.caption != "" ? seg.caption : "ストーリーメディア") width="100%" height=240 object-fit="cover" border-radius=12
+                    if seg.caption != ""
+                      text seg.caption font="-exact-body" color="text.primary" min-width=0 testId=`stories-detail-caption-${seg.index}`
+
+            if not detail.story.isMine
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stories-detail-viewer-actions"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text (detail.story.viewed ? "閲覧済みです" : "未読の記憶です") font="-exact-subheadline" color=(detail.story.viewed ? "status.success" : "accent.fill") flex="1 1 8rem" min-width=0
+                  if not detail.story.viewed
+                    button press=markViewed buttonStyle="bordered" testId="stories-detail-mark-viewed"
+                      text "見たよを記録"
+
+                if detail.canReact
+                  column gap=8 min-width=0 testId="stories-detail-reactions"
+                    text "リアクションを送る" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      for emoji in ["❤️", "😂", "😮", "😢", "👏", "🔥"] key=emoji
+                        button press=sendReaction(emoji) buttonStyle=(detail.story.myReaction == emoji ? "filled" : "bordered") testId=`stories-react-${emoji}`
+                          text emoji
+
+                if detail.canReply
+                  column gap=8 min-width=0 testId="stories-detail-reply-box"
+                    text "チャットで返信" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                    input type="text" value=replyText input=editReply placeholder=`${detail.story.ownerDisplayName}さんに返信…` aria-label="返信メッセージ" testId="stories-reply-input"
+                    button press=submitReply buttonStyle="filled" testId="stories-reply-send"
+                      text (pending(replyOp) ? "送信中…" : "返信を送る")
+
+            if detail.story.isMine
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="stories-detail-owner-stats"
+                text "閲覧・リアクション状況" font="-exact-headline" color="text.primary" min-width=0
+                StatRow(label="見た人", value=`${detail.story.viewCount}人`)
+                StatRow(label="リアクション", value=`${detail.story.reactionCount}件`)
+                if detail.audienceUserCount > 0
+                  StatRow(label="親しい友達の指定数", value=`${detail.audienceUserCount}人`)
+
+                if detail.viewers.length == 0
+                  text "まだ他の視聴者はいません。" font="-exact-subheadline" color="text.secondary" min-width=0 testId="stories-detail-viewers-empty"
+                else
+                  column gap=8 min-width=0 testId="stories-detail-viewers-list"
+                    for v in detail.viewers key=v.userId
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId=`stories-viewer-${v.userId}`
+                        column flex="1 1 8rem" min-width=0 gap=2
+                          text v.displayName font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                          if v.viewedAtLabel != ""
+                            text v.viewedAtLabel font="-exact-caption1" color="text.secondary" min-width=0
+                        if v.reaction != ""
+                          text v.reaction font="-exact-title3"
+
+                if detail.canDelete
+                  button press=askDelete destructive=true buttonStyle="bordered" testId="stories-delete-btn"
+                    text (pending(deleteOp) ? "削除中…" : "この記憶を削除")
+
+      dialog id="stories-delete-dialog" role="alertdialog" aria-label="この記憶を削除しますか？"
+        text "アーカイブやハイライトからも削除され、元に戻せません。"
+        button press=confirmDelete destructive=true commandfor="stories-delete-dialog" command="close" testId="stories-delete-confirm"
+          text "削除する"
+        button commandfor="stories-delete-dialog" command="close" testId="stories-delete-cancel"
+          text "キャンセル"

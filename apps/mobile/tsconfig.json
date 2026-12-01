@@ -1,14 +1,33 @@
 {
-  "extends": "expo/tsconfig.base",
   "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023",
+      "ES2024.Object",
+      "ES2024.Collection",
+      "ES2024.Promise",
+      "ES2024.String",
+      "WebWorker"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
-    "types": ["jest"],
-    "paths": { "#/*": ["./src/*"] }
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": [],
+    "noEmit": true,
+    "rootDirs": [".", "../../packages/api/src"],
+    "paths": {
+      "#/*": ["./src/*"]
+    }
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts", "nativewind-env.d.ts"],
-  "exclude": ["node_modules", "dist", "android", "ios"]
+  "include": ["app.ts", "app.contract.d.ts", "src/**/*.ts"],
+  "exclude": ["node_modules", "dist", ".exact", "target", "src/**/__tests__/**"]
 }

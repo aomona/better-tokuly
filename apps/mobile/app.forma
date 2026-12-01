@@ -1,0 +1,29 @@
+forma tokuly
+
+theme
+  surface.page = light-dark(#f4f1ff, #0d0b14)
+  surface.card = light-dark(#ffffff, #17132a)
+  surface.subtle = light-dark(#f0ecfb, #211c3a)
+  surface.raised = light-dark(#e4def5, #2d274c)
+  text.primary = light-dark(#17122b, #f6f3ff)
+  text.secondary = light-dark(#5d5778, #b4adcf)
+  text.faint = light-dark(#6e6788, #8983a3)
+  border.hairline = light-dark(#ddd6ee, #322b52)
+  shadow.ink = light-dark(#17122b, #000000)
+  accent.fill = light-dark(#7859f7, #9a82ff)
+  accent.strong = light-dark(#5f3df0, #b7a5ff)
+  accent.soft = light-dark(#e9e3ff, #2a2152)
+  accent.on = light-dark(#ffffff, #120c2b)
+  sticker.lime = #c6f24e
+  sticker.pink = #ff5c9d
+  sticker.sky = #4fc3ff
+  sticker.sun = #ffd23f
+  sticker.coral = #ff7a59
+  sticker.mint = #3ddc97
+  sticker.ink = #17122b
+  status.danger = light-dark(#c41d3c, #ff6b85)
+  status.success = #1fb57a
+  status.live = #ff2d55
+  stage.dark = #0d0b14
+  stage.scrim = rgba(0, 0, 0, 0.45)
+  AccentColor = light-dark(#6b4af2, #5f3ee8)

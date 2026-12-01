@@ -1,0 +1,1903 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape SpaceSummaryItem
+  id: string
+  kind: string
+  title: string
+  tagsText: string
+  language: string
+  audience: string
+  audienceLabel: string
+  state: string
+  stateLabel: string
+  hostId: string
+  hostHandle: string
+  hostName: string
+  listenerCount: number
+  speakerCount: number
+  handCount: number
+  reminderCount: number
+  reminderSet: bool
+  invited: bool
+  isHost: bool
+  isInside: bool
+  scheduledAtMs: number
+  scheduledAtLabel: string
+  startedAtMs: number
+  startedAtLabel: string
+  friendsInsideSummary: string
+  isFriendSpace: bool
+
+shape HangoutSummaryItem
+  id: string
+  kind: string
+  name: string
+  emoji: string
+  ownerId: string
+  ownerHandle: string
+  ownerName: string
+  memberCount: number
+  insideCount: number
+  membersCanInvite: bool
+  isOpen: bool
+  isOwner: bool
+  isInside: bool
+  isInvited: bool
+  muted: bool
+  insideSummary: string
+  lastActiveLabel: string
+
+shape FriendInRoomItem
+  userId: string
+  handle: string
+  displayName: string
+  targetId: string
+  targetKind: string
+  title: string
+  emoji: string
+  roleLabel: string
+  sinceLabel: string
+
+shape PopularTagItem
+  tag: string
+  spaceCount: number
+  listenerCount: number
+
+shape SpacesListResult
+  mode: string
+  audioEnabled: bool
+  maxTitleLength: number
+  maxTags: number
+  maxScheduleDays: number
+  hostGraceSeconds: number
+  friendSpaces: SpaceSummaryItem[]
+  publicSpaces: SpaceSummaryItem[]
+  upcomingSpaces: SpaceSummaryItem[]
+  mySpaces: SpaceSummaryItem[]
+  hangouts: HangoutSummaryItem[]
+  hangoutInvitations: HangoutSummaryItem[]
+  friendsInRooms: FriendInRoomItem[]
+  popularTags: PopularTagItem[]
+  minorSafeMode: bool
+  error: string
+
+shape SpaceParticipantItem
+  userId: string
+  handle: string
+  displayName: string
+  verified: bool
+  role: string
+  roleLabel: string
+  isHost: bool
+  isCohost: bool
+  isOnStage: bool
+  isSelf: bool
+  handRaised: bool
+  handRaisedAtLabel: string
+  stageInvited: bool
+  inside: bool
+  joinedAtLabel: string
+
+shape SpaceReactionRecord
+  id: string
+  spaceId: string
+  emoji: string
+  nonce: string
+  sentAtLabel: string
+
+shape SpaceDetailResult
+  found: bool
+  kind: string
+  id: string
+  title: string
+  emoji: string
+  tagsText: string
+  language: string
+  audience: string
+  audienceLabel: string
+  state: string
+  stateLabel: string
+  endReason: string
+  endReasonLabel: string
+  hostId: string
+  hostHandle: string
+  hostName: string
+  listenerCount: number
+  speakerCount: number
+  handCount: number
+  peakListeners: number
+  totalListeners: number
+  maxSpeakers: number
+  memberCount: number
+  hiddenListenerCount: number
+  reminderCount: number
+  scheduledAtLabel: string
+  startedAtLabel: string
+  endedAtLabel: string
+  durationMinutes: number
+  pinText: string
+  pinUrl: string
+  isInside: bool
+  myRole: string
+  myRoleLabel: string
+  isHost: bool
+  isModerator: bool
+  isOnStage: bool
+  handRaised: bool
+  stageInvited: bool
+  reminderSet: bool
+  invited: bool
+  membersCanInvite: bool
+  canInvite: bool
+  hangoutMuted: bool
+  hangoutInvited: bool
+  audioEnabled: bool
+  hostGraceSeconds: number
+  audioConnected: bool
+  audioUrl: string
+  audioRoom: string
+  audioCanPublish: bool
+  audioExpiresAtLabel: string
+  localMicMuted: bool
+  speakers: SpaceParticipantItem[]
+  raisedHands: SpaceParticipantItem[]
+  listeners: SpaceParticipantItem[]
+  recentReactions: SpaceReactionRecord[]
+  minorSafeMode: bool
+  error: string
+
+shape SpaceCreateResult
+  ok: bool
+  kind: string
+  itemId: string
+  title: string
+  state: string
+  audience: string
+  audienceClamped: bool
+  audioUrl: string
+  audioRoom: string
+  canPublish: bool
+  message: string
+  error: string
+
+shape SpaceActionResult
+  ok: bool
+  op: string
+  kind: string
+  itemId: string
+  state: string
+  isInside: bool
+  handRaised: bool
+  myRole: string
+  localMicMuted: bool
+  audioUrl: string
+  audioRoom: string
+  audioCanPublish: bool
+  message: string
+  error: string
+
+component SpacesListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state mode = "discover"
+  state tagFilter = ""
+  state remindersOnly = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource listRes = spacesLoadList(mode, tagFilter, remindersOnly, isMinor, authGen) when authGen > 0 as shape SpacesListResult else empty()
+
+  mutation inviteMut as shape SpaceActionResult refreshes listRes then afterInviteAction
+
+  derive activeNotice = noticeMsg != "" ? noticeMsg : listRes.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (listRes.error != "")
+  derive discoverEmpty = listRes.friendSpaces.length == 0 and listRes.publicSpaces.length == 0 and listRes.hangouts.length == 0 and listRes.hangoutInvitations.length == 0 and listRes.upcomingSpaces.length == 0
+
+  action setMode(next: string)
+    mode = next
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editTagFilter(v: string)
+    tagFilter = v
+
+  action pickTagFilter(tag: string)
+    tagFilter = tag
+    if mode != "discover" and mode != "upcoming"
+      mode = "discover"
+
+  action clearTagFilter
+    tagFilter = ""
+
+  action toggleRemindersOnly
+    remindersOnly = not remindersOnly
+
+  action reloadList
+    noticeMsg = ""
+    noticeIsError = false
+    refresh listRes
+
+  action respondHangout(hangoutId: string, accept: bool)
+    if not pending(inviteMut) and hangoutId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send inviteMut = spacesManageRoom((accept ? "accept_hangout" : "decline_hangout"), "hangout", hangoutId)
+
+  action afterInviteAction
+    match inviteMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="spaces-list-root"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="spaces-list-back"
+          image "symbol:back"
+        text "スペース" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=reloadList aria-label="更新" testId="spaces-list-refresh"
+          image "symbol:refresh"
+        button press=openRoute("/spaces/new") aria-label="スペースを作成" testId="spaces-list-new-btn"
+          image "symbol:add"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          column padding=14
+            border-radius=14
+            background-color="surface.card"
+            border-width=1
+            border-style="solid"
+            border-color="border.hairline"
+            gap=10
+            min-width=0
+            testId="spaces-hero-card"
+            row flex-wrap="wrap"
+              align-items="center"
+              justify-content="space-between"
+              gap=8
+              min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "音声スペース・たまり場" font="-exact-headline" color="text.primary" min-width=0
+                text "リアルタイムで話すルームや、ともだちの「たまり場」に入ろう" font="-exact-caption1"
+                  color="text.secondary"
+                  min-width=0
+              button press=openRoute("/spaces/new") buttonStyle="filled" testId="spaces-create-cta"
+                text "ルーム / たまり場を作る"
+            if isMinor
+              row flex-wrap="wrap"
+                align-items="center"
+                gap=6
+                min-width=0
+                testId="spaces-list-minor-note"
+                image "symbol:lock" font-size="1rem" color="accent.fill" aria-hidden=true
+                text "未成年保護モード: 見知らぬ人向けの公開スペースは作成できません（ともだち限定・招待限定のみ）。" font="-exact-caption1"
+                  color="text.secondary"
+                  flex="1 1 10rem"
+                  min-width=0
+
+          if not pending(listRes) and listRes.maxTitleLength > 0 and not listRes.audioEnabled
+            column padding=12
+              border-radius=12
+              background-color="surface.subtle"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=4
+              min-width=0
+              testId="spaces-audio-off-banner"
+              text "このサーバーでは現在、音声機能を利用できません。スペースの予約や閲覧のみ利用できます。" font="-exact-footnote"
+                color="text.secondary"
+                min-width=0
+
+          row role="tablist"
+            flex-wrap="wrap"
+            gap=8
+            align-items="center"
+            min-width=0
+            testId="spaces-mode-tabs"
+            button role="tab"
+              aria-selected=(mode == "discover")
+              press=setMode("discover")
+              buttonStyle=(mode == "discover" ? "filled" : "bordered")
+              testId="spaces-tab-discover"
+              text "みつける"
+            button role="tab"
+              aria-selected=(mode == "hangouts")
+              press=setMode("hangouts")
+              buttonStyle=(mode == "hangouts" ? "filled" : "bordered")
+              testId="spaces-tab-hangouts"
+              text (listRes.hangoutInvitations.length > 0 ? `たまり場 (${listRes.hangoutInvitations.length})` : "たまり場")
+            button role="tab"
+              aria-selected=(mode == "upcoming")
+              press=setMode("upcoming")
+              buttonStyle=(mode == "upcoming" ? "filled" : "bordered")
+              testId="spaces-tab-upcoming"
+              text "予定"
+            button role="tab"
+              aria-selected=(mode == "mine")
+              press=setMode("mine")
+              buttonStyle=(mode == "mine" ? "filled" : "bordered")
+              testId="spaces-tab-mine"
+              text "じぶんの"
+
+          if mode == "discover" or mode == "upcoming"
+            column gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                input type="text"
+                  value=tagFilter
+                  input=editTagFilter
+                  placeholder="タグで絞り込み（例: 雑談）"
+                  aria-label="タグで絞り込み"
+                  flex="1 1 10rem"
+                  min-width=0
+                  testId="spaces-tag-filter"
+                if tagFilter != ""
+                  button press=clearTagFilter buttonStyle="borderless" testId="spaces-tag-clear"
+                    text "クリア"
+              if listRes.popularTags.length > 0
+                row flex-wrap="wrap" gap=6 min-width=0 testId="spaces-popular-tags"
+                  for tg in listRes.popularTags key=tg.tag
+                    button press=pickTagFilter(tg.tag)
+                      buttonStyle=(tagFilter == tg.tag ? "bordered" : "borderless")
+                      testId=`spaces-tag-chip-${tg.tag}`
+                      text `#${tg.tag} (${tg.spaceCount})`
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="spaces-list-notice")
+
+          if mode == "discover"
+            if listRes.friendsInRooms.length > 0
+              column gap=8 min-width=0 testId="spaces-friends-in-rooms"
+                text "いまルームにいるともだち" font="-exact-headline" color="text.primary" min-width=0
+                for f in listRes.friendsInRooms key=`${f.userId}-${f.targetId}`
+                  button press=openRoute(`/spaces/${f.targetId}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=12
+                    border-radius=12
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="accent.fill"
+                    min-width=0
+                    testId=`spaces-friend-in-room-${f.userId}`
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      min-width=0
+                      text `${f.displayName} → ${f.emoji != "" ? `${f.emoji} ` : ""}${f.title}` font="-exact-subheadline"
+                        font-weight=600
+                        color="text.primary"
+                        flex="1 1 10rem"
+                        min-width=0
+                        text-align="left"
+                      text f.roleLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+
+            if listRes.friendSpaces.length > 0
+              column gap=8 min-width=0 testId="spaces-friends-section"
+                text "ともだちの音声スペース" font="-exact-headline" color="text.primary" min-width=0
+                for s in listRes.friendSpaces key=s.id
+                  button press=openRoute(`/spaces/${s.id}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="accent.fill"
+                    min-width=0
+                    testId=`spaces-card-${s.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text "● LIVE · ともだち" font="-exact-caption1"
+                          font-weight=700
+                          color="status.danger"
+                        text `${s.listenerCount}人が参加中` font="-exact-caption1" color="text.secondary"
+                      text s.title font="-exact-headline" color="text.primary" min-width=0
+                      if s.tagsText != ""
+                        text s.tagsText font="-exact-caption1" color="accent.fill" min-width=0
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text `ホスト: ${s.hostName}` font="-exact-caption1"
+                          color="text.secondary"
+                          flex="1 1 8rem"
+                          min-width=0
+                        if s.friendsInsideSummary != ""
+                          text s.friendsInsideSummary font="-exact-caption1"
+                            font-weight=700
+                            color="status.success"
+
+            if listRes.publicSpaces.length > 0
+              column gap=8 min-width=0 testId="spaces-public-section"
+                text "ライブ中の音声スペース" font="-exact-headline" color="text.primary" min-width=0
+                for s in listRes.publicSpaces key=s.id
+                  button press=openRoute(`/spaces/${s.id}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    min-width=0
+                    testId=`spaces-card-${s.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                          text "● LIVE" font="-exact-caption1" font-weight=700 color="status.danger"
+                          text s.audienceLabel font="-exact-caption1" color="text.secondary"
+                        text `${s.listenerCount}人が参加中` font="-exact-caption1" color="text.secondary"
+                      text s.title font="-exact-headline" color="text.primary" min-width=0
+                      if s.tagsText != ""
+                        text s.tagsText font="-exact-caption1" color="accent.fill" min-width=0
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text (s.hostHandle != "" ? `${s.hostName} (@${s.hostHandle})` : s.hostName) font="-exact-caption1"
+                          color="text.secondary"
+                          flex="1 1 8rem"
+                          min-width=0
+                        text `スピーカー ${s.speakerCount}人` font="-exact-caption2"
+                          color="text.secondary"
+
+            if listRes.hangoutInvitations.length > 0 or listRes.hangouts.length > 0
+              column gap=8 min-width=0 testId="spaces-discover-hangouts-section"
+                row flex-wrap="wrap"
+                  align-items="center"
+                  justify-content="space-between"
+                  gap=8
+                  min-width=0
+                  text "ともだちのたまり場 (Hangouts)" font="-exact-headline"
+                    color="text.primary"
+                    flex="1 1 8rem"
+                    min-width=0
+                  button press=setMode("hangouts")
+                    buttonStyle="borderless"
+                    testId="spaces-view-all-hangouts"
+                    text "すべて見る"
+                for h in listRes.hangoutInvitations key=h.id
+                  column padding=14
+                    border-radius=14
+                    background-color="accent.soft"
+                    border-width=1
+                    border-style="solid"
+                    border-color="accent.fill"
+                    gap=8
+                    min-width=0
+                    testId=`spaces-hangout-invite-${h.id}`
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      min-width=0
+                      text `${h.emoji} ${h.name}` font="-exact-headline"
+                        color="text.primary"
+                        flex="1 1 8rem"
+                        min-width=0
+                      text "招待あり" font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text `${h.ownerName}さんのたまり場 · メンバー ${h.memberCount}人` font="-exact-caption1"
+                      color="text.secondary"
+                      min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=respondHangout(h.id, true)
+                        buttonStyle="filled"
+                        testId=`spaces-hangout-accept-${h.id}`
+                        text "参加する"
+                      button press=respondHangout(h.id, false)
+                        buttonStyle="bordered"
+                        testId=`spaces-hangout-decline-${h.id}`
+                        text "辞退する"
+                for h in listRes.hangouts key=h.id
+                  button press=openRoute(`/spaces/${h.id}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color=(h.isOpen ? "status.success" : "border.hairline")
+                    min-width=0
+                    testId=`spaces-hangout-card-${h.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text `${h.emoji} ${h.name}` font="-exact-headline"
+                          color="text.primary"
+                          flex="1 1 8rem"
+                          min-width=0
+                        text (h.isOpen ? `● ${h.insideCount}人が通話中` : "オープン待機") font="-exact-caption1"
+                          font-weight=700
+                          color=(h.isOpen ? "status.success" : "text.secondary")
+                      text `${h.insideSummary} · メンバー ${h.memberCount}人` font="-exact-caption1"
+                        color="text.secondary"
+                        min-width=0
+
+            if listRes.upcomingSpaces.length > 0
+              column gap=8 min-width=0 testId="spaces-discover-upcoming-section"
+                text "予定されているスペース" font="-exact-headline" color="text.primary" min-width=0
+                for s in listRes.upcomingSpaces key=s.id
+                  button press=openRoute(`/spaces/${s.id}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    min-width=0
+                    testId=`spaces-upcoming-card-${s.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text (s.scheduledAtLabel != "" ? `予定: ${s.scheduledAtLabel}` : "予約中") font="-exact-caption1"
+                          font-weight=700
+                          color="accent.fill"
+                        text s.audienceLabel font="-exact-caption1" color="text.secondary"
+                      text s.title font="-exact-headline" color="text.primary" min-width=0
+                      text `ホスト: ${s.hostName} · リマインド ${s.reminderCount}人` font="-exact-caption1"
+                        color="text.secondary"
+                        min-width=0
+
+            if pending(listRes) and discoverEmpty
+              column padding=20 align-items="center" min-width=0 testId="spaces-discover-loading"
+                text "音声スペースとたまり場を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if discoverEmpty
+              column testId="spaces-discover-empty" min-width=0
+                EmptyState(
+                  symbol="symbol:radio",
+                  title="いま開いているスペースはありません",
+                  message="最初の音声スペースや、ともだちのたまり場を作ってみましょう！"
+                )
+                  button press=openRoute("/spaces/new")
+                    buttonStyle="bordered"
+                    testId="spaces-empty-create"
+                    text "新しく作る"
+
+          else if mode == "hangouts"
+            if pending(listRes) and listRes.hangouts.length == 0 and listRes.hangoutInvitations.length == 0
+              column padding=20 align-items="center" min-width=0 testId="spaces-hangouts-loading"
+                text "たまり場を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if listRes.hangouts.length == 0 and listRes.hangoutInvitations.length == 0
+              column testId="spaces-hangouts-empty" min-width=0
+                EmptyState(
+                  symbol="symbol:people",
+                  title="たまり場はまだありません",
+                  message="いつメン専用のいつでも開いている通話部屋を作ってみよう！"
+                )
+                  button press=openRoute("/spaces/new")
+                    buttonStyle="bordered"
+                    testId="spaces-hangouts-empty-create"
+                    text "たまり場を作る"
+            else
+              column gap=10 min-width=0 testId="spaces-hangouts-list"
+                if listRes.hangoutInvitations.length > 0
+                  column gap=8 min-width=0 testId="spaces-hangout-invitations"
+                    text "届いている招待" font="-exact-headline" color="text.primary" min-width=0
+                    for h in listRes.hangoutInvitations key=h.id
+                      column padding=14
+                        border-radius=14
+                        background-color="accent.soft"
+                        border-width=1
+                        border-style="solid"
+                        border-color="accent.fill"
+                        gap=8
+                        min-width=0
+                        testId=`spaces-hangouts-inv-${h.id}`
+                        text `${h.emoji} ${h.name}` font="-exact-headline"
+                          color="text.primary"
+                          min-width=0
+                        text `${h.ownerName}さんからの招待 · メンバー ${h.memberCount}人` font="-exact-caption1"
+                          color="text.secondary"
+                          min-width=0
+                        row flex-wrap="wrap" gap=8 min-width=0
+                          button press=respondHangout(h.id, true)
+                            buttonStyle="filled"
+                            testId=`spaces-hangouts-accept-${h.id}`
+                            text "参加する"
+                          button press=respondHangout(h.id, false)
+                            buttonStyle="bordered"
+                            testId=`spaces-hangouts-decline-${h.id}`
+                            text "辞退"
+                for h in listRes.hangouts key=h.id
+                  button press=openRoute(`/spaces/${h.id}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color=(h.isOpen ? "status.success" : "border.hairline")
+                    min-width=0
+                    testId=`spaces-hangouts-card-${h.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text `${h.emoji} ${h.name}` font="-exact-headline"
+                          color="text.primary"
+                          flex="1 1 8rem"
+                          min-width=0
+                        text (h.isOpen ? `● ${h.insideCount}人が通話中` : "待機中") font="-exact-caption1"
+                          font-weight=700
+                          color=(h.isOpen ? "status.success" : "text.secondary")
+                      text `${h.insideSummary} · オーナー: ${h.ownerName} · ${h.memberCount}人` font="-exact-caption1"
+                        color="text.secondary"
+                        min-width=0
+
+          else if mode == "upcoming"
+            row flex-wrap="wrap"
+              align-items="center"
+              justify-content="space-between"
+              gap=8
+              min-width=0
+              text "これからの音声スペース" font="-exact-headline"
+                color="text.primary"
+                flex="1 1 8rem"
+                min-width=0
+              button press=toggleRemindersOnly
+                buttonStyle=(remindersOnly ? "filled" : "bordered")
+                testId="spaces-upcoming-reminders-toggle"
+                text (remindersOnly ? "リマインド中のみ: ON" : "リマインド中のみ")
+            if pending(listRes) and listRes.upcomingSpaces.length == 0
+              column padding=20 align-items="center" min-width=0 testId="spaces-upcoming-loading"
+                text "予定を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if listRes.upcomingSpaces.length == 0
+              EmptyState(
+                symbol="symbol:calendar",
+                title="予定されたスペースはありません",
+                message="スペースを予約すると、ここに表示されます。"
+              )
+            else
+              column gap=10 min-width=0 testId="spaces-upcoming-list"
+                for s in listRes.upcomingSpaces key=s.id
+                  button press=openRoute(`/spaces/${s.id}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color="border.hairline"
+                    min-width=0
+                    testId=`spaces-up-item-${s.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text (s.scheduledAtLabel != "" ? s.scheduledAtLabel : "予約中") font="-exact-caption1"
+                          font-weight=700
+                          color="accent.fill"
+                        text (s.reminderSet ? "🔔 リマインド中" : s.audienceLabel) font="-exact-caption1"
+                          color="text.secondary"
+                      text s.title font="-exact-headline" color="text.primary" min-width=0
+                      text `ホスト: ${s.hostName}` font="-exact-caption1"
+                        color="text.secondary"
+                        min-width=0
+
+          else
+            if pending(listRes) and listRes.mySpaces.length == 0
+              column padding=20 align-items="center" min-width=0 testId="spaces-mine-loading"
+                text "じぶんのスペースを読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if listRes.mySpaces.length == 0
+              EmptyState(
+                symbol="symbol:microphone",
+                title="作成したスペースはまだありません",
+                message="音声スペースを開いたり予約すると、ここから管理できます。"
+              )
+                button press=openRoute("/spaces/new")
+                  buttonStyle="bordered"
+                  testId="spaces-mine-empty-create"
+                  text "スペースを作る"
+            else
+              column gap=10 min-width=0 testId="spaces-mine-list"
+                for s in listRes.mySpaces key=s.id
+                  button press=openRoute(`/spaces/${s.id}`)
+                    width="100%"
+                    box-sizing="border-box"
+                    padding=14
+                    border-radius=14
+                    background-color="surface.card"
+                    border-width=1
+                    border-style="solid"
+                    border-color=(s.state == "live" ? "status.danger" : "border.hairline")
+                    min-width=0
+                    testId=`spaces-mine-item-${s.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap"
+                        align-items="center"
+                        justify-content="space-between"
+                        gap=8
+                        min-width=0
+                        text (s.stateLabel != "" ? s.stateLabel : s.state) font="-exact-caption1"
+                          font-weight=700
+                          color=(s.state == "live" ? "status.danger" : "accent.fill")
+                        text s.audienceLabel font="-exact-caption1" color="text.secondary"
+                      text s.title font="-exact-headline" color="text.primary" min-width=0
+                      text (s.scheduledAtLabel != "" ? `開始予定: ${s.scheduledAtLabel}` : (s.startedAtLabel != "" ? `開始: ${s.startedAtLabel}` : `${s.listenerCount}人`)) font="-exact-caption1"
+                        color="text.secondary"
+                        min-width=0
+
+component SpaceNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state mode = "space"
+  state title = ""
+  state tagsText = ""
+  state language = "ja"
+  state audience = "friends"
+  state scheduleMinutes = 0
+  state emoji = "🛋️"
+  state membersCanInvite = true
+  state formError = ""
+  state noticeMsg = ""
+
+  resource time = exactTime() as shape Time
+
+  mutation createMut as shape SpaceCreateResult then afterCreate
+
+  derive busy = pending(createMut)
+  derive titleLen = title.trim().length
+  derive effectiveAudience = (isMinor and audience == "public") ? "friends" : audience
+
+  action setMode(next: string)
+    mode = next
+    formError = ""
+    noticeMsg = ""
+
+  action editTitle(v: string)
+    title = v
+    formError = ""
+
+  action editTags(v: string)
+    tagsText = v
+    formError = ""
+
+  action addQuickTopic(topic: string)
+    if tagsText.trim() == ""
+      tagsText = topic
+    else if not tagsText.includes(topic)
+      tagsText = `${tagsText.trim()} ${topic}`
+
+  action setLanguage(lang: string)
+    language = lang
+
+  action setAudience(next: string)
+    if isMinor and next == "public"
+      audience = "friends"
+      formError = "未成年保護モードのため、公開（だれでも参加可）スペースは選択できません。"
+    else
+      audience = next
+      formError = ""
+
+  action setScheduleMinutes(mins: number)
+    scheduleMinutes = mins
+
+  action setEmoji(e: string)
+    emoji = e
+
+  action editEmoji(v: string)
+    emoji = v
+
+  action toggleMembersCanInvite(b: bool)
+    membersCanInvite = b
+
+  action submitCreate
+    if not busy
+      let trimmed = title.trim()
+      if trimmed == ""
+        formError = mode == "hangout" ? "たまり場の名前を入力してください。" : "スペースのタイトルを入力してください。"
+      else
+        formError = ""
+        noticeMsg = ""
+        send createMut = spacesCreate(mode, trimmed, tagsText, language, effectiveAudience, scheduleMinutes, time.epochAtZero + performanceNow(), emoji.trim(), membersCanInvite, isMinor)
+
+  action afterCreate
+    match createMut
+      case some(res)
+        if res.ok and res.itemId != ""
+          formError = ""
+          noticeMsg = res.message
+          title = ""
+          tagsText = ""
+          openRoute(`/spaces/${res.itemId}`)
+        else
+          formError = res.error
+      case none
+        formError = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="spaces-new-root"
+      SubRouteHeader(title="スペース・たまり場を作る", back=back, backId="spaces-new-back")
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=formError, isError=true, noticeId="spaces-new-error")
+          ActionNotice(message=noticeMsg, isError=false, noticeId="spaces-new-notice")
+
+          if isMinor
+            column padding=12
+              border-radius=12
+              background-color="surface.subtle"
+              border-width=1
+              border-style="solid"
+              border-color="accent.fill"
+              gap=4
+              min-width=0
+              testId="spaces-new-minor-notice"
+              row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                image "symbol:lock" font-size="1rem" color="accent.fill" aria-hidden=true
+                text "未成年保護モードが有効です" font="-exact-footnote"
+                  font-weight=700
+                  color="accent.fill"
+                  flex="1 1 8rem"
+                  min-width=0
+              text "安全保護のため、見知らぬ人が参加できる「公開」スペースは作成できません。「ともだち限定」または「招待した人だけ」をご利用ください。" font="-exact-caption1"
+                color="text.secondary"
+                min-width=0
+
+          column padding=14
+            border-radius=14
+            background-color="surface.card"
+            border-width=1
+            border-style="solid"
+            border-color="border.hairline"
+            gap=10
+            min-width=0
+            text "作成するタイプ" font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="spaces-new-mode-toggle"
+              button press=setMode("space")
+                buttonStyle=(mode == "space" ? "filled" : "bordered")
+                testId="spaces-new-mode-space"
+                text "音声スペース"
+              button press=setMode("hangout")
+                buttonStyle=(mode == "hangout" ? "filled" : "bordered")
+                testId="spaces-new-mode-hangout"
+                text "たまり場 Hangout"
+            text (mode == "hangout" ? "いつメン専用の、いつでも開いている声のたまり場を作成します。" : "ホスト・スピーカー・リスナーで話す音声ルームを開設または予約します。") font="-exact-caption1"
+              color="text.secondary"
+              min-width=0
+
+          if mode == "space"
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=12
+              min-width=0
+              testId="spaces-new-space-form"
+              column gap=4 min-width=0
+                row flex-wrap="wrap"
+                  align-items="center"
+                  justify-content="space-between"
+                  gap=8
+                  min-width=0
+                  text "タイトル（必須）" font="-exact-footnote"
+                    font-weight=600
+                    color="text.secondary"
+                    flex="1 1 8rem"
+                    min-width=0
+                  text `${titleLen}/80` font="-exact-caption1"
+                    color=(titleLen > 80 ? "status.danger" : "text.secondary")
+                input type="text"
+                  value=title
+                  input=editTitle
+                  maxlength=80
+                  placeholder="例: 放課後の雑談タイム"
+                  aria-label="スペースのタイトル"
+                  testId="spaces-new-title"
+
+              column gap=6 min-width=0
+                text "トピック・タグ（最大5個）" font="-exact-footnote"
+                  font-weight=600
+                  color="text.secondary"
+                  min-width=0
+                input type="text"
+                  value=tagsText
+                  input=editTags
+                  placeholder="例: #雑談 #ゲーム #作業"
+                  aria-label="トピックタグ"
+                  testId="spaces-new-tags"
+                row flex-wrap="wrap" gap=6 min-width=0 testId="spaces-new-topic-chips"
+                  button press=addQuickTopic("雑談") buttonStyle="bordered" testId="spaces-topic-talk"
+                    text "#雑談"
+                  button press=addQuickTopic("ゲーム")
+                    buttonStyle="bordered"
+                    testId="spaces-topic-game"
+                    text "#ゲーム"
+                  button press=addQuickTopic("音楽")
+                    buttonStyle="bordered"
+                    testId="spaces-topic-music"
+                    text "#音楽"
+                  button press=addQuickTopic("勉強")
+                    buttonStyle="bordered"
+                    testId="spaces-topic-study"
+                    text "#勉強"
+                  button press=addQuickTopic("作業") buttonStyle="bordered" testId="spaces-topic-work"
+                    text "#作業"
+
+              column gap=6 min-width=0
+                text "話すことば" font="-exact-footnote"
+                  font-weight=600
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap" gap=6 min-width=0
+                  button press=setLanguage("ja")
+                    buttonStyle=(language == "ja" ? "bordered" : "borderless")
+                    testId="spaces-new-lang-ja"
+                    text "日本語"
+                  button press=setLanguage("en")
+                    buttonStyle=(language == "en" ? "bordered" : "borderless")
+                    testId="spaces-new-lang-en"
+                    text "English"
+                  button press=setLanguage("")
+                    buttonStyle=(language == "" ? "bordered" : "borderless")
+                    testId="spaces-new-lang-any"
+                    text "指定しない"
+
+              column gap=6 min-width=0 testId="spaces-new-audience"
+                text "参加できる人（公開範囲）" font="-exact-footnote"
+                  font-weight=600
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=setAudience("friends")
+                    buttonStyle=(effectiveAudience == "friends" ? "filled" : "bordered")
+                    testId="spaces-new-aud-friends"
+                    text "ともだち限定"
+                  button press=setAudience("invited")
+                    buttonStyle=(effectiveAudience == "invited" ? "filled" : "bordered")
+                    testId="spaces-new-aud-invited"
+                    text "招待した人だけ"
+                  if not isMinor
+                    button press=setAudience("public")
+                      buttonStyle=(effectiveAudience == "public" ? "filled" : "bordered")
+                      testId="spaces-new-aud-public"
+                      text "公開（だれでも）"
+                  else
+                    button press=setAudience("public")
+                      buttonStyle="bordered"
+                      disabled=true
+                      testId="spaces-new-aud-public-locked"
+                      text "公開（未成年は選択不可）"
+                text (effectiveAudience == "public" ? "誰でも一覧から見つけて参加できます。" : (effectiveAudience == "invited" ? "招待されたともだちのみ参加できます。" : "あなたのともだちと招待した人が参加できます。")) font="-exact-caption1"
+                  color="text.secondary"
+                  min-width=0
+
+              column gap=6 min-width=0 testId="spaces-new-schedule"
+                text "開始タイミング" font="-exact-footnote"
+                  font-weight=600
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap" gap=6 min-width=0
+                  button press=setScheduleMinutes(0)
+                    buttonStyle=(scheduleMinutes == 0 ? "bordered" : "borderless")
+                    testId="spaces-new-sched-now"
+                    text "今すぐ開始"
+                  button press=setScheduleMinutes(15)
+                    buttonStyle=(scheduleMinutes == 15 ? "bordered" : "borderless")
+                    testId="spaces-new-sched-15m"
+                    text "15分後に予約"
+                  button press=setScheduleMinutes(60)
+                    buttonStyle=(scheduleMinutes == 60 ? "bordered" : "borderless")
+                    testId="spaces-new-sched-1h"
+                    text "1時間後に予約"
+                  button press=setScheduleMinutes(1440)
+                    buttonStyle=(scheduleMinutes == 1440 ? "bordered" : "borderless")
+                    testId="spaces-new-sched-1d"
+                    text "24時間後に予約"
+
+              button press=submitCreate buttonStyle="filled" testId="spaces-new-submit"
+                text (busy ? "作成中…" : (scheduleMinutes > 0 ? "スペースを予約する" : "音声スペースを開く"))
+
+          else
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=12
+              min-width=0
+              testId="spaces-new-hangout-form"
+              column gap=4 min-width=0
+                row flex-wrap="wrap"
+                  align-items="center"
+                  justify-content="space-between"
+                  gap=8
+                  min-width=0
+                  text "たまり場の名前（必須）" font="-exact-footnote"
+                    font-weight=600
+                    color="text.secondary"
+                    flex="1 1 8rem"
+                    min-width=0
+                  text `${titleLen}/40` font="-exact-caption1"
+                    color=(titleLen > 40 ? "status.danger" : "text.secondary")
+                input type="text"
+                  value=title
+                  input=editTitle
+                  maxlength=40
+                  placeholder="例: いつメンの部屋"
+                  aria-label="たまり場の名前"
+                  testId="spaces-new-hangout-name"
+
+              column gap=6 min-width=0
+                text "アイコンの絵文字" font="-exact-footnote"
+                  font-weight=600
+                  color="text.secondary"
+                  min-width=0
+                row flex-wrap="wrap" gap=6 min-width=0
+                  button press=setEmoji("🛋️")
+                    buttonStyle=(emoji == "🛋️" ? "bordered" : "borderless")
+                    testId="spaces-emoji-sofa"
+                    text "🛋️"
+                  button press=setEmoji("☕")
+                    buttonStyle=(emoji == "☕" ? "bordered" : "borderless")
+                    testId="spaces-emoji-coffee"
+                    text "☕"
+                  button press=setEmoji("🎮")
+                    buttonStyle=(emoji == "🎮" ? "bordered" : "borderless")
+                    testId="spaces-emoji-game"
+                    text "🎮"
+                  button press=setEmoji("🎧")
+                    buttonStyle=(emoji == "🎧" ? "bordered" : "borderless")
+                    testId="spaces-emoji-headphones"
+                    text "🎧"
+                  button press=setEmoji("🌙")
+                    buttonStyle=(emoji == "🌙" ? "bordered" : "borderless")
+                    testId="spaces-emoji-moon"
+                    text "🌙"
+                input type="text"
+                  value=emoji
+                  input=editEmoji
+                  maxlength=8
+                  placeholder="絵文字を入力"
+                  aria-label="アイコン絵文字"
+                  testId="spaces-new-hangout-emoji"
+
+              row flex-wrap="wrap"
+                align-items="center"
+                justify-content="space-between"
+                gap=8
+                min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "メンバーもともだちを招待できる" font="-exact-subheadline" color="text.primary" min-width=0
+                  text "オフにするとオーナーのみ招待できます" font="-exact-caption1"
+                    color="text.secondary"
+                    min-width=0
+                input type="checkbox" switch
+                  checked=membersCanInvite
+                  change=toggleMembersCanInvite
+                  aria-label="メンバーも招待できる"
+                  testId="spaces-new-hangout-invite-switch"
+
+              button press=submitCreate buttonStyle="filled" testId="spaces-new-submit"
+                text (busy ? "作成中…" : "たまり場をつくる")
+
+component SpaceDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state noticeMsg = ""
+  state noticeIsError = false
+  state pinDraftText = ""
+  state pinDraftUrl = ""
+  state showPinForm = false
+
+  resource time = exactTime() as shape Time
+  resource detail = spacesLoadDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape SpaceDetailResult else empty()
+
+  mutation actionMut as shape SpaceActionResult refreshes detail then afterAction
+
+  derive busy = pending(actionMut)
+  derive activeNotice = noticeMsg != "" ? noticeMsg : detail.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (detail.error != "")
+  derive isHangout = detail.kind == "hangout"
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action joinRoom
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesJoin(detail.kind, itemId)
+
+  action leaveRoom
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesLeave(detail.kind, itemId)
+
+  action toggleMic
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesToggleLocalMic(itemId, not detail.localMicMuted)
+
+  action toggleHand
+    if not busy and itemId != "" and detail.kind == "space"
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesSetHandRaised(itemId, not detail.handRaised)
+
+  action respondStageInvite(accept: bool)
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesRespondStageInvite(itemId, accept)
+
+  action runStageControl(op: string, userId: string)
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesStageControl(op, itemId, userId)
+
+  action sendEmojiReaction(emoji: string)
+    if not busy and itemId != "" and detail.kind == "space"
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesSendReaction(itemId, emoji, time.epochAtZero + performanceNow())
+
+  action togglePinForm
+    if not showPinForm
+      pinDraftText = detail.pinText
+      pinDraftUrl = detail.pinUrl
+    showPinForm = not showPinForm
+
+  action editPinText(v: string)
+    pinDraftText = v
+
+  action editPinUrl(v: string)
+    pinDraftUrl = v
+
+  action submitPin
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesSetPin(itemId, pinDraftText.trim(), pinDraftUrl.trim())
+
+  action clearPin
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      pinDraftText = ""
+      pinDraftUrl = ""
+      send actionMut = spacesSetPin(itemId, "", "")
+
+  action runLifecycle(op: string)
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send actionMut = spacesManageRoom(op, detail.kind, itemId)
+
+  action afterAction
+    match actionMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          if res.op == "pin"
+            showPinForm = false
+          if res.op == "delete" or res.op == "quit" or res.op == "decline_hangout"
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1
+      min-height=0
+      min-width=0
+      background-color="surface.page"
+      testId="spaces-detail-root"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="spaces-detail-back"
+          image "symbol:back"
+        text (detail.title != "" ? (isHangout ? `${detail.emoji} ${detail.title}` : detail.title) : "スペース") role="heading"
+          aria-level=2
+          flex="1 1 8rem"
+          min-width=0
+        button press=reloadDetail aria-label="更新" testId="spaces-detail-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="spaces-detail-notice")
+
+          if isMinor
+            row flex-wrap="wrap"
+              align-items="center"
+              gap=6
+              padding=10
+              border-radius=12
+              background-color="surface.subtle"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              min-width=0
+              testId="spaces-detail-minor-note"
+              image "symbol:lock" font-size="1rem" color="accent.fill" aria-hidden=true
+              text "未成年保護モードが有効です。不審な発言や誘いには注意し、個人情報を話さないでください。" font="-exact-caption1"
+                color="text.secondary"
+                flex="1 1 10rem"
+                min-width=0
+
+          column padding=20
+            border-radius=16
+            background-color="surface.card"
+            border-width=1
+            border-style="solid"
+            border-color=(detail.state == "live" ? "accent.fill" : "border.hairline")
+            align-items="center"
+            gap=10
+            min-width=0
+            testId="spaces-rtc-placeholder"
+            image (detail.audioConnected ? (detail.localMicMuted ? "symbol:speaker-mute" : "symbol:microphone") : "symbol:waveform") font-size="2.25rem"
+              color=(detail.state == "live" ? "accent.fill" : "text.secondary")
+              aria-hidden=true
+            row flex-wrap="wrap" align-items="center" justify-content="center" gap=8 min-width=0
+              if detail.state == "live"
+                text (isHangout ? "● 通話中" : "● LIVE") font="-exact-caption1"
+                  font-weight=700
+                  color="status.danger"
+              else if detail.stateLabel != ""
+                text detail.stateLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+              if detail.audienceLabel != ""
+                text detail.audienceLabel font="-exact-caption1" color="text.secondary"
+              if detail.found
+                text (isHangout ? `${detail.listenerCount}人が通話中 / メンバー${detail.memberCount}人` : `${detail.listenerCount}人が参加中`) font="-exact-caption1"
+                  color="text.secondary"
+                  testId="spaces-detail-count"
+            text (detail.title != "" ? (isHangout ? `${detail.emoji} ${detail.title}` : detail.title) : `ルーム ${itemId}`) font="-exact-headline"
+              color="text.primary"
+              text-align="center"
+              min-width=0
+              testId="spaces-detail-title"
+            if detail.audioConnected
+              text (detail.audioCanPublish ? (detail.localMicMuted ? "LiveKit 音声ステージ接続準備完了（マイク: ミュート）" : "LiveKit 音声ステージ接続準備完了（マイク: ON）") : "LiveKit リスナー接続準備完了（聴き専モード）") font="-exact-subheadline"
+                font-weight=700
+                color="status.success"
+                text-align="center"
+                min-width=0
+            else
+              text "LiveKit 音声ステージ（未接続）" font="-exact-subheadline"
+                font-weight=700
+                color="text.secondary"
+                text-align="center"
+                min-width=0
+            if detail.audioRoom != ""
+              text `Room: ${detail.audioRoom}` font="-exact-caption1"
+                color="text.secondary"
+                text-align="center"
+                min-width=0
+            if detail.audioUrl != ""
+              text detail.audioUrl font="-exact-caption2"
+                color="text.secondary"
+                text-align="center"
+                min-width=0
+            tokuly-rtc-view kind="space" roomId=itemId roomStatus=(detail.state != "" ? detail.state : "live") cameraOn="false" micOn=(detail.localMicMuted ? "false" : "true") participants=`${detail.listenerCount}` aria-label="音声スペースステージ" width="100%" height=160 testId="spaces-rtc-native-view"
+            text "tokuly-rtc-view (LiveKit WebRTC) 音声ステージが接続されています。" font="-exact-footnote"
+              color="text.secondary"
+              text-align="center"
+              min-width=0
+            if detail.isInside or detail.audioConnected
+              row flex-wrap="wrap" gap=8 justify-content="center" min-width=0
+                if detail.isOnStage or isHangout
+                  button press=toggleMic buttonStyle="bordered" testId="spaces-mic-toggle-btn"
+                    text (detail.localMicMuted ? "マイクをONにする" : "マイクをミュート")
+                if not isHangout and detail.state == "live" and not detail.isOnStage
+                  button press=toggleHand
+                    buttonStyle=(detail.handRaised ? "filled" : "bordered")
+                    testId="spaces-hand-btn"
+                    text (detail.handRaised ? "✋ 手をおろす" : "✋ 手をあげる")
+                if not isHangout and detail.state == "live" and detail.isOnStage and not detail.isHost
+                  button press=runStageControl("step_down", "")
+                    buttonStyle="bordered"
+                    testId="spaces-step-down-btn"
+                    text "リスナーへ降りる"
+                button press=leaveRoom buttonStyle="bordered" testId="spaces-leave-btn"
+                  text "退出する"
+
+          if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0 testId="spaces-detail-loading"
+              text "ルーム情報を読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if not detail.found
+            EmptyState(
+              symbol="symbol:radio",
+              title="ルームが見つかりませんでした",
+              message="終了したか、参加権限がない可能性があります。"
+            )
+              button press=back buttonStyle="bordered" testId="spaces-notfound-back"
+                text "一覧へ戻る"
+          else
+            if detail.hangoutInvited
+              column padding=14
+                border-radius=14
+                background-color="accent.soft"
+                border-width=1
+                border-style="solid"
+                border-color="accent.fill"
+                gap=10
+                min-width=0
+                testId="spaces-hangout-invite-banner"
+                text `${detail.hostName}さんから「${detail.title}」への招待が届いています` font="-exact-headline"
+                  color="text.primary"
+                  min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=runLifecycle("accept_hangout")
+                    buttonStyle="filled"
+                    testId="spaces-hangout-accept"
+                    text "参加する"
+                  button press=runLifecycle("decline_hangout")
+                    buttonStyle="bordered"
+                    testId="spaces-hangout-decline"
+                    text "辞退する"
+
+            if detail.stageInvited and detail.isInside
+              column padding=14
+                border-radius=14
+                background-color="accent.soft"
+                border-width=1
+                border-style="solid"
+                border-color="accent.fill"
+                gap=10
+                min-width=0
+                testId="spaces-stage-invite-banner"
+                text "モデレーターからステージに招待されました！" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=respondStageInvite(true)
+                    buttonStyle="filled"
+                    testId="spaces-stage-accept"
+                    text "ステージに上がる"
+                  button press=respondStageInvite(false)
+                    buttonStyle="bordered"
+                    testId="spaces-stage-decline"
+                    text "今はやめとく"
+
+            if (detail.state == "live" or (isHangout and not detail.hangoutInvited)) and not detail.isInside
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=8
+                min-width=0
+                testId="spaces-join-card"
+                if not detail.audioEnabled
+                  text "このサーバーでは音声ルームが無効になっているため入室できません。" font="-exact-footnote"
+                    color="status.danger"
+                    min-width=0
+                else
+                  button press=joinRoom buttonStyle="filled" testId="spaces-join-btn"
+                    text (busy ? "入室中…" : (isHangout ? "たまり場に入る" : "ルームに参加する（聴く）"))
+                  text (isHangout ? "メンバーみんなでいつでも話せる通話部屋です。" : "最初はリスナーとしてミュート状態で入室します。") font="-exact-caption1"
+                    color="text.secondary"
+                    min-width=0
+
+            if detail.state == "scheduled"
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=10
+                min-width=0
+                testId="spaces-scheduled-card"
+                StatRow(
+                  label="開始予定",
+                  value=(detail.scheduledAtLabel != "" ? detail.scheduledAtLabel : "予約中")
+                )
+                StatRow(label="リマインド設定数", value=`${detail.reminderCount}人`)
+                row flex-wrap="wrap" gap=8 min-width=0
+                  if detail.isHost
+                    button press=runLifecycle("start")
+                      buttonStyle="filled"
+                      testId="spaces-start-btn"
+                      text "今すぐ開始する"
+                    button commandfor="spaces-cancel-dialog"
+                      command="show-modal"
+                      buttonStyle="bordered"
+                      destructive=true
+                      testId="spaces-cancel-ask-btn"
+                      text "予約を中止する"
+                  else
+                    button press=runLifecycle(detail.reminderSet ? "remind_off" : "remind_on")
+                      buttonStyle=(detail.reminderSet ? "bordered" : "filled")
+                      testId="spaces-remind-btn"
+                      text (detail.reminderSet ? "リマインド解除" : "開始時にリマインド")
+
+            if detail.state == "ended" or detail.state == "cancelled"
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=8
+                min-width=0
+                testId="spaces-ended-card"
+                text (detail.state == "cancelled" ? "中止されたスペース" : "終了したスペース") font="-exact-headline"
+                  color="text.primary"
+                  min-width=0
+                if detail.endReasonLabel != ""
+                  text detail.endReasonLabel font="-exact-subheadline"
+                    color="text.secondary"
+                    min-width=0
+                if detail.state == "ended"
+                  StatRow(label="開催時間", value=`${detail.durationMinutes}分`)
+                  StatRow(label="最大同時参加者", value=`${detail.peakListeners}人`)
+                  StatRow(label="累計参加者", value=`${detail.totalListeners}人`)
+                if detail.isHost
+                  button press=runLifecycle("delete")
+                    buttonStyle="bordered"
+                    destructive=true
+                    testId="spaces-delete-btn"
+                    text "履歴から削除する"
+
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=8
+              min-width=0
+              testId="spaces-info-card"
+              StatRow(
+                label=(isHangout ? "オーナー" : "ホスト"),
+                value=(detail.hostHandle != "" ? `${detail.hostName} (@${detail.hostHandle})` : detail.hostName)
+              )
+              StatRow(label="あなたの役割", value=detail.myRoleLabel)
+              if detail.tagsText != ""
+                text detail.tagsText font="-exact-caption1" color="accent.fill" min-width=0
+              if detail.language != ""
+                StatRow(label="言語", value=detail.language)
+              if detail.startedAtLabel != ""
+                StatRow(label=(isHangout ? "最終アクティブ" : "開始日時"), value=detail.startedAtLabel)
+
+            if detail.pinText != "" or detail.pinUrl != ""
+              column padding=12
+                border-radius=12
+                background-color="surface.subtle"
+                border-width=1
+                border-style="solid"
+                border-color="accent.fill"
+                gap=4
+                min-width=0
+                testId="spaces-pin-card"
+                row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                  image "symbol:pin" font-size="1rem" color="accent.fill" aria-hidden=true
+                  text "ピン留めメッセージ" font="-exact-caption1"
+                    font-weight=700
+                    color="accent.fill"
+                    flex="1 1 8rem"
+                    min-width=0
+                if detail.pinText != ""
+                  text detail.pinText font="-exact-subheadline" color="text.primary" min-width=0
+                if detail.pinUrl != ""
+                  text detail.pinUrl font="-exact-caption1" color="accent.fill" min-width=0
+
+            if not isHangout and detail.state == "live" and detail.isInside
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=10
+                min-width=0
+                testId="spaces-reactions-panel"
+                text "リアクションを送る" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=sendEmojiReaction("👏")
+                    buttonStyle="bordered"
+                    testId="spaces-react-clap"
+                    text "👏"
+                  button press=sendEmojiReaction("❤️")
+                    buttonStyle="bordered"
+                    testId="spaces-react-heart"
+                    text "❤️"
+                  button press=sendEmojiReaction("🔥")
+                    buttonStyle="bordered"
+                    testId="spaces-react-fire"
+                    text "🔥"
+                  button press=sendEmojiReaction("😂")
+                    buttonStyle="bordered"
+                    testId="spaces-react-laugh"
+                    text "😂"
+                  button press=sendEmojiReaction("🙌")
+                    buttonStyle="bordered"
+                    testId="spaces-react-hands"
+                    text "🙌"
+                if detail.recentReactions.length > 0
+                  row flex-wrap="wrap" gap=6 min-width=0 testId="spaces-recent-reactions"
+                    for r in detail.recentReactions key=r.id
+                      text r.emoji font="-exact-headline"
+
+            if not isHangout and detail.isModerator and detail.state != "ended" and detail.state != "cancelled"
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=10
+                min-width=0
+                testId="spaces-pin-panel"
+                row flex-wrap="wrap"
+                  align-items="center"
+                  justify-content="space-between"
+                  gap=8
+                  min-width=0
+                  text "ルームメッセージ（ピン留め）" font="-exact-headline"
+                    color="text.primary"
+                    flex="1 1 8rem"
+                    min-width=0
+                  button press=togglePinForm buttonStyle="bordered" testId="spaces-pin-toggle-btn"
+                    text (showPinForm ? "閉じる" : "編集する")
+                if showPinForm
+                  column gap=8 min-width=0 testId="spaces-pin-form"
+                    input type="text"
+                      value=pinDraftText
+                      input=editPinText
+                      maxlength=200
+                      placeholder="例: 今日の話題や案内を書こう（200文字まで）"
+                      aria-label="ピン留めメッセージ"
+                      testId="spaces-pin-text-input"
+                    input type="text"
+                      value=pinDraftUrl
+                      input=editPinUrl
+                      placeholder="関連リンク URL（任意: https://...）"
+                      aria-label="ピン留めURL"
+                      testId="spaces-pin-url-input"
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=submitPin buttonStyle="filled" testId="spaces-pin-submit-btn"
+                        text "ピン留めを更新"
+                      if detail.pinText != "" or detail.pinUrl != ""
+                        button press=clearPin buttonStyle="bordered" testId="spaces-pin-clear-btn"
+                          text "ピン留めを解除"
+
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=10
+              min-width=0
+              testId="spaces-speakers-list"
+              text (isHangout ? `通話中のメンバー (${detail.speakers.length})` : `ステージ・スピーカー (${detail.speakers.length})`) font="-exact-headline"
+                color="text.primary"
+                min-width=0
+              if detail.speakers.length == 0
+                text (isHangout ? "今はだれも通話していません。" : "ステージにスピーカーがいません。") font="-exact-subheadline"
+                  color="text.secondary"
+                  min-width=0
+              else
+                for p in detail.speakers key=p.userId
+                  column padding=10
+                    border-radius=10
+                    background-color="surface.subtle"
+                    gap=6
+                    min-width=0
+                    testId=`spaces-speaker-${p.userId}`
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      min-width=0
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text (p.isSelf ? `${p.displayName} (あなた)` : p.displayName) font="-exact-subheadline"
+                          font-weight=700
+                          color="text.primary"
+                          min-width=0
+                        if p.handle != ""
+                          text `@${p.handle}` font="-exact-caption1"
+                            color="text.secondary"
+                            min-width=0
+                      text p.roleLabel font="-exact-caption1"
+                        font-weight=700
+                        color=(p.isHost ? "accent.fill" : "text.secondary")
+                    if not isHangout and detail.state == "live" and detail.isModerator and not p.isSelf and not p.isHost and (not p.isCohost or detail.isHost)
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        button press=runStageControl("mute", p.userId)
+                          buttonStyle="bordered"
+                          testId=`spaces-mute-${p.userId}`
+                          text "ミュート"
+                        button press=runStageControl("to_audience", p.userId)
+                          buttonStyle="bordered"
+                          testId=`spaces-demote-${p.userId}`
+                          text "客席に戻す"
+                        if detail.isHost
+                          button press=runStageControl((p.isCohost ? "remove_cohost" : "make_cohost"), p.userId)
+                            buttonStyle="bordered"
+                            testId=`spaces-cohost-${p.userId}`
+                            text (p.isCohost ? "共同ホスト解除" : "共同ホストにする")
+
+            if not isHangout and detail.raisedHands.length > 0
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="accent.fill"
+                gap=10
+                min-width=0
+                testId="spaces-hands-list"
+                text `手をあげている人 (${detail.raisedHands.length})` font="-exact-headline"
+                  color="text.primary"
+                  min-width=0
+                for p in detail.raisedHands key=p.userId
+                  row flex-wrap="wrap"
+                    align-items="center"
+                    justify-content="space-between"
+                    gap=8
+                    padding=10
+                    border-radius=10
+                    background-color="surface.subtle"
+                    min-width=0
+                    testId=`spaces-hand-item-${p.userId}`
+                    column flex="1 1 8rem" min-width=0 gap=2
+                      text `✋ ${p.displayName}` font="-exact-subheadline"
+                        font-weight=700
+                        color="text.primary"
+                        min-width=0
+                      if p.handle != ""
+                        text `@${p.handle}` font="-exact-caption1"
+                          color="text.secondary"
+                          min-width=0
+                    if detail.isModerator and detail.state == "live"
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        button press=runStageControl("invite_stage", p.userId)
+                          buttonStyle="filled"
+                          testId=`spaces-promote-${p.userId}`
+                          text "ステージに上げる"
+                        button press=runStageControl("to_audience", p.userId)
+                          buttonStyle="bordered"
+                          testId=`spaces-dismiss-hand-${p.userId}`
+                          text "手をおろす"
+
+            column padding=14
+              border-radius=14
+              background-color="surface.card"
+              border-width=1
+              border-style="solid"
+              border-color="border.hairline"
+              gap=10
+              min-width=0
+              testId="spaces-listeners-list"
+              text (isHangout ? `その他のメンバー (${detail.listeners.length})` : `リスナー・オーディエンス (${detail.listeners.length})`) font="-exact-headline"
+                color="text.primary"
+                min-width=0
+              if detail.listeners.length == 0
+                text (detail.hiddenListenerCount > 0 ? `ほかに ${detail.hiddenListenerCount}人が非公開で聴いています。` : (isHangout ? "待機中のメンバーはいません。" : (detail.isInside ? "リスナーはまだいません。" : "入室するとリスナー一覧が表示されます。"))) font="-exact-subheadline"
+                  color="text.secondary"
+                  min-width=0
+              else
+                for p in detail.listeners key=p.userId
+                  column padding=10
+                    border-radius=10
+                    background-color="surface.subtle"
+                    gap=6
+                    min-width=0
+                    testId=`spaces-listener-${p.userId}`
+                    row flex-wrap="wrap"
+                      align-items="center"
+                      justify-content="space-between"
+                      gap=8
+                      min-width=0
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text (p.handRaised ? `✋ ${p.displayName}` : p.displayName) font="-exact-subheadline"
+                          font-weight=600
+                          color="text.primary"
+                          min-width=0
+                        if p.handle != ""
+                          text `@${p.handle}` font="-exact-caption1"
+                            color="text.secondary"
+                            min-width=0
+                      text (p.stageInvited ? "ステージ招待中" : p.roleLabel) font="-exact-caption1"
+                        color="text.secondary"
+                    if not isHangout and detail.state == "live" and detail.isModerator and not p.isSelf
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        button press=runStageControl("invite_stage", p.userId)
+                          buttonStyle="bordered"
+                          testId=`spaces-invite-stage-${p.userId}`
+                          text (p.handRaised ? "ステージに上げる" : "ステージに招待")
+                        button press=runStageControl("kick", p.userId)
+                          buttonStyle="bordered"
+                          destructive=true
+                          testId=`spaces-kick-${p.userId}`
+                          text "退出させる"
+                if detail.hiddenListenerCount > 0
+                  text `ほかに ${detail.hiddenListenerCount}人がこっそり聴いています` font="-exact-caption1"
+                    color="text.secondary"
+                    min-width=0
+
+            if not isHangout and detail.isHost and detail.state == "live"
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="status.danger"
+                gap=8
+                min-width=0
+                testId="spaces-host-end-panel"
+                text "ホスト操作" font="-exact-headline" color="text.primary" min-width=0
+                text `一時退出しても約${detail.hostGraceSeconds}秒間はスペースが維持されます。完全に閉じる場合は下のボタンから終了してください。` font="-exact-caption1"
+                  color="text.secondary"
+                  min-width=0
+                button commandfor="spaces-end-dialog"
+                  command="show-modal"
+                  buttonStyle="bordered"
+                  destructive=true
+                  testId="spaces-end-ask-btn"
+                  text "スペースを終了する"
+
+            if isHangout and not detail.hangoutInvited
+              column padding=14
+                border-radius=14
+                background-color="surface.card"
+                border-width=1
+                border-style="solid"
+                border-color="border.hairline"
+                gap=10
+                min-width=0
+                testId="spaces-hangout-manage-panel"
+                text "たまり場設定" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=runLifecycle(detail.hangoutMuted ? "unmute_hangout" : "mute_hangout")
+                    buttonStyle="bordered"
+                    testId="spaces-hangout-mute-btn"
+                    text (detail.hangoutMuted ? "通知をオンにする" : "通知をオフにする")
+                  if detail.isHost
+                    button commandfor="spaces-hangout-delete-dialog"
+                      command="show-modal"
+                      buttonStyle="bordered"
+                      destructive=true
+                      testId="spaces-hangout-delete-ask-btn"
+                      text "たまり場を削除する"
+                  else
+                    button commandfor="spaces-hangout-quit-dialog"
+                      command="show-modal"
+                      buttonStyle="bordered"
+                      destructive=true
+                      testId="spaces-hangout-quit-ask-btn"
+                      text "たまり場を抜ける"
+
+      dialog id="spaces-end-dialog"
+        role="alertdialog"
+        aria-label="スペースを終了しますか？"
+        testId="spaces-end-dialog"
+        text "全員が退出して、この音声スペースは終了します。"
+        button press=runLifecycle("end")
+          destructive=true
+          commandfor="spaces-end-dialog"
+          command="close"
+          testId="spaces-end-confirm-btn"
+          text "終了する"
+        button commandfor="spaces-end-dialog" command="close" testId="spaces-end-cancel-btn"
+          text "キャンセル"
+
+      dialog id="spaces-cancel-dialog"
+        role="alertdialog"
+        aria-label="予約を中止しますか？"
+        testId="spaces-cancel-dialog"
+        text "リマインドを設定しているユーザーには開始通知が届かなくなります。"
+        button press=runLifecycle("cancel")
+          destructive=true
+          commandfor="spaces-cancel-dialog"
+          command="close"
+          testId="spaces-cancel-confirm-btn"
+          text "中止する"
+        button commandfor="spaces-cancel-dialog" command="close" testId="spaces-cancel-cancel-btn"
+          text "戻る"
+
+      dialog id="spaces-hangout-delete-dialog"
+        role="alertdialog"
+        aria-label="たまり場を削除しますか？"
+        testId="spaces-hangout-delete-dialog"
+        text "メンバー全員のたまり場が完全に削除され、元に戻せません。"
+        button press=runLifecycle("delete")
+          destructive=true
+          commandfor="spaces-hangout-delete-dialog"
+          command="close"
+          testId="spaces-hangout-delete-confirm-btn"
+          text "削除する"
+        button commandfor="spaces-hangout-delete-dialog"
+          command="close"
+          testId="spaces-hangout-delete-cancel-btn"
+          text "キャンセル"
+
+      dialog id="spaces-hangout-quit-dialog"
+        role="alertdialog"
+        aria-label="たまり場を抜けますか？"
+        testId="spaces-hangout-quit-dialog"
+        text "もう一度参加するには、メンバーから再度招待してもらう必要があります。"
+        button press=runLifecycle("quit")
+          destructive=true
+          commandfor="spaces-hangout-quit-dialog"
+          command="close"
+          testId="spaces-hangout-quit-confirm-btn"
+          text "抜ける"
+        button commandfor="spaces-hangout-quit-dialog"
+          command="close"
+          testId="spaces-hangout-quit-cancel-btn"
+          text "キャンセル"

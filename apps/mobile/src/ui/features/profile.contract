@@ -1,0 +1,2270 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape ProfileMutationReply
+  ok: bool
+  error: string
+
+shape ProfileUpdateReply
+  ok: bool
+  handle: string
+  displayName: string
+  avatarUrl: string
+  bannerUrl: string
+  error: string
+
+shape ProfileStatusReply
+  ok: bool
+  emoji: string
+  text: string
+  expiresLabel: string
+  error: string
+
+shape ProfileFollowReply
+  ok: bool
+  followState: number
+  error: string
+
+shape ProfileFriendActionReply
+  ok: bool
+  relationship: number
+  error: string
+
+shape ProfileMuteReply
+  ok: bool
+  muted: bool
+  error: string
+
+shape ProfileBlockReply
+  ok: bool
+  blocked: bool
+  error: string
+
+shape ProfileChatStartReply
+  ok: bool
+  conversationId: string
+  error: string
+
+shape ProfileAssetCheckReply
+  ok: bool
+  assetId: string
+  url: string
+  kindLabel: string
+  statusLabel: string
+  error: string
+
+shape ProfileOshiItem
+  id: string
+  name: string
+  emoji: string
+  url: string
+  imageUrl: string
+  imageAssetId: string
+
+shape ProfileTagItem
+  key: string
+  category: number
+  categoryLabel: string
+  name: string
+
+shape ProfileLinkItem
+  id: string
+  title: string
+  url: string
+  verified: bool
+
+shape ProfileQaCardItem
+  id: string
+  promptId: string
+  question: string
+  answer: string
+  hidden: bool
+  visibility: number
+  visibilityLabel: string
+  circleId: string
+
+shape ProfilePromptItem
+  id: string
+  question: string
+  group: string
+  emoji: string
+
+shape ProfileTagSuggestionItem
+  name: string
+  count: number
+
+shape ProfileTagSuggestionsResult
+  suggestions: ProfileTagSuggestionItem[]
+  error: string
+
+shape ProfileDomainCardItem
+  kind: string
+  title: string
+  text: string
+  emoji: string
+  path: string
+
+shape ProfileNoteItem
+  id: string
+  authorHandle: string
+  authorDisplayName: string
+  text: string
+  createdAtLabel: string
+  visibilityLabel: string
+  likeCount: number
+  replyCount: number
+  renoteCount: number
+  pinned: bool
+  hasMedia: bool
+  firstImageUrl: string
+  mediaSummary: string
+  contentWarning: bool
+  contentWarningText: string
+  isRenote: bool
+  renotedByName: string
+
+shape ProfileMeResult
+  found: bool
+  userId: string
+  handle: string
+  displayName: string
+  bio: string
+  avatarAssetId: string
+  avatarUrl: string
+  bannerAssetId: string
+  bannerUrl: string
+  schoolName: string
+  locale: string
+  timeZone: string
+  birthdate: string
+  minor: bool
+  bot: bool
+  statusEmoji: string
+  statusText: string
+  statusExpiresLabel: string
+  mbti: string
+  bloodType: number
+  bloodTypeLabel: string
+  pronouns: string
+  zodiac: number
+  zodiacLabel: string
+  longBio: string
+  themeColor: string
+  themeStyle: number
+  themeStyleLabel: string
+  pinnedSongTitle: string
+  pinnedSongArtist: string
+  pinnedSongAlbum: string
+  pinnedSongArtworkUrl: string
+  pinnedSongTrackUrl: string
+  birthdayVisibleTo: number
+  birthdayShowYear: bool
+  lockedAccount: bool
+  pendingFollowRequests: number
+  profileViewTotal: number
+  profileView24h: number
+  friendCount: number
+  followerCount: number
+  followingCount: number
+  noteCount: number
+  introCount: number
+  bumpCount: number
+  exploredPercent: number
+  daysSinceJoined: number
+  fieldVisMbti: number
+  fieldVisBloodType: number
+  fieldVisPronouns: number
+  fieldVisZodiac: number
+  fieldVisOshi: number
+  fieldVisTags: number
+  fieldVisLinks: number
+  fieldVisLongBio: number
+  fieldVisPinnedSong: number
+  oshi: ProfileOshiItem[]
+  tags: ProfileTagItem[]
+  links: ProfileLinkItem[]
+  qaCards: ProfileQaCardItem[]
+  prompts: ProfilePromptItem[]
+  error: string
+
+shape ProfileUserDetailResult
+  found: bool
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  bannerUrl: string
+  bio: string
+  schoolName: string
+  verified: bool
+  bot: bool
+  deleted: bool
+  isSelf: bool
+  relationship: number
+  relationshipLabel: string
+  isFriend: bool
+  isBlocked: bool
+  requestSent: bool
+  requestReceived: bool
+  bestFriend: bool
+  followState: number
+  followsYou: bool
+  locked: bool
+  isMuted: bool
+  mutedUntilLabel: string
+  friendMuted: bool
+  friendFavorite: bool
+  friendNickname: string
+  statusEmoji: string
+  statusText: string
+  nowPlayingTitle: string
+  nowPlayingArtist: string
+  nowPlayingArtworkUrl: string
+  nowPlayingTrackUrl: string
+  nowPlayingPlaying: bool
+  birthdayLabel: string
+  joinedLabel: string
+  friendsSinceLabel: string
+  distanceMeters: number
+  distanceLabel: string
+  mutualFriendCount: number
+  mutualFriendsSummary: string
+  knownFollowerCount: number
+  knownFollowersSummary: string
+  friendCount: number
+  followerCount: number
+  followingCount: number
+  noteCount: number
+  introCount: number
+  bumpCount: number
+  profileViewCount: number
+  exploredPercent: number
+  daysSinceJoined: number
+  mbti: string
+  bloodTypeLabel: string
+  pronouns: string
+  zodiacLabel: string
+  longBio: string
+  themeColor: string
+  themeStyleLabel: string
+  pinnedSongTitle: string
+  pinnedSongArtist: string
+  pinnedSongArtworkUrl: string
+  pinnedSongTrackUrl: string
+  oshi: ProfileOshiItem[]
+  tags: ProfileTagItem[]
+  links: ProfileLinkItem[]
+  qaCards: ProfileQaCardItem[]
+  cards: ProfileDomainCardItem[]
+  notes: ProfileNoteItem[]
+  error: string
+
+shape ProfileUserFriendItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  verified: bool
+  bot: bool
+  nickname: string
+  favorite: bool
+  bestFriendRank: number
+  online: bool
+  statusEmoji: string
+  statusText: string
+  friendsSinceLabel: string
+
+shape ProfileUserFriendsResult
+  found: bool
+  handle: string
+  displayName: string
+  isSelf: bool
+  isPrivate: bool
+  friends: ProfileUserFriendItem[]
+  total: number
+  error: string
+
+shape ProfileMediaItem
+  key: string
+  noteId: string
+  assetId: string
+  kind: string
+  kindLabel: string
+  url: string
+  previewUrl: string
+  altText: string
+  noteText: string
+  createdAtLabel: string
+  sensitiveMasked: bool
+  durationLabel: string
+
+shape ProfileUserMediaResult
+  found: bool
+  handle: string
+  displayName: string
+  items: ProfileMediaItem[]
+  totalCount: number
+  imageCount: number
+  videoCount: number
+  audioCount: number
+  error: string
+
+shape ProfileFollowEntryItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  verified: bool
+  bot: bool
+  followState: number
+  followsYou: bool
+  isFriend: bool
+  isSelf: bool
+  muted: bool
+  followedAtLabel: string
+
+shape ProfileFollowRequestItem
+  id: string
+  direction: string
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  knownFollowerCount: number
+  createdAtLabel: string
+
+shape ProfileFollowsResult
+  targetHandle: string
+  isSelf: bool
+  locked: bool
+  tab: string
+  followerCount: number
+  followingCount: number
+  pendingRequestCount: number
+  isPrivate: bool
+  entries: ProfileFollowEntryItem[]
+  incomingRequests: ProfileFollowRequestItem[]
+  outgoingRequests: ProfileFollowRequestItem[]
+  error: string
+
+fn profileToNum(raw: string, fallback: number): number =
+  match parseNumber(raw.trim()) { case some(v) => v, case none => fallback }
+
+fn profileAudienceLabel(code: number): string =
+  code == 1 ? "だれでも" : code == 6 ? "フォロワー" : code == 4 ? "ともだち" : code == 7 ? "親しい友達" : "自分だけ"
+
+fn profileBirthdayVisLabel(code: number): string =
+  code == 1 ? "みんなに公開" : code == 3 ? "ともだちだけ" : "だれにも見せない"
+
+component ProfileEditScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state displayNameDraft = ""
+  state displayNameDirty = false
+  state handleDraft = ""
+  state handleDirty = false
+  state bioDraft = ""
+  state bioDirty = false
+  state schoolDraft = ""
+  state schoolDirty = false
+  state avatarRefDraft = ""
+  state avatarRefDirty = false
+  state avatarCleared = false
+  state headerRefDraft = ""
+  state headerRefDirty = false
+  state headerCleared = false
+  state statusEmojiDraft = ""
+  state statusEmojiDirty = false
+  state statusTextDraft = ""
+  state statusTextDirty = false
+  state statusExpiresSec = "3600"
+
+  state pronounsDraft = ""
+  state pronounsDirty = false
+  state mbtiDraft = ""
+  state mbtiDirty = false
+  state bloodTypeDraft = "0"
+  state bloodTypeDirty = false
+  state longBioDraft = ""
+  state longBioDirty = false
+  state themeColorDraft = ""
+  state themeColorDirty = false
+  state themeStyleDraft = "0"
+  state themeStyleDirty = false
+  state bdayVisDraft = "4"
+  state bdayVisDirty = false
+  state bdayYearDraft = false
+  state bdayYearDirty = false
+
+  state editingLinkId = ""
+  state linkTitleInput = ""
+  state linkUrlInput = ""
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource meData = profileLoadMe(authGen, isMinor) when authGen > 0 as shape ProfileMeResult else empty()
+
+  mutation basicOp as shape ProfileUpdateReply refreshes meData then afterBasic
+  mutation statusOp as shape ProfileStatusReply refreshes meData then afterStatus
+  mutation extrasOp as shape ProfileMutationReply refreshes meData then afterExtras
+  mutation linkOp as shape ProfileMutationReply refreshes meData then afterLink
+  mutation recheckOp as shape ProfileMutationReply refreshes meData then afterRecheck
+  mutation assetCheckOp as shape ProfileAssetCheckReply then afterAssetCheck
+
+  derive effectiveMinor = isMinor or meData.minor
+  derive effectiveDisplayName = displayNameDirty ? displayNameDraft : meData.displayName
+  derive effectiveHandle = handleDirty ? handleDraft : meData.handle
+  derive effectiveBio = bioDirty ? bioDraft : meData.bio
+  derive effectiveSchool = schoolDirty ? schoolDraft : meData.schoolName
+  derive effectiveAvatarRef = avatarRefDirty ? avatarRefDraft : meData.avatarAssetId
+  derive effectiveHeaderRef = headerRefDirty ? headerRefDraft : meData.bannerAssetId
+  derive effectiveStatusEmoji = statusEmojiDirty ? statusEmojiDraft : meData.statusEmoji
+  derive effectiveStatusText = statusTextDirty ? statusTextDraft : meData.statusText
+
+  derive effectivePronouns = pronounsDirty ? pronounsDraft : meData.pronouns
+  derive effectiveMbti = mbtiDirty ? mbtiDraft : meData.mbti
+  derive effectiveBloodType = bloodTypeDirty ? bloodTypeDraft : `${meData.bloodType}`
+  derive effectiveLongBio = longBioDirty ? longBioDraft : meData.longBio
+  derive effectiveThemeColor = themeColorDirty ? themeColorDraft : meData.themeColor
+  derive effectiveThemeStyle = themeStyleDirty ? themeStyleDraft : `${meData.themeStyle}`
+  derive effectiveBdayVis = bdayVisDirty ? bdayVisDraft : `${meData.birthdayVisibleTo}`
+  derive effectiveBdayYear = bdayYearDirty ? bdayYearDraft : meData.birthdayShowYear
+
+  derive busy = pending(basicOp) or pending(statusOp) or pending(extrasOp) or pending(linkOp) or pending(recheckOp)
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh meData
+
+  action editDisplayName(v: string)
+    displayNameDraft = v
+    displayNameDirty = true
+
+  action editHandle(v: string)
+    handleDraft = v
+    handleDirty = true
+
+  action editBio(v: string)
+    bioDraft = v
+    bioDirty = true
+
+  action editSchool(v: string)
+    schoolDraft = v
+    schoolDirty = true
+
+  action editAvatarRef(v: string)
+    avatarRefDraft = v
+    avatarRefDirty = true
+    avatarCleared = false
+
+  action clearAvatarRef
+    avatarRefDraft = ""
+    avatarRefDirty = true
+    avatarCleared = true
+
+  action editHeaderRef(v: string)
+    headerRefDraft = v
+    headerRefDirty = true
+    headerCleared = false
+
+  action clearHeaderRef
+    headerRefDraft = ""
+    headerRefDirty = true
+    headerCleared = true
+
+  action checkAvatarAsset
+    if effectiveAvatarRef.trim() != "" and not pending(assetCheckOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send assetCheckOp = profileCheckAsset(effectiveAvatarRef.trim())
+
+  action checkHeaderAsset
+    if effectiveHeaderRef.trim() != "" and not pending(assetCheckOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send assetCheckOp = profileCheckAsset(effectiveHeaderRef.trim())
+
+  action afterAssetCheck
+    match assetCheckOp
+      case some(res)
+        if res.ok
+          noticeMsg = `メディア確認OK (${res.kindLabel}・${res.statusLabel})`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action saveBasic
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send basicOp = profileUpdateBasic(effectiveDisplayName, effectiveHandle, effectiveBio, effectiveSchool, effectiveAvatarRef, effectiveHeaderRef, avatarCleared, headerCleared, time.epochAtZero + performanceNow())
+
+  action afterBasic
+    match basicOp
+      case some(res)
+        if res.ok
+          displayNameDirty = false
+          handleDirty = false
+          bioDirty = false
+          schoolDirty = false
+          avatarRefDirty = false
+          avatarCleared = false
+          headerRefDirty = false
+          headerCleared = false
+          noticeMsg = "基本プロフィールを保存しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editStatusEmoji(v: string)
+    statusEmojiDraft = v
+    statusEmojiDirty = true
+
+  action editStatusText(v: string)
+    statusTextDraft = v
+    statusTextDirty = true
+
+  action pickStatusPreset(emoji: string, label: string)
+    statusEmojiDraft = emoji
+    statusEmojiDirty = true
+    statusTextDraft = label
+    statusTextDirty = true
+
+  action pickStatusExpires(v: string)
+    statusExpiresSec = v
+
+  action saveStatus
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let sec = profileToNum(statusExpiresSec, 3600)
+      send statusOp = profileSetStatus(effectiveStatusEmoji, effectiveStatusText, sec, time.epochAtZero + performanceNow())
+
+  action clearStatus
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send statusOp = profileSetStatus("", "", 0, time.epochAtZero + performanceNow())
+
+  action afterStatus
+    match statusOp
+      case some(res)
+        if res.ok
+          statusEmojiDirty = false
+          statusTextDirty = false
+          noticeMsg = (res.emoji == "" and res.text == "") ? "ステータスをクリアしました。" : "今の気分を更新しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editPronouns(v: string)
+    pronounsDraft = v
+    pronounsDirty = true
+
+  action editMbti(v: string)
+    mbtiDraft = v
+    mbtiDirty = true
+
+  action pickBloodType(v: string)
+    bloodTypeDraft = v
+    bloodTypeDirty = true
+
+  action editLongBio(v: string)
+    longBioDraft = v
+    longBioDirty = true
+
+  action editThemeColor(v: string)
+    themeColorDraft = v
+    themeColorDirty = true
+
+  action pickThemeColorPreset(hex: string)
+    themeColorDraft = hex
+    themeColorDirty = true
+
+  action pickThemeStyle(v: string)
+    themeStyleDraft = v
+    themeStyleDirty = true
+
+  action pickBdayVis(v: string)
+    bdayVisDraft = v
+    bdayVisDirty = true
+    if effectiveMinor and v == "1"
+      bdayYearDraft = false
+      bdayYearDirty = true
+
+  action toggleBdayYear(on: bool)
+    if effectiveMinor and effectiveBdayVis == "1" and on
+      noticeMsg = "18歳未満のアカウントでは誕生日をみんなに公開したまま生まれ年を表示できません。"
+      noticeIsError = true
+      bdayYearDraft = false
+      bdayYearDirty = true
+    else
+      bdayYearDraft = on
+      bdayYearDirty = true
+
+  action saveExtras
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let bt = profileToNum(effectiveBloodType, 0)
+      let st = profileToNum(effectiveThemeStyle, 0)
+      let bv = profileToNum(effectiveBdayVis, 4)
+      send extrasOp = profileUpdateExtras(effectiveMbti, bt, effectivePronouns, effectiveLongBio, effectiveThemeColor, st, bv, effectiveBdayYear, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action afterExtras
+    match extrasOp
+      case some(res)
+        if res.ok
+          pronounsDirty = false
+          mbtiDirty = false
+          bloodTypeDirty = false
+          longBioDirty = false
+          themeColorDirty = false
+          themeStyleDirty = false
+          bdayVisDirty = false
+          bdayYearDirty = false
+          noticeMsg = "プロフ帳・公開設定を保存しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editLinkTitle(v: string)
+    linkTitleInput = v
+
+  action editLinkUrl(v: string)
+    linkUrlInput = v
+
+  action startEditLink(id: string, title: string, url: string)
+    editingLinkId = id
+    linkTitleInput = title
+    linkUrlInput = url
+
+  action cancelEditLink
+    editingLinkId = ""
+    linkTitleInput = ""
+    linkUrlInput = ""
+
+  action submitLink
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send linkOp = profileSaveLink(linkTitleInput, linkUrlInput, editingLinkId, meData.fieldVisLinks, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action removeLink(linkId: string)
+    if not busy and linkId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send linkOp = profileRemoveLink(linkId, time.epochAtZero + performanceNow())
+
+  action recheckLinks
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send recheckOp = profileRecheckLinks(time.epochAtZero + performanceNow())
+
+  action afterLink
+    match linkOp
+      case some(res)
+        if res.ok
+          editingLinkId = ""
+          linkTitleInput = ""
+          linkUrlInput = ""
+          noticeMsg = "リンクを更新しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterRecheck
+    match recheckOp
+      case some(res)
+        if res.ok
+          noticeMsg = "リンク認証の再確認を開始しました。しばらくお待ちください。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="profile-edit-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="profile-edit-back"
+          image "symbol:back"
+        text "プロフィール編集" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadAll aria-label="再読み込み" testId="profile-edit-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="profile-edit-notice")
+          ActionNotice(message=meData.error, isError=true, noticeId="profile-edit-load-error")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護ルールが有効です", subtitle="誕生日の生まれ年を全体に公開することや、安全でないhttpリンクの登録は制限されます。", badge="未成年保護", cardId="profile-edit-minor-card")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="profile-edit-quick-nav"
+            if meData.handle != ""
+              button press=openRoute(`/u/${meData.handle}`) buttonStyle="bordered" testId="profile-edit-preview-btn"
+                text "自分のプロフィールを見る"
+            button press=openRoute("/profile/book") buttonStyle="bordered" testId="profile-edit-book-btn"
+              text "プロフ帳（Q&A・推し・曲）"
+            button press=openRoute("/follows") buttonStyle="bordered" testId="profile-edit-follows-btn"
+              text "フォロー管理"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-edit-basic-card"
+            text "基本プロフィール" font="-exact-headline" color="text.primary" min-width=0
+            if meData.bannerUrl != "" and not headerCleared
+              image meData.bannerUrl alt="ヘッダー画像プレビュー" width="100%" height=110 object-fit="cover" border-radius=10 testId="profile-edit-banner-preview"
+            row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+              if meData.avatarUrl != "" and not avatarCleared
+                image meData.avatarUrl alt="アイコンプレビュー" width=56 height=56 object-fit="cover" border-radius=28 testId="profile-edit-avatar-preview"
+              else
+                column padding=14 border-radius=28 background-color="surface.subtle" align-items="center" justify-content="center"
+                  image "symbol:person" font-size="1.5rem" color="accent.fill" aria-hidden=true
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (effectiveDisplayName != "" ? effectiveDisplayName : "表示名未設定") font="-exact-headline" color="text.primary" min-width=0
+                text (effectiveHandle != "" ? `@${effectiveHandle}` : "@handle") font="-exact-caption1" color="text.secondary" min-width=0
+
+            text "表示名（1〜40文字）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=effectiveDisplayName input=editDisplayName maxlength=40 placeholder="表示名" aria-label="表示名" testId="profile-edit-display-name"
+
+            text "ハンドル（3〜24文字の英小文字・数字・_・-）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=effectiveHandle input=editHandle maxlength=24 autocapitalize="none" autocorrect="off" placeholder="alice" aria-label="ハンドル" testId="profile-edit-handle"
+
+            text "自己紹介（300文字まで）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=effectiveBio input=editBio rows=3 maxlength=300 placeholder="ひとこと自己紹介を書こう" aria-label="自己紹介" testId="profile-edit-bio"
+
+            text "学校名（任意・60文字まで）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=effectiveSchool input=editSchool maxlength=60 placeholder="○○高校 / ○○大学" aria-label="学校名" testId="profile-edit-school"
+
+            text "アイコン画像アセットID（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=effectiveAvatarRef input=editAvatarRef autocapitalize="none" autocorrect="off" placeholder="asset_..." aria-label="アイコン画像アセットID" flex="1 1 10rem" min-width=0 testId="profile-edit-avatar-ref"
+              button press=checkAvatarAsset buttonStyle="bordered" testId="profile-edit-avatar-check"
+                text "確認"
+              button press=clearAvatarRef buttonStyle="bordered" testId="profile-edit-avatar-clear"
+                text "クリア"
+
+            text "ヘッダー画像アセットID（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=effectiveHeaderRef input=editHeaderRef autocapitalize="none" autocorrect="off" placeholder="asset_..." aria-label="ヘッダー画像アセットID" flex="1 1 10rem" min-width=0 testId="profile-edit-header-ref"
+              button press=checkHeaderAsset buttonStyle="bordered" testId="profile-edit-header-check"
+                text "確認"
+              button press=clearHeaderRef buttonStyle="bordered" testId="profile-edit-header-clear"
+                text "クリア"
+
+            button press=saveBasic buttonStyle="filled" testId="profile-edit-save-basic"
+              text (pending(basicOp) ? "保存中…" : "基本プロフィールを保存")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-edit-status-card"
+            text "今の気分・ステータス" font="-exact-headline" color="text.primary" min-width=0
+            if meData.statusEmoji != "" or meData.statusText != ""
+              text `現在: ${meData.statusEmoji} ${meData.statusText}${meData.statusExpiresLabel != "" ? ` (${meData.statusExpiresLabel}まで)` : ""}` font="-exact-caption1" color="accent.fill" min-width=0 testId="profile-edit-current-status"
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=effectiveStatusEmoji input=editStatusEmoji placeholder="🙂" aria-label="ステータス絵文字" flex="0 1 5rem" min-width=0 testId="profile-edit-status-emoji"
+              input type="text" value=effectiveStatusText input=editStatusText maxlength=60 placeholder="いま何してる？" aria-label="ステータステキスト" flex="1 1 12rem" min-width=0 testId="profile-edit-status-text"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickStatusPreset("☕", "カフェなう") buttonStyle="bordered" testId="profile-status-preset-cafe"
+                text "☕ カフェなう"
+              button press=pickStatusPreset("📚", "勉強中") buttonStyle="bordered" testId="profile-status-preset-study"
+                text "📚 勉強中"
+              button press=pickStatusPreset("🎮", "ゲーム中") buttonStyle="bordered" testId="profile-status-preset-game"
+                text "🎮 ゲーム中"
+              button press=pickStatusPreset("🎧", "音楽タイム") buttonStyle="bordered" testId="profile-status-preset-music"
+                text "🎧 音楽タイム"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "表示する期間" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=statusExpiresSec change=pickStatusExpires aria-label="ステータス有効期限" testId="profile-edit-status-expires" min-width=0
+                option "1時間" value="3600"
+                option "4時間" value="14400"
+                option "24時間" value="86400"
+                option "消すまでずっと" value="0"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=saveStatus buttonStyle="filled" testId="profile-edit-save-status"
+                text (pending(statusOp) ? "更新中…" : "ステータスを更新")
+              button press=clearStatus buttonStyle="bordered" testId="profile-edit-clear-status"
+                text "クリア"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-edit-extras-card"
+            text "わたしのこと・誕生日公開設定" font="-exact-headline" color="text.primary" min-width=0
+            text "呼ばれ方（代名詞・24文字まで）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=effectivePronouns input=editPronouns maxlength=24 placeholder="例: 彼女 / she/her / ぼく" aria-label="呼ばれ方" testId="profile-edit-pronouns"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=4
+                text "MBTI" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                input type="text" value=effectiveMbti input=editMbti maxlength=6 autocapitalize="characters" placeholder="ENFP / INFJ-T" aria-label="MBTI" testId="profile-edit-mbti"
+              column flex="1 1 10rem" min-width=0 gap=4
+                text "血液型" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                select value=effectiveBloodType change=pickBloodType aria-label="血液型" testId="profile-edit-blood-type" min-width=0
+                  option "ひみつ" value="0"
+                  option "A型" value="1"
+                  option "B型" value="2"
+                  option "O型" value="3"
+                  option "AB型" value="4"
+
+            text "長めの自己紹介（2000文字まで）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=effectiveLongBio input=editLongBio rows=4 maxlength=2000 placeholder="趣味や普段の過ごし方など、くわしく書けます" aria-label="長めの自己紹介" testId="profile-edit-long-bio"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "プロフィールスタイル" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=effectiveThemeStyle change=pickThemeStyle aria-label="プロフィールスタイル" testId="profile-edit-theme-style" min-width=0
+                option "おまかせ" value="0"
+                option "ポップ" value="1"
+                option "パステル" value="2"
+                option "ネオン" value="3"
+                option "モノクロ" value="4"
+                option "ナイト" value="5"
+
+            text "テーマカラー (#rrggbb)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickThemeColorPreset("") buttonStyle="bordered" testId="profile-edit-color-default"
+                text "標準"
+              button press=pickThemeColorPreset("#633ee8") buttonStyle="bordered" testId="profile-edit-color-violet"
+                text "むらさき"
+              button press=pickThemeColorPreset("#ec4899") buttonStyle="bordered" testId="profile-edit-color-pink"
+                text "ピンク"
+              button press=pickThemeColorPreset("#14b8a6") buttonStyle="bordered" testId="profile-edit-color-mint"
+                text "ミント"
+              button press=pickThemeColorPreset("#f97316") buttonStyle="bordered" testId="profile-edit-color-orange"
+                text "オレンジ"
+            input type="text" value=effectiveThemeColor input=editThemeColor maxlength=7 placeholder="#633ee8" aria-label="テーマカラー" testId="profile-edit-theme-color"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "誕生日を見せる相手" font="-exact-subheadline" color="text.primary" min-width=0
+                text profileBirthdayVisLabel(profileToNum(effectiveBdayVis, 4)) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=effectiveBdayVis change=pickBdayVis aria-label="誕生日を見せる相手" testId="profile-edit-bday-vis" min-width=0
+                option "みんな" value="1"
+                option "ともだちだけ" value="3"
+                option "だれにも見せない" value="4"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "生まれた年も表示する" font="-exact-subheadline" color="text.primary" min-width=0
+                text (effectiveMinor and effectiveBdayVis == "1" ? "18歳未満は全体公開時に年を表示できません" : "オフにすると月日のみ表示します") font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=effectiveBdayYear disabled=(effectiveBdayVis == "4" or (effectiveMinor and effectiveBdayVis == "1")) change=toggleBdayYear aria-label="生まれた年も表示する" testId="profile-edit-bday-year"
+
+            button press=saveExtras buttonStyle="filled" testId="profile-edit-save-extras"
+              text (pending(extrasOp) ? "保存中…" : "詳細・公開設定を保存")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-edit-links-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `ウェブサイト・リンク (${meData.links.length}/8)` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=recheckLinks buttonStyle="bordered" testId="profile-edit-links-recheck"
+                text (pending(recheckOp) ? "確認中…" : "認証を再チェック")
+
+            if meData.links.length == 0
+              text "まだリンクが登録されていません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="profile-edit-links-empty"
+            else
+              column gap=8 min-width=0 testId="profile-edit-links-list"
+                for l in meData.links key=l.id
+                  column padding=10 border-radius=10 background-color="surface.subtle" gap=6 min-width=0 testId=`profile-edit-link-${l.id}`
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      text l.title font="-exact-subheadline" font-weight=700 color="text.primary" flex="1 1 8rem" min-width=0
+                      if l.verified
+                        text "✓ 認証済み" font="-exact-caption1" font-weight=700 color="status.success"
+                    text l.url font="-exact-caption1" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=startEditLink(l.id, l.title, l.url) buttonStyle="bordered" testId=`profile-edit-link-edit-${l.id}`
+                        text "編集"
+                      button press=removeLink(l.id) destructive=true testId=`profile-edit-link-del-${l.id}`
+                        text "削除"
+
+            text (editingLinkId != "" ? "リンクを編集" : "新しいリンクを追加") font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+            input type="text" value=linkTitleInput input=editLinkTitle maxlength=40 placeholder="タイトル (例: Portfolio / X)" aria-label="リンクタイトル" testId="profile-edit-link-title-input"
+            input type="text" value=linkUrlInput input=editLinkUrl maxlength=500 autocapitalize="none" autocorrect="off" placeholder="https://example.com" aria-label="リンクURL" testId="profile-edit-link-url-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=submitLink buttonStyle="filled" testId="profile-edit-link-submit"
+                text (pending(linkOp) ? "保存中…" : (editingLinkId != "" ? "リンクを更新" : "リンクを追加"))
+              if editingLinkId != ""
+                button press=cancelEditLink buttonStyle="bordered" testId="profile-edit-link-cancel"
+                  text "キャンセル"
+
+component ProfileBookScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state activeTab = "qa"
+  state editingCardId = ""
+  state cardPromptId = ""
+  state cardQuestion = ""
+  state cardAnswer = ""
+  state cardVisibility = "1"
+  state cardHidden = false
+
+  state editingOshiId = ""
+  state oshiName = ""
+  state oshiEmoji = "💖"
+  state oshiUrl = ""
+  state oshiAssetId = ""
+
+  state tagCategory = "1"
+  state tagNameInput = ""
+
+  state songTrackInput = ""
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource meData = profileLoadMe(authGen, isMinor) when authGen > 0 as shape ProfileMeResult else empty()
+  resource tagSugData = profileLoadTagSuggestions(authGen, profileToNum(tagCategory, 1), tagNameInput) when authGen > 0 as shape ProfileTagSuggestionsResult else empty()
+
+  mutation cardOp as shape ProfileMutationReply refreshes meData then afterCard
+  mutation oshiOp as shape ProfileMutationReply refreshes meData then afterOshi
+  mutation tagOp as shape ProfileMutationReply refreshes meData, tagSugData then afterTag
+  mutation songOp as shape ProfileMutationReply refreshes meData then afterSong
+  mutation visOp as shape ProfileMutationReply refreshes meData then afterVis
+  mutation lockOp as shape ProfileMutationReply refreshes meData then afterLock
+
+  derive effectiveMinor = isMinor or meData.minor
+  derive busy = pending(cardOp) or pending(oshiOp) or pending(tagOp) or pending(songOp) or pending(visOp) or pending(lockOp)
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh meData
+    refresh tagSugData
+
+  action pickTab(tab: string)
+    activeTab = tab
+    noticeMsg = ""
+    noticeIsError = false
+
+  action copyProfileUrl
+    if meData.handle != ""
+      copyText(`/u/${meData.handle}`)
+      noticeMsg = `@${meData.handle} のプロフィールパスをコピーしました！`
+      noticeIsError = false
+
+  action shareProfile
+    if meData.handle != ""
+      share(title=`${meData.displayName} (@${meData.handle})`, text=`@${meData.handle} のTokulyプロフ帳`, url=`https://tokuly.app/u/${meData.handle}`)
+
+  action toggleLock(on: bool)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send lockOp = profileToggleLockAccount(on, time.epochAtZero + performanceNow())
+
+  action afterLock
+    match lockOp
+      case some(res)
+        noticeMsg = res.ok ? "アカウントの承認制設定を更新しました。" : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action selectPrompt(v: string)
+    cardPromptId = v
+
+  action editCardQuestion(v: string)
+    cardQuestion = v
+
+  action editCardAnswer(v: string)
+    cardAnswer = v
+
+  action pickCardVisibility(v: string)
+    cardVisibility = v
+
+  action toggleCardHidden(on: bool)
+    cardHidden = on
+
+  action startEditCard(id: string, promptId: string, question: string, answer: string, vis: number, hidden: bool)
+    editingCardId = id
+    cardPromptId = promptId
+    cardQuestion = question
+    cardAnswer = answer
+    cardVisibility = `${vis}`
+    cardHidden = hidden
+
+  action cancelEditCard
+    editingCardId = ""
+    cardPromptId = ""
+    cardQuestion = ""
+    cardAnswer = ""
+    cardVisibility = "1"
+    cardHidden = false
+
+  action submitCard
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let vis = profileToNum(cardVisibility, 1)
+      send cardOp = profileSaveQaCard(editingCardId, cardPromptId, cardQuestion, cardAnswer, cardHidden, vis, "", time.epochAtZero + performanceNow())
+
+  action toggleCardVisibilityQuick(cardId: string, promptId: string, question: string, answer: string, currentHidden: bool, vis: number)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send cardOp = profileSaveQaCard(cardId, promptId, question, answer, not currentHidden, vis, "", time.epochAtZero + performanceNow())
+
+  action moveCard(cardId: string, dir: string)
+    if not busy and cardId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send cardOp = profileMoveQaCard(cardId, dir, time.epochAtZero + performanceNow())
+
+  action deleteCard(cardId: string)
+    if not busy and cardId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send cardOp = profileDeleteQaCard(cardId, time.epochAtZero + performanceNow())
+
+  action afterCard
+    match cardOp
+      case some(res)
+        if res.ok
+          editingCardId = ""
+          cardPromptId = ""
+          cardQuestion = ""
+          cardAnswer = ""
+          cardVisibility = "1"
+          cardHidden = false
+          noticeMsg = "質問カードを更新しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editOshiName(v: string)
+    oshiName = v
+
+  action editOshiEmoji(v: string)
+    oshiEmoji = v
+
+  action editOshiUrl(v: string)
+    oshiUrl = v
+
+  action editOshiAsset(v: string)
+    oshiAssetId = v
+
+  action startEditOshi(id: string, name: string, emoji: string, url: string, assetId: string)
+    editingOshiId = id
+    oshiName = name
+    oshiEmoji = emoji
+    oshiUrl = url
+    oshiAssetId = assetId
+
+  action cancelEditOshi
+    editingOshiId = ""
+    oshiName = ""
+    oshiEmoji = "💖"
+    oshiUrl = ""
+    oshiAssetId = ""
+
+  action submitOshi
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send oshiOp = profileSaveOshi(editingOshiId, oshiName, oshiEmoji, oshiUrl, oshiAssetId, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action removeOshi(oshiId: string)
+    if not busy and oshiId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send oshiOp = profileRemoveOshi(oshiId, time.epochAtZero + performanceNow())
+
+  action afterOshi
+    match oshiOp
+      case some(res)
+        if res.ok
+          editingOshiId = ""
+          oshiName = ""
+          oshiEmoji = "💖"
+          oshiUrl = ""
+          oshiAssetId = ""
+          noticeMsg = "推しリストを更新しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action pickTagCategory(v: string)
+    tagCategory = v
+
+  action editTagName(v: string)
+    tagNameInput = v
+
+  action submitTag
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let cat = profileToNum(tagCategory, 1)
+      send tagOp = profileAddTag(cat, tagNameInput, time.epochAtZero + performanceNow())
+
+  action addSuggestedTag(name: string)
+    if not busy and name != ""
+      noticeMsg = ""
+      noticeIsError = false
+      let cat = profileToNum(tagCategory, 1)
+      send tagOp = profileAddTag(cat, name, time.epochAtZero + performanceNow())
+
+  action removeTag(cat: number, name: string)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send tagOp = profileRemoveTag(cat, name, time.epochAtZero + performanceNow())
+
+  action afterTag
+    match tagOp
+      case some(res)
+        if res.ok
+          tagNameInput = ""
+          noticeMsg = "好きなものタグを更新しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action editSongTrack(v: string)
+    songTrackInput = v
+
+  action pinTrack
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send songOp = profilePinSong(songTrackInput, false, time.epochAtZero + performanceNow())
+
+  action pinNowPlaying
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send songOp = profilePinSong("", false, time.epochAtZero + performanceNow())
+
+  action clearPinnedSong
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send songOp = profilePinSong("", true, time.epochAtZero + performanceNow())
+
+  action afterSong
+    match songOp
+      case some(res)
+        if res.ok
+          songTrackInput = ""
+          noticeMsg = "ピン留めした曲を更新しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action updateFieldVis(field: string, v: string)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let vis = profileToNum(v, 1)
+      send visOp = profileUpdateFieldVisibility(field, vis, effectiveMinor, time.epochAtZero + performanceNow())
+
+  action afterVis
+    match visOp
+      case some(res)
+        noticeMsg = res.ok ? "項目の公開範囲を更新しました！" : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="profile-book-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="profile-book-back"
+          image "symbol:back"
+        text "プロフ帳" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadAll aria-label="再読み込み" testId="profile-book-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="profile-book-notice")
+          ActionNotice(message=meData.error, isError=true, noticeId="profile-book-load-error")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-book-hero"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (meData.displayName != "" ? `${meData.displayName} のプロフ帳` : "マイプロフ帳") font="-exact-headline" color="text.primary" min-width=0
+                text `MBTI: ${meData.mbti != "" ? meData.mbti : "未設定"} · ${meData.bloodTypeLabel} · 質問 ${meData.qaCards.length}件` font="-exact-caption1" color="text.secondary" min-width=0
+              if meData.handle != ""
+                button press=openRoute(`/u/${meData.handle}`) buttonStyle="bordered" testId="profile-book-preview"
+                  text "公開ページ"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/profile/edit") buttonStyle="bordered" testId="profile-book-to-edit"
+                text "基本プロフィール編集"
+              button press=shareProfile buttonStyle="bordered" testId="profile-book-share"
+                text "プロフ帳をシェア"
+              button press=copyProfileUrl buttonStyle="bordered" testId="profile-book-copy"
+                text "URLをコピー"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "鍵アカウント（フォロワー承認制）" font="-exact-subheadline" color="text.primary" min-width=0
+                text (meData.lockedAccount ? `オン（承認待ち ${meData.pendingFollowRequests}件）` : "オフ（だれでもフォロー可能）") font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=meData.lockedAccount change=toggleLock aria-label="フォロワー承認制" testId="profile-book-lock-switch"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="profile-book-tabs"
+            button press=pickTab("qa") buttonStyle=(activeTab == "qa" ? "filled" : "bordered") testId="profile-book-tab-qa"
+              text `質問カード (${meData.qaCards.length})`
+            button press=pickTab("oshi") buttonStyle=(activeTab == "oshi" ? "filled" : "bordered") testId="profile-book-tab-oshi"
+              text `推し (${meData.oshi.length})`
+            button press=pickTab("tags") buttonStyle=(activeTab == "tags" ? "filled" : "bordered") testId="profile-book-tab-tags"
+              text `好きなもの (${meData.tags.length})`
+            button press=pickTab("song") buttonStyle=(activeTab == "song" ? "filled" : "bordered") testId="profile-book-tab-song"
+              text "曲・公開範囲"
+
+          if activeTab == "qa"
+            column gap=12 min-width=0 testId="profile-book-qa-panel"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                text (editingCardId != "" ? "質問カードを編集" : "新しい質問に答える") font="-exact-headline" color="text.primary" min-width=0
+                select value=cardPromptId change=selectPrompt aria-label="質問をえらぶ" testId="profile-book-prompt-select" min-width=0
+                  option "✏️ じぶんで質問を作る" value=""
+                  for p in meData.prompts key=p.id
+                    option `${p.emoji != "" ? `${p.emoji} ` : ""}${p.question}` value=p.id
+                if cardPromptId == ""
+                  input type="text" value=cardQuestion input=editCardQuestion maxlength=60 placeholder="質問を入力（60文字まで）" aria-label="質問" testId="profile-book-card-question"
+                textarea value=cardAnswer input=editCardAnswer rows=3 maxlength=200 placeholder="答えを入力（200文字まで）" aria-label="答え" testId="profile-book-card-answer"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "見せる相手" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=cardVisibility change=pickCardVisibility aria-label="カードの公開範囲" testId="profile-book-card-vis" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "プロフィールでは非表示にする" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                  input type="checkbox" switch checked=cardHidden change=toggleCardHidden aria-label="非表示" testId="profile-book-card-hidden"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=submitCard buttonStyle="filled" testId="profile-book-card-submit"
+                    text (pending(cardOp) ? "保存中…" : (editingCardId != "" ? "カードを更新" : "カードを追加"))
+                  if editingCardId != ""
+                    button press=cancelEditCard buttonStyle="bordered" testId="profile-book-card-cancel"
+                      text "キャンセル"
+
+              if meData.qaCards.length == 0
+                EmptyState(symbol="symbol:book", title="質問カードはまだありません", message="上のフォームから質問を選んで答えてみよう！")
+              else
+                column gap=10 min-width=0 testId="profile-book-qa-list"
+                  for c in meData.qaCards key=c.id
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`profile-book-card-${c.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                        text c.question font="-exact-caption1" font-weight=700 color="accent.fill" flex="1 1 10rem" min-width=0
+                        text (c.hidden ? `非表示 · ${c.visibilityLabel}` : c.visibilityLabel) font="-exact-caption2" color="text.secondary"
+                      text c.answer font="-exact-body" color="text.primary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=startEditCard(c.id, c.promptId, c.question, c.answer, c.visibility, c.hidden) buttonStyle="bordered" testId=`profile-book-card-edit-${c.id}`
+                          text "編集"
+                        button press=moveCard(c.id, "up") buttonStyle="bordered" testId=`profile-book-card-up-${c.id}`
+                          text "↑ 上へ"
+                        button press=moveCard(c.id, "down") buttonStyle="bordered" testId=`profile-book-card-down-${c.id}`
+                          text "↓ 下へ"
+                        button press=toggleCardVisibilityQuick(c.id, c.promptId, c.question, c.answer, c.hidden, c.visibility) buttonStyle="bordered" testId=`profile-book-card-hide-${c.id}`
+                          text (c.hidden ? "表示する" : "隠す")
+                        button press=deleteCard(c.id) destructive=true testId=`profile-book-card-del-${c.id}`
+                          text "削除"
+
+          else if activeTab == "oshi"
+            column gap=12 min-width=0 testId="profile-book-oshi-panel"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                text (editingOshiId != "" ? "推しを編集" : "推しを追加 (最大10人)") font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  input type="text" value=oshiEmoji input=editOshiEmoji placeholder="💖" aria-label="推しの絵文字" flex="0 1 5rem" min-width=0 testId="profile-book-oshi-emoji"
+                  input type="text" value=oshiName input=editOshiName maxlength=40 placeholder="推しの名前" aria-label="推しの名前" flex="1 1 12rem" min-width=0 testId="profile-book-oshi-name"
+                input type="text" value=oshiUrl input=editOshiUrl maxlength=500 autocapitalize="none" autocorrect="off" placeholder="https://... (任意)" aria-label="推しのURL" testId="profile-book-oshi-url"
+                input type="text" value=oshiAssetId input=editOshiAsset autocapitalize="none" autocorrect="off" placeholder="画像アセットID (任意)" aria-label="推しの画像ID" testId="profile-book-oshi-asset"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=submitOshi buttonStyle="filled" testId="profile-book-oshi-submit"
+                    text (pending(oshiOp) ? "保存中…" : (editingOshiId != "" ? "推しを更新" : "推しを追加"))
+                  if editingOshiId != ""
+                    button press=cancelEditOshi buttonStyle="bordered" testId="profile-book-oshi-cancel"
+                      text "キャンセル"
+
+              if meData.oshi.length == 0
+                EmptyState(symbol="symbol:star", title="推しはまだ登録されていません", message="好きなキャラ、アーティスト、チームを登録しよう！")
+              else
+                column gap=10 min-width=0 testId="profile-book-oshi-list"
+                  for o in meData.oshi key=o.id
+                    column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`profile-book-oshi-${o.id}`
+                      row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                        if o.imageUrl != ""
+                          image o.imageUrl alt=o.name width=44 height=44 object-fit="cover" border-radius=10
+                        else
+                          text (o.emoji != "" ? o.emoji : "💖") font="-exact-title2"
+                        column flex="1 1 10rem" min-width=0 gap=2
+                          text o.name font="-exact-headline" color="text.primary" min-width=0
+                          if o.url != ""
+                            text o.url font="-exact-caption1" color="text.secondary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=startEditOshi(o.id, o.name, o.emoji, o.url, o.imageAssetId) buttonStyle="bordered" testId=`profile-book-oshi-edit-${o.id}`
+                          text "編集"
+                        button press=removeOshi(o.id) destructive=true testId=`profile-book-oshi-del-${o.id}`
+                          text "削除"
+
+          else if activeTab == "tags"
+            column gap=12 min-width=0 testId="profile-book-tags-panel"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                text "好きなものタグを追加 (最大30個)" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "ジャンル" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=tagCategory change=pickTagCategory aria-label="タグのジャンル" testId="profile-book-tag-cat" min-width=0
+                    option "音楽" value="1"
+                    option "ゲーム" value="2"
+                    option "食べ物" value="3"
+                    option "アニメ・マンガ" value="4"
+                    option "スポーツ" value="5"
+                    option "映画・ドラマ" value="6"
+                    option "本" value="7"
+                    option "ファッション" value="8"
+                    option "そのほか" value="9"
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  input type="text" value=tagNameInput input=editTagName submit=submitTag maxlength=24 placeholder="好きなものを入力（#や,は不要）" aria-label="好きなもの" flex="1 1 10rem" min-width=0 testId="profile-book-tag-input"
+                  button press=submitTag buttonStyle="filled" testId="profile-book-tag-add"
+                    text "追加"
+
+                if tagSugData.suggestions.length > 0
+                  text "みんなのおすすめタグ" font="-exact-caption1" font-weight=700 color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0 testId="profile-book-tag-suggestions"
+                    for s in tagSugData.suggestions key=s.name
+                      button press=addSuggestedTag(s.name) buttonStyle="bordered" testId=`profile-book-tag-sug-${s.name}`
+                        text `#${s.name} (${s.count})`
+
+              if meData.tags.length == 0
+                EmptyState(symbol="symbol:hashtag", title="まだ好きなものがありません", message="趣味や推しジャンルを追加してみよう！")
+              else
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="profile-book-tags-list"
+                  text `登録済みのタグ (${meData.tags.length})` font="-exact-headline" color="text.primary" min-width=0
+                  for tItem in meData.tags key=tItem.key
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0 testId=`profile-book-tag-${tItem.name}`
+                      text `[${tItem.categoryLabel}] #${tItem.name}` font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                      button press=removeTag(tItem.category, tItem.name) destructive=true testId=`profile-book-tag-del-${tItem.name}`
+                        text "外す"
+
+          else
+            column gap=12 min-width=0 testId="profile-book-song-vis-panel"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-book-song-card"
+                text "ピン留めした曲 (Spotify)" font="-exact-headline" color="text.primary" min-width=0
+                if meData.pinnedSongTitle != ""
+                  row flex-wrap="wrap" align-items="center" gap=10 padding=10 border-radius=10 background-color="surface.subtle" min-width=0
+                    if meData.pinnedSongArtworkUrl != ""
+                      image meData.pinnedSongArtworkUrl alt=meData.pinnedSongTitle width=48 height=48 object-fit="cover" border-radius=8
+                    else
+                      image "symbol:speaker" font-size="1.5rem" color="accent.fill" aria-hidden=true
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text meData.pinnedSongTitle font="-exact-headline" color="text.primary" min-width=0
+                      text `${meData.pinnedSongArtist}${meData.pinnedSongAlbum != "" ? ` · ${meData.pinnedSongAlbum}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                    button press=clearPinnedSong buttonStyle="bordered" testId="profile-book-song-clear"
+                      text "外す"
+                else
+                  text "まだ曲がピン留めされていません。" font="-exact-footnote" color="text.secondary" min-width=0
+                input type="text" value=songTrackInput input=editSongTrack autocapitalize="none" autocorrect="off" placeholder="https://open.spotify.com/track/..." aria-label="SpotifyトラックURL" testId="profile-book-song-input"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=pinTrack buttonStyle="filled" testId="profile-book-song-pin"
+                    text "この曲をピン留め"
+                  button press=pinNowPlaying buttonStyle="bordered" testId="profile-book-song-pin-now"
+                    text "今聴いている曲をピン"
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0 testId="profile-book-visibility-card"
+                text "項目ごとの公開範囲" font="-exact-headline" color="text.primary" min-width=0
+                if effectiveMinor
+                  text "未成年保護モードでは星座の公開範囲を「だれでも」に設定できません。" font="-exact-caption1" color="accent.fill" min-width=0
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "MBTI" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisMbti}` change=updateFieldVis("mbti") aria-label="MBTI公開範囲" testId="profile-book-vis-mbti" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "血液型" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisBloodType}` change=updateFieldVis("bloodType") aria-label="血液型公開範囲" testId="profile-book-vis-blood" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "呼ばれ方" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisPronouns}` change=updateFieldVis("pronouns") aria-label="呼ばれ方公開範囲" testId="profile-book-vis-pronouns" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "星座" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisZodiac}` change=updateFieldVis("zodiac") aria-label="星座公開範囲" testId="profile-book-vis-zodiac" min-width=0
+                    if not effectiveMinor
+                      option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "推し" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisOshi}` change=updateFieldVis("oshi") aria-label="推し公開範囲" testId="profile-book-vis-oshi" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "好きなもの" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisTags}` change=updateFieldVis("tags") aria-label="好きなもの公開範囲" testId="profile-book-vis-tags" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "リンク" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisLinks}` change=updateFieldVis("links") aria-label="リンク公開範囲" testId="profile-book-vis-links" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "長めの自己紹介" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisLongBio}` change=updateFieldVis("longBio") aria-label="長めの自己紹介公開範囲" testId="profile-book-vis-longbio" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "ピン留めした曲" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  select value=`${meData.fieldVisPinnedSong}` change=updateFieldVis("pinnedSong") aria-label="ピン留め曲公開範囲" testId="profile-book-vis-song" min-width=0
+                    option "だれでも" value="1"
+                    option "フォロワー" value="6"
+                    option "ともだち" value="4"
+                    option "親しい友達" value="7"
+                    option "自分だけ" value="5"
+
+component UserProfileScreen
+  props
+    authGen: number
+    isMinor: bool
+    handle: string
+    openRoute: action
+    back: action
+
+  state activeSection = "notes"
+  state notesFilter = "notes"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource userData = profileLoadUser(authGen, handle, isMinor, notesFilter) when authGen > 0 and handle != "" as shape ProfileUserDetailResult else empty()
+
+  mutation followOp as shape ProfileFollowReply refreshes userData then afterFollow
+  mutation friendOp as shape ProfileFriendActionReply refreshes userData then afterFriend
+  mutation muteOp as shape ProfileMuteReply refreshes userData then afterMute
+  mutation blockOp as shape ProfileBlockReply refreshes userData then afterBlock
+  mutation chatOp as shape ProfileChatStartReply then afterChat
+
+  derive busy = pending(followOp) or pending(friendOp) or pending(muteOp) or pending(blockOp) or pending(chatOp)
+  derive isFollowing = userData.followState == 2
+  derive isFollowRequested = userData.followState == 3
+
+  action reloadUser
+    noticeMsg = ""
+    noticeIsError = false
+    refresh userData
+
+  action pickSection(sec: string)
+    activeSection = sec
+    if sec == "notes" or sec == "replies" or sec == "likes"
+      notesFilter = sec
+
+  action toggleFollow
+    if userData.found and not userData.isSelf and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let kind = (isFollowing or isFollowRequested) ? "unfollow" : "follow"
+      send followOp = profileToggleFollow(userData.userId, userData.handle, kind, time.epochAtZero + performanceNow())
+
+  action afterFollow
+    match followOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.followState == 2 ? `@${userData.handle} をフォローしました！` : res.followState == 3 ? "フォローリクエストを送りました。" : "フォローを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action friendAction(kind: string)
+    if userData.found and not userData.isSelf and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send friendOp = profileFriendAction(userData.userId, userData.handle, kind, "", time.epochAtZero + performanceNow())
+
+  action askRemoveFriend
+    if userData.found and userData.isFriend and not busy
+      showModal("profile-user-remove-friend-dialog")
+
+  action confirmRemoveFriend
+    if userData.found and userData.isFriend and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send friendOp = profileFriendAction(userData.userId, userData.handle, "remove", "", time.epochAtZero + performanceNow())
+
+  action afterFriend
+    match friendOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.relationship == 3 ? `@${userData.handle} とともだちになりました！` : res.relationship == 4 ? "ともだちリクエストを送りました！" : "ともだち関係を更新しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleMute
+    if userData.found and not userData.isSelf and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send muteOp = profileSetMute(userData.userId, not userData.isMuted, 0, userData.isFriend, isFollowing, time.epochAtZero + performanceNow())
+
+  action afterMute
+    match muteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.muted ? `@${userData.handle} をミュートしました。` : `@${userData.handle} のミュートを解除しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askBlock
+    if userData.found and not userData.isSelf and not busy
+      showModal("profile-user-block-dialog")
+
+  action confirmBlock
+    if userData.found and not userData.isSelf and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send blockOp = profileSetBlock(userData.userId, true, time.epochAtZero + performanceNow())
+
+  action unblockUser
+    if userData.found and not userData.isSelf and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send blockOp = profileSetBlock(userData.userId, false, time.epochAtZero + performanceNow())
+
+  action afterBlock
+    match blockOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.blocked ? `@${userData.handle} をブロックしました。` : `@${userData.handle} のブロックを解除しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action startDm
+    if userData.found and not userData.isSelf and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send chatOp = profileStartDirectChat(userData.userId, time.epochAtZero + performanceNow())
+
+  action afterChat
+    match chatOp
+      case some(res)
+        if res.ok and res.conversationId != ""
+          openRoute(`/chat/${res.conversationId}`)
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action copyUrl(url: string)
+    if url != ""
+      copyText(url)
+      noticeMsg = "リンクをコピーしました。"
+      noticeIsError = false
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="profile-user-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="profile-user-back"
+          image "symbol:back"
+        text (userData.found ? userData.displayName : `@${handle}`) role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        if userData.isSelf
+          button press=openRoute("/profile/edit") aria-label="プロフィール編集" testId="profile-user-header-edit"
+            image "symbol:pencil"
+        button press=reloadUser aria-label="再読み込み" testId="profile-user-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="profile-user-notice")
+          ActionNotice(message=userData.error, isError=true, noticeId="profile-user-error")
+
+          if pending(userData) and not userData.found
+            column padding=20 align-items="center" testId="profile-user-loading"
+              text "プロフィールを読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if not userData.found
+            EmptyState(symbol="symbol:person", title="ユーザーが見つかりません", message="ハンドルが変更されたか、閲覧できないアカウントです。")
+              button press=back buttonStyle="bordered" testId="profile-user-notfound-back"
+                text "戻る"
+          else
+            column padding=16 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-user-header-card"
+              if userData.bannerUrl != ""
+                image userData.bannerUrl alt=`${userData.displayName}のヘッダー` width="100%" height=120 object-fit="cover" border-radius=12 testId="profile-user-banner"
+              row flex-wrap="wrap" align-items="center" gap=12 min-width=0
+                if userData.avatarUrl != ""
+                  image userData.avatarUrl alt=userData.displayName width=64 height=64 object-fit="cover" border-radius=32 testId="profile-user-avatar"
+                else
+                  column padding=16 border-radius=32 background-color="surface.subtle" align-items="center" justify-content="center"
+                    image "symbol:person-fill" font-size="1.75rem" color="accent.fill" aria-hidden=true
+                column flex="1 1 11rem" min-width=0 gap=4
+                  row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                    text userData.displayName font="-exact-title2" color="text.primary" min-width=0 testId="profile-user-display-name"
+                    if userData.verified
+                      image "symbol:checkmark" font-size="1rem" color="accent.fill" aria-label="認証済み"
+                    if userData.bot
+                      text "BOT" font="-exact-caption2" font-weight=700 color="accent.fill"
+                    if userData.locked
+                      image "symbol:lock" font-size="0.875rem" color="text.secondary" aria-label="非公開アカウント"
+                  text `@${userData.handle}` font="-exact-subheadline" color="text.secondary" min-width=0 testId="profile-user-handle"
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    if userData.followsYou
+                      text "フォローされています" font="-exact-caption2" font-weight=700 color="accent.fill"
+                    if userData.bestFriend
+                      text "💖 親友" font="-exact-caption2" font-weight=700 color="accent.fill"
+                    if userData.pronouns != ""
+                      text userData.pronouns font="-exact-caption2" color="text.secondary"
+                    if userData.schoolName != ""
+                      text `🏫 ${userData.schoolName}` font="-exact-caption2" color="text.secondary"
+
+              if userData.statusEmoji != "" or userData.statusText != ""
+                row flex-wrap="wrap" align-items="center" gap=6 padding=10 border-radius=10 background-color="surface.subtle" min-width=0 testId="profile-user-status"
+                  text `${userData.statusEmoji} ${userData.statusText}`.trim() font="-exact-subheadline" color="text.primary" min-width=0
+
+              if userData.bio != ""
+                text userData.bio font="-exact-body" color="text.primary" min-width=0 testId="profile-user-bio"
+
+              if userData.distanceLabel != "" and not isMinor
+                text `📍 いま ${userData.distanceLabel}` font="-exact-footnote" font-weight=700 color="accent.fill" min-width=0 testId="profile-user-distance"
+
+              if userData.birthdayLabel != ""
+                text `🎂 ${userData.birthdayLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+              if userData.joinedLabel != ""
+                text `参加日: ${userData.joinedLabel}${userData.daysSinceJoined > 0 ? ` (${userData.daysSinceJoined}日目)` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+              if userData.friendsSinceLabel != ""
+                text `🤝 ともだち登録: ${userData.friendsSinceLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+              if userData.mutualFriendsSummary != ""
+                text `共通のともだち: ${userData.mutualFriendsSummary}` font="-exact-caption1" color="accent.fill" min-width=0
+              if userData.knownFollowersSummary != ""
+                text userData.knownFollowersSummary font="-exact-caption1" color="text.secondary" min-width=0
+
+              if userData.isSelf
+                row flex-wrap="wrap" gap=8 min-width=0 testId="profile-user-self-actions"
+                  button press=openRoute("/profile/edit") buttonStyle="filled" testId="profile-user-edit-btn"
+                    text "プロフィールを編集"
+                  button press=openRoute("/profile/book") buttonStyle="bordered" testId="profile-user-book-btn"
+                    text "プロフ帳を編集"
+                  button press=openRoute("/follows") buttonStyle="bordered" testId="profile-user-follows-btn"
+                    text "フォロー管理"
+              else if userData.isBlocked
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=8 min-width=0 testId="profile-user-blocked-box"
+                  text "このユーザーをブロックしています。プロフィールや投稿は表示されません。" font="-exact-footnote" color="status.danger" min-width=0
+                  button press=unblockUser buttonStyle="bordered" testId="profile-user-unblock-btn"
+                    text "ブロックを解除"
+              else
+                row flex-wrap="wrap" gap=8 min-width=0 testId="profile-user-actions"
+                  button press=toggleFollow buttonStyle=(isFollowing ? "bordered" : "filled") testId="profile-user-follow-btn"
+                    text (isFollowing ? "フォロー中" : isFollowRequested ? "リクエスト済み" : userData.followsYou ? "フォローバック" : "フォローする")
+                  if userData.isFriend
+                    button press=askRemoveFriend buttonStyle="bordered" testId="profile-user-friend-remove-btn"
+                      text "ともだち済み"
+                  else if userData.requestSent
+                    button press=friendAction("cancel") buttonStyle="bordered" testId="profile-user-friend-cancel-btn"
+                      text "申請を取り消す"
+                  else if userData.requestReceived
+                    button press=friendAction("accept") buttonStyle="filled" testId="profile-user-friend-accept-btn"
+                      text "ともだち承認"
+                  else
+                    button press=friendAction("add") buttonStyle="bordered" testId="profile-user-friend-add-btn"
+                      text "ともだち追加"
+                  button press=startDm buttonStyle="bordered" testId="profile-user-dm-btn"
+                    text "DMを送る"
+                  button press=openRoute("/chat/new") buttonStyle="bordered" testId="profile-user-chat-new-btn"
+                    text "新規チャット"
+                  button press=toggleMute buttonStyle="bordered" testId="profile-user-mute-btn"
+                    text (userData.isMuted ? "ミュート解除" : "ミュート")
+                  button press=askBlock buttonStyle="bordered" destructive=true testId="profile-user-block-btn"
+                    text "ブロック"
+
+            if not userData.isBlocked
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-user-stats-card"
+                StatRow(label="ともだち", value=`${userData.friendCount}人`)
+                StatRow(label="フォロワー", value=`${userData.followerCount}人`)
+                StatRow(label="フォロー中", value=`${userData.followingCount}人`)
+                StatRow(label="ノート", value=`${userData.noteCount}件`)
+                if userData.profileViewCount > 0
+                  StatRow(label="プロフィール閲覧", value=`${userData.profileViewCount}`)
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=openRoute(`/u/${userData.handle}/friends`) buttonStyle="bordered" testId="profile-user-go-friends"
+                    text "ともだち一覧を見る"
+                  button press=openRoute(`/u/${userData.handle}/media`) buttonStyle="bordered" testId="profile-user-go-media"
+                    text "メディア一覧を見る"
+                  if userData.isSelf
+                    button press=openRoute("/follows") buttonStyle="bordered" testId="profile-user-go-follows"
+                      text "フォロー一覧"
+
+              if userData.nowPlayingTitle != ""
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="profile-user-now-playing"
+                  text (userData.nowPlayingPlaying ? "🎧 いま聴いている曲" : "🎵 最近聴いた曲") font="-exact-caption1" font-weight=700 color="status.success" min-width=0
+                  row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                    if userData.nowPlayingArtworkUrl != ""
+                      image userData.nowPlayingArtworkUrl alt=userData.nowPlayingTitle width=44 height=44 object-fit="cover" border-radius=8
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text userData.nowPlayingTitle font="-exact-headline" color="text.primary" min-width=0
+                      text userData.nowPlayingArtist font="-exact-caption1" color="text.secondary" min-width=0
+                    if userData.nowPlayingTrackUrl != ""
+                      button press=copyUrl(userData.nowPlayingTrackUrl) buttonStyle="bordered" testId="profile-user-now-playing-copy"
+                        text "曲URLコピー"
+
+              if userData.cards.length > 0
+                column gap=8 min-width=0 testId="profile-user-domain-cards"
+                  for card in userData.cards key=card.kind
+                    column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${card.emoji != "" ? `${card.emoji} ` : ""}${card.title}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                        if card.path != ""
+                          button press=openRoute(card.path) buttonStyle="borderless" testId=`profile-user-card-open-${card.kind}`
+                            text "開く"
+                      if card.text != ""
+                        text card.text font="-exact-subheadline" color="text.secondary" min-width=0
+
+              row flex-wrap="wrap" gap=8 min-width=0 testId="profile-user-tabs"
+                button press=pickSection("notes") buttonStyle=(activeSection == "notes" ? "filled" : "bordered") testId="profile-user-tab-notes"
+                  text "ノート"
+                button press=pickSection("replies") buttonStyle=(activeSection == "replies" ? "filled" : "bordered") testId="profile-user-tab-replies"
+                  text "返信込み"
+                button press=pickSection("likes") buttonStyle=(activeSection == "likes" ? "filled" : "bordered") testId="profile-user-tab-likes"
+                  text "いいね"
+                button press=pickSection("book") buttonStyle=(activeSection == "book" ? "filled" : "bordered") testId="profile-user-tab-book"
+                  text "プロフ帳"
+
+              if activeSection == "book"
+                column gap=12 min-width=0 testId="profile-user-book-section"
+                  if userData.mbti != "" or userData.bloodTypeLabel != "" or userData.zodiacLabel != "" or userData.longBio != ""
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                      text "わたしのこと" font="-exact-headline" color="text.primary" min-width=0
+                      if userData.mbti != ""
+                        StatRow(label="MBTI", value=userData.mbti)
+                      if userData.bloodTypeLabel != ""
+                        StatRow(label="血液型", value=userData.bloodTypeLabel)
+                      if userData.zodiacLabel != ""
+                        StatRow(label="星座", value=userData.zodiacLabel)
+                      if userData.longBio != ""
+                        text userData.longBio font="-exact-body" color="text.primary" min-width=0
+
+                  if userData.pinnedSongTitle != ""
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                      text "ピン留めした曲" font="-exact-headline" color="text.primary" min-width=0
+                      text `${userData.pinnedSongTitle} / ${userData.pinnedSongArtist}` font="-exact-subheadline" color="text.primary" min-width=0
+
+                  if userData.oshi.length > 0
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                      text "推し" font="-exact-headline" color="text.primary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        for o in userData.oshi key=o.id
+                          column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0
+                            text `${o.emoji != "" ? o.emoji : "💖"} ${o.name}` font="-exact-subheadline" font-weight=700 color="text.primary"
+
+                  if userData.tags.length > 0
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                      text "好きなもの" font="-exact-headline" color="text.primary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        for tItem in userData.tags key=tItem.key
+                          column padding="6px 10px" border-radius=12 background-color="surface.subtle"
+                            text `#${tItem.name}` font="-exact-caption1" font-weight=600 color="text.primary"
+
+                  if userData.links.length > 0
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                      text "リンク" font="-exact-headline" color="text.primary" min-width=0
+                      for l in userData.links key=l.id
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0
+                          column flex="1 1 10rem" min-width=0 gap=2
+                            text `${l.title}${l.verified ? " ✓" : ""}` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                            text l.url font="-exact-caption1" color="text.secondary" min-width=0
+                          if l.url != ""
+                            button press=copyUrl(l.url) buttonStyle="bordered" testId=`profile-user-link-copy-${l.id}`
+                              text "コピー"
+
+                  if userData.qaCards.length > 0
+                    column gap=10 min-width=0
+                      for card in userData.qaCards key=card.id
+                        column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                          text card.question font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                          text card.answer font="-exact-body" color="text.primary" min-width=0
+
+                  if userData.mbti == "" and userData.bloodTypeLabel == "" and userData.longBio == "" and userData.oshi.length == 0 and userData.tags.length == 0 and userData.links.length == 0 and userData.qaCards.length == 0 and userData.pinnedSongTitle == ""
+                    EmptyState(symbol="symbol:book", title="プロフ帳はまだ非公開または未設定です", message="公開されたプロフ帳項目がここに表示されます。")
+              else
+                if userData.notes.length == 0
+                  EmptyState(symbol="symbol:feeds", title="まだノートがありません", message="表示できるノートがあるとここに一覧表示されます。")
+                else
+                  column gap=10 min-width=0 testId="profile-user-notes-list"
+                    for n in userData.notes key=n.id
+                      button press=openRoute(`/notes/${n.id}`) display="flex" flex-direction="column" align-items="stretch" gap=6 padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" width="100%" min-width=0 box-sizing="border-box" testId=`profile-user-note-${n.id}`
+                        if n.pinned
+                          text "📌 ピン留め" font="-exact-caption2" font-weight=700 color="accent.fill" text-align="left" min-width=0
+                        else if n.isRenote
+                          text `🔁 ${n.renotedByName} がリノート` font="-exact-caption2" color="text.secondary" text-align="left" min-width=0
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                          text n.authorDisplayName font="-exact-subheadline" font-weight=700 color="text.primary" text-align="left" flex="1 1 8rem" min-width=0
+                          text n.createdAtLabel font="-exact-caption2" color="text.secondary"
+                        if n.text != ""
+                          text n.text font="-exact-body" color="text.primary" text-align="left" min-width=0
+                        if n.firstImageUrl != ""
+                          image n.firstImageUrl alt="ノート添付画像" width="100%" height=140 object-fit="cover" border-radius=10
+                        row flex-wrap="wrap" gap=10 min-width=0
+                          text `💬 ${n.replyCount}` font="-exact-caption1" color="text.secondary"
+                          text `🔁 ${n.renoteCount}` font="-exact-caption1" color="text.secondary"
+                          text `♥ ${n.likeCount}` font="-exact-caption1" color="text.secondary"
+                          if n.mediaSummary != ""
+                            text n.mediaSummary font="-exact-caption1" color="accent.fill"
+
+      dialog id="profile-user-remove-friend-dialog" role="alertdialog" aria-label="ともだちを解除しますか？"
+        text `@${userData.handle} さんをともだちから解除します。`
+        button press=confirmRemoveFriend destructive=true commandfor="profile-user-remove-friend-dialog" command="close" testId="profile-user-remove-friend-confirm"
+          text "解除する"
+        button commandfor="profile-user-remove-friend-dialog" command="close" testId="profile-user-remove-friend-cancel"
+          text "キャンセル"
+
+      dialog id="profile-user-block-dialog" role="alertdialog" aria-label="このユーザーをブロックしますか？"
+        text `@${userData.handle} さんをブロックすると、ともだち・フォローが解除され、お互いの投稿やプロフィールが見えなくなります。`
+        button press=confirmBlock destructive=true commandfor="profile-user-block-dialog" command="close" testId="profile-user-block-confirm"
+          text "ブロックする"
+        button commandfor="profile-user-block-dialog" command="close" testId="profile-user-block-cancel"
+          text "キャンセル"
+
+component UserFriendsScreen
+  props
+    authGen: number
+    isMinor: bool
+    handle: string
+    openRoute: action
+    back: action
+
+  state searchQuery = ""
+
+  resource friendsData = profileLoadUserFriends(authGen, handle, searchQuery, isMinor) when authGen > 0 and handle != "" as shape ProfileUserFriendsResult else empty()
+
+  action editSearch(v: string)
+    searchQuery = v
+
+  action reload
+    refresh friendsData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="profile-user-friends-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="profile-user-friends-back"
+          image "symbol:back"
+        text `@${handle} のともだち` role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="profile-user-friends-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=friendsData.error, isError=true, noticeId="profile-user-friends-error")
+
+          column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (friendsData.displayName != "" ? `${friendsData.displayName} (${friendsData.total}人)` : `@${handle}`) font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=openRoute(`/u/${handle}`) buttonStyle="bordered" testId="profile-user-friends-profile-btn"
+                text "プロフィールへ"
+            input type="text" value=searchQuery input=editSearch placeholder="名前または @ハンドルで絞り込み" aria-label="ともだちを検索" testId="profile-user-friends-search"
+
+          if pending(friendsData) and friendsData.friends.length == 0
+            text "ともだち一覧を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="profile-user-friends-loading"
+          else if friendsData.isPrivate
+            EmptyState(symbol="symbol:lock", title="ともだちリストは非公開です", message="プライバシー設定によりともだち一覧を表示できません。")
+              button press=back buttonStyle="bordered" testId="profile-user-friends-private-back"
+                text "戻る"
+          else if friendsData.friends.length == 0
+            EmptyState(symbol="symbol:people", title="ともだちがいません", message=(searchQuery.trim() != "" ? "検索条件を変えて試してみてね" : "まだ表示できるともだちがいません"))
+          else
+            column gap=10 min-width=0 testId="profile-user-friends-list"
+              for f in friendsData.friends key=f.userId
+                button press=openRoute(`/u/${f.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=10 padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" width="100%" min-width=0 box-sizing="border-box" testId=`profile-user-friend-${f.handle}`
+                  if f.avatarUrl != ""
+                    image f.avatarUrl alt=f.displayName width=44 height=44 object-fit="cover" border-radius=22
+                  else
+                    column padding=10 border-radius=22 background-color="surface.subtle" align-items="center" justify-content="center"
+                      image "symbol:person" font-size="1.25rem" color="accent.fill" aria-hidden=true
+                  column flex=1 min-width=0 align-items="flex-start" gap=2
+                    row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                      text f.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                      if f.online
+                        text "● オンライン" font="-exact-caption2" font-weight=700 color="status.success"
+                      if f.bestFriendRank > 0
+                        text `★親友 #${f.bestFriendRank}` font="-exact-caption2" font-weight=700 color="accent.fill"
+                    text (f.nickname != "" ? `@${f.handle} · ${f.nickname}` : `@${f.handle}`) font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                    if f.statusEmoji != "" or f.statusText != ""
+                      text `${f.statusEmoji} ${f.statusText}`.trim() font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                  image "symbol:forward-chevron"
+
+component UserMediaScreen
+  props
+    authGen: number
+    isMinor: bool
+    handle: string
+    openRoute: action
+    back: action
+
+  state kindFilter = "all"
+
+  resource mediaData = profileLoadUserMedia(authGen, handle, kindFilter, isMinor) when authGen > 0 and handle != "" as shape ProfileUserMediaResult else empty()
+
+  action pickFilter(kind: string)
+    kindFilter = kind
+
+  action reload
+    refresh mediaData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="profile-user-media-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="profile-user-media-back"
+          image "symbol:back"
+        text `@${handle} のメディア` role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="profile-user-media-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=mediaData.error, isError=true, noticeId="profile-user-media-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護フィルタ適用中", subtitle="センシティブな設定が含まれるメディアは自動的に保護表示されます。", badge="安全保護", cardId="profile-user-media-minor-card")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="profile-user-media-filters"
+            button press=pickFilter("all") buttonStyle=(kindFilter == "all" ? "filled" : "bordered") testId="profile-user-media-filter-all"
+              text `すべて (${mediaData.totalCount})`
+            button press=pickFilter("image") buttonStyle=(kindFilter == "image" ? "filled" : "bordered") testId="profile-user-media-filter-image"
+              text `写真 (${mediaData.imageCount})`
+            button press=pickFilter("video") buttonStyle=(kindFilter == "video" ? "filled" : "bordered") testId="profile-user-media-filter-video"
+              text `動画 (${mediaData.videoCount})`
+            button press=pickFilter("audio") buttonStyle=(kindFilter == "audio" ? "filled" : "bordered") testId="profile-user-media-filter-audio"
+              text `音声 (${mediaData.audioCount})`
+            button press=openRoute(`/u/${handle}`) buttonStyle="bordered" testId="profile-user-media-profile-btn"
+              text "プロフィールへ"
+
+          if pending(mediaData) and mediaData.items.length == 0
+            text "メディアを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="profile-user-media-loading"
+          else if mediaData.items.length == 0
+            EmptyState(symbol="symbol:photo", title="メディアはありません", message="写真や動画つきのノートが投稿されるとここに並びます。")
+          else
+            column gap=10 min-width=0 testId="profile-user-media-grid"
+              for m in mediaData.items key=m.key
+                button press=openRoute(`/notes/${m.noteId}`) display="flex" flex-direction="column" align-items="stretch" gap=8 padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" width="100%" min-width=0 box-sizing="border-box" testId=`profile-user-media-item-${m.key}`
+                  if m.sensitiveMasked
+                    column padding=18 border-radius=10 background-color="surface.subtle" align-items="center" gap=6 min-width=0
+                      image "symbol:lock" font-size="1.5rem" color="accent.fill" aria-hidden=true
+                      text "未成年保護のためプレビューを非表示にしています" font="-exact-caption1" color="text.secondary" text-align="center" min-width=0
+                  else if m.previewUrl != ""
+                    image m.previewUrl alt=(m.altText != "" ? m.altText : m.kindLabel) width="100%" height=180 object-fit="cover" border-radius=10
+                  else
+                    column padding=18 border-radius=10 background-color="surface.subtle" align-items="center" gap=6 min-width=0
+                      image (m.kind == "video" ? "symbol:play" : m.kind == "audio" ? "symbol:speaker" : "symbol:photo") font-size="1.5rem" color="accent.fill" aria-hidden=true
+                      text m.kindLabel font="-exact-caption1" color="text.secondary"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${m.kindLabel}${m.durationLabel != "" ? ` · ${m.durationLabel}` : ""}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text m.createdAtLabel font="-exact-caption2" color="text.secondary"
+                  if m.altText != ""
+                    text `ALT: ${m.altText}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                  if m.noteText != ""
+                    text m.noteText font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+
+component FollowsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state activeTab = "following"
+  state searchQuery = ""
+  state removeTargetId = ""
+  state removeTargetHandle = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource followsData = profileLoadFollows(authGen, "", activeTab, searchQuery, isMinor) when authGen > 0 as shape ProfileFollowsResult else empty()
+
+  mutation followOp as shape ProfileFollowReply refreshes followsData then afterFollow
+  mutation respondOp as shape ProfileMutationReply refreshes followsData then afterRespond
+  mutation cancelOp as shape ProfileMutationReply refreshes followsData then afterCancel
+  mutation removeOp as shape ProfileMutationReply refreshes followsData then afterRemove
+  mutation lockOp as shape ProfileMutationReply refreshes followsData then afterLock
+
+  derive busy = pending(followOp) or pending(respondOp) or pending(cancelOp) or pending(removeOp) or pending(lockOp)
+
+  action pickTab(tab: string)
+    activeTab = tab
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editSearch(v: string)
+    searchQuery = v
+
+  action reload
+    noticeMsg = ""
+    noticeIsError = false
+    refresh followsData
+
+  action toggleLock(on: bool)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send lockOp = profileToggleLockAccount(on, time.epochAtZero + performanceNow())
+
+  action afterLock
+    match lockOp
+      case some(res)
+        noticeMsg = res.ok ? "アカウントの承認制設定を更新しました。" : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action toggleUserFollow(userId: string, handle: string, currentState: number)
+    if userId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let kind = (currentState == 2 or currentState == 3) ? "unfollow" : "follow"
+      send followOp = profileToggleFollow(userId, handle, kind, time.epochAtZero + performanceNow())
+
+  action afterFollow
+    match followOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.followState == 2 ? "フォローしました。" : res.followState == 3 ? "フォローリクエストを送りました。" : "フォローを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action respondRequest(requestId: string, approve: bool)
+    if requestId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send respondOp = profileRespondFollowRequest(requestId, approve, time.epochAtZero + performanceNow())
+
+  action afterRespond
+    match respondOp
+      case some(res)
+        noticeMsg = res.ok ? "フォローリクエストを更新しました。" : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action cancelRequest(requestId: string)
+    if requestId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send cancelOp = profileCancelFollowRequest(requestId, time.epochAtZero + performanceNow())
+
+  action afterCancel
+    match cancelOp
+      case some(res)
+        noticeMsg = res.ok ? "フォローリクエストを取り消しました。" : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+
+  action askRemoveFollower(userId: string, handle: string)
+    if userId != "" and not busy
+      removeTargetId = userId
+      removeTargetHandle = handle
+      showModal("profile-follows-remove-dialog")
+
+  action confirmRemoveFollower
+    if removeTargetId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send removeOp = profileRemoveFollower(removeTargetId, time.epochAtZero + performanceNow())
+
+  action afterRemove
+    match removeOp
+      case some(res)
+        if res.ok
+          noticeMsg = `@${removeTargetHandle} をフォロワーから削除しました。`
+          noticeIsError = false
+          removeTargetId = ""
+          removeTargetHandle = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="profile-follows-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="profile-follows-back"
+          image "symbol:back"
+        text "フォロー・フォロワー" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="profile-follows-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="profile-follows-notice")
+          ActionNotice(message=followsData.error, isError=true, noticeId="profile-follows-error")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="profile-follows-summary"
+            StatRow(label="フォロー中", value=`${followsData.followingCount}人`)
+            StatRow(label="フォロワー", value=`${followsData.followerCount}人`)
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "アカウントを非公開（承認制）にする" font="-exact-subheadline" color="text.primary" min-width=0
+                text (isMinor ? "未成年保護のため初期状態で承認制です" : "オフにすると承認中のリクエストが自動承認されます") font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=followsData.locked change=toggleLock aria-label="承認制アカウント" testId="profile-follows-lock-switch"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="profile-follows-tabs"
+            button press=pickTab("following") buttonStyle=(activeTab == "following" ? "filled" : "bordered") testId="profile-follows-tab-following"
+              text "フォロー中"
+            button press=pickTab("followers") buttonStyle=(activeTab == "followers" ? "filled" : "bordered") testId="profile-follows-tab-followers"
+              text "フォロワー"
+            button press=pickTab("mutuals") buttonStyle=(activeTab == "mutuals" ? "filled" : "bordered") testId="profile-follows-tab-mutuals"
+              text "相互フォロー"
+            button press=pickTab("requests") buttonStyle=(activeTab == "requests" ? "filled" : "bordered") testId="profile-follows-tab-requests"
+              text (followsData.pendingRequestCount > 0 ? `リクエスト (${followsData.pendingRequestCount})` : "リクエスト")
+
+          if activeTab != "requests"
+            column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+              input type="text" value=searchQuery input=editSearch placeholder="名前または @ハンドルで検索" aria-label="フォローを検索" testId="profile-follows-search"
+
+            if pending(followsData) and followsData.entries.length == 0
+              text "読み込み中…" font="-exact-subheadline" color="text.secondary" testId="profile-follows-loading"
+            else if followsData.entries.length == 0
+              EmptyState(symbol="symbol:people", title="該当するユーザーはいません", message="ほかのタブや検索キーワードも試してみてね。")
+            else
+              column gap=10 min-width=0 testId="profile-follows-list"
+                for u in followsData.entries key=u.userId
+                  column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`profile-follows-row-${u.handle}`
+                    button press=openRoute(`/u/${u.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=10 width="100%" min-width=0 box-sizing="border-box" testId=`profile-follows-open-${u.handle}`
+                      if u.avatarUrl != ""
+                        image u.avatarUrl alt=u.displayName width=42 height=42 object-fit="cover" border-radius=21
+                      else
+                        column padding=10 border-radius=21 background-color="surface.subtle" align-items="center" justify-content="center"
+                          image "symbol:person" font-size="1.25rem" color="accent.fill" aria-hidden=true
+                      column flex=1 min-width=0 align-items="flex-start" gap=2
+                        row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                          text u.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                          if u.followsYou
+                            text "フォローされています" font="-exact-caption2" font-weight=700 color="accent.fill"
+                          if u.isFriend
+                            text "ともだち" font="-exact-caption2" color="status.success"
+                        text `@${u.handle}` font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                      image "symbol:forward-chevron"
+                    if not u.isSelf
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=toggleUserFollow(u.userId, u.handle, u.followState) buttonStyle=(u.followState == 2 ? "bordered" : "filled") testId=`profile-follows-btn-${u.handle}`
+                          text (u.followState == 2 ? "フォロー中" : u.followState == 3 ? "リクエスト済み" : "フォローする")
+                        if activeTab == "followers"
+                          button press=askRemoveFollower(u.userId, u.handle) destructive=true testId=`profile-follows-remove-${u.handle}`
+                            text "フォロワーから削除"
+          else
+            column gap=12 min-width=0 testId="profile-follows-requests-panel"
+              text `届いたフォローリクエスト (${followsData.incomingRequests.length})` font="-exact-headline" color="text.primary" min-width=0
+              if followsData.incomingRequests.length == 0
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0
+                  text "承認待ちのフォローリクエストはありません。" font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                for r in followsData.incomingRequests key=r.id
+                  column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`profile-follows-in-${r.handle}`
+                    button press=openRoute(`/u/${r.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 width="100%" min-width=0 box-sizing="border-box"
+                      column flex=1 min-width=0 align-items="flex-start" gap=2
+                        text r.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                        text `@${r.handle}${r.knownFollowerCount > 0 ? ` · 知っているフォロワー ${r.knownFollowerCount}人` : ""}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                      image "symbol:forward-chevron"
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=respondRequest(r.id, true) buttonStyle="filled" testId=`profile-follows-approve-${r.handle}`
+                        text "承認"
+                      button press=respondRequest(r.id, false) buttonStyle="bordered" testId=`profile-follows-decline-${r.handle}`
+                        text "拒否"
+
+              text `送信中のフォローリクエスト (${followsData.outgoingRequests.length})` font="-exact-headline" color="text.primary" min-width=0 padding-top=6
+              if followsData.outgoingRequests.length == 0
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0
+                  text "送信中のフォローリクエストはありません。" font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                for r in followsData.outgoingRequests key=r.id
+                  column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`profile-follows-out-${r.handle}`
+                    button press=openRoute(`/u/${r.handle}`) display="flex" flex-direction="row" align-items="center" justify-content="space-between" gap=8 width="100%" min-width=0 box-sizing="border-box"
+                      column flex=1 min-width=0 align-items="flex-start" gap=2
+                        text r.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                        text `@${r.handle}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                      image "symbol:forward-chevron"
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=cancelRequest(r.id) buttonStyle="bordered" testId=`profile-follows-cancel-${r.handle}`
+                        text "取り消す"
+
+      dialog id="profile-follows-remove-dialog" role="alertdialog" aria-label="フォロワーを削除しますか？"
+        text `@${removeTargetHandle} さんをフォロワーから外します。相手には通知されません。`
+        button press=confirmRemoveFollower destructive=true commandfor="profile-follows-remove-dialog" command="close" testId="profile-follows-remove-confirm"
+          text "削除する"
+        button commandfor="profile-follows-remove-dialog" command="close" testId="profile-follows-remove-cancel"
+          text "キャンセル"

@@ -1,0 +1,84 @@
+{
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "Tokuly",
+  "short_name": "Tokuly",
+  "id": "app.tokuly.mobile",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f1ff",
+  "theme_color": "#7859f7",
+  "color_scheme_dark": {
+    "background_color": "#0d0b14"
+  },
+  "app": {
+    "id": "app.tokuly.mobile",
+    "name": "Tokuly"
+  },
+  "modules": ["tokuly-map", "tokuly-rtc-view"],
+  "strings": {
+    "base": "ja"
+  },
+  "audio_session": "playback",
+  "env": ["TOKULY_URL", "TOKULY_APNS_ENV"],
+  "protocol_handlers": [
+    {
+      "protocol": "tokuly",
+      "url": "/open?u=%s"
+    }
+  ],
+  "icons": [
+    {
+      "src": "assets/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/monochrome-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "monochrome"
+    }
+  ],
+  "typescript": {
+    "sources": {
+      "gen": "../../packages/api/src/gen"
+    }
+  },
+  "commands": {
+    "server": ["bun", "tests/mock-server.ts"]
+  },
+  "server": {
+    "database": false
+  },
+  "host": {
+    "web": {},
+    "ios": {
+      "minimumOS": "17.0",
+      "deviceFamily": ["iphone", "ipad"],
+      "backgroundModes": ["location", "audio"],
+      "urlSchemes": ["tokuly"],
+      "appTransportSecurity": {
+        "allowsArbitraryLoads": true
+      }
+    },
+    "macos": {
+      "minimumOS": "14.0",
+      "window": {
+        "width": 1024,
+        "height": 760
+      }
+    },
+    "android": {
+      "id": "app.tokuly.mobile",
+      "iconBackgroundColor": "#17122B"
+    }
+  },
+  "deploy": {
+    "store": {
+      "web": "0",
+      "ios": "0",
+      "macos": "0"
+    }
+  }
+}

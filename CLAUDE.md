@@ -7,7 +7,7 @@ of the original Tokuly, modelled on Bump/Zenly). Monorepo:
 
 - `proto/` — the API contract (Protobuf, Connect RPC). Source of truth for every client and the backend.
 - `backend/` — Rust workspace, one crate per domain. **Read `backend/README.md` before touching backend code.**
-- `apps/web` (TanStack Start), `apps/mobile` (Expo), `apps/studio` (Tauri) and shared `packages/*` — pnpm workspace.
+- `apps/web` (TanStack Start), `apps/mobile` (Exact), `apps/studio` (Tauri) and shared `packages/*` — pnpm workspace.
 - `infra/`, `compose.yaml` — the Docker Compose stack.
 - `docs/domains.md` — product scope per domain; `docs/events.md` — event catalogue.
 

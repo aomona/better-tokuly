@@ -1,0 +1,1123 @@
+use EmptyState from "exact:content"
+use Time, MutationResult from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape FederationRemoteAccountItem
+  id: string
+  actorUrl: string
+  address: string
+  host: string
+  displayName: string
+  summary: string
+  profileUrl: string
+  avatarUrl: string
+  headerUrl: string
+  bot: bool
+  followState: string
+  followStateLabel: string
+  following: bool
+  blocked: bool
+  muted: bool
+  serverHidden: bool
+  fieldsSummary: string
+
+shape FederationRemoteFollowerItem
+  id: string
+  actorUrl: string
+  address: string
+  host: string
+  displayName: string
+  profileUrl: string
+  followedAtMs: number
+  followedAtLabel: string
+
+shape FederationHomeData
+  enabled: bool
+  unavailableCode: string
+  unavailableReasonLabel: string
+  canToggle: bool
+  minorRestricted: bool
+  address: string
+  actorUrl: string
+  hasSigningKey: bool
+  keyCreatedAtMs: number
+  keyCreatedAtLabel: string
+  remoteFollowerCount: number
+  remoteFollowingCount: number
+  hiddenServerCount: number
+  relayCount: number
+  deliveryStatus: string
+  deliveryStatusLabel: string
+  deliverySummary: string
+  following: FederationRemoteAccountItem[]
+  followers: FederationRemoteFollowerItem[]
+  hiddenHosts: string[]
+  hasLastLookup: bool
+  lastLookup: FederationRemoteAccountItem
+  error: string
+
+shape FederationToggleReply
+  ok: bool
+  enabled: bool
+  address: string
+  actorUrl: string
+  keyCreatedAtLabel: string
+  error: string
+
+shape FederationLookupReply
+  ok: bool
+  found: bool
+  minorRestricted: bool
+  account: FederationRemoteAccountItem
+  error: string
+
+shape FederationAccountActionReply
+  ok: bool
+  actorUrl: string
+  followState: string
+  followStateLabel: string
+  blocked: bool
+  muted: bool
+  serverHidden: bool
+  error: string
+
+shape FederationRelayItem
+  id: string
+  url: string
+  host: string
+  label: string
+  actorUrl: string
+  status: string
+  statusLabel: string
+  syncDetail: string
+  addedAtMs: number
+  addedAtLabel: string
+  lastSyncedMs: number
+  lastSyncedLabel: string
+  linkedActor: bool
+
+shape FederationRelaysData
+  federationEnabled: bool
+  minorRestricted: bool
+  serverDisabled: bool
+  connectedCount: number
+  relays: FederationRelayItem[]
+  deliverySummary: string
+  error: string
+
+shape FederationRelayActionReply
+  ok: bool
+  relayId: string
+  url: string
+  status: string
+  statusLabel: string
+  error: string
+
+shape FederationDomainItem
+  host: string
+  policy: string
+  policyLabel: string
+  personalRule: string
+  personalRuleLabel: string
+  hidden: bool
+  allowlisted: bool
+  reason: string
+  accountCount: number
+  followerCount: number
+  followingCount: number
+  interactionCount: number
+  lastSeenAtMs: number
+  lastSeenAtLabel: string
+  sourceLabel: string
+
+shape FederationDomainActionItem
+  id: string
+  host: string
+  policyBeforeLabel: string
+  policyAfterLabel: string
+  transitionLabel: string
+  reason: string
+  staffName: string
+  createdAtMs: number
+  createdAtLabel: string
+
+shape FederationDomainsData
+  federationEnabled: bool
+  minorRestricted: bool
+  adminAvailable: bool
+  query: string
+  filter: string
+  totalCount: number
+  hiddenCount: number
+  restrictedCount: number
+  domains: FederationDomainItem[]
+  actions: FederationDomainActionItem[]
+  error: string
+
+shape FederationDomainActionReply
+  ok: bool
+  host: string
+  hidden: bool
+  policy: string
+  personalRule: string
+  error: string
+
+component FederationHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state lookupInput = ""
+  state peerTab = "following"
+  state expandedActorUrl = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+  state aimedActorUrl = ""
+  state aimedAddress = ""
+  state aimedFollowerId = ""
+  state reportAccountId = ""
+  state reportCategory = "spam"
+  state reportReason = ""
+  state reportForward = false
+
+  resource home = federationLoadHome(authGen, isMinor) when authGen > 0 as shape FederationHomeData else empty()
+
+  mutation toggleOp as shape FederationToggleReply refreshes home then afterToggle
+  mutation rotateOp as shape FederationToggleReply refreshes home then afterRotate
+  mutation lookupOp as shape FederationLookupReply refreshes home then afterLookup
+  mutation followOp as shape FederationAccountActionReply refreshes home then afterFollow
+  mutation unfollowOp as shape FederationAccountActionReply refreshes home then afterUnfollow
+  mutation blockOp as shape FederationAccountActionReply refreshes home then afterBlock
+  mutation muteOp as shape FederationAccountActionReply refreshes home then afterMute
+  mutation removeFollowerOp as shape MutationResult refreshes home then afterRemoveFollower
+  mutation hideDomainOp as shape FederationDomainActionReply refreshes home then afterHideDomain
+  mutation reportOp as shape MutationResult then afterReport
+
+  derive effectiveMinor = isMinor or home.minorRestricted
+  derive busy = pending(toggleOp) or pending(rotateOp) or pending(lookupOp) or pending(followOp) or pending(unfollowOp) or pending(blockOp) or pending(muteOp) or pending(removeFollowerOp) or pending(hideDomainOp) or pending(reportOp)
+
+  action reloadHome
+    noticeMsg = ""
+    noticeIsError = false
+    refresh home
+
+  action editLookup(v: string)
+    lookupInput = v
+
+  action pickPeerTab(tabName: string)
+    peerTab = tabName
+
+  action toggleExpandPeer(actorUrl: string)
+    expandedActorUrl = expandedActorUrl == actorUrl ? "" : actorUrl
+
+  action enableFederation
+    if not busy and not effectiveMinor
+      noticeMsg = ""
+      noticeIsError = false
+      send toggleOp = federationToggleEnabled(true, effectiveMinor)
+
+  action askDisableFederation
+    if not busy
+      showModal("federation-off-dialog")
+
+  action confirmDisableFederation
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send toggleOp = federationToggleEnabled(false, effectiveMinor)
+
+  action afterToggle
+    match toggleOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.enabled ? "連合（ActivityPub）をオンにしました。" : "連合をオフにしました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askRotateKey
+    if not busy and not effectiveMinor
+      showModal("federation-rotate-dialog")
+
+  action confirmRotateKey
+    if not busy and not effectiveMinor
+      noticeMsg = ""
+      noticeIsError = false
+      send rotateOp = federationRotateKey(effectiveMinor)
+
+  action afterRotate
+    match rotateOp
+      case some(res)
+        if res.ok
+          noticeMsg = "署名鍵を新しく更新しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action copyAddress
+    if home.address != ""
+      copyText(home.address)
+      noticeMsg = "自分の連合アドレスをコピーしました。"
+      noticeIsError = false
+
+  action shareAddress
+    if home.address != ""
+      share(title="Tokuly 連合アドレス", text=home.address)
+
+  action submitLookup
+    if not busy
+      let trimmed = lookupInput.trim()
+      if trimmed == ""
+        noticeMsg = "検索したいアドレス（例: @alice@mastodon.social）を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send lookupOp = federationLookupAccount(trimmed, effectiveMinor)
+
+  action afterLookup
+    match lookupOp
+      case some(res)
+        if res.ok and res.found
+          noticeMsg = `${res.account.displayName} (${res.account.address}) を取得しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action followRemote(actorUrl: string)
+    if actorUrl != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send followOp = federationFollowRemote(actorUrl, effectiveMinor)
+
+  action afterFollow
+    match followOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.followState == "following" ? "外部アカウントをフォローしました。" : "フォローリクエストを送信しました（承認待ち）。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action unfollowRemote(actorUrl: string)
+    if actorUrl != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send unfollowOp = federationUnfollowRemote(actorUrl)
+
+  action afterUnfollow
+    match unfollowOp
+      case some(res)
+        if res.ok
+          noticeMsg = "フォローを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleBlockRemote(actorUrl: string, currentlyBlocked: bool)
+    if actorUrl != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send blockOp = federationSetRemoteBlock(actorUrl, not currentlyBlocked)
+
+  action afterBlock
+    match blockOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.blocked ? "外部アカウントをブロックしました。" : "ブロックを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleMuteRemote(actorUrl: string, currentlyMuted: bool)
+    if actorUrl != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send muteOp = federationSetRemoteMute(actorUrl, not currentlyMuted)
+
+  action afterMute
+    match muteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.muted ? "この外部アカウントをミュートしました。" : "ミュートを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleHideHost(host: string, currentlyHidden: bool)
+    if host != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send hideDomainOp = federationHideDomain(host, not currentlyHidden, effectiveMinor)
+
+  action afterHideDomain
+    match hideDomainOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.hidden ? `${res.host} を非表示にしました。` : `${res.host} の非表示を解除しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askRemoveFollower(followerId: string, address: string)
+    aimedFollowerId = followerId
+    aimedAddress = address
+    showModal("federation-remove-follower-dialog")
+
+  action confirmRemoveFollower(blockToo: bool)
+    if aimedFollowerId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send removeFollowerOp = federationRemoveFollower(aimedFollowerId, blockToo)
+
+  action afterRemoveFollower
+    match removeFollowerOp
+      case some(res)
+        if res.ok
+          noticeMsg = `${aimedAddress} をフォロワーから外しました。`
+          noticeIsError = false
+          aimedFollowerId = ""
+          aimedAddress = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action copyRemoteProfile(url: string)
+    if url != ""
+      copyText(url)
+      noticeMsg = "プロフィールURLをコピーしました。"
+      noticeIsError = false
+
+  action openRemoteShare(displayName: string, url: string)
+    if url != ""
+      share(title=displayName, url=url)
+
+  action askReportRemote(accountId: string, address: string)
+    reportAccountId = accountId
+    aimedAddress = address
+    reportCategory = "spam"
+    reportReason = ""
+    reportForward = false
+    showModal("federation-report-dialog")
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action setReportForward(b: bool)
+    reportForward = b
+
+  action submitReport
+    if reportAccountId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send reportOp = federationReportRemoteAccount(reportAccountId, reportCategory, reportReason, reportForward)
+      close("federation-report-dialog")
+
+  action afterReport
+    match reportOp
+      case some(res)
+        if res.ok
+          noticeMsg = "通報を送信しました。ご協力ありがとうございます。"
+          noticeIsError = false
+          reportAccountId = ""
+          reportReason = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="federation-home-screen"
+      SubRouteHeader(title="連合（ActivityPub）", back=back, backId="federation-home-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="federation-home-notice")
+          ActionNotice(message=home.error, isError=true, noticeId="federation-home-error")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護モード", subtitle="18歳未満のアカウントでは外部サーバーとの連合・外部フォロー・外部リレー接続は利用できません。", badge="安全保護", cardId="federation-minor-banner")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="federation-status-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=8 flex="1 1 10rem" min-width=0
+                image "symbol:globe" color="accent.fill" aria-hidden=true
+                text "ActivityPub 連合ステータス" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              text home.deliveryStatusLabel font="-exact-caption1" font-weight=700 color=(home.enabled ? "status.success" : "text.secondary") testId="federation-delivery-badge"
+
+            if home.unavailableReasonLabel != ""
+              text home.unavailableReasonLabel font="-exact-footnote" color="status.danger" min-width=0 testId="federation-unavailable-reason"
+            else if home.deliverySummary != ""
+              text home.deliverySummary font="-exact-footnote" color="text.secondary" min-width=0 testId="federation-delivery-summary"
+
+            if home.address != ""
+              column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0
+                text "あなたのフェディバースアドレス" font="-exact-caption1" color="text.secondary" min-width=0
+                text home.address font="-exact-headline" color="text.primary" min-width=0 testId="federation-my-address"
+                row flex-wrap="wrap" gap=8 min-width=0 padding-top=4
+                  button press=copyAddress buttonStyle="bordered" testId="federation-copy-address"
+                    text "アドレスをコピー"
+                  button press=shareAddress buttonStyle="bordered" testId="federation-share-address"
+                    image "symbol:share"
+                    text "共有"
+
+            StatRow(label="リモートフォロワー", value=`${home.remoteFollowerCount}人`)
+            StatRow(label="フォロー中の外部アカウント", value=`${home.remoteFollowingCount}人`)
+            StatRow(label="非表示ドメイン", value=`${home.hiddenServerCount}件`)
+            StatRow(label="登録中のリレー", value=`${home.relayCount}件`)
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              if not effectiveMinor and home.canToggle
+                if home.enabled
+                  button press=askDisableFederation buttonStyle="bordered" destructive=true testId="federation-toggle-off"
+                    text (pending(toggleOp) ? "更新中..." : "連合をオフにする")
+                else
+                  button press=enableFederation buttonStyle="filled" testId="federation-toggle-on"
+                    text (pending(toggleOp) ? "更新中..." : "連合をオンにする")
+              if home.enabled and not effectiveMinor
+                button press=askRotateKey buttonStyle="bordered" testId="federation-rotate-key"
+                  text (pending(rotateOp) ? "更新中..." : "署名鍵を更新")
+              button press=reloadHome buttonStyle="bordered" testId="federation-refresh-btn"
+                image "symbol:refresh"
+                text (pending(home) ? "更新中..." : "再読込")
+
+            if home.keyCreatedAtLabel != ""
+              text `現在の署名鍵作成日: ${home.keyCreatedAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="federation-subroutes"
+            button press=openRoute("/federation/relays") buttonStyle="bordered" testId="federation-go-relays"
+              image "symbol:feeds"
+              text "リレーサーバー管理"
+            button press=openRoute("/federation/domain") buttonStyle="bordered" testId="federation-go-domain"
+              image "symbol:lock"
+              text "ドメイン・インスタンス管理"
+
+          if not effectiveMinor
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="federation-lookup-card"
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                image "symbol:search" color="accent.fill" aria-hidden=true
+                text "外部アカウントを探す" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              text "Misskey や Mastodon などのアカウントを @user@domain または URL で検索できます。" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="text" value=lookupInput input=editLookup submit=submitLookup placeholder="例: @alice@mastodon.social" aria-label="外部アカウントアドレス" autocapitalize="none" autocorrect="off" testId="federation-lookup-input"
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=submitLookup buttonStyle="filled" testId="federation-lookup-submit"
+                  text (pending(lookupOp) ? "検索中..." : "アカウントを検索")
+
+              if home.hasLastLookup
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=8 min-width=0 testId="federation-lookup-preview"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text (home.lastLookup.bot ? `${home.lastLookup.displayName} (Bot)` : home.lastLookup.displayName) font="-exact-headline" color="text.primary" min-width=0
+                      text home.lastLookup.address font="-exact-caption1" color="text.secondary" min-width=0
+                    text home.lastLookup.followStateLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if home.lastLookup.summary != ""
+                    text home.lastLookup.summary font="-exact-footnote" color="text.primary" min-width=0
+                  if home.lastLookup.fieldsSummary != ""
+                    text home.lastLookup.fieldsSummary font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if home.lastLookup.following
+                      button press=unfollowRemote(home.lastLookup.actorUrl) buttonStyle="bordered" testId="federation-preview-unfollow"
+                        text (home.lastLookup.followState == "pending" ? "承認待ちを取り消す" : "フォロー解除")
+                    else
+                      button press=followRemote(home.lastLookup.actorUrl) buttonStyle="filled" testId="federation-preview-follow"
+                        text "フォローする"
+                    button press=toggleMuteRemote(home.lastLookup.actorUrl, home.lastLookup.muted) buttonStyle="bordered" testId="federation-preview-mute"
+                      text (home.lastLookup.muted ? "ミュート解除" : "ミュート")
+                    button press=toggleBlockRemote(home.lastLookup.actorUrl, home.lastLookup.blocked) buttonStyle="bordered" destructive=(not home.lastLookup.blocked) testId="federation-preview-block"
+                      text (home.lastLookup.blocked ? "ブロック解除" : "ブロック")
+                    if home.lastLookup.host != ""
+                      button press=toggleHideHost(home.lastLookup.host, home.lastLookup.serverHidden) buttonStyle="bordered" testId="federation-preview-hide-host"
+                        text (home.lastLookup.serverHidden ? `${home.lastLookup.host} を表示` : `${home.lastLookup.host} を非表示`)
+                    if home.lastLookup.profileUrl != ""
+                      button press=openRemoteShare(home.lastLookup.displayName, home.lastLookup.profileUrl) buttonStyle="bordered" testId="federation-preview-open"
+                        image "symbol:link"
+                        text "元サーバーを開く/共有"
+                    if home.lastLookup.id != ""
+                      button press=askReportRemote(home.lastLookup.id, home.lastLookup.address) buttonStyle="bordered" testId="federation-preview-report"
+                        text "通報"
+
+          column gap=10 min-width=0 testId="federation-peers-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "つながりのある外部アカウント" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              row flex-wrap="wrap" gap=6 min-width=0
+                button press=pickPeerTab("following") buttonStyle=(peerTab == "following" ? "filled" : "bordered") testId="federation-tab-following"
+                  text `フォロー中 (${home.following.length})`
+                button press=pickPeerTab("followers") buttonStyle=(peerTab == "followers" ? "filled" : "bordered") testId="federation-tab-followers"
+                  text `フォロワー (${home.followers.length})`
+
+            if peerTab == "following"
+              if pending(home) and home.following.length == 0
+                text "読み込み中..." font="-exact-subheadline" color="text.secondary" testId="federation-following-loading"
+              else if home.following.length == 0
+                EmptyState(symbol="symbol:globe", title="フォロー中の外部アカウントはありません", message="上の検索欄から @user@domain を検索してフォローできます。")
+              else
+                column gap=10 min-width=0 testId="federation-following-list"
+                  for p in home.following key=p.actorUrl
+                    column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`federation-peer-${p.address}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        column flex="1 1 10rem" min-width=0 gap=2
+                          text (p.bot ? `${p.displayName} (Bot)` : p.displayName) font="-exact-headline" color="text.primary" min-width=0
+                          text p.address font="-exact-caption1" color="text.secondary" min-width=0
+                        text p.followStateLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if p.muted
+                        text "ミュート中" font="-exact-caption1" color="text.secondary"
+                      if p.blocked
+                        text "ブロック中" font="-exact-caption1" color="status.danger"
+                      if expandedActorUrl == p.actorUrl
+                        column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0
+                          if p.summary != ""
+                            text p.summary font="-exact-footnote" color="text.primary" min-width=0
+                          if p.fieldsSummary != ""
+                            text p.fieldsSummary font="-exact-caption1" color="text.secondary" min-width=0
+                          if p.profileUrl != ""
+                            text `プロフィールURL: ${p.profileUrl}` font="-exact-caption1" color="text.secondary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=toggleExpandPeer(p.actorUrl) buttonStyle="bordered" testId=`federation-peer-detail-${p.address}`
+                          text (expandedActorUrl == p.actorUrl ? "閉じる" : "プロフィール詳細")
+                        button press=unfollowRemote(p.actorUrl) buttonStyle="bordered" testId=`federation-peer-unfollow-${p.address}`
+                          text "フォロー解除"
+                        button press=toggleMuteRemote(p.actorUrl, p.muted) buttonStyle="bordered" testId=`federation-peer-mute-${p.address}`
+                          text (p.muted ? "ミュート解除" : "ミュート")
+                        button press=toggleBlockRemote(p.actorUrl, p.blocked) buttonStyle="bordered" destructive=(not p.blocked) testId=`federation-peer-block-${p.address}`
+                          text (p.blocked ? "ブロック解除" : "ブロック")
+                        if p.profileUrl != ""
+                          button press=copyRemoteProfile(p.profileUrl) buttonStyle="bordered" testId=`federation-peer-copy-${p.address}`
+                            text "URLコピー"
+                        if p.id != ""
+                          button press=askReportRemote(p.id, p.address) buttonStyle="bordered" testId=`federation-peer-report-${p.address}`
+                            text "通報"
+            else
+              if pending(home) and home.followers.length == 0
+                text "読み込み中..." font="-exact-subheadline" color="text.secondary" testId="federation-followers-loading"
+              else if home.followers.length == 0
+                EmptyState(symbol="symbol:people", title="外部サーバーのフォロワーはまだいません", message="連合をオンにすると他サーバーからフォローできるようになります。")
+              else
+                column gap=10 min-width=0 testId="federation-followers-list"
+                  for f in home.followers key=f.id
+                    column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`federation-follower-${f.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        column flex="1 1 10rem" min-width=0 gap=2
+                          text f.displayName font="-exact-headline" color="text.primary" min-width=0
+                          text f.address font="-exact-caption1" color="text.secondary" min-width=0
+                        if f.followedAtLabel != ""
+                          text f.followedAtLabel font="-exact-caption1" color="text.secondary"
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        if f.profileUrl != ""
+                          button press=copyRemoteProfile(f.profileUrl) buttonStyle="bordered" testId=`federation-follower-copy-${f.id}`
+                            text "URLコピー"
+                        button press=askRemoveFollower(f.id, f.address) buttonStyle="bordered" destructive=true testId=`federation-follower-remove-${f.id}`
+                          text "フォロワーから外す"
+
+      dialog id="federation-off-dialog" role="alertdialog" aria-label="連合をオフにしますか？"
+        text "ほかのサーバーにこのアカウントが利用停止されたことを伝え、リモートフォロワーが解除されます。"
+        button press=confirmDisableFederation destructive=true commandfor="federation-off-dialog" command="close" testId="federation-off-confirm"
+          text "オフにする"
+        button commandfor="federation-off-dialog" command="close" testId="federation-off-cancel"
+          text "キャンセル"
+
+      dialog id="federation-rotate-dialog" role="alertdialog" aria-label="署名鍵を更新しますか？"
+        text "新しい署名鍵を作成し、フォロワーのサーバーへ通知します。"
+        button press=confirmRotateKey commandfor="federation-rotate-dialog" command="close" testId="federation-rotate-confirm"
+          text "更新する"
+        button commandfor="federation-rotate-dialog" command="close" testId="federation-rotate-cancel"
+          text "キャンセル"
+
+      dialog id="federation-remove-follower-dialog" role="alertdialog" aria-label="リモートフォロワーの操作"
+        text `${aimedAddress} をフォロワーから外しますか？ブロックすると今後再フォローも拒否されます。`
+        button press=confirmRemoveFollower(false) commandfor="federation-remove-follower-dialog" command="close" testId="federation-remove-only"
+          text "外すのみ"
+        button press=confirmRemoveFollower(true) destructive=true commandfor="federation-remove-follower-dialog" command="close" testId="federation-remove-block"
+          text "外してブロック"
+        button commandfor="federation-remove-follower-dialog" command="close" testId="federation-remove-cancel"
+          text "キャンセル"
+
+      dialog id="federation-report-dialog" aria-label="外部アカウントを通報" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "外部アカウントを通報する" font="-exact-headline" color="text.primary" min-width=0
+          text `対象: ${aimedAddress}` font="-exact-footnote" color="text.secondary" min-width=0
+          select value=reportCategory change=setReportCategory aria-label="通報の理由" testId="federation-report-category" min-width=0
+            option "スパム・宣伝" value="spam"
+            option "いやがらせ・いじめ" value="harassment"
+            option "差別・ヘイト" value="hate"
+            option "性的な内容" value="sexual"
+            option "暴力的な内容" value="violence"
+            option "違法な内容" value="illegal"
+            option "その他" value="other"
+          textarea value=reportReason input=editReportReason rows=3 maxlength=1000 placeholder="詳しい状況（任意）" aria-label="通報の詳細" min-width=0 testId="federation-report-reason"
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text "相手のサーバーの管理者にも通知する" font="-exact-footnote" color="text.primary" flex="1 1 10rem" min-width=0
+            input type="checkbox" switch checked=reportForward change=setReportForward aria-label="相手サーバーへ転送" testId="federation-report-forward"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="federation-report-dialog" command="close" buttonStyle="bordered" testId="federation-report-cancel"
+              text "キャンセル"
+            button press=submitReport buttonStyle="filled" testId="federation-report-submit"
+              text (pending(reportOp) ? "送信中..." : "通報を送信")
+
+component FederationRelaysScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state relayUrlInput = ""
+  state relayLabelInput = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+  state aimedRelayId = ""
+  state aimedRelayLabel = ""
+
+  resource time = exactTime() as shape Time
+  resource relaysData = federationLoadRelays(authGen, isMinor) when authGen > 0 as shape FederationRelaysData else empty()
+
+  mutation subOp as shape FederationRelayActionReply refreshes relaysData then afterSub
+  mutation unsubOp as shape FederationRelayActionReply refreshes relaysData then afterUnsub
+  mutation testOp as shape FederationRelayActionReply refreshes relaysData then afterTest
+
+  derive effectiveMinor = isMinor or relaysData.minorRestricted
+  derive busy = pending(subOp) or pending(unsubOp) or pending(testOp)
+
+  action reloadRelays
+    noticeMsg = ""
+    noticeIsError = false
+    refresh relaysData
+
+  action editRelayUrl(v: string)
+    relayUrlInput = v
+
+  action editRelayLabel(v: string)
+    relayLabelInput = v
+
+  action submitSubscribe
+    if not busy
+      let trimmed = relayUrlInput.trim()
+      if trimmed == ""
+        noticeMsg = "リレーサーバーのURLを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send subOp = federationSubscribeRelay(trimmed, relayLabelInput.trim(), time.epochAtZero + performanceNow(), effectiveMinor)
+
+  action afterSub
+    match subOp
+      case some(res)
+        if res.ok
+          noticeMsg = `${res.url} をリレーとして登録しました（${res.statusLabel}）。`
+          noticeIsError = false
+          relayUrlInput = ""
+          relayLabelInput = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action testRelay(relayId: string)
+    if relayId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send testOp = federationTestRelay(relayId, time.epochAtZero + performanceNow(), effectiveMinor)
+
+  action afterTest
+    match testOp
+      case some(res)
+        if res.ok
+          noticeMsg = `${res.url} の状態を確認しました: ${res.statusLabel}`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askUnsubscribe(relayId: string, label: string)
+    aimedRelayId = relayId
+    aimedRelayLabel = label
+    showModal("federation-relay-remove-dialog")
+
+  action confirmUnsubscribe
+    if aimedRelayId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send unsubOp = federationUnsubscribeRelay(aimedRelayId)
+
+  action afterUnsub
+    match unsubOp
+      case some(res)
+        if res.ok
+          noticeMsg = `${aimedRelayLabel} の登録を解除しました。`
+          noticeIsError = false
+          aimedRelayId = ""
+          aimedRelayLabel = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="federation-relays-screen"
+      SubRouteHeader(title="リレーサーバー管理", back=back, backId="federation-relays-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="federation-relays-notice")
+          ActionNotice(message=relaysData.error, isError=true, noticeId="federation-relays-error")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護モード", subtitle="18歳未満のアカウントでは外部リレーサーバーへの接続や登録は利用できません。", badge="安全保護", cardId="federation-relays-minor-banner")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="federation-relays-summary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=8 flex="1 1 10rem" min-width=0
+                image "symbol:feeds" color="accent.fill" aria-hidden=true
+                text "リレー配信サマリー" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=reloadRelays buttonStyle="bordered" testId="federation-relays-refresh"
+                image "symbol:refresh"
+                text (pending(relaysData) ? "更新中..." : "更新")
+            StatRow(label="アカウント連合", value=(relaysData.federationEnabled ? "有効" : "停止中"))
+            StatRow(label="接続中のリレー", value=`${relaysData.connectedCount}件 / 登録 ${relaysData.relays.length}件`)
+            if relaysData.deliverySummary != ""
+              text relaysData.deliverySummary font="-exact-footnote" color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/federation") buttonStyle="bordered" testId="federation-relays-go-home"
+                text "連合設定へ"
+              button press=openRoute("/federation/domain") buttonStyle="bordered" testId="federation-relays-go-domain"
+                text "ドメイン管理へ"
+
+          if not effectiveMinor
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="federation-relays-form"
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                image "symbol:add" color="accent.fill" aria-hidden=true
+                text "リレーサーバーを追加" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              text "リレー URL（または @relay@domain）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=relayUrlInput input=editRelayUrl submit=submitSubscribe placeholder="例: https://relay.example.com/inbox" aria-label="リレーURL" autocapitalize="none" autocorrect="off" testId="federation-relay-url-input"
+              text "表示名（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=relayLabelInput input=editRelayLabel submit=submitSubscribe placeholder="例: 日本語圏リレー" aria-label="リレー表示名" testId="federation-relay-label-input"
+              button press=submitSubscribe buttonStyle="filled" testId="federation-relay-submit"
+                text (pending(subOp) ? "登録中..." : "リレーを登録する")
+
+          if pending(relaysData) and relaysData.relays.length == 0
+            text "リレー一覧を読み込み中..." font="-exact-subheadline" color="text.secondary" testId="federation-relays-loading"
+          else if relaysData.relays.length == 0
+            EmptyState(symbol="symbol:feeds", title="登録されているリレーはありません", message="上のフォームから ActivityPub リレーURLを追加すると、接続状況や配信状態を確認できます。")
+          else
+            column gap=10 min-width=0 testId="federation-relays-list"
+              for r in relaysData.relays key=r.id
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`federation-relay-card-${r.host}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text r.label font="-exact-headline" color="text.primary" min-width=0
+                      text r.url font="-exact-caption1" color="text.secondary" min-width=0
+                    text r.statusLabel font="-exact-caption1" font-weight=700 color=(r.status == "connected" ? "status.success" : r.status == "restricted" or r.status == "error" ? "status.danger" : "accent.fill") testId=`federation-relay-status-${r.host}`
+                  if r.syncDetail != ""
+                    text r.syncDetail font="-exact-footnote" color="text.secondary" min-width=0
+                  if r.lastSyncedLabel != ""
+                    text `最終確認: ${r.lastSyncedLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if not effectiveMinor
+                      button press=testRelay(r.id) buttonStyle="bordered" testId=`federation-relay-test-${r.host}`
+                        text (pending(testOp) ? "確認中..." : "接続テスト")
+                    button press=askUnsubscribe(r.id, r.label) buttonStyle="bordered" destructive=true testId=`federation-relay-remove-${r.host}`
+                      text "解除"
+
+      dialog id="federation-relay-remove-dialog" role="alertdialog" aria-label="リレーの登録を解除しますか？"
+        text `${aimedRelayLabel} のリレー登録を解除します。`
+        button press=confirmUnsubscribe destructive=true commandfor="federation-relay-remove-dialog" command="close" testId="federation-relay-remove-confirm"
+          text "解除する"
+        button commandfor="federation-relay-remove-dialog" command="close" testId="federation-relay-remove-cancel"
+          text "キャンセル"
+
+component FederationDomainScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state searchInput = ""
+  state searchQuery = ""
+  state filterMode = "all"
+  state ruleHostInput = ""
+  state ruleMode = "hide"
+  state ruleReasonInput = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+  state editHost = ""
+  state editPolicyMode = "silence"
+  state editPolicyReason = ""
+
+  resource time = exactTime() as shape Time
+  resource domainsData = federationLoadDomains(authGen, searchQuery, filterMode, isMinor) when authGen > 0 as shape FederationDomainsData else empty()
+
+  mutation hideOp as shape FederationDomainActionReply refreshes domainsData then afterHide
+  mutation ruleOp as shape FederationDomainActionReply refreshes domainsData then afterRule
+
+  derive effectiveMinor = isMinor or domainsData.minorRestricted
+  derive busy = pending(hideOp) or pending(ruleOp)
+
+  action reloadDomains
+    noticeMsg = ""
+    noticeIsError = false
+    refresh domainsData
+
+  action editSearch(v: string)
+    searchInput = v
+
+  action submitSearch
+    searchQuery = searchInput.trim()
+
+  action clearSearch
+    searchInput = ""
+    searchQuery = ""
+
+  action pickFilter(mode: string)
+    filterMode = mode
+
+  action editRuleHost(v: string)
+    ruleHostInput = v
+
+  action setRuleMode(v: string)
+    ruleMode = v
+
+  action editRuleReason(v: string)
+    ruleReasonInput = v
+
+  action submitNewRule
+    if not busy
+      let hostTrimmed = ruleHostInput.trim()
+      if hostTrimmed == ""
+        noticeMsg = "対象のドメイン名（例: example.social）を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send ruleOp = federationSetDomainRule(hostTrimmed, ruleMode, ruleReasonInput.trim(), time.epochAtZero + performanceNow(), effectiveMinor)
+
+  action toggleHideDomain(host: string, currentlyHidden: bool)
+    if host != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send hideOp = federationHideDomain(host, not currentlyHidden, effectiveMinor)
+
+  action setPersonalAllow(host: string)
+    if host != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send ruleOp = federationSetDomainRule(host, "allow", "", time.epochAtZero + performanceNow(), effectiveMinor)
+
+  action openPolicyModal(host: string, currentPolicy: string)
+    editHost = host
+    editPolicyMode = currentPolicy == "none" ? "silence" : currentPolicy
+    editPolicyReason = ""
+    showModal("federation-domain-policy-dialog")
+
+  action setEditPolicyMode(v: string)
+    editPolicyMode = v
+
+  action editEditPolicyReason(v: string)
+    editPolicyReason = v
+
+  action submitPolicyModal
+    if editHost != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send ruleOp = federationSetDomainRule(editHost, editPolicyMode, editPolicyReason.trim(), time.epochAtZero + performanceNow(), effectiveMinor)
+      close("federation-domain-policy-dialog")
+
+  action afterHide
+    match hideOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.hidden ? `${res.host} を非表示にしました。` : `${res.host} の非表示を解除しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterRule
+    match ruleOp
+      case some(res)
+        if res.ok
+          noticeMsg = `${res.host} のドメインルールを更新しました。`
+          noticeIsError = false
+          ruleHostInput = ""
+          ruleReasonInput = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="federation-domain-screen"
+      SubRouteHeader(title="ドメイン・インスタンス管理", back=back, backId="federation-domain-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="federation-domain-notice")
+          ActionNotice(message=domainsData.error, isError=true, noticeId="federation-domain-error")
+
+          if effectiveMinor
+            FeatureCard(title="未成年保護モード", subtitle="18歳未満のアカウントでは非表示ドメインの解除や外部ドメインの許可設定はできません。", badge="安全保護", cardId="federation-domain-minor-banner")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="federation-domain-summary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=8 flex="1 1 10rem" min-width=0
+                image "symbol:lock" color="accent.fill" aria-hidden=true
+                text "接続ドメイン一覧" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=reloadDomains buttonStyle="bordered" testId="federation-domain-refresh"
+                image "symbol:refresh"
+                text (pending(domainsData) ? "更新中..." : "更新")
+            StatRow(label="認識済みインスタンス", value=`${domainsData.totalCount}件`)
+            StatRow(label="非表示ドメイン", value=`${domainsData.hiddenCount}件`)
+            StatRow(label="制限・停止中インスタンス", value=`${domainsData.restrictedCount}件`)
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="federation-domain-search-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              image "symbol:search" color="accent.fill" aria-hidden=true
+              text "ドメインを検索・絞り込み" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            input type="text" value=searchInput input=editSearch submit=submitSearch placeholder="例: mastodon.social" aria-label="ドメインを検索" autocapitalize="none" autocorrect="off" testId="federation-domain-search-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=submitSearch buttonStyle="filled" testId="federation-domain-search-btn"
+                text "検索"
+              if searchQuery != ""
+                button press=clearSearch buttonStyle="bordered" testId="federation-domain-clear-btn"
+                  text "クリア"
+            row flex-wrap="wrap" gap=6 min-width=0 testId="federation-domain-filters"
+              button press=pickFilter("all") buttonStyle=(filterMode == "all" ? "filled" : "bordered") testId="federation-filter-all"
+                text "すべて"
+              button press=pickFilter("hidden") buttonStyle=(filterMode == "hidden" ? "filled" : "bordered") testId="federation-filter-hidden"
+                text "非表示"
+              button press=pickFilter("allow") buttonStyle=(filterMode == "allow" ? "filled" : "bordered") testId="federation-filter-allow"
+                text "許可・通常"
+              button press=pickFilter("silence") buttonStyle=(filterMode == "silence" ? "filled" : "bordered") testId="federation-filter-silence"
+                text "サイレンス"
+              button press=pickFilter("limit") buttonStyle=(filterMode == "limit" ? "filled" : "bordered") testId="federation-filter-limit"
+                text "制限"
+              button press=pickFilter("suspend") buttonStyle=(filterMode == "suspend" ? "filled" : "bordered") testId="federation-filter-suspend"
+                text "停止"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="federation-domain-rule-form"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              image "symbol:add" color="accent.fill" aria-hidden=true
+              text "ドメインルールを追加" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+            text "対象ドメイン" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=ruleHostInput input=editRuleHost submit=submitNewRule placeholder="例: bad.example" aria-label="対象ドメイン" autocapitalize="none" autocorrect="off" testId="federation-domain-rule-host"
+            text "ルール種別" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            select value=ruleMode change=setRuleMode aria-label="ルール種別" min-width=0 testId="federation-domain-rule-mode"
+              option "個人設定: ドメインを非表示（ミュート）" value="hide"
+              option "個人設定: ドメインをブロック" value="block_personal"
+              if not effectiveMinor
+                option "個人設定: ドメインを許可（非表示解除）" value="allow"
+              if domainsData.adminAvailable
+                option "サーバー管理: サイレンス" value="silence"
+                option "サーバー管理: 制限（新規フォロー不可）" value="limit"
+                option "サーバー管理: 停止（完全ブロック）" value="suspend"
+                if not effectiveMinor
+                  option "サーバー管理: 制限なしに戻す" value="none"
+            text "メモ・理由（管理ポリシー変更時は記録されます）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=ruleReasonInput input=editRuleReason submit=submitNewRule placeholder="例: スパム送信が続くため" aria-label="ルールの理由" maxlength=500 testId="federation-domain-rule-reason"
+            button press=submitNewRule buttonStyle="filled" testId="federation-domain-rule-submit"
+              text (pending(ruleOp) ? "適用中..." : "ルールを適用する")
+
+          if pending(domainsData) and domainsData.domains.length == 0
+            text "ドメイン情報を読み込み中..." font="-exact-subheadline" color="text.secondary" testId="federation-domain-loading"
+          else if domainsData.domains.length == 0
+            EmptyState(symbol="symbol:globe", title="該当するドメインはありません", message="外部アカウントをフォローするか、上のフォームからドメインルールを追加するとここに表示されます。")
+          else
+            column gap=10 min-width=0 testId="federation-domain-list"
+              for d in domainsData.domains key=d.host
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`federation-domain-card-${d.host}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text d.host font="-exact-headline" color="text.primary" min-width=0
+                      text d.sourceLabel font="-exact-caption1" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=6 min-width=0
+                      if d.hidden
+                        text d.personalRuleLabel font="-exact-caption1" font-weight=700 color="status.danger"
+                      else if d.allowlisted
+                        text "個人許可" font="-exact-caption1" font-weight=700 color="status.success"
+                      if d.policy != "none"
+                        text d.policyLabel font="-exact-caption1" font-weight=700 color=(d.policy == "suspend" ? "status.danger" : "accent.fill")
+                  if d.reason != ""
+                    text `理由: ${d.reason}` font="-exact-footnote" color="text.primary" min-width=0
+                  if d.accountCount > 0 or d.followerCount > 0 or d.followingCount > 0 or d.interactionCount > 0
+                    text `アカウント ${d.accountCount} · フォロワー ${d.followerCount} · フォロー ${d.followingCount} · やりとり ${d.interactionCount}` font="-exact-caption1" color="text.secondary" min-width=0
+                  if d.lastSeenAtLabel != ""
+                    text `最終受信: ${d.lastSeenAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if d.hidden
+                      if not effectiveMinor
+                        button press=toggleHideDomain(d.host, true) buttonStyle="bordered" testId=`federation-domain-unhide-${d.host}`
+                          text "非表示を解除"
+                    else
+                      button press=toggleHideDomain(d.host, false) buttonStyle="bordered" testId=`federation-domain-hide-${d.host}`
+                        text "非表示にする"
+                      if not d.allowlisted and not effectiveMinor
+                        button press=setPersonalAllow(d.host) buttonStyle="bordered" testId=`federation-domain-allow-${d.host}`
+                          text "許可リストに追加"
+                    if domainsData.adminAvailable
+                      button press=openPolicyModal(d.host, d.policy) buttonStyle="bordered" testId=`federation-domain-policy-${d.host}`
+                        text "管理ポリシー変更"
+
+          if domainsData.adminAvailable and domainsData.actions.length > 0
+            column gap=8 min-width=0 testId="federation-domain-actions"
+              text "サーバー管理ポリシー履歴" font="-exact-headline" color="text.primary" min-width=0
+              for a in domainsData.actions key=a.id
+                column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0 testId=`federation-domain-action-${a.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text a.host font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                    text a.transitionLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if a.reason != ""
+                    text a.reason font="-exact-footnote" color="text.primary" min-width=0
+                  text (a.staffName != "" ? `${a.createdAtLabel} · ${a.staffName}` : a.createdAtLabel) font="-exact-caption1" color="text.secondary" min-width=0
+
+      dialog id="federation-domain-policy-dialog" aria-label="サーバーポリシーを変更" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "サーバー管理ポリシー変更" font="-exact-headline" color="text.primary" min-width=0
+          text `対象ドメイン: ${editHost}` font="-exact-footnote" color="text.secondary" min-width=0
+          select value=editPolicyMode change=setEditPolicyMode aria-label="ポリシー" min-width=0 testId="federation-domain-modal-policy"
+            option "サイレンス（フォロワーのみ配信）" value="silence"
+            option "制限（新規フォロー不可）" value="limit"
+            option "停止（完全ブロック・再起不能）" value="suspend"
+            if not effectiveMinor
+              option "制限なしに戻す" value="none"
+          textarea value=editPolicyReason input=editEditPolicyReason rows=3 maxlength=500 placeholder="変更理由（1〜500文字）" aria-label="変更理由" min-width=0 testId="federation-domain-modal-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="federation-domain-policy-dialog" command="close" buttonStyle="bordered" testId="federation-domain-modal-cancel"
+              text "キャンセル"
+            button press=submitPolicyModal buttonStyle="filled" testId="federation-domain-modal-submit"
+              text (pending(ruleOp) ? "適用中..." : "決定する")

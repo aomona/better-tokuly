@@ -1,0 +1,1060 @@
+use EmptyState, StatBar from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape QuestXpSourceItem
+  key: string
+  name: string
+  emoji: string
+  xpToday: number
+  dailyCap: number
+  capped: bool
+  progressPercent: number
+  progressFraction: number
+
+shape QuestStreakItem
+  friendUserId: string
+  friendHandle: string
+  friendDisplayName: string
+  friendAvatarUrl: string
+  days: number
+  bestDays: number
+  state: string
+  stateLabel: string
+  waitingOn: string
+  turnLabel: string
+  nextMilestone: number
+  milestoneLeft: number
+  milestonePercent: number
+  milestoneFraction: number
+  startedOn: string
+  lostDays: number
+  expiresAtLabel: string
+  restorableUntilMs: number
+  restorableUntilLabel: string
+
+shape QuestMissionItem
+  id: string
+  key: string
+  period: string
+  periodLabel: string
+  difficulty: string
+  difficultyLabel: string
+  title: string
+  description: string
+  emoji: string
+  progress: number
+  target: number
+  progressPercent: number
+  progressFraction: number
+  state: string
+  stateLabel: string
+  rewardCoins: number
+  rewardXp: number
+  rewardBadgeKey: string
+  rewardBadgeEmoji: string
+  periodStart: string
+  endsAtLabel: string
+  rerolled: bool
+  path: string
+  canClaim: bool
+  canReroll: bool
+
+shape QuestBadgeItem
+  id: string
+  key: string
+  familyKey: string
+  familyName: string
+  familyEmoji: string
+  line: string
+  tier: number
+  tierLabel: string
+  name: string
+  description: string
+  emoji: string
+  secret: bool
+  hiddenSecret: bool
+  titleText: string
+  rarity: number
+  rarityLabel: string
+  ownerShareLabel: string
+  owned: bool
+  earnedAtLabel: string
+  progress: number
+  target: number
+  progressPercent: number
+  progressFraction: number
+  times: number
+  equipped: bool
+  wearingTitle: bool
+
+shape QuestDashboardResult
+  level: number
+  totalXp: number
+  xpIntoLevel: number
+  xpForNextLevel: number
+  xpToNextLevel: number
+  levelProgressPercent: number
+  levelFraction: number
+  xpToday: number
+  activeDays: number
+  badgeCount: number
+  titleKey: string
+  titleText: string
+  todayLabel: string
+  dayResetsAtLabel: string
+  sources: QuestXpSourceItem[]
+  currentStreakDays: number
+  bestStreakDays: number
+  activeStreakCount: number
+  expiringStreakCount: number
+  lostStreakCount: number
+  restoreCostCoins: number
+  restoreAvailable: bool
+  restoreAvailableAgainOn: string
+  streaks: QuestStreakItem[]
+  dailyClaimedCount: number
+  dailyRequiredCount: number
+  dailyBonusCoins: number
+  dailyBonusXp: number
+  dailyBonusGranted: bool
+  rerollsLeft: number
+  unclaimedCount: number
+  claimableCount: number
+  activeMissions: QuestMissionItem[]
+  featuredBadges: QuestBadgeItem[]
+  error: string
+
+shape QuestMissionsResult
+  category: string
+  missions: QuestMissionItem[]
+  dailyCount: number
+  weeklyCount: number
+  eventCount: number
+  claimableCount: number
+  dailyClaimedCount: number
+  dailyRequiredCount: number
+  dailyBonusCoins: number
+  dailyBonusXp: number
+  dailyBonusGranted: bool
+  rerollsLeft: number
+  dailyResetsAtLabel: string
+  weeklyResetsAtLabel: string
+  seasonName: string
+  seasonXp: number
+  seasonRank: number
+  seasonEndsOn: string
+  error: string
+
+shape QuestClaimResult
+  ok: bool
+  missionId: string
+  granted: bool
+  rewardCoins: number
+  rewardXp: number
+  bonusCoins: number
+  bonusXp: number
+  unlockedBadgeKey: string
+  unlockedBadgeName: string
+  newLevel: number
+  newTotalXp: number
+  dailyClaimed: number
+  dailyRequired: number
+  dailyBonusGranted: bool
+  message: string
+  error: string
+
+shape QuestRerollResult
+  ok: bool
+  missionId: string
+  newTitle: string
+  rerollsLeft: number
+  message: string
+  error: string
+
+shape QuestBadgesResult
+  filter: string
+  ownedCount: number
+  totalCount: number
+  showcaseCount: number
+  maxShowcase: number
+  activeTitleKey: string
+  activeTitleText: string
+  showcase: QuestBadgeItem[]
+  badges: QuestBadgeItem[]
+  error: string
+
+shape QuestBadgeEquipResult
+  ok: bool
+  badgeKey: string
+  equipped: bool
+  showcaseCount: number
+  message: string
+  error: string
+
+shape QuestBadgeTitleResult
+  ok: bool
+  badgeKey: string
+  titleText: string
+  wearing: bool
+  message: string
+  error: string
+
+shape QuestLeaderboardEntryItem
+  rank: number
+  rankMark: string
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  value: number
+  me: bool
+  level: number
+  titleText: string
+  unitLabel: string
+
+shape QuestLeaderboardResult
+  scope: string
+  effectiveScope: string
+  period: string
+  minorRestricted: bool
+  boardKey: string
+  boardName: string
+  boardEmoji: string
+  unitLabel: string
+  periodStart: string
+  periodEnd: string
+  rankedCount: number
+  meRank: number
+  meValue: number
+  meDisplayName: string
+  seasonName: string
+  seasonStartsOn: string
+  seasonEndsOn: string
+  seasonXp: number
+  seasonRank: number
+  seasonGroupSize: number
+  seasonBadgeRank: number
+  seasonBadgeKey: string
+  seasonBadgeName: string
+  seasonStanding: string
+  entries: QuestLeaderboardEntryItem[]
+  error: string
+
+shape QuestFriendOwnerItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+
+shape QuestDetailResult
+  found: bool
+  itemKind: string
+  id: string
+  key: string
+  title: string
+  subtitle: string
+  description: string
+  emoji: string
+  categoryLabel: string
+  badgeTierLabel: string
+  badgeRarityLabel: string
+  ownerShareLabel: string
+  unlockTitleText: string
+  owned: bool
+  equipped: bool
+  wearingTitle: bool
+  showcaseCount: number
+  maxShowcase: number
+  secret: bool
+  hiddenSecret: bool
+  earnedAtLabel: string
+  timesEarned: number
+  missionPeriod: string
+  missionDifficultyLabel: string
+  missionState: string
+  missionStateLabel: string
+  missionPath: string
+  endsAtLabel: string
+  rerolled: bool
+  rewardCoins: number
+  rewardXp: number
+  rewardBadgeKey: string
+  progress: number
+  target: number
+  progressPercent: number
+  progressFraction: number
+  canClaim: bool
+  canReroll: bool
+  canEquip: bool
+  canWearTitle: bool
+  friendOwnerCount: number
+  friendOwners: QuestFriendOwnerItem[]
+  error: string
+
+shape QuestRestoreStreakResult
+  ok: bool
+  userId: string
+  days: number
+  coinsSpent: number
+  message: string
+  error: string
+
+component QuestHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state noticeMsg = ""
+  state noticeIsError = false
+  state activeMissionId = ""
+  state restoringUserId = ""
+
+  resource dash = questLoadDashboard(authGen, isMinor) when authGen > 0 as shape QuestDashboardResult else empty()
+
+  mutation claimOp as shape QuestClaimResult refreshes dash then afterClaim
+  mutation restoreOp as shape QuestRestoreStreakResult refreshes dash then afterRestore
+
+  derive busy = pending(claimOp) or pending(restoreOp)
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh dash
+
+  action claimMission(missionId: string)
+    if missionId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      activeMissionId = missionId
+      send claimOp = questClaimMission(missionId)
+
+  action afterClaim
+    match claimOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "報酬を受け取りました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+    activeMissionId = ""
+
+  action restoreStreak(userId: string)
+    if userId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      restoringUserId = userId
+      send restoreOp = questRestoreStreak(userId)
+
+  action afterRestore
+    match restoreOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "ストリークを復活しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+    restoringUserId = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="quest-home-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="quest-home-back"
+          image "symbol:back"
+        text "クエスト" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=reloadAll aria-label="更新" testId="quest-home-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="quest-home-notice")
+          ActionNotice(message=dash.error, isError=true, noticeId="quest-home-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="ランキングやプロフィール公開には安心・安全ルールが適用されています。", badge="安全保護", cardId="quest-minor-note")
+
+          column padding=16 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="quest-hero-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column gap=2 flex="1 1 10rem" min-width=0
+                text `Lv.${dash.level > 0 ? dash.level : 1}` font="-exact-title2" font-weight=700 color="AccentColor" testId="quest-hero-level"
+                if dash.titleText != ""
+                  text `👑 ${dash.titleText}` font="-exact-footnote" font-weight=700 color="accent.fill" testId="quest-hero-title"
+              column align-items="flex-end" gap=2 min-width=0
+                text `合計 ${dash.totalXp} XP` font="-exact-headline" color="text.primary" testId="quest-hero-total-xp"
+                text (dash.xpForNextLevel > 0 ? `次のレベルまであと ${dash.xpToNextLevel} XP` : "レベル進捗を読み込み中") font="-exact-caption1" color="text.secondary"
+
+            StatBar(label="レベル進捗", value=`${dash.xpIntoLevel} / ${dash.xpForNextLevel} XP (${dash.levelProgressPercent}%)`, fraction=dash.levelFraction, tint=none)
+
+            StatRow(label="今日の獲得XP", value=`+${dash.xpToday} XP`)
+            StatRow(label="獲得バッジ", value=`${dash.badgeCount}個`)
+            StatRow(label="最長ストリーク", value=`🔥 ${dash.currentStreakDays}日（最高 ${dash.bestStreakDays}日）`)
+            StatRow(label="アクティブ日数", value=`${dash.activeDays}日`)
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="quest-quick-links"
+            button press=openRoute("/quest/missions") buttonStyle="filled" testId="quest-go-missions"
+              text (dash.claimableCount > 0 ? `ミッション (${dash.claimableCount})` : "ミッション")
+            button press=openRoute("/quest/badges") buttonStyle="bordered" testId="quest-go-badges"
+              text "バッジ一覧"
+            button press=openRoute("/quest/leaderboard") buttonStyle="bordered" testId="quest-go-leaderboard"
+              text "ランキング"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="quest-streak-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "デイリーボーナス・ストリーク" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              text `🔥 ${dash.activeStreakCount}人継続中` font="-exact-caption1" font-weight=700 color="accent.fill"
+            if dash.dailyRequiredCount > 0
+              column padding=10 border-radius=12 background-color="surface.subtle" gap=4 min-width=0 testId="quest-daily-bonus-box"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text (dash.dailyBonusGranted ? "デイリーボーナス受取済み！" : `デイリー達成 (${dash.dailyClaimedCount} / ${dash.dailyRequiredCount})`) font="-exact-subheadline" font-weight=700 color=(dash.dailyBonusGranted ? "status.success" : "text.primary") flex="1 1 10rem" min-width=0
+                  text `🪙${dash.dailyBonusCoins} · +${dash.dailyBonusXp} XP` font="-exact-caption1" font-weight=700 color="accent.fill"
+                if dash.dayResetsAtLabel != ""
+                  text `リセット: ${dash.dayResetsAtLabel}` font="-exact-caption2" color="text.secondary"
+            if dash.streaks.length == 0
+              text "ともだちとメッセージやスタンプを送り合うと、連続ストリークがカウントされます。" font="-exact-footnote" color="text.secondary" min-width=0 testId="quest-streaks-empty"
+            else
+              column gap=8 min-width=0 testId="quest-streaks-list"
+                for s in dash.streaks key=s.friendUserId
+                  column padding=10 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`quest-streak-${s.friendUserId}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      column flex="1 1 10rem" min-width=0 gap=2
+                        text s.friendDisplayName font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                        text s.turnLabel font="-exact-caption1" color=(s.state == "expiring" or s.state == "lost" ? "status.danger" : "text.secondary") min-width=0
+                      text (s.state == "lost" ? `💔 ${s.lostDays}日` : `🔥 ${s.days}日`) font="-exact-headline" color="text.primary"
+                    if s.nextMilestone > 0 and s.state != "lost"
+                      text `次のマイルストーン ${s.nextMilestone}日まであと${s.milestoneLeft}日` font="-exact-caption2" color="text.secondary"
+                    if s.state == "lost" and dash.restoreAvailable
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=restoreStreak(s.friendUserId) buttonStyle="bordered" testId=`quest-restore-${s.friendUserId}`
+                          text (pending(restoreOp) and restoringUserId == s.friendUserId ? "復活中..." : `復活する (🪙${dash.restoreCostCoins})`)
+
+          column gap=10 min-width=0 testId="quest-home-missions"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "進行中のミッション" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=openRoute("/quest/missions") buttonStyle="bordered" testId="quest-home-all-missions"
+                text "すべて見る"
+
+            if pending(dash) and dash.activeMissions.length == 0
+              text "ミッションを読み込み中..." font="-exact-subheadline" color="text.secondary" testId="quest-home-missions-loading"
+            else if dash.activeMissions.length == 0
+              EmptyState(symbol="symbol:sparkles", title="表示できるミッションがありません", message="ミッション一覧でデイリーやウィークリーを確認してみよう！")
+                button press=openRoute("/quest/missions") buttonStyle="filled" testId="quest-home-empty-missions"
+                  text "ミッションを見る"
+            else
+              for m in dash.activeMissions key=m.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(m.canClaim ? "AccentColor" : "border.hairline") gap=8 min-width=0 testId=`quest-home-mission-${m.id}`
+                  button press=openRoute(`/quest/${m.id}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`quest-home-mission-link-${m.id}`
+                    column width="100%" min-width=0 gap=6 align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${m.emoji} ${m.title}` font="-exact-headline" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+                        text m.periodLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if m.description != ""
+                        text m.description font="-exact-footnote" color="text.secondary" text-align="left" min-width=0
+                  StatBar(label="達成進捗", value=`${m.progress} / ${m.target} (${m.progressPercent}%)`, fraction=m.progressFraction, tint=none)
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `報酬: 🪙${m.rewardCoins} · +${m.rewardXp} XP` font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if m.canClaim
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=claimMission(m.id) buttonStyle="filled" testId=`quest-home-claim-${m.id}`
+                        text (pending(claimOp) and activeMissionId == m.id ? "受取中..." : "報酬を受け取る")
+
+          column gap=10 min-width=0 testId="quest-home-badges"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "注目のバッジ" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=openRoute("/quest/badges") buttonStyle="bordered" testId="quest-home-all-badges"
+                text "コレクションを見る"
+
+            if dash.featuredBadges.length == 0
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="quest-home-badges-empty"
+                text "獲得したバッジやショーケースに飾ったバッジがここに表示されます。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              for b in dash.featuredBadges key=b.id
+                button press=openRoute(`/quest/${b.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(b.equipped ? "AccentColor" : "border.hairline") min-width=0 testId=`quest-home-badge-${b.id}`
+                  column width="100%" min-width=0 gap=4 align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${b.emoji} ${b.name}` font="-exact-headline" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+                      text (b.equipped ? "展示中" : "獲得済み") font="-exact-caption1" font-weight=700 color="accent.fill"
+                    if b.description != ""
+                      text b.description font="-exact-footnote" color="text.secondary" text-align="left" min-width=0
+
+component QuestMissionsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state category = "daily"
+  state noticeMsg = ""
+  state noticeIsError = false
+  state activeMissionId = ""
+
+  resource missionsData = questLoadMissions(authGen, category) when authGen > 0 as shape QuestMissionsResult else empty()
+
+  mutation claimOp as shape QuestClaimResult refreshes missionsData then afterClaim
+  mutation rerollOp as shape QuestRerollResult refreshes missionsData then afterReroll
+
+  derive busy = pending(claimOp) or pending(rerollOp)
+
+  action selectCategory(nextCat: string)
+    category = nextCat
+    noticeMsg = ""
+    noticeIsError = false
+
+  action reloadMissions
+    noticeMsg = ""
+    noticeIsError = false
+    refresh missionsData
+
+  action claimMission(missionId: string)
+    if missionId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      activeMissionId = missionId
+      send claimOp = questClaimMission(missionId)
+
+  action afterClaim
+    match claimOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "報酬を受け取りました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+    activeMissionId = ""
+
+  action rerollMission(missionId: string)
+    if missionId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      activeMissionId = missionId
+      send rerollOp = questRerollMission(missionId)
+
+  action afterReroll
+    match rerollOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "ミッションを入れ替えました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+    activeMissionId = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="quest-missions-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="quest-missions-back"
+          image "symbol:back"
+        text "ミッション" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadMissions aria-label="更新" testId="quest-missions-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="quest-missions-notice")
+          ActionNotice(message=missionsData.error, isError=true, noticeId="quest-missions-error")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="quest-missions-tabs"
+            button press=selectCategory("daily") buttonStyle=(category == "daily" ? "filled" : "bordered") testId="quest-missions-tab-daily"
+              text `デイリー (${missionsData.dailyCount})`
+            button press=selectCategory("weekly") buttonStyle=(category == "weekly" ? "filled" : "bordered") testId="quest-missions-tab-weekly"
+              text `ウィークリー (${missionsData.weeklyCount})`
+            button press=selectCategory("event") buttonStyle=(category == "event" ? "filled" : "bordered") testId="quest-missions-tab-event"
+              text `イベント (${missionsData.eventCount})`
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="quest-missions-summary"
+            StatRow(label="受け取り待ち", value=`${missionsData.claimableCount}件`)
+            StatRow(label="本日の入れ替え残り", value=`${missionsData.rerollsLeft}回`)
+            if missionsData.dailyRequiredCount > 0
+              StatRow(label="デイリーボーナス", value=(missionsData.dailyBonusGranted ? "受取済み ✓" : `${missionsData.dailyClaimedCount} / ${missionsData.dailyRequiredCount} (🪙${missionsData.dailyBonusCoins})`))
+            if category == "weekly" and missionsData.weeklyResetsAtLabel != ""
+              text `ウィークリー更新: ${missionsData.weeklyResetsAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+            else if missionsData.dailyResetsAtLabel != ""
+              text `デイリー更新: ${missionsData.dailyResetsAtLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+
+          if category == "event" and missionsData.seasonName != ""
+            FeatureCard(title=`季節イベント: ${missionsData.seasonName}`, subtitle=`今月の獲得: ${missionsData.seasonXp} XP · 現在 ${missionsData.seasonRank > 0 ? `${missionsData.seasonRank}位` : "集計中"}（〜${missionsData.seasonEndsOn}）`, badge="シーズン", cardId="quest-missions-season-card")
+
+          if isMinor
+            FeatureCard(title="安全ガイド", subtitle="無理のないペースでともだちとやり取りを楽しもう。", badge="未成年保護", cardId="quest-missions-minor-note")
+
+          if pending(missionsData) and missionsData.missions.length == 0
+            column padding=20 align-items="center" min-width=0 testId="quest-missions-loading"
+              text "ミッションを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if missionsData.missions.length == 0
+            EmptyState(symbol="symbol:sparkles", title="このカテゴリのミッションはありません", message="ほかのタブもチェックしてみよう！")
+              button press=selectCategory("daily") buttonStyle="bordered" testId="quest-missions-empty-daily"
+                text "デイリーを見る"
+          else
+            column gap=10 min-width=0 testId="quest-missions-list"
+              for m in missionsData.missions key=m.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(m.canClaim ? "AccentColor" : "border.hairline") gap=8 min-width=0 testId=`quest-mission-card-${m.id}`
+                  button press=openRoute(`/quest/${m.id}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`quest-mission-detail-link-${m.id}`
+                    column width="100%" min-width=0 gap=6 align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${m.emoji} ${m.title}` font="-exact-headline" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+                        if m.difficultyLabel != ""
+                          text m.difficultyLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if m.description != ""
+                        text m.description font="-exact-footnote" color="text.secondary" text-align="left" min-width=0
+                  StatBar(label="達成進捗", value=`${m.progress} / ${m.target} (${m.progressPercent}%)`, fraction=m.progressFraction, tint=none)
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `報酬: 🪙${m.rewardCoins} · +${m.rewardXp} XP` font="-exact-caption1" font-weight=700 color="accent.fill"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text m.stateLabel font="-exact-caption1" color=(m.state == "claimed" ? "status.success" : "text.secondary") flex="1 1 8rem" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if m.canClaim
+                        button press=claimMission(m.id) buttonStyle="filled" testId=`quest-mission-claim-${m.id}`
+                          text (pending(claimOp) and activeMissionId == m.id ? "受取中..." : "報酬を受け取る")
+                      else if m.state == "active"
+                        if m.path != ""
+                          button press=openRoute(m.path) buttonStyle="bordered" testId=`quest-mission-go-${m.id}`
+                            text "やりに行く"
+                        if m.canReroll
+                          button press=rerollMission(m.id) buttonStyle="bordered" testId=`quest-mission-reroll-${m.id}`
+                            text (pending(rerollOp) and activeMissionId == m.id ? "入れ替え中..." : "入れ替える")
+
+component QuestBadgesScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state filterMode = "all"
+  state noticeMsg = ""
+  state noticeIsError = false
+  state activeBadgeKey = ""
+
+  resource badgesData = questLoadBadges(authGen, filterMode) when authGen > 0 as shape QuestBadgesResult else empty()
+
+  mutation equipOp as shape QuestBadgeEquipResult refreshes badgesData then afterEquip
+
+  action selectFilter(nextFilter: string)
+    filterMode = nextFilter
+    noticeMsg = ""
+    noticeIsError = false
+
+  action reloadBadges
+    noticeMsg = ""
+    noticeIsError = false
+    refresh badgesData
+
+  action toggleEquip(badgeKey: string, currentlyEquipped: bool)
+    if badgeKey != "" and not pending(equipOp)
+      if not currentlyEquipped and badgesData.showcaseCount >= badgesData.maxShowcase
+        noticeMsg = `ショーケースは最大${badgesData.maxShowcase}個までです。外してから追加してください。`
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        activeBadgeKey = badgeKey
+        send equipOp = questToggleBadgeEquip(badgeKey, not currentlyEquipped)
+
+  action afterEquip
+    match equipOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "ショーケースを更新しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+    activeBadgeKey = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="quest-badges-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="quest-badges-back"
+          image "symbol:back"
+        text "バッジ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadBadges aria-label="更新" testId="quest-badges-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="quest-badges-notice")
+          ActionNotice(message=badgesData.error, isError=true, noticeId="quest-badges-error")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="quest-badges-summary"
+            StatRow(label="獲得数", value=`${badgesData.ownedCount} / ${badgesData.totalCount}`)
+            StatRow(label="ショーケース展示", value=`${badgesData.showcaseCount} / ${badgesData.maxShowcase}`)
+            if badgesData.activeTitleText != ""
+              StatRow(label="装着中の称号", value=`👑 ${badgesData.activeTitleText}`)
+            if badgesData.showcase.length > 0
+              row flex-wrap="wrap" gap=8 min-width=0 testId="quest-badges-showcase-row"
+                for s in badgesData.showcase key=s.id
+                  button press=openRoute(`/quest/${s.id}`) buttonStyle="bordered" testId=`quest-showcase-chip-${s.id}`
+                    text `${s.emoji} ${s.name}`
+
+          if isMinor
+            FeatureCard(title="プロフィール表示について", subtitle="バッジや称号をプロフィールに載せるかどうかはクエスト設定から変更できます。", badge="安全保護", cardId="quest-badges-minor-note")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="quest-badges-filters"
+            button press=selectFilter("all") buttonStyle=(filterMode == "all" ? "filled" : "bordered") testId="quest-badges-filter-all"
+              text "すべて"
+            button press=selectFilter("earned") buttonStyle=(filterMode == "earned" ? "filled" : "bordered") testId="quest-badges-filter-earned"
+              text "獲得済み"
+            button press=selectFilter("locked") buttonStyle=(filterMode == "locked" ? "filled" : "bordered") testId="quest-badges-filter-locked"
+              text "未獲得"
+
+          if pending(badgesData) and badgesData.badges.length == 0
+            column padding=20 align-items="center" min-width=0 testId="quest-badges-loading"
+              text "バッジを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if badgesData.badges.length == 0
+            EmptyState(symbol="symbol:star", title="該当するバッジがありません", message="フィルタを切り替えるか、アプリを使って新しいバッジを集めよう！")
+              button press=selectFilter("all") buttonStyle="bordered" testId="quest-badges-empty-reset"
+                text "すべて表示"
+          else
+            column gap=10 min-width=0 testId="quest-badges-list"
+              for b in badgesData.badges key=b.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(b.equipped ? "AccentColor" : "border.hairline") gap=8 min-width=0 testId=`quest-badge-card-${b.id}`
+                  button press=openRoute(`/quest/${b.id}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`quest-badge-link-${b.id}`
+                    column width="100%" min-width=0 gap=6 align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${b.emoji} ${b.name}` font="-exact-headline" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+                        text (b.owned ? (b.equipped ? "展示中" : "獲得済み") : "未獲得") font="-exact-caption1" font-weight=700 color=(b.owned ? "accent.fill" : "text.secondary")
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        if b.familyName != ""
+                          text b.familyName font="-exact-caption2" color="text.secondary"
+                        if b.tierLabel != ""
+                          text b.tierLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+                        if b.rarityLabel != ""
+                          text b.rarityLabel font="-exact-caption2" color="text.secondary"
+                      if b.description != ""
+                        text b.description font="-exact-footnote" color="text.secondary" text-align="left" min-width=0
+                  if b.target > 0 and not b.owned
+                    StatBar(label="達成進捗", value=`${b.progress} / ${b.target} (${b.progressPercent}%)`, fraction=b.progressFraction, tint=none)
+                  if b.owned and not b.hiddenSecret
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text (b.titleText != "" ? `称号: ${b.titleText}` : (b.earnedAtLabel != "" ? `獲得: ${b.earnedAtLabel}` : "獲得済み")) font="-exact-caption1" color="text.secondary" flex="1 1 8rem" min-width=0
+                      button press=toggleEquip(b.id, b.equipped) buttonStyle=(b.equipped ? "bordered" : "filled") testId=`quest-badge-equip-${b.id}`
+                        text (pending(equipOp) and activeBadgeKey == b.id ? "更新中..." : (b.equipped ? "外す" : "プロフィールに飾る"))
+
+component QuestLeaderboardScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state scope = "friends"
+  state period = "week"
+  state noticeMsg = ""
+
+  resource lb = questLoadLeaderboard(authGen, scope, period, isMinor) when authGen > 0 as shape QuestLeaderboardResult else empty()
+
+  action selectScope(nextScope: string)
+    if isMinor and nextScope == "global"
+      scope = "friends"
+      noticeMsg = "未成年保護モードのため、全体ランキングは表示されずともだちランキングが表示されます。"
+    else
+      scope = nextScope
+      noticeMsg = ""
+      if nextScope == "streak" or nextScope == "global"
+        period = "all_time"
+      else if period == "all_time"
+        period = "week"
+
+  action selectPeriod(nextPeriod: string)
+    period = nextPeriod
+
+  action reloadBoard
+    refresh lb
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="quest-leaderboard-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="quest-leaderboard-back"
+          image "symbol:back"
+        text "ランキング" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadBoard aria-label="更新" testId="quest-leaderboard-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=false, noticeId="quest-leaderboard-notice")
+          ActionNotice(message=lb.error, isError=true, noticeId="quest-leaderboard-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="知らないユーザーとの比較を防ぐため、ランキングはともだちのみ表示されます。", badge="安全保護", cardId="quest-leaderboard-minor-note")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="quest-leaderboard-scopes"
+            button press=selectScope("friends") buttonStyle=(scope == "friends" ? "filled" : "bordered") testId="quest-lb-scope-friends"
+              text "ともだち"
+            if not isMinor
+              button press=selectScope("global") buttonStyle=(scope == "global" ? "filled" : "bordered") testId="quest-lb-scope-global"
+                text "全体"
+            button press=selectScope("streak") buttonStyle=(scope == "streak" ? "filled" : "bordered") testId="quest-lb-scope-streak"
+              text "ストリーク"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="quest-leaderboard-periods"
+            button press=selectPeriod("week") buttonStyle=(period == "week" ? "filled" : "bordered") testId="quest-lb-period-week"
+              text "今週"
+            button press=selectPeriod("season") buttonStyle=(period == "season" ? "filled" : "bordered") testId="quest-lb-period-season"
+              text "シーズン"
+            button press=selectPeriod("all_time") buttonStyle=(period == "all_time" ? "filled" : "bordered") testId="quest-lb-period-all"
+              text "累計"
+
+          if lb.seasonName != ""
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="AccentColor" gap=8 min-width=0 testId="quest-lb-season-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `🏆 ${lb.seasonName}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                text (lb.seasonStanding == "winning" ? "バッジ圏内！" : (lb.seasonStanding == "chasing" ? `上位${lb.seasonBadgeRank}位で限定バッジ` : "シーズン開催中")) font="-exact-caption1" font-weight=700 color=(lb.seasonStanding == "winning" ? "status.success" : "accent.fill")
+              if lb.seasonStartsOn != "" and lb.seasonEndsOn != ""
+                text `期間: ${lb.seasonStartsOn} 〜 ${lb.seasonEndsOn}` font="-exact-caption1" color="text.secondary"
+              StatRow(label="今月のあなたのXP", value=`${lb.seasonXp} XP`)
+              StatRow(label="シーズン順位", value=(lb.seasonRank > 0 ? `${lb.seasonRank}位 / ${lb.seasonGroupSize}人` : "圏外"))
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="quest-lb-board-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `${lb.boardEmoji} ${lb.boardName != "" ? lb.boardName : "ランキング"}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              if lb.rankedCount > 0
+                text `${lb.rankedCount}人参加` font="-exact-caption1" color="text.secondary"
+            if lb.periodStart != "" and lb.periodEnd != ""
+              text `集計期間: ${lb.periodStart} 〜 ${lb.periodEnd}` font="-exact-caption1" color="text.secondary"
+            if lb.meRank > 0
+              StatRow(label="あなたの現在順位", value=`${lb.meRank}位 (${lb.meValue} ${lb.unitLabel})`)
+
+          if pending(lb) and lb.entries.length == 0
+            column padding=20 align-items="center" min-width=0 testId="quest-lb-loading"
+              text "ランキングを読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if lb.entries.length == 0
+            EmptyState(symbol="symbol:star", title="まだランキングデータがありません", message="ともだちを増やしたりXPを獲得すると順位が表示されます！")
+              button press=openRoute("/friends") buttonStyle="bordered" testId="quest-lb-empty-friends"
+                text "ともだちを探す"
+          else
+            column gap=10 min-width=0 testId="quest-lb-entries"
+              for entry in lb.entries key=entry.userId
+                if entry.me or entry.handle == ""
+                  row padding=12 border-radius=14 background-color=(entry.me ? "accent.soft" : "surface.card") border-width=1 border-style="solid" border-color=(entry.me ? "AccentColor" : "border.hairline") align-items="center" gap=10 min-width=0 testId=(entry.me ? "quest-lb-entry-me" : `quest-lb-entry-${entry.userId}`)
+                    text entry.rankMark font="-exact-headline" color="text.primary"
+                    column flex=1 min-width=0 gap=2
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text entry.displayName font="-exact-headline" color="text.primary" min-width=0
+                        if entry.me
+                          text "あなた" font="-exact-caption2" font-weight=700 color="accent.fill"
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        text `Lv.${entry.level}` font="-exact-caption1" font-weight=700 color="text.secondary"
+                        if entry.titleText != ""
+                          text `👑 ${entry.titleText}` font="-exact-caption1" color="accent.fill"
+                    text (entry.rank > 0 ? `${entry.value} ${entry.unitLabel}` : "圏外") font="-exact-headline" color="text.primary"
+                else
+                  button press=openRoute(`/u/${entry.handle}`) width="100%" box-sizing="border-box" padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`quest-lb-entry-${entry.userId}`
+                    row width="100%" align-items="center" gap=10 min-width=0
+                      text entry.rankMark font="-exact-headline" color="text.primary"
+                      column flex=1 min-width=0 align-items="flex-start" gap=2
+                        text entry.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                        row flex-wrap="wrap" gap=6 min-width=0
+                          text `Lv.${entry.level}` font="-exact-caption1" font-weight=700 color="text.secondary"
+                          if entry.titleText != ""
+                            text `👑 ${entry.titleText}` font="-exact-caption1" color="accent.fill"
+                      text (entry.rank > 0 ? `${entry.value} ${entry.unitLabel}` : "圏外") font="-exact-headline" color="text.primary"
+
+component QuestDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource detail = questLoadDetail(authGen, itemId) when authGen > 0 and itemId != "" as shape QuestDetailResult else empty()
+
+  mutation claimOp as shape QuestClaimResult refreshes detail then afterClaim
+  mutation rerollOp as shape QuestRerollResult refreshes detail then afterReroll
+  mutation equipOp as shape QuestBadgeEquipResult refreshes detail then afterEquip
+  mutation titleOp as shape QuestBadgeTitleResult refreshes detail then afterTitle
+
+  derive busy = pending(claimOp) or pending(rerollOp) or pending(equipOp) or pending(titleOp)
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action claimItem
+    if detail.found and detail.canClaim and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send claimOp = questClaimMission(detail.id)
+
+  action afterClaim
+    match claimOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "報酬を受け取りました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action rerollItem
+    if detail.found and detail.canReroll and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send rerollOp = questRerollMission(detail.id)
+
+  action afterReroll
+    match rerollOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "ミッションを入れ替えました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleEquip
+    if detail.found and detail.canEquip and not busy
+      if not detail.equipped and detail.showcaseCount >= detail.maxShowcase
+        noticeMsg = `ショーケースは最大${detail.maxShowcase}個までです。`
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send equipOp = questToggleBadgeEquip(detail.key, not detail.equipped)
+
+  action afterEquip
+    match equipOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "ショーケースを更新しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleTitle
+    if detail.found and detail.canWearTitle and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send titleOp = questToggleBadgeTitle(detail.key, not detail.wearingTitle)
+
+  action afterTitle
+    match titleOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message != "" ? res.message : "称号を更新しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="quest-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="quest-detail-back"
+          image "symbol:back"
+        text (detail.title != "" ? detail.title : "クエスト詳細") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadDetail aria-label="更新" testId="quest-detail-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="quest-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="quest-detail-error")
+
+          if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0 testId="quest-detail-loading"
+              text "詳細を読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if not detail.found
+            EmptyState(symbol="symbol:info", title="見つかりませんでした", message="指定されたクエストまたはバッジが見つからないか、まだ解放されていません。")
+              button press=back buttonStyle="bordered" testId="quest-detail-not-found-back"
+                text "戻る"
+          else
+            column padding=16 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 align-items="center" min-width=0 testId="quest-detail-hero"
+              text detail.emoji font="-exact-large-title"
+              text detail.title font="-exact-title2" font-weight=700 color="text.primary" text-align="center" min-width=0 testId="quest-detail-title"
+              if detail.subtitle != ""
+                text detail.subtitle font="-exact-subheadline" font-weight=600 color="accent.fill" text-align="center" min-width=0
+              if detail.itemKind == "badge"
+                text (detail.owned ? (detail.earnedAtLabel != "" ? `獲得済み (${detail.earnedAtLabel})` : "獲得済み") : "未獲得") font="-exact-caption1" font-weight=700 color=(detail.owned ? "status.success" : "text.secondary") testId="quest-detail-status"
+              else
+                text detail.missionStateLabel font="-exact-caption1" font-weight=700 color=(detail.missionState == "claimed" ? "status.success" : "accent.fill") testId="quest-detail-status"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="quest-detail-criteria"
+              text (detail.itemKind == "badge" ? "解放条件" : "達成条件・詳細") font="-exact-headline" color="text.primary" min-width=0
+              text (detail.description != "" ? detail.description : "詳細情報はありません。") font="-exact-body" color="text.secondary" min-width=0
+              if detail.categoryLabel != ""
+                StatRow(label="カテゴリ", value=detail.categoryLabel)
+              if detail.ownerShareLabel != ""
+                StatRow(label="所持率", value=detail.ownerShareLabel)
+              if detail.unlockTitleText != ""
+                StatRow(label="解放称号", value=`👑 ${detail.unlockTitleText}`)
+              if detail.timesEarned > 1
+                StatRow(label="獲得回数", value=`${detail.timesEarned}回`)
+              if detail.endsAtLabel != ""
+                StatRow(label="期限", value=detail.endsAtLabel)
+
+            if detail.target > 0
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="quest-detail-progress"
+                StatBar(label="達成進捗", value=`${detail.progress} / ${detail.target} (${detail.progressPercent}%)`, fraction=detail.progressFraction, tint=none)
+
+            if detail.itemKind == "mission"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="quest-detail-mission-actions"
+                text "報酬" font="-exact-headline" color="text.primary" min-width=0
+                StatRow(label="コイン", value=`🪙 ${detail.rewardCoins}`)
+                StatRow(label="経験値", value=`+${detail.rewardXp} XP`)
+                if detail.rewardBadgeKey != ""
+                  StatRow(label="追加バッジ", value=detail.rewardBadgeKey)
+                row flex-wrap="wrap" gap=8 min-width=0
+                  if detail.canClaim
+                    button press=claimItem buttonStyle="filled" testId="quest-detail-claim"
+                      text (pending(claimOp) ? "受取中..." : "報酬を受け取る")
+                  if detail.canReroll
+                    button press=rerollItem buttonStyle="bordered" testId="quest-detail-reroll"
+                      text (pending(rerollOp) ? "入れ替え中..." : "ミッションを入れ替える")
+                  if detail.missionPath != "" and detail.missionState == "active"
+                    button press=openRoute(detail.missionPath) buttonStyle="bordered" testId="quest-detail-go"
+                      text "挑戦する"
+
+            if detail.itemKind == "badge"
+              if detail.canEquip or detail.canWearTitle
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="quest-detail-badge-actions"
+                  text "プロフィール設定" font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if detail.canEquip
+                      button press=toggleEquip buttonStyle=(detail.equipped ? "bordered" : "filled") testId="quest-detail-equip"
+                        text (pending(equipOp) ? "更新中..." : (detail.equipped ? "ショーケースから外す" : "プロフィールに飾る"))
+                    if detail.canWearTitle
+                      button press=toggleTitle buttonStyle="bordered" testId="quest-detail-title"
+                        text (pending(titleOp) ? "更新中..." : (detail.wearingTitle ? "称号を外す" : `称号「${detail.unlockTitleText}」をつける`))
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="quest-detail-friends"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "このバッジを持っているともだち" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                  text `${detail.friendOwnerCount}人` font="-exact-caption1" font-weight=700 color="accent.fill"
+                if detail.friendOwners.length == 0
+                  text (detail.owned ? "まだほかに持っているともだちはいません。" : "ともだちが獲得するとここに表示されます。") font="-exact-footnote" color="text.secondary" min-width=0
+                else
+                  for fo in detail.friendOwners key=fo.userId
+                    button press=openRoute(`/u/${fo.handle}`) width="100%" box-sizing="border-box" padding=10 border-radius=12 background-color="surface.subtle" min-width=0 testId=`quest-detail-friend-${fo.userId}`
+                      row width="100%" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text fo.displayName font="-exact-subheadline" font-weight=700 color="text.primary" flex=1 text-align="left" min-width=0
+                        image "symbol:forward-chevron" color="text.secondary"

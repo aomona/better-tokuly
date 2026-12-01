@@ -1,0 +1,677 @@
+use EmptyState from "exact:content"
+use StickerSmallButton from "../common.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice, SegmentedTrack, SegmentedChip from "../feature-kit.contract"
+
+shape NotificationItem
+  id: string
+  kind: string
+  category: string
+  title: string
+  body: string
+  actorId: string
+  actorHandle: string
+  actorDisplayName: string
+  actorAvatarUrl: string
+  actorUnnamed: bool
+  imageUrl: string
+  path: string
+  targetRoute: string
+  targetKind: string
+  groupCount: number
+  read: bool
+  urgent: bool
+  occurredAtMs: number
+  occurredAtLabel: string
+  subjectType: number
+  subjectId: string
+
+shape NotificationsInboxState
+  items: NotificationItem[]
+  unreadTotal: number
+  nextCursor: string
+  hasMore: bool
+  newestId: string
+  error: string
+
+shape NotificationDetailState
+  found: bool
+  id: string
+  kind: string
+  category: string
+  title: string
+  body: string
+  actorId: string
+  actorHandle: string
+  actorDisplayName: string
+  actorAvatarUrl: string
+  actorUnnamed: bool
+  imageUrl: string
+  path: string
+  targetRoute: string
+  targetUrl: string
+  targetKind: string
+  externalBlocked: bool
+  groupCount: number
+  read: bool
+  urgent: bool
+  occurredAtMs: number
+  occurredAtLabel: string
+  dataJson: string
+  error: string
+
+shape NotifyMutationReply
+  ok: bool
+  affectedCount: number
+  unreadTotal: number
+  error: string
+
+shape NotifyCategoryPref
+  category: string
+  label: string
+  description: string
+  inbox: bool
+  push: bool
+  inboxLocked: bool
+
+shape NotifyPrefsState
+  categories: NotifyCategoryPref[]
+  quietEnabled: bool
+  quietStartMinute: number
+  quietEndMinute: number
+  quietStartLabel: string
+  quietEndLabel: string
+  quietNow: bool
+  pushPaused: bool
+  pushPauseUntilMs: number
+  pushPauseUntilLabel: string
+  timeZone: string
+  pushPreview: number
+  error: string
+
+shape NotifyPrefsReply
+  ok: bool
+  error: string
+
+shape MutedUserItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  mutedAtMs: number
+  mutedAtLabel: string
+
+shape MutedUsersState
+  users: MutedUserItem[]
+  hasMore: bool
+  error: string
+
+component NotificationsTabScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state filterMode = "all"
+  state categoryFilter = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource inbox = notificationsLoadInbox(filterMode, categoryFilter, isMinor, authGen) when authGen > 0 as shape NotificationsInboxState else empty()
+
+  mutation markAllMut as shape NotifyMutationReply refreshes inbox then afterMarkAll
+  mutation markOneMut as shape NotifyMutationReply refreshes inbox then afterMarkOne
+  mutation clearReadMut as shape NotifyMutationReply refreshes inbox then afterClearRead
+
+  derive activeNotice = noticeText != "" ? noticeText : inbox.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (inbox.error != "")
+  derive busy = pending(markAllMut) or pending(markOneMut) or pending(clearReadMut)
+
+  action setFilter(mode: string)
+    noticeText = ""
+    noticeIsError = false
+    filterMode = mode
+
+  action setCategory(cat: string)
+    noticeText = ""
+    noticeIsError = false
+    categoryFilter = cat
+
+  action reloadInbox
+    noticeText = ""
+    noticeIsError = false
+    refresh inbox
+
+  action markAllRead
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send markAllMut = notificationsMarkAllRead(inbox.newestId, categoryFilter)
+
+  action afterMarkAll
+    match markAllMut
+      case some(r)
+        if r.ok
+          noticeText = `${r.affectedCount}件を既読にしました`
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action markOneRead(itemId: string)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send markOneMut = notificationsMarkRead(itemId)
+
+  action afterMarkOne
+    match markOneMut
+      case some(r)
+        if r.ok
+          noticeText = "既読にしました"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action clearRead
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send clearReadMut = notificationsClearRead(categoryFilter)
+
+  action afterClearRead
+    match clearReadMut
+      case some(r)
+        if r.ok
+          noticeText = r.affectedCount > 0 ? `${r.affectedCount}件の既読通知を削除しました` : "削除できる既読通知はありませんでした"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="notifications-tab-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="12px 16px 8px 16px" background-color="surface.page"
+        text "お知らせ" role="heading" aria-level=1 font-size="min(1.5rem, 26px)" font-weight=900 color="text.primary" flex=1 min-width=0
+        button appearance="none" press=reloadInbox aria-label="更新" testId="notifications-refresh" width=36 height=36 padding=0 border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" display="flex" align-items="center" justify-content="center"
+          image "symbol:refresh" color="text.primary" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+        button appearance="none" press=openRoute("/notifications/settings") aria-label="通知設定" testId="notifications-settings-btn" width=36 height=36 padding=0 border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center"
+          image "symbol:settings" color="text.primary" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+      scroll flex=1 min-height=0
+        column padding="4px 16px 24px 16px" gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="notifications-notice")
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=10 min-width=0
+            SegmentedTrack(trackId="notifications-filter-track")
+              SegmentedChip(label="すべて", badge=0, selected=(filterMode == "all"), press=setFilter("all"), chipId="notifications-filter-all")
+              SegmentedChip(label="未読", badge=inbox.unreadTotal, selected=(filterMode == "unread"), press=setFilter("unread"), chipId="notifications-filter-unread")
+            StickerSmallButton(label=(pending(markAllMut) ? "処理中…" : "すべて既読"), primary=false, disabled=(busy or inbox.unreadTotal == 0), press=markAllRead, btnId="notifications-mark-all-read")
+
+          column padding="10px 12px" border-radius=20 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 3px 0 0 shadow.ink" gap=8 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (inbox.unreadTotal > 0 ? `未読のお知らせ: ${inbox.unreadTotal}件` : "未読のお知らせはありません") font-size="min(-exact-subheadline, 16px)" font-weight=800 color="text.primary" flex="1 1 10rem" min-width=0 testId="notifications-unread-stat"
+              button appearance="none" press=clearRead disabled=busy padding="4px 10px" border-radius=999 background-color="surface.raised" border-width=1.5 border-style="solid" border-color="border.hairline" testId="notifications-clear-read"
+                text "既読を削除" font-size="min(-exact-caption1, 14px)" font-weight=800 color="text.secondary"
+            row flex-wrap="wrap" gap=6 min-width=0
+              button appearance="none" press=setCategory("") padding="5px 10px" border-radius=999 background-color=(categoryFilter == "" ? "accent.fill" : "surface.raised") border-width=1.5 border-style="solid" border-color="text.primary" testId="notifications-cat-all"
+                text "全カテゴリ" font-size="min(-exact-caption1, 14px)" font-weight=800 color=(categoryFilter == "" ? "accent.on" : "text.primary")
+              button appearance="none" press=setCategory("social") padding="5px 10px" border-radius=999 background-color=(categoryFilter == "social" ? "accent.fill" : "surface.raised") border-width=1.5 border-style="solid" border-color="text.primary" testId="notifications-cat-social"
+                text "ともだち" font-size="min(-exact-caption1, 14px)" font-weight=800 color=(categoryFilter == "social" ? "accent.on" : "text.primary")
+              button appearance="none" press=setCategory("chat") padding="5px 10px" border-radius=999 background-color=(categoryFilter == "chat" ? "accent.fill" : "surface.raised") border-width=1.5 border-style="solid" border-color="text.primary" testId="notifications-cat-chat"
+                text "チャット" font-size="min(-exact-caption1, 14px)" font-weight=800 color=(categoryFilter == "chat" ? "accent.on" : "text.primary")
+              button appearance="none" press=setCategory("geo") padding="5px 10px" border-radius=999 background-color=(categoryFilter == "geo" ? "accent.fill" : "surface.raised") border-width=1.5 border-style="solid" border-color="text.primary" testId="notifications-cat-geo"
+                text "位置情報" font-size="min(-exact-caption1, 14px)" font-weight=800 color=(categoryFilter == "geo" ? "accent.on" : "text.primary")
+              button appearance="none" press=setCategory("notes") padding="5px 10px" border-radius=999 background-color=(categoryFilter == "notes" ? "accent.fill" : "surface.raised") border-width=1.5 border-style="solid" border-color="text.primary" testId="notifications-cat-notes"
+                text "ノート" font-size="min(-exact-caption1, 14px)" font-weight=800 color=(categoryFilter == "notes" ? "accent.on" : "text.primary")
+              button appearance="none" press=setCategory("system") padding="5px 10px" border-radius=999 background-color=(categoryFilter == "system" ? "accent.fill" : "surface.raised") border-width=1.5 border-style="solid" border-color="text.primary" testId="notifications-cat-system"
+                text "システム" font-size="min(-exact-caption1, 14px)" font-weight=800 color=(categoryFilter == "system" ? "accent.on" : "text.primary")
+
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=10 padding="12px 14px" border-radius=20 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 3px 0 0 shadow.ink" min-width=0
+            row align-items="center" gap=10 flex="1 1 10rem" min-width=0
+              column width=36 height=36 border-radius=999 background-color="accent.soft" border-width=1.5 border-style="solid" border-color="text.primary" align-items="center" justify-content="center"
+                image "symbol:history" color="accent.fill" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+              column flex=1 min-width=0 gap=2
+                text "行動履歴・きろく" font-size="min(-exact-headline, 17px)" font-weight=900 color="text.primary" min-width=0
+                text "おでかけや過去の振り返り" font-size="min(-exact-caption1, 14px)" color="text.secondary" min-width=0
+            StickerSmallButton(label="履歴", primary=false, disabled=false, press=openRoute("/history"), btnId="notifications-history-link")
+
+          if pending(inbox) and inbox.items.length == 0
+            column padding=20 align-items="center" gap=8 min-width=0
+              text "お知らせを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notifications-loading"
+          else if inbox.items.length == 0
+            column padding="28px 16px" gap=12 align-items="center" border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" min-width=0 testId="notifications-empty"
+              EmptyState(symbol="symbol:notifications", title=(filterMode == "unread" ? "ぜんぶ読んだよ！" : "お知らせはまだないよ"), message=(filterMode == "unread" ? "未読のお知らせはありません。" : "ともだちからのリクエストやリアクションが届くと、ここに並びます。"))
+              StickerSmallButton(label="再読み込み", primary=false, disabled=false, press=reloadInbox, btnId="notifications-empty-refresh")
+          else
+            for item in inbox.items key=item.id
+              column padding=14 border-radius=20 background-color=(item.read ? "surface.card" : "accent.soft") border-width=2 border-style="solid" border-color=(item.urgent ? "status.danger" : "text.primary") box-shadow="0 3px 0 0 shadow.ink" gap=8 min-width=0 testId=`notifications-item-${item.id}`
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  row flex-wrap="wrap" align-items="center" gap=8 min-width=0 flex="1 1 10rem"
+                    if not item.read
+                      column width=8 height=8 border-radius=999 background-color="sticker.pink"
+                    if item.urgent
+                      text "緊急" font-size="min(-exact-caption1, 13px)" font-weight=900 color="status.danger"
+                    text item.title font-size="min(-exact-headline, 18px)" font-weight=900 color="text.primary" min-width=0 flex="1 1 8rem"
+                  if item.category != ""
+                    text item.category font-size="min(-exact-caption1, 13px)" font-weight=700 color="text.secondary"
+                if item.body != ""
+                  text item.body font-size="min(-exact-subheadline, 16px)" color="text.secondary" min-width=0
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text (item.actorDisplayName != "" ? `${item.actorDisplayName} · ${item.occurredAtLabel}` : item.occurredAtLabel) font-size="min(-exact-caption1, 14px)" color="text.secondary" min-width=0 flex="1 1 10rem"
+                  if item.groupCount > 1
+                    text `ほか${item.groupCount - 1}件` font-size="min(-exact-caption1, 14px)" font-weight=900 color="accent.fill"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  StickerSmallButton(label="詳細を見る", primary=false, disabled=false, press=openRoute(`/notifications/${item.id}`), btnId=`notifications-open-${item.id}`)
+                  if not item.read
+                    button appearance="none" press=markOneRead(item.id) disabled=busy padding="6px 12px" border-radius=999 background-color="surface.card" border-width=1.5 border-style="solid" border-color="text.primary" testId=`notifications-mark-read-${item.id}`
+                      text "既読にする" font-size="min(-exact-caption1, 14px)" font-weight=800 color="accent.fill"
+
+component NotificationsSettingsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource prefs = notificationsLoadPrefs(isMinor, authGen) when authGen > 0 as shape NotifyPrefsState else empty()
+  resource muted = notificationsLoadMutedUsers(authGen) when authGen > 0 as shape MutedUsersState else empty()
+
+  mutation prefsMut as shape NotifyPrefsReply refreshes prefs then afterPrefsMut
+  mutation pauseMut as shape NotifyPrefsReply refreshes prefs then afterPauseMut
+  mutation unmuteMut as shape NotifyMutationReply refreshes muted then afterUnmuteMut
+
+  derive activeNotice = noticeText != "" ? noticeText : (prefs.error != "" ? prefs.error : muted.error)
+  derive activeIsError = noticeText != "" ? noticeIsError : (prefs.error != "" or muted.error != "")
+  derive busy = pending(prefsMut) or pending(pauseMut) or pending(unmuteMut)
+
+  action pickPushPreview(previewVal: number)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send prefsMut = notificationsUpdatePrefs("push_preview", "", false, previewVal, 0, isMinor)
+
+  action toggleQuietEnabled(nextEnabled: bool)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send prefsMut = notificationsUpdatePrefs("quiet_hours", "", nextEnabled, prefs.quietStartMinute, prefs.quietEndMinute, isMinor)
+
+  action changeQuietStart(val: string)
+    match parseNumber(val)
+      case some(m)
+        if not busy
+          noticeText = ""
+          noticeIsError = false
+          send prefsMut = notificationsUpdatePrefs("quiet_hours", "", prefs.quietEnabled, m, prefs.quietEndMinute, isMinor)
+      case none
+        noticeText = ""
+
+  action changeQuietEnd(val: string)
+    match parseNumber(val)
+      case some(m)
+        if not busy
+          noticeText = ""
+          noticeIsError = false
+          send prefsMut = notificationsUpdatePrefs("quiet_hours", "", prefs.quietEnabled, prefs.quietStartMinute, m, isMinor)
+      case none
+        noticeText = ""
+
+  action toggleCatInbox(category: string, nextInbox: bool)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send prefsMut = notificationsUpdatePrefs("category_inbox", category, nextInbox, 0, 0, isMinor)
+
+  action toggleCatPush(category: string, nextPush: bool)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send prefsMut = notificationsUpdatePrefs("category_push", category, nextPush, 0, 0, isMinor)
+
+  action afterPrefsMut
+    match prefsMut
+      case some(r)
+        if r.ok
+          noticeText = "通知設定を更新しました"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action pauseFor(seconds: number)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send pauseMut = notificationsPausePush(seconds)
+
+  action resumePush
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send pauseMut = notificationsResumePush()
+
+  action afterPauseMut
+    match pauseMut
+      case some(r)
+        if r.ok
+          noticeText = "プッシュ通知の一時停止設定を更新しました"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action unmuteUser(userId: string)
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send unmuteMut = notificationsUnmuteUser(userId)
+
+  action afterUnmuteMut
+    match unmuteMut
+      case some(r)
+        if r.ok
+          noticeText = "ミュートを解除しました"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="notifications-settings-screen"
+      SubRouteHeader(title="通知設定", back=back, backId="notifications-settings-back")
+      if activeNotice != ""
+        column padding="8px 16px" min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="notifications-settings-notice")
+      list appearance="auto" listStyle="inset-grouped" flex=1 min-height=0
+        section
+          header
+            text "通知に内容を表示"
+          if isMinor
+            row flex-wrap="wrap" gap=8 min-width=0
+              image "symbol:lock" color="accent.fill" font-size="1.125rem" aria-hidden=true
+              text "未成年保護モードのため、ロック画面には「送り主だけ」または「表示しない」が推奨・適用されます。" font="-exact-footnote" color="text.secondary" flex="1 1 10rem" min-width=0 testId="notifications-settings-minor-note"
+          if not isMinor
+            button press=pickPushPreview(1) testId="notifications-preview-1"
+              column flex=1 min-width=0 gap=2
+                text "すべて表示" font="-exact-headline" color="text.primary" min-width=0
+                text "送り主と通知内容のすべてをロック画面に表示" font="-exact-caption1" color="text.secondary" min-width=0
+              if prefs.pushPreview == 1
+                image "symbol:checkmark" color="accent.fill"
+          button press=pickPushPreview(2) testId="notifications-preview-2"
+            column flex=1 min-width=0 gap=2
+              text "送り主だけ" font="-exact-headline" color="text.primary" min-width=0
+              text "送り主と種類のみ表示し、メッセージ本文は隠す" font="-exact-caption1" color="text.secondary" min-width=0
+            if prefs.pushPreview == 2
+              image "symbol:checkmark" color="accent.fill"
+          button press=pickPushPreview(3) testId="notifications-preview-3"
+            column flex=1 min-width=0 gap=2
+              text "表示しない" font="-exact-headline" color="text.primary" min-width=0
+              text "「新しいお知らせがあるよ」だけを表示" font="-exact-caption1" color="text.secondary" min-width=0
+            if prefs.pushPreview == 3
+              image "symbol:checkmark" color="accent.fill"
+          footer
+            text "アプリ内のお知らせ一覧には、どの設定でもすべて表示されます。"
+
+        section
+          header
+            text "プッシュ通知の一時停止"
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text (prefs.pushPaused ? (prefs.pushPauseUntilLabel != "" ? `停止中 (${prefs.pushPauseUntilLabel} まで)` : "再開するまで停止中") : "現在プッシュ通知は有効です") font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0 testId="notifications-pause-status"
+          if prefs.pushPaused
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=resumePush buttonStyle="filled" testId="notifications-resume-push"
+                text "プッシュ通知を再開する"
+          else
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pauseFor(1800) buttonStyle="bordered" disabled=busy testId="notifications-pause-30m"
+                text "30分"
+              button press=pauseFor(3600) buttonStyle="bordered" disabled=busy testId="notifications-pause-1h"
+                text "1時間"
+              button press=pauseFor(28800) buttonStyle="bordered" disabled=busy testId="notifications-pause-8h"
+                text "8時間"
+              button press=pauseFor(86400) buttonStyle="bordered" disabled=busy testId="notifications-pause-24h"
+                text "24時間"
+              button press=pauseFor(0) buttonStyle="bordered" disabled=busy testId="notifications-pause-manual"
+                text "再開するまで"
+
+        section
+          header
+            text "おやすみ時間"
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text (prefs.quietNow ? "おやすみ時間 (いまおやすみ中)" : "おやすみ時間を有効にする") flex="1 1 10rem" min-width=0
+            input type="checkbox" switch checked=prefs.quietEnabled change=toggleQuietEnabled aria-label="おやすみ時間を有効にする" testId="notifications-quiet-enabled"
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text "はじまり" flex="1 1 6rem" min-width=0
+            select value=`${prefs.quietStartMinute}` change=changeQuietStart aria-label="おやすみ開始時刻" testId="notifications-quiet-start" min-width=0
+              option "00:00" value="0"
+              option "01:00" value="60"
+              option "02:00" value="120"
+              option "03:00" value="180"
+              option "04:00" value="240"
+              option "05:00" value="300"
+              option "06:00" value="360"
+              option "07:00" value="420"
+              option "08:00" value="480"
+              option "09:00" value="540"
+              option "10:00" value="600"
+              option "11:00" value="660"
+              option "12:00" value="720"
+              option "13:00" value="780"
+              option "14:00" value="840"
+              option "15:00" value="900"
+              option "16:00" value="960"
+              option "17:00" value="1020"
+              option "18:00" value="1080"
+              option "19:00" value="1140"
+              option "20:00" value="1200"
+              option "21:00" value="1260"
+              option "22:00" value="1320"
+              option "23:00" value="1380"
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text "おわり" flex="1 1 6rem" min-width=0
+            select value=`${prefs.quietEndMinute}` change=changeQuietEnd aria-label="おやすみ終了時刻" testId="notifications-quiet-end" min-width=0
+              option "00:00" value="0"
+              option "01:00" value="60"
+              option "02:00" value="120"
+              option "03:00" value="180"
+              option "04:00" value="240"
+              option "05:00" value="300"
+              option "06:00" value="360"
+              option "07:00" value="420"
+              option "08:00" value="480"
+              option "09:00" value="540"
+              option "10:00" value="600"
+              option "11:00" value="660"
+              option "12:00" value="720"
+              option "13:00" value="780"
+              option "14:00" value="840"
+              option "15:00" value="900"
+              option "16:00" value="960"
+              option "17:00" value="1020"
+              option "18:00" value="1080"
+              option "19:00" value="1140"
+              option "20:00" value="1200"
+              option "21:00" value="1260"
+              option "22:00" value="1320"
+              option "23:00" value="1380"
+          footer
+            text (prefs.timeZone != "" ? `タイムゾーン: ${prefs.timeZone}${prefs.quietEndMinute < prefs.quietStartMinute ? " (翌日まで)" : ""}` : "設定した時間帯は緊急以外のプッシュ通知を抑止します。") testId="notifications-quiet-timezone"
+
+        section
+          header
+            text "お知らせの種類"
+          if prefs.categories.length == 0
+            row
+              text "カテゴリ設定を読み込み中…" color="text.secondary" font="-exact-subheadline"
+          else
+            for cat in prefs.categories key=cat.category
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text cat.label font="-exact-headline" color="text.primary" min-width=0
+                  if cat.description != ""
+                    text cat.description font="-exact-caption1" color="text.secondary" min-width=0
+                  if cat.inboxLocked
+                    text "大事なお知らせのためオフにできません" font="-exact-caption1" color="text.secondary" min-width=0
+                row flex-wrap="wrap" align-items="center" gap=12
+                  row align-items="center" gap=4
+                    text "お知らせ" font="-exact-caption1" color="text.secondary"
+                    input type="checkbox" switch checked=cat.inbox disabled=cat.inboxLocked change=toggleCatInbox(cat.category) aria-label=`${cat.label}をお知らせに残す` testId=`notifications-cat-inbox-${cat.category}`
+                  row align-items="center" gap=4
+                    text "プッシュ" font="-exact-caption1" color="text.secondary"
+                    input type="checkbox" switch checked=cat.push change=toggleCatPush(cat.category) aria-label=`${cat.label}をプッシュ通知する` testId=`notifications-cat-push-${cat.category}`
+
+        section
+          header
+            text "ミュート中のユーザー"
+          if muted.users.length == 0
+            row
+              text "ミュートしているユーザーはいません" font="-exact-subheadline" color="text.secondary" testId="notifications-muted-empty"
+          else
+            for u in muted.users key=u.userId
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId=`notifications-muted-row-${u.userId}`
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text u.displayName font="-exact-headline" color="text.primary" min-width=0
+                  text (u.mutedAtLabel != "" ? `@${u.handle} · ${u.mutedAtLabel}` : `@${u.handle}`) font="-exact-caption1" color="text.secondary" min-width=0
+                button press=unmuteUser(u.userId) buttonStyle="bordered" disabled=busy testId=`notifications-unmute-${u.userId}`
+                  text "解除"
+          row
+            button press=openRoute("/notifications") buttonStyle="borderless" testId="notifications-back-to-inbox"
+              text "通知一覧へ戻る"
+
+component NotificationDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state noticeText = ""
+  state noticeIsError = false
+  state deleted = false
+
+  resource detail = notificationsLoadDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape NotificationDetailState else empty()
+
+  mutation markReadMut as shape NotifyMutationReply refreshes detail then afterMarkRead
+  mutation deleteMut as shape NotifyMutationReply then afterDelete
+  mutation muteMut as shape NotifyMutationReply then afterMute
+
+  derive activeNotice = noticeText != "" ? noticeText : detail.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (detail.error != "")
+  derive busy = pending(markReadMut) or pending(deleteMut) or pending(muteMut)
+
+  action markRead
+    if not busy and detail.found and not detail.read
+      noticeText = ""
+      noticeIsError = false
+      send markReadMut = notificationsMarkRead(detail.id)
+
+  action afterMarkRead
+    match markReadMut
+      case some(r)
+        if r.ok
+          noticeText = "既読にしました"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action deleteItem
+    if not busy and detail.found
+      noticeText = ""
+      noticeIsError = false
+      send deleteMut = notificationsDelete(detail.id)
+
+  action afterDelete
+    match deleteMut
+      case some(r)
+        if r.ok
+          deleted = true
+          noticeText = "通知を削除しました"
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action muteActor
+    if not busy and detail.actorId != "" and not detail.actorUnnamed
+      noticeText = ""
+      noticeIsError = false
+      send muteMut = notificationsMuteUser(detail.actorId)
+
+  action afterMute
+    match muteMut
+      case some(r)
+        if r.ok
+          noticeText = `${detail.actorDisplayName}さんをミュートしました`
+          noticeIsError = false
+        else
+          noticeText = r.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="notifications-detail-screen"
+      SubRouteHeader(title="通知の詳細", back=back, backId="notifications-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="notifications-detail-notice")
+          if deleted
+            EmptyState(symbol="symbol:checkmark", title="通知を削除しました", message="一覧から削除されました。")
+              button press=back buttonStyle="bordered" testId="notifications-detail-deleted-back"
+                text "一覧へ戻る"
+          else if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0
+              text "読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notifications-detail-loading"
+          else if not detail.found
+            EmptyState(symbol="symbol:notifications", title="通知が見つかりません", message="すでに削除されたか、一覧から取得できませんでした。")
+              button press=back buttonStyle="bordered" testId="notifications-detail-missing-back"
+                text "戻る"
+          else
+            FeatureCard(title=detail.title, subtitle=detail.body, badge=(detail.urgent ? "緊急" : (detail.read ? "既読" : "未読")), cardId="notifications-detail-card")
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0
+              StatRow(label="送信元", value=(detail.actorDisplayName != "" ? (detail.actorHandle != "" ? `${detail.actorDisplayName} (@${detail.actorHandle})` : detail.actorDisplayName) : "システム通知"))
+              StatRow(label="受信日時", value=(detail.occurredAtLabel != "" ? detail.occurredAtLabel : "-"))
+              StatRow(label="カテゴリ", value=(detail.category != "" ? detail.category : detail.kind))
+              if detail.groupCount > 1
+                StatRow(label="まとめ件数", value=`${detail.groupCount}件`)
+            if detail.externalBlocked
+              column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="status.danger" gap=4 min-width=0 testId="notifications-detail-minor-blocked"
+                text "未成年保護モードのため、外部リンクの直接起動は制限されています。" font="-exact-footnote" color="status.danger" min-width=0
+            else if detail.targetRoute != ""
+              button press=openRoute(detail.targetRoute) buttonStyle="filled" testId="notifications-detail-open-target"
+                image "symbol:link" font-size="-exact-subheadline"
+                text "関連ページを開く"
+            else if detail.targetUrl != ""
+              column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0
+                text "リンク先 URL" font="-exact-caption1" color="text.secondary"
+                text detail.targetUrl font="-exact-footnote" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              if not detail.read
+                button press=markRead buttonStyle="bordered" disabled=busy testId="notifications-detail-mark-read"
+                  text "既読にする"
+              if detail.actorId != "" and not detail.actorUnnamed
+                button press=muteActor buttonStyle="bordered" disabled=busy testId="notifications-detail-mute-actor"
+                  text "この相手をミュート"
+              button press=deleteItem buttonStyle="bordered" destructive=true disabled=busy testId="notifications-detail-delete"
+                text "削除する"

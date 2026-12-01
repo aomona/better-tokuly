@@ -1,0 +1,112 @@
+use EmptyState from "exact:content"
+
+component TokulyLogo
+  view
+    box width=88 height=88 display="flex" align-items="center" justify-content="center"
+      image "assets/splash-icon.png" width=88 height=88 object-fit="contain" aria-label="Tokuly"
+
+component StickerPrimaryButton
+  props
+    label: string
+    disabled: bool
+    press: action
+    btnId: string
+  view
+    button appearance="none" press=press disabled=disabled testId=btnId width="100%" min-height=56 padding="14px 24px" box-sizing="border-box" border-radius=999 background-color="accent.fill" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center" opacity=(disabled ? 0.5 : 1) -exact-press-scale=0.98
+      text label font-size="min(1.125rem, 22px)" font-weight=900 color="accent.on" text-align="center"
+
+component StickerSecondaryButton
+  props
+    label: string
+    disabled: bool
+    press: action
+    btnId: string
+  view
+    button appearance="none" press=press disabled=disabled testId=btnId width="100%" min-height=56 padding="14px 24px" box-sizing="border-box" border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center" opacity=(disabled ? 0.5 : 1) -exact-press-scale=0.98
+      text label font-size="min(1.125rem, 22px)" font-weight=900 color="text.primary" text-align="center"
+
+component StickerSmallButton
+  props
+    label: string
+    primary: bool
+    disabled: bool
+    press: action
+    btnId: string
+  view
+    button appearance="none" press=press disabled=disabled testId=btnId min-height=36 padding="6px 16px" box-sizing="border-box" border-radius=999 background-color=(primary ? "accent.fill" : "surface.card") border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center" opacity=(disabled ? 0.5 : 1) -exact-press-scale=0.97
+      text label font-size="min(-exact-subheadline, 18px)" font-weight=900 color=(primary ? "accent.on" : "text.primary")
+
+component StickerGhostButton
+  props
+    label: string
+    press: action
+    btnId: string
+  view
+    button appearance="none" press=press testId=btnId width="100%" min-height=44 padding="10px 16px" box-sizing="border-box" background-color="transparent" border-width=0 border-radius=999 display="flex" align-items="center" justify-content="center"
+      text label font-size="min(-exact-subheadline, 20px)" font-weight=900 color="text.primary" text-align="center" min-width=0
+
+component StickerIconButton
+  props
+    symbol: string
+    ariaLabel: string
+    press: action
+    btnId: string
+  view
+    button appearance="none" press=press aria-label=ariaLabel testId=btnId width=48 height=48 padding=0 box-sizing="border-box" border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.95
+      image symbol color="text.primary" font-size="min(-exact-title3, 22px)" aria-hidden=true
+
+component GlassIconButton
+  props
+    symbol: string
+    ariaLabel: string
+    press: action
+    btnId: string
+  view
+    button appearance="none" press=press aria-label=ariaLabel testId=btnId width=40 height=40 padding=0 box-sizing="border-box" border-radius=999 background-color="stage.scrim" border-width=0 display="flex" align-items="center" justify-content="center" -exact-press-scale=0.95
+      image symbol color="#ffffff" font-size="min(-exact-title3, 20px)" aria-hidden=true
+
+component CountBadge
+  props
+    count: number
+  view
+    if count > 0
+      row background-color="sticker.pink" border-radius=999 padding="2px 7px" min-width=20 justify-content="center" align-items="center"
+        text (count > 99 ? "99+" : `${count}`) font-size="min(-exact-caption2, 16px)" font-weight=900 color="#ffffff" font-variant-numeric="tabular-nums"
+
+component BrandHero
+  props
+    title: string
+    subtitle: string
+  view
+    column align-items="flex-start" width="100%" min-width=0 gap=8 padding-top=12 padding-bottom=8
+      TokulyLogo()
+      text title font-size="min(1.75rem, 32px)" font-weight=900 color="text.primary" text-align="left" min-width=0
+      if subtitle != ""
+        text subtitle font="-exact-subheadline" font-size="min(-exact-subheadline, 22px)" color="text.secondary" text-align="left" min-width=0
+
+component ErrorBanner
+  props
+    message: string
+    bannerId: string
+  view
+    if message != ""
+      column testId=bannerId padding="12px 16px" border-radius=16 background-color="surface.subtle" border-width=2 border-style="solid" border-color="status.danger" min-width=0
+        text message font="-exact-footnote" font-weight=700 color="status.danger" min-width=0
+
+component AreaPlaceholder
+  props
+    areaTitle: string
+    routePath: string
+    back: action
+  view
+    column flex=1 min-height=0 background-color="surface.page"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px" background-color="surface.page"
+        button press=back aria-label=t("exact.area.back") testId=`back-${areaTitle}`
+          image "symbol:back"
+        text areaTitle role="heading" aria-level=2 flex="1 1 8rem" font-weight=900 min-width=0
+      scroll flex=1 min-height=0
+        column padding=16 gap=16
+          EmptyState(symbol="symbol:sparkles", title=t("exact.area.skeletonTitle"), message=t("exact.area.skeletonNote"))
+          column padding=16 border-radius=24 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4
+            text "Route" font="-exact-caption1" color="text.secondary"
+            text routePath font="-exact-footnote" color="text.primary"

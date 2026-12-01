@@ -12,21 +12,13 @@ allowBuilds:
   '@parcel/watcher': false
 
 
-# Babel presets used by apps/mobile (babel-preset-expo, NativeWind) load
-# plugins by name without depending on all of them; Expo's Metro resolves
-# those from the app, so the @babel scope is hoisted to the root node_modules.
+# Hoist `@babel/*` to the root node_modules so `babel-plugin-react-compiler` and its
+# transitive plugins resolve uniformly from the workspace root.
 publicHoistPattern:
   - "@babel/*"
-# maplibre-react-native pins its own style-spec and uses it for types only;
-# @tokuly/core builds the map style with the catalog version, so the app
-# hands it a style of one version. Without this, every style-spec release
-# that widens a type breaks the mobile typecheck.
 overrides:
-  "@maplibre/maplibre-react-native>@maplibre/maplibre-gl-style-spec": "catalog:"
-  # Security fixes that exist only in new majors (#174): Jest 30, test-exclude 7 and
-  # @expo/fingerprint still ask for glob 10/13 and minimatch 9/10. Their callers use
-  # only glob()/globSync() and minimatch()/Minimatch#match, unchanged in the new
-  # majors. Drop each line once its parents depend on the patched major.
+  # Security fixes for transitive `glob`/`minimatch` dependencies (#174).
+  # Drop each line once all workspace consumers depend on the patched major.
   "glob@>=9 <14.0.2": "^14.0.6"
   "minimatch@>=7 <11.0.1": "^11.0.9"
 
@@ -106,6 +98,3 @@ minimumReleaseAgeExclude:
   - "@tanstack/start-plugin-core@1.172.0"
   - lucide-react@1.77.0
   - tailwind-merge@3.7.1
-patchedDependencies:
-  expo-modules-autolinking@58.1.0: patches/expo-modules-autolinking@58.1.0.patch
-  react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch

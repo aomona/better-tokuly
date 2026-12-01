@@ -1,0 +1,821 @@
+use EmptyState, SummaryCard, StatBar from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape FootprintRegionItem
+  id: string
+  kind: string
+  kindLabel: string
+  name: string
+  localName: string
+  displayName: string
+  countryCode: string
+  flagEmoji: string
+  areaKm2: number
+  centerLat: number
+  centerLng: number
+  percent: number
+  percentLabel: string
+  cellCount: number
+  exploredKm2: number
+  exploredKm2Label: string
+  friendRank: number
+  level: number
+  nextPercent: number
+  nextPercentLabel: string
+  progress: number
+  isComplete: bool
+  discovered: bool
+
+shape FootprintLeaderboardRow
+  rank: number
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  percent: number
+  percentLabel: string
+  cellCount: number
+  isSelf: bool
+
+shape FootprintRecapData
+  hasRecap: bool
+  sinceMs: number
+  sinceLabel: string
+  newCellCount: number
+  distanceMeters: number
+  distanceLabel: string
+  newRegionsSummary: string
+  newCellsCsv: string
+
+shape FootprintImportItem
+  id: string
+  status: string
+  statusLabel: string
+  isRunning: bool
+  isCompleted: bool
+  isFailed: bool
+  shared: bool
+  fileName: string
+  formatsLabel: string
+  bytesRead: number
+  bytesTotal: number
+  progress: number
+  pointsRead: number
+  pointsUsed: number
+  newCellCount: number
+  newCountryCount: number
+  newAdmin1Count: number
+  suggestionCount: number
+  oldestAtMs: number
+  oldestAtLabel: string
+  newestAtMs: number
+  newestAtLabel: string
+  createdAtMs: number
+  createdAtLabel: string
+  finishedAtMs: number
+  finishedAtLabel: string
+  errorCode: string
+  errorMessage: string
+
+shape FootprintImportSuggestionItem
+  id: string
+  importId: string
+  suggestedName: string
+  suggestedLabel: number
+  labelEmoji: string
+  visitCount: number
+  address: string
+  lat: number
+  lng: number
+
+shape FootprintsHomeData
+  totalCellCount: number
+  countryCount: number
+  regionCount: number
+  worldPercent: number
+  worldPercentLabel: string
+  worldExploredKm2: number
+  worldExploredKm2Label: string
+  explorerLevel: number
+  explorerTitle: string
+  explorerFromCells: number
+  explorerNextCells: number
+  explorerCellsRemaining: number
+  explorerProgress: number
+  topRegionId: string
+  topRegionName: string
+  topRegionPercentLabel: string
+  historyDistanceLabel: string
+  historyVisitCount: number
+  historyPlaceCount: number
+  historyNightsAway: number
+  historyBumpCount: number
+  recap: FootprintRecapData
+  regions: FootprintRegionItem[]
+  leaderboardScope: string
+  leaderboardRegionId: string
+  leaderboardRegionName: string
+  leaderboardEntries: FootprintLeaderboardRow[]
+  hasSelfLeaderboard: bool
+  selfLeaderboard: FootprintLeaderboardRow
+  globalAllowed: bool
+  minorSafetyNotice: string
+  imports: FootprintImportItem[]
+  runningImportCount: number
+  completedImportCount: number
+  error: string
+
+shape FootprintsFogData
+  preset: string
+  centerLat: number
+  centerLng: number
+  zoom: number
+  resolution: number
+  uncoveredCellCount: number
+  truncated: bool
+  sampleCellsCsv: string
+  newCellCount: number
+  totalCellCount: number
+  discoveredCount: number
+  lockedCount: number
+  regions: FootprintRegionItem[]
+  minorProtected: bool
+  error: string
+
+shape FootprintActivityStat
+  activity: string
+  label: string
+  distanceMeters: number
+  distanceLabel: string
+  durationSeconds: number
+  durationLabel: string
+  sharePercent: number
+
+shape FootprintHotspotItem
+  id: string
+  regionId: string
+  name: string
+  locality: string
+  visitCount: number
+  durationSeconds: number
+  durationLabel: string
+  lastVisitedMs: number
+  lastVisitedLabel: string
+  lat: number
+  lng: number
+  intensity: number
+  exploredPercentLabel: string
+
+shape FootprintActiveDayItem
+  date: string
+  topLocality: string
+  distanceMeters: number
+  distanceLabel: string
+  visitCount: number
+  newCellCount: number
+
+shape FootprintsHeatmapData
+  timeframe: string
+  metric: string
+  totalDistanceMeters: number
+  totalDistanceLabel: string
+  visitCount: number
+  placeCount: number
+  cellCount: number
+  countryCount: number
+  regionCount: number
+  maxSpeedKmhLabel: string
+  activities: FootprintActivityStat[]
+  hotspots: FootprintHotspotItem[]
+  activeDays: FootprintActiveDayItem[]
+  minorProtected: bool
+  error: string
+
+shape FootprintVisitItem
+  id: string
+  name: string
+  locality: string
+  lat: number
+  lng: number
+  arrivedAtMs: number
+  arrivedAtLabel: string
+  durationSeconds: number
+  durationLabel: string
+  checkIn: bool
+  message: string
+  friendCount: number
+
+shape FootprintDetailData
+  found: bool
+  mode: string
+  itemId: string
+  region: FootprintRegionItem
+  leaderboardScope: string
+  globalAllowed: bool
+  minorSafetyNotice: string
+  leaderboardEntries: FootprintLeaderboardRow[]
+  visits: FootprintVisitItem[]
+  selectedImport: FootprintImportItem
+  imports: FootprintImportItem[]
+  suggestions: FootprintImportSuggestionItem[]
+  runningImportCount: number
+  error: string
+
+shape FootprintsActionReply
+  ok: bool
+  itemId: string
+  message: string
+  error: string
+
+component FootprintsHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state regionFilter = "admin1"
+  state boardScope = "friends"
+  state boardRegionId = "world"
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource home = footprintsLoadHome(authGen, isMinor, boardScope, boardRegionId) when authGen > 0 as shape FootprintsHomeData else empty()
+
+  mutation recapSeenOp as shape FootprintsActionReply refreshes home then onRecapDone
+
+  derive effectiveBoardScope = isMinor ? "friends" : boardScope
+  derive filteredRegions = regionFilter == "all" ? home.regions : home.regions.filter(r => r.kind == regionFilter)
+
+  action reloadHome
+    refresh home
+
+  action pickRegionFilter(nextFilter: string)
+    regionFilter = nextFilter
+
+  action pickBoardScope(nextScope: string)
+    if not isMinor or nextScope != "global"
+      boardScope = nextScope
+
+  action pickBoardRegion(nextId: string)
+    boardRegionId = nextId
+
+  action markRecapSeen
+    if not pending(recapSeenOp)
+      noticeMessage = ""
+      noticeError = false
+      send recapSeenOp = footprintsMarkRecapSeen()
+
+  action onRecapDone
+    match recapSeenOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="footprints-home-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="footprints-home-back"
+          image "symbol:back"
+        text "あしあと" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=reloadHome aria-label="再読み込み" testId="footprints-home-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor or home.minorSafetyNotice != ""
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="footprints-home-minor-note"
+              text (home.minorSafetyNotice != "" ? home.minorSafetyNotice : "未成年保護モード: 公開ランキングはともだち範囲に制限されています。") font="-exact-footnote" color="text.primary" min-width=0
+
+          if home.error != ""
+            ActionNotice(message=home.error, isError=true, noticeId="footprints-home-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="footprints-home-notice")
+
+          column testId="footprints-coverage-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            SummaryCard(label=`Lv.${home.explorerLevel} · ${home.explorerTitle}`, value=`${home.totalCellCount} マス`, detail=(home.topRegionName != "" ? `${home.topRegionName} ${home.topRegionPercentLabel} · 次まであと ${home.explorerCellsRemaining} マス` : `世界 ${home.worldPercentLabel} · 次まであと ${home.explorerCellsRemaining} マス`), progress=some(home.explorerProgress), symbol=some("symbol:globe"))
+            StatRow(label="世界開拓率", value=`${home.worldPercentLabel} (${home.worldExploredKm2Label})`)
+            StatRow(label="訪れた国・エリア", value=`${home.countryCount}か国 · ${home.regionCount}エリア`)
+            StatRow(label="これまでの総移動距離", value=`${home.historyDistanceLabel} · ${home.historyVisitCount}回の滞在`)
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="footprints-nav-shortcuts"
+            button press=openRoute("/footprints/fog") buttonStyle="filled" testId="footprints-go-fog"
+              text "霧のマップ"
+            button press=openRoute("/footprints/heatmap") buttonStyle="bordered" testId="footprints-go-heatmap"
+              text "ヒートマップ"
+            button press=openRoute("/footprints/import") buttonStyle="bordered" testId="footprints-go-import"
+              text "インポート"
+
+          if home.recap.hasRecap
+            column testId="footprints-recap-card" padding=14 border-radius=14 background-color="accent.soft" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "あしあとレポート" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                if home.recap.sinceLabel != ""
+                  text `${home.recap.sinceLabel} から` font="-exact-caption1" color="accent.fill"
+              text `+${home.recap.newCellCount} マス新しく開拓しました！` font="-exact-title3" color="text.primary" min-width=0
+              if home.recap.distanceMeters > 0
+                text `移動距離: ${home.recap.distanceLabel}` font="-exact-subheadline" color="text.secondary" min-width=0
+              if home.recap.newRegionsSummary != ""
+                text `初上陸エリア: ${home.recap.newRegionsSummary}` font="-exact-subheadline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=markRecapSeen buttonStyle="filled" testId="footprints-recap-seen-btn"
+                  text (pending(recapSeenOp) ? "更新中…" : "見たよ！")
+
+          column gap=10 min-width=0 testId="footprints-regions-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "エリアごとの開拓状況" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=openRoute("/footprints/fog") buttonStyle="borderless" testId="footprints-regions-fog-link"
+                text "未開拓も含めて見る"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickRegionFilter("admin1") buttonStyle=(regionFilter == "admin1" ? "filled" : "bordered") testId="footprints-filter-admin1"
+                text "都道府県・地域"
+              button press=pickRegionFilter("country") buttonStyle=(regionFilter == "country" ? "filled" : "bordered") testId="footprints-filter-country"
+                text "国"
+              button press=pickRegionFilter("all") buttonStyle=(regionFilter == "all" ? "filled" : "bordered") testId="footprints-filter-all"
+                text "すべて"
+            if filteredRegions.length == 0
+              EmptyState(symbol="symbol:location", title="まだエリアの記録がありません", message="マップを持って移動するか、過去の履歴をインポートすると開拓率が表示されます。")
+            else
+              for r in filteredRegions key=r.id
+                column testId=`footprints-region-card-${r.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                  FeatureCard(title=`${r.flagEmoji} ${r.displayName}`, subtitle=`${r.cellCount} マス · ${r.exploredKm2Label}${r.friendRank > 0 ? ` · ともだち内 ${r.friendRank}位` : ""}`, badge=`Lv.${r.level} · ${r.percentLabel}`, cardId=`footprints-region-meta-${r.id}`)
+                  StatBar(label=(r.isComplete ? "コンプリート！" : `次のマイルストーン: ${r.nextPercentLabel}`), value=r.percentLabel, fraction=r.progress, tint=none)
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=openRoute(`/footprints/${r.id}`) buttonStyle="bordered" testId=`footprints-region-open-${r.id}`
+                      text "エリア詳細を見る"
+
+          column gap=10 min-width=0 testId="footprints-leaderboard-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `ランキング (${home.leaderboardRegionName})` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickBoardScope("friends") buttonStyle=(effectiveBoardScope == "friends" ? "filled" : "bordered") testId="footprints-board-scope-friends"
+                text "ともだち"
+              if not isMinor and home.globalAllowed
+                button press=pickBoardScope("global") buttonStyle=(effectiveBoardScope == "global" ? "filled" : "bordered") testId="footprints-board-scope-global"
+                  text "みんな"
+              button press=pickBoardRegion("world") buttonStyle=(boardRegionId == "world" ? "filled" : "bordered") testId="footprints-board-region-world"
+                text "世界"
+              for r in home.regions.slice(0, 3) key=r.id
+                button press=pickBoardRegion(r.id) buttonStyle=(boardRegionId == r.id ? "filled" : "bordered") testId=`footprints-board-region-${r.id}`
+                  text r.displayName
+            if home.leaderboardEntries.length == 0
+              EmptyState(symbol="symbol:people", title="ランキングデータがありません", message="ともだちを追加したり、マップを開拓すると順位が表示されます。")
+            else
+              column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                for entry in home.leaderboardEntries key=`${entry.rank}:${entry.userId}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId=`footprints-rank-row-${entry.userId}`
+                    text `${entry.rank}位 ${entry.displayName}${entry.isSelf ? " (じぶん)" : ""}` font="-exact-subheadline" color=(entry.isSelf ? "accent.fill" : "text.primary") flex="1 1 10rem" min-width=0
+                    text `${entry.percentLabel} (${entry.cellCount}マス)` font="-exact-caption1" color="text.secondary"
+                    if entry.handle != ""
+                      button press=openRoute(`/u/${entry.handle}`) buttonStyle="borderless" testId=`footprints-rank-profile-${entry.handle}`
+                        text "プロフィール"
+                if home.hasSelfLeaderboard
+                  StatRow(label=`自分の順位 (${home.selfLeaderboard.rank}位)`, value=`${home.selfLeaderboard.percentLabel} (${home.selfLeaderboard.cellCount}マス)`)
+
+          column testId="footprints-import-shortcut-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "タイムライン・GPX インポート" font="-exact-headline" color="text.primary" min-width=0
+                text (home.runningImportCount > 0 ? `読み込み中 ${home.runningImportCount}件 · 完了 ${home.completedImportCount}件` : `これまでのインポート: ${home.imports.length}件`) font="-exact-caption1" color="text.secondary" min-width=0
+              button press=openRoute("/footprints/import") buttonStyle="filled" testId="footprints-import-manage-btn"
+                text "インポート管理"
+            for imp in home.imports.slice(0, 3) key=imp.id
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId=`footprints-home-import-${imp.id}`
+                text `${imp.fileName} (${imp.statusLabel})` font="-exact-footnote" color="text.primary" flex="1 1 10rem" min-width=0
+                button press=openRoute(`/footprints/${imp.id}`) buttonStyle="borderless" testId=`footprints-home-import-open-${imp.id}`
+                  text "詳細"
+
+component FootprintsFogScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state preset = "tokyo"
+  state discoveryFilter = "all"
+  state kindFilter = "all"
+
+  resource fog = footprintsLoadFog(authGen, isMinor, preset) when authGen > 0 as shape FootprintsFogData else empty()
+
+  derive byDiscovery = discoveryFilter == "discovered" ? fog.regions.filter(r => r.discovered) : discoveryFilter == "locked" ? fog.regions.filter(r => not r.discovered) : fog.regions
+  derive shownRegions = kindFilter == "all" ? byDiscovery : byDiscovery.filter(r => r.kind == kindFilter)
+
+  action reloadFog
+    refresh fog
+
+  action selectPreset(nextPreset: string)
+    preset = nextPreset
+
+  action selectDiscovery(nextDiscovery: string)
+    discoveryFilter = nextDiscovery
+
+  action selectKind(nextKind: string)
+    kindFilter = nextKind
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="footprints-fog-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="footprints-fog-back"
+          image "symbol:back"
+        text "霧のスクラッチマップ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadFog aria-label="再読み込み" testId="footprints-fog-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="footprints-fog-minor-note"
+              text "未成年保護モード: スクラッチマップは自分のアカウント専用範囲で管理されます。" font="-exact-footnote" color="text.primary" min-width=0
+
+          if fog.error != ""
+            ActionNotice(message=fog.error, isError=true, noticeId="footprints-fog-error")
+
+          column testId="footprints-fog-map-placeholder" padding=16 border-radius=16 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row align-items="center" gap=6 min-width=0
+                image "symbol:layers" color="accent.fill" font-size="1.125rem" aria-hidden=true
+                text "フォグ・オブ・ウォー マップ (Phase 3 Native Canvas)" font="-exact-headline" color="text.primary" min-width=0
+              text `${fog.uncoveredCellCount} マス表示` font="-exact-caption1" font-weight=700 color="accent.fill"
+            tokuly-map mode="fog" lat=`${fog.centerLat}` lng=`${fog.centerLng}` pins=`${fog.uncoveredCellCount}` locality=fog.preset aria-label="フォグマップ" width="100%" height=180 testId="footprints-fog-native-view"
+            text `表示エリア: ${fog.preset} (中心 ${fog.centerLat}, ${fog.centerLng} · Zoom ${fog.zoom} · H3解像度 ${fog.resolution})` font="-exact-footnote" color="text.secondary" min-width=0 testId="footprints-fog-viewport-info"
+            if fog.sampleCellsCsv != ""
+              text `開拓済みセルサンプル: ${fog.sampleCellsCsv}` font="-exact-caption1" color="text.secondary" min-width=0
+            if fog.truncated
+              text "※ ズームインするとさらに細かい六角形セルが表示されます。" font="-exact-caption1" color="accent.fill" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=selectPreset("tokyo") buttonStyle=(preset == "tokyo" ? "filled" : "bordered") testId="footprints-fog-preset-tokyo"
+                text "東京"
+              button press=selectPreset("osaka") buttonStyle=(preset == "osaka" ? "filled" : "bordered") testId="footprints-fog-preset-osaka"
+                text "大阪"
+              button press=selectPreset("japan") buttonStyle=(preset == "japan" ? "filled" : "bordered") testId="footprints-fog-preset-japan"
+                text "日本全体"
+              button press=selectPreset("world") buttonStyle=(preset == "world" ? "filled" : "bordered") testId="footprints-fog-preset-world"
+                text "世界"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/footprints/heatmap") buttonStyle="bordered" testId="footprints-fog-go-heatmap"
+                text "移動ヒートマップを見る"
+              button press=openRoute("/footprints/import") buttonStyle="bordered" testId="footprints-fog-go-import"
+                text "履歴から霧を晴らす"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="footprints-fog-summary-card"
+            StatRow(label="累計開拓セル", value=`${fog.totalCellCount} マス`)
+            StatRow(label="新着セル", value=`+${fog.newCellCount} マス`)
+            StatRow(label="発見済み / 未開拓エリア", value=`${fog.discoveredCount} 発見 · ${fog.lockedCount} 未開拓`)
+
+          column gap=10 min-width=0 testId="footprints-fog-filters"
+            text "発見済み・未開拓エリア" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=selectDiscovery("all") buttonStyle=(discoveryFilter == "all" ? "filled" : "bordered") testId="footprints-fog-filter-all"
+                text `すべて (${fog.regions.length})`
+              button press=selectDiscovery("discovered") buttonStyle=(discoveryFilter == "discovered" ? "filled" : "bordered") testId="footprints-fog-filter-discovered"
+                text `開拓済み (${fog.discoveredCount})`
+              button press=selectDiscovery("locked") buttonStyle=(discoveryFilter == "locked" ? "filled" : "bordered") testId="footprints-fog-filter-locked"
+                text `未開拓 (${fog.lockedCount})`
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=selectKind("all") buttonStyle=(kindFilter == "all" ? "filled" : "bordered") testId="footprints-fog-kind-all"
+                text "全タイプ"
+              button press=selectKind("admin1") buttonStyle=(kindFilter == "admin1" ? "filled" : "bordered") testId="footprints-fog-kind-admin1"
+                text "都道府県・地域"
+              button press=selectKind("country") buttonStyle=(kindFilter == "country" ? "filled" : "bordered") testId="footprints-fog-kind-country"
+                text "国"
+
+            if shownRegions.length == 0
+              EmptyState(symbol="symbol:globe", title="条件に一致するエリアがありません", message="フィルターを切り替えてエリアを表示してください。")
+            else
+              for r in shownRegions key=r.id
+                column testId=`footprints-fog-region-${r.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                  FeatureCard(title=`${r.flagEmoji} ${r.displayName}`, subtitle=(r.discovered ? `${r.cellCount} マス · ${r.exploredKm2Label}` : `${r.kindLabel} · まだ訪れていません`), badge=(r.discovered ? `Lv.${r.level} · ${r.percentLabel}` : "未開拓"), cardId=`footprints-fog-card-${r.id}`)
+                  StatBar(label=(r.discovered ? `次目標 ${r.nextPercentLabel}` : "最初の訪問で解除"), value=r.percentLabel, fraction=r.progress, tint=none)
+                  button press=openRoute(`/footprints/${r.id}`) buttonStyle="bordered" testId=`footprints-fog-open-${r.id}`
+                    text "エリアの詳細を見る"
+
+component FootprintsHeatmapScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state timeframe = "all"
+  state metric = "visits"
+
+  resource heatmap = footprintsLoadHeatmap(authGen, isMinor, timeframe, metric) when authGen > 0 as shape FootprintsHeatmapData else empty()
+
+  action reloadHeatmap
+    refresh heatmap
+
+  action pickTimeframe(nextTf: string)
+    timeframe = nextTf
+
+  action pickMetric(nextMetric: string)
+    metric = nextMetric
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="footprints-heatmap-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="footprints-heatmap-back"
+          image "symbol:back"
+        text "移動ヒートマップ" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadHeatmap aria-label="再読み込み" testId="footprints-heatmap-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if heatmap.error != ""
+            ActionNotice(message=heatmap.error, isError=true, noticeId="footprints-heatmap-error")
+
+          column testId="footprints-heatmap-selectors" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            text "集計期間" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickTimeframe("7d") buttonStyle=(timeframe == "7d" ? "filled" : "bordered") testId="footprints-heatmap-tf-7d"
+                text "7日間"
+              button press=pickTimeframe("30d") buttonStyle=(timeframe == "30d" ? "filled" : "bordered") testId="footprints-heatmap-tf-30d"
+                text "30日間"
+              button press=pickTimeframe("90d") buttonStyle=(timeframe == "90d" ? "filled" : "bordered") testId="footprints-heatmap-tf-90d"
+                text "90日間"
+              button press=pickTimeframe("all") buttonStyle=(timeframe == "all" ? "filled" : "bordered") testId="footprints-heatmap-tf-all"
+                text "全期間"
+            text "密度の指標" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickMetric("visits") buttonStyle=(metric == "visits" ? "filled" : "bordered") testId="footprints-heatmap-metric-visits"
+                text "滞在回数"
+              button press=pickMetric("distance") buttonStyle=(metric == "distance" ? "filled" : "bordered") testId="footprints-heatmap-metric-distance"
+                text "滞在時間"
+              button press=pickMetric("cells") buttonStyle=(metric == "cells" ? "filled" : "bordered") testId="footprints-heatmap-metric-cells"
+                text "開拓マス密度"
+
+          column testId="footprints-heatmap-placeholder" padding=16 border-radius=16 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row align-items="center" gap=6 min-width=0
+                image "symbol:chart" color="accent.fill" font-size="1.125rem" aria-hidden=true
+                text "ヒートマップ密度ビュー (Phase 3 Native Heatmap)" font="-exact-headline" color="text.primary" min-width=0
+              text `${heatmap.hotspots.length} スポット` font="-exact-caption1" font-weight=700 color="accent.fill"
+            tokuly-map mode="heatmap" lat="35.6812" lng="139.7671" pins=`${heatmap.hotspots.length}` locality=heatmap.totalDistanceLabel aria-label="ヒートマップ" width="100%" height=180 testId="footprints-heatmap-native-view"
+            StatRow(label="対象期間の移動距離", value=heatmap.totalDistanceLabel)
+            StatRow(label="滞在・スポット・セル", value=`${heatmap.visitCount}回 · ${heatmap.placeCount}場所 · ${heatmap.cellCount}マス`)
+            StatRow(label="最高速度", value=heatmap.maxSpeedKmhLabel)
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/footprints/fog") buttonStyle="bordered" testId="footprints-heatmap-go-fog"
+                text "霧のマップを開く"
+
+          if heatmap.activities.length > 0
+            column testId="footprints-heatmap-activities" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+              text "移動手段ごとの内訳" font="-exact-headline" color="text.primary" min-width=0
+              for act in heatmap.activities key=act.activity
+                StatBar(label=act.label, value=`${act.distanceLabel} (${act.durationLabel})`, fraction=(act.sharePercent / 100), tint=none)
+
+          column gap=10 min-width=0 testId="footprints-heatmap-hotspots"
+            text "よく訪れる高頻度エリア" font="-exact-headline" color="text.primary" min-width=0
+            if heatmap.hotspots.length == 0
+              EmptyState(symbol="symbol:chart", title="まだ十分な滞在履歴がありません", message="スポットへの滞在や位置情報が記録されると高頻度エリアが表示されます。")
+            else
+              for h in heatmap.hotspots key=h.id
+                column testId=`footprints-hotspot-${h.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                  FeatureCard(title=h.name, subtitle=`${h.locality} · ${h.visitCount}回 (${h.durationLabel})`, badge=(h.exploredPercentLabel != "" ? h.exploredPercentLabel : `${h.visitCount}回`), cardId=`footprints-hotspot-card-${h.id}`)
+                  StatBar(label=(h.lastVisitedLabel != "" ? `最終訪問: ${h.lastVisitedLabel}` : "頻度スコア"), value=`${round(h.intensity * 100)}%`, fraction=h.intensity, tint=none)
+                  if h.regionId != ""
+                    button press=openRoute(`/footprints/${h.regionId}`) buttonStyle="bordered" testId=`footprints-hotspot-open-${h.id}`
+                      text "このエリアの詳細へ"
+
+          if heatmap.activeDays.length > 0
+            column testId="footprints-heatmap-days" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+              text "最近のアクティブ日" font="-exact-headline" color="text.primary" min-width=0
+              for d in heatmap.activeDays key=d.date
+                StatRow(label=`${d.date}${d.topLocality != "" ? ` · ${d.topLocality}` : ""}`, value=`${d.distanceLabel} · +${d.newCellCount}マス`)
+
+component FootprintDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state boardScope = "friends"
+  state assetIdInput = ""
+  state shareImport = false
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource detail = footprintsLoadDetail(itemId, authGen, isMinor, boardScope) when authGen > 0 as shape FootprintDetailData else empty()
+
+  mutation startImportOp as shape FootprintsActionReply refreshes detail then onActionDone
+  mutation jobActionOp as shape FootprintsActionReply refreshes detail then onActionDone
+  mutation suggestionOp as shape FootprintsActionReply refreshes detail then onActionDone
+
+  derive busy = pending(startImportOp) or pending(jobActionOp) or pending(suggestionOp)
+  derive effectiveBoardScope = isMinor ? "friends" : boardScope
+
+  action reloadDetail
+    refresh detail
+
+  action pickBoardScope(nextScope: string)
+    if not isMinor or nextScope != "global"
+      boardScope = nextScope
+
+  action editAssetId(v: string)
+    assetIdInput = v
+
+  action toggleCreateShare(checked: bool)
+    shareImport = checked
+
+  action submitStartImport
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send startImportOp = footprintsStartImport(assetIdInput, shareImport, isMinor)
+
+  action refreshImportJob(importId: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send jobActionOp = footprintsRefreshImport(importId)
+
+  action toggleImportShared(importId: string, nextShared: bool)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send jobActionOp = footprintsSetImportShared(importId, nextShared)
+
+  action cancelImportJob(importId: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send jobActionOp = footprintsCancelImport(importId)
+
+  action undoImportJob(importId: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send jobActionOp = footprintsUndoImport(importId)
+
+  action acceptSuggestion(suggestionId: string, name: string, labelCode: number, lat: number, lng: number)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send suggestionOp = footprintsAcceptImportSuggestion(suggestionId, name, labelCode, lat, lng)
+
+  action dismissSuggestion(suggestionId: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send suggestionOp = footprintsDismissImportSuggestion(suggestionId)
+
+  action onActionDone
+    match startImportOp
+      case some(r)
+        if r.ok
+          assetIdInput = ""
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        match jobActionOp
+          case some(r)
+            if r.ok
+              noticeMessage = r.message
+              noticeError = false
+            else
+              noticeMessage = r.error
+              noticeError = true
+          case none
+            match suggestionOp
+              case some(r)
+                if r.ok
+                  noticeMessage = r.message
+                  noticeError = false
+                else
+                  noticeMessage = r.error
+                  noticeError = true
+              case none
+                noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="footprint-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="footprints-detail-back"
+          image "symbol:back"
+        text (detail.mode == "import_hub" or detail.mode == "import_detail" ? "履歴インポート" : (detail.region.displayName != "" ? `${detail.region.flagEmoji} ${detail.region.displayName}` : "あしあと詳細")) role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadDetail aria-label="再読み込み" testId="footprints-detail-refresh"
+          image "symbol:refresh"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor or detail.minorSafetyNotice != ""
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="footprints-detail-minor-note"
+              text (detail.minorSafetyNotice != "" ? detail.minorSafetyNotice : "未成年保護モードが有効です。") font="-exact-footnote" color="text.primary" min-width=0
+
+          if detail.error != ""
+            ActionNotice(message=detail.error, isError=true, noticeId="footprints-detail-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="footprints-detail-notice")
+
+          if not detail.found
+            EmptyState(symbol="symbol:location", title="対象のデータが見つかりません", message="指定されたエリアまたはインポートIDが見つかりませんでした。")
+              button press=openRoute("/footprints") buttonStyle="filled" testId="footprints-detail-go-home"
+                text "あしあとトップへ"
+
+          else if detail.mode == "region_detail"
+            column testId="footprints-detail-region-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+              SummaryCard(label=`${detail.region.kindLabel} · Lv.${detail.region.level}`, value=detail.region.percentLabel, detail=`${detail.region.cellCount} マス · ${detail.region.exploredKm2Label}`, progress=some(detail.region.progress), symbol=some("symbol:location-fill"))
+              StatRow(label="次のマイルストーン", value=(detail.region.isComplete ? "コンプリート！" : detail.region.nextPercentLabel))
+              StatRow(label="開拓面積 / 総面積", value=`${detail.region.exploredKm2Label} / ${detail.region.areaKm2} km²`)
+              if detail.region.friendRank > 0
+                StatRow(label="ともだち内ランキング", value=`${detail.region.friendRank}位`)
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openRoute("/footprints/fog") buttonStyle="filled" testId="footprints-detail-open-fog"
+                  text "霧のマップを見る"
+                button press=openRoute("/footprints/heatmap") buttonStyle="bordered" testId="footprints-detail-open-heatmap"
+                  text "ヒートマップを見る"
+
+            column gap=10 min-width=0 testId="footprints-detail-leaderboard"
+              text `${detail.region.displayName} ランキング` font="-exact-headline" color="text.primary" min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=pickBoardScope("friends") buttonStyle=(effectiveBoardScope == "friends" ? "filled" : "bordered") testId="footprints-detail-board-friends"
+                  text "ともだち"
+                if not isMinor and detail.globalAllowed
+                  button press=pickBoardScope("global") buttonStyle=(effectiveBoardScope == "global" ? "filled" : "bordered") testId="footprints-detail-board-global"
+                    text "みんな"
+              if detail.leaderboardEntries.length == 0
+                EmptyState(symbol="symbol:people", title="ランキングがありません", message="このエリアの開拓者が増えると順位が表示されます。")
+              else
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                  for entry in detail.leaderboardEntries key=`${entry.rank}:${entry.userId}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${entry.rank}位 ${entry.displayName}${entry.isSelf ? " (じぶん)" : ""}` font="-exact-subheadline" color=(entry.isSelf ? "accent.fill" : "text.primary") flex="1 1 10rem" min-width=0
+                      text `${entry.percentLabel} (${entry.cellCount}マス)` font="-exact-caption1" color="text.secondary"
+
+            column gap=10 min-width=0 testId="footprints-detail-visits"
+              text "このエリア周辺の滞在履歴" font="-exact-headline" color="text.primary" min-width=0
+              if detail.visits.length == 0
+                EmptyState(symbol="symbol:history", title="滞在履歴がありません", message="訪れた場所が記録されるとここに表示されます。")
+              else
+                for v in detail.visits key=v.id
+                  column testId=`footprints-detail-visit-${v.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+                    FeatureCard(title=v.name, subtitle=`${v.locality}${v.arrivedAtLabel != "" ? ` · ${v.arrivedAtLabel}` : ""}`, badge=(v.checkIn ? "チェックイン" : v.durationLabel), cardId=`footprints-detail-visit-card-${v.id}`)
+                    if v.message != ""
+                      text v.message font="-exact-footnote" color="text.secondary" min-width=0
+
+          else
+            if detail.mode == "import_detail" and detail.selectedImport.id != ""
+              column testId="footprints-import-detail-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+                FeatureCard(title=detail.selectedImport.fileName, subtitle=`${detail.selectedImport.formatsLabel}${detail.selectedImport.createdAtLabel != "" ? ` · ${detail.selectedImport.createdAtLabel}` : ""}`, badge=detail.selectedImport.statusLabel, cardId="footprints-import-selected-meta")
+                StatBar(label="処理進捗", value=`${round(detail.selectedImport.progress * 100)}%`, fraction=detail.selectedImport.progress, tint=none)
+                StatRow(label="読み込み地点", value=`${detail.selectedImport.pointsRead} 地点 (採用 ${detail.selectedImport.pointsUsed})`)
+                if detail.selectedImport.isCompleted
+                  StatRow(label="追加された開拓", value=`+${detail.selectedImport.newCellCount} マス · ${detail.selectedImport.newCountryCount}か国 · ${detail.selectedImport.newAdmin1Count}地域`)
+                  if detail.selectedImport.oldestAtLabel != "" and detail.selectedImport.newestAtLabel != ""
+                    StatRow(label="対象期間", value=`${detail.selectedImport.oldestAtLabel} 〜 ${detail.selectedImport.newestAtLabel}`)
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text "友だちにもこのインポートのあしあとを見せる" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                    input type="checkbox" switch checked=detail.selectedImport.shared change=toggleImportShared(detail.selectedImport.id) aria-label="友だちにも見せる" testId="footprints-import-share-switch"
+                if detail.selectedImport.isFailed and detail.selectedImport.errorMessage != ""
+                  text detail.selectedImport.errorMessage font="-exact-footnote" color="status.danger" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=refreshImportJob(detail.selectedImport.id) buttonStyle="bordered" testId="footprints-import-refresh-btn"
+                    text (pending(jobActionOp) ? "確認中…" : "状態を更新")
+                  if detail.selectedImport.isRunning
+                    button press=cancelImportJob(detail.selectedImport.id) buttonStyle="bordered" destructive=true testId="footprints-import-cancel-btn"
+                      text "読み込みを中止"
+                  if detail.selectedImport.isCompleted
+                    button press=undoImportJob(detail.selectedImport.id) buttonStyle="bordered" destructive=true testId="footprints-import-undo-btn"
+                      text "インポートを取り消す"
+
+              if detail.suggestions.length > 0
+                column gap=10 min-width=0 testId="footprints-import-suggestions"
+                  text `見つかった場所の候補 (${detail.suggestions.length}件)` font="-exact-headline" color="text.primary" min-width=0
+                  for sug in detail.suggestions key=sug.id
+                    column testId=`footprints-suggestion-${sug.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                      FeatureCard(title=`${sug.labelEmoji} ${sug.suggestedName}`, subtitle=(sug.address != "" ? sug.address : `${sug.visitCount}回訪問`), badge=`${sug.visitCount}回`, cardId=`footprints-suggestion-card-${sug.id}`)
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=acceptSuggestion(sug.id, sug.suggestedName, sug.suggestedLabel, sug.lat, sug.lng) buttonStyle="filled" testId=`footprints-suggestion-accept-${sug.id}`
+                          text "マイプレイスに登録"
+                        button press=dismissSuggestion(sug.id) buttonStyle="bordered" testId=`footprints-suggestion-dismiss-${sug.id}`
+                          text "いらない"
+
+            column testId="footprints-import-create-card" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0
+              text "新しい履歴インポートを開始" font="-exact-headline" color="text.primary" min-width=0
+              text "Google Takeout・タイムライン・GPX のアップロード済みアセットIDを指定してバックグラウンド取り込みを開始します。" font="-exact-footnote" color="text.secondary" min-width=0
+              input type="text" value=assetIdInput input=editAssetId placeholder="アセットID (例: ast_location_import_1)" aria-label="アップロード済みアセットID" testId="footprints-import-asset-input"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "ともだちにもあしあとを共有する" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                input type="checkbox" switch checked=shareImport change=toggleCreateShare aria-label="ともだちにも共有する" testId="footprints-import-create-share-switch"
+              button press=submitStartImport buttonStyle="filled" testId="footprints-import-start-btn"
+                text (pending(startImportOp) ? "開始中…" : "インポートを開始")
+
+            column gap=10 min-width=0 testId="footprints-import-list"
+              text "これまでのインポート履歴" font="-exact-headline" color="text.primary" min-width=0
+              if detail.imports.length == 0
+                EmptyState(symbol="symbol:download", title="まだインポート履歴がありません", message="GoogleマップのタイムラインやGPXを取り込むと、行った場所があしあとに追加されます。")
+              else
+                for imp in detail.imports key=imp.id
+                  column testId=`footprints-import-item-${imp.id}` padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                    FeatureCard(title=imp.fileName, subtitle=`${imp.formatsLabel}${imp.createdAtLabel != "" ? ` · ${imp.createdAtLabel}` : ""}`, badge=imp.statusLabel, cardId=`footprints-import-item-card-${imp.id}`)
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(`/footprints/${imp.id}`) buttonStyle="bordered" testId=`footprints-import-item-open-${imp.id}`
+                        text "詳細・操作を見る"
+                      button press=refreshImportJob(imp.id) buttonStyle="borderless" testId=`footprints-import-item-refresh-${imp.id}`
+                        text "状態更新"

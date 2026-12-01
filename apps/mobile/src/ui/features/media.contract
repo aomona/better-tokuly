@@ -1,0 +1,1037 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape MediaAssetItem
+  id: string
+  ownerId: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  sizeLabel: string
+  purpose: number
+  purposeKey: string
+  purposeLabel: string
+  kind: number
+  kindKey: string
+  kindLabel: string
+  status: number
+  statusKey: string
+  statusLabel: string
+  progress: number
+  errorCode: string
+  errorMessage: string
+  url: string
+  previewUrl: string
+  durationSeconds: number
+  durationLabel: string
+  width: number
+  height: number
+  maxDurationSeconds: number
+  createdAtMs: number
+  createdAtLabel: string
+  moderationLabel: string
+  canDelete: bool
+
+shape MediaQuotaSummary
+  usedBytes: number
+  usedLabel: string
+  dailyQuotaBytes: number
+  dailyQuotaLabel: string
+  unusedBytes: number
+  unusedLabel: string
+  unusedQuotaBytes: number
+  unusedQuotaLabel: string
+  remainingBytes: number
+  remainingLabel: string
+  usagePercent: number
+  assetCount: number
+  readyCount: number
+  processingCount: number
+  failedCount: number
+
+shape MediaLimitsSummary
+  isMinor: bool
+  requiresModeration: bool
+  stripLocationMetadata: bool
+  maxImageBytes: number
+  maxImageLabel: string
+  maxVideoBytes: number
+  maxVideoLabel: string
+  maxAudioBytes: number
+  maxAudioLabel: string
+  maxFileBytes: number
+  maxFileLabel: string
+  maxStorySeconds: number
+  maxShortSeconds: number
+  maxVideoSeconds: number
+  maxAudioSeconds: number
+  supportedImageTypes: string
+  supportedVideoTypes: string
+  supportedAudioTypes: string
+  moderationNote: string
+
+shape MediaLibraryResult
+  filterKind: string
+  assets: MediaAssetItem[]
+  quota: MediaQuotaSummary
+  limits: MediaLimitsSummary
+  bridgePhase: string
+  bridgeReady: bool
+  error: string
+
+shape MediaAssetLookupResult
+  ok: bool
+  found: bool
+  asset: MediaAssetItem
+  error: string
+
+shape MediaUploadJobItem
+  jobId: string
+  assetId: string
+  uploadId: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  sizeLabel: string
+  appFilePath: string
+  purposeKey: string
+  purposeLabel: string
+  stage: string
+  stageLabel: string
+  putUrl: string
+  partCount: number
+  partSizeBytes: number
+  completedParts: number
+  maxDurationSeconds: number
+  expiresAtLabel: string
+  updatedAtMs: number
+  updatedAtLabel: string
+  error: string
+
+shape MediaUploadQueueResult
+  jobs: MediaUploadJobItem[]
+  activeCount: number
+  completedCount: number
+  failedCount: number
+  limits: MediaLimitsSummary
+  error: string
+
+shape MediaUploadActionResult
+  ok: bool
+  jobId: string
+  assetId: string
+  uploadId: string
+  stage: string
+  stageLabel: string
+  putUrl: string
+  partCount: number
+  partSizeBytes: number
+  completedParts: number
+  maxDurationSeconds: number
+  assetStatus: string
+  assetUrl: string
+  error: string
+
+shape MediaDeleteResult
+  ok: bool
+  assetId: string
+  message: string
+  error: string
+
+shape MediaCaptureItem
+  captureId: string
+  mode: string
+  modeLabel: string
+  quality: string
+  qualityLabel: string
+  purposeKey: string
+  purposeLabel: string
+  fileName: string
+  contentType: string
+  estimatedBytes: number
+  estimatedSizeLabel: string
+  durationSeconds: number
+  altText: string
+  caption: string
+  appFilePath: string
+  exifStripped: bool
+  moderationPending: bool
+  status: string
+  assetId: string
+  capturedAtLabel: string
+
+shape MediaCaptureStateResult
+  captures: MediaCaptureItem[]
+  limits: MediaLimitsSummary
+  cameraBridgePhase: string
+  cameraBridgeReady: bool
+  error: string
+
+shape MediaCaptureSubmitResult
+  ok: bool
+  captureId: string
+  assetId: string
+  uploadId: string
+  stage: string
+  exifStripped: bool
+  moderationPending: bool
+  message: string
+  error: string
+
+shape MediaTrimSpecResult
+  ok: bool
+  valid: bool
+  assetId: string
+  purposeKey: string
+  purposeLabel: string
+  startMs: number
+  endMs: number
+  sourceDurationMs: number
+  trimmedDurationMs: number
+  trimmedDurationLabel: string
+  maxAllowedMs: number
+  maxAllowedLabel: string
+  withinLimit: bool
+  bridgeModuleName: string
+  bridgePhase: string
+  bridgeReady: bool
+  bridgeStatusLabel: string
+  canExecuteOnDevice: bool
+  validationMessage: string
+  error: string
+
+shape MediaNativeTrimResult
+  ok: bool
+  valid: bool
+  outputUri: string
+  startMs: number
+  endMs: number
+  durationMs: number
+  mode: string
+  platform: string
+  fallback: bool
+  validationMessage: string
+  error: string
+
+fn mediaToNum(raw: string, fallback: number): number =
+  match parseNumber(raw) { case some(v) => v, case none => fallback }
+
+component MediaLibraryScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state filterKind = "all"
+  state lookupAssetId = ""
+  state deleteTargetId = ""
+  state deleteTargetLabel = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource lib = mediaLoadLibrary(filterKind, isMinor, authGen) when authGen > 0 as shape MediaLibraryResult else empty()
+
+  mutation lookupOp as shape MediaAssetLookupResult refreshes lib then afterLookup
+  mutation deleteOp as shape MediaDeleteResult refreshes lib then afterDelete
+
+  derive busy = pending(lookupOp) or pending(deleteOp)
+
+  action setFilter(nextKind: string)
+    filterKind = nextKind
+
+  action reloadLibrary
+    noticeMsg = ""
+    noticeIsError = false
+    refresh lib
+
+  action editLookupAssetId(v: string)
+    lookupAssetId = v
+
+  action submitLookup
+    if not busy
+      let cleanId = lookupAssetId.trim()
+      if cleanId == ""
+        noticeMsg = "取得するアセットIDを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send lookupOp = mediaLookupAsset(cleanId, isMinor)
+
+  action afterLookup
+    match lookupOp
+      case some(res)
+        if res.ok and res.found
+          lookupAssetId = ""
+          noticeMsg = `アセット「${res.asset.fileName}」をライブラリに追加しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action copyAssetId(assetId: string)
+    copyText(assetId)
+    noticeMsg = `アセットID (${assetId}) をコピーしました。`
+    noticeIsError = false
+
+  action askDeleteAsset(assetId: string, fileName: string)
+    if not busy and assetId != ""
+      deleteTargetId = assetId
+      deleteTargetLabel = fileName != "" ? fileName : assetId
+      showModal("media-delete-dialog")
+
+  action confirmDeleteAsset
+    if not busy and deleteTargetId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteOp = mediaDeleteAsset(deleteTargetId)
+
+  action afterDelete
+    match deleteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          deleteTargetId = ""
+          deleteTargetLabel = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="media-library-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="media-lib-back"
+          image "symbol:back"
+        text "メディア管理" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/me/media/upload") aria-label="アップロード" testId="media-lib-header-upload"
+          image "symbol:add"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="media-lib-notice")
+          ActionNotice(message=lib.error, isError=true, noticeId="media-lib-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護メディア設定", subtitle=lib.limits.moderationNote, badge="保護中", cardId="media-lib-minor-card")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="media-lib-nav-links"
+            button press=openRoute("/me/media/upload") buttonStyle="filled" testId="media-lib-go-upload"
+              image "symbol:add" font-size="-exact-subheadline"
+              text "アップロード"
+            button press=openRoute("/me/media/capture") buttonStyle="bordered" testId="media-lib-go-capture"
+              image "symbol:camera" font-size="-exact-subheadline"
+              text "カメラ撮影"
+            button press=openRoute("/me/media/trim") buttonStyle="bordered" testId="media-lib-go-trim"
+              image "symbol:play" font-size="-exact-subheadline"
+              text "動画トリム"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="media-lib-quota-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 8rem" min-width=0
+                image "symbol:info" font-size="1.125rem" color="accent.fill" aria-hidden=true
+                text "保存容量とフォーマット上限" font="-exact-headline" color="text.primary" min-width=0
+              text `${lib.quota.usagePercent}% 使用中` font="-exact-caption1" font-weight=700 color="accent.fill"
+            StatRow(label="使用中 / 24時間上限", value=`${lib.quota.usedLabel} / ${lib.quota.dailyQuotaLabel}`)
+            StatRow(label="未添付スロット", value=`${lib.quota.unusedLabel} / ${lib.quota.unusedQuotaLabel}`)
+            StatRow(label="残り利用可能容量", value=lib.quota.remainingLabel)
+            StatRow(label="画像 / 動画 / 音声上限", value=`${lib.limits.maxImageLabel} / ${lib.limits.maxVideoLabel} / ${lib.limits.maxAudioLabel}`)
+            StatRow(label="録画秒数上限 (Story / Short / 動画)", value=`${lib.limits.maxStorySeconds}s / ${lib.limits.maxShortSeconds}s / ${lib.limits.maxVideoSeconds}s`)
+            text `対応画像: ${lib.limits.supportedImageTypes}` font="-exact-caption1" color="text.secondary" min-width=0
+            text `対応動画・音声: ${lib.limits.supportedVideoTypes} · ${lib.limits.supportedAudioTypes}` font="-exact-caption1" color="text.secondary" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="media-lib-lookup-card"
+            text "アセットIDから取得・確認" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=lookupAssetId input=editLookupAssetId submit=submitLookup placeholder="例: asset_12345" aria-label="アセットID" autocapitalize="none" autocorrect="off" flex="1 1 10rem" min-width=0 testId="media-lib-lookup-input"
+              button press=submitLookup buttonStyle="bordered" testId="media-lib-lookup-btn"
+                image "symbol:search" font-size="-exact-subheadline"
+                text (pending(lookupOp) ? "確認中..." : "取得")
+
+          row flex-wrap="wrap" align-items="center" gap=8 min-width=0 testId="media-lib-filters"
+            button press=setFilter("all") buttonStyle=(filterKind == "all" ? "filled" : "bordered") testId="media-lib-filter-all"
+              text `すべて (${lib.quota.assetCount})`
+            button press=setFilter("image") buttonStyle=(filterKind == "image" ? "filled" : "bordered") testId="media-lib-filter-image"
+              text "画像"
+            button press=setFilter("video") buttonStyle=(filterKind == "video" ? "filled" : "bordered") testId="media-lib-filter-video"
+              text "動画"
+            button press=setFilter("audio") buttonStyle=(filterKind == "audio" ? "filled" : "bordered") testId="media-lib-filter-audio"
+              text "音声"
+            button press=setFilter("file") buttonStyle=(filterKind == "file" ? "filled" : "bordered") testId="media-lib-filter-file"
+              text "ファイル"
+            button press=setFilter("processing") buttonStyle=(filterKind == "processing" ? "filled" : "bordered") testId="media-lib-filter-processing"
+              text `処理中 (${lib.quota.processingCount})`
+            button press=reloadLibrary buttonStyle="borderless" aria-label="再読み込み" testId="media-lib-refresh"
+              image "symbol:refresh"
+
+          if pending(lib) and lib.assets.length == 0
+            column padding=20 align-items="center" min-width=0 testId="media-lib-loading"
+              text "メディア一覧を読み込み中..." font="-exact-subheadline" color="text.secondary"
+          else if lib.assets.length == 0
+            EmptyState(symbol="symbol:photo", title="メディアがまだありません", message="写真・動画をアップロードするか、上のフォームから既存アセットIDを取得してください。")
+              button press=openRoute("/me/media/upload") testId="media-lib-empty-upload"
+                text "アップロードを開始"
+          else
+            column gap=10 min-width=0 testId="media-lib-list"
+              for item in lib.assets key=item.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`media-asset-${item.id}`
+                  if item.previewUrl != "" and (item.kindKey == "image" or item.kindKey == "video")
+                    image item.previewUrl alt=item.fileName width="100%" height=140 object-fit="cover" border-radius=10
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 10rem" min-width=0
+                      image (item.kindKey == "video" ? "symbol:play" : (item.kindKey == "audio" ? "symbol:microphone" : "symbol:photo")) font-size="1.125rem" color="accent.fill" aria-hidden=true
+                      text item.fileName font="-exact-headline" color="text.primary" min-width=0
+                    text item.statusLabel font="-exact-caption1" font-weight=700 color=(item.statusKey == "failed" ? "status.danger" : (item.statusKey == "ready" ? "status.success" : "accent.fill"))
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    text `${item.kindLabel} · ${item.sizeLabel}` font="-exact-caption1" color="text.secondary"
+                    if item.purposeLabel != ""
+                      text item.purposeLabel font="-exact-caption1" color="accent.fill"
+                    if item.durationLabel != ""
+                      text `長さ ${item.durationLabel}` font="-exact-caption1" color="text.secondary"
+                    if item.createdAtLabel != ""
+                      text item.createdAtLabel font="-exact-caption1" color="text.secondary"
+                  text `ID: ${item.id} · ${item.moderationLabel}` font="-exact-caption2" color="text.secondary" min-width=0
+                  if item.errorMessage != ""
+                    text item.errorMessage font="-exact-footnote" color="status.danger" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=copyAssetId(item.id) buttonStyle="bordered" testId=`media-copy-id-${item.id}`
+                      text "IDをコピー"
+                    if item.kindKey == "video" or item.kindKey == "audio"
+                      button press=openRoute("/me/media/trim") buttonStyle="bordered" testId=`media-open-trim-${item.id}`
+                        text "トリム確認"
+                    if item.canDelete
+                      button press=askDeleteAsset(item.id, item.fileName) buttonStyle="bordered" destructive=true testId=`media-delete-btn-${item.id}`
+                        text "削除"
+
+      dialog id="media-delete-dialog" role="alertdialog" aria-label="このメディアを削除しますか？"
+        text `「${deleteTargetLabel}」を削除します。投稿やプロフィール等で使用中のアセットは削除できません。`
+        button press=confirmDeleteAsset destructive=true commandfor="media-delete-dialog" command="close" testId="media-delete-confirm"
+          text "削除する"
+        button commandfor="media-delete-dialog" command="close" testId="media-delete-cancel"
+          text "キャンセル"
+
+component MediaCaptureScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state mode = "photo"
+  state quality = "standard"
+  state purposeKey = "note_image"
+  state fileName = "capture.jpg"
+  state contentType = "image/jpeg"
+  state sizeBytesText = "1048576"
+  state durationText = "15"
+  state caption = ""
+  state altText = ""
+  state appFilePath = "app:/captures/capture.jpg"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource capState = mediaLoadCaptureState(isMinor, authGen) when authGen > 0 as shape MediaCaptureStateResult else empty()
+
+  mutation captureOp as shape MediaCaptureSubmitResult refreshes capState then afterCapture
+
+  action selectMode(nextMode: string)
+    mode = nextMode
+    noticeMsg = ""
+    noticeIsError = false
+    if nextMode == "video"
+      purposeKey = "note_video"
+      fileName = "capture.mp4"
+      contentType = "video/mp4"
+      appFilePath = "app:/captures/capture.mp4"
+    else
+      purposeKey = "note_image"
+      fileName = "capture.jpg"
+      contentType = "image/jpeg"
+      appFilePath = "app:/captures/capture.jpg"
+
+  action selectQuality(nextQuality: string)
+    quality = nextQuality
+
+  action pickPurpose(v: string)
+    purposeKey = v
+
+  action editFileName(v: string)
+    fileName = v
+
+  action editContentType(v: string)
+    contentType = v
+
+  action editSizeBytes(v: string)
+    sizeBytesText = v
+
+  action editDuration(v: string)
+    durationText = v
+
+  action editCaption(v: string)
+    caption = v
+
+  action editAltText(v: string)
+    altText = v
+
+  action editAppPath(v: string)
+    appFilePath = v
+
+  action submitCapture(uploadNow: bool)
+    if not pending(captureOp)
+      noticeMsg = ""
+      noticeIsError = false
+      let sz = mediaToNum(sizeBytesText, 0)
+      let dur = mode == "video" ? mediaToNum(durationText, 0) : 0
+      send captureOp = mediaRegisterCapture(mode, quality, purposeKey, fileName, contentType, sz, dur, caption, altText, appFilePath, uploadNow, isMinor, time.epochAtZero + performanceNow())
+
+  action afterCapture
+    match captureOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          caption = ""
+          altText = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="media-capture-screen"
+      SubRouteHeader(title="メディア撮影・取り込み", back=back, backId="media-capture-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="media-capture-notice")
+          ActionNotice(message=capState.error, isError=true, noticeId="media-capture-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護撮影ポリシー", subtitle="位置情報・EXIFメタデータは送信前に必ず除去され、アップロード時にはモデレーション確認が適用されます。", badge="保護中", cardId="media-capture-minor-card")
+
+          column padding=16 border-radius=14 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="media-capture-surface-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=8 flex="1 1 8rem" min-width=0
+                image (mode == "video" ? "symbol:play" : "symbol:camera") font-size="1.5rem" color="accent.fill" aria-hidden=true
+                text (mode == "video" ? "動画カメラ・ピッカー" : "写真カメラ・ピッカー") font="-exact-headline" color="text.primary" min-width=0
+              text (capState.cameraBridgeReady ? "実機カメラ有効" : `カメラ準備中 (${capState.cameraBridgePhase})`) font="-exact-caption1" font-weight=700 color="accent.fill"
+            text "写真・動画の撮影メタデータ、画質プリセット、Altテキストを設定してアップロードキューへ送ります。実機カメラ映像プレビューは Phase 3 ネイティブブリッジで接続されます。" font="-exact-footnote" color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="media-capture-mode-switch"
+              button press=selectMode("photo") buttonStyle=(mode == "photo" ? "filled" : "bordered") testId="media-capture-mode-photo"
+                image "symbol:photo" font-size="-exact-subheadline"
+                text "写真モード"
+              button press=selectMode("video") buttonStyle=(mode == "video" ? "filled" : "bordered") testId="media-capture-mode-video"
+                image "symbol:play" font-size="-exact-subheadline"
+                text "動画モード"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="media-capture-form-card"
+            text "画質・メタデータ設定" font="-exact-headline" color="text.primary" min-width=0
+
+            row flex-wrap="wrap" gap=8 min-width=0 testId="media-capture-quality-row"
+              button press=selectQuality("standard") buttonStyle=(quality == "standard" ? "filled" : "bordered") testId="media-capture-q-standard"
+                text "標準"
+              button press=selectQuality("high") buttonStyle=(quality == "high" ? "filled" : "bordered") testId="media-capture-q-high"
+                text "高画質"
+              button press=selectQuality("data_saver") buttonStyle=(quality == "data_saver" ? "filled" : "bordered") testId="media-capture-q-saver"
+                text "通信節約"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "アップロード用途" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=purposeKey change=pickPurpose aria-label="アップロード用途" testId="media-capture-purpose" min-width=0
+                option "ノート画像" value="note_image"
+                option "ノート動画" value="note_video"
+                option "ストーリー" value="story"
+                option "ショート動画" value="short"
+                option "長尺動画" value="video"
+                option "チャット画像" value="chat_image"
+                option "チャット動画" value="chat_video"
+                option "場所写真" value="place_photo"
+                option "モーメント" value="moment"
+
+            text "ファイル名" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=fileName input=editFileName placeholder="例: capture.jpg" aria-label="ファイル名" autocapitalize="none" autocorrect="off" testId="media-capture-filename"
+
+            text "MIMEタイプ" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=contentType input=editContentType placeholder="例: image/jpeg" aria-label="MIMEタイプ" autocapitalize="none" autocorrect="off" testId="media-capture-mime"
+
+            text "サイズ (bytes)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=sizeBytesText input=editSizeBytes inputmode="numeric" placeholder="例: 1048576" aria-label="ファイルサイズ" testId="media-capture-size"
+
+            if mode == "video"
+              text "再生時間 (秒)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=durationText input=editDuration inputmode="numeric" placeholder="例: 15" aria-label="再生時間" testId="media-capture-duration"
+
+            text "ローカルパス (app:/... 任意)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=appFilePath input=editAppPath placeholder="app:/captures/capture.jpg" aria-label="ローカルファイルパス" autocapitalize="none" autocorrect="off" testId="media-capture-app-path"
+
+            text "代替テキスト (Alt · 300文字以内)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=altText input=editAltText maxlength=300 placeholder="画像や動画の内容を説明するテキスト" aria-label="代替テキスト" testId="media-capture-alt"
+
+            text "キャプション (500文字以内)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=caption input=editCaption rows=2 maxlength=500 placeholder="投稿に添えるひとこと" aria-label="キャプション" testId="media-capture-caption"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=submitCapture(true) buttonStyle="filled" testId="media-capture-upload-btn"
+                text (pending(captureOp) ? "送信中..." : "アップロードを予約・実行")
+              button press=submitCapture(false) buttonStyle="bordered" testId="media-capture-stage-btn"
+                text "下書きとして保存"
+
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/me/media/trim") buttonStyle="bordered" testId="media-capture-go-trim"
+              text "トリム範囲を確認"
+            button press=openRoute("/me/media/upload") buttonStyle="bordered" testId="media-capture-go-upload"
+              text "アップロードキューへ"
+
+          column gap=10 min-width=0 testId="media-capture-history-list"
+            text `記録済みキャプチャ (${capState.captures.length}件)` font="-exact-headline" color="text.primary" min-width=0
+            if capState.captures.length == 0
+              text "まだ記録されたキャプチャはありません。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              for cap in capState.captures key=cap.captureId
+                column padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`media-capture-item-${cap.captureId}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${cap.modeLabel} · ${cap.fileName}` font="-exact-subheadline" font-weight=700 color="text.primary" flex="1 1 8rem" min-width=0
+                    text cap.status font="-exact-caption1" font-weight=700 color="accent.fill"
+                  text `${cap.purposeLabel} · ${cap.qualityLabel} · ${cap.estimatedSizeLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                  if cap.altText != ""
+                    text `Alt: ${cap.altText}` font="-exact-caption1" color="text.primary" min-width=0
+                  if cap.assetId != ""
+                    text `Asset ID: ${cap.assetId}` font="-exact-caption2" color="accent.fill" min-width=0
+
+component MediaTrimScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state assetIdInput = ""
+  state checkedAssetId = ""
+  state sourceUriInput = "app:/media/sample.mp4"
+  state purposeKey = "short"
+  state startMsText = "0"
+  state endMsText = "30000"
+  state sourceDurationMsText = "90000"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  derive startMsNum = mediaToNum(startMsText, 0)
+  derive endMsNum = mediaToNum(endMsText, 0)
+  derive sourceDurationMsNum = mediaToNum(sourceDurationMsText, 0)
+
+  resource trimSpec = mediaCheckTrimSpec(checkedAssetId, purposeKey, startMsNum, endMsNum, sourceDurationMsNum, isMinor) when authGen > 0 as shape MediaTrimSpecResult else empty()
+
+  mutation lookupClipOp as shape MediaAssetLookupResult then afterLookupClip
+  mutation validateOp as shape MediaTrimSpecResult then afterValidate
+  mutation nativeTrimOp as shape MediaNativeTrimResult then afterNativeTrim
+
+  action editAssetId(v: string)
+    assetIdInput = v
+
+  action editSourceUri(v: string)
+    sourceUriInput = v
+
+  action pickPurpose(v: string)
+    purposeKey = v
+
+  action editStartMs(v: string)
+    startMsText = v
+
+  action editEndMs(v: string)
+    endMsText = v
+
+  action editSourceDurationMs(v: string)
+    sourceDurationMsText = v
+
+  action nudgeStart(delta: number)
+    let next = startMsNum + delta
+    startMsText = next < 0 ? "0" : `${next}`
+
+  action nudgeEnd(delta: number)
+    let next = endMsNum + delta
+    endMsText = next < 0 ? "0" : `${next}`
+
+  action snapToLimit
+    let targetEnd = startMsNum + trimSpec.maxAllowedMs
+    let capped = sourceDurationMsNum > 0 and targetEnd > sourceDurationMsNum ? sourceDurationMsNum : targetEnd
+    endMsText = `${capped}`
+
+  action loadClipFromServer
+    if not pending(lookupClipOp)
+      let clean = assetIdInput.trim()
+      if clean == ""
+        noticeMsg = "クリップのアセットIDを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        checkedAssetId = clean
+        send lookupClipOp = mediaLookupAsset(clean, isMinor)
+
+  action afterLookupClip
+    match lookupClipOp
+      case some(res)
+        if res.ok and res.found
+          if res.asset.durationSeconds > 0
+            sourceDurationMsText = `${res.asset.durationSeconds * 1000}`
+          noticeMsg = `「${res.asset.fileName}」の情報を取得しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action runValidation
+    if not pending(validateOp)
+      noticeMsg = ""
+      noticeIsError = false
+      let nextAssetId = assetIdInput.trim()
+      checkedAssetId = nextAssetId
+      send validateOp = mediaCheckTrimSpec(nextAssetId, purposeKey, startMsNum, endMsNum, sourceDurationMsNum, isMinor)
+
+  action afterValidate
+    match validateOp
+      case some(res)
+        noticeMsg = res.validationMessage
+        noticeIsError = not res.valid
+      case none
+        noticeMsg = ""
+
+  action runNativeTrim
+    if not pending(nativeTrimOp)
+      noticeMsg = ""
+      noticeIsError = false
+      let nextAssetId = assetIdInput.trim()
+      checkedAssetId = nextAssetId
+      send nativeTrimOp = mediaRunNativeTrim(nextAssetId, purposeKey, sourceUriInput.trim(), startMsNum, endMsNum, sourceDurationMsNum, isMinor)
+
+  action afterNativeTrim
+    match nativeTrimOp
+      case some(res)
+        if res.ok
+          noticeMsg = `${res.validationMessage}${res.outputUri != "" ? ` · ${res.outputUri}` : ""}`
+          noticeIsError = false
+        else
+          noticeMsg = res.error != "" ? res.error : res.validationMessage
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="media-trim-screen"
+      SubRouteHeader(title="動画・音声トリム", back=back, backId="media-trim-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="media-trim-notice")
+          ActionNotice(message=trimSpec.error, isError=true, noticeId="media-trim-error")
+
+          column padding=14 border-radius=14 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="media-trim-native-placeholder"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 8rem" min-width=0
+                image "symbol:play" font-size="1.25rem" color="accent.fill" aria-hidden=true
+                text "tokuly-trim ネイティブブリッジ" font="-exact-headline" color="text.primary" min-width=0
+              text (trimSpec.bridgeReady ? "準備完了" : "Phase 3 待機中") font="-exact-caption1" font-weight=700 color="accent.fill"
+            StatRow(label="モジュール名", value=(trimSpec.bridgeModuleName != "" ? trimSpec.bridgeModuleName : "tokuly-trim"))
+            StatRow(label="ブリッジ状態", value=trimSpec.bridgeStatusLabel)
+            text "Exact ネイティブ tokuly-trim モジュール経由で範囲検証・動画切り出しを実行します。" font="-exact-footnote" color="text.secondary" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="media-trim-source-card"
+            text "対象クリップと用途" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=assetIdInput input=editAssetId placeholder="アセットID (任意 例: asset_vid_1)" aria-label="ソースアセットID" autocapitalize="none" autocorrect="off" flex="1 1 10rem" min-width=0 testId="media-trim-asset-input"
+              button press=loadClipFromServer buttonStyle="bordered" testId="media-trim-load-asset"
+                text (pending(lookupClipOp) ? "読込中..." : "長さ取得")
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "出力先の用途" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=purposeKey change=pickPurpose aria-label="トリム用途" testId="media-trim-purpose" min-width=0
+                option "ストーリー (最大60秒)" value="story"
+                option "ショート動画 (最大180秒)" value="short"
+                option "動画投稿" value="video"
+                option "チャット動画" value="chat_video"
+                option "ノート動画" value="note_video"
+                option "ボイスメッセージ" value="chat_audio"
+                option "プロフィール動画 (15秒)" value="avatar_video"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="media-trim-range-card"
+            text "トリム範囲 (ミリ秒)" font="-exact-headline" color="text.primary" min-width=0
+
+            text "元クリップ全体の長さ (ms)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=sourceDurationMsText input=editSourceDurationMs inputmode="numeric" placeholder="例: 90000" aria-label="元クリップの長さ" testId="media-trim-source-ms"
+
+            text "開始位置 startMs (ms)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=startMsText input=editStartMs inputmode="numeric" placeholder="0" aria-label="開始ミリ秒" testId="media-trim-start-ms"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=nudgeStart(-1000) buttonStyle="bordered" testId="media-trim-start-minus"
+                text "-1秒"
+              button press=nudgeStart(1000) buttonStyle="bordered" testId="media-trim-start-plus"
+                text "+1秒"
+
+            text "終了位置 endMs (ms)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=endMsText input=editEndMs inputmode="numeric" placeholder="30000" aria-label="終了ミリ秒" testId="media-trim-end-ms"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=nudgeEnd(-1000) buttonStyle="bordered" testId="media-trim-end-minus"
+                text "-1秒"
+              button press=nudgeEnd(1000) buttonStyle="bordered" testId="media-trim-end-plus"
+                text "+1秒"
+              button press=snapToLimit buttonStyle="bordered" testId="media-trim-snap-limit"
+                text "上限長に合わせる"
+
+            StatRow(label="切り出し長さ", value=`${trimSpec.trimmedDurationLabel} (${trimSpec.trimmedDurationMs} ms)`)
+            StatRow(label="用途別の上限", value=`${trimSpec.maxAllowedLabel} (${trimSpec.maxAllowedMs} ms)`)
+            row flex-wrap="wrap" align-items="center" gap=6 min-width=0 testId="media-trim-validation-status"
+              image (trimSpec.valid ? "symbol:checkmark" : "symbol:alert") font-size="1rem" color=(trimSpec.valid ? "status.success" : "status.danger") aria-hidden=true
+              text trimSpec.validationMessage font="-exact-footnote" color=(trimSpec.valid ? "status.success" : "status.danger") flex="1 1 10rem" min-width=0
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=runValidation buttonStyle="bordered" testId="media-trim-validate-btn"
+                text (pending(validateOp) ? "検証中..." : "トリム仕様を確定チェック")
+              button press=runNativeTrim buttonStyle="filled" testId="media-trim-run-btn"
+                text (pending(nativeTrimOp) ? "トリム実行中..." : "ネイティブトリム実行")
+            text "ソース動画URI (app:/ またはファイルURL)" font="-exact-caption1" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=sourceUriInput input=editSourceUri placeholder="app:/media/sample.mp4" aria-label="ソース動画URI" autocapitalize="none" autocorrect="off" testId="media-trim-source-uri"
+
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/me/media/upload") buttonStyle="bordered" testId="media-trim-go-upload"
+              text "アップロードへ進む"
+            button press=openRoute("/me/media") buttonStyle="bordered" testId="media-trim-go-library"
+              text "ライブラリに戻る"
+
+component MediaUploadScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state purposeKey = "note_image"
+  state fileName = "photo.jpg"
+  state contentType = "image/jpeg"
+  state sizeBytesText = "524288"
+  state appFilePath = "app:/uploads/photo.jpg"
+  state sha256 = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource queueData = mediaLoadUploadQueue(isMinor, authGen) when authGen > 0 as shape MediaUploadQueueResult else empty()
+
+  mutation uploadOp as shape MediaUploadActionResult refreshes queueData then afterUpload
+  mutation reserveOp as shape MediaUploadActionResult refreshes queueData then afterReserve
+  mutation completeOp as shape MediaUploadActionResult refreshes queueData then afterComplete
+  mutation abortOp as shape MediaUploadActionResult refreshes queueData then afterAbort
+
+  derive busy = pending(uploadOp) or pending(reserveOp) or pending(completeOp) or pending(abortOp)
+
+  action pickPurpose(v: string)
+    purposeKey = v
+
+  action editFileName(v: string)
+    fileName = v
+
+  action editContentType(v: string)
+    contentType = v
+
+  action applyMimePreset(mime: string, sampleName: string, defaultPurpose: string)
+    contentType = mime
+    fileName = sampleName
+    purposeKey = defaultPurpose
+
+  action editSizeBytes(v: string)
+    sizeBytesText = v
+
+  action editAppPath(v: string)
+    appFilePath = v
+
+  action editSha256(v: string)
+    sha256 = v
+
+  action submitExecuteUpload
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let sz = mediaToNum(sizeBytesText, 0)
+      send uploadOp = mediaExecuteUpload(purposeKey, fileName, contentType, sz, appFilePath, sha256, isMinor, time.epochAtZero + performanceNow())
+
+  action afterUpload
+    match uploadOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.stage == "ready" ? `アップロード完了: ${res.assetId}` : `アップロード処理中 (${res.stageLabel}): ${res.uploadId}`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action submitReserveOnly
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let sz = mediaToNum(sizeBytesText, 0)
+      send reserveOp = mediaCreateUpload(purposeKey, fileName, contentType, sz, sha256, isMinor, time.epochAtZero + performanceNow())
+
+  action afterReserve
+    match reserveOp
+      case some(res)
+        if res.ok
+          noticeMsg = `スロット予約完了 (${res.stageLabel}): ${res.uploadId}`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action completeJob(uploadId: string)
+    if not busy and uploadId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send completeOp = mediaCompleteUpload(uploadId, time.epochAtZero + performanceNow())
+
+  action afterComplete
+    match completeOp
+      case some(res)
+        if res.ok
+          noticeMsg = `アップロードを確定しました (${res.stageLabel})`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action abortJob(uploadId: string)
+    if not busy and uploadId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send abortOp = mediaAbortUpload(uploadId, time.epochAtZero + performanceNow())
+
+  action afterAbort
+    match abortOp
+      case some(res)
+        if res.ok
+          noticeMsg = `アップロード (${res.uploadId}) を中止しました。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action copyJobAssetId(assetId: string)
+    copyText(assetId)
+    noticeMsg = `アセットID (${assetId}) をコピーしました。`
+    noticeIsError = false
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="media-upload-screen"
+      SubRouteHeader(title="メディアアップロード", back=back, backId="media-upload-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="media-upload-notice")
+          ActionNotice(message=queueData.error, isError=true, noticeId="media-upload-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護アップロード制限", subtitle=`画像上限 ${queueData.limits.maxImageLabel} / 動画上限 ${queueData.limits.maxVideoLabel} / 音声上限 ${queueData.limits.maxAudioLabel}。位置情報インポートは無効です。`, badge="制限適用", cardId="media-upload-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="media-upload-form"
+            text "アップロードジョブを作成" font="-exact-headline" color="text.primary" min-width=0
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "用途 (AssetPurpose)" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=purposeKey change=pickPurpose aria-label="用途" testId="media-upload-purpose" min-width=0
+                option "ノート画像" value="note_image"
+                option "ノート動画" value="note_video"
+                option "動画" value="video"
+                option "ショート動画" value="short"
+                option "ストーリー" value="story"
+                option "チャット画像" value="chat_image"
+                option "チャット動画" value="chat_video"
+                option "ボイスメッセージ" value="chat_audio"
+                option "チャットファイル" value="chat_file"
+                option "アバター" value="avatar"
+                option "バナー" value="banner"
+                option "サムネイル" value="thumbnail"
+                option "字幕" value="subtitle"
+                option "場所写真" value="place_photo"
+                option "モーメント" value="moment"
+                if not isMinor
+                  option "位置履歴インポート" value="location_import"
+
+            row flex-wrap="wrap" gap=6 min-width=0 testId="media-upload-mime-presets"
+              button press=applyMimePreset("image/jpeg", "photo.jpg", "note_image") buttonStyle="bordered" testId="media-upload-preset-jpeg"
+                text "JPEG"
+              button press=applyMimePreset("image/png", "image.png", "note_image") buttonStyle="bordered" testId="media-upload-preset-png"
+                text "PNG"
+              button press=applyMimePreset("video/mp4", "clip.mp4", "short") buttonStyle="bordered" testId="media-upload-preset-mp4"
+                text "MP4"
+              button press=applyMimePreset("audio/aac", "voice.m4a", "chat_audio") buttonStyle="bordered" testId="media-upload-preset-aac"
+                text "AAC"
+
+            text "ファイル名" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=fileName input=editFileName placeholder="例: clip.mp4" aria-label="ファイル名" autocapitalize="none" autocorrect="off" testId="media-upload-filename"
+
+            text "MIMEタイプ" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=contentType input=editContentType placeholder="例: video/mp4" aria-label="MIMEタイプ" autocapitalize="none" autocorrect="off" testId="media-upload-mime"
+
+            text "ファイルサイズ (bytes)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=sizeBytesText input=editSizeBytes inputmode="numeric" placeholder="例: 524288" aria-label="ファイルサイズ" testId="media-upload-size"
+
+            text "ローカルファイルパス (app:/...)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=appFilePath input=editAppPath placeholder="app:/uploads/photo.jpg" aria-label="ローカルファイルパス" autocapitalize="none" autocorrect="off" testId="media-upload-app-path"
+
+            text "SHA-256 ハッシュ (任意・64桁16進数)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=sha256 input=editSha256 placeholder="省略可" aria-label="SHA-256ハッシュ" autocapitalize="none" autocorrect="off" testId="media-upload-sha256"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=submitExecuteUpload buttonStyle="filled" testId="media-upload-submit"
+                text (pending(uploadOp) ? "アップロード中..." : "アップロードを実行")
+              button press=submitReserveOnly buttonStyle="bordered" testId="media-upload-reserve"
+                text (pending(reserveOp) ? "予約中..." : "スロットのみ予約")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="media-upload-queue-summary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "アップロードキュー" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              text `進行中 ${queueData.activeCount} · 完了 ${queueData.completedCount}` font="-exact-caption1" font-weight=700 color="accent.fill"
+            if queueData.jobs.length == 0
+              text "キューにジョブはまだありません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="media-upload-queue-empty"
+            else
+              column gap=10 min-width=0 testId="media-upload-queue-list"
+                for job in queueData.jobs key=job.jobId
+                  column padding=12 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`media-upload-job-${job.jobId}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text job.fileName font="-exact-subheadline" font-weight=700 color="text.primary" flex="1 1 8rem" min-width=0
+                      text job.stageLabel font="-exact-caption1" font-weight=700 color=(job.stage == "failed" ? "status.danger" : (job.stage == "ready" ? "status.success" : "accent.fill"))
+                    text `${job.purposeLabel} · ${job.sizeLabel} · ${job.contentType}` font="-exact-caption1" color="text.secondary" min-width=0
+                    if job.partCount > 0
+                      text `チャンク分割: ${job.completedParts} / ${job.partCount} パート (${job.partSizeBytes}B/part)` font="-exact-caption1" color="text.secondary" min-width=0
+                    if job.uploadId != ""
+                      text `Upload ID: ${job.uploadId}` font="-exact-caption2" color="text.secondary" min-width=0
+                    if job.assetId != ""
+                      text `Asset ID: ${job.assetId}` font="-exact-caption2" color="accent.fill" min-width=0
+                    if job.error != ""
+                      text job.error font="-exact-footnote" color="status.danger" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if job.stage == "reserved" or job.stage == "parts_pending"
+                        button press=completeJob(job.uploadId) buttonStyle="bordered" testId=`media-upload-complete-${job.jobId}`
+                          text "完了を確定"
+                        button press=abortJob(job.uploadId) buttonStyle="bordered" destructive=true testId=`media-upload-abort-${job.jobId}`
+                          text "中止"
+                      if job.assetId != ""
+                        button press=copyJobAssetId(job.assetId) buttonStyle="bordered" testId=`media-upload-copy-${job.jobId}`
+                          text "Asset IDをコピー"
+
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/me/media") buttonStyle="bordered" testId="media-upload-go-library"
+              text "メディア一覧を見る"
+            button press=openRoute("/me/media/trim") buttonStyle="bordered" testId="media-upload-go-trim"
+              text "動画トリムを開く"

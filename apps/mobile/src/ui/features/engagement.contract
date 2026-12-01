@@ -1,0 +1,1056 @@
+use EmptyState from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape EngagementEmojiCountItem
+  emoji: string
+  count: number
+  customName: string
+  customImageUrl: string
+  customStaticUrl: string
+  customAnimated: bool
+  customSensitive: bool
+  customAvailable: bool
+  viewerReacted: bool
+
+shape EngagementSummaryResult
+  found: bool
+  subjectType: number
+  subjectKind: string
+  subjectKindLabel: string
+  subjectId: string
+  likeCount: number
+  dislikeCount: number
+  emojiTotal: number
+  distinctEmoji: number
+  commentCount: number
+  bookmarkCount: number
+  shareCount: number
+  bookmarked: bool
+  interactionsEnabled: bool
+  viewerLiked: bool
+  viewerDisliked: bool
+  viewerReactionKind: string
+  viewerReactionEmoji: string
+  viewerEmojisCsv: string
+  allowEmoji: bool
+  allowMultiple: bool
+  allowCustomEmoji: bool
+  allowSensitiveEmoji: bool
+  maxPerPerson: number
+  maxDistinctEmoji: number
+  emojiCounts: EngagementEmojiCountItem[]
+  reportedInSession: bool
+  error: string
+
+shape EngagementCommentItem
+  id: string
+  parentId: string
+  authorId: string
+  authorHandle: string
+  authorName: string
+  authorAvatarUrl: string
+  authorVerified: bool
+  authorBot: bool
+  authorDeleted: bool
+  authorIsChannel: bool
+  text: string
+  stampId: string
+  stampName: string
+  stampImageUrl: string
+  imageUrl: string
+  hasVideoTimestamp: bool
+  videoTimestampSeconds: number
+  videoTimestampLabel: string
+  status: string
+  holdReasonLabel: string
+  likeCount: number
+  dislikeCount: number
+  replyCount: number
+  pinned: bool
+  hearted: bool
+  edited: bool
+  createdAtMs: number
+  createdAtLabel: string
+  replyToName: string
+  viewerLiked: bool
+  viewerDisliked: bool
+  isAuthor: bool
+  canEdit: bool
+  canDelete: bool
+  canModerate: bool
+
+shape EngagementCommentsResult
+  subjectKind: string
+  subjectId: string
+  comments: EngagementCommentItem[]
+  totalCount: number
+  commentsEnabled: bool
+  viewerCanModerate: bool
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape EngagementRepliesResult
+  parentId: string
+  replies: EngagementCommentItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape EngagementPostCommentResult
+  ok: bool
+  commentId: string
+  held: bool
+  error: string
+
+shape EngagementDeleteCommentResult
+  ok: bool
+  removedCount: number
+  error: string
+
+shape EngagementModerateCommentResult
+  ok: bool
+  commentId: string
+  actionKind: string
+  status: string
+  pinned: bool
+  hearted: bool
+  error: string
+
+shape EngagementToggleReactionResult
+  ok: bool
+  likeCount: number
+  dislikeCount: number
+  emojiTotal: number
+  viewerLiked: bool
+  viewerDisliked: bool
+  viewerReactionKind: string
+  viewerReactionEmoji: string
+  error: string
+
+shape EngagementToggleBookmarkResult
+  ok: bool
+  bookmarked: bool
+  bookmarkCount: number
+  error: string
+
+shape EngagementReportResult
+  ok: bool
+  reportId: string
+  status: string
+  error: string
+
+shape EngagementShareResult
+  ok: bool
+  shareCount: number
+  url: string
+  error: string
+
+component ReactionBar
+  props
+    targetKind: string
+    targetId: string
+    authGen: number
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource summary = engagementLoadSummary(targetKind, targetId, authGen) when authGen > 0 and targetId != "" as shape EngagementSummaryResult else empty()
+
+  mutation reactOp as shape EngagementToggleReactionResult refreshes summary then afterReact
+  mutation bookmarkOp as shape EngagementToggleBookmarkResult refreshes summary then afterBookmark
+
+  derive activeNotice = noticeMsg != "" ? noticeMsg : summary.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (summary.error != "")
+
+  action toggleLike
+    if targetId != "" and not pending(reactOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = engagementToggleReaction(targetKind, targetId, "like", "", summary.viewerLiked)
+
+  action toggleDislike
+    if targetId != "" and not pending(reactOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = engagementToggleReaction(targetKind, targetId, "dislike", "", summary.viewerDisliked)
+
+  action toggleEmoji(emoji: string, currentlyReacted: bool)
+    if targetId != "" and emoji != "" and not pending(reactOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = engagementToggleReaction(targetKind, targetId, "emoji", emoji, currentlyReacted)
+
+  action toggleBookmark
+    if targetId != "" and not pending(bookmarkOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send bookmarkOp = engagementToggleBookmark(targetKind, targetId, summary.bookmarked)
+
+  action afterReact
+    match reactOp
+      case some(res)
+        if not res.ok
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action afterBookmark
+    match bookmarkOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.bookmarked ? "ブックマークに保存しました。" : "ブックマークを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column gap=6 min-width=0 testId=`engagement-reaction-bar-${targetKind}-${targetId}`
+      row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+        button press=toggleLike buttonStyle=(summary.viewerLiked ? "filled" : "bordered") aria-label="いいね" testId=`engagement-rb-like-${targetKind}-${targetId}`
+          image "symbol:heart" font-size="-exact-subheadline"
+          text `${summary.likeCount}`
+        button press=toggleDislike buttonStyle=(summary.viewerDisliked ? "filled" : "bordered") aria-label="よくないね" testId=`engagement-rb-dislike-${targetKind}-${targetId}`
+          text (summary.dislikeCount > 0 ? `👎 ${summary.dislikeCount}` : "👎")
+        for chip in summary.emojiCounts key=chip.emoji
+          if chip.customImageUrl != "" and chip.customAvailable and not chip.customSensitive
+            button press=toggleEmoji(chip.emoji, chip.viewerReacted) padding="6px 10px" border-radius=10 background-color=(chip.viewerReacted ? "accent.soft" : "surface.subtle") border-width=1 border-style="solid" border-color=(chip.viewerReacted ? "accent.fill" : "border.hairline") testId=`engagement-rb-emoji-${targetKind}-${targetId}-${chip.emoji}`
+              row align-items="center" gap=4
+                image chip.customImageUrl alt=chip.customName width=18 height=18 object-fit="contain"
+                text `${chip.count}` font="-exact-footnote" color=(chip.viewerReacted ? "accent.fill" : "text.primary")
+          else
+            button press=toggleEmoji(chip.emoji, chip.viewerReacted) buttonStyle=(chip.viewerReacted ? "filled" : "bordered") testId=`engagement-rb-emoji-${targetKind}-${targetId}-${chip.emoji}`
+              text `${chip.emoji} ${chip.count}`
+        button press=toggleBookmark buttonStyle=(summary.bookmarked ? "filled" : "bordered") aria-label="ブックマーク" testId=`engagement-rb-bookmark-${targetKind}-${targetId}`
+          image "symbol:bookmark" font-size="-exact-subheadline"
+          text `${summary.bookmarkCount}`
+      ActionNotice(message=activeNotice, isError=activeIsError, noticeId=`engagement-rb-notice-${targetKind}-${targetId}`)
+
+component EngagementReplyThread
+  props
+    parentId: string
+    parentAuthor: string
+    parentPreview: string
+    scope: string
+    authGen: number
+    askDeleteComment: action
+    askReportComment: action
+    onClose: action
+    onStartReply: action
+    onMutated: action
+
+  state replyCursor = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource repliesData = engagementLoadReplies(parentId, replyCursor, authGen) when authGen > 0 and parentId != "" as shape EngagementRepliesResult else empty()
+  mutation reactReplyOp as shape EngagementToggleReactionResult refreshes repliesData then afterReact
+
+  action loadMoreReplies
+    if repliesData.hasMore and repliesData.nextCursor != ""
+      replyCursor = repliesData.nextCursor
+
+  action toggleReplyLike(replyId: string, activeNow: bool)
+    if replyId != "" and not pending(reactReplyOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactReplyOp = engagementToggleReaction("comment", replyId, "like", "", activeNow)
+
+  action afterReact
+    match reactReplyOp
+      case some(res)
+        if res.ok
+          onMutated()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=10 min-width=0 testId=`engagement-${scope}-replies-panel-${parentId}`
+      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+        column flex="1 1 10rem" min-width=0 gap=2
+          text `${parentAuthor} への返信` font="-exact-headline" color="text.primary" min-width=0
+          if parentPreview != ""
+            text parentPreview font="-exact-caption1" color="text.secondary" min-width=0
+        row flex-wrap="wrap" gap=8 min-width=0
+          button press=onStartReply(parentId, parentAuthor) buttonStyle="bordered" testId=`engagement-${scope}-replies-write-${parentId}`
+            text "返信を書く"
+          button press=onClose buttonStyle="borderless" testId=`engagement-${scope}-replies-close-${parentId}`
+            text "閉じる"
+      ActionNotice(message=(noticeMsg != "" ? noticeMsg : repliesData.error), isError=(noticeMsg != "" ? noticeIsError : (repliesData.error != "")), noticeId=`engagement-${scope}-replies-error-${parentId}`)
+      if pending(repliesData) and repliesData.replies.length == 0
+        text "返信を読み込み中..." font="-exact-caption1" color="text.secondary"
+      else if repliesData.replies.length == 0
+        text "表示できる返信がありません。" font="-exact-caption1" color="text.secondary"
+      else
+        for r in repliesData.replies key=r.id
+          column padding=10 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`engagement-${scope}-reply-${r.id}`
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+              text r.authorName font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+              if r.createdAtLabel != ""
+                text r.createdAtLabel font="-exact-caption2" color="text.secondary"
+            if r.replyToName != ""
+              text `↪ ${r.replyToName}` font="-exact-caption2" color="accent.fill" min-width=0
+            if r.text != ""
+              text r.text white-space="pre-wrap" font="-exact-footnote" color="text.primary" min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              button press=toggleReplyLike(r.id, r.viewerLiked) buttonStyle=(r.viewerLiked ? "filled" : "bordered") testId=`engagement-${scope}-reply-like-${r.id}`
+                image "symbol:heart" font-size="-exact-caption1"
+                text `${r.likeCount}`
+              if r.canDelete
+                button press=askDeleteComment(r.id, r.text) buttonStyle="borderless" destructive=true testId=`engagement-${scope}-reply-delete-${r.id}`
+                  text "削除"
+              if not r.isAuthor
+                button press=askReportComment(r.id, r.authorName) buttonStyle="borderless" testId=`engagement-${scope}-reply-report-${r.id}`
+                  text "通報"
+        if repliesData.hasMore
+          button press=loadMoreReplies buttonStyle="borderless" testId=`engagement-${scope}-replies-more-${parentId}`
+            text "さらに返信を読み込む"
+
+component EngagementCommentSection
+  props
+    kind: string
+    itemId: string
+    authGen: number
+    isMinor: bool
+    scope: string
+    onCommentsChanged: action
+    askDeleteComment: action
+    askReportComment: action
+    openRoute: action
+
+  state sortMode = "top"
+  state cursor = ""
+  state draftText = ""
+  state replyToId = ""
+  state replyToAuthor = ""
+  state expandedReplyParentId = ""
+  state expandedReplyAuthor = ""
+  state expandedReplyPreview = ""
+  state replyRefreshBump = 0
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource commentsData = engagementLoadComments(kind, itemId, sortMode, cursor, authGen) when authGen > 0 and itemId != "" as shape EngagementCommentsResult else empty()
+
+  mutation postOp as shape EngagementPostCommentResult refreshes commentsData then afterPost
+  mutation reactCommentOp as shape EngagementToggleReactionResult refreshes commentsData then afterCommentReact
+  mutation moderateOp as shape EngagementModerateCommentResult refreshes commentsData then afterModerate
+
+  derive activeNotice = noticeMsg != "" ? noticeMsg : commentsData.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (commentsData.error != "")
+  derive resolvedKind = commentsData.subjectKind != "" ? commentsData.subjectKind : kind
+  derive replyAuthGen = authGen + replyRefreshBump
+
+  action setSort(nextSort: string)
+    sortMode = nextSort
+    cursor = ""
+    expandedReplyParentId = ""
+    expandedReplyAuthor = ""
+    expandedReplyPreview = ""
+    noticeMsg = ""
+    noticeIsError = false
+
+  action reloadComments
+    cursor = ""
+    noticeMsg = ""
+    noticeIsError = false
+    refresh commentsData
+    replyRefreshBump = replyRefreshBump + 1
+
+  action loadNextPage
+    if commentsData.hasMore and commentsData.nextCursor != ""
+      cursor = commentsData.nextCursor
+
+  action resetFirstPage
+    cursor = ""
+
+  action editDraft(v: string)
+    draftText = v
+
+  action startReply(parentId: string, authorName: string)
+    replyToId = parentId
+    replyToAuthor = authorName
+    noticeMsg = ""
+    noticeIsError = false
+
+  action cancelReply
+    replyToId = ""
+    replyToAuthor = ""
+
+  action toggleReplies(commentId: string, authorName: string, previewText: string)
+    if expandedReplyParentId == commentId
+      expandedReplyParentId = ""
+      expandedReplyAuthor = ""
+      expandedReplyPreview = ""
+    else
+      expandedReplyParentId = commentId
+      expandedReplyAuthor = authorName
+      expandedReplyPreview = previewText
+
+  action closeReplies
+    expandedReplyParentId = ""
+    expandedReplyAuthor = ""
+    expandedReplyPreview = ""
+
+  action notifyMutated
+    onCommentsChanged()
+
+  action submitComment
+    if not pending(postOp) and itemId != ""
+      let trimmed = draftText.trim()
+      if trimmed == ""
+        noticeMsg = "コメントを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send postOp = engagementPostComment(resolvedKind, itemId, replyToId, trimmed)
+
+  action afterPost
+    match postOp
+      case some(res)
+        if res.ok
+          draftText = ""
+          if replyToId != ""
+            expandedReplyParentId = replyToId
+            expandedReplyAuthor = replyToAuthor
+            expandedReplyPreview = ""
+            replyRefreshBump = replyRefreshBump + 1
+          replyToId = ""
+          replyToAuthor = ""
+          cursor = ""
+          noticeMsg = res.held ? "コメントを送信しました（投稿者の承認後に公開されます）。" : "コメントを投稿しました。"
+          noticeIsError = false
+          onCommentsChanged()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleCommentLike(commentId: string, activeNow: bool)
+    if commentId != "" and not pending(reactCommentOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactCommentOp = engagementToggleReaction("comment", commentId, "like", "", activeNow)
+
+  action toggleCommentDislike(commentId: string, activeNow: bool)
+    if commentId != "" and not pending(reactCommentOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactCommentOp = engagementToggleReaction("comment", commentId, "dislike", "", activeNow)
+
+  action afterCommentReact
+    match reactCommentOp
+      case some(res)
+        if not res.ok
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action moderateComment(actionKind: string, commentId: string)
+    if commentId != "" and not pending(moderateOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send moderateOp = engagementModerateComment(actionKind, commentId)
+
+  action afterModerate
+    match moderateOp
+      case some(res)
+        if res.ok
+          noticeMsg = "コメントを更新しました。"
+          noticeIsError = false
+          onCommentsChanged()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column gap=12 min-width=0 testId=`engagement-${scope}-section`
+      ActionNotice(message=activeNotice, isError=activeIsError, noticeId=`engagement-${scope}-notice`)
+
+      column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId=`engagement-${scope}-header-card`
+        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+          row align-items="center" gap=6 min-width=0 flex="1 1 10rem"
+            image "symbol:messages" font-size="1.125rem" color="accent.fill" aria-hidden=true
+            text `コメント (${commentsData.totalCount})` font="-exact-headline" color="text.primary" min-width=0 testId=`engagement-${scope}-count`
+          button press=reloadComments buttonStyle="borderless" aria-label="コメントを更新" testId=`engagement-${scope}-refresh`
+            image "symbol:refresh"
+        row flex-wrap="wrap" gap=8 min-width=0
+          button press=setSort("top") buttonStyle=(sortMode == "top" ? "filled" : "bordered") testId=`engagement-${scope}-sort-top`
+            text "人気順"
+          button press=setSort("newest") buttonStyle=(sortMode == "newest" ? "filled" : "bordered") testId=`engagement-${scope}-sort-newest`
+            text "新しい順"
+          if cursor != ""
+            button press=resetFirstPage buttonStyle="borderless" testId=`engagement-${scope}-first-page`
+              text "先頭に戻る"
+
+      if commentsData.commentsEnabled or pending(commentsData)
+        column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`engagement-${scope}-composer-card`
+          if replyToId != ""
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0
+              text `${replyToAuthor} への返信` font="-exact-caption1" color="text.secondary" flex="1 1 8rem" min-width=0
+              button press=cancelReply buttonStyle="borderless" testId=`engagement-${scope}-cancel-reply`
+                text "解除"
+          if isMinor
+            text "やさしい言葉づかいを心がけよう。個人情報や連絡先は書かないでね。" font="-exact-caption1" color="accent.fill" min-width=0 testId=`engagement-${scope}-minor-composer-hint`
+          textarea value=draftText input=editDraft rows=2 maxlength=1000 placeholder=(replyToId != "" ? "返信を入力..." : "コメントを書く...") aria-label="コメント入力" min-width=0 testId=`engagement-${scope}-composer`
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            text "1000文字まで" font="-exact-caption2" color="text.secondary"
+            button press=submitComment buttonStyle="filled" testId=`engagement-${scope}-submit`
+              text (pending(postOp) ? "送信中..." : (replyToId != "" ? "返信する" : "投稿する"))
+      else if commentsData.subjectId != ""
+        column padding=14 border-radius=14 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`engagement-${scope}-disabled-card`
+          text "このコンテンツでは現在コメントがオフになっています。" font="-exact-footnote" color="text.secondary" min-width=0
+
+      if pending(commentsData) and commentsData.comments.length == 0
+        column padding=20 align-items="center" min-width=0 testId=`engagement-${scope}-loading`
+          text "コメントを読み込み中..." font="-exact-subheadline" color="text.secondary"
+      else if commentsData.comments.length == 0
+        EmptyState(symbol="symbol:messages", title="まだコメントはありません", message="最初のコメントを投稿してみよう。")
+      else
+        column gap=10 min-width=0 testId=`engagement-${scope}-list`
+          for c in commentsData.comments key=c.id
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(c.pinned ? "accent.fill" : "border.hairline") gap=8 min-width=0 testId=`engagement-${scope}-comment-${c.id}`
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=6 min-width=0
+                row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 10rem" min-width=0
+                  if c.authorHandle != "" and not c.authorIsChannel and not c.authorDeleted
+                    button press=openRoute(`/u/${c.authorHandle}`) buttonStyle="plain" testId=`engagement-${scope}-author-${c.id}`
+                      text c.authorName
+                  else
+                    text c.authorName font="-exact-headline" color="text.primary" min-width=0
+                  if c.authorIsChannel
+                    text "チャンネル" font="-exact-caption2" font-weight=700 color="accent.fill"
+                  if c.authorVerified
+                    image "symbol:checkmark" font-size="0.875rem" color="accent.fill" aria-hidden=true
+                  if c.authorBot
+                    text "Bot" font="-exact-caption2" color="text.secondary"
+                row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                  if c.pinned
+                    row align-items="center" gap=4
+                      image "symbol:pin" font-size="0.75rem" color="accent.fill" aria-hidden=true
+                      text "ピン留め" font="-exact-caption2" font-weight=700 color="accent.fill"
+                  if c.hearted
+                    row align-items="center" gap=4
+                      image "symbol:heart" font-size="0.75rem" color="status.danger" aria-hidden=true
+                      text "投稿者ハート" font="-exact-caption2" font-weight=700 color="status.danger"
+                  if c.status == "held"
+                    text "承認待ち" font="-exact-caption2" font-weight=700 color="accent.fill"
+                  if c.status == "hidden"
+                    text "非表示" font="-exact-caption2" font-weight=700 color="status.danger"
+                  if c.createdAtLabel != ""
+                    text c.createdAtLabel font="-exact-caption2" color="text.secondary"
+                  if c.edited
+                    text "(編集済み)" font="-exact-caption2" color="text.secondary"
+
+              if c.holdReasonLabel != ""
+                text c.holdReasonLabel font="-exact-caption1" color="text.secondary" min-width=0
+              if c.hasVideoTimestamp
+                text `⏱ ${c.videoTimestampLabel}` font="-exact-caption1" font-weight=600 color="accent.fill" min-width=0
+              if c.text != ""
+                text c.text white-space="pre-wrap" font="-exact-body" color="text.primary" min-width=0
+              if c.stampId != ""
+                text (c.stampName != "" ? `スタンプ: ${c.stampName}` : "スタンプ添付") font="-exact-caption1" color="text.secondary" min-width=0
+              if c.imageUrl != "" and not isMinor
+                image c.imageUrl alt="コメント添付画像" width="100%" height=160 object-fit="cover" border-radius=10
+              else if c.imageUrl != ""
+                text "添付画像あり" font="-exact-caption1" color="text.secondary" min-width=0
+
+              row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                button press=toggleCommentLike(c.id, c.viewerLiked) buttonStyle=(c.viewerLiked ? "filled" : "bordered") testId=`engagement-${scope}-like-${c.id}`
+                  image "symbol:heart" font-size="-exact-subheadline"
+                  text `${c.likeCount}`
+                button press=toggleCommentDislike(c.id, c.viewerDisliked) buttonStyle=(c.viewerDisliked ? "filled" : "bordered") testId=`engagement-${scope}-dislike-${c.id}`
+                  text (c.dislikeCount > 0 ? `👎 ${c.dislikeCount}` : "👎")
+                if commentsData.commentsEnabled and c.status == "published"
+                  button press=startReply(c.id, c.authorName) buttonStyle="borderless" testId=`engagement-${scope}-reply-btn-${c.id}`
+                    image "symbol:reply" font-size="-exact-subheadline"
+                    text "返信"
+                if c.replyCount > 0
+                  button press=toggleReplies(c.id, c.authorName, c.text) buttonStyle="borderless" testId=`engagement-${scope}-replies-toggle-${c.id}`
+                    text (expandedReplyParentId == c.id ? "返信を閉じる" : `返信を表示 (${c.replyCount})`)
+                if c.canModerate
+                  button press=moderateComment((c.pinned ? "unpin" : "pin"), c.id) buttonStyle="borderless" testId=`engagement-${scope}-pin-${c.id}`
+                    text (c.pinned ? "ピン解除" : "ピン留め")
+                  button press=moderateComment((c.hearted ? "unheart" : "heart"), c.id) buttonStyle="borderless" testId=`engagement-${scope}-heart-${c.id}`
+                    text (c.hearted ? "ハート解除" : "ハート")
+                  if c.status == "held" or c.status == "hidden"
+                    button press=moderateComment("approve", c.id) buttonStyle="borderless" testId=`engagement-${scope}-approve-${c.id}`
+                      text "承認"
+                  else
+                    button press=moderateComment("hide", c.id) buttonStyle="borderless" testId=`engagement-${scope}-hide-${c.id}`
+                      text "非表示"
+                if c.canDelete
+                  button press=askDeleteComment(c.id, c.text) buttonStyle="borderless" destructive=true testId=`engagement-${scope}-delete-${c.id}`
+                    text "削除"
+                if not c.isAuthor
+                  button press=askReportComment(c.id, c.authorName) buttonStyle="borderless" testId=`engagement-${scope}-report-${c.id}`
+                    text "通報"
+
+          if commentsData.hasMore
+            button press=loadNextPage buttonStyle="bordered" testId=`engagement-${scope}-load-more`
+              text "次のコメントを読み込む"
+
+      if expandedReplyParentId != ""
+        EngagementReplyThread(parentId=expandedReplyParentId, parentAuthor=expandedReplyAuthor, parentPreview=expandedReplyPreview, scope=scope, authGen=replyAuthGen, askDeleteComment=askDeleteComment, askReportComment=askReportComment, onClose=closeReplies, onStartReply=startReply, onMutated=notifyMutated)
+
+component EngagementCommentsScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state refreshBump = 0
+  state aimedCommentId = ""
+  state aimedCommentPreview = ""
+  state reportTargetKind = "comment"
+  state reportTargetId = ""
+  state reportTargetLabel = ""
+  state reportCategory = "spam"
+  state reportReason = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  mutation deleteOp as shape EngagementDeleteCommentResult then afterDelete
+  mutation reportOp as shape EngagementReportResult then afterReport
+
+  derive sectionRefreshKey = authGen + refreshBump
+  derive colonIdx = itemId.indexOf(":")
+  derive detailRoute = colonIdx > 0 ? `/engagement/${itemId.slice(0, colonIdx)}/${itemId.slice(colonIdx + 1)}` : `/engagement/note/${itemId}`
+
+  action bumpComments
+    refreshBump = refreshBump + 1
+
+  action askDeleteComment(commentId: string, previewText: string)
+    aimedCommentId = commentId
+    aimedCommentPreview = previewText
+    showModal("engagement-comments-delete-dialog")
+
+  action confirmDeleteComment
+    if aimedCommentId != "" and not pending(deleteOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteOp = engagementDeleteComment(aimedCommentId)
+
+  action afterDelete
+    match deleteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.removedCount > 1 ? `コメントと返信（計${res.removedCount}件）を削除しました。` : "コメントを削除しました。"
+          noticeIsError = false
+          aimedCommentId = ""
+          aimedCommentPreview = ""
+          refreshBump = refreshBump + 1
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askReportComment(commentId: string, authorName: string)
+    reportTargetKind = "comment"
+    reportTargetId = commentId
+    reportTargetLabel = `${authorName} のコメント`
+    reportCategory = "spam"
+    reportReason = ""
+    showModal("engagement-comments-report-dialog")
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action submitReport
+    if reportTargetId != "" and not pending(reportOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reportOp = engagementSubmitReport(reportTargetKind, reportTargetId, reportCategory, reportReason)
+      close("engagement-comments-report-dialog")
+
+  action afterReport
+    match reportOp
+      case some(res)
+        if res.ok
+          noticeMsg = "通報を送信しました。ご協力ありがとうございます。"
+          noticeIsError = false
+          reportTargetId = ""
+          reportReason = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="engagement-comments-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="engagement-comments-back"
+          image "symbol:back"
+        text "コメント" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        if itemId != ""
+          button press=openRoute(detailRoute) aria-label="詳細を見る" testId="engagement-comments-open-detail"
+            image "symbol:info"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="engagement-comments-screen-notice")
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="知らない人に住所や連絡先を教えないでね。こまったコメントは「通報」できます。", badge="安心・安全", cardId="engagement-comments-minor-card")
+          EngagementCommentSection(kind="", itemId=itemId, authGen=sectionRefreshKey, isMinor=isMinor, scope="comments", onCommentsChanged=bumpComments, askDeleteComment=askDeleteComment, askReportComment=askReportComment, openRoute=openRoute)
+
+      dialog id="engagement-comments-delete-dialog" role="alertdialog" aria-label="コメントを削除しますか？"
+        text (aimedCommentPreview != "" ? `「${aimedCommentPreview}」を削除します。この操作は取り消せません。` : "このコメントを削除します。この操作は取り消せません。")
+        button press=confirmDeleteComment destructive=true commandfor="engagement-comments-delete-dialog" command="close" testId="engagement-comments-delete-confirm"
+          text "削除する"
+        button commandfor="engagement-comments-delete-dialog" command="close" testId="engagement-comments-delete-cancel"
+          text "キャンセル"
+
+      dialog id="engagement-comments-report-dialog" aria-label="コメントを通報" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "コメントを通報する" font="-exact-headline" color="text.primary" min-width=0
+          if reportTargetLabel != ""
+            text `対象: ${reportTargetLabel}` font="-exact-footnote" color="text.secondary" min-width=0
+          text "通報の理由" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          select value=reportCategory change=setReportCategory aria-label="通報の理由" testId="engagement-comments-report-category" min-width=0
+            option "スパム・迷惑行為" value="spam"
+            option "いやがらせ・いじめ" value="harassment"
+            option "差別・ヘイトスピーチ" value="hate"
+            option "性的なコンテンツ" value="sexual"
+            option "暴力的・危険な表現" value="violence"
+            option "自傷・自殺の助長" value="self_harm"
+            option "違法・危険な行為" value="illegal"
+            option "なりすまし" value="impersonation"
+            option "著作権の侵害" value="copyright"
+            option "その他" value="other"
+          text "詳しい状況（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=reportReason input=editReportReason rows=3 maxlength=1000 placeholder="問題の詳細があれば記入してください" aria-label="通報の詳細" min-width=0 testId="engagement-comments-report-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="engagement-comments-report-dialog" command="close" buttonStyle="bordered" testId="engagement-comments-report-cancel"
+              text "キャンセル"
+            button press=submitReport buttonStyle="filled" testId="engagement-comments-report-submit"
+              text (pending(reportOp) ? "送信中..." : "通報を送信")
+
+component EngagementDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    kind: string
+    itemId: string
+    openRoute: action
+    back: action
+
+  state sectionBump = 0
+  state customEmojiDraft = ""
+  state aimedCommentId = ""
+  state aimedCommentPreview = ""
+  state reportTargetKind = ""
+  state reportTargetId = ""
+  state reportTargetLabel = ""
+  state reportCategory = "spam"
+  state reportReason = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource summary = engagementLoadSummary(kind, itemId, authGen) when authGen > 0 and itemId != "" as shape EngagementSummaryResult else empty()
+
+  mutation reactOp as shape EngagementToggleReactionResult refreshes summary then afterReact
+  mutation bookmarkOp as shape EngagementToggleBookmarkResult refreshes summary then afterBookmark
+  mutation shareOp as shape EngagementShareResult refreshes summary then afterShare
+  mutation deleteOp as shape EngagementDeleteCommentResult refreshes summary then afterDeleteComment
+  mutation reportOp as shape EngagementReportResult refreshes summary then afterReport
+
+  derive effectiveKind = summary.subjectKind != "" ? summary.subjectKind : kind
+  derive sectionAuthGen = authGen + sectionBump
+  derive activeNotice = noticeMsg != "" ? noticeMsg : summary.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (summary.error != "")
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh summary
+    sectionBump = sectionBump + 1
+
+  action refreshSummaryOnly
+    refresh summary
+
+  action editCustomEmoji(v: string)
+    customEmojiDraft = v
+
+  action toggleLike
+    if itemId != "" and not pending(reactOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = engagementToggleReaction(effectiveKind, itemId, "like", "", summary.viewerLiked)
+
+  action toggleDislike
+    if itemId != "" and not pending(reactOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = engagementToggleReaction(effectiveKind, itemId, "dislike", "", summary.viewerDisliked)
+
+  action toggleEmojiChip(emoji: string, currentlyReacted: bool)
+    if itemId != "" and emoji != "" and not pending(reactOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = engagementToggleReaction(effectiveKind, itemId, "emoji", emoji, currentlyReacted)
+
+  action addQuickEmoji(emoji: string)
+    if itemId != "" and emoji != "" and not pending(reactOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reactOp = engagementToggleReaction(effectiveKind, itemId, "emoji", emoji, false)
+
+  action submitCustomEmoji
+    if itemId != "" and not pending(reactOp)
+      let trimmed = customEmojiDraft.trim()
+      if trimmed == ""
+        noticeMsg = "絵文字または :shortcode: を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send reactOp = engagementToggleReaction(effectiveKind, itemId, "emoji", trimmed, false)
+        customEmojiDraft = ""
+
+  action afterReact
+    match reactOp
+      case some(res)
+        if not res.ok
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleBookmark
+    if itemId != "" and not pending(bookmarkOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send bookmarkOp = engagementToggleBookmark(effectiveKind, itemId, summary.bookmarked)
+
+  action afterBookmark
+    match bookmarkOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.bookmarked ? "ブックマークに保存しました。" : "ブックマークを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action recordShare
+    if itemId != "" and not pending(shareOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send shareOp = engagementRecordShare(effectiveKind, itemId, "link_copy")
+
+  action afterShare
+    match shareOp
+      case some(res)
+        if res.ok
+          if res.url != ""
+            copyText(res.url)
+            noticeMsg = "共有リンクをコピーしました！"
+          else
+            noticeMsg = "共有を記録しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askDeleteComment(commentId: string, previewText: string)
+    aimedCommentId = commentId
+    aimedCommentPreview = previewText
+    showModal("engagement-detail-delete-dialog")
+
+  action confirmDeleteComment
+    if aimedCommentId != "" and not pending(deleteOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteOp = engagementDeleteComment(aimedCommentId)
+
+  action afterDeleteComment
+    match deleteOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.removedCount > 1 ? `コメントと返信（計${res.removedCount}件）を削除しました。` : "コメントを削除しました。"
+          noticeIsError = false
+          aimedCommentId = ""
+          aimedCommentPreview = ""
+          sectionBump = sectionBump + 1
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action openSubjectReport
+    reportTargetKind = effectiveKind
+    reportTargetId = itemId
+    reportTargetLabel = `${summary.subjectKindLabel != "" ? summary.subjectKindLabel : "コンテンツ"} (${itemId})`
+    reportCategory = "spam"
+    reportReason = ""
+    showModal("engagement-detail-report-dialog")
+
+  action askReportComment(commentId: string, authorName: string)
+    reportTargetKind = "comment"
+    reportTargetId = commentId
+    reportTargetLabel = `${authorName} のコメント`
+    reportCategory = "spam"
+    reportReason = ""
+    showModal("engagement-detail-report-dialog")
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action submitReport
+    if reportTargetId != "" and not pending(reportOp)
+      noticeMsg = ""
+      noticeIsError = false
+      send reportOp = engagementSubmitReport(reportTargetKind, reportTargetId, reportCategory, reportReason)
+      close("engagement-detail-report-dialog")
+
+  action afterReport
+    match reportOp
+      case some(res)
+        if res.ok
+          noticeMsg = "通報を送信しました。運営チームが確認します。"
+          noticeIsError = false
+          reportTargetId = ""
+          reportReason = ""
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="engagement-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="engagement-detail-back"
+          image "symbol:back"
+        text (summary.subjectKindLabel != "" ? `${summary.subjectKindLabel}の詳細` : "リアクション・コメント") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openSubjectReport aria-label="このコンテンツを通報" testId="engagement-detail-header-report"
+          image "symbol:alert"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="engagement-detail-notice")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="安心できない投稿やコメントを見かけたら「通報」から運営に知らせてね。", badge="安全保護", cardId="engagement-detail-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="engagement-detail-summary-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (summary.subjectKindLabel != "" ? summary.subjectKindLabel : "コンテンツ") font="-exact-headline" color="text.primary" min-width=0 testId="engagement-detail-kind-label"
+                text `ID: ${summary.subjectId != "" ? summary.subjectId : itemId}` font="-exact-caption1" color="text.secondary" min-width=0
+              button press=reloadAll buttonStyle="borderless" aria-label="再読み込み" testId="engagement-detail-refresh"
+                image "symbol:refresh"
+
+            StatRow(label="いいね", value=`${summary.likeCount}`)
+            StatRow(label="絵文字リアクション", value=`${summary.emojiTotal}`)
+            StatRow(label="コメント", value=`${summary.commentCount}`)
+            StatRow(label="ブックマーク", value=`${summary.bookmarkCount}`)
+            StatRow(label="シェア", value=`${summary.shareCount}`)
+
+            if summary.reportedInSession
+              text "このコンテンツは通報済みです。" font="-exact-caption1" font-weight=700 color="accent.fill" testId="engagement-detail-reported-badge"
+
+            if not summary.interactionsEnabled and summary.found
+              text "現在リアクションの受付は制限されています。" font="-exact-caption1" color="text.secondary" testId="engagement-detail-interactions-disabled"
+
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0 testId="engagement-detail-reaction-chips"
+              button press=toggleLike buttonStyle=(summary.viewerLiked ? "filled" : "bordered") testId="engagement-detail-like-btn"
+                image "symbol:heart" font-size="-exact-subheadline"
+                text `いいね ${summary.likeCount}`
+              button press=toggleDislike buttonStyle=(summary.viewerDisliked ? "filled" : "bordered") testId="engagement-detail-dislike-btn"
+                text (summary.dislikeCount > 0 ? `👎 ${summary.dislikeCount}` : "👎")
+              for chip in summary.emojiCounts key=chip.emoji
+                if chip.customImageUrl != "" and chip.customAvailable and not (isMinor and chip.customSensitive)
+                  button press=toggleEmojiChip(chip.emoji, chip.viewerReacted) padding="6px 10px" border-radius=10 background-color=(chip.viewerReacted ? "accent.soft" : "surface.subtle") border-width=1 border-style="solid" border-color=(chip.viewerReacted ? "accent.fill" : "border.hairline") testId=`engagement-detail-emoji-chip-${chip.emoji}`
+                    row align-items="center" gap=4
+                      image chip.customImageUrl alt=chip.customName width=18 height=18 object-fit="contain"
+                      text `${chip.count}` font="-exact-footnote" color=(chip.viewerReacted ? "accent.fill" : "text.primary")
+                else if isMinor and chip.customSensitive
+                  button press=toggleEmojiChip(chip.emoji, chip.viewerReacted) buttonStyle=(chip.viewerReacted ? "filled" : "bordered") testId=`engagement-detail-emoji-chip-${chip.emoji}`
+                    text `:${chip.customName}: ${chip.count}`
+                else
+                  button press=toggleEmojiChip(chip.emoji, chip.viewerReacted) buttonStyle=(chip.viewerReacted ? "filled" : "bordered") testId=`engagement-detail-emoji-chip-${chip.emoji}`
+                    text `${chip.emoji} ${chip.count}`
+
+            if summary.allowEmoji and (summary.interactionsEnabled or not summary.found)
+              column padding=10 border-radius=12 background-color="surface.subtle" gap=8 min-width=0 testId="engagement-detail-emoji-picker"
+                text "クイック絵文字リアクション" font="-exact-caption1" font-weight=600 color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for em in ["🎉", "❤️", "😂", "👏", "🔥", "🙏"] key=em
+                    button press=addQuickEmoji(em) buttonStyle="bordered" testId=`engagement-detail-quick-emoji-${em}`
+                      text em
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  input type="text" value=customEmojiDraft input=editCustomEmoji submit=submitCustomEmoji placeholder="絵文字 または :neko:" aria-label="絵文字を入力" flex="1 1 10rem" min-width=0 testId="engagement-detail-emoji-input"
+                  button press=submitCustomEmoji buttonStyle="bordered" testId="engagement-detail-emoji-send"
+                    text "追加"
+
+            row flex-wrap="wrap" gap=8 min-width=0 testId="engagement-detail-actions"
+              button press=toggleBookmark buttonStyle=(summary.bookmarked ? "filled" : "bordered") testId="engagement-detail-bookmark-btn"
+                image "symbol:bookmark" font-size="-exact-subheadline"
+                text (summary.bookmarked ? "保存済み" : "ブックマーク")
+              button press=recordShare buttonStyle="bordered" testId="engagement-detail-share-btn"
+                image "symbol:share" font-size="-exact-subheadline"
+                text "共有"
+              button press=openSubjectReport buttonStyle="bordered" testId="engagement-detail-report-btn"
+                image "symbol:alert" font-size="-exact-subheadline"
+                text "通報する"
+              button press=openRoute(`/engagement/comments/${effectiveKind}:${itemId}`) buttonStyle="bordered" testId="engagement-detail-open-comments"
+                image "symbol:messages" font-size="-exact-subheadline"
+                text "コメントのみ表示"
+
+          EngagementCommentSection(kind=effectiveKind, itemId=itemId, authGen=sectionAuthGen, isMinor=isMinor, scope="detail", onCommentsChanged=refreshSummaryOnly, askDeleteComment=askDeleteComment, askReportComment=askReportComment, openRoute=openRoute)
+
+      dialog id="engagement-detail-delete-dialog" role="alertdialog" aria-label="コメントを削除しますか？"
+        text (aimedCommentPreview != "" ? `「${aimedCommentPreview}」を削除します。この操作は取り消せません。` : "このコメントを削除します。この操作は取り消せません。")
+        button press=confirmDeleteComment destructive=true commandfor="engagement-detail-delete-dialog" command="close" testId="engagement-detail-delete-confirm"
+          text "削除する"
+        button commandfor="engagement-detail-delete-dialog" command="close" testId="engagement-detail-delete-cancel"
+          text "キャンセル"
+
+      dialog id="engagement-detail-report-dialog" aria-label="通報する" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "通報する" font="-exact-headline" color="text.primary" min-width=0
+          if reportTargetLabel != ""
+            text `対象: ${reportTargetLabel}` font="-exact-footnote" color="text.secondary" min-width=0
+          text "通報の理由" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          select value=reportCategory change=setReportCategory aria-label="通報の理由" testId="engagement-detail-report-category" min-width=0
+            option "スパム・迷惑行為" value="spam"
+            option "いやがらせ・いじめ" value="harassment"
+            option "差別・ヘイトスピーチ" value="hate"
+            option "性的なコンテンツ" value="sexual"
+            option "暴力的・危険な表現" value="violence"
+            option "自傷・自殺の助長" value="self_harm"
+            option "違法・危険な行為" value="illegal"
+            option "なりすまし" value="impersonation"
+            option "著作権の侵害" value="copyright"
+            option "その他" value="other"
+          text "詳しい状況（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=reportReason input=editReportReason rows=3 maxlength=1000 placeholder="問題の詳細があれば記入してください" aria-label="通報の詳細" min-width=0 testId="engagement-detail-report-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="engagement-detail-report-dialog" command="close" buttonStyle="bordered" testId="engagement-detail-report-cancel"
+              text "キャンセル"
+            button press=submitReport buttonStyle="filled" testId="engagement-detail-report-submit"
+              text (pending(reportOp) ? "送信中..." : "通報を送信")

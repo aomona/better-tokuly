@@ -1,0 +1,1154 @@
+use EmptyState from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape SettingsMutationReply
+  ok: bool
+  error: string
+
+shape SettingsNotifyCategory
+  category: string
+  label: string
+  description: string
+  inbox: bool
+  push: bool
+  inboxLocked: bool
+
+shape SettingsAllData
+  accountId: string
+  handle: string
+  displayName: string
+  email: string
+  emailVerified: bool
+  hasPassword: bool
+  totpEnabled: bool
+  passkeyCount: number
+  locale: string
+  timeZone: string
+  birthdate: string
+  minor: bool
+  deletionScheduled: bool
+  deletionScheduledAtMs: number
+  deletionScheduledAtText: string
+  friendRequestsFrom: number
+  discoverableTo: number
+  friendListVisibleTo: number
+  footprintsVisibleTo: number
+  directMessagesFrom: number
+  callsFrom: number
+  defaultNoteVisibility: number
+  birthdayVisibleTo: number
+  birthdayShowYear: bool
+  nearbyDiscoverable: bool
+  shareBattery: bool
+  shareActivity: bool
+  shareOnlineStatus: bool
+  sharePlaceLabels: bool
+  shareNowPlaying: bool
+  recordHistory: bool
+  locationHistoryDays: number
+  shareViews: bool
+  theme: string
+  mapStyle: string
+  accentColor: string
+  dopamineLevel: number
+  sounds: bool
+  haptics: bool
+  distanceUnit: string
+  autoplay: bool
+  pushPreview: number
+  quietHoursEnabled: bool
+  quietStartMinute: number
+  quietEndMinute: number
+  quietNow: bool
+  pushPaused: bool
+  pushPauseUntilText: string
+  notifyTimeZone: string
+  notifyCategories: SettingsNotifyCategory[]
+  error: string
+
+shape SettingsSecuritySession
+  id: string
+  deviceName: string
+  platformLabel: string
+  ip: string
+  location: string
+  lastActiveMs: number
+  lastActiveText: string
+  current: bool
+  addedBySwitch: bool
+  parked: bool
+
+shape SettingsSecurityPasskey
+  id: string
+  name: string
+  createdAtMs: number
+  createdAtText: string
+  lastUsedAtMs: number
+  lastUsedAtText: string
+
+shape SettingsSecurityEvent
+  id: string
+  type: string
+  typeLabel: string
+  ip: string
+  deviceName: string
+  location: string
+  createdAtMs: number
+  createdAtText: string
+
+shape SettingsSecurityData
+  totpEnabled: bool
+  hasPassword: bool
+  passkeyCount: number
+  sessions: SettingsSecuritySession[]
+  passkeys: SettingsSecurityPasskey[]
+  events: SettingsSecurityEvent[]
+  error: string
+
+shape SettingsBeginTotpReply
+  ok: bool
+  secret: string
+  otpauthUrl: string
+  error: string
+
+shape SettingsEnableTotpReply
+  ok: bool
+  recoveryCodes: string[]
+  error: string
+
+shape SettingsDeletionReply
+  ok: bool
+  deletionScheduledAtMs: number
+  deletionScheduledAtText: string
+  error: string
+
+shape SettingsExportReply
+  ok: bool
+  exportId: string
+  error: string
+
+fn toNum(raw: string, fallback: number): number =
+  match parseNumber(raw) { case some(v) => v, case none => fallback }
+
+fn formatClockMinute(m: number): string =
+  `${floor(m / 60) < 10 ? "0" : ""}${floor(m / 60)}:${(m - floor(m / 60) * 60) < 10 ? "0" : ""}${m - floor(m / 60) * 60}`
+
+fn dopamineLabel(level: number): string =
+  level == 0 ? "0: しずか" : level == 1 ? "1: 控えめ" : level == 2 ? "2: おだやか" : level == 3 ? "3: ふつう" : level == 4 ? "4: げんき" : "5: ドパガキMAX"
+
+fn audienceLabel(code: number): string =
+  code == 1 ? "だれでも" : code == 2 ? "ともだちのともだちまで" : code == 3 ? "ともだちだけ" : "だれにも見せない"
+
+fn noteVisibilityLabel(code: number): string =
+  code == 1 ? "みんなに公開" : code == 6 ? "フォロワーだけ" : code == 4 ? "ともだちだけ" : "じぶんだけ"
+
+component SettingsNavRow
+  props
+    title: string
+    subtitle: string
+    iconKind: string
+    danger: bool
+    route: string
+    openRoute: action
+    rowId: string
+  view
+    button press=openRoute(route) appearance="none" width="100%" padding=0 border-width=0 background-color="transparent" testId=rowId
+      row flex-wrap="wrap" align-items="center" gap=8 width="100%" min-width=0 padding="8px 6px" box-sizing="border-box"
+        if iconKind == "mail"
+          image "symbol:mail" color="accent.fill"
+        else if iconKind == "people"
+          image "symbol:people" color="accent.fill"
+        else if iconKind == "sparkles"
+          image "symbol:sparkles" color="accent.fill"
+        else if iconKind == "notifications"
+          image "symbol:notifications" color="accent.fill"
+        else if iconKind == "location"
+          image "symbol:location" color="accent.fill"
+        else if iconKind == "share"
+          image "symbol:share" color="accent.fill"
+        else if iconKind == "info"
+          image "symbol:info" color="accent.fill"
+        else if iconKind == "alert"
+          image "symbol:alert" color="status.danger"
+        else
+          image "symbol:lock" color="accent.fill"
+        column flex="1 1 10rem" min-width=0 gap=2
+          text title font="-exact-headline" color=(danger ? "status.danger" : "text.primary") text-align="left" min-width=0
+          text subtitle font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+        image "symbol:forward-chevron" color="text.secondary"
+
+component SettingsHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    userHandle: string
+    openRoute: action
+    back: action
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  derive effectiveHandle = userHandle != "" ? userHandle : settings.handle
+  derive effectiveMinor = isMinor or settings.minor
+  action refreshAll
+    refresh settings
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-home-screen"
+      SubRouteHeader(title="設定", back=back, backId="settings-home-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-home-error")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="settings-home-summary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (settings.displayName != "" ? `${settings.displayName} (@${effectiveHandle})` : `@${effectiveHandle}`) font="-exact-headline" color="text.primary" min-width=0 testId="settings-home-user"
+                text (settings.email != "" ? settings.email : "メールアドレス未確認") font="-exact-caption1" color="text.secondary" min-width=0
+              button press=refreshAll buttonStyle="bordered" aria-label="設定を更新" testId="settings-home-refresh"
+                image "symbol:refresh"
+            if effectiveMinor
+              text "18歳未満の安全設定が適用されています" font="-exact-footnote" color="accent.fill" testId="settings-home-minor-badge"
+            if settings.deletionScheduled
+              text `削除予定: ${settings.deletionScheduledAtText}` font="-exact-footnote" color="status.danger" testId="settings-home-deletion-badge"
+          column gap=8 min-width=0
+            text "アカウントと安全" font="-exact-footnote" font-weight=600 color="text.secondary"
+            column padding=8 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0
+              SettingsNavRow(title="アカウント", subtitle="メールアドレス・パスワード・地域", iconKind="mail", danger=false, route="/me/settings/account", openRoute=openRoute, rowId="settings-nav-account")
+              SettingsNavRow(title="プライバシー", subtitle="公開範囲・ともだちリクエスト・誕生日", iconKind="lock", danger=false, route="/me/settings/privacy", openRoute=openRoute, rowId="settings-nav-privacy")
+              SettingsNavRow(title="セキュリティ", subtitle=(settings.totpEnabled ? "2段階認証: オン・端末とパスキー管理" : "2段階認証: オフ・端末とパスキー管理"), iconKind="lock", danger=false, route="/me/settings/security", openRoute=openRoute, rowId="settings-nav-security")
+              SettingsNavRow(title="アカウント切り替え", subtitle="この端末に保存されているアカウント", iconKind="people", danger=false, route="/me/accounts", openRoute=openRoute, rowId="settings-nav-accounts")
+          column gap=8 min-width=0
+            text "アプリと通知" font="-exact-footnote" font-weight=600 color="text.secondary"
+            column padding=8 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0
+              SettingsNavRow(title="見た目と操作感", subtitle="テーマ・アクセントカラー・ドパガキ度", iconKind="sparkles", danger=false, route="/me/settings/appearance", openRoute=openRoute, rowId="settings-nav-appearance")
+              SettingsNavRow(title="通知設定", subtitle="プッシュ通知・おやすみ時間・カテゴリ", iconKind="notifications", danger=false, route="/me/settings/notifications", openRoute=openRoute, rowId="settings-nav-notifications")
+              SettingsNavRow(title="位置情報とあしあと", subtitle="あしあと記録・共有項目・距離単位", iconKind="location", danger=false, route="/me/settings/location", openRoute=openRoute, rowId="settings-nav-location")
+          column gap=8 min-width=0
+            text "データと情報" font="-exact-footnote" font-weight=600 color="text.secondary"
+            column padding=8 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0
+              SettingsNavRow(title="データのエクスポート", subtitle="アカウントデータのダウンロード", iconKind="share", danger=false, route="/me/settings/export", openRoute=openRoute, rowId="settings-nav-export")
+              SettingsNavRow(title="オープンソースライセンス", subtitle="利用しているライブラリの権利表記", iconKind="info", danger=false, route="/me/licenses", openRoute=openRoute, rowId="settings-nav-licenses")
+              SettingsNavRow(title="アカウントの削除", subtitle="30日間の猶予期間と完全削除", iconKind="alert", danger=true, route="/me/settings/delete", openRoute=openRoute, rowId="settings-nav-delete")
+
+component SettingsPrivacyScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  mutation savePrivacy as shape SettingsMutationReply queue refreshes settings
+  derive effectiveMinor = isMinor or settings.minor
+  derive saveError = pending(savePrivacy) ? "" : failed(savePrivacy) ? "プライバシー設定の保存に失敗しました。" : match savePrivacy { case some(r) => r.error, case none => "" }
+  derive saveOk = not pending(savePrivacy) and match savePrivacy { case some(r) => r.ok, case none => false }
+  derive statusMsg = pending(savePrivacy) ? "設定を保存しています..." : saveError != "" ? saveError : saveOk ? "プライバシー設定を保存しました。" : ""
+  action setAudience(field: string, v: string)
+    let n = toNum(v, 2)
+    send savePrivacy = settingsUpdatePrivacy(field, n, false, effectiveMinor)
+  action setDays(v: string)
+    let n = toNum(v, 30)
+    send savePrivacy = settingsUpdatePrivacy("locationHistoryDays", n, false, effectiveMinor)
+  action setToggle(field: string, on: bool)
+    send savePrivacy = settingsUpdatePrivacy(field, 0, on, effectiveMinor)
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-privacy-screen"
+      SubRouteHeader(title="プライバシー", back=back, backId="settings-privacy-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-privacy-load-error")
+          ActionNotice(message=statusMsg, isError=(saveError != ""), noticeId="settings-privacy-notice")
+          if effectiveMinor
+            FeatureCard(title="18歳未満の保護設定", subtitle="安全のため、検索で見つけられる範囲とともだちリクエストは「ともだちのともだちまで」が上限です。", badge="保護中", cardId="settings-privacy-minor-card")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "つながりと検索" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "ともだちリクエストを送れる人" font="-exact-subheadline" color="text.primary" min-width=0
+                text audienceLabel(settings.friendRequestsFrom) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.friendRequestsFrom}` change=setAudience("friendRequestsFrom") aria-label="ともだちリクエストを送れる人" testId="settings-privacy-friend-requests" min-width=0
+                if not effectiveMinor
+                  option "だれでも" value="1"
+                option "ともだちのともだちまで" value="2"
+                option "だれにも" value="4"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "あなたを見つけられる人" font="-exact-subheadline" color="text.primary" min-width=0
+                text audienceLabel(settings.discoverableTo) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.discoverableTo}` change=setAudience("discoverableTo") aria-label="あなたを見つけられる人" testId="settings-privacy-discoverable" min-width=0
+                if not effectiveMinor
+                  option "だれでも" value="1"
+                option "ともだちのともだちまで" value="2"
+                option "だれにも" value="4"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "ともだちリストを見られる人" font="-exact-subheadline" color="text.primary" min-width=0
+                text audienceLabel(settings.friendListVisibleTo) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.friendListVisibleTo}` change=setAudience("friendListVisibleTo") aria-label="ともだちリストを見られる人" testId="settings-privacy-friend-list" min-width=0
+                option "だれでも" value="1"
+                option "ともだちのともだちまで" value="2"
+                option "ともだちだけ" value="3"
+                option "じぶんだけ" value="4"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "近くの人に見つけてもらう" font="-exact-subheadline" color="text.primary" min-width=0
+                text "50m以内のともだち追加画面に表示" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.nearbyDiscoverable change=setToggle("nearbyDiscoverable") aria-label="近くの人に見つけてもらう" testId="settings-privacy-nearby"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "メッセージと通話" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "メッセージを送れる人" font="-exact-subheadline" color="text.primary" min-width=0
+                text audienceLabel(settings.directMessagesFrom) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.directMessagesFrom}` change=setAudience("directMessagesFrom") aria-label="メッセージを送れる人" testId="settings-privacy-dm" min-width=0
+                option "だれでも" value="1"
+                option "ともだちのともだちまで" value="2"
+                option "ともだちだけ" value="3"
+                option "だれにも" value="4"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "通話をかけられる人" font="-exact-subheadline" color="text.primary" min-width=0
+                text audienceLabel(settings.callsFrom) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.callsFrom}` change=setAudience("callsFrom") aria-label="通話をかけられる人" testId="settings-privacy-calls" min-width=0
+                option "だれでも" value="1"
+                option "ともだちのともだちまで" value="2"
+                option "ともだちだけ" value="3"
+                option "だれにも" value="4"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "マップとステータス共有" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "オンライン状態" font="-exact-subheadline" color="text.primary" min-width=0
+                text "アプリをひらいているときに表示" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.shareOnlineStatus change=setToggle("shareOnlineStatus") aria-label="オンライン状態" testId="settings-privacy-online"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "バッテリー残量" font="-exact-subheadline" color="text.primary" min-width=0
+                text "残量と充電中をともだちに共有" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.shareBattery change=setToggle("shareBattery") aria-label="バッテリー残量" testId="settings-privacy-battery"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "スピードと移動手段" font="-exact-subheadline" color="text.primary" min-width=0
+                text "徒歩や電車の移動状態を表示" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.shareActivity change=setToggle("shareActivity") aria-label="スピードと移動手段" testId="settings-privacy-activity"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "おうち・学校・職場のバッジ" font="-exact-subheadline" color="text.primary" min-width=0
+              input type="checkbox" switch checked=settings.sharePlaceLabels change=setToggle("sharePlaceLabels") aria-label="おうち・学校・職場のバッジ" testId="settings-privacy-places"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "聴いている曲" font="-exact-subheadline" color="text.primary" min-width=0
+                text "再生中のトラックを共有" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.shareNowPlaying change=setToggle("shareNowPlaying") aria-label="聴いている曲" testId="settings-privacy-now-playing"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "誕生日・足あと・投稿" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "誕生日を見せる相手" font="-exact-subheadline" color="text.primary" min-width=0
+                text audienceLabel(settings.birthdayVisibleTo) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.birthdayVisibleTo}` change=setAudience("birthdayVisibleTo") aria-label="誕生日を見せる相手" testId="settings-privacy-birthday" min-width=0
+                option "みんな" value="1"
+                option "ともだちだけ" value="3"
+                option "だれにも見せない" value="4"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "生まれた年も見せる" font="-exact-subheadline" color="text.primary" min-width=0
+                text (effectiveMinor and settings.birthdayVisibleTo == 1 ? "18歳未満は全体公開時に年を表示できません" : "オフにすると月日のみ表示します") font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.birthdayShowYear disabled=(settings.birthdayVisibleTo == 4 or (effectiveMinor and settings.birthdayVisibleTo == 1)) change=setToggle("birthdayShowYear") aria-label="生まれた年も見せる" testId="settings-privacy-birthday-year"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "見たことを相手に伝える" font="-exact-subheadline" color="text.primary" min-width=0
+              input type="checkbox" switch checked=settings.shareViews change=setToggle("shareViews") aria-label="見たことを相手に伝える" testId="settings-privacy-views"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "ノートのはじめの公開範囲" font="-exact-subheadline" color="text.primary" min-width=0
+                text noteVisibilityLabel(settings.defaultNoteVisibility) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.defaultNoteVisibility}` change=setAudience("defaultNoteVisibility") aria-label="ノートのはじめの公開範囲" testId="settings-privacy-note-visibility" min-width=0
+                option "みんなに公開" value="1"
+                option "フォロワーだけ" value="6"
+                option "ともだちだけ" value="4"
+                option "じぶんだけ" value="5"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "位置情報の履歴を残す期間" font="-exact-subheadline" color="text.primary" min-width=0
+              select value=`${settings.locationHistoryDays}` change=setDays aria-label="位置情報の履歴を残す期間" testId="settings-privacy-history-days" min-width=0
+                option "ずっと残す" value="0"
+                option "7日間" value="7"
+                option "30日間" value="30"
+                option "90日間" value="90"
+                option "365日間" value="365"
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/me/settings/location") buttonStyle="bordered" testId="settings-privacy-go-location"
+              text "位置情報とあしあと設定へ"
+            button press=openRoute("/me/settings/security") buttonStyle="bordered" testId="settings-privacy-go-security"
+              text "セキュリティ設定へ"
+
+component SettingsSecurityScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state totpSecret = ""
+  state totpOtpauthUrl = ""
+  state totpCode = ""
+  state totpPassword = ""
+  state disableCode = ""
+  state showDisableForm = false
+  state recoveryCodes: string[] = []
+  state localError = ""
+  resource sec = settingsLoadSecurity(authGen) when authGen > 0 as shape SettingsSecurityData else empty()
+  mutation totpBegin as shape SettingsBeginTotpReply then afterTotpBegin
+  mutation totpEnable as shape SettingsEnableTotpReply refreshes sec then afterTotpEnable
+  mutation totpDisable as shape SettingsMutationReply refreshes sec then afterTotpDisable
+  mutation sessionRevoke as shape SettingsMutationReply refreshes sec
+  mutation passkeyDelete as shape SettingsMutationReply refreshes sec
+  derive actionBusy = pending(totpBegin) or pending(totpEnable) or pending(totpDisable) or pending(sessionRevoke) or pending(passkeyDelete)
+  derive revokeErr = match sessionRevoke { case some(r) => r.error, case none => "" }
+  derive passkeyErr = match passkeyDelete { case some(r) => r.error, case none => "" }
+  derive anyError = localError != "" ? localError : revokeErr != "" ? revokeErr : passkeyErr
+  action refreshSec
+    refresh sec
+  action startTotp
+    if not actionBusy
+      localError = ""
+      send totpBegin = settingsBeginTotp()
+  action afterTotpBegin
+    match totpBegin
+      case some(r)
+        if r.ok
+          totpSecret = r.secret
+          totpOtpauthUrl = r.otpauthUrl
+          localError = ""
+        else
+          localError = r.error
+      case none
+        localError = ""
+  action editTotpCode(v: string)
+    totpCode = v
+  action editTotpPassword(v: string)
+    totpPassword = v
+  action submitEnableTotp
+    if not actionBusy
+      if totpCode.trim() == ""
+        localError = "6桁の確認コードを入力してください。"
+      else if sec.hasPassword and totpPassword == ""
+        localError = "現在のパスワードを入力してください。"
+      else
+        localError = ""
+        send totpEnable = settingsEnableTotp(totpCode, totpPassword)
+  action afterTotpEnable
+    match totpEnable
+      case some(r)
+        if r.ok
+          recoveryCodes = r.recoveryCodes
+          totpSecret = ""
+          totpOtpauthUrl = ""
+          totpCode = ""
+          totpPassword = ""
+          localError = ""
+        else
+          localError = r.error
+      case none
+        localError = ""
+  action openDisableForm
+    showDisableForm = true
+    localError = ""
+  action editDisableCode(v: string)
+    disableCode = v
+  action submitDisableTotp
+    if not actionBusy
+      if disableCode.trim() == ""
+        localError = "確認コードまたはリカバリーコードを入力してください。"
+      else
+        localError = ""
+        send totpDisable = settingsDisableTotp(disableCode)
+  action afterTotpDisable
+    match totpDisable
+      case some(r)
+        if r.ok
+          disableCode = ""
+          showDisableForm = false
+          localError = ""
+        else
+          localError = r.error
+      case none
+        localError = ""
+  action clearRecoveryCodes
+    recoveryCodes = []
+  action doRevokeSession(sessionId: string)
+    if not actionBusy
+      localError = ""
+      send sessionRevoke = settingsRevokeSession(sessionId)
+  action doDeletePasskey(passkeyId: string)
+    if not actionBusy
+      localError = ""
+      send passkeyDelete = settingsDeletePasskey(passkeyId)
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-security-screen"
+      SubRouteHeader(title="セキュリティ", back=back, backId="settings-security-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=sec.error, isError=true, noticeId="settings-security-load-error")
+          ActionNotice(message=anyError, isError=true, noticeId="settings-security-error")
+          if isMinor
+            FeatureCard(title="安全のためのヒント", subtitle="ログイン中の端末をときどき確認し、見覚えのない端末はログアウトさせてね。", badge="安全チェック", cardId="settings-security-minor-card")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="settings-security-totp-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "2段階認証（TOTP）" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              text (sec.totpEnabled ? "オン" : "オフ") font="-exact-caption1" font-weight=700 color=(sec.totpEnabled ? "status.success" : "text.secondary") testId="settings-security-totp-state"
+            text "ログイン時にパスワードに加えて認証アプリの6桁コードを使用します。" font="-exact-footnote" color="text.secondary" min-width=0
+            if recoveryCodes.length > 0
+              column padding=12 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId="settings-security-recovery-codes"
+                text "リカバリーコード（1回限り有効・安全な場所に保存してください）" font="-exact-footnote" font-weight=700 color="text.primary"
+                for rc in recoveryCodes key=rc
+                  text rc font="-exact-body" color="text.primary"
+                button press=clearRecoveryCodes buttonStyle="bordered" testId="settings-security-recovery-done"
+                  text "保存しました"
+            if not sec.totpEnabled
+              if totpSecret == ""
+                button press=startTotp buttonStyle="filled" testId="settings-security-totp-begin"
+                  text (pending(totpBegin) ? "準備しています..." : "2段階認証を設定する")
+              else
+                column gap=8 min-width=0 testId="settings-security-totp-setup"
+                  text "認証アプリにシークレットキーを登録してください:" font="-exact-footnote" color="text.secondary"
+                  text totpSecret font="-exact-headline" color="text.primary" min-width=0 testId="settings-security-totp-secret"
+                  if totpOtpauthUrl != ""
+                    text totpOtpauthUrl font="-exact-caption1" color="text.secondary" min-width=0 testId="settings-security-totp-url"
+                  input type="text" value=totpCode input=editTotpCode inputmode="numeric" placeholder="6桁の確認コード" aria-label="6桁の確認コード" testId="settings-security-totp-code"
+                  if sec.hasPassword
+                    input type="password" value=totpPassword input=editTotpPassword placeholder="現在のパスワード" aria-label="現在のパスワード" testId="settings-security-totp-password"
+                  button press=submitEnableTotp buttonStyle="filled" testId="settings-security-totp-enable"
+                    text (pending(totpEnable) ? "確認しています..." : "2段階認証をオンにする")
+            else
+              if not showDisableForm
+                button press=openDisableForm buttonStyle="bordered" testId="settings-security-totp-disable-open"
+                  text "2段階認証をオフにする"
+              else
+                column gap=8 min-width=0 testId="settings-security-totp-disable-form"
+                  input type="text" value=disableCode input=editDisableCode placeholder="認証コードまたはリカバリーコード" aria-label="認証コード" testId="settings-security-totp-disable-code"
+                  button press=submitDisableTotp buttonStyle="bordered" destructive=true testId="settings-security-totp-disable-confirm"
+                    text (pending(totpDisable) ? "処理中..." : "オフにする")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="settings-security-sessions-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `ログイン中の端末 (${sec.sessions.length})` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=refreshSec buttonStyle="bordered" aria-label="セキュリティ情報を更新" testId="settings-security-refresh"
+                image "symbol:refresh"
+            if sec.sessions.length == 0
+              text "アクティブなセッション情報がありません。" font="-exact-footnote" color="text.secondary"
+            else
+              for s in sec.sessions key=s.id
+                column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId=`settings-session-${s.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text `${s.deviceName} (${s.platformLabel})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                      text `${s.location != "" ? s.location : s.ip} ・ ${s.lastActiveText}` font="-exact-caption1" color="text.secondary" min-width=0
+                    if s.current
+                      text "この端末" font="-exact-caption1" font-weight=700 color="accent.fill"
+                    else
+                      button press=doRevokeSession(s.id) buttonStyle="bordered" destructive=true testId=`settings-session-revoke-${s.id}`
+                        text "ログアウト"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="settings-security-passkeys-card"
+            text `パスキー (${sec.passkeys.length})` font="-exact-headline" color="text.primary"
+            if sec.passkeys.length == 0
+              EmptyState(symbol="symbol:lock", title="パスキー未登録", message="パスキーは登録済みデバイスのWeb画面から追加できます。")
+            else
+              for pk in sec.passkeys key=pk.id
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId=`settings-passkey-${pk.id}`
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text pk.name font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                    text `追加: ${pk.createdAtText}` font="-exact-caption1" color="text.secondary" min-width=0
+                  button press=doDeletePasskey(pk.id) buttonStyle="bordered" destructive=true testId=`settings-passkey-delete-${pk.id}`
+                    text "削除"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="settings-security-events-card"
+            text "最近のセキュリティ履歴" font="-exact-headline" color="text.primary"
+            if sec.events.length == 0
+              text "履歴はまだありません。" font="-exact-footnote" color="text.secondary"
+            else
+              for ev in sec.events key=ev.id
+                column padding-top=6 padding-bottom=6 gap=2 min-width=0 testId=`settings-event-${ev.id}`
+                  text ev.typeLabel font="-exact-subheadline" color="text.primary" min-width=0
+                  text `${ev.deviceName != "" ? ev.deviceName : ev.ip} ・ ${ev.createdAtText}` font="-exact-caption1" color="text.secondary" min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/me/accounts") buttonStyle="bordered" testId="settings-security-go-accounts"
+              text "アカウント切り替え"
+            button press=openRoute("/me/settings/account") buttonStyle="bordered" testId="settings-security-go-account"
+              text "メール・パスワード変更"
+
+component SettingsAppearanceScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state customHex = ""
+  state hexError = ""
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  mutation saveAppearance as shape SettingsMutationReply queue refreshes settings
+  derive saveError = pending(saveAppearance) ? "" : failed(saveAppearance) ? "見た目設定の保存に失敗しました。" : match saveAppearance { case some(r) => r.error, case none => "" }
+  derive saveOk = not pending(saveAppearance) and match saveAppearance { case some(r) => r.ok, case none => false }
+  derive noticeText = hexError != "" ? hexError : pending(saveAppearance) ? "保存しています..." : saveError != "" ? saveError : saveOk ? "見た目設定を保存しました。" : ""
+  action pickTheme(v: string)
+    hexError = ""
+    send saveAppearance = settingsUpdateAppearance("theme", v, 0, false)
+  action pickMapStyle(v: string)
+    hexError = ""
+    send saveAppearance = settingsUpdateAppearance("mapStyle", v, 0, false)
+  action pickAccent(hex: string)
+    hexError = ""
+    send saveAppearance = settingsUpdateAppearance("accentColor", hex, 0, false)
+  action editCustomHex(v: string)
+    customHex = v
+  action applyCustomHex
+    if not pending(saveAppearance)
+      let trimmed = customHex.trim()
+      if not trimmed.startsWith("#") or trimmed.length != 7
+        hexError = "アクセントカラーは #rrggbb 形式で入力してください。"
+      else
+        hexError = ""
+        send saveAppearance = settingsUpdateAppearance("accentColor", trimmed, 0, false)
+  action pickDopamine(v: string)
+    hexError = ""
+    let n = toNum(v, 3)
+    send saveAppearance = settingsUpdateAppearance("dopamineLevel", "", n, false)
+  action pickUnit(v: string)
+    hexError = ""
+    send saveAppearance = settingsUpdateAppearance("distanceUnit", v, 0, false)
+  action setFeel(field: string, on: bool)
+    hexError = ""
+    send saveAppearance = settingsUpdateAppearance(field, "", 0, on)
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-appearance-screen"
+      SubRouteHeader(title="見た目と操作感", back=back, backId="settings-appearance-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-appearance-load-error")
+          ActionNotice(message=noticeText, isError=(hexError != "" or saveError != ""), noticeId="settings-appearance-notice")
+          if isMinor
+            text "見た目と操作感の設定はお好みに合わせて自由に変更できます。" font="-exact-footnote" color="text.secondary"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "テーマとカラー" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "カラーテーマ" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=settings.theme change=pickTheme aria-label="カラーテーマ" testId="settings-appearance-theme" min-width=0
+                option "自動（端末に合わせる）" value="system"
+                option "ライト" value="light"
+                option "ダーク" value="dark"
+            StatRow(label="現在のアクセントカラー", value=settings.accentColor)
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickAccent("#633ee8") buttonStyle="bordered" testId="settings-accent-violet"
+                text "むらさき"
+              button press=pickAccent("#3b82f6") buttonStyle="bordered" testId="settings-accent-blue"
+                text "あお"
+              button press=pickAccent("#14b8a6") buttonStyle="bordered" testId="settings-accent-teal"
+                text "ティール"
+              button press=pickAccent("#22c55e") buttonStyle="bordered" testId="settings-accent-green"
+                text "みどり"
+              button press=pickAccent("#f97316") buttonStyle="bordered" testId="settings-accent-orange"
+                text "オレンジ"
+              button press=pickAccent("#ec4899") buttonStyle="bordered" testId="settings-accent-pink"
+                text "ピンク"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=customHex input=editCustomHex placeholder="#633ee8" aria-label="カスタムカラーコード" flex="1 1 8rem" min-width=0 testId="settings-appearance-custom-hex"
+              button press=applyCustomHex buttonStyle="filled" testId="settings-appearance-apply-hex"
+                text "適用"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "ドパガキ度とマップ" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "ドパガキ度（演出の強さ）" font="-exact-subheadline" color="text.primary" min-width=0
+                text dopamineLabel(settings.dopamineLevel) font="-exact-caption1" color="text.secondary" min-width=0
+              select value=`${settings.dopamineLevel}` change=pickDopamine aria-label="ドパガキ度" testId="settings-appearance-dopamine" min-width=0
+                option "0: しずか" value="0"
+                option "1: 控えめ" value="1"
+                option "2: おだやか" value="2"
+                option "3: ふつう" value="3"
+                option "4: げんき" value="4"
+                option "5: ドパガキMAX" value="5"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "マップのスタイル" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=settings.mapStyle change=pickMapStyle aria-label="マップのスタイル" testId="settings-appearance-map-style" min-width=0
+                option "Tokuly" value="tokuly"
+                option "ライト" value="light"
+                option "ダーク" value="dark"
+                option "モノクロ" value="mono"
+                option "衛星写真" value="satellite"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "距離の単位" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=settings.distanceUnit change=pickUnit aria-label="距離の単位" testId="settings-appearance-distance-unit" min-width=0
+                option "キロメートル (km)" value="km"
+                option "マイル (mi)" value="mi"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "音とさわりごこち" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "効果音" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=settings.sounds change=setFeel("sounds") aria-label="効果音" testId="settings-appearance-sounds"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "バイブレーション" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=settings.haptics change=setFeel("haptics") aria-label="バイブレーション" testId="settings-appearance-haptics"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "動画の自動再生" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=settings.autoplay change=setFeel("autoplay") aria-label="動画の自動再生" testId="settings-appearance-autoplay"
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/map/layers") buttonStyle="bordered" testId="settings-appearance-go-layers"
+              text "マップレイヤーへ"
+            button press=openRoute("/me/settings/location") buttonStyle="bordered" testId="settings-appearance-go-location"
+              text "位置情報設定へ"
+
+component SettingsNotificationsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  mutation saveNotif as shape SettingsMutationReply queue refreshes settings
+  derive saveError = pending(saveNotif) ? "" : failed(saveNotif) ? "通知設定の保存に失敗しました。" : match saveNotif { case some(r) => r.error, case none => "" }
+  derive saveOk = not pending(saveNotif) and match saveNotif { case some(r) => r.ok, case none => false }
+  derive noticeText = pending(saveNotif) ? "保存しています..." : saveError != "" ? saveError : saveOk ? "通知設定を保存しました。" : ""
+  action setPushPreview(v: string)
+    let n = toNum(v, 1)
+    send saveNotif = settingsUpdateNotifications("push_preview", "", false, 0, 0, n)
+  action toggleQuiet(on: bool)
+    send saveNotif = settingsUpdateNotifications("quiet_hours", "", on, settings.quietStartMinute, settings.quietEndMinute, 0)
+  action setQuietStart(v: string)
+    let s = toNum(v, settings.quietStartMinute)
+    send saveNotif = settingsUpdateNotifications("quiet_hours", "", settings.quietHoursEnabled, s, settings.quietEndMinute, 0)
+  action setQuietEnd(v: string)
+    let e = toNum(v, settings.quietEndMinute)
+    send saveNotif = settingsUpdateNotifications("quiet_hours", "", settings.quietHoursEnabled, settings.quietStartMinute, e, 0)
+  action pausePush(seconds: number)
+    send saveNotif = settingsUpdateNotifications("pause_push", "", true, seconds, 0, 0)
+  action resumePush
+    send saveNotif = settingsUpdateNotifications("resume_push", "", false, 0, 0, 0)
+  action toggleCategoryPush(category: string, on: bool)
+    send saveNotif = settingsUpdateNotifications("category_push", category, on, 0, 0, 0)
+  action toggleCategoryInbox(category: string, on: bool)
+    send saveNotif = settingsUpdateNotifications("category_inbox", category, on, 0, 0, 0)
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-notifications-screen"
+      SubRouteHeader(title="通知設定", back=back, backId="settings-notifications-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-notifications-load-error")
+          ActionNotice(message=noticeText, isError=(saveError != ""), noticeId="settings-notifications-notice")
+          if isMinor
+            FeatureCard(title="ロック画面のプライバシー", subtitle="18歳未満のアカウントは、初期状態で送信者名のみ表示する安全な設定になっています。", badge="初期保護", cardId="settings-notifications-minor-card")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "プッシュ通知の表示と一時停止" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "通知内容の表示" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=`${settings.pushPreview}` change=setPushPreview aria-label="通知内容の表示" testId="settings-notif-preview" min-width=0
+                option "すべて表示" value="1"
+                option "送り主だけ" value="2"
+                option "表示しない" value="3"
+            if settings.pushPaused
+              text `プッシュ通知を一時停止中${settings.pushPauseUntilText != "" ? ` (${settings.pushPauseUntilText}まで)` : ""}` font="-exact-footnote" color="accent.fill" testId="settings-notif-paused-status"
+              button press=resumePush buttonStyle="filled" testId="settings-notif-resume"
+                text "プッシュ通知を再開する"
+            else
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=pausePush(3600) buttonStyle="bordered" testId="settings-notif-pause-1h"
+                  text "1時間停止"
+                button press=pausePush(14400) buttonStyle="bordered" testId="settings-notif-pause-4h"
+                  text "4時間停止"
+                button press=pausePush(86400) buttonStyle="bordered" testId="settings-notif-pause-24h"
+                  text "24時間停止"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "おやすみ時間" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "おやすみ時間を有効にする" font="-exact-subheadline" color="text.primary" min-width=0
+                text `${formatClockMinute(settings.quietStartMinute)} 〜 ${formatClockMinute(settings.quietEndMinute)} (${settings.notifyTimeZone})` font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.quietHoursEnabled change=toggleQuiet aria-label="おやすみ時間" testId="settings-notif-quiet-toggle"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "開始時刻" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=`${settings.quietStartMinute}` change=setQuietStart aria-label="おやすみ開始時刻" testId="settings-notif-quiet-start" min-width=0
+                for h in range(24) key=h
+                  option `${h < 10 ? "0" : ""}${h}:00` value=`${h * 60}`
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "終了時刻" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=`${settings.quietEndMinute}` change=setQuietEnd aria-label="おやすみ終了時刻" testId="settings-notif-quiet-end" min-width=0
+                for h in range(24) key=h
+                  option `${h < 10 ? "0" : ""}${h}:00` value=`${h * 60}`
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "カテゴリ別の設定" font="-exact-headline" color="text.primary"
+            if settings.notifyCategories.length == 0
+              text "通知カテゴリを読み込み中、または利用可能なカテゴリがありません。" font="-exact-footnote" color="text.secondary"
+            else
+              for cat in settings.notifyCategories key=cat.category
+                column padding=10 border-radius=10 background-color="surface.subtle" gap=8 min-width=0 testId=`settings-notif-cat-${cat.category}`
+                  column min-width=0 gap=2
+                    text cat.label font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                    if cat.description != ""
+                      text cat.description font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text "プッシュ通知" font="-exact-footnote" color="text.primary" flex="1 1 8rem" min-width=0
+                    input type="checkbox" switch checked=cat.push change=toggleCategoryPush(cat.category) aria-label=`${cat.label}のプッシュ通知` testId=`settings-notif-push-${cat.category}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text (cat.inboxLocked ? "受信トレイ（固定）" : "受信トレイ") font="-exact-footnote" color="text.primary" flex="1 1 8rem" min-width=0
+                    input type="checkbox" switch checked=cat.inbox disabled=cat.inboxLocked change=toggleCategoryInbox(cat.category) aria-label=`${cat.label}の受信トレイ` testId=`settings-notif-inbox-${cat.category}`
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/notifications") buttonStyle="bordered" testId="settings-notif-go-inbox"
+              text "通知ボックスへ"
+            button press=openRoute("/me/settings/account") buttonStyle="bordered" testId="settings-notif-go-account"
+              text "タイムゾーンを確認"
+
+component SettingsLocationScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  mutation saveLocPrivacy as shape SettingsMutationReply queue refreshes settings
+  mutation saveLocAppearance as shape SettingsMutationReply queue refreshes settings
+  derive effectiveMinor = isMinor or settings.minor
+  derive pErr = pending(saveLocPrivacy) ? "" : failed(saveLocPrivacy) ? "位置設定の保存に失敗しました。" : match saveLocPrivacy { case some(r) => r.error, case none => "" }
+  derive aErr = pending(saveLocAppearance) ? "" : failed(saveLocAppearance) ? "単位設定の保存に失敗しました。" : match saveLocAppearance { case some(r) => r.error, case none => "" }
+  derive anyErr = pErr != "" ? pErr : aErr
+  derive anyPending = pending(saveLocPrivacy) or pending(saveLocAppearance)
+  derive pOk = not pending(saveLocPrivacy) and match saveLocPrivacy { case some(r) => r.ok, case none => false }
+  derive aOk = not pending(saveLocAppearance) and match saveLocAppearance { case some(r) => r.ok, case none => false }
+  derive noticeText = anyPending ? "設定を保存しています..." : anyErr != "" ? anyErr : (pOk or aOk) ? "位置情報・あしあと設定を保存しました。" : ""
+  action setLocToggle(field: string, on: bool)
+    send saveLocPrivacy = settingsUpdatePrivacy(field, 0, on, effectiveMinor)
+  action setHistoryDays(v: string)
+    let n = toNum(v, 30)
+    send saveLocPrivacy = settingsUpdatePrivacy("locationHistoryDays", n, false, effectiveMinor)
+  action setFootprintsVis(v: string)
+    let n = toNum(v, 3)
+    send saveLocPrivacy = settingsUpdatePrivacy("footprintsVisibleTo", n, false, effectiveMinor)
+  action setUnit(v: string)
+    send saveLocAppearance = settingsUpdateAppearance("distanceUnit", v, 0, false)
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-location-screen"
+      SubRouteHeader(title="位置情報とあしあと", back=back, backId="settings-location-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-location-load-error")
+          ActionNotice(message=noticeText, isError=(anyErr != ""), noticeId="settings-location-notice")
+          if effectiveMinor
+            FeatureCard(title="未成年アカウントの安全配慮", subtitle="位置情報やあしあとの共有先はいつでも細かく制限できます。", badge="保護対象", cardId="settings-location-minor-card")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "あしあとと位置履歴" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "あしあとを記録する" font="-exact-subheadline" color="text.primary" min-width=0
+                text "訪れた場所とスクラッチマップを記録" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=settings.recordHistory change=setLocToggle("recordHistory") aria-label="あしあとを記録する" testId="settings-location-record"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "位置履歴の保持期間" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=`${settings.locationHistoryDays}` change=setHistoryDays aria-label="位置履歴の保持期間" testId="settings-location-days" min-width=0
+                option "ずっと残す" value="0"
+                option "7日間" value="7"
+                option "30日間" value="30"
+                option "90日間" value="90"
+                option "365日間" value="365"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "あしあとマップを見られる人" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=`${settings.footprintsVisibleTo}` change=setFootprintsVis aria-label="あしあとマップを見られる人" testId="settings-location-footprints-vis" min-width=0
+                option "だれでも" value="1"
+                option "ともだちのともだちまで" value="2"
+                option "ともだちだけ" value="3"
+                option "じぶんだけ" value="4"
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0
+            text "マップ共有と単位" font="-exact-headline" color="text.primary"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "近くの人に表示（50m以内）" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=settings.nearbyDiscoverable change=setLocToggle("nearbyDiscoverable") aria-label="近くの人に表示" testId="settings-location-nearby"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "バッテリー残量を共有" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=settings.shareBattery change=setLocToggle("shareBattery") aria-label="バッテリー残量を共有" testId="settings-location-battery"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "スピードと移動手段を共有" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=settings.shareActivity change=setLocToggle("shareActivity") aria-label="スピードと移動手段を共有" testId="settings-location-activity"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "おうち・学校・職場バッジ" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=settings.sharePlaceLabels change=setLocToggle("sharePlaceLabels") aria-label="おうち・学校・職場バッジ" testId="settings-location-places"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "距離の単位" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=settings.distanceUnit change=setUnit aria-label="距離の単位" testId="settings-location-unit" min-width=0
+                option "キロメートル (km)" value="km"
+                option "マイル (mi)" value="mi"
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/footprints") buttonStyle="bordered" testId="settings-location-go-footprints"
+              text "あしあとを見る"
+            button press=openRoute("/map/layers") buttonStyle="bordered" testId="settings-location-go-layers"
+              text "ゴースト・レイヤー設定"
+            button press=openRoute("/me/settings/privacy") buttonStyle="bordered" testId="settings-location-go-privacy"
+              text "詳細プライバシー設定"
+
+component SettingsAccountScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state newEmail = ""
+  state emailPassword = ""
+  state currentPassword = ""
+  state newPassword = ""
+  state confirmPassword = ""
+  state emailMsg = ""
+  state emailErr = false
+  state passwordMsg = ""
+  state passwordErr = false
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  mutation changeEmailMut as shape SettingsMutationReply refreshes settings then afterEmail
+  mutation changePasswordMut as shape SettingsMutationReply refreshes settings then afterPassword
+  derive effectiveMinor = isMinor or settings.minor
+  action editNewEmail(v: string)
+    newEmail = v
+  action editEmailPassword(v: string)
+    emailPassword = v
+  action editCurrentPassword(v: string)
+    currentPassword = v
+  action editNewPassword(v: string)
+    newPassword = v
+  action editConfirmPassword(v: string)
+    confirmPassword = v
+  action submitEmail
+    if not pending(changeEmailMut)
+      if newEmail.trim() == ""
+        emailMsg = "新しいメールアドレスを入力してください。"
+        emailErr = true
+      else if settings.hasPassword and emailPassword == ""
+        emailMsg = "現在のパスワードを入力してください。"
+        emailErr = true
+      else
+        emailMsg = ""
+        emailErr = false
+        send changeEmailMut = settingsChangeEmail(newEmail, emailPassword)
+  action afterEmail
+    match changeEmailMut
+      case some(r)
+        if r.ok
+          emailMsg = `${newEmail.trim()} に確認メールを送信しました。リンクを開くと変更が完了します。`
+          emailErr = false
+          newEmail = ""
+          emailPassword = ""
+        else
+          emailMsg = r.error
+          emailErr = true
+      case none
+        emailMsg = ""
+        emailErr = false
+  action submitPassword
+    if not pending(changePasswordMut)
+      if settings.hasPassword and currentPassword == ""
+        passwordMsg = "現在のパスワードを入力してください。"
+        passwordErr = true
+      else if newPassword.length < 8
+        passwordMsg = "新しいパスワードは8文字以上で入力してください。"
+        passwordErr = true
+      else if newPassword != confirmPassword
+        passwordMsg = "確認用の新しいパスワードが一致しません。"
+        passwordErr = true
+      else
+        passwordMsg = ""
+        passwordErr = false
+        send changePasswordMut = settingsChangePassword(currentPassword, newPassword)
+  action afterPassword
+    match changePasswordMut
+      case some(r)
+        if r.ok
+          passwordMsg = "パスワードを更新しました。他の端末はログアウトされました。"
+          passwordErr = false
+          currentPassword = ""
+          newPassword = ""
+          confirmPassword = ""
+        else
+          passwordMsg = r.error
+          passwordErr = true
+      case none
+        passwordMsg = ""
+        passwordErr = false
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-account-screen"
+      SubRouteHeader(title="アカウント", back=back, backId="settings-account-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-account-load-error")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="settings-account-info-card"
+            text "登録情報" font="-exact-headline" color="text.primary"
+            StatRow(label="ハンドル", value=`@${settings.handle}`)
+            StatRow(label="メールアドレス", value=(settings.email != "" ? settings.email : "未設定"))
+            StatRow(label="メール確認状態", value=(settings.emailVerified ? "確認済み" : "未確認"))
+            StatRow(label="言語 / タイムゾーン", value=`${settings.locale} / ${settings.timeZone}`)
+            StatRow(label="アカウント区分", value=(effectiveMinor ? "18歳未満（保護対象）" : "一般アカウント"))
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="settings-account-email-card"
+            text "メールアドレスを変更" font="-exact-headline" color="text.primary"
+            ActionNotice(message=emailMsg, isError=emailErr, noticeId="settings-account-email-notice")
+            input type="text" value=newEmail input=editNewEmail inputmode="email" autocapitalize="none" autocorrect="off" placeholder="new@example.com" aria-label="新しいメールアドレス" testId="settings-account-new-email"
+            if settings.hasPassword
+              input type="password" value=emailPassword input=editEmailPassword placeholder="現在のパスワード" aria-label="現在のパスワード（メール変更用）" testId="settings-account-email-password"
+            button press=submitEmail buttonStyle="filled" testId="settings-account-email-submit"
+              text (pending(changeEmailMut) ? "送信中..." : "確認メールを送る")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="settings-account-password-card"
+            text (settings.hasPassword ? "パスワードを変更" : "パスワードを設定") font="-exact-headline" color="text.primary"
+            ActionNotice(message=passwordMsg, isError=passwordErr, noticeId="settings-account-password-notice")
+            if settings.hasPassword
+              input type="password" value=currentPassword input=editCurrentPassword placeholder="現在のパスワード" aria-label="現在のパスワード" testId="settings-account-current-password"
+            input type="password" value=newPassword input=editNewPassword placeholder="新しいパスワード（8文字以上）" aria-label="新しいパスワード" testId="settings-account-new-password"
+            input type="password" value=confirmPassword input=editConfirmPassword placeholder="新しいパスワード（確認）" aria-label="新しいパスワードの確認" testId="settings-account-confirm-password"
+            button press=submitPassword buttonStyle="filled" testId="settings-account-password-submit"
+              text (pending(changePasswordMut) ? "変更中..." : "パスワードを保存する")
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/me/accounts") buttonStyle="bordered" testId="settings-account-go-accounts"
+              text "端末のアカウント一覧"
+            button press=openRoute("/me/settings/security") buttonStyle="bordered" testId="settings-account-go-security"
+              text "セキュリティ設定"
+            button press=openRoute("/me/settings/export") buttonStyle="bordered" testId="settings-account-go-export"
+              text "データエクスポート"
+            button press=openRoute("/me/settings/delete") buttonStyle="bordered" destructive=true testId="settings-account-go-delete"
+              text "アカウント削除"
+
+component SettingsDeleteScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state confirmHandle = ""
+  state password = ""
+  state reason = ""
+  state noticeMsg = ""
+  state noticeErr = false
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  mutation requestDel as shape SettingsDeletionReply refreshes settings then afterRequestDel
+  mutation cancelDel as shape SettingsMutationReply refreshes settings then afterCancelDel
+  derive effectiveMinor = isMinor or settings.minor
+  action editConfirmHandle(v: string)
+    confirmHandle = v
+  action editPassword(v: string)
+    password = v
+  action editReason(v: string)
+    reason = v
+  action submitRequest
+    if not pending(requestDel) and not pending(cancelDel)
+      let cleanConfirm = confirmHandle.trim()
+      if settings.handle != "" and cleanConfirm != settings.handle
+        noticeMsg = `確認のためハンドル「${settings.handle}」を正確に入力してください。`
+        noticeErr = true
+      else if settings.hasPassword and password == ""
+        noticeMsg = "現在のパスワードを入力してください。"
+        noticeErr = true
+      else
+        noticeMsg = ""
+        noticeErr = false
+        send requestDel = settingsRequestDeletion(password, reason)
+  action afterRequestDel
+    match requestDel
+      case some(r)
+        if r.ok
+          noticeMsg = `アカウントの削除を予約しました（予定日時: ${r.deletionScheduledAtText != "" ? r.deletionScheduledAtText : "30日後"}）。`
+          noticeErr = false
+          confirmHandle = ""
+          password = ""
+          reason = ""
+        else
+          noticeMsg = r.error
+          noticeErr = true
+      case none
+        noticeMsg = ""
+        noticeErr = false
+  action submitCancel
+    if not pending(requestDel) and not pending(cancelDel)
+      noticeMsg = ""
+      noticeErr = false
+      send cancelDel = settingsCancelDeletion()
+  action afterCancelDel
+    match cancelDel
+      case some(r)
+        if r.ok
+          noticeMsg = "アカウント削除の予約をキャンセルしました。"
+          noticeErr = false
+        else
+          noticeMsg = r.error
+          noticeErr = true
+      case none
+        noticeMsg = ""
+        noticeErr = false
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-delete-screen"
+      SubRouteHeader(title="アカウントの削除", back=back, backId="settings-delete-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-delete-load-error")
+          ActionNotice(message=noticeMsg, isError=noticeErr, noticeId="settings-delete-notice")
+          if effectiveMinor
+            FeatureCard(title="削除する前にご確認ください", subtitle="一時的にお休みしたい場合はログアウトのみでもデータは消えません。保護者の方とご相談のうえ操作してください。", badge="重要", cardId="settings-delete-minor-card")
+          if settings.deletionScheduled
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="status.danger" gap=10 min-width=0 testId="settings-delete-scheduled-card"
+              text "アカウント削除が予約されています" font="-exact-headline" color="status.danger"
+              text `削除予定: ${settings.deletionScheduledAtText != "" ? settings.deletionScheduledAtText : "30日の猶予期間後"}` font="-exact-subheadline" color="text.primary"
+              text "猶予期間中にキャンセルすると、すべてのデータがそのまま残ります。" font="-exact-footnote" color="text.secondary"
+              button press=submitCancel buttonStyle="filled" testId="settings-delete-cancel-btn"
+                text (pending(cancelDel) ? "処理中..." : "削除をキャンセルする")
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="settings-delete-form-card"
+              text "アカウントとすべてのデータを削除します" font="-exact-headline" color="status.danger"
+              text "・削除を予約してから30日間の猶予期間があります。" font="-exact-footnote" color="text.secondary"
+              text "・完全削除後はプロフィール、ともだち、投稿、コインを復元できません。" font="-exact-footnote" color="text.secondary"
+              if settings.handle != ""
+                text `確認のためハンドル「${settings.handle}」を入力してください。` font="-exact-footnote" color="text.primary"
+              input type="text" value=confirmHandle input=editConfirmHandle autocapitalize="none" autocorrect="off" placeholder="ハンドルを入力" aria-label="確認用ハンドル" testId="settings-delete-handle"
+              if settings.hasPassword
+                input type="password" value=password input=editPassword placeholder="現在のパスワード" aria-label="現在のパスワード" testId="settings-delete-password"
+              input type="text" value=reason input=editReason placeholder="退会理由（任意）" aria-label="退会理由" testId="settings-delete-reason"
+              button press=submitRequest buttonStyle="filled" testId="settings-delete-submit"
+                text (pending(requestDel) ? "予約しています..." : "アカウントの削除を予約する")
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/me/settings/export") buttonStyle="bordered" testId="settings-delete-go-export"
+              text "先にデータをエクスポートする"
+            button press=openRoute("/me/accounts") buttonStyle="bordered" testId="settings-delete-go-accounts"
+              text "アカウント一覧へ"
+
+component SettingsExportScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state requestedExportId = ""
+  state noticeMsg = ""
+  state noticeErr = false
+  resource settings = settingsLoadAll(authGen) when authGen > 0 as shape SettingsAllData else empty()
+  mutation requestExportMut as shape SettingsExportReply then afterExport
+  derive effectiveMinor = isMinor or settings.minor
+  action submitExport
+    if not pending(requestExportMut)
+      noticeMsg = ""
+      noticeErr = false
+      send requestExportMut = settingsRequestExport()
+  action afterExport
+    match requestExportMut
+      case some(r)
+        if r.ok
+          requestedExportId = r.exportId
+          noticeMsg = "データのエクスポートをリクエストしました。準備ができしだい通知とメールでお知らせします。"
+          noticeErr = false
+        else
+          noticeMsg = r.error
+          noticeErr = true
+      case none
+        noticeMsg = ""
+        noticeErr = false
+  view
+    column flex=1 min-height=0 background-color="surface.page" min-width=0 testId="settings-export-screen"
+      SubRouteHeader(title="データのエクスポート", back=back, backId="settings-export-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=settings.error, isError=true, noticeId="settings-export-load-error")
+          ActionNotice(message=noticeMsg, isError=noticeErr, noticeId="settings-export-notice")
+          if effectiveMinor
+            FeatureCard(title="データ取り扱いのご注意", subtitle="エクスポートしたアーカイブには個人情報が含まれます。共有の端末には保存しないようにしてね。", badge="ご注意", cardId="settings-export-minor-card")
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="settings-export-card"
+            text "あなたのデータをダウンロード" font="-exact-headline" color="text.primary"
+            text "プロフィール、ともだち、ノート、位置履歴などのアーカイブをサーバー上で作成します。" font="-exact-footnote" color="text.secondary"
+            StatRow(label="通知先メールアドレス", value=(settings.email != "" ? settings.email : "未登録"))
+            if requestedExportId != ""
+              StatRow(label="リクエストID", value=requestedExportId)
+            button press=submitExport buttonStyle="filled" testId="settings-export-submit"
+              text (pending(requestExportMut) ? "リクエスト中..." : "データのエクスポートをリクエスト")
+          row flex-wrap="wrap" gap=8 min-width=0
+            button press=openRoute("/notifications") buttonStyle="bordered" testId="settings-export-go-notifications"
+              text "通知ボックスで確認"
+            button press=openRoute("/me/settings/account") buttonStyle="bordered" testId="settings-export-go-account"
+              text "メールアドレス設定へ"

@@ -1,0 +1,1342 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape PlaceItem
+  id: string
+  ownerId: string
+  name: string
+  emoji: string
+  labelKey: string
+  labelName: string
+  lat: number
+  lng: number
+  radiusMeters: number
+  visibilityKey: string
+  visibilityLabel: string
+  address: string
+  category: string
+  categoryLabel: string
+  autoDetected: bool
+  myVisitCount: number
+  myLastVisitMs: number
+  myLastVisitLabel: string
+  saved: bool
+  isMine: bool
+  photoUrl: string
+  createdAtMs: number
+  createdAtLabel: string
+
+shape PlaceSuggestionItem
+  suggestionKey: string
+  id: string
+  suggestedName: string
+  labelKey: string
+  labelName: string
+  emoji: string
+  lat: number
+  lng: number
+  visitCount: number
+  totalMinutes: number
+  durationLabel: string
+  source: string
+  address: string
+
+shape PlaceVisitItem
+  id: string
+  placeId: string
+  placeName: string
+  name: string
+  locality: string
+  arrivedAtMs: number
+  arrivedAtLabel: string
+  departedAtMs: number
+  durationSeconds: number
+  durationLabel: string
+  checkIn: bool
+  ongoing: bool
+  message: string
+  withNamesSummary: string
+
+shape PlaceSearchItem
+  key: string
+  placeId: string
+  isPlace: bool
+  name: string
+  emoji: string
+  address: string
+  category: string
+  categoryLabel: string
+  lat: number
+  lng: number
+  radiusMeters: number
+  distanceMeters: number
+  distanceLabel: string
+  saved: bool
+  isMine: bool
+  myVisitCount: number
+  friendsVisitedCount: number
+  friendsVisitedSummary: string
+  withinRadius: bool
+
+shape PlaceCategoryOption
+  key: string
+  label: string
+  count: number
+
+shape PlaceRegularItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  visitCount: number
+  rank: number
+
+shape PlaceFriendSummary
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+
+shape PlacesListData
+  myPlaces: PlaceItem[]
+  savedPlaces: PlaceItem[]
+  recentVisits: PlaceVisitItem[]
+  popularPlaces: PlaceSearchItem[]
+  suggestions: PlaceSuggestionItem[]
+  searchResults: PlaceSearchItem[]
+  categories: PlaceCategoryOption[]
+  hasMoreSaved: bool
+  savedNextCursor: string
+  ownLat: number
+  ownLng: number
+  ownLocality: string
+  error: string
+
+shape PlacesNearbyData
+  anchorLat: number
+  anchorLng: number
+  areaName: string
+  radiusMeters: number
+  results: PlaceSearchItem[]
+  categories: PlaceCategoryOption[]
+  error: string
+
+shape PlaceDetailData
+  found: bool
+  place: PlaceItem
+  totalVisitCount: number
+  badges: string[]
+  regulars: PlaceRegularItem[]
+  friendsVisited: PlaceFriendSummary[]
+  visits: PlaceVisitItem[]
+  friendCandidates: PlaceFriendSummary[]
+  categories: PlaceCategoryOption[]
+  canEdit: bool
+  canSave: bool
+  error: string
+
+shape PlacesCategoriesData
+  categories: PlaceCategoryOption[]
+  ownLat: number
+  ownLng: number
+  ownLocality: string
+  error: string
+
+shape PlaceActionReply
+  ok: bool
+  placeId: string
+  saved: bool
+  message: string
+  error: string
+
+shape PlaceCheckInReply
+  ok: bool
+  visitId: string
+  placeId: string
+  placeName: string
+  message: string
+  arrivedAtLabel: string
+  error: string
+
+shape PlaceLookupResult
+  ok: bool
+  name: string
+  address: string
+  lat: number
+  lng: number
+  error: string
+
+fn placesToNum(raw: string, fallback: number): number =
+  match parseNumber(raw.trim()) { case some(v) => v, case none => fallback }
+
+fn placesIsValidNum(raw: string): bool =
+  match parseNumber(raw.trim()) { case some(v) => true, case none => false }
+
+fn placesKindDefaultName(key: string): string =
+  key == "home" ? "おうち" : key == "school" ? "学校" : key == "work" ? "職場" : ""
+
+fn placesKindDefaultEmoji(key: string): string =
+  key == "home" ? "🏠" : key == "school" ? "🏫" : key == "work" ? "💼" : "📍"
+
+fn placesCategoryLabel(key: string): string =
+  key == "cafe" ? "カフェ" : key == "food" ? "ごはん" : key == "shop" ? "お店" : key == "park" ? "公園" : key == "station" ? "駅" : key == "school" ? "学校" : key == "fun" ? "あそび場" : key == "sports" ? "スポーツ" : key == "other" ? "その他" : key
+
+component PlacesListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state activeTab = "mine"
+  state searchInput = ""
+  state searchQuery = ""
+  state selectedCategory = "all"
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource time = exactTime() as shape Time
+  resource data = placesLoadList(authGen, activeTab, searchQuery, selectedCategory, isMinor) when authGen > 0 as shape PlacesListData else empty()
+
+  mutation checkInOp as shape PlaceCheckInReply refreshes data then onCheckInDone
+  mutation saveOp as shape PlaceActionReply refreshes data then onActionDone
+  mutation acceptSugOp as shape PlaceActionReply refreshes data then onActionDone
+  mutation dismissSugOp as shape PlaceActionReply refreshes data then onActionDone
+
+  derive busy = pending(checkInOp) or pending(saveOp) or pending(acceptSugOp) or pending(dismissSugOp)
+
+  action reload
+    noticeMessage = ""
+    noticeError = false
+    refresh data
+
+  action pickTab(tab: string)
+    activeTab = tab
+    noticeMessage = ""
+    noticeError = false
+
+  action pickCategory(cat: string)
+    selectedCategory = selectedCategory == cat ? "all" : cat
+    noticeMessage = ""
+    noticeError = false
+
+  action editSearch(v: string)
+    searchInput = v
+
+  action submitSearch
+    let clean = searchInput.trim()
+    searchQuery = clean
+    if clean != ""
+      activeTab = "search"
+    noticeMessage = ""
+    noticeError = false
+
+  action clearSearch
+    searchInput = ""
+    searchQuery = ""
+    if activeTab == "search"
+      activeTab = "mine"
+
+  action quickCheckInHere
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send checkInOp = placesCheckIn("", data.ownLat, data.ownLng, "", "", time.epochAtZero + performanceNow())
+
+  action checkInAtPlace(placeId: string)
+    if not busy and placeId != ""
+      noticeMessage = ""
+      noticeError = false
+      send checkInOp = placesCheckIn(placeId, 0, 0, "", "", time.epochAtZero + performanceNow())
+
+  action checkInAtCoords(lat: number, lng: number, label: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send checkInOp = placesCheckIn("", lat, lng, label, "", time.epochAtZero + performanceNow())
+
+  action toggleSave(placeId: string, nextSaved: bool)
+    if not busy and placeId != ""
+      noticeMessage = ""
+      noticeError = false
+      send saveOp = placesToggleSave(placeId, nextSaved)
+
+  action acceptSuggestion(sugName: string, sugEmoji: string, sugLabel: string, sugLat: number, sugLng: number, sugId: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send acceptSugOp = placesCreate(sugName, sugEmoji, sugLabel, "", sugLat, sugLng, 100, "private", "", sugId, isMinor)
+
+  action dismissSuggestion(sugId: string, sugKey: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send dismissSugOp = placesDismissSuggestion(sugId, sugKey)
+
+  action onCheckInDone
+    match checkInOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onActionDone
+    match saveOp
+      case some(r)
+        noticeMessage = r.ok ? r.message : r.error
+        noticeError = not r.ok
+      case none
+        match acceptSugOp
+          case some(r2)
+            noticeMessage = r2.ok ? r2.message : r2.error
+            noticeError = not r2.ok
+          case none
+            match dismissSugOp
+              case some(r3)
+                noticeMessage = r3.ok ? r3.message : r3.error
+                noticeError = not r3.ok
+              case none
+                noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="places-list-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="places-list-back"
+          image "symbol:back"
+        text "場所・マイプレイス" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="places-list-refresh"
+          image "symbol:refresh"
+        button press=openRoute("/places/new") aria-label="場所を追加" testId="places-list-header-add"
+          image "symbol:add"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="おうち・学校・職場は非公開で保護され、スポットの公開範囲も安全に制限されています。", badge="安全保護", cardId="places-list-minor-card")
+
+          if data.error != ""
+            ActionNotice(message=data.error, isError=true, noticeId="places-list-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="places-list-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-list-shortcuts"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "チェックイン & スポット" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              if data.ownLocality != ""
+                text `📍 ${data.ownLocality}` font="-exact-caption1" color="accent.fill"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/places/nearby") buttonStyle="filled" testId="places-go-nearby"
+                image "symbol:location-fill" font-size="-exact-subheadline"
+                text "近くを探す"
+              button press=quickCheckInHere buttonStyle="bordered" testId="places-quick-checkin"
+                image "symbol:pin" font-size="-exact-subheadline"
+                text (pending(checkInOp) ? "送信中…" : "いまここにチェックイン")
+              button press=openRoute("/places/new") buttonStyle="bordered" testId="places-go-new"
+                image "symbol:add" font-size="-exact-subheadline"
+                text "場所を追加"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-list-filters"
+            row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+              input type="text" value=searchInput input=editSearch submit=submitSearch placeholder="場所の名前・住所で検索…" aria-label="場所を検索" flex="1 1 12rem" min-width=0 testId="places-search-input"
+              button press=submitSearch buttonStyle="bordered" testId="places-search-submit"
+                text "検索"
+              if searchQuery != ""
+                button press=clearSearch buttonStyle="borderless" testId="places-search-clear"
+                  text "クリア"
+            row flex-wrap="wrap" gap=8 min-width=0 testId="places-category-filter-row"
+              button press=pickCategory("all") buttonStyle=(selectedCategory == "all" ? "filled" : "bordered") testId="places-cat-all"
+                text "すべて"
+              for cat in data.categories key=cat.key
+                button press=pickCategory(cat.key) buttonStyle=(selectedCategory == cat.key ? "filled" : "bordered") testId=`places-cat-${cat.key}`
+                  text (cat.count > 0 ? `${cat.label} (${cat.count})` : cat.label)
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="places-list-tabs"
+            button press=pickTab("mine") buttonStyle=(activeTab == "mine" ? "filled" : "bordered") testId="places-tab-mine"
+              text `じぶん (${data.myPlaces.length})`
+            button press=pickTab("saved") buttonStyle=(activeTab == "saved" ? "filled" : "bordered") testId="places-tab-saved"
+              text `お気に入り (${data.savedPlaces.length})`
+            button press=pickTab("recent") buttonStyle=(activeTab == "recent" ? "filled" : "bordered") testId="places-tab-recent"
+              text `履歴 (${data.recentVisits.length})`
+            button press=pickTab("popular") buttonStyle=(activeTab == "popular" ? "filled" : "bordered") testId="places-tab-popular"
+              text `人気 (${data.popularPlaces.length})`
+            if searchQuery != ""
+              button press=pickTab("search") buttonStyle=(activeTab == "search" ? "filled" : "bordered") testId="places-tab-search"
+                text `検索 (${data.searchResults.length})`
+
+          if activeTab == "mine"
+            if data.suggestions.length > 0
+              column gap=10 min-width=0 testId="places-suggestions-section"
+                text "よく行く場所の候補" font="-exact-headline" color="text.primary" min-width=0
+                for sug in data.suggestions key=sug.suggestionKey
+                  column padding=14 border-radius=14 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId=`places-suggestion-${sug.suggestionKey}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${sug.emoji} ${sug.suggestedName}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                      text `${sug.visitCount}回${sug.durationLabel != "" ? ` · ${sug.durationLabel}` : ""}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                    if sug.address != ""
+                      text sug.address font="-exact-caption1" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=acceptSuggestion(sug.suggestedName, sug.emoji, sug.labelKey, sug.lat, sug.lng, sug.id) buttonStyle="filled" testId=`places-sug-accept-${sug.suggestionKey}`
+                        text "登録する"
+                      button press=dismissSuggestion(sug.id, sug.suggestionKey) buttonStyle="bordered" testId=`places-sug-dismiss-${sug.suggestionKey}`
+                        text "あとで"
+
+            column gap=10 min-width=0 testId="places-my-section"
+              if data.myPlaces.length == 0
+                EmptyState(symbol="symbol:location", title="登録された場所がありません", message="おうち・学校・お気に入りスポットを登録すると訪問記録が自動でまとまります。")
+                  button press=openRoute("/places/new") buttonStyle="bordered" testId="places-empty-add"
+                    text "最初の場所を登録する"
+              else
+                for p in data.myPlaces key=p.id
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`places-my-item-${p.id}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${p.emoji} ${p.name}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                      text p.visibilityLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if p.labelKey != "custom"
+                        text p.labelName font="-exact-caption1" color="text.secondary"
+                      if p.categoryLabel != ""
+                        text p.categoryLabel font="-exact-caption1" color="text.secondary"
+                      text (p.myVisitCount > 0 ? `${p.myVisitCount}回訪問` : "未訪問") font="-exact-caption1" color="text.secondary"
+                      if p.myLastVisitLabel != ""
+                        text `最終: ${p.myLastVisitLabel}` font="-exact-caption1" color="text.secondary"
+                    if p.address != ""
+                      text p.address font="-exact-footnote" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(`/places/${p.id}`) buttonStyle="bordered" testId=`places-open-${p.id}`
+                        text "詳細を見る"
+                      button press=checkInAtPlace(p.id) buttonStyle="bordered" testId=`places-checkin-${p.id}`
+                        text "チェックイン"
+
+          else if activeTab == "saved"
+            column gap=10 min-width=0 testId="places-saved-section"
+              if data.savedPlaces.length == 0
+                EmptyState(symbol="symbol:bookmark", title="お気に入りの場所はまだありません", message="周辺のスポットや友達の場所をお気に入りに保存しよう。")
+                  button press=openRoute("/places/nearby") buttonStyle="bordered" testId="places-saved-find"
+                    text "近くのスポットを見る"
+              else
+                for p in data.savedPlaces key=p.id
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`places-saved-item-${p.id}`
+                    FeatureCard(title=`${p.emoji} ${p.name}`, subtitle=(p.address != "" ? p.address : `${p.lat}, ${p.lng}`), badge=(p.categoryLabel != "" ? p.categoryLabel : "保存済"), cardId=`places-saved-card-${p.id}`)
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(`/places/${p.id}`) buttonStyle="bordered" testId=`places-saved-open-${p.id}`
+                        text "詳細を見る"
+                      button press=checkInAtPlace(p.id) buttonStyle="bordered" testId=`places-saved-checkin-${p.id}`
+                        text "チェックイン"
+                      button press=toggleSave(p.id, false) buttonStyle="borderless" testId=`places-saved-unsave-${p.id}`
+                        text "解除"
+
+          else if activeTab == "recent"
+            column gap=10 min-width=0 testId="places-recent-section"
+              if data.recentVisits.length == 0
+                EmptyState(symbol="symbol:history", title="最近の訪問はありません", message="チェックインや滞在が記録されるとここに表示されます。")
+              else
+                for v in data.recentVisits key=v.id
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId=`places-visit-item-${v.id}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${v.checkIn ? "✅" : "👣"} ${v.placeName}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                      text v.durationLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if v.arrivedAtLabel != ""
+                        text v.arrivedAtLabel font="-exact-caption1" color="text.secondary"
+                      if v.locality != ""
+                        text v.locality font="-exact-caption1" color="text.secondary"
+                    if v.message != ""
+                      text v.message font="-exact-subheadline" color="text.primary" min-width=0
+                    if v.withNamesSummary != ""
+                      text `同行: ${v.withNamesSummary}` font="-exact-caption1" color="text.secondary" min-width=0
+                    if v.placeId != ""
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=openRoute(`/places/${v.placeId}`) buttonStyle="bordered" testId=`places-visit-open-${v.id}`
+                          text "場所を見る"
+
+          else if activeTab == "popular"
+            column gap=10 min-width=0 testId="places-popular-section"
+              if data.popularPlaces.length == 0
+                EmptyState(symbol="symbol:star", title="周辺の人気スポットが見つかりません", message="検索や「近くを探す」からスポットを見つけてみよう。")
+                  button press=openRoute("/places/nearby") buttonStyle="bordered" testId="places-popular-nearby"
+                    text "近くを探す"
+              else
+                for r in data.popularPlaces key=r.key
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`places-popular-item-${r.key}`
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${r.emoji} ${r.name}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                      if r.distanceLabel != ""
+                        text r.distanceLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                    if r.address != ""
+                      text r.address font="-exact-footnote" color="text.secondary" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if r.categoryLabel != ""
+                        text r.categoryLabel font="-exact-caption1" color="text.secondary"
+                      if r.myVisitCount > 0
+                        text `${r.myVisitCount}回訪問` font="-exact-caption1" color="text.secondary"
+                      if r.friendsVisitedSummary != ""
+                        text r.friendsVisitedSummary font="-exact-caption1" color="accent.fill"
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(`/places/${r.placeId}`) buttonStyle="bordered" testId=`places-popular-open-${r.key}`
+                        text "詳細を見る"
+                      button press=checkInAtPlace(r.placeId) buttonStyle="bordered" testId=`places-popular-checkin-${r.key}`
+                        text "チェックイン"
+                      if not r.isMine
+                        button press=toggleSave(r.placeId, not r.saved) buttonStyle="borderless" testId=`places-popular-save-${r.key}`
+                          text (r.saved ? "お気に入り済" : "お気に入り")
+
+          else
+            column gap=10 min-width=0 testId="places-search-section"
+              if searchQuery == ""
+                EmptyState(symbol="symbol:search", title="スポットをキーワード検索", message="場所の名前や駅名・エリアを入力して検索しよう。")
+              else if data.searchResults.length == 0
+                EmptyState(symbol="symbol:search", title="見つかりませんでした", message="別のキーワードや「近くを探す」をお試しください。")
+              else
+                for r in data.searchResults key=r.key
+                  column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`places-search-item-${r.key}`
+                    FeatureCard(title=`${r.emoji} ${r.name}`, subtitle=(r.address != "" ? r.address : `${r.lat}, ${r.lng}`), badge=(r.distanceLabel != "" ? r.distanceLabel : (r.isPlace ? "スポット" : "地点")), cardId=`places-search-card-${r.key}`)
+                    if r.friendsVisitedSummary != ""
+                      text r.friendsVisitedSummary font="-exact-caption1" color="accent.fill" min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      if r.isPlace
+                        button press=openRoute(`/places/${r.placeId}`) buttonStyle="bordered" testId=`places-search-open-${r.key}`
+                          text "詳細を見る"
+                        button press=checkInAtPlace(r.placeId) buttonStyle="bordered" testId=`places-search-checkin-${r.key}`
+                          text "チェックイン"
+                      else
+                        button press=checkInAtCoords(r.lat, r.lng, r.name) buttonStyle="bordered" testId=`places-search-checkin-pos-${r.key}`
+                          text "この位置にチェックイン"
+                        button press=openRoute("/places/new") buttonStyle="borderless" testId=`places-search-register-${r.key}`
+                          text "場所に登録"
+
+component PlaceNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state labelKey = "custom"
+  state placeName = ""
+  state emoji = "📍"
+  state category = ""
+  state addressQuery = ""
+  state latText = "35.6595"
+  state lngText = "139.7005"
+  state radiusMeters = 100
+  state visibilityKey = "private"
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource time = exactTime() as shape Time
+  resource cats = placesLoadCategories(authGen) when authGen > 0 as shape PlacesCategoriesData else empty()
+
+  mutation createOp as shape PlaceActionReply then onCreateDone
+  mutation lookupOp as shape PlaceLookupResult then onLookupDone
+
+  derive busy = pending(createOp) or pending(lookupOp)
+  derive isFixedPrivate = labelKey != "custom"
+
+  action pickKind(nextKey: string)
+    let prevDefault = placesKindDefaultEmoji(labelKey)
+    let prevName = placesKindDefaultName(labelKey)
+    labelKey = nextKey
+    if emoji == "" or emoji == prevDefault
+      emoji = placesKindDefaultEmoji(nextKey)
+    if placeName.trim() == "" or placeName == prevName
+      placeName = placesKindDefaultName(nextKey)
+    if nextKey != "custom"
+      visibilityKey = "private"
+    noticeMessage = ""
+    noticeError = false
+
+  action editName(v: string)
+    placeName = v
+
+  action pickEmoji(e: string)
+    emoji = e
+
+  action pickCategory(cat: string)
+    category = category == cat ? "" : cat
+
+  action editAddress(v: string)
+    addressQuery = v
+
+  action editLat(v: string)
+    latText = v
+
+  action editLng(v: string)
+    lngText = v
+
+  action useOwnCoords
+    latText = `${cats.ownLat}`
+    lngText = `${cats.ownLng}`
+    if cats.ownLocality != ""
+      addressQuery = cats.ownLocality
+    noticeMessage = "現在地の座標を入力しました。"
+    noticeError = false
+
+  action lookupByAddress
+    if not busy
+      if addressQuery.trim() == ""
+        noticeMessage = "検索したい住所またはスポット名を入力してください。"
+        noticeError = true
+      else
+        noticeMessage = ""
+        noticeError = false
+        send lookupOp = placesLookupSpot(addressQuery, 0, 0)
+
+  action lookupByCoords
+    if not busy
+      if not placesIsValidNum(latText) or not placesIsValidNum(lngText)
+        noticeMessage = "有効な緯度・経度を入力してください。"
+        noticeError = true
+      else
+        noticeMessage = ""
+        noticeError = false
+        send lookupOp = placesLookupSpot("", placesToNum(latText, 35.6595), placesToNum(lngText, 139.7005))
+
+  action stepRadius(delta: number)
+    let nextVal = radiusMeters + delta
+    radiusMeters = nextVal < 25 ? 25 : (nextVal > 1000 ? 1000 : nextVal)
+
+  action setRadius(val: number)
+    radiusMeters = val
+
+  action pickVisibility(v: string)
+    if labelKey == "custom"
+      if isMinor and v == "public"
+        visibilityKey = "friends"
+      else
+        visibilityKey = v
+
+  action submitCreate
+    if not busy
+      if placeName.trim() == ""
+        noticeMessage = "場所の名前を入力してください。"
+        noticeError = true
+      else if not placesIsValidNum(latText) or not placesIsValidNum(lngText)
+        noticeMessage = "緯度・経度は数値で入力してください。"
+        noticeError = true
+      else
+        noticeMessage = ""
+        noticeError = false
+        let latVal = placesToNum(latText, 35.6595)
+        let lngVal = placesToNum(lngText, 139.7005)
+        let effectiveVis = labelKey != "custom" ? "private" : ((isMinor and visibilityKey == "public") ? "friends" : visibilityKey)
+        send createOp = placesCreate(placeName, emoji, labelKey, category, latVal, lngVal, radiusMeters, effectiveVis, "", "", isMinor)
+
+  action onLookupDone
+    match lookupOp
+      case some(r)
+        if r.ok
+          latText = `${r.lat}`
+          lngText = `${r.lng}`
+          if r.address != ""
+            addressQuery = r.address
+          else if r.name != ""
+            addressQuery = r.name
+          if placeName.trim() == "" and r.name != ""
+            placeName = r.name
+          noticeMessage = `座標を取得しました: ${r.lat}, ${r.lng}`
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onCreateDone
+    match createOp
+      case some(r)
+        if r.ok
+          noticeMessage = r.message
+          noticeError = false
+          if r.placeId != ""
+            openRoute(`/places/${r.placeId}`)
+          else
+            back()
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="places-new-screen"
+      SubRouteHeader(title="場所を追加", back=back, backId="places-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="公開範囲「みんな」は利用できません。おうち・学校・職場は常に非公開です。", badge="安全保護", cardId="places-new-minor-card")
+
+          if cats.error != ""
+            ActionNotice(message=cats.error, isError=true, noticeId="places-new-load-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="places-new-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-new-kind-card"
+            text "どんな場所？" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickKind("home") buttonStyle=(labelKey == "home" ? "filled" : "bordered") testId="places-new-kind-home"
+                text "🏠 おうち"
+              button press=pickKind("school") buttonStyle=(labelKey == "school" ? "filled" : "bordered") testId="places-new-kind-school"
+                text "🏫 学校"
+              button press=pickKind("work") buttonStyle=(labelKey == "work" ? "filled" : "bordered") testId="places-new-kind-work"
+                text "💼 職場"
+              button press=pickKind("custom") buttonStyle=(labelKey == "custom" ? "filled" : "bordered") testId="places-new-kind-custom"
+                text "📍 スポット"
+
+            text "なまえ（必須・60文字まで）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=placeName input=editName maxlength=60 placeholder="例: いつものカフェ" aria-label="場所の名前" testId="places-new-name-input"
+
+            text "アイコン" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              for e in ["📍", "🏠", "🏫", "💼", "☕", "🍜", "🛍️", "🎮", "⚽", "🌳", "🚉", "📚", "⭐"] key=e
+                button press=pickEmoji(e) buttonStyle=(emoji == e ? "filled" : "bordered") testId=`places-new-emoji-${e}`
+                  text e
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-new-category-card"
+            text "カテゴリ" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickCategory("") buttonStyle=(category == "" ? "filled" : "bordered") testId="places-new-cat-none"
+                text "えらばない"
+              for cat in cats.categories key=cat.key
+                button press=pickCategory(cat.key) buttonStyle=(category == cat.key ? "filled" : "bordered") testId=`places-new-cat-${cat.key}`
+                  text cat.label
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-new-location-card"
+            text "住所・位置座標" font="-exact-headline" color="text.primary" min-width=0
+            text "住所または駅名・施設名" font="-exact-caption1" color="text.secondary" min-width=0
+            input type="text" value=addressQuery input=editAddress placeholder="例: 渋谷駅、東京都渋谷区…" aria-label="住所またはスポット名" testId="places-new-address-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=lookupByAddress buttonStyle="bordered" testId="places-new-lookup-address"
+                text (pending(lookupOp) ? "検索中…" : "住所から座標を検索")
+              button press=useOwnCoords buttonStyle="bordered" testId="places-new-use-own"
+                text "現在地を使う"
+              button press=lookupByCoords buttonStyle="borderless" testId="places-new-reverse-geo"
+                text "座標から地域名を確認"
+            row flex-wrap="wrap" gap=8 min-width=0
+              column flex="1 1 8rem" min-width=0 gap=4
+                text "緯度 (lat)" font="-exact-caption1" color="text.secondary" min-width=0
+                input type="text" value=latText input=editLat placeholder="35.6595" aria-label="緯度" testId="places-new-lat-input"
+              column flex="1 1 8rem" min-width=0 gap=4
+                text "経度 (lng)" font="-exact-caption1" color="text.secondary" min-width=0
+                input type="text" value=lngText input=editLng placeholder="139.7005" aria-label="経度" testId="places-new-lng-input"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-new-radius-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "広さ（ジオフェンス半径）" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              text `${radiusMeters} m` font="-exact-headline" color="accent.fill" testId="places-new-radius-value"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=stepRadius(-25) buttonStyle="bordered" testId="places-new-radius-less"
+                text "−25 m"
+              button press=stepRadius(25) buttonStyle="bordered" testId="places-new-radius-more"
+                text "+25 m"
+              for rv in [50, 100, 250, 500, 1000] key=rv
+                button press=setRadius(rv) buttonStyle=(radiusMeters == rv ? "filled" : "bordered") testId=`places-new-radius-${rv}`
+                  text `${rv}m`
+            text "25〜1000mの範囲で、この円内に滞在すると訪問として記録されます。" font="-exact-caption1" color="text.secondary" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-new-visibility-card"
+            text "見せる相手" font="-exact-headline" color="text.primary" min-width=0
+            if isFixedPrivate
+              text "おうち・学校・職場は常に「じぶんだけ」に設定されます。ともだちにはバッジのみ共有されます。" font="-exact-footnote" color="text.secondary" min-width=0 testId="places-new-visibility-fixed"
+            else
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=pickVisibility("private") buttonStyle=(visibilityKey == "private" ? "filled" : "bordered") testId="places-new-vis-private"
+                  text "じぶんだけ"
+                button press=pickVisibility("friends") buttonStyle=(visibilityKey == "friends" ? "filled" : "bordered") testId="places-new-vis-friends"
+                  text "ともだち"
+                if not isMinor
+                  button press=pickVisibility("public") buttonStyle=(visibilityKey == "public" ? "filled" : "bordered") testId="places-new-vis-public"
+                    text "みんな"
+
+          button press=submitCreate buttonStyle="filled" testId="places-new-submit"
+            text (pending(createOp) ? "登録中…" : "この場所を登録する")
+
+component PlacesNearbyScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state queryInput = ""
+  state submittedQuery = ""
+  state radiusMeters = 500
+  state selectedCategory = "all"
+  state latInput = ""
+  state lngInput = ""
+  state anchorLat = 0
+  state anchorLng = 0
+  state checkInNote = ""
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource time = exactTime() as shape Time
+  resource nearby = placesLoadNearby(authGen, submittedQuery, radiusMeters, anchorLat, anchorLng, selectedCategory, isMinor) when authGen > 0 as shape PlacesNearbyData else empty()
+
+  mutation checkInOp as shape PlaceCheckInReply refreshes nearby then onCheckInDone
+  mutation saveOp as shape PlaceActionReply refreshes nearby then onSaveDone
+
+  derive busy = pending(checkInOp) or pending(saveOp)
+
+  action reload
+    noticeMessage = ""
+    noticeError = false
+    refresh nearby
+
+  action editQuery(v: string)
+    queryInput = v
+
+  action submitSearch
+    submittedQuery = queryInput.trim()
+    noticeMessage = ""
+    noticeError = false
+
+  action pickRadius(r: number)
+    radiusMeters = r
+    noticeMessage = ""
+    noticeError = false
+
+  action pickCategory(cat: string)
+    selectedCategory = selectedCategory == cat ? "all" : cat
+    noticeMessage = ""
+    noticeError = false
+
+  action editLat(v: string)
+    latInput = v
+
+  action editLng(v: string)
+    lngInput = v
+
+  action applyAnchorCoords
+    if not placesIsValidNum(latInput) or not placesIsValidNum(lngInput)
+      noticeMessage = "緯度・経度は数値で入力してください。"
+      noticeError = true
+    else
+      anchorLat = placesToNum(latInput, 0)
+      anchorLng = placesToNum(lngInput, 0)
+      noticeMessage = ""
+      noticeError = false
+
+  action resetAnchorCoords
+    latInput = ""
+    lngInput = ""
+    anchorLat = 0
+    anchorLng = 0
+    submittedQuery = ""
+    queryInput = ""
+    noticeMessage = ""
+    noticeError = false
+
+  action editCheckInNote(v: string)
+    checkInNote = v
+
+  action checkInHere
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      send checkInOp = placesCheckIn("", nearby.anchorLat, nearby.anchorLng, checkInNote, "", time.epochAtZero + performanceNow())
+
+  action checkInAtPlace(placeId: string)
+    if not busy and placeId != ""
+      noticeMessage = ""
+      noticeError = false
+      send checkInOp = placesCheckIn(placeId, 0, 0, checkInNote, "", time.epochAtZero + performanceNow())
+
+  action checkInAtSpot(lat: number, lng: number, spotName: string)
+    if not busy
+      noticeMessage = ""
+      noticeError = false
+      let msg = checkInNote.trim() != "" ? checkInNote.trim() : spotName
+      send checkInOp = placesCheckIn("", lat, lng, msg, "", time.epochAtZero + performanceNow())
+
+  action toggleSave(placeId: string, nextSaved: bool)
+    if not busy and placeId != ""
+      noticeMessage = ""
+      noticeError = false
+      send saveOp = placesToggleSave(placeId, nextSaved)
+
+  action onCheckInDone
+    match checkInOp
+      case some(r)
+        if r.ok
+          checkInNote = ""
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onSaveDone
+    match saveOp
+      case some(r)
+        noticeMessage = r.ok ? r.message : r.error
+        noticeError = not r.ok
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="places-nearby-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="places-nearby-back"
+          image "symbol:back"
+        text "近くのスポット" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="places-nearby-refresh"
+          image "symbol:refresh"
+        button press=openRoute("/places/new") aria-label="場所を追加" testId="places-nearby-add"
+          image "symbol:add"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="近くにいても安全設定に沿った公開スポットと友達の場所のみ表示されます。", badge="安全保護", cardId="places-nearby-minor-card")
+
+          if nearby.error != ""
+            ActionNotice(message=nearby.error, isError=true, noticeId="places-nearby-error")
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="places-nearby-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-nearby-checkin-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (nearby.areaName != "" ? `現在エリア: ${nearby.areaName}` : "周辺のスポット探索") font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              text `${nearby.anchorLat}, ${nearby.anchorLng}` font="-exact-caption1" color="text.secondary"
+            input type="text" value=checkInNote input=editCheckInNote maxlength=200 placeholder="ひとことメモ（任意・200文字まで）" aria-label="チェックインのひとこと" testId="places-nearby-note-input"
+            button press=checkInHere buttonStyle="filled" testId="places-nearby-checkin-here"
+              image "symbol:pin" font-size="-exact-subheadline"
+              text (pending(checkInOp) ? "送信中…" : "いまこの地点にチェックイン")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-nearby-filter-card"
+            text "半径・カテゴリで絞り込み" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+              input type="text" value=queryInput input=editQuery submit=submitSearch placeholder="周辺のお店・施設名で絞り込み…" aria-label="周辺検索" flex="1 1 12rem" min-width=0 testId="places-nearby-query-input"
+              button press=submitSearch buttonStyle="bordered" testId="places-nearby-query-submit"
+                text "検索"
+            row flex-wrap="wrap" gap=8 min-width=0 testId="places-nearby-radius-row"
+              for rv in [300, 500, 1000, 3000, 0] key=rv
+                button press=pickRadius(rv) buttonStyle=(radiusMeters == rv ? "filled" : "bordered") testId=`places-nearby-radius-${rv}`
+                  text (rv == 0 ? "すべて" : (rv >= 1000 ? `${rv / 1000} km` : `${rv} m`))
+            row flex-wrap="wrap" gap=8 min-width=0 testId="places-nearby-category-row"
+              button press=pickCategory("all") buttonStyle=(selectedCategory == "all" ? "filled" : "bordered") testId="places-nearby-cat-all"
+                text "すべて"
+              for cat in nearby.categories key=cat.key
+                button press=pickCategory(cat.key) buttonStyle=(selectedCategory == cat.key ? "filled" : "bordered") testId=`places-nearby-cat-${cat.key}`
+                  text (cat.count > 0 ? `${cat.label} (${cat.count})` : cat.label)
+            row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+              input type="text" value=latInput input=editLat placeholder="緯度 (任意)" aria-label="中心緯度" flex="1 1 7rem" min-width=0 testId="places-nearby-lat-input"
+              input type="text" value=lngInput input=editLng placeholder="経度 (任意)" aria-label="中心経度" flex="1 1 7rem" min-width=0 testId="places-nearby-lng-input"
+              button press=applyAnchorCoords buttonStyle="bordered" testId="places-nearby-apply-coords"
+                text "座標を適用"
+              button press=resetAnchorCoords buttonStyle="borderless" testId="places-nearby-reset-coords"
+                text "リセット"
+
+          column gap=10 min-width=0 testId="places-nearby-results"
+            text `周辺の候補 (${nearby.results.length}件)` font="-exact-headline" color="text.primary" min-width=0
+            if pending(nearby) and nearby.results.length == 0
+              column padding=20 align-items="center" min-width=0
+                text "周辺のスポットを探しています…" font="-exact-subheadline" color="text.secondary" testId="places-nearby-loading"
+            else if nearby.results.length == 0
+              EmptyState(symbol="symbol:location", title="周辺にスポットが見つかりません", message="半径を広げるか、新しい場所を登録してみよう。")
+                button press=openRoute("/places/new") buttonStyle="bordered" testId="places-nearby-empty-add"
+                  text "新しい場所を登録する"
+            else
+              for r in nearby.results key=r.key
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(r.withinRadius ? "AccentColor" : "border.hairline") gap=8 min-width=0 testId=`places-nearby-item-${r.key}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${r.emoji} ${r.name}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                    if r.distanceLabel != ""
+                      text r.distanceLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if r.withinRadius
+                      text "滞在圏内" font="-exact-caption1" font-weight=700 color="status.success"
+                    if r.categoryLabel != ""
+                      text r.categoryLabel font="-exact-caption1" color="text.secondary"
+                    if r.myVisitCount > 0
+                      text `${r.myVisitCount}回訪問` font="-exact-caption1" color="text.secondary"
+                    if r.friendsVisitedSummary != ""
+                      text r.friendsVisitedSummary font="-exact-caption1" color="accent.fill"
+                  if r.address != ""
+                    text r.address font="-exact-footnote" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if r.isPlace
+                      button press=openRoute(`/places/${r.placeId}`) buttonStyle="bordered" testId=`places-nearby-open-${r.key}`
+                        text "詳細を見る"
+                      button press=checkInAtPlace(r.placeId) buttonStyle="bordered" testId=`places-nearby-checkin-${r.key}`
+                        text "ここにチェックイン"
+                      if not r.isMine
+                        button press=toggleSave(r.placeId, not r.saved) buttonStyle="borderless" testId=`places-nearby-save-${r.key}`
+                          text (r.saved ? "お気に入り済" : "お気に入り")
+                    else
+                      button press=checkInAtSpot(r.lat, r.lng, r.name) buttonStyle="bordered" testId=`places-nearby-spot-checkin-${r.key}`
+                        text "この位置にチェックイン"
+                      button press=openRoute("/places/new") buttonStyle="borderless" testId=`places-nearby-spot-register-${r.key}`
+                        text "場所として登録"
+
+component PlaceDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state checkInMsg = ""
+  state taggedIdsCsv = ""
+  state editMode = false
+  state editName = ""
+  state editEmoji = "📍"
+  state editLabelKey = "custom"
+  state editCategory = ""
+  state editLatText = ""
+  state editLngText = ""
+  state editRadius = 100
+  state editVisibilityKey = "private"
+  state deleted = false
+  state noticeMessage = ""
+  state noticeError = false
+
+  resource time = exactTime() as shape Time
+  resource detail = placesLoadDetail(authGen, itemId, isMinor) when authGen > 0 and itemId != "" as shape PlaceDetailData else empty()
+
+  mutation checkInOp as shape PlaceCheckInReply refreshes detail then onCheckInDone
+  mutation saveOp as shape PlaceActionReply refreshes detail then onSaveDone
+  mutation updateOp as shape PlaceActionReply refreshes detail then onUpdateDone
+  mutation deleteOp as shape PlaceActionReply then onDeleteDone
+
+  derive taggedIds = taggedIdsCsv.split(",").map(s => s.trim()).filter(s => s != "")
+  derive busy = pending(checkInOp) or pending(saveOp) or pending(updateOp) or pending(deleteOp)
+
+  action reload
+    noticeMessage = ""
+    noticeError = false
+    refresh detail
+
+  action editCheckInMsg(v: string)
+    checkInMsg = v
+
+  action toggleTaggedFriend(uid: string)
+    if taggedIds.includes(uid)
+      taggedIdsCsv = taggedIds.filter(x => x != uid).join(", ")
+    else if taggedIds.length >= 20
+      noticeMessage = "一緒にいる友達は20人まで選択できます。"
+      noticeError = true
+    else
+      taggedIdsCsv = taggedIds.concat([uid]).join(", ")
+
+  action submitCheckIn
+    if detail.found and not busy
+      noticeMessage = ""
+      noticeError = false
+      send checkInOp = placesCheckIn(itemId, 0, 0, checkInMsg, taggedIdsCsv, time.epochAtZero + performanceNow())
+
+  action toggleSave
+    if detail.found and detail.canSave and not busy
+      noticeMessage = ""
+      noticeError = false
+      send saveOp = placesToggleSave(itemId, not detail.place.saved)
+
+  action openEditPanel
+    if detail.found and detail.canEdit
+      editName = detail.place.name
+      editEmoji = detail.place.emoji
+      editLabelKey = detail.place.labelKey
+      editCategory = detail.place.category
+      editLatText = `${detail.place.lat}`
+      editLngText = `${detail.place.lng}`
+      editRadius = detail.place.radiusMeters
+      editVisibilityKey = detail.place.visibilityKey
+      editMode = true
+      noticeMessage = ""
+      noticeError = false
+
+  action toggleEditPanel
+    if editMode
+      editMode = false
+    else
+      openEditPanel()
+
+  action cancelEditPanel
+    editMode = false
+
+  action changeEditName(v: string)
+    editName = v
+
+  action pickEditKind(nextKey: string)
+    let prevDefault = placesKindDefaultEmoji(editLabelKey)
+    editLabelKey = nextKey
+    if editEmoji == "" or editEmoji == prevDefault
+      editEmoji = placesKindDefaultEmoji(nextKey)
+    if nextKey != "custom"
+      editVisibilityKey = "private"
+
+  action pickEditEmoji(e: string)
+    editEmoji = e
+
+  action pickEditCategory(cat: string)
+    editCategory = editCategory == cat ? "" : cat
+
+  action changeEditLat(v: string)
+    editLatText = v
+
+  action changeEditLng(v: string)
+    editLngText = v
+
+  action stepEditRadius(delta: number)
+    let nextVal = editRadius + delta
+    editRadius = nextVal < 25 ? 25 : (nextVal > 1000 ? 1000 : nextVal)
+
+  action pickEditVisibility(v: string)
+    if editLabelKey == "custom"
+      if isMinor and v == "public"
+        editVisibilityKey = "friends"
+      else
+        editVisibilityKey = v
+
+  action submitUpdate
+    if detail.found and detail.canEdit and not busy
+      if editName.trim() == ""
+        noticeMessage = "場所の名前を入力してください。"
+        noticeError = true
+      else if not placesIsValidNum(editLatText) or not placesIsValidNum(editLngText)
+        noticeMessage = "緯度・経度は数値で入力してください。"
+        noticeError = true
+      else
+        noticeMessage = ""
+        noticeError = false
+        let latVal = placesToNum(editLatText, detail.place.lat)
+        let lngVal = placesToNum(editLngText, detail.place.lng)
+        let effectiveVis = editLabelKey != "custom" ? "private" : ((isMinor and editVisibilityKey == "public") ? "friends" : editVisibilityKey)
+        send updateOp = placesUpdate(itemId, editName, editEmoji, editLabelKey, editCategory, latVal, lngVal, editRadius, effectiveVis, isMinor)
+
+  action askDelete
+    if detail.found and detail.canEdit and not busy
+      showModal("places-delete-dialog")
+
+  action confirmDelete
+    if detail.found and detail.canEdit and not busy
+      noticeMessage = ""
+      noticeError = false
+      send deleteOp = placesDelete(itemId)
+
+  action onCheckInDone
+    match checkInOp
+      case some(r)
+        if r.ok
+          checkInMsg = ""
+          taggedIdsCsv = ""
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onSaveDone
+    match saveOp
+      case some(r)
+        noticeMessage = r.ok ? r.message : r.error
+        noticeError = not r.ok
+      case none
+        noticeMessage = ""
+
+  action onUpdateDone
+    match updateOp
+      case some(r)
+        if r.ok
+          editMode = false
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  action onDeleteDone
+    match deleteOp
+      case some(r)
+        if r.ok
+          deleted = true
+          noticeMessage = r.message
+          noticeError = false
+        else
+          noticeMessage = r.error
+          noticeError = true
+      case none
+        noticeMessage = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="places-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="places-detail-back"
+          image "symbol:back"
+        text (detail.found and detail.place.name != "" ? detail.place.name : "場所の詳細") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reload aria-label="再読み込み" testId="places-detail-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMessage, isError=noticeError, noticeId="places-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="places-detail-error")
+
+          if deleted
+            EmptyState(symbol="symbol:checkmark", title="場所を削除しました", message="場所の登録だけが削除されました。これまでの訪問履歴は残ります。")
+              button press=back buttonStyle="bordered" testId="places-detail-deleted-back"
+                text "戻る"
+          else if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0
+              text "場所の情報を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="places-detail-loading"
+          else if not detail.found
+            EmptyState(symbol="symbol:location", title="場所が見つかりません", message="削除されたか、アクセスできない場所です。")
+              button press=back buttonStyle="bordered" testId="places-detail-notfound-back"
+                text "戻る"
+          else
+            column padding=16 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-detail-hero-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `${detail.place.emoji} ${detail.place.name}` font="-exact-title2" color="text.primary" flex="1 1 10rem" min-width=0 testId="places-detail-title"
+                if detail.canEdit
+                  text detail.place.visibilityLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+              row flex-wrap="wrap" gap=8 min-width=0
+                if detail.place.labelKey != "custom"
+                  text detail.place.labelName font="-exact-caption1" font-weight=700 color="accent.fill"
+                if detail.place.categoryLabel != ""
+                  text detail.place.categoryLabel font="-exact-caption1" color="text.secondary"
+                if detail.place.autoDetected
+                  text "自動で見つけた場所" font="-exact-caption1" color="text.secondary"
+                text `半径 ${detail.place.radiusMeters} m` font="-exact-caption1" color="text.secondary"
+              if detail.place.address != ""
+                text `📍 ${detail.place.address}` font="-exact-subheadline" color="text.primary" min-width=0 testId="places-detail-address"
+              text `座標: ${detail.place.lat}, ${detail.place.lng}` font="-exact-caption1" color="text.secondary" min-width=0
+              if detail.badges.length > 0
+                row flex-wrap="wrap" gap=8 min-width=0 testId="places-detail-badges"
+                  for badge in detail.badges key=badge
+                    text badge font="-exact-caption1" font-weight=700 color="accent.fill"
+              row flex-wrap="wrap" gap=8 min-width=0
+                if detail.canSave
+                  button press=toggleSave buttonStyle=(detail.place.saved ? "filled" : "bordered") testId="places-detail-save-btn"
+                    image "symbol:bookmark" font-size="-exact-subheadline"
+                    text (detail.place.saved ? "お気に入り済み" : "お気に入りに追加")
+                if detail.canEdit
+                  button press=toggleEditPanel buttonStyle="bordered" testId="places-detail-edit-toggle"
+                    image "symbol:pencil" font-size="-exact-subheadline"
+                    text (editMode ? "編集を閉じる" : "場所を編集")
+                  button press=askDelete buttonStyle="bordered" destructive=true disabled=busy testId="places-detail-delete-btn"
+                    text (pending(deleteOp) ? "削除中…" : "削除する")
+
+            if editMode and detail.canEdit
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=10 min-width=0 testId="places-detail-edit-card"
+                text "場所を編集" font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=pickEditKind("home") buttonStyle=(editLabelKey == "home" ? "filled" : "bordered") testId="places-edit-kind-home"
+                    text "🏠 おうち"
+                  button press=pickEditKind("school") buttonStyle=(editLabelKey == "school" ? "filled" : "bordered") testId="places-edit-kind-school"
+                    text "🏫 学校"
+                  button press=pickEditKind("work") buttonStyle=(editLabelKey == "work" ? "filled" : "bordered") testId="places-edit-kind-work"
+                    text "💼 職場"
+                  button press=pickEditKind("custom") buttonStyle=(editLabelKey == "custom" ? "filled" : "bordered") testId="places-edit-kind-custom"
+                    text "📍 スポット"
+                input type="text" value=editName input=changeEditName maxlength=60 placeholder="場所の名前" aria-label="場所の名前" testId="places-edit-name-input"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for e in ["📍", "🏠", "🏫", "💼", "☕", "🍜", "🛍️", "🎮", "⚽", "🌳", "🚉", "📚", "⭐"] key=e
+                    button press=pickEditEmoji(e) buttonStyle=(editEmoji == e ? "filled" : "bordered") testId=`places-edit-emoji-${e}`
+                      text e
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=pickEditCategory("") buttonStyle=(editCategory == "" ? "filled" : "bordered") testId="places-edit-cat-none"
+                    text "カテゴリなし"
+                  for catKey in ["cafe", "food", "shop", "park", "station", "school", "fun", "sports", "other"] key=catKey
+                    button press=pickEditCategory(catKey) buttonStyle=(editCategory == catKey ? "filled" : "bordered") testId=`places-edit-cat-${catKey}`
+                      text placesCategoryLabel(catKey)
+                row flex-wrap="wrap" gap=8 min-width=0
+                  column flex="1 1 8rem" min-width=0 gap=4
+                    text "緯度" font="-exact-caption1" color="text.secondary" min-width=0
+                    input type="text" value=editLatText input=changeEditLat aria-label="緯度" testId="places-edit-lat-input"
+                  column flex="1 1 8rem" min-width=0 gap=4
+                    text "経度" font="-exact-caption1" color="text.secondary" min-width=0
+                    input type="text" value=editLngText input=changeEditLng aria-label="経度" testId="places-edit-lng-input"
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  text `半径: ${editRadius} m` font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=stepEditRadius(-25) buttonStyle="bordered" testId="places-edit-radius-less"
+                    text "−25 m"
+                  button press=stepEditRadius(25) buttonStyle="bordered" testId="places-edit-radius-more"
+                    text "+25 m"
+                if editLabelKey == "custom"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=pickEditVisibility("private") buttonStyle=(editVisibilityKey == "private" ? "filled" : "bordered") testId="places-edit-vis-private"
+                      text "じぶんだけ"
+                    button press=pickEditVisibility("friends") buttonStyle=(editVisibilityKey == "friends" ? "filled" : "bordered") testId="places-edit-vis-friends"
+                      text "ともだち"
+                    if not isMinor
+                      button press=pickEditVisibility("public") buttonStyle=(editVisibilityKey == "public" ? "filled" : "bordered") testId="places-edit-vis-public"
+                        text "みんな"
+                else
+                  text "おうち・学校・職場は常に「じぶんだけ」です。" font="-exact-caption1" color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=submitUpdate buttonStyle="filled" testId="places-edit-save-btn"
+                    text (pending(updateOp) ? "保存中…" : "変更を保存")
+                  button press=cancelEditPanel buttonStyle="bordered" testId="places-edit-cancel-btn"
+                    text "キャンセル"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-detail-checkin-card"
+              text "ここにチェックイン" font="-exact-headline" color="text.primary" min-width=0
+              input type="text" value=checkInMsg input=editCheckInMsg maxlength=200 placeholder="なにしてる？（任意・200文字まで）" aria-label="チェックインのひとこと" testId="places-detail-checkin-input"
+              if detail.friendCandidates.length > 0
+                column gap=6 min-width=0
+                  text (taggedIds.length > 0 ? `一緒にいる友達 (${taggedIds.length}人選択中)` : "一緒にいる友達をタグ付け（任意）") font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for f in detail.friendCandidates key=f.userId
+                      button press=toggleTaggedFriend(f.userId) buttonStyle=(taggedIds.includes(f.userId) ? "filled" : "bordered") testId=`places-detail-tag-${f.userId}`
+                        text f.displayName
+              button press=submitCheckIn buttonStyle="filled" testId="places-detail-checkin-btn"
+                image "symbol:pin" font-size="-exact-subheadline"
+                text (pending(checkInOp) ? "送信中…" : "チェックイン！")
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="places-detail-visits-card"
+              text "訪問統計と履歴" font="-exact-headline" color="text.primary" min-width=0
+              StatRow(label="じぶんの訪問回数", value=`${detail.place.myVisitCount}回`)
+              if detail.place.myLastVisitLabel != ""
+                StatRow(label="最終訪問", value=detail.place.myLastVisitLabel)
+              StatRow(label="みんなの合計訪問", value=`${detail.totalVisitCount}回`)
+              if detail.visits.length == 0
+                text "まだ訪問履歴がありません。到着したらチェックインしてみよう！" font="-exact-footnote" color="text.secondary" min-width=0 testId="places-detail-visits-empty"
+              else
+                column gap=8 min-width=0
+                  for v in detail.visits key=v.id
+                    column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId=`places-detail-visit-${v.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${v.checkIn ? "✅" : "👣"} ${v.arrivedAtLabel != "" ? v.arrivedAtLabel : "最近の訪問"}` font="-exact-subheadline" font-weight=600 color="text.primary" flex="1 1 8rem" min-width=0
+                        text v.durationLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if v.message != ""
+                        text v.message font="-exact-footnote" color="text.primary" min-width=0
+                      if v.withNamesSummary != ""
+                        text `同行: ${v.withNamesSummary}` font="-exact-caption1" color="text.secondary" min-width=0
+
+            if detail.regulars.length > 0 or detail.friendsVisited.length > 0
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="places-detail-regulars-card"
+                if detail.regulars.length > 0
+                  text "常連さん" font="-exact-headline" color="text.primary" min-width=0
+                  for reg in detail.regulars key=reg.userId
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0 testId=`places-detail-regular-${reg.userId}`
+                      text `#${reg.rank} ${reg.displayName}` font="-exact-subheadline" font-weight=600 color="text.primary" flex="1 1 8rem" min-width=0
+                      text `${reg.visitCount}回` font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if reg.handle != ""
+                        button press=openRoute(`/u/${reg.handle}`) buttonStyle="borderless" testId=`places-detail-regular-profile-${reg.handle}`
+                          text "プロフィール"
+                if detail.friendsVisited.length > 0
+                  text `訪れた友達 (${detail.friendsVisited.length}人)` font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    for f in detail.friendsVisited key=f.userId
+                      if f.handle != ""
+                        button press=openRoute(`/u/${f.handle}`) buttonStyle="bordered" testId=`places-detail-friend-${f.handle}`
+                          text f.displayName
+                      else
+                        text f.displayName font="-exact-caption1" color="text.secondary"
+
+      dialog id="places-delete-dialog" role="alertdialog" aria-label="この場所を削除しますか？"
+        text "場所の登録だけが削除されます。これまでの訪問履歴は残ります。"
+        button press=confirmDelete destructive=true commandfor="places-delete-dialog" command="close" testId="places-delete-confirm"
+          text "削除する"
+        button commandfor="places-delete-dialog" command="close" testId="places-delete-cancel"
+          text "キャンセル"

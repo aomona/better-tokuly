@@ -1,0 +1,1555 @@
+use EmptyState from "exact:content"
+use StickerSmallButton from "../common.contract"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice, SegmentedTrack, SegmentedChip from "../feature-kit.contract"
+
+shape FeedCardItem
+  id: string
+  activityId: string
+  cardType: string
+  cardTypeLabel: string
+  actorId: string
+  actorHandle: string
+  actorDisplayName: string
+  actorAvatarUrl: string
+  kind: string
+  kindLabel: string
+  summary: string
+  path: string
+  routePath: string
+  imageUrl: string
+  count: number
+  subjectType: number
+  subjectId: string
+  occurredAtMs: number
+  occurredAtLabel: string
+
+shape NotesFeedResult
+  items: FeedCardItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape NoteItem
+  id: string
+  authorId: string
+  authorHandle: string
+  authorDisplayName: string
+  authorAvatarUrl: string
+  authorVerified: bool
+  authorBot: bool
+  text: string
+  visibility: number
+  visibilityLabel: string
+  contentWarning: bool
+  contentWarningText: string
+  replyToNoteId: string
+  replyToHandle: string
+  quoteNoteId: string
+  quoteText: string
+  quoteAuthorHandle: string
+  quoteAuthorName: string
+  hashtagsCsv: string
+  attachmentCount: number
+  attachmentSummary: string
+  firstImageUrl: string
+  placeName: string
+  channelId: string
+  channelName: string
+  linkUrl: string
+  linkTitle: string
+  hasPoll: bool
+  pollVoterCount: number
+  pollClosed: bool
+  pollSummary: string
+  replyCount: number
+  renoteCount: number
+  quoteCount: number
+  likeCount: number
+  viewCount: number
+  clipCount: number
+  remoteReplyCount: number
+  liked: bool
+  renoted: bool
+  canRenote: bool
+  canQuote: bool
+  canEdit: bool
+  threadMuted: bool
+  bookmarked: bool
+  bookmarkCount: number
+  pinned: bool
+  isMine: bool
+  isRemote: bool
+  remoteAddress: string
+  remoteUrl: string
+  renotedByHandle: string
+  renotedByName: string
+  createdAtMs: number
+  createdAtLabel: string
+  edited: bool
+
+shape NotesListResult
+  notes: NoteItem[]
+  nextCursor: string
+  hasMore: bool
+  tab: string
+  error: string
+
+shape NoteDetailResult
+  found: bool
+  note: NoteItem
+  ancestors: NoteItem[]
+  replies: NoteItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape NoteCreateResult
+  ok: bool
+  noteId: string
+  text: string
+  error: string
+
+shape NoteRenoteResult
+  ok: bool
+  renoted: bool
+  renoteCount: number
+  error: string
+
+shape NoteLikeResult
+  ok: bool
+  liked: bool
+  likeCount: number
+  error: string
+
+shape NoteBookmarkResult
+  ok: bool
+  bookmarked: bool
+  bookmarkCount: number
+  error: string
+
+shape NoteActionResult
+  ok: bool
+  error: string
+
+shape NoteDraftItem
+  id: string
+  text: string
+  visibility: number
+  visibilityLabel: string
+  replyToId: string
+  quoteOfId: string
+  contentWarning: bool
+  contentWarningText: string
+  attachmentCount: number
+  failureReason: string
+  scheduledAtMs: number
+  scheduledAtLabel: string
+  updatedAtMs: number
+  updatedAtLabel: string
+
+shape NotesDraftsResult
+  drafts: NoteDraftItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape NoteSaveDraftResult
+  ok: bool
+  draftId: string
+  text: string
+  updatedAtLabel: string
+  error: string
+
+shape NoteRuleItem
+  title: string
+  body: string
+
+shape NotesRulesResult
+  version: number
+  agreed: bool
+  agreedVersion: number
+  rules: NoteRuleItem[]
+  error: string
+
+shape NotelistItem
+  id: string
+  name: string
+  description: string
+  isPublic: bool
+  memberCount: number
+  followerCount: number
+  following: bool
+  isMember: bool
+  ownerId: string
+  ownerHandle: string
+  ownerDisplayName: string
+  isOwner: bool
+  updatedAtMs: number
+  updatedAtLabel: string
+
+shape NotelistsResult
+  lists: NotelistItem[]
+  error: string
+
+shape NotelistMemberItem
+  userId: string
+  handle: string
+  displayName: string
+  avatarUrl: string
+  verified: bool
+
+shape NotelistDetailResult
+  found: bool
+  list: NotelistItem
+  notes: NoteItem[]
+  members: NotelistMemberItem[]
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape NotelistCreateResult
+  ok: bool
+  listId: string
+  name: string
+  error: string
+
+shape NotelistMemberActionResult
+  ok: bool
+  memberCount: number
+  error: string
+
+shape NoteAntennaItem
+  id: string
+  name: string
+  notify: bool
+  mediaOnly: bool
+
+shape NoteChannelItem
+  id: string
+  name: string
+  description: string
+  followerCount: number
+  noteCount: number
+  following: bool
+
+shape NotesSourcesResult
+  antennas: NoteAntennaItem[]
+  channels: NoteChannelItem[]
+  error: string
+
+component FeedTabScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state feedMode = "home"
+  resource feedData = notesLoadFeed(authGen, feedMode) when authGen > 0 as shape NotesFeedResult else empty()
+
+  action setMode(next: string)
+    feedMode = next
+
+  action reloadFeed
+    refresh feedData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="notes-feed-tab-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        text "フィード" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=openRoute("/notes/new") aria-label="ノートを書く" testId="notes-feed-compose-btn"
+          image "symbol:compose"
+        button press=openRoute("/search") aria-label="検索" testId="feed-search-btn"
+          image "symbol:search"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0 testId="notes-feed-quick-links"
+            button press=openRoute("/notes") buttonStyle="bordered" testId="notes-feed-go-notes"
+              text "ノート"
+            button press=openRoute("/notes/new") buttonStyle="filled" testId="notes-feed-go-new"
+              text "投稿する"
+            button press=openRoute("/notelists") buttonStyle="bordered" testId="notes-feed-go-notelists"
+              text "リスト"
+            button press=openRoute("/stories") buttonStyle="bordered" testId="notes-feed-go-stories"
+              text "ストーリー"
+            button press=openRoute("/shorts") buttonStyle="bordered" testId="notes-feed-go-shorts"
+              text "ショート"
+            button press=openRoute("/video") buttonStyle="bordered" testId="notes-feed-go-video"
+              text "動画"
+            button press=openRoute("/live") buttonStyle="bordered" testId="notes-feed-go-live"
+              text "ライブ"
+            button press=openRoute("/news") buttonStyle="bordered" testId="notes-feed-go-news"
+              text "ニュース"
+
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setMode("home") buttonStyle=(feedMode == "home" ? "filled" : "bordered") testId="notes-feed-mode-home"
+                text "ホーム"
+              button press=setMode("friends") buttonStyle=(feedMode == "friends" ? "filled" : "bordered") testId="notes-feed-mode-friends"
+                text "ともだちの活動"
+            button press=reloadFeed buttonStyle="borderless" aria-label="更新" testId="notes-feed-refresh"
+              image "symbol:refresh"
+
+          if isMinor
+            FeatureCard(title="あんしんフィード", subtitle="未成年保護モードが有効です。公開範囲に気をつけて投稿しよう。", badge="保護中", cardId="notes-feed-minor-card")
+
+          ActionNotice(message=feedData.error, isError=true, noticeId="notes-feed-error")
+
+          if pending(feedData) and feedData.items.length == 0
+            column padding=20 align-items="center" min-width=0
+              text "フィードを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notes-feed-loading"
+          else if feedData.items.length == 0
+            EmptyState(symbol="symbol:feeds", title="まだフィードがありません", message="ノートを投稿したり、ともだちを追加するとここに表示されます。")
+              button press=openRoute("/notes/new") testId="notes-feed-empty-compose"
+                text "ノートを書く"
+          else
+            column gap=10 min-width=0 testId="notes-feed-items"
+              for item in feedData.items key=`${item.activityId}:${item.id}`
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`notes-feed-card-${item.id}`
+                  button press=openRoute(`/notes/${item.id}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`notes-feed-item-${item.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        column flex="1 1 8rem" min-width=0 gap=2
+                          text item.actorDisplayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                          if item.actorHandle != ""
+                            text `@${item.actorHandle}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                        row flex-wrap="wrap" align-items="center" gap=6
+                          text item.cardTypeLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                          if item.count > 1
+                            text `+${item.count}` font="-exact-caption1" color="text.secondary"
+                      if item.summary != ""
+                        text item.summary font="-exact-body" color="text.primary" text-align="left" white-space="pre-wrap" min-width=0
+                      else
+                        text item.kindLabel font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text (item.occurredAtLabel != "" ? item.occurredAtLabel : "新着") font="-exact-caption1" color="text.secondary"
+                        image "symbol:forward-chevron" color="text.secondary"
+                  if item.routePath != "" and item.routePath != `/notes/${item.id}`
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=openRoute(item.routePath) buttonStyle="bordered" testId=`notes-feed-open-target-${item.id}`
+                        text `${item.cardTypeLabel}を開く`
+
+component NotesListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state tab = "home"
+  state filterTarget = ""
+  state hashtagInput = ""
+  state showSources = false
+  state revealedCwIds: string[] = []
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource listData = notesLoadList(authGen, tab, filterTarget, "") when authGen > 0 as shape NotesListResult else empty()
+  resource sourcesData = notesLoadSources(authGen) when authGen > 0 and showSources as shape NotesSourcesResult else empty()
+
+  mutation likeMut as shape NoteLikeResult queue refreshes listData then afterLike
+  mutation renoteMut as shape NoteRenoteResult queue refreshes listData then afterRenote
+  mutation bookmarkMut as shape NoteBookmarkResult queue refreshes listData then afterBookmark
+
+  derive activeNotice = noticeMsg != "" ? noticeMsg : listData.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (listData.error != "")
+
+  action pickTab(next: string)
+    noticeMsg = ""
+    noticeIsError = false
+    tab = next
+    filterTarget = ""
+
+  action editHashtag(v: string)
+    hashtagInput = v
+
+  action searchHashtag
+    let clean = hashtagInput.trim()
+    if clean != ""
+      noticeMsg = ""
+      noticeIsError = false
+      tab = "hashtag"
+      filterTarget = clean
+
+  action toggleSources
+    showSources = not showSources
+
+  action pickSource(kind: string, targetId: string)
+    noticeMsg = ""
+    noticeIsError = false
+    tab = kind
+    filterTarget = targetId
+    showSources = false
+
+  action reloadNotes
+    noticeMsg = ""
+    noticeIsError = false
+    refresh listData
+
+  action toggleCw(noteId: string)
+    if revealedCwIds.includes(noteId)
+      revealedCwIds = revealedCwIds.filter(x => x != noteId)
+    else
+      revealedCwIds = revealedCwIds.concat([noteId])
+
+  action doLike(noteId: string, nextVal: bool)
+    if noteId != "" and not pending(likeMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send likeMut = notesLikeNote(noteId, nextVal)
+
+  action afterLike
+    match likeMut
+      case some(res)
+        if not res.ok
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doRenote(noteId: string, nextVal: bool)
+    if noteId != "" and not pending(renoteMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send renoteMut = notesRenote(noteId, nextVal)
+
+  action afterRenote
+    match renoteMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.renoted ? "リノートしました。" : "リノートを取り消しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doBookmark(noteId: string, nextVal: bool)
+    if noteId != "" and not pending(bookmarkMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send bookmarkMut = notesBookmarkNote(noteId, nextVal)
+
+  action afterBookmark
+    match bookmarkMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.bookmarked ? "ブックマークに保存しました。" : "ブックマークを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="notes-list-screen"
+      SubRouteHeader(title="ノート", back=back, backId="notes-list-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=openRoute("/notes/new") buttonStyle="filled" testId="notes-list-compose-btn"
+                image "symbol:compose"
+                text "書く"
+              button press=openRoute("/notelists") buttonStyle="bordered" testId="notes-list-notelists-btn"
+                image "symbol:list"
+                text "リスト"
+              button press=toggleSources buttonStyle=(showSources ? "filled" : "bordered") testId="notes-list-sources-btn"
+                image "symbol:filter"
+                text "アンテナ等"
+            button press=reloadNotes buttonStyle="borderless" aria-label="更新" testId="notes-list-refresh"
+              image "symbol:refresh"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="notes-list-tabs"
+            button press=pickTab("home") buttonStyle=(tab == "home" ? "filled" : "bordered") testId="notes-tab-home"
+              text "ホーム"
+            button press=pickTab("following") buttonStyle=(tab == "following" ? "filled" : "bordered") testId="notes-tab-following"
+              text "フォロー"
+            button press=pickTab("global") buttonStyle=(tab == "global" ? "filled" : "bordered") testId="notes-tab-global"
+              text "みんな"
+            button press=pickTab("mentions") buttonStyle=(tab == "mentions" ? "filled" : "bordered") testId="notes-tab-mentions"
+              text "メンション"
+            button press=pickTab("trending") buttonStyle=(tab == "trending" ? "filled" : "bordered") testId="notes-tab-trending"
+              text "トレンド"
+
+          row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+            input type="text" value=hashtagInput input=editHashtag submit=searchHashtag placeholder="#ハッシュタグで絞り込み" aria-label="ハッシュタグ検索" flex="1 1 10rem" min-width=0 testId="notes-hashtag-input"
+            button press=searchHashtag buttonStyle="bordered" testId="notes-hashtag-go"
+              text "検索"
+
+          if showSources
+            column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="notes-sources-panel"
+              text "アンテナ・チャンネル" font="-exact-headline" color="text.primary" min-width=0
+              if sourcesData.error != ""
+                ActionNotice(message=sourcesData.error, isError=true, noticeId="notes-sources-error")
+              if sourcesData.antennas.length == 0 and sourcesData.channels.length == 0
+                text "表示できるアンテナやフォロー中チャンネルがありません。" font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for a in sourcesData.antennas key=a.id
+                    button press=pickSource("antenna", a.id) buttonStyle="bordered" testId=`notes-source-antenna-${a.id}`
+                      text `📡 ${a.name}`
+                  for ch in sourcesData.channels key=ch.id
+                    button press=pickSource("channel", ch.id) buttonStyle="bordered" testId=`notes-source-channel-${ch.id}`
+                      text `# ${ch.name}`
+
+          if isMinor
+            FeatureCard(title="あんしん利用", subtitle="知らないアカウントとのやりとりや注意書きのある投稿に気をつけよう。", badge="未成年保護", cardId="notes-list-minor-card")
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="notes-list-notice")
+
+          if pending(listData) and listData.notes.length == 0
+            column padding=20 align-items="center" min-width=0
+              text "ノートを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notes-list-loading"
+          else if listData.notes.length == 0
+            EmptyState(symbol="symbol:feeds", title="ノートがありません", message="新しいノートを書いてみんなに共有してみよう。")
+              button press=openRoute("/notes/new") testId="notes-list-empty-compose"
+                text "ノートを書く"
+          else
+            column gap=10 min-width=0 testId="notes-list-items"
+              for n in listData.notes key=n.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`notes-item-${n.id}`
+                  if n.renotedByName != ""
+                    text `↻ ${n.renotedByName} がリノート` font="-exact-caption1" font-weight=600 color="accent.fill" min-width=0
+                  if n.replyToHandle != ""
+                    text `↩ @${n.replyToHandle} への返信` font="-exact-caption1" color="text.secondary" min-width=0
+                  button press=openRoute(`/notes/${n.id}`) width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`notes-open-${n.id}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        column flex="1 1 8rem" min-width=0 gap=2
+                          text n.authorDisplayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                          text `@${n.authorHandle}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                        row flex-wrap="wrap" gap=6
+                          if n.visibilityLabel != ""
+                            text n.visibilityLabel font="-exact-caption2" color="text.secondary"
+                          if n.createdAtLabel != ""
+                            text n.createdAtLabel font="-exact-caption2" color="text.secondary"
+                      if n.contentWarning and not revealedCwIds.includes(n.id)
+                        text (n.contentWarningText != "" ? `⚠️ ${n.contentWarningText}` : "⚠️ センシティブな内容が含まれています") font="-exact-subheadline" color="status.danger" text-align="left" min-width=0
+                      else
+                        if n.text != ""
+                          text n.text font="-exact-body" color="text.primary" text-align="left" white-space="pre-wrap" min-width=0
+                        if n.attachmentSummary != ""
+                          text `📎 ${n.attachmentSummary}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                        if n.hasPoll
+                          text `📊 アンケート: ${n.pollSummary} (${n.pollVoterCount}票)` font="-exact-caption1" color="accent.fill" text-align="left" min-width=0
+                        if n.quoteNoteId != ""
+                          column padding=10 border-radius=10 background-color="surface.subtle" gap=2 min-width=0
+                            text (n.quoteAuthorName != "" ? `引用: ${n.quoteAuthorName}` : "引用ノート") font="-exact-caption1" font-weight=700 color="text.secondary" text-align="left" min-width=0
+                            if n.quoteText != ""
+                              text n.quoteText font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+                  if n.contentWarning
+                    button press=toggleCw(n.id) buttonStyle="borderless" testId=`notes-cw-toggle-${n.id}`
+                      text (revealedCwIds.includes(n.id) ? "内容を隠す" : "注意書きを開いて表示")
+                  row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                    button press=openRoute(`/notes/${n.id}`) buttonStyle="borderless" testId=`notes-item-reply-${n.id}`
+                      image "symbol:reply" font-size="-exact-subheadline"
+                      text `${n.replyCount}`
+                    button press=doRenote(n.id, not n.renoted) buttonStyle=(n.renoted ? "bordered" : "borderless") testId=`notes-item-renote-${n.id}`
+                      image "symbol:repeat" font-size="-exact-subheadline"
+                      text `${n.renoteCount}`
+                    button press=doLike(n.id, not n.liked) buttonStyle=(n.liked ? "bordered" : "borderless") testId=`notes-item-like-${n.id}`
+                      image (n.liked ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                      text `${n.likeCount}`
+                    button press=doBookmark(n.id, not n.bookmarked) buttonStyle=(n.bookmarked ? "bordered" : "borderless") testId=`notes-item-bookmark-${n.id}`
+                      image (n.bookmarked ? "symbol:bookmark-fill" : "symbol:bookmark") font-size="-exact-subheadline"
+                      text (n.bookmarked ? "保存済" : "保存")
+                    button press=openRoute(`/engagement/comments/${n.id}`) buttonStyle="borderless" testId=`notes-item-comments-${n.id}`
+                      text "コメント"
+
+component NoteNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state text = ""
+  state visibility = "0"
+  state replyToId = ""
+  state quoteOfId = ""
+  state contentWarning = false
+  state contentWarningText = ""
+  state editingDraftId = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource draftsData = notesLoadDrafts(authGen, false, "") when authGen > 0 as shape NotesDraftsResult else empty()
+  resource rulesData = notesLoadRules(authGen) when authGen > 0 as shape NotesRulesResult else empty()
+
+  mutation createMut as shape NoteCreateResult refreshes draftsData then afterCreate
+  mutation saveDraftMut as shape NoteSaveDraftResult refreshes draftsData then afterSaveDraft
+  mutation publishDraftMut as shape NoteCreateResult refreshes draftsData then afterPublishDraft
+  mutation deleteDraftMut as shape NoteActionResult refreshes draftsData then afterDeleteDraft
+  mutation agreeRulesMut as shape NoteActionResult refreshes rulesData then afterAgreeRules
+
+  derive busy = pending(createMut) or pending(saveDraftMut) or pending(publishDraftMut) or pending(deleteDraftMut) or pending(agreeRulesMut)
+  derive charCount = text.trim().length
+
+  action editText(v: string)
+    text = v
+
+  action changeVisibility(v: string)
+    visibility = v
+
+  action editReplyTo(v: string)
+    replyToId = v
+
+  action editQuoteOf(v: string)
+    quoteOfId = v
+
+  action toggleCw(v: bool)
+    contentWarning = v
+
+  action editCwText(v: string)
+    contentWarningText = v
+
+  action loadDraft(draftId: string, dText: string, dVis: number, dReply: string, dQuote: string, dCw: bool, dCwText: string)
+    editingDraftId = draftId
+    text = dText
+    visibility = `${dVis}`
+    replyToId = dReply
+    quoteOfId = dQuote
+    contentWarning = dCw
+    contentWarningText = dCwText
+    noticeMsg = "下書きを読み込みました。"
+    noticeIsError = false
+
+  action clearForm
+    editingDraftId = ""
+    text = ""
+    visibility = "0"
+    replyToId = ""
+    quoteOfId = ""
+    contentWarning = false
+    contentWarningText = ""
+
+  action acceptRules
+    if not busy and not rulesData.agreed
+      noticeMsg = ""
+      noticeIsError = false
+      send agreeRulesMut = notesAgreeRules(rulesData.version)
+
+  action afterAgreeRules
+    match agreeRulesMut
+      case some(res)
+        if res.ok
+          noticeMsg = "投稿ルールに同意しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action submitNote
+    if not busy
+      if text.trim() == "" and quoteOfId.trim() == ""
+        noticeMsg = "ノートの本文を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send createMut = notesCreateNote(text, visibility, replyToId, quoteOfId, contentWarning, contentWarningText, authGen)
+
+  action afterCreate
+    match createMut
+      case some(res)
+        if res.ok
+          clearForm()
+          if res.noteId != ""
+            openRoute(`/notes/${res.noteId}`)
+          else
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action submitDraft
+    if not busy
+      if text.trim() == ""
+        noticeMsg = "下書きの内容を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send saveDraftMut = notesSaveDraft(editingDraftId, text, visibility, replyToId, quoteOfId, contentWarning, contentWarningText)
+
+  action afterSaveDraft
+    match saveDraftMut
+      case some(res)
+        if res.ok
+          editingDraftId = res.draftId
+          noticeMsg = "下書きを保存しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action publishDraft(draftId: string)
+    if draftId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send publishDraftMut = notesPublishDraft(draftId)
+
+  action afterPublishDraft
+    match publishDraftMut
+      case some(res)
+        if res.ok
+          if res.noteId != ""
+            openRoute(`/notes/${res.noteId}`)
+          else
+            noticeMsg = "下書きを投稿しました。"
+            noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action removeDraft(draftId: string)
+    if draftId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteDraftMut = notesDeleteDraft(draftId)
+
+  action afterDeleteDraft
+    match deleteDraftMut
+      case some(res)
+        if res.ok
+          noticeMsg = "下書きを削除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="notes-new-screen"
+      SubRouteHeader(title="ノートを書く", back=back, backId="notes-new-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="notes-new-notice")
+
+          if rulesData.rules.length > 0 and not rulesData.agreed
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId="notes-rules-card"
+              text "ノート投稿ルール" font="-exact-headline" color="text.primary" min-width=0
+              for r in rulesData.rules key=r.title
+                column gap=2 min-width=0
+                  text r.title font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                  text r.body font="-exact-footnote" color="text.secondary" min-width=0
+              button press=acceptRules buttonStyle="filled" testId="notes-rules-agree"
+                text (pending(agreeRulesMut) ? "処理中…" : "ルールに同意して続ける")
+
+          if isMinor
+            FeatureCard(title="投稿前チェック", subtitle="個人情報や位置情報の書き込みに注意し、やさしい言葉づかいを心がけよう。", badge="未成年保護", cardId="notes-new-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="notes-compose-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (editingDraftId != "" ? "下書きを編集中" : "新しいノート") font="-exact-headline" color="text.primary" min-width=0
+              text `${charCount} / 3000` font="-exact-caption1" color=(charCount > 3000 ? "status.danger" : "text.secondary")
+            textarea value=text input=editText rows=4 maxlength=3000 placeholder="いま何してる？" aria-label="ノート本文" testId="notes-compose-text"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "公開範囲" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+              select value=visibility change=changeVisibility aria-label="公開範囲" min-width=0 testId="notes-compose-visibility"
+                option "標準設定" value="0"
+                option "みんなに公開" value="1"
+                option "フォロワーだけ" value="6"
+                option "ともだちだけ" value="4"
+                option "親しいともだち" value="7"
+                option "じぶんだけ" value="5"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "センシティブな内容（CW）" font="-exact-subheadline" color="text.primary" min-width=0
+                text "オンにすると注意書きで折りたたまれます" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=contentWarning change=toggleCw aria-label="センシティブな内容" testId="notes-compose-cw-switch"
+
+            if contentWarning
+              input type="text" value=contentWarningText input=editCwText maxlength=100 placeholder="注意書き（例: ネタバレ注意）" aria-label="注意書きテキスト" testId="notes-compose-cw-text"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=replyToId input=editReplyTo placeholder="返信先ノートID（任意）" aria-label="返信先ノートID" flex="1 1 10rem" min-width=0 testId="notes-compose-reply-id"
+              input type="text" value=quoteOfId input=editQuoteOf placeholder="引用元ノートID（任意）" aria-label="引用元ノートID" flex="1 1 10rem" min-width=0 testId="notes-compose-quote-id"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=submitNote buttonStyle="filled" testId="notes-compose-submit"
+                text (pending(createMut) ? "投稿中…" : "投稿する")
+              button press=submitDraft buttonStyle="bordered" disabled=busy testId="notes-compose-save-draft"
+                text (pending(saveDraftMut) ? "保存中…" : "下書き保存")
+              if editingDraftId != ""
+                button press=clearForm buttonStyle="borderless" testId="notes-compose-clear"
+                  text "新規に戻す"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="notes-drafts-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `保存された下書き (${draftsData.drafts.length})` font="-exact-headline" color="text.primary" min-width=0
+            if draftsData.error != ""
+              ActionNotice(message=draftsData.error, isError=true, noticeId="notes-drafts-error")
+            if draftsData.drafts.length == 0
+              text "下書きはまだありません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="notes-drafts-empty"
+            else
+              for d in draftsData.drafts key=d.id
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`notes-draft-row-${d.id}`
+                  text (d.text != "" ? d.text : "(本文なし)") font="-exact-body" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    text d.visibilityLabel font="-exact-caption1" color="text.secondary"
+                    if d.updatedAtLabel != ""
+                      text d.updatedAtLabel font="-exact-caption1" color="text.secondary"
+                    if d.scheduledAtLabel != ""
+                      text `予約: ${d.scheduledAtLabel}` font="-exact-caption1" color="accent.fill"
+                    if d.failureReason != ""
+                      text `失敗: ${d.failureReason}` font="-exact-caption1" color="status.danger"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=loadDraft(d.id, d.text, d.visibility, d.replyToId, d.quoteOfId, d.contentWarning, d.contentWarningText) buttonStyle="bordered" testId=`notes-draft-load-${d.id}`
+                      text "読み込む"
+                    button press=publishDraft(d.id) buttonStyle="bordered" disabled=busy testId=`notes-draft-publish-${d.id}`
+                      text "投稿"
+                    button press=removeDraft(d.id) buttonStyle="borderless" destructive=true disabled=busy testId=`notes-draft-delete-${d.id}`
+                      text "削除"
+
+component NoteDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state replyText = ""
+  state cwRevealed = false
+  state noticeMsg = ""
+  state noticeIsError = false
+  state deleted = false
+  state pendingMuteTarget = false
+
+  resource detail = notesLoadDetail(authGen, itemId) when authGen > 0 and itemId != "" as shape NoteDetailResult else empty()
+
+  mutation likeMut as shape NoteLikeResult refreshes detail then afterLike
+  mutation renoteMut as shape NoteRenoteResult refreshes detail then afterRenote
+  mutation bookmarkMut as shape NoteBookmarkResult refreshes detail then afterBookmark
+  mutation replyMut as shape NoteCreateResult refreshes detail then afterReply
+  mutation deleteMut as shape NoteActionResult then afterDelete
+  mutation muteMut as shape NoteActionResult refreshes detail then afterMute
+
+  derive busy = pending(likeMut) or pending(renoteMut) or pending(bookmarkMut) or pending(replyMut) or pending(deleteMut) or pending(muteMut)
+
+  action editReply(v: string)
+    replyText = v
+
+  action toggleCw
+    cwRevealed = not cwRevealed
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action doLike
+    if detail.found and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send likeMut = notesLikeNote(itemId, not detail.note.liked)
+
+  action afterLike
+    match likeMut
+      case some(res)
+        if not res.ok
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doRenote
+    if detail.found and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send renoteMut = notesRenote(itemId, not detail.note.renoted)
+
+  action afterRenote
+    match renoteMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.renoted ? "リノートしました。" : "リノートを取り消しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doBookmark
+    if detail.found and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send bookmarkMut = notesBookmarkNote(itemId, not detail.note.bookmarked)
+
+  action afterBookmark
+    match bookmarkMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.bookmarked ? "ブックマークに保存しました。" : "ブックマークを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action doMuteThread
+    if detail.found and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let next = not detail.note.threadMuted
+      pendingMuteTarget = next
+      send muteMut = notesMuteThread(itemId, next)
+
+  action afterMute
+    match muteMut
+      case some(res)
+        if res.ok
+          noticeMsg = pendingMuteTarget ? "このスレッドの通知をミュートしました。" : "スレッドの通知を再開しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action submitReply
+    if detail.found and not busy
+      if replyText.trim() == ""
+        noticeMsg = "返信の本文を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send replyMut = notesCreateNote(replyText, "0", itemId, "", false, "", authGen)
+
+  action afterReply
+    match replyMut
+      case some(res)
+        if res.ok
+          replyText = ""
+          noticeMsg = "返信を投稿しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askDelete
+    showModal("notes-delete-dialog")
+
+  action confirmDelete
+    if detail.found and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteMut = notesDeleteNote(itemId)
+
+  action afterDelete
+    match deleteMut
+      case some(res)
+        if res.ok
+          deleted = true
+          noticeMsg = "ノートを削除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="notes-detail-screen"
+      SubRouteHeader(title="ノート詳細", back=back, backId="notes-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="notes-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="notes-detail-error")
+
+          if deleted
+            EmptyState(symbol="symbol:checkmark", title="ノートを削除しました", message="このノートは削除されました。")
+              button press=back buttonStyle="bordered" testId="notes-detail-deleted-back"
+                text "戻る"
+          else if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0
+              text "ノートを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notes-detail-loading"
+          else if not detail.found
+            EmptyState(symbol="symbol:feeds", title="ノートが見つかりません", message="削除されたか、見ることができないノートです。")
+              button press=back buttonStyle="bordered" testId="notes-detail-notfound-back"
+                text "戻る"
+          else
+            if detail.ancestors.length > 0
+              column gap=8 min-width=0 testId="notes-detail-ancestors"
+                text "これまでの会話" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+                for anc in detail.ancestors key=anc.id
+                  button press=openRoute(`/notes/${anc.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`notes-detail-ancestor-${anc.id}`
+                    column width="100%" min-width=0 gap=4 text-align="left" align-items="stretch"
+                      text `${anc.authorDisplayName} (@${anc.authorHandle})` font="-exact-caption1" font-weight=700 color="text.secondary" text-align="left" min-width=0
+                      text anc.text font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+
+            column padding=16 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0 testId="notes-detail-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                button press=openRoute(`/u/${detail.note.authorHandle}`) padding=0 border-width=0 background-color="transparent" flex="1 1 10rem" min-width=0 testId="notes-detail-author"
+                  column width="100%" min-width=0 gap=2 text-align="left" align-items="stretch"
+                    text detail.note.authorDisplayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                    text `@${detail.note.authorHandle}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                button press=reloadDetail buttonStyle="borderless" aria-label="更新" testId="notes-detail-refresh"
+                  image "symbol:refresh"
+
+              row flex-wrap="wrap" gap=8 min-width=0
+                if detail.note.visibilityLabel != ""
+                  text detail.note.visibilityLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                if detail.note.createdAtLabel != ""
+                  text detail.note.createdAtLabel font="-exact-caption1" color="text.secondary"
+                if detail.note.edited
+                  text "(編集済み)" font="-exact-caption1" color="text.secondary"
+                if detail.note.channelName != ""
+                  text `#${detail.note.channelName}` font="-exact-caption1" color="accent.fill"
+                if detail.note.placeName != ""
+                  text `📍 ${detail.note.placeName}` font="-exact-caption1" color="text.secondary"
+
+              if detail.note.contentWarning and not cwRevealed
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=8 min-width=0 testId="notes-detail-cw-box"
+                  text (detail.note.contentWarningText != "" ? `⚠️ ${detail.note.contentWarningText}` : "⚠️ センシティブな内容が含まれています") font="-exact-subheadline" color="status.danger" min-width=0
+                  button press=toggleCw buttonStyle="bordered" testId="notes-detail-cw-reveal"
+                    text "内容を表示する"
+              else
+                if detail.note.text != ""
+                  text detail.note.text font="-exact-body" color="text.primary" white-space="pre-wrap" min-width=0 testId="notes-detail-text"
+                if detail.note.contentWarning
+                  button press=toggleCw buttonStyle="borderless" testId="notes-detail-cw-hide"
+                    text "内容を折りたたむ"
+                if detail.note.attachmentSummary != ""
+                  text `📎 ${detail.note.attachmentSummary}` font="-exact-footnote" color="text.secondary" min-width=0
+                if detail.note.hasPoll
+                  FeatureCard(title="アンケート", subtitle=detail.note.pollSummary, badge=`${detail.note.pollVoterCount}票`, cardId="notes-detail-poll-card")
+                if detail.note.linkUrl != ""
+                  FeatureCard(title=(detail.note.linkTitle != "" ? detail.note.linkTitle : "リンク"), subtitle=detail.note.linkUrl, badge="", cardId="notes-detail-link-card")
+                if detail.note.quoteNoteId != ""
+                  button press=openRoute(`/notes/${detail.note.quoteNoteId}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="notes-detail-quote-card"
+                    column width="100%" min-width=0 gap=4 text-align="left" align-items="stretch"
+                      text (detail.note.quoteAuthorName != "" ? `引用: ${detail.note.quoteAuthorName} (@${detail.note.quoteAuthorHandle})` : "引用ノートを見る") font="-exact-caption1" font-weight=700 color="text.secondary" text-align="left" min-width=0
+                      if detail.note.quoteText != ""
+                        text detail.note.quoteText font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+
+              if detail.note.hashtagsCsv != ""
+                text `タグ: ${detail.note.hashtagsCsv}` font="-exact-caption1" color="accent.fill" min-width=0
+
+              column padding-top=6 padding-bottom=6 border-top-width=1 border-top-style="solid" border-top-color="border.hairline" gap=4 min-width=0
+                StatRow(label="返信", value=`${detail.note.replyCount}`)
+                StatRow(label="リノート", value=`${detail.note.renoteCount}`)
+                StatRow(label="いいね", value=`${detail.note.likeCount}`)
+                StatRow(label="閲覧", value=`${detail.note.viewCount}`)
+
+              row flex-wrap="wrap" gap=8 min-width=0 testId="notes-detail-actions"
+                button press=doRenote buttonStyle=(detail.note.renoted ? "filled" : "bordered") testId="notes-detail-renote-btn"
+                  image "symbol:repeat" font-size="-exact-subheadline"
+                  text (detail.note.renoted ? "リノート済" : "リノート")
+                button press=doLike buttonStyle=(detail.note.liked ? "filled" : "bordered") testId="notes-detail-like-btn"
+                  image (detail.note.liked ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                  text (detail.note.liked ? "いいね済" : "いいね")
+                button press=doBookmark buttonStyle=(detail.note.bookmarked ? "filled" : "bordered") testId="notes-detail-bookmark-btn"
+                  image (detail.note.bookmarked ? "symbol:bookmark-fill" : "symbol:bookmark") font-size="-exact-subheadline"
+                  text (detail.note.bookmarked ? "保存済" : "ブックマーク")
+                button press=openRoute(`/engagement/comments/${itemId}`) buttonStyle="bordered" testId="notes-detail-comments-link"
+                  image "symbol:reply" font-size="-exact-subheadline"
+                  text `コメント (${detail.note.replyCount})`
+                button press=doMuteThread buttonStyle="bordered" disabled=busy testId="notes-detail-mute-btn"
+                  text (detail.note.threadMuted ? "ミュート解除" : "通知ミュート")
+                if detail.note.isMine
+                  button press=askDelete buttonStyle="bordered" destructive=true disabled=busy testId="notes-detail-delete-btn"
+                    image "symbol:delete" font-size="-exact-subheadline"
+                    text "削除"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="notes-detail-reply-box"
+              text "返信を書く" font="-exact-headline" color="text.primary" min-width=0
+              textarea value=replyText input=editReply rows=2 maxlength=3000 placeholder=`@${detail.note.authorHandle} に返信する…` aria-label="返信を入力" testId="notes-detail-reply-input"
+              button press=submitReply buttonStyle="filled" testId="notes-detail-reply-submit"
+                text (pending(replyMut) ? "送信中…" : "返信する")
+
+            column gap=10 min-width=0 testId="notes-detail-replies"
+              text `返信一覧 (${detail.replies.length})` font="-exact-headline" color="text.primary" min-width=0
+              if detail.replies.length == 0
+                text "まだ返信はありません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="notes-detail-replies-empty"
+              else
+                for r in detail.replies key=r.id
+                  button press=openRoute(`/notes/${r.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`notes-detail-reply-${r.id}`
+                    column width="100%" min-width=0 gap=4 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap" justify-content="space-between" gap=8 min-width=0
+                        text `${r.authorDisplayName} (@${r.authorHandle})` font="-exact-subheadline" font-weight=700 color="text.primary" text-align="left" min-width=0
+                        if r.createdAtLabel != ""
+                          text r.createdAtLabel font="-exact-caption2" color="text.secondary"
+                      text r.text font="-exact-body" color="text.primary" text-align="left" white-space="pre-wrap" min-width=0
+
+      dialog id="notes-delete-dialog" role="alertdialog" aria-label="ノートを削除しますか？"
+        text "このノートを削除します。削除すると元に戻せません。"
+        button press=confirmDelete destructive=true commandfor="notes-delete-dialog" command="close" testId="notes-delete-confirm"
+          text "削除する"
+        button commandfor="notes-delete-dialog" command="close" testId="notes-delete-cancel"
+          text "キャンセル"
+
+component NotelistsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state tab = "mine"
+  state showCreate = false
+  state newName = ""
+  state newDesc = ""
+  state newPublic = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource listsData = notesLoadNotelists(authGen, tab) when authGen > 0 as shape NotelistsResult else empty()
+
+  mutation createMut as shape NotelistCreateResult refreshes listsData then afterCreate
+
+  action pickTab(next: string)
+    noticeMsg = ""
+    noticeIsError = false
+    tab = next
+
+  action toggleCreate
+    showCreate = not showCreate
+
+  action editName(v: string)
+    newName = v
+
+  action editDesc(v: string)
+    newDesc = v
+
+  action togglePublic(v: bool)
+    newPublic = v
+
+  action reloadLists
+    noticeMsg = ""
+    noticeIsError = false
+    refresh listsData
+
+  action submitCreate
+    if not pending(createMut)
+      if newName.trim() == ""
+        noticeMsg = "リスト名を入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send createMut = notesCreateNotelist(newName, newDesc, newPublic)
+
+  action afterCreate
+    match createMut
+      case some(res)
+        if res.ok
+          newName = ""
+          newDesc = ""
+          newPublic = false
+          showCreate = false
+          noticeMsg = `リスト「${res.name}」を作成しました。`
+          noticeIsError = false
+          if res.listId != ""
+            openRoute(`/notelists/${res.listId}`)
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="notes-lists-screen"
+      SubRouteHeader(title="ノートリスト", back=back, backId="notes-lists-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=pickTab("mine") buttonStyle=(tab == "mine" ? "filled" : "bordered") testId="notes-lists-tab-mine"
+                text "じぶんのリスト"
+              button press=pickTab("followed") buttonStyle=(tab == "followed" ? "filled" : "bordered") testId="notes-lists-tab-followed"
+                text "フォロー中"
+              button press=pickTab("containing") buttonStyle=(tab == "containing" ? "filled" : "bordered") testId="notes-lists-tab-containing"
+                text "参加中"
+            row flex-wrap="wrap" gap=8
+              button press=toggleCreate buttonStyle=(showCreate ? "filled" : "bordered") testId="notes-lists-new-toggle"
+                image "symbol:add"
+                text "新規"
+              button press=reloadLists buttonStyle="borderless" aria-label="更新" testId="notes-lists-refresh"
+                image "symbol:refresh"
+
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="notes-lists-notice")
+          ActionNotice(message=listsData.error, isError=true, noticeId="notes-lists-error")
+
+          if showCreate
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=10 min-width=0 testId="notes-lists-create-card"
+              text "新しいリストを作成" font="-exact-headline" color="text.primary" min-width=0
+              input type="text" value=newName input=editName maxlength=50 placeholder="リスト名（例: 仲良しグループ）" aria-label="リスト名" testId="notes-lists-create-name"
+              input type="text" value=newDesc input=editDesc maxlength=200 placeholder="説明（任意）" aria-label="リストの説明" testId="notes-lists-create-desc"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "公開リストにする" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                input type="checkbox" switch checked=newPublic change=togglePublic aria-label="公開リストにする" testId="notes-lists-create-public"
+              button press=submitCreate buttonStyle="filled" testId="notes-lists-create-submit"
+                text (pending(createMut) ? "作成中…" : "リストを作成")
+
+          if pending(listsData) and listsData.lists.length == 0
+            column padding=20 align-items="center" min-width=0
+              text "リストを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notes-lists-loading"
+          else if listsData.lists.length == 0
+            EmptyState(symbol="symbol:list", title="リストがありません", message="お気に入りの友達をまとめたリストを作成してみよう。")
+              button press=toggleCreate testId="notes-lists-empty-create"
+                text "リストを作成する"
+          else
+            column gap=10 min-width=0 testId="notes-lists-items"
+              for l in listsData.lists key=l.id
+                button press=openRoute(`/notelists/${l.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`notes-list-card-${l.id}`
+                  column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text l.name font="-exact-headline" color="text.primary" text-align="left" flex="1 1 10rem" min-width=0
+                      row flex-wrap="wrap" gap=6
+                        text (l.isPublic ? "公開" : "非公開") font="-exact-caption1" font-weight=700 color="accent.fill"
+                        text `${l.memberCount}人` font="-exact-caption1" color="text.secondary"
+                    if l.description != ""
+                      text l.description font="-exact-subheadline" color="text.secondary" text-align="left" min-width=0
+                    if l.ownerHandle != "" and not l.isOwner
+                      text `作成: ${l.ownerDisplayName} (@${l.ownerHandle})` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+
+component NotelistDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state viewTab = "timeline"
+  state addUserInput = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+  state deleted = false
+  state pendingFollowTarget = false
+
+  resource detail = notesLoadNotelistDetail(authGen, itemId) when authGen > 0 and itemId != "" as shape NotelistDetailResult else empty()
+
+  mutation addMemberMut as shape NotelistMemberActionResult refreshes detail then afterAddMember
+  mutation removeMemberMut as shape NotelistMemberActionResult refreshes detail then afterRemoveMember
+  mutation followMut as shape NoteActionResult refreshes detail then afterFollow
+  mutation deleteMut as shape NoteActionResult then afterDelete
+
+  derive busy = pending(addMemberMut) or pending(removeMemberMut) or pending(followMut) or pending(deleteMut)
+
+  action setViewTab(next: string)
+    viewTab = next
+
+  action editAddUser(v: string)
+    addUserInput = v
+
+  action reloadDetail
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action submitAddMember
+    if detail.found and not busy
+      if addUserInput.trim() == ""
+        noticeMsg = "追加するユーザーIDまたは@ハンドルを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send addMemberMut = notesAddToNotelist(itemId, addUserInput.trim())
+
+  action afterAddMember
+    match addMemberMut
+      case some(res)
+        if res.ok
+          addUserInput = ""
+          noticeMsg = `メンバーを追加しました（現在 ${res.memberCount}人）。`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action removeMember(userId: string)
+    if detail.found and userId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send removeMemberMut = notesRemoveFromNotelist(itemId, userId)
+
+  action afterRemoveMember
+    match removeMemberMut
+      case some(res)
+        if res.ok
+          noticeMsg = "メンバーをリストから外しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleFollow
+    if detail.found and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      let next = not detail.list.following
+      pendingFollowTarget = next
+      send followMut = notesFollowNotelist(itemId, next)
+
+  action afterFollow
+    match followMut
+      case some(res)
+        if res.ok
+          noticeMsg = pendingFollowTarget ? "リストをフォローしました。" : "リストのフォローを解除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action askDelete
+    showModal("notes-list-delete-dialog")
+
+  action confirmDelete
+    if detail.found and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteMut = notesDeleteNotelist(itemId)
+
+  action afterDelete
+    match deleteMut
+      case some(res)
+        if res.ok
+          deleted = true
+          noticeMsg = "リストを削除しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="notes-list-detail-screen"
+      SubRouteHeader(title=(detail.list.name != "" ? detail.list.name : "リスト詳細"), back=back, backId="notes-list-detail-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="notes-list-detail-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="notes-list-detail-error")
+
+          if deleted
+            EmptyState(symbol="symbol:checkmark", title="リストを削除しました", message="一覧画面へ戻ることができます。")
+              button press=back buttonStyle="bordered" testId="notes-list-detail-deleted-back"
+                text "戻る"
+          else if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0
+              text "リストを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notes-list-detail-loading"
+          else if not detail.found
+            EmptyState(symbol="symbol:list", title="リストが見つかりません", message="削除されたか、アクセスできないリストです。")
+              button press=back buttonStyle="bordered" testId="notes-list-detail-notfound-back"
+                text "戻る"
+          else
+            FeatureCard(title=detail.list.name, subtitle=detail.list.description, badge=(detail.list.isPublic ? "公開リスト" : "非公開リスト"), cardId="notes-list-detail-card")
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0
+              StatRow(label="メンバー数", value=`${detail.list.memberCount}人`)
+              if detail.list.isPublic
+                StatRow(label="フォロワー数", value=`${detail.list.followerCount}人`)
+              row flex-wrap="wrap" gap=8 padding-top=6 min-width=0
+                button press=reloadDetail buttonStyle="bordered" testId="notes-list-detail-refresh"
+                  text "更新"
+                if not detail.list.isOwner and detail.list.isPublic
+                  button press=toggleFollow buttonStyle=(detail.list.following ? "bordered" : "filled") testId="notes-list-detail-follow"
+                    text (detail.list.following ? "フォロー中" : "リストをフォロー")
+                if detail.list.isOwner
+                  button press=askDelete buttonStyle="bordered" destructive=true disabled=busy testId="notes-list-detail-delete"
+                    text "リストを削除"
+
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setViewTab("timeline") buttonStyle=(viewTab == "timeline" ? "filled" : "bordered") testId="notes-list-detail-tab-timeline"
+                text `タイムライン (${detail.notes.length})`
+              button press=setViewTab("members") buttonStyle=(viewTab == "members" ? "filled" : "bordered") testId="notes-list-detail-tab-members"
+                text `メンバー (${detail.members.length})`
+
+            if viewTab == "timeline"
+              if detail.notes.length == 0
+                EmptyState(symbol="symbol:feeds", title="ノートがまだありません", message="メンバーが投稿するとここに表示されます。")
+              else
+                column gap=10 min-width=0 testId="notes-list-detail-notes"
+                  for n in detail.notes key=n.id
+                    button press=openRoute(`/notes/${n.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`notes-list-detail-note-${n.id}`
+                      column width="100%" min-width=0 gap=4 text-align="left" align-items="stretch"
+                        row flex-wrap="wrap" justify-content="space-between" gap=8 min-width=0
+                          text `${n.authorDisplayName} (@${n.authorHandle})` font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                          if n.createdAtLabel != ""
+                            text n.createdAtLabel font="-exact-caption2" color="text.secondary"
+                        text n.text font="-exact-body" color="text.primary" text-align="left" white-space="pre-wrap" min-width=0
+            else
+              if detail.list.isOwner or detail.list.ownerId == ""
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="notes-list-add-member-card"
+                  text "メンバーを追加" font="-exact-headline" color="text.primary" min-width=0
+                  input type="text" value=addUserInput input=editAddUser submit=submitAddMember placeholder="ユーザーID または @ハンドル" aria-label="追加するユーザー" autocapitalize="none" autocorrect="off" testId="notes-list-add-member-input"
+                  button press=submitAddMember buttonStyle="filled" testId="notes-list-add-member-submit"
+                    text (pending(addMemberMut) ? "追加中…" : "追加する")
+
+              if detail.members.length == 0
+                EmptyState(symbol="symbol:people", title="メンバーがいません", message="上の入力欄からユーザーを追加できます。")
+              else
+                column gap=8 min-width=0 testId="notes-list-members"
+                  for m in detail.members key=m.userId
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`notes-list-member-${m.userId}`
+                      button press=openRoute(`/u/${m.handle}`) padding=0 border-width=0 background-color="transparent" flex="1 1 10rem" min-width=0 testId=`notes-list-member-open-${m.userId}`
+                        column width="100%" min-width=0 gap=2 text-align="left" align-items="stretch"
+                          text m.displayName font="-exact-headline" color="text.primary" text-align="left" min-width=0
+                          text `@${m.handle}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                      if detail.list.isOwner or detail.list.ownerId == ""
+                        button press=removeMember(m.userId) buttonStyle="bordered" destructive=true disabled=busy testId=`notes-list-remove-member-${m.userId}`
+                          text "外す"
+
+      dialog id="notes-list-delete-dialog" role="alertdialog" aria-label="リストを削除しますか？"
+        text "このノートリストを削除します。削除すると元に戻せません。"
+        button press=confirmDelete destructive=true commandfor="notes-list-delete-dialog" command="close" testId="notes-list-delete-confirm"
+          text "削除する"
+        button commandfor="notes-list-delete-dialog" command="close" testId="notes-list-delete-cancel"
+          text "キャンセル"
+
+component NotesTabScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state tab = "home"
+  state showSources = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource listData = notesLoadList(authGen, tab, "", "") when authGen > 0 as shape NotesListResult else empty()
+
+  mutation likeMut as shape NoteLikeResult queue refreshes listData then afterLike
+  mutation renoteMut as shape NoteRenoteResult queue refreshes listData then afterRenote
+
+  derive activeNotice = noticeMsg != "" ? noticeMsg : listData.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (listData.error != "")
+
+  action pickTab(next: string)
+    tab = next
+    noticeMsg = ""
+    noticeIsError = false
+
+  action toggleSources
+    showSources = not showSources
+
+  action reloadNotes
+    noticeMsg = ""
+    noticeIsError = false
+    refresh listData
+
+  action toggleLike(noteId: string, desired: bool)
+    noticeMsg = ""
+    noticeIsError = false
+    send likeMut = notesLikeNote(noteId, desired)
+
+  action afterLike
+    match likeMut
+      case some(res)
+        if not res.ok and res.error != ""
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = noticeMsg
+
+  action toggleRenote(noteId: string, desired: bool)
+    noticeMsg = ""
+    noticeIsError = false
+    send renoteMut = notesRenote(noteId, desired)
+
+  action afterRenote
+    match renoteMut
+      case some(res)
+        if not res.ok and res.error != ""
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = noticeMsg
+
+  view
+    column flex=1 min-height=0 position="relative" background-color="surface.page" testId="notes-tab-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="12px 16px 8px 16px" background-color="surface.page"
+        text "ノート" role="heading" aria-level=1 font-size="min(1.5rem, 26px)" font-weight=900 color="text.primary" flex=1 min-width=0
+        button appearance="none" press=reloadNotes aria-label="更新" testId="notes-refresh-btn" width=36 height=36 padding=0 border-radius=999 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" display="flex" align-items="center" justify-content="center"
+          image "symbol:refresh" color="text.primary" font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+        button appearance="none" press=toggleSources aria-label="チャンネルとソースを開く" testId="notes-sources-btn" width=40 height=40 padding=0 border-radius=999 background-color=(showSources ? "accent.soft" : "surface.card") border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 2px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center"
+          image "symbol:filter" color=(showSources ? "accent.fill" : "text.primary") font-size="min(-exact-subheadline, 16px)" aria-hidden=true
+      scroll flex=1 min-height=0
+        column padding="4px 16px 20px 16px" gap=12 min-width=0
+          SegmentedTrack(trackId="notes-tab-track")
+            SegmentedChip(label="ホーム", badge=0, selected=(tab == "home"), press=pickTab("home"), chipId="notes-tab-home")
+            SegmentedChip(label="フォロー", badge=0, selected=(tab == "following"), press=pickTab("following"), chipId="notes-tab-following")
+            SegmentedChip(label="みんな", badge=0, selected=(tab == "global"), press=pickTab("global"), chipId="notes-tab-global")
+            SegmentedChip(label="メンション", badge=0, selected=(tab == "mentions"), press=pickTab("mentions"), chipId="notes-tab-mentions")
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="notes-tab-notice")
+          if showSources
+            column padding=14 border-radius=20 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=10 min-width=0 testId="notes-sources-sheet"
+              text "フィード・ソース・アーカイブ" font-size="min(-exact-headline, 17px)" font-weight=900 color="text.primary"
+              row flex-wrap="wrap" gap=8 min-width=0
+                StickerSmallButton(label="フィード", primary=false, disabled=false, press=openRoute("/feed"), btnId="notes-src-feed")
+                StickerSmallButton(label="リスト", primary=false, disabled=false, press=openRoute("/notelists"), btnId="notes-src-lists")
+                StickerSmallButton(label="一覧・検索", primary=false, disabled=false, press=openRoute("/notes/all"), btnId="notes-src-all")
+                StickerSmallButton(label="ルール", primary=false, disabled=false, press=openRoute("/notes/new"), btnId="notes-src-new")
+                StickerSmallButton(label="ストーリー", primary=false, disabled=false, press=openRoute("/stories"), btnId="notes-src-stories")
+                StickerSmallButton(label="動画", primary=false, disabled=false, press=openRoute("/video"), btnId="notes-src-video")
+                StickerSmallButton(label="ライブ", primary=false, disabled=false, press=openRoute("/live"), btnId="notes-src-live")
+                StickerSmallButton(label="ニュース", primary=false, disabled=false, press=openRoute("/news"), btnId="notes-src-news")
+                StickerSmallButton(label="検索", primary=false, disabled=false, press=openRoute("/search"), btnId="notes-src-search")
+
+          if pending(listData) and listData.notes.length == 0
+            column padding=20 align-items="center" min-width=0
+              text "タイムラインを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="notes-tab-loading"
+          else if listData.notes.length == 0
+            column padding="28px 16px" gap=12 align-items="center" border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" min-width=0 testId="notes-tab-empty"
+              EmptyState(symbol="symbol:compose", title="ノートがまだありません", message="右下のボタンから最初のノートを投稿しよう。")
+              StickerSmallButton(label="ノートを書く", primary=true, disabled=false, press=openRoute("/notes/new"), btnId="notes-empty-compose")
+          else
+            for n in listData.notes key=n.id
+              column padding=16 border-radius=24 background-color="surface.card" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" gap=8 min-width=0 testId=`notes-tab-card-${n.id}`
+                if n.renotedByHandle != ""
+                  text `${n.renotedByName != "" ? n.renotedByName : n.renotedByHandle} さんがリノート` font-size="min(-exact-caption1, 13px)" font-weight=800 color="accent.fill"
+                row align-items="center" justify-content="space-between" gap=10 min-width=0
+                  button appearance="none" press=openRoute(`/u/${n.authorHandle}`) display="flex" align-items="center" gap=10 flex="1 1 10rem" min-width=0
+                    column width=38 height=38 border-radius=999 background-color="accent.soft" border-width=2 border-style="solid" border-color="text.primary" align-items="center" justify-content="center"
+                      text (n.authorDisplayName != "" ? n.authorDisplayName.slice(0, 1) : "@") font-size="min(-exact-headline, 17px)" font-weight=900 color="text.primary"
+                    column flex=1 min-width=0 gap=1 text-align="left"
+                      text (n.authorDisplayName != "" ? n.authorDisplayName : n.authorHandle) font-size="min(-exact-headline, 17px)" font-weight=900 color="text.primary" min-width=0
+                      text `@${n.authorHandle}` font-size="min(-exact-caption1, 13px)" color="text.secondary" min-width=0
+                  if n.createdAtLabel != ""
+                    text n.createdAtLabel font-size="min(-exact-caption2, 13px)" color="text.secondary"
+                if n.contentWarning and n.contentWarningText != ""
+                  row padding="4px 10px" border-radius=10 background-color="sticker.sun" border-width=1.5 border-style="solid" border-color="text.primary"
+                    text `注意: ${n.contentWarningText}` font-size="min(-exact-caption1, 13px)" font-weight=800 color="text.primary"
+                button appearance="none" press=openRoute(`/notes/${n.id}`) box-sizing="border-box" width="100%" text-align="left" testId=`notes-tab-open-${n.id}`
+                  column width="100%" gap=6 min-width=0 align-items="stretch"
+                    text n.text font-size="min(-exact-body, 17px)" color="text.primary" white-space="pre-wrap" text-align="left" min-width=0
+                    if n.placeName != ""
+                      text `📍 ${n.placeName}` font-size="min(-exact-caption1, 13px)" font-weight=800 color="accent.fill" text-align="left"
+                row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+                  button appearance="none" press=openRoute(`/notes/${n.id}`) padding="5px 10px" border-radius=999 background-color="surface.raised" border-width=1.5 border-style="solid" border-color="border.hairline" display="flex" align-items="center" gap=4 testId=`notes-tab-reply-${n.id}`
+                    image "symbol:reply" color="text.secondary" font-size="min(-exact-caption1, 14px)" aria-hidden=true
+                    text `${n.replyCount}` font-size="min(-exact-caption1, 13px)" font-weight=700 color="text.secondary"
+                  button appearance="none" press=toggleRenote(n.id, not n.renoted) padding="5px 10px" border-radius=999 background-color=(n.renoted ? "accent.soft" : "surface.raised") border-width=1.5 border-style="solid" border-color=(n.renoted ? "accent.fill" : "border.hairline") display="flex" align-items="center" gap=4 testId=`notes-tab-renote-${n.id}`
+                    text (n.renoted ? `↻ ${n.renoteCount}` : `↻ ${n.renoteCount}`) font-size="min(-exact-caption1, 13px)" font-weight=800 color=(n.renoted ? "accent.fill" : "text.secondary")
+                  button appearance="none" press=toggleLike(n.id, not n.liked) padding="5px 10px" border-radius=999 background-color=(n.liked ? "accent.soft" : "surface.raised") border-width=1.5 border-style="solid" border-color=(n.liked ? "accent.fill" : "border.hairline") display="flex" align-items="center" gap=4 testId=`notes-tab-like-${n.id}`
+                    image (n.liked ? "symbol:heart-fill" : "symbol:heart") color=(n.liked ? "sticker.pink" : "text.secondary") font-size="min(-exact-caption1, 14px)" aria-hidden=true
+                    text `${n.likeCount}` font-size="min(-exact-caption1, 13px)" font-weight=800 color=(n.liked ? "text.primary" : "text.secondary")
+
+      row justify-content="flex-end" padding="4px 16px 10px 16px" background-color="surface.page"
+        button appearance="none" press=openRoute("/notes/new") aria-label="ノートを投稿" testId="notes-fab-compose" width=52 height=52 padding=0 box-sizing="border-box" border-radius=999 background-color="accent.fill" border-width=2 border-style="solid" border-color="text.primary" box-shadow="0 4px 0 0 shadow.ink" display="flex" align-items="center" justify-content="center" -exact-press-scale=0.94
+          image "symbol:compose" color="accent.on" font-size="min(-exact-title3, 22px)" aria-hidden=true

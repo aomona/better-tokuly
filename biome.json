@@ -10,6 +10,7 @@
       "!secrets",
       "!**/src-tauri/gen",
       "!**/src-tauri/target",
+      "!apps/mobile/exact.mjs",
       "!**/*.md",
       "!**/*.yaml",
       "!**/*.yml",

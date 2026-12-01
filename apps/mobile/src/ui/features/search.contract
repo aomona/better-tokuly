@@ -1,0 +1,706 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape SearchHitItem
+  key: string
+  id: string
+  kindCode: number
+  scope: string
+  kindLabel: string
+  title: string
+  snippet: string
+  subtitle: string
+  imageUrl: string
+  path: string
+  routePath: string
+  handle: string
+  authorHandle: string
+  authorName: string
+  tag: string
+  tagsCsv: string
+  verified: bool
+  official: bool
+  isHashtag: bool
+  hasRoute: bool
+  createdAtMs: number
+  createdAtLabel: string
+
+shape SearchScopeCountItem
+  scope: string
+  label: string
+  count: number
+
+shape SearchResultsPayload
+  query: string
+  scope: string
+  sort: string
+  total: number
+  nextCursor: string
+  hasMore: bool
+  safeSearchApplied: bool
+  safeSearchBlocked: bool
+  filteredCount: number
+  hits: SearchHitItem[]
+  counts: SearchScopeCountItem[]
+  error: string
+
+shape SearchCompletionItem
+  key: string
+  query: string
+  source: string
+  sourceLabel: string
+  recentSearchId: string
+
+shape SearchSuggestResult
+  query: string
+  scope: string
+  safeSearchApplied: bool
+  completions: SearchCompletionItem[]
+  hits: SearchHitItem[]
+  error: string
+
+shape SearchRecentItem
+  id: string
+  query: string
+  scope: string
+  scopeLabel: string
+  searchedAtMs: number
+  searchedAtLabel: string
+  isLocal: bool
+
+shape SearchHistoryResult
+  searches: SearchRecentItem[]
+  historyPaused: bool
+  nextCursor: string
+  hasMore: bool
+  error: string
+
+shape SearchTrendItem
+  id: string
+  query: string
+  label: string
+  category: string
+  categoryLabel: string
+  rank: number
+  postCount: number
+  recentCount: number
+  postCountLabel: string
+  trendIndicator: string
+  isRising: bool
+  isHashtag: bool
+  tag: string
+
+shape SearchTrendsResult
+  category: string
+  updatedAtMs: number
+  updatedAtLabel: string
+  safeSearchApplied: bool
+  totalCount: number
+  keywordCount: number
+  hashtagCount: number
+  risingCount: number
+  items: SearchTrendItem[]
+  error: string
+
+shape SearchHomeResult
+  recentSearches: SearchRecentItem[]
+  trending: SearchTrendItem[]
+  historyPaused: bool
+  safeSearchApplied: bool
+  queuedQuery: string
+  queuedScope: string
+  queuedSeq: number
+  error: string
+
+shape SearchActionResult
+  ok: bool
+  action: string
+  deletedCount: number
+  historyPaused: bool
+  queuedQuery: string
+  queuedScope: string
+  message: string
+  error: string
+
+component SearchHitCard
+  props
+    hit: SearchHitItem
+    cardTestId: string
+    openRoute: action
+    onSearchTag: action
+
+  action openHit
+    if hit.isHashtag
+      onSearchTag(hit.tag != "" ? `#${hit.tag}` : hit.title)
+    else if hit.scope == "users" and hit.handle != ""
+      openRoute(`/u/${hit.handle}`)
+    else if hit.scope == "notes"
+      openRoute(`/notes/${hit.id}`)
+    else if hit.scope == "places"
+      openRoute(`/places/${hit.id}`)
+    else if hit.scope == "communities"
+      openRoute(`/community/${hit.id}`)
+    else if hit.scope == "videos"
+      openRoute(`/video/${hit.id}`)
+    else if hit.routePath != ""
+      openRoute(hit.routePath)
+    else
+      onSearchTag(hit.title)
+
+  view
+    button press=openHit appearance="none" width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=cardTestId
+      column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+        row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+          if hit.imageUrl != ""
+            image hit.imageUrl alt=hit.title width=44 height=44 object-fit="cover" border-radius=10
+          else
+            column padding=10 border-radius=10 background-color="surface.subtle" align-items="center" justify-content="center"
+              image (hit.scope == "users" ? "symbol:person" : (hit.scope == "notes" ? "symbol:feeds" : (hit.scope == "places" ? "symbol:location" : (hit.scope == "communities" ? "symbol:people" : (hit.scope == "videos" ? "symbol:play" : (hit.isHashtag ? "symbol:hashtag" : "symbol:search")))))) font="-exact-title3" color="accent.fill" aria-hidden=true
+          column flex="1 1 10rem" min-width=0 gap=2 text-align="left" align-items="stretch"
+            row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+              text hit.title font="-exact-headline" color="text.primary" text-align="left" flex="1 1 8rem" min-width=0
+              text hit.kindLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+              if hit.verified
+                image "symbol:checkmark" font-size="0.875rem" color="accent.fill" aria-hidden=true
+            if hit.subtitle != ""
+              text hit.subtitle font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+          image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+        if hit.snippet != ""
+          text hit.snippet font="-exact-footnote" color="text.primary" text-align="left" min-width=0
+        if hit.tagsCsv != ""
+          text hit.tagsCsv font="-exact-caption2" color="accent.fill" text-align="left" min-width=0
+
+component SearchScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state queryDraft = ""
+  state activeQuery = ""
+  state scope = "all"
+  state sortMode = "relevance"
+  state cursor = ""
+  state skipHistoryOnce = false
+  state dismissedQueuedSeq = 0
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource time = exactTime() as shape Time
+  resource homeData = searchLoadHome(authGen, isMinor) when authGen > 0 as shape SearchHomeResult else empty()
+
+  derive cleanDraft = queryDraft.trim()
+  derive queuedActive = homeData.queuedQuery != "" and homeData.queuedSeq != dismissedQueuedSeq
+  derive effectiveQuery = activeQuery != "" ? activeQuery : (queuedActive ? homeData.queuedQuery : "")
+  derive effectiveScope = activeQuery != "" ? scope : (queuedActive and homeData.queuedScope != "" ? homeData.queuedScope : scope)
+  derive showSuggest = cleanDraft != "" and cleanDraft != effectiveQuery
+
+  resource suggestData = searchSuggest(authGen, cleanDraft, effectiveScope, isMinor) when authGen > 0 and showSuggest as shape SearchSuggestResult else empty()
+  resource searchData = searchRun(authGen, effectiveQuery, effectiveScope, sortMode, cursor, skipHistoryOnce, isMinor) when authGen > 0 and effectiveQuery != "" as shape SearchResultsPayload else empty()
+
+  mutation saveQueryMut as shape SearchActionResult refreshes homeData then afterAction
+  mutation deleteHistoryMut as shape SearchActionResult refreshes homeData then afterDeleteAction
+  mutation clearHistoryMut as shape SearchActionResult refreshes homeData then afterAction
+  mutation pauseHistoryMut as shape SearchActionResult refreshes homeData then afterAction
+
+  derive busy = pending(saveQueryMut) or pending(deleteHistoryMut) or pending(clearHistoryMut) or pending(pauseHistoryMut)
+
+  action ensureActiveFromQueue
+    if activeQuery == "" and queuedActive
+      activeQuery = homeData.queuedQuery
+      queryDraft = homeData.queuedQuery
+      scope = homeData.queuedScope != "" ? homeData.queuedScope : scope
+      dismissedQueuedSeq = homeData.queuedSeq
+
+  action editQuery(v: string)
+    queryDraft = v
+    noticeMsg = ""
+    noticeIsError = false
+
+  action submitSearch
+    let clean = queryDraft.trim()
+    if clean != ""
+      noticeMsg = ""
+      noticeIsError = false
+      dismissedQueuedSeq = homeData.queuedSeq
+      cursor = ""
+      skipHistoryOnce = false
+      if activeQuery == clean
+        refresh searchData
+      else
+        activeQuery = clean
+
+  action runQuickQuery(nextQuery: string, nextScope: string)
+    let clean = nextQuery.trim()
+    if clean != ""
+      let targetScope = nextScope != "" ? nextScope : "all"
+      noticeMsg = ""
+      noticeIsError = false
+      dismissedQueuedSeq = homeData.queuedSeq
+      queryDraft = clean
+      cursor = ""
+      skipHistoryOnce = false
+      if activeQuery == clean and scope == targetScope
+        refresh searchData
+      else
+        scope = targetScope
+        activeQuery = clean
+
+  action runTagSearch(nextQuery: string)
+    let clean = nextQuery.trim()
+    if clean != ""
+      noticeMsg = ""
+      noticeIsError = false
+      dismissedQueuedSeq = homeData.queuedSeq
+      queryDraft = clean
+      cursor = ""
+      skipHistoryOnce = false
+      if activeQuery == clean and scope == "all"
+        refresh searchData
+      else
+        scope = "all"
+        activeQuery = clean
+
+  action clearSearch
+    queryDraft = ""
+    activeQuery = ""
+    cursor = ""
+    skipHistoryOnce = false
+    dismissedQueuedSeq = homeData.queuedSeq
+    noticeMsg = ""
+    noticeIsError = false
+    refresh homeData
+
+  action pickScope(nextScope: string)
+    ensureActiveFromQueue()
+    scope = nextScope
+    cursor = ""
+    skipHistoryOnce = true
+
+  action pickSort(nextSort: string)
+    ensureActiveFromQueue()
+    sortMode = nextSort
+    cursor = ""
+    skipHistoryOnce = true
+
+  action nextPage
+    ensureActiveFromQueue()
+    if searchData.hasMore and searchData.nextCursor != ""
+      cursor = searchData.nextCursor
+      skipHistoryOnce = true
+
+  action firstPage
+    ensureActiveFromQueue()
+    cursor = ""
+    skipHistoryOnce = true
+
+  action saveCurrentQuery
+    let target = effectiveQuery.trim()
+    let targetScope = effectiveScope
+    ensureActiveFromQueue()
+    if target != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send saveQueryMut = searchSaveQuery(target, targetScope, time.epochAtZero + performanceNow(), isMinor)
+
+  action deleteHistoryItem(id: string)
+    if id != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteHistoryMut = searchDeleteHistory(id)
+
+  action askClearHistory
+    showModal("search-clear-history-dialog")
+
+  action confirmClearHistory
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send clearHistoryMut = searchClearHistory()
+
+  action togglePauseHistory
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send pauseHistoryMut = searchSetHistoryPaused(not homeData.historyPaused)
+
+  action reloadHome
+    noticeMsg = ""
+    noticeIsError = false
+    refresh homeData
+
+  action afterAction
+    match saveQueryMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        match clearHistoryMut
+          case some(res2)
+            noticeMsg = res2.ok ? res2.message : res2.error
+            noticeIsError = not res2.ok
+          case none
+            match pauseHistoryMut
+              case some(res3)
+                noticeMsg = res3.ok ? res3.message : res3.error
+                noticeIsError = not res3.ok
+              case none
+                noticeMsg = ""
+
+  action afterDeleteAction
+    match deleteHistoryMut
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        noticeMsg = ""
+    if showSuggest
+      refresh suggestData
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="search-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="search-back"
+          image "symbol:back"
+        text "さがす" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/search/trends") aria-label="トレンド" testId="search-header-trends-btn"
+          image "symbol:chart"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="search-bar-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=queryDraft input=editQuery submit=submitSearch maxlength=100 placeholder="ユーザー・ノート・場所・動画を検索…" aria-label="検索キーワード" autocapitalize="none" autocorrect="off" flex="1 1 10rem" min-width=0 testId="search-query-input"
+              button press=submitSearch buttonStyle="filled" testId="search-submit-btn"
+                text "検索"
+              if queryDraft != "" or effectiveQuery != ""
+                button press=clearSearch buttonStyle="bordered" testId="search-clear-btn"
+                  text "クリア"
+
+            row flex-wrap="wrap" gap=8 min-width=0 testId="search-scope-tabs"
+              button press=pickScope("all") buttonStyle=(effectiveScope == "all" ? "filled" : "bordered") testId="search-scope-all"
+                text "すべて"
+              button press=pickScope("users") buttonStyle=(effectiveScope == "users" ? "filled" : "bordered") testId="search-scope-users"
+                text "ユーザー"
+              button press=pickScope("notes") buttonStyle=(effectiveScope == "notes" ? "filled" : "bordered") testId="search-scope-notes"
+                text "ノート"
+              button press=pickScope("places") buttonStyle=(effectiveScope == "places" ? "filled" : "bordered") testId="search-scope-places"
+                text "場所"
+              button press=pickScope("communities") buttonStyle=(effectiveScope == "communities" ? "filled" : "bordered") testId="search-scope-communities"
+                text "コミュニティ"
+              button press=pickScope("videos") buttonStyle=(effectiveScope == "videos" ? "filled" : "bordered") testId="search-scope-videos"
+                text "動画"
+              button press=pickScope("hashtags") buttonStyle=(effectiveScope == "hashtags" ? "filled" : "bordered") testId="search-scope-hashtags"
+                text "ハッシュタグ"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              button press=openRoute("/search/trends") buttonStyle="bordered" testId="search-trends-btn"
+                image "symbol:chart" font-size="-exact-subheadline"
+                text "トレンド・急上昇を見る"
+              if effectiveQuery == ""
+                button press=reloadHome buttonStyle="borderless" aria-label="更新" testId="search-home-refresh"
+                  image "symbol:refresh"
+
+          if isMinor
+            FeatureCard(title="あんしん検索モード", subtitle="未成年保護のため、年齢制限・センシティブな検索結果は自動的に除外されます。", badge="安全保護", cardId="search-minor-card")
+
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="search-notice")
+
+          if showSuggest
+            column gap=10 min-width=0 testId="search-suggest-section"
+              button press=submitSearch appearance="none" width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" min-width=0 testId="search-suggest-submit"
+                row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+                  image "symbol:search" font-size="-exact-subheadline" color="accent.fill" aria-hidden=true
+                  text `「${cleanDraft}」で検索する` font="-exact-headline" color="accent.fill" text-align="left" flex="1 1 8rem" min-width=0
+
+              if suggestData.error != ""
+                ActionNotice(message=suggestData.error, isError=true, noticeId="search-suggest-error")
+
+              if suggestData.completions.length > 0
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="search-suggest-completions"
+                  text "検索候補" font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+                  for c in suggestData.completions key=c.key
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId=`search-completion-row-${c.key}`
+                      button press=runQuickQuery(c.query, effectiveScope) appearance="none" flex="1 1 10rem" padding=8 border-radius=10 background-color="surface.subtle" border-width=0 min-width=0 testId=`search-completion-${c.query}`
+                        row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                          row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 8rem" min-width=0
+                            image (c.source == "recent" ? "symbol:history" : "symbol:search") font-size="-exact-subheadline" color="text.secondary" aria-hidden=true
+                            text c.query font="-exact-subheadline" color="text.primary" text-align="left" flex="1 1 6rem" min-width=0
+                          text c.sourceLabel font="-exact-caption2" color="text.secondary"
+                      if c.recentSearchId != ""
+                        button press=deleteHistoryItem(c.recentSearchId) buttonStyle="borderless" aria-label="検索候補から削除" testId=`search-completion-forget-${c.recentSearchId}`
+                          image "symbol:close"
+
+              if suggestData.hits.length > 0
+                column gap=8 min-width=0 testId="search-suggest-hits"
+                  text "すぐに見つかった候補" font="-exact-footnote" font-weight=700 color="text.secondary" min-width=0
+                  for h in suggestData.hits key=h.key
+                    SearchHitCard(hit=h, cardTestId=`search-suggest-hit-${h.id}`, openRoute=openRoute, onSearchTag=runTagSearch)
+
+          else if effectiveQuery != ""
+            column gap=10 min-width=0 testId="search-results-section"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text `「${effectiveQuery}」の検索結果` font="-exact-headline" color="text.primary" min-width=0
+                    text (searchData.total > 0 ? `約 ${searchData.total} 件ヒット` : "一致する結果を確認中") font="-exact-caption1" color="text.secondary" min-width=0
+                  button press=saveCurrentQuery buttonStyle="bordered" testId="search-save-query-btn"
+                    image "symbol:bookmark" font-size="-exact-subheadline"
+                    text "履歴に保存"
+
+                row flex-wrap="wrap" gap=8 min-width=0 testId="search-sort-row"
+                  button press=pickSort("relevance") buttonStyle=(sortMode == "relevance" ? "filled" : "bordered") testId="search-sort-relevance"
+                    text "関連度順"
+                  button press=pickSort("newest") buttonStyle=(sortMode == "newest" ? "filled" : "bordered") testId="search-sort-newest"
+                    text "新着順"
+                  button press=pickSort("popular") buttonStyle=(sortMode == "popular" ? "filled" : "bordered") testId="search-sort-popular"
+                    text "人気順"
+
+                if searchData.counts.length > 0
+                  row flex-wrap="wrap" gap=6 min-width=0 testId="search-result-counts"
+                    for cnt in searchData.counts key=cnt.scope
+                      button press=pickScope(cnt.scope) buttonStyle=(effectiveScope == cnt.scope ? "filled" : "bordered") testId=`search-count-chip-${cnt.scope}`
+                        text `${cnt.label} (${cnt.count})`
+
+              ActionNotice(message=searchData.error, isError=true, noticeId="search-results-error")
+
+              if searchData.safeSearchBlocked
+                EmptyState(symbol="symbol:lock", title="安全フィルターでブロックされました", message="未成年保護モードが有効なため、このキーワードは検索できません。")
+                  button press=clearSearch buttonStyle="bordered" testId="search-blocked-clear"
+                    text "検索をクリア"
+              else if pending(searchData) and searchData.hits.length == 0
+                column padding=20 align-items="center" min-width=0
+                  text "検索中…" font="-exact-subheadline" color="text.secondary" testId="search-results-loading"
+              else if searchData.hits.length == 0
+                EmptyState(symbol="symbol:search", title=`「${effectiveQuery}」は見つかりませんでした`, message="キーワードを短くするか、検索対象を「すべて」に切り替えてみてください。")
+                  if effectiveScope != "all"
+                    button press=pickScope("all") buttonStyle="bordered" testId="search-empty-all-scope"
+                      text "すべてから探す"
+                  else
+                    button press=clearSearch buttonStyle="bordered" testId="search-empty-clear"
+                      text "条件をクリア"
+              else
+                column gap=10 min-width=0 testId="search-results-list"
+                  for hit in searchData.hits key=hit.key
+                    SearchHitCard(hit=hit, cardTestId=`search-hit-${hit.id}`, openRoute=openRoute, onSearchTag=runTagSearch)
+
+                if searchData.hasMore or cursor != ""
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    if cursor != ""
+                      button press=firstPage buttonStyle="bordered" testId="search-results-first-page"
+                        text "最初に戻る"
+                    if searchData.hasMore and searchData.nextCursor != ""
+                      button press=nextPage buttonStyle="bordered" testId="search-results-next-page"
+                        text "次のページを見る"
+
+          else
+            column gap=12 min-width=0 testId="search-idle-section"
+              ActionNotice(message=homeData.error, isError=true, noticeId="search-home-error")
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="search-recent-card"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text (homeData.historyPaused ? "最近の検索（一時停止中）" : "最近の検索") font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=togglePauseHistory buttonStyle="borderless" testId="search-history-pause-btn"
+                      text (homeData.historyPaused ? "記録を再開" : "一時停止")
+                    if homeData.recentSearches.length > 0
+                      button press=askClearHistory buttonStyle="borderless" destructive=true testId="search-history-clear-btn"
+                        text "すべて削除"
+
+                if pending(homeData) and homeData.recentSearches.length == 0
+                  text "検索履歴を読み込み中…" font="-exact-footnote" color="text.secondary" testId="search-recent-loading"
+                else if homeData.recentSearches.length == 0
+                  text (homeData.historyPaused ? "検索履歴は一時停止中です。検索したキーワードは記録されません。" : "最近の検索はまだありません。気になるワードを検索してみましょう。") font="-exact-footnote" color="text.secondary" min-width=0 testId="search-recent-empty"
+                else
+                  column gap=8 min-width=0 testId="search-recent-list"
+                    for r in homeData.recentSearches key=r.id
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0 testId=`search-recent-row-${r.id}`
+                        button press=runQuickQuery(r.query, r.scope) appearance="none" flex="1 1 10rem" padding=10 border-radius=10 background-color="surface.subtle" border-width=0 min-width=0 testId=`search-recent-run-${r.id}`
+                          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                            row flex-wrap="wrap" align-items="center" gap=6 flex="1 1 8rem" min-width=0
+                              image "symbol:history" font-size="-exact-subheadline" color="text.secondary" aria-hidden=true
+                              text r.query font="-exact-subheadline" color="text.primary" text-align="left" flex="1 1 6rem" min-width=0
+                            if r.scope != "all"
+                              text r.scopeLabel font="-exact-caption2" color="accent.fill"
+                        button press=deleteHistoryItem(r.id) buttonStyle="borderless" aria-label=`${r.query}を履歴から削除` testId=`search-recent-delete-${r.id}`
+                          image "symbol:close"
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="search-trending-preview-card"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "トレンド" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  button press=openRoute("/search/trends") buttonStyle="borderless" testId="search-trending-more-link"
+                    text "もっと見る"
+
+                if homeData.trending.length == 0
+                  text "現在表示できるトレンドはまだありません。" font="-exact-footnote" color="text.secondary" min-width=0 testId="search-trending-preview-empty"
+                else
+                  row flex-wrap="wrap" gap=8 min-width=0 testId="search-trending-preview-list"
+                    for tr in homeData.trending key=tr.id
+                      button press=runQuickQuery(tr.query, tr.isHashtag ? "hashtags" : "all") buttonStyle="bordered" testId=`search-trending-chip-${tr.rank}`
+                        text `${tr.rank}. ${tr.label}`
+
+      dialog id="search-clear-history-dialog" role="alertdialog" aria-label="検索履歴をすべて削除しますか？"
+        text "最近の検索履歴をすべて削除します。削除すると元に戻せません。"
+        button press=confirmClearHistory destructive=true commandfor="search-clear-history-dialog" command="close" testId="search-clear-history-confirm"
+          text "すべて削除"
+        button commandfor="search-clear-history-dialog" command="close" testId="search-clear-history-cancel"
+          text "キャンセル"
+
+component SearchTrendsScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state category = "all"
+  state inspectedQuery = ""
+  state inspectedLabel = ""
+  state inspectedIsHashtag = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource trendsData = searchLoadTrends(authGen, category, isMinor) when authGen > 0 as shape SearchTrendsResult else empty()
+  resource inspectData = searchRun(authGen, inspectedQuery, "all", "relevance", "", true, isMinor) when authGen > 0 and inspectedQuery != "" as shape SearchResultsPayload else empty()
+
+  mutation queueSearchMut as shape SearchActionResult then afterQueueSearch
+
+  action pickCategory(nextCat: string)
+    category = nextCat
+    noticeMsg = ""
+    noticeIsError = false
+
+  action reloadTrends
+    noticeMsg = ""
+    noticeIsError = false
+    refresh trendsData
+
+  action inspectTrend(nextQuery: string, nextLabel: string, isHashtag: bool)
+    let clean = nextQuery.trim()
+    if clean != ""
+      inspectedQuery = clean
+      inspectedLabel = nextLabel != "" ? nextLabel : clean
+      inspectedIsHashtag = isHashtag
+      noticeMsg = ""
+      noticeIsError = false
+
+  action closeInspect
+    inspectedQuery = ""
+    inspectedLabel = ""
+    inspectedIsHashtag = false
+
+  action searchTagFromInspect(nextQuery: string)
+    let clean = nextQuery.trim()
+    if clean != ""
+      inspectedQuery = clean
+      inspectedLabel = clean
+      inspectedIsHashtag = clean.startsWith("#")
+
+  action openInSearch(targetQuery: string, targetScope: string)
+    let clean = targetQuery.trim()
+    if clean != "" and not pending(queueSearchMut)
+      noticeMsg = ""
+      noticeIsError = false
+      send queueSearchMut = searchQueueQuery(clean, targetScope)
+
+  action afterQueueSearch
+    match queueSearchMut
+      case some(res)
+        if res.ok
+          openRoute("/search")
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="search-trends-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="search-trends-back"
+          image "symbol:back"
+        text "トレンド" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadTrends aria-label="更新" testId="search-trends-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          if isMinor
+            FeatureCard(title="あんしんトレンド", subtitle="未成年保護モードにより、安全なトピックのみが表示されています。", badge="安全保護", cardId="search-trends-minor-card")
+
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="search-trends-notice")
+          ActionNotice(message=trendsData.error, isError=true, noticeId="search-trends-error")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="search-trends-filter-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "カテゴリ" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              if trendsData.updatedAtLabel != ""
+                text `更新: ${trendsData.updatedAtLabel}` font="-exact-caption2" color="text.secondary"
+            row flex-wrap="wrap" gap=8 min-width=0 testId="search-trends-categories"
+              button press=pickCategory("all") buttonStyle=(category == "all" ? "filled" : "bordered") testId="search-trends-cat-all"
+                text `すべて (${trendsData.totalCount})`
+              button press=pickCategory("keywords") buttonStyle=(category == "keywords" ? "filled" : "bordered") testId="search-trends-cat-keywords"
+                text `キーワード (${trendsData.keywordCount})`
+              button press=pickCategory("hashtags") buttonStyle=(category == "hashtags" ? "filled" : "bordered") testId="search-trends-cat-hashtags"
+                text `ハッシュタグ (${trendsData.hashtagCount})`
+              button press=pickCategory("rising") buttonStyle=(category == "rising" ? "filled" : "bordered") testId="search-trends-cat-rising"
+                text `急上昇 (${trendsData.risingCount})`
+
+            StatRow(label="集計中のトピック", value=`${trendsData.totalCount}件`)
+
+          if inspectedQuery != ""
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=10 min-width=0 testId="search-trends-inspect-panel"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text `「${inspectedLabel}」の関連ヒット` font="-exact-headline" color="text.primary" min-width=0
+                  if inspectData.total > 0
+                    text `約 ${inspectData.total} 件` font="-exact-caption1" color="text.secondary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=openInSearch(inspectedQuery, inspectedIsHashtag ? "hashtags" : "all") buttonStyle="filled" testId="search-trends-inspect-open-search"
+                    text "検索画面で開く"
+                  button press=closeInspect buttonStyle="borderless" testId="search-trends-inspect-close"
+                    text "閉じる"
+
+              if inspectData.error != ""
+                ActionNotice(message=inspectData.error, isError=true, noticeId="search-trends-inspect-error")
+              else if pending(inspectData) and inspectData.hits.length == 0
+                text "関連する投稿やユーザーを読み込み中…" font="-exact-footnote" color="text.secondary" testId="search-trends-inspect-loading"
+              else if inspectData.hits.length == 0
+                text "一致する公開コンテンツがまだ見つかりませんでした。「検索画面で開く」から詳細検索できます。" font="-exact-footnote" color="text.secondary" min-width=0 testId="search-trends-inspect-empty"
+              else
+                column gap=8 min-width=0 testId="search-trends-inspect-hits"
+                  for hit in inspectData.hits key=hit.key
+                    SearchHitCard(hit=hit, cardTestId=`search-trends-inspect-hit-${hit.id}`, openRoute=openRoute, onSearchTag=searchTagFromInspect)
+
+          if pending(trendsData) and trendsData.items.length == 0
+            column padding=20 align-items="center" min-width=0
+              text "トレンドを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="search-trends-loading"
+          else if trendsData.items.length == 0
+            EmptyState(symbol="symbol:chart", title="トレンドはまだありません", message="話題のキーワードやハッシュタグが集まるとここに表示されます。")
+              button press=openRoute("/search") buttonStyle="bordered" testId="search-trends-empty-search"
+                text "さがすへ戻る"
+          else
+            column gap=10 min-width=0 testId="search-trends-list"
+              for item in trendsData.items key=item.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(inspectedQuery == item.query ? "accent.fill" : "border.hairline") gap=8 min-width=0 testId=`search-trend-card-${item.rank}`
+                  button press=inspectTrend(item.query, item.label, item.isHashtag) appearance="none" width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`search-trend-inspect-${item.rank}`
+                    column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        row flex-wrap="wrap" align-items="center" gap=8 flex="1 1 10rem" min-width=0
+                          text `#${item.rank}` font="-exact-headline" color="accent.fill"
+                          text item.label font="-exact-headline" color="text.primary" text-align="left" flex="1 1 8rem" min-width=0
+                        row flex-wrap="wrap" align-items="center" gap=6
+                          text item.trendIndicator font="-exact-caption1" font-weight=700 color=(item.isRising ? "status.danger" : "accent.fill")
+                          text item.categoryLabel font="-exact-caption2" color="text.secondary"
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text item.postCountLabel font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+                        text "タップして関連ヒットを確認" font="-exact-caption2" color="accent.fill"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=inspectTrend(item.query, item.label, item.isHashtag) buttonStyle="bordered" testId=`search-trend-preview-btn-${item.rank}`
+                      image "symbol:search" font-size="-exact-subheadline"
+                      text "プレビュー"
+                    button press=openInSearch(item.query, item.isHashtag ? "hashtags" : "all") buttonStyle="bordered" testId=`search-trend-search-btn-${item.rank}`
+                      image "symbol:forward-chevron" font-size="-exact-subheadline"
+                      text "検索する"

@@ -1,0 +1,2083 @@
+use EmptyState from "exact:content"
+use Time from "../shapes.contract"
+use FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape SchoolSettingsData
+  classSoonMinutes: number
+  studyVisibility: string
+  studyVisibilityLabel: string
+  shareStudyActivity: bool
+  joinRanking: bool
+  cheerNotifications: bool
+  dailyGoalMinutes: number
+  pomodoroWorkMinutes: number
+  pomodoroBreakMinutes: number
+  pomodoroLongBreakMinutes: number
+  pomodoroRounds: number
+  assignmentReminders: bool
+
+shape SchoolSubjectItem
+  id: string
+  name: string
+  shortName: string
+  color: string
+  emoji: string
+  teacher: string
+  room: string
+  archived: bool
+
+shape SchoolScheduledClassItem
+  key: string
+  date: string
+  period: number
+  periodLabel: string
+  timeRange: string
+  startMinute: number
+  endMinute: number
+  status: string
+  statusLabel: string
+  takesPlace: bool
+  subjectId: string
+  subjectName: string
+  subjectEmoji: string
+  teacher: string
+  room: string
+  color: string
+  memo: string
+  entryId: string
+  changeId: string
+
+shape SchoolPeriodItem
+  number: number
+  label: string
+  startMinute: number
+  endMinute: number
+  timeRange: string
+
+shape SchoolTimetableEntryItem
+  id: string
+  termId: string
+  weekday: number
+  weekdayLabel: string
+  period: number
+  periodLabel: string
+  timeRange: string
+  weekPattern: string
+  weekPatternLabel: string
+  subjectId: string
+  subjectName: string
+  subjectShortName: string
+  subjectEmoji: string
+  color: string
+  teacher: string
+  room: string
+  memo: string
+
+shape SchoolTermSummaryItem
+  id: string
+  name: string
+  startDate: string
+  endDate: string
+  current: bool
+  alternatingWeeks: bool
+  observePublicHolidays: bool
+  audience: string
+  audienceLabel: string
+  preset: string
+  entryCount: number
+  weekdaysCsv: string
+
+shape SchoolAssignmentItem
+  id: string
+  title: string
+  subjectId: string
+  subjectName: string
+  subjectEmoji: string
+  dueAtMs: number
+  dueLabel: string
+  done: bool
+  memo: string
+  urgency: string
+  urgencyLabel: string
+  remind: bool
+
+shape SchoolExamSubjectItem
+  id: string
+  examId: string
+  subjectId: string
+  subjectName: string
+  subjectEmoji: string
+  date: string
+  period: number
+  scope: string
+  hasResult: bool
+  score: number
+  maxScore: number
+  averageLabel: string
+  rank: number
+  resultMemo: string
+
+shape SchoolExamItem
+  id: string
+  name: string
+  startDate: string
+  endDate: string
+  status: string
+  countdownLabel: string
+  daysUntilStart: number
+  daysLeft: number
+  showOnProfile: bool
+  memo: string
+  subjectCount: number
+  subjects: SchoolExamSubjectItem[]
+
+shape SchoolStudySessionItem
+  id: string
+  state: string
+  source: string
+  sourceLabel: string
+  subjectId: string
+  subjectName: string
+  subjectEmoji: string
+  memo: string
+  startedAtMs: number
+  startedAtLabel: string
+  endedAtMs: number
+  endedAtLabel: string
+  studiedSeconds: number
+  durationLabel: string
+  roomId: string
+  cheerCount: number
+  mode: string
+  timerState: string
+  timerPhase: string
+  timerPhaseLabel: string
+  round: number
+  elapsedSeconds: number
+  remainingSeconds: number
+
+shape SchoolStudyingFriendItem
+  userId: string
+  handle: string
+  displayName: string
+  sessionId: string
+  state: string
+  stateLabel: string
+  subjectName: string
+  subjectEmoji: string
+  studiedSeconds: number
+  durationLabel: string
+  roomId: string
+  roomTitle: string
+
+shape SchoolRoomSummaryItem
+  id: string
+  title: string
+  hostUserId: string
+  hostHandle: string
+  hostDisplayName: string
+  audience: string
+  audienceLabel: string
+  memberCount: number
+  memberCap: number
+  joined: bool
+  invited: bool
+  isHost: bool
+  hostPresent: bool
+  timerMode: string
+  timerState: string
+  timerPhase: string
+  timerPhaseLabel: string
+  timerText: string
+  round: number
+  rounds: number
+  topic: string
+  closed: bool
+
+shape SchoolRoomMemberItem
+  userId: string
+  handle: string
+  displayName: string
+  subjectName: string
+  subjectEmoji: string
+  studiedSeconds: number
+  durationLabel: string
+  isHost: bool
+  isSelf: bool
+
+shape SchoolCampusCommunityItem
+  id: string
+  handle: string
+  name: string
+  description: string
+  categoryLabel: string
+  schoolName: string
+  memberCount: number
+  isMember: bool
+  isRequested: bool
+  statusLabel: string
+
+shape SchoolClassmateItem
+  userId: string
+  handle: string
+  displayName: string
+  termName: string
+  nowStatus: string
+  nowLabel: string
+  subjectName: string
+  subjectEmoji: string
+  timeLabel: string
+
+shape SchoolLayoutPresetOption
+  preset: string
+  name: string
+  description: string
+  periodCount: number
+
+shape SchoolHomeData
+  schoolName: string
+  schoolCommunitiesCount: number
+  todayDate: string
+  todayLabel: string
+  dayKind: string
+  dayLabel: string
+  termName: string
+  hasTerm: bool
+  hasCurrentClass: bool
+  currentClass: SchoolScheduledClassItem
+  hasNextClass: bool
+  nextClass: SchoolScheduledClassItem
+  todayClasses: SchoolScheduledClassItem[]
+  dueAssignments: SchoolAssignmentItem[]
+  openAssignmentsCount: number
+  overdueAssignmentsCount: number
+  upcomingExams: SchoolExamItem[]
+  liveRooms: SchoolRoomSummaryItem[]
+  studyingFriends: SchoolStudyingFriendItem[]
+  todayStudiedSeconds: number
+  todayStudiedLabel: string
+  goalMinutes: number
+  goalReached: bool
+  streakDays: number
+  studyVisibilityLabel: string
+  hasActiveSession: bool
+  activeSession: SchoolStudySessionItem
+  error: string
+
+shape SchoolTimetableData
+  terms: SchoolTermSummaryItem[]
+  hasTerm: bool
+  activeTerm: SchoolTermSummaryItem
+  periods: SchoolPeriodItem[]
+  entries: SchoolTimetableEntryItem[]
+  subjects: SchoolSubjectItem[]
+  presets: SchoolLayoutPresetOption[]
+  selectedWeekday: number
+  selectedWeekdayLabel: string
+  dayEntries: SchoolTimetableEntryItem[]
+  error: string
+
+shape SchoolStudyData
+  todayDate: string
+  todayStudiedLabel: string
+  weekStudiedLabel: string
+  totalStudiedLabel: string
+  goalMinutes: number
+  goalReached: bool
+  streakDays: number
+  longestStreakDays: number
+  hasActiveSession: bool
+  activeSession: SchoolStudySessionItem
+  sessions: SchoolStudySessionItem[]
+  subjects: SchoolSubjectItem[]
+  studyingFriends: SchoolStudyingFriendItem[]
+  assignments: SchoolAssignmentItem[]
+  openAssignmentsCount: number
+  overdueAssignmentsCount: number
+  exams: SchoolExamItem[]
+  summaryTotalLabel: string
+  summaryDiffLabel: string
+  error: string
+
+shape SchoolCampusData
+  mySchoolName: string
+  settings: SchoolSettingsData
+  searchQuery: string
+  mySchoolCommunities: SchoolCampusCommunityItem[]
+  searchCommunities: SchoolCampusCommunityItem[]
+  classmates: SchoolClassmateItem[]
+  myRooms: SchoolRoomSummaryItem[]
+  friendRooms: SchoolRoomSummaryItem[]
+  publicRooms: SchoolRoomSummaryItem[]
+  subjects: SchoolSubjectItem[]
+  minorPublicHidden: bool
+  error: string
+
+shape SchoolRoomDetailData
+  found: bool
+  room: SchoolRoomSummaryItem
+  members: SchoolRoomMemberItem[]
+  subjects: SchoolSubjectItem[]
+  mySubjectName: string
+  canJoin: bool
+  canControlTimer: bool
+  minorBlocked: bool
+  error: string
+
+shape SchoolActionResult
+  ok: bool
+  itemId: string
+  routePath: string
+  message: string
+  error: string
+
+component SchoolHomeScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource home = schoolLoadHome(authGen, isMinor) when authGen > 0 as shape SchoolHomeData else empty()
+
+  mutation cheerOp as shape SchoolActionResult refreshes home then onCheerDone
+
+  derive busy = pending(cheerOp)
+
+  action reloadAll
+    noticeMsg = ""
+    noticeIsError = false
+    refresh home
+
+  action sendCheer(userId: string)
+    if userId != "" and not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send cheerOp = schoolCheerFriend(userId)
+
+  action onCheerDone
+    match cheerOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="school-home-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="school-home-back"
+          image "symbol:back"
+        text "スクール" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=openRoute("/school/campus") aria-label="学校・もくもく部屋" testId="school-home-campus-icon"
+          image "symbol:people"
+        button press=reloadAll aria-label="更新" testId="school-home-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="school-home-notice")
+          ActionNotice(message=home.error, isError=true, noticeId="school-home-error")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="学校情報や時間割の共有には安全保護が適用されています。クラスや出席番号など個人を特定できる情報は書かないでね。", badge="未成年保護", cardId="school-home-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="school-home-myschool-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text (home.schoolName != "" ? `🏫 ${home.schoolName}` : "🏫 学校・キャンパス") font="-exact-headline" color="text.primary" min-width=0 testId="school-home-school-name"
+                text (home.schoolName != "" ? `学校コミュニティ ${home.schoolCommunitiesCount}件 · 勉強公開: ${home.studyVisibilityLabel}` : "学校を登録したり、もくもく部屋を探せます") font="-exact-caption1" color="text.secondary" min-width=0
+              button press=openRoute("/school/campus") buttonStyle="bordered" testId="school-home-open-campus"
+                text "学校・部屋"
+            StatRow(label="きょうの勉強", value=`${home.todayStudiedLabel}${home.goalMinutes > 0 ? ` / 目標 ${home.goalMinutes}分` : ""}`)
+            StatRow(label="連続記録", value=`🔥 ${home.streakDays}日`)
+
+          if home.hasActiveSession
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="AccentColor" gap=8 min-width=0 testId="school-home-active-session"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text `${home.activeSession.subjectEmoji} ${home.activeSession.subjectName} (${home.activeSession.timerPhaseLabel})` font="-exact-headline" color="AccentColor" flex="1 1 10rem" min-width=0
+                text home.activeSession.durationLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=openRoute("/school/study") buttonStyle="filled" testId="school-home-open-active-study"
+                  text "タイマーを開く"
+                if home.activeSession.roomId != ""
+                  button press=openRoute(`/school/rooms/${home.activeSession.roomId}`) buttonStyle="bordered" testId="school-home-open-active-room"
+                    text "部屋にもどる"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="school-home-nav-row"
+            button press=openRoute("/school/timetable") buttonStyle="filled" testId="school-home-nav-timetable"
+              text "時間割"
+            button press=openRoute("/school/study") buttonStyle="bordered" testId="school-home-nav-study"
+              text "勉強・課題・テスト"
+            button press=openRoute("/school/campus") buttonStyle="bordered" testId="school-home-nav-campus"
+              text "もくもく部屋"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="school-home-now-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "いま・つぎの授業" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              if home.termName != ""
+                text home.termName font="-exact-caption1" color="text.secondary"
+            if home.hasCurrentClass
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0
+                text `授業中: ${home.currentClass.subjectEmoji} ${home.currentClass.subjectName}` font="-exact-subheadline" font-weight=700 color="text.primary" flex="1 1 10rem" min-width=0
+                text `${home.currentClass.periodLabel} ${home.currentClass.timeRange}` font="-exact-caption1" font-weight=700 color="accent.fill"
+            if home.hasNextClass
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0
+                text `つぎ: ${home.nextClass.subjectEmoji} ${home.nextClass.subjectName}` font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                text `${home.nextClass.periodLabel} ${home.nextClass.timeRange}` font="-exact-caption1" color="text.secondary"
+            if not home.hasCurrentClass and not home.hasNextClass
+              text "いま予定されている授業はありません。" font="-exact-footnote" color="text.secondary" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-home-today-classes"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `きょうの授業${home.todayLabel != "" ? ` · ${home.todayLabel}` : ""}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=openRoute("/school/timetable") buttonStyle="borderless" testId="school-home-timetable-link"
+                text "時間割を編集"
+            if pending(home) and home.todayClasses.length == 0
+              text "授業を読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if home.todayClasses.length == 0
+              EmptyState(symbol="symbol:list", title=(home.hasTerm ? "きょうの授業はありません" : "まだ時間割がありません"), message=(home.dayLabel != "" ? `${home.dayLabel}です。ゆっくり過ごそう！` : "時間割ページから学期と授業を登録しよう！"))
+                button press=openRoute("/school/timetable") buttonStyle="filled" testId="school-home-empty-tt-btn"
+                  text "時間割をつくる"
+            else
+              for c in home.todayClasses key=c.key
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0 testId=`school-home-class-${c.period}`
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text `${c.periodLabel} ${c.subjectEmoji} ${c.subjectName}` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                    if c.timeRange != "" or c.room != "" or c.teacher != ""
+                      text `${c.timeRange}${c.room != "" ? ` · ${c.room}` : ""}${c.teacher != "" ? ` · ${c.teacher}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                  text c.statusLabel font="-exact-caption1" font-weight=700 color=(c.takesPlace ? "accent.fill" : "status.danger")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-home-due-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `課題・テスト (${home.openAssignmentsCount}件)` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=openRoute("/school/study") buttonStyle="borderless" testId="school-home-study-link"
+                text "すべて見る"
+            if home.overdueAssignmentsCount > 0
+              ActionNotice(message=`期限切れの課題が ${home.overdueAssignmentsCount}件 あります`, isError=true, noticeId="school-home-overdue-note")
+            if home.dueAssignments.length == 0 and home.upcomingExams.length == 0
+              text "しめきり間近の課題やテストはありません。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              for a in home.dueAssignments key=a.id
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0 testId=`school-home-due-${a.id}`
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text `${a.subjectEmoji} ${a.title}` font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                    text `${a.subjectName != "" ? `${a.subjectName} · ` : ""}${a.dueLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                  text a.urgencyLabel font="-exact-caption1" font-weight=700 color=(a.urgency == "overdue" ? "status.danger" : "accent.fill")
+              for ex in home.upcomingExams key=ex.id
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0 testId=`school-home-exam-${ex.id}`
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text `📝 ${ex.name}` font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                    text `${ex.startDate} 〜 ${ex.endDate}` font="-exact-caption1" color="text.secondary" min-width=0
+                  text ex.countdownLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-home-rooms-section"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `もくもく部屋 (${home.liveRooms.length})` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=openRoute("/school/campus") buttonStyle="borderless" testId="school-home-rooms-all"
+                text "探す・つくる"
+            if home.liveRooms.length == 0
+              text "いま開いている部屋はありません。学校・部屋画面から新しく作成できます。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              for r in home.liveRooms key=r.id
+                button press=openRoute(`/school/rooms/${r.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color=(r.joined ? "AccentColor" : "border.hairline") min-width=0 testId=`school-home-room-${r.id}`
+                  column width="100%" min-width=0 gap=4 align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text r.title font="-exact-headline" color="text.primary" text-align="left" flex="1 1 8rem" min-width=0
+                      text `${r.timerPhaseLabel} ${r.timerText}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text `${r.hostDisplayName} · ${r.memberCount}/${r.memberCap}人 · ${r.audienceLabel}` font="-exact-caption1" color="text.secondary" flex="1 1 10rem" text-align="left" min-width=0
+                      image "symbol:forward-chevron" color="text.secondary"
+
+            if home.studyingFriends.length > 0
+              text `勉強中のともだち (${home.studyingFriends.length})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+              for f in home.studyingFriends key=f.userId
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0 testId=`school-home-friend-${f.userId}`
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text `${f.displayName} (${f.stateLabel})` font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                    text `${f.subjectEmoji} ${f.subjectName} · ${f.durationLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                  button press=sendCheer(f.userId) buttonStyle="bordered" testId=`school-home-cheer-${f.userId}`
+                    text "がんばれ!"
+
+component SchoolTimetableScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state termId = ""
+  state selectedWeekday = 1
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  // New term form
+  state newTermName = "2026年度 前期"
+  state newTermStart = "2026-04-01"
+  state newTermEnd = "2026-09-30"
+  state newTermPreset = "high_school_6"
+  state newTermSaturday = false
+
+  // Subject quick add form
+  state subjName = ""
+  state subjShortName = ""
+  state subjEmoji = "📘"
+  state subjTeacher = ""
+  state subjRoom = ""
+
+  // Period add/update form
+  state periodStr = "1"
+  state weekPattern = "every"
+  state selectedSubjectId = ""
+  state entryTeacher = ""
+  state entryRoom = ""
+  state entryMemo = ""
+
+  resource data = schoolLoadTimetable(authGen, termId, selectedWeekday, isMinor) when authGen > 0 as shape SchoolTimetableData else empty()
+
+  mutation createTermOp as shape SchoolActionResult refreshes data then onTermCreated
+  mutation updateTermOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation createSubjOp as shape SchoolActionResult refreshes data then onSubjectCreated
+  mutation deleteSubjOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation putEntryOp as shape SchoolActionResult refreshes data then onEntrySaved
+  mutation deleteEntryOp as shape SchoolActionResult refreshes data then onOpDone
+
+  derive busy = pending(createTermOp) or pending(updateTermOp) or pending(createSubjOp) or pending(deleteSubjOp) or pending(putEntryOp) or pending(deleteEntryOp)
+  derive hasSaturday = data.activeTerm.weekdaysCsv.includes("6")
+
+  action reloadTimetable
+    noticeMsg = ""
+    noticeIsError = false
+    refresh data
+
+  action selectTerm(nextTermId: string)
+    termId = nextTermId
+    noticeMsg = ""
+    noticeIsError = false
+
+  action selectWeekday(day: number)
+    selectedWeekday = day
+    noticeMsg = ""
+    noticeIsError = false
+
+  action editNewTermName(v: string)
+    newTermName = v
+
+  action editNewTermStart(v: string)
+    newTermStart = v
+
+  action editNewTermEnd(v: string)
+    newTermEnd = v
+
+  action setNewTermPreset(p: string)
+    newTermPreset = p
+
+  action setNewTermSaturday(v: bool)
+    newTermSaturday = v
+
+  action submitNewTerm
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send createTermOp = schoolCreateDefaultTerm(newTermName, newTermStart, newTermEnd, newTermPreset, false, newTermSaturday)
+
+  action toggleSaturday
+    if not busy and data.activeTerm.id != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send updateTermOp = schoolUpdateTermSettings(data.activeTerm.id, "", "", not hasSaturday, isMinor)
+
+  action setTermAudience(aud: string)
+    if not busy and data.activeTerm.id != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send updateTermOp = schoolUpdateTermSettings(data.activeTerm.id, "", aud, hasSaturday, isMinor)
+
+  action editSubjName(v: string)
+    subjName = v
+
+  action editSubjShortName(v: string)
+    subjShortName = v
+
+  action pickSubjEmoji(em: string)
+    subjEmoji = em
+
+  action editSubjTeacher(v: string)
+    subjTeacher = v
+
+  action editSubjRoom(v: string)
+    subjRoom = v
+
+  action submitSubject
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send createSubjOp = schoolCreateSubject(subjName, subjShortName, "", subjEmoji, subjTeacher, subjRoom)
+
+  action removeSubject(subjectId: string)
+    if not busy and subjectId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteSubjOp = schoolDeleteSubject(subjectId)
+
+  action pickPeriod(p: string)
+    periodStr = p
+
+  action editPeriodStr(v: string)
+    periodStr = v
+
+  action setWeekPattern(wp: string)
+    weekPattern = wp
+
+  action pickSubject(sid: string)
+    selectedSubjectId = sid
+
+  action editEntryTeacher(v: string)
+    entryTeacher = v
+
+  action editEntryRoom(v: string)
+    entryRoom = v
+
+  action editEntryMemo(v: string)
+    entryMemo = v
+
+  action loadEntryIntoForm(periodNum: number, subjectId: string, teacher: string, room: string, memo: string, wp: string)
+    periodStr = `${periodNum}`
+    selectedSubjectId = subjectId
+    entryTeacher = teacher
+    entryRoom = room
+    entryMemo = memo
+    weekPattern = wp
+
+  action submitPeriodEntry
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send putEntryOp = schoolPutTimetablePeriod(data.activeTerm.id, selectedWeekday, periodStr, weekPattern, selectedSubjectId, entryTeacher, entryRoom, entryMemo)
+
+  action deleteEntry(entryId: string)
+    if not busy and entryId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteEntryOp = schoolDeleteTimetablePeriod(data.activeTerm.id, entryId)
+
+  action onTermCreated
+    match createTermOp
+      case some(res)
+        if res.ok
+          if res.itemId != ""
+            termId = res.itemId
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onSubjectCreated
+    match createSubjOp
+      case some(res)
+        if res.ok
+          if res.itemId != ""
+            selectedSubjectId = res.itemId
+          subjName = ""
+          subjShortName = ""
+          subjTeacher = ""
+          subjRoom = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onEntrySaved
+    match putEntryOp
+      case some(res)
+        if res.ok
+          entryMemo = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onOpDone
+    match updateTermOp
+      case some(res)
+        noticeMsg = res.ok ? res.message : res.error
+        noticeIsError = not res.ok
+      case none
+        match deleteSubjOp
+          case some(res2)
+            noticeMsg = res2.ok ? res2.message : res2.error
+            noticeIsError = not res2.ok
+          case none
+            match deleteEntryOp
+              case some(res3)
+                noticeMsg = res3.ok ? res3.message : res3.error
+                noticeIsError = not res3.ok
+              case none
+                noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="school-timetable-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="school-tt-back"
+          image "symbol:back"
+        text "時間割" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadTimetable aria-label="更新" testId="school-tt-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="school-tt-notice")
+          ActionNotice(message=data.error, isError=true, noticeId="school-tt-error")
+
+          if isMinor
+            FeatureCard(title="時間割の公開範囲", subtitle="未成年アカウントでは時間割のメモは常に非公開で、公開相手も自分だけまたは信頼できるともだち限定になります。", badge="未成年保護", cardId="school-tt-minor-card")
+
+          if not data.hasTerm
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-tt-create-term-card"
+              text "学期を作成して時間割をはじめよう" font="-exact-headline" color="text.primary" min-width=0
+              input type="text" value=newTermName input=editNewTermName maxlength=40 placeholder="例: 2026年度 前期" aria-label="学期名" testId="school-tt-term-name-input"
+              row flex-wrap="wrap" gap=8 min-width=0
+                input type="date" value=newTermStart change=editNewTermStart aria-label="開始日" flex="1 1 9rem" min-width=0 testId="school-tt-term-start-input"
+                input type="date" value=newTermEnd change=editNewTermEnd aria-label="終了日" flex="1 1 9rem" min-width=0 testId="school-tt-term-end-input"
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setNewTermPreset("high_school_6") buttonStyle=(newTermPreset == "high_school_6" ? "filled" : "bordered") testId="school-tt-preset-hs6"
+                  text "高校 6限"
+                button press=setNewTermPreset("high_school_7") buttonStyle=(newTermPreset == "high_school_7" ? "filled" : "bordered") testId="school-tt-preset-hs7"
+                  text "高校 7限"
+                button press=setNewTermPreset("university_90") buttonStyle=(newTermPreset == "university_90" ? "filled" : "bordered") testId="school-tt-preset-uni90"
+                  text "大学 90分"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                text "土曜授業あり" font="-exact-subheadline" color="text.primary" flex="1 1 8rem" min-width=0
+                input type="checkbox" switch checked=newTermSaturday change=setNewTermSaturday aria-label="土曜授業あり" testId="school-tt-new-sat-switch"
+              button press=submitNewTerm buttonStyle="filled" testId="school-tt-create-term-btn"
+                text (pending(createTermOp) ? "作成中…" : "この内容で学期をつくる")
+          else
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="school-tt-term-card"
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text data.activeTerm.name font="-exact-headline" color="text.primary" min-width=0 testId="school-tt-active-term-name"
+                  text `${data.activeTerm.startDate} 〜 ${data.activeTerm.endDate} · 共有: ${data.activeTerm.audienceLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+              if data.terms.length > 1
+                row flex-wrap="wrap" gap=8 min-width=0 testId="school-tt-term-switcher"
+                  for t in data.terms key=t.id
+                    button press=selectTerm(t.id) buttonStyle=(t.id == data.activeTerm.id ? "filled" : "bordered") testId=`school-tt-term-${t.id}`
+                      text t.name
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=toggleSaturday buttonStyle=(hasSaturday ? "filled" : "bordered") testId="school-tt-toggle-saturday"
+                  text (hasSaturday ? "土曜授業: あり" : "土曜授業: なし")
+                button press=setTermAudience(data.activeTerm.audience == "friends" ? "nobody" : "friends") buttonStyle="bordered" testId="school-tt-toggle-audience"
+                  text (data.activeTerm.audience == "friends" ? "非公開にする" : "ともだちに共有")
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="school-tt-weekday-tabs"
+            button press=selectWeekday(1) buttonStyle=(selectedWeekday == 1 ? "filled" : "bordered") testId="school-tt-day-1"
+              text "月"
+            button press=selectWeekday(2) buttonStyle=(selectedWeekday == 2 ? "filled" : "bordered") testId="school-tt-day-2"
+              text "火"
+            button press=selectWeekday(3) buttonStyle=(selectedWeekday == 3 ? "filled" : "bordered") testId="school-tt-day-3"
+              text "水"
+            button press=selectWeekday(4) buttonStyle=(selectedWeekday == 4 ? "filled" : "bordered") testId="school-tt-day-4"
+              text "木"
+            button press=selectWeekday(5) buttonStyle=(selectedWeekday == 5 ? "filled" : "bordered") testId="school-tt-day-5"
+              text "金"
+            button press=selectWeekday(6) buttonStyle=(selectedWeekday == 6 ? "filled" : "bordered") testId="school-tt-day-6"
+              text "土"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-tt-periods-list"
+            text `${data.selectedWeekdayLabel}の授業 (${data.dayEntries.length}コマ)` font="-exact-headline" color="text.primary" min-width=0
+            if data.periods.length > 0
+              row flex-wrap="wrap" gap=6 min-width=0
+                for p in data.periods key=p.number
+                  button press=pickPeriod(`${p.number}`) buttonStyle=(periodStr == `${p.number}` ? "filled" : "bordered") testId=`school-tt-period-slot-${p.number}`
+                    text `${p.label} ${p.timeRange}`
+            if data.dayEntries.length == 0
+              EmptyState(symbol="symbol:list", title="この曜日に登録された授業はありません", message="下のフォームから教科とコマを選んで追加しよう！")
+            else
+              for e in data.dayEntries key=e.id
+                column padding=12 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`school-tt-entry-${e.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${e.periodLabel} ${e.subjectEmoji} ${e.subjectName}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                    text (e.timeRange != "" ? e.timeRange : e.weekPatternLabel) font="-exact-caption1" font-weight=700 color="accent.fill"
+                  if e.teacher != "" or e.room != "" or e.memo != ""
+                    text `${e.teacher != "" ? `${e.teacher} ` : ""}${e.room != "" ? `· ${e.room} ` : ""}${e.memo != "" ? `· ${e.memo}` : ""}` font="-exact-footnote" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=loadEntryIntoForm(e.period, e.subjectId, e.teacher, e.room, e.memo, e.weekPattern) buttonStyle="bordered" testId=`school-tt-edit-${e.id}`
+                      text "編集"
+                    button press=deleteEntry(e.id) buttonStyle="bordered" destructive=true testId=`school-tt-delete-${e.id}`
+                      text "削除"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-tt-entry-form"
+            text `${data.selectedWeekdayLabel}に授業を追加・更新` font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              text "時限" font="-exact-subheadline" color="text.secondary" min-width=0
+              input type="text" value=periodStr input=editPeriodStr inputmode="numeric" placeholder="1〜12" aria-label="時限番号" flex="1 1 6rem" min-width=0 testId="school-tt-period-input"
+            if data.activeTerm.alternatingWeeks
+              row flex-wrap="wrap" gap=8 min-width=0
+                button press=setWeekPattern("every") buttonStyle=(weekPattern == "every" ? "filled" : "bordered") testId="school-tt-wp-every"
+                  text "毎週"
+                button press=setWeekPattern("a") buttonStyle=(weekPattern == "a" ? "filled" : "bordered") testId="school-tt-wp-a"
+                  text "A週"
+                button press=setWeekPattern("b") buttonStyle=(weekPattern == "b" ? "filled" : "bordered") testId="school-tt-wp-b"
+                  text "B週"
+            text "教科を選ぶ" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            if data.subjects.length == 0
+              text "先に下の「教科を追加」から教科を登録してください。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              row flex-wrap="wrap" gap=8 min-width=0 testId="school-tt-subject-chips"
+                for s in data.subjects key=s.id
+                  button press=pickSubject(s.id) buttonStyle=(selectedSubjectId == s.id ? "filled" : "bordered") testId=`school-tt-pick-subj-${s.id}`
+                    text `${s.emoji} ${s.name}`
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=entryTeacher input=editEntryTeacher maxlength=40 placeholder="先生（任意）" aria-label="担当の先生" flex="1 1 8rem" min-width=0 testId="school-tt-entry-teacher"
+              input type="text" value=entryRoom input=editEntryRoom maxlength=40 placeholder="教室（任意）" aria-label="教室名" flex="1 1 8rem" min-width=0 testId="school-tt-entry-room"
+            input type="text" value=entryMemo input=editEntryMemo maxlength=200 placeholder="自分だけのメモ（任意）" aria-label="授業メモ" testId="school-tt-entry-memo"
+            button press=submitPeriodEntry buttonStyle="filled" testId="school-tt-save-entry-btn"
+              text (pending(putEntryOp) ? "保存中…" : "このコマを保存")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-tt-subjects-card"
+            text `教科の管理 (${data.subjects.length})` font="-exact-headline" color="text.primary" min-width=0
+            if data.subjects.length > 0
+              for s in data.subjects key=s.id
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0 testId=`school-tt-subj-row-${s.id}`
+                  text `${s.emoji} ${s.name}${s.teacher != "" ? ` (${s.teacher})` : ""}` font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                  button press=removeSubject(s.id) buttonStyle="bordered" destructive=true testId=`school-tt-del-subj-${s.id}`
+                    text "削除"
+            text "あたらしい教科を追加" font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=6 min-width=0
+              for em in ["📘", "📐", "🧪", "🌏", "📖", "🎨"] key=em
+                button press=pickSubjEmoji(em) buttonStyle=(subjEmoji == em ? "filled" : "bordered") testId=`school-tt-subj-emoji-${em}`
+                  text em
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=subjName input=editSubjName maxlength=40 placeholder="教科名（例: 数学Ⅱ）" aria-label="教科名" flex="1 1 10rem" min-width=0 testId="school-tt-subj-name-input"
+              input type="text" value=subjShortName input=editSubjShortName maxlength=8 placeholder="略称（例: 数Ⅱ）" aria-label="教科の略称" flex="1 1 6rem" min-width=0 testId="school-tt-subj-short-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=subjTeacher input=editSubjTeacher maxlength=40 placeholder="先生（任意）" aria-label="教科の先生" flex="1 1 8rem" min-width=0 testId="school-tt-subj-teacher-input"
+              input type="text" value=subjRoom input=editSubjRoom maxlength=40 placeholder="教室（任意）" aria-label="教科の教室" flex="1 1 8rem" min-width=0 testId="school-tt-subj-room-input"
+            button press=submitSubject buttonStyle="bordered" testId="school-tt-add-subj-btn"
+              text (pending(createSubjOp) ? "追加中…" : "教科を追加")
+
+component SchoolStudyScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state studyTab = "log"
+  state assignmentFilter = "open"
+  state summaryPeriod = "week"
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  // Timer & log session state
+  state timerMode = "pomodoro"
+  state timerSubjectId = ""
+  state timerMemo = ""
+  state logDate = ""
+  state logStartTime = "19:00"
+  state logEndTime = "20:00"
+  state logSubjectId = ""
+  state logMemo = ""
+
+  // Assignment create form
+  state assignTitle = ""
+  state assignSubjectId = ""
+  state assignDueDate = ""
+  state assignDueTime = "23:59"
+  state assignMemo = ""
+  state assignRemind = true
+
+  // Exam create & subject/result form
+  state examName = ""
+  state examStartDate = ""
+  state examEndDate = ""
+  state examMemo = ""
+  state examShowOnProfile = false
+  state activeExamId = ""
+  state examSubjectId = ""
+  state examSubjectDate = ""
+  state examSubjectPeriod = "1"
+  state examSubjectScope = ""
+  state resultExamSubjId = ""
+  state resultScore = ""
+  state resultMaxScore = "100"
+  state resultAverage = ""
+  state resultRank = ""
+  state resultMemo = ""
+
+  resource time = exactTime() as shape Time
+  resource data = schoolLoadStudy(authGen, assignmentFilter, summaryPeriod, isMinor) when authGen > 0 as shape SchoolStudyData else empty()
+
+  mutation timerStartOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation timerCtrlOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation logSessionOp as shape SchoolActionResult refreshes data then onSessionLogged
+  mutation deleteSessionOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation cheerOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation createAssignOp as shape SchoolActionResult refreshes data then onAssignCreated
+  mutation toggleAssignOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation deleteAssignOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation createExamOp as shape SchoolActionResult refreshes data then onExamCreated
+  mutation deleteExamOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation putExamSubjOp as shape SchoolActionResult refreshes data then onExamSubjSaved
+  mutation setResultOp as shape SchoolActionResult refreshes data then onResultSaved
+
+  derive busy = pending(timerStartOp) or pending(timerCtrlOp) or pending(logSessionOp) or pending(deleteSessionOp) or pending(cheerOp) or pending(createAssignOp) or pending(toggleAssignOp) or pending(deleteAssignOp) or pending(createExamOp) or pending(deleteExamOp) or pending(putExamSubjOp) or pending(setResultOp)
+
+  action reloadStudy
+    noticeMsg = ""
+    noticeIsError = false
+    refresh data
+
+  action switchTab(nextTab: string)
+    studyTab = nextTab
+    noticeMsg = ""
+    noticeIsError = false
+
+  action setAssignmentFilter(f: string)
+    assignmentFilter = f
+
+  action setSummaryPeriod(p: string)
+    summaryPeriod = p
+
+  action setTimerMode(m: string)
+    timerMode = m
+
+  action pickTimerSubject(sid: string)
+    timerSubjectId = timerSubjectId == sid ? "" : sid
+
+  action editTimerMemo(v: string)
+    timerMemo = v
+
+  action startTimer
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send timerStartOp = schoolStartStudyTimer(timerMode, timerSubjectId, timerMemo)
+
+  action controlTimer(act: string)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send timerCtrlOp = schoolControlStudyTimer(act, timerMemo)
+
+  action editLogDate(v: string)
+    logDate = v
+
+  action fillTodayLogDate
+    let at = time.epochAtZero + performanceNow()
+    logDate = formatDate(at, time.utcOffset, "iso")
+
+  action editLogStartTime(v: string)
+    logStartTime = v
+
+  action editLogEndTime(v: string)
+    logEndTime = v
+
+  action pickLogSubject(sid: string)
+    logSubjectId = logSubjectId == sid ? "" : sid
+
+  action editLogMemo(v: string)
+    logMemo = v
+
+  action submitLogSession
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send logSessionOp = schoolLogStudySession(logDate, logStartTime, logEndTime, logSubjectId, logMemo, time.epochAtZero + performanceNow())
+
+  action quickLogMinutes(mins: string)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send logSessionOp = schoolLogStudySession("", "", mins, logSubjectId, logMemo, time.epochAtZero + performanceNow())
+
+  action deleteSession(sessionId: string)
+    if not busy and sessionId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteSessionOp = schoolDeleteStudySession(sessionId)
+
+  action sendCheer(userId: string)
+    if not busy and userId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send cheerOp = schoolCheerFriend(userId)
+
+  action editAssignTitle(v: string)
+    assignTitle = v
+
+  action pickAssignSubject(sid: string)
+    assignSubjectId = assignSubjectId == sid ? "" : sid
+
+  action editAssignDueDate(v: string)
+    assignDueDate = v
+
+  action fillTomorrowDueDate
+    let at = time.epochAtZero + performanceNow()
+    assignDueDate = formatDate(at + 86400000, time.utcOffset, "iso")
+
+  action editAssignDueTime(v: string)
+    assignDueTime = v
+
+  action editAssignMemo(v: string)
+    assignMemo = v
+
+  action setAssignRemind(v: bool)
+    assignRemind = v
+
+  action submitAssignment
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send createAssignOp = schoolCreateAssignment(assignTitle, assignSubjectId, assignDueDate, assignDueTime, assignMemo, assignRemind, time.epochAtZero + performanceNow())
+
+  action toggleAssignment(assignmentId: string, nextDone: bool)
+    if not busy and assignmentId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send toggleAssignOp = schoolToggleAssignment(assignmentId, nextDone)
+
+  action deleteAssignment(assignmentId: string)
+    if not busy and assignmentId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteAssignOp = schoolDeleteAssignment(assignmentId)
+
+  action editExamName(v: string)
+    examName = v
+
+  action editExamStartDate(v: string)
+    examStartDate = v
+
+  action editExamEndDate(v: string)
+    examEndDate = v
+
+  action editExamMemo(v: string)
+    examMemo = v
+
+  action setExamShowOnProfile(v: bool)
+    examShowOnProfile = v
+
+  action submitExam
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send createExamOp = schoolCreateExam(examName, examStartDate, examEndDate, examShowOnProfile, examMemo, isMinor)
+
+  action deleteExam(examId: string)
+    if not busy and examId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send deleteExamOp = schoolDeleteExam(examId)
+
+  action selectExamForSubject(eid: string)
+    activeExamId = activeExamId == eid ? "" : eid
+
+  action pickExamSubjectId(sid: string)
+    examSubjectId = sid
+
+  action editExamSubjectDate(v: string)
+    examSubjectDate = v
+
+  action editExamSubjectPeriod(v: string)
+    examSubjectPeriod = v
+
+  action editExamSubjectScope(v: string)
+    examSubjectScope = v
+
+  action submitExamSubject
+    if not busy and activeExamId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send putExamSubjOp = schoolPutExamSubject(activeExamId, "", examSubjectId, examSubjectDate, examSubjectPeriod, examSubjectScope)
+
+  action openResultForm(examSubjId: string)
+    resultExamSubjId = resultExamSubjId == examSubjId ? "" : examSubjId
+
+  action editResultScore(v: string)
+    resultScore = v
+
+  action editResultMaxScore(v: string)
+    resultMaxScore = v
+
+  action editResultAverage(v: string)
+    resultAverage = v
+
+  action editResultRank(v: string)
+    resultRank = v
+
+  action editResultMemo(v: string)
+    resultMemo = v
+
+  action submitExamResult
+    if not busy and resultExamSubjId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send setResultOp = schoolSetExamResult(resultExamSubjId, resultScore, resultMaxScore, resultAverage, resultRank, resultMemo)
+
+  action onSessionLogged
+    match logSessionOp
+      case some(res)
+        if res.ok
+          logMemo = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onAssignCreated
+    match createAssignOp
+      case some(res)
+        if res.ok
+          assignTitle = ""
+          assignMemo = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onExamCreated
+    match createExamOp
+      case some(res)
+        if res.ok
+          examName = ""
+          examMemo = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onExamSubjSaved
+    match putExamSubjOp
+      case some(res)
+        if res.ok
+          examSubjectScope = ""
+          activeExamId = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onResultSaved
+    match setResultOp
+      case some(res)
+        if res.ok
+          resultScore = ""
+          resultAverage = ""
+          resultRank = ""
+          resultMemo = ""
+          resultExamSubjId = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onOpDone
+    match timerStartOp
+      case some(r)
+        noticeMsg = r.ok ? r.message : r.error
+        noticeIsError = not r.ok
+      case none
+        match timerCtrlOp
+          case some(r2)
+            noticeMsg = r2.ok ? r2.message : r2.error
+            noticeIsError = not r2.ok
+          case none
+            match deleteSessionOp
+              case some(r3)
+                noticeMsg = r3.ok ? r3.message : r3.error
+                noticeIsError = not r3.ok
+              case none
+                match cheerOp
+                  case some(r4)
+                    noticeMsg = r4.ok ? r4.message : r4.error
+                    noticeIsError = not r4.ok
+                  case none
+                    match toggleAssignOp
+                      case some(r5)
+                        noticeMsg = r5.ok ? r5.message : r5.error
+                        noticeIsError = not r5.ok
+                      case none
+                        match deleteAssignOp
+                          case some(r6)
+                            noticeMsg = r6.ok ? r6.message : r6.error
+                            noticeIsError = not r6.ok
+                          case none
+                            match deleteExamOp
+                              case some(r7)
+                                noticeMsg = r7.ok ? r7.message : r7.error
+                                noticeIsError = not r7.ok
+                              case none
+                                noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="school-study-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="school-study-back"
+          image "symbol:back"
+        text "勉強・課題・テスト" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadStudy aria-label="更新" testId="school-study-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="school-study-notice")
+          ActionNotice(message=data.error, isError=true, noticeId="school-study-error")
+
+          if isMinor
+            FeatureCard(title="プライバシー保護", subtitle="テストの点数や課題メモは自分だけに表示されます。勉強の公開範囲は「学校・部屋」からいつでも変更できます。", badge="未成年保護", cardId="school-study-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="school-study-progress-card"
+            StatRow(label="きょうの勉強", value=`${data.todayStudiedLabel}${data.goalMinutes > 0 ? ` / 目標 ${data.goalMinutes}分` : ""}`)
+            StatRow(label="今週の勉強", value=data.weekStudiedLabel)
+            StatRow(label="これまでの合計", value=data.totalStudiedLabel)
+            StatRow(label="連続記録", value=`🔥 ${data.streakDays}日（最高 ${data.longestStreakDays}日）`)
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="school-study-tabs"
+            button press=switchTab("log") buttonStyle=(studyTab == "log" ? "filled" : "bordered") testId="school-study-tab-log"
+              text "勉強ログ"
+            button press=switchTab("assignments") buttonStyle=(studyTab == "assignments" ? "filled" : "bordered") testId="school-study-tab-assignments"
+              text (data.openAssignmentsCount > 0 ? `課題 (${data.openAssignmentsCount})` : "課題")
+            button press=switchTab("exams") buttonStyle=(studyTab == "exams" ? "filled" : "bordered") testId="school-study-tab-exams"
+              text (data.exams.length > 0 ? `テスト (${data.exams.length})` : "テスト")
+
+          if studyTab == "log"
+            column gap=14 min-width=0 testId="school-study-log-view"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(data.hasActiveSession ? "AccentColor" : "border.hairline") gap=10 min-width=0 testId="school-study-timer-card"
+                text (data.hasActiveSession ? `タイマー実行中: ${data.activeSession.subjectEmoji} ${data.activeSession.subjectName}` : "勉強タイマー") font="-exact-headline" color="text.primary" min-width=0
+                if data.hasActiveSession
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${data.activeSession.timerPhaseLabel} · ${data.activeSession.durationLabel}` font="-exact-title2" font-weight=700 color="AccentColor" flex="1 1 10rem" min-width=0
+                    text (data.activeSession.mode == "pomodoro" ? `第${data.activeSession.round}セット` : "ストップウォッチ") font="-exact-caption1" color="text.secondary"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if data.activeSession.state == "running"
+                      button press=controlTimer("pause") buttonStyle="bordered" testId="school-study-timer-pause"
+                        text "一時停止"
+                    else
+                      button press=controlTimer("resume") buttonStyle="filled" testId="school-study-timer-resume"
+                        text "再開"
+                    if data.activeSession.mode == "pomodoro" and data.activeSession.state == "running"
+                      button press=controlTimer("skip") buttonStyle="bordered" testId="school-study-timer-skip"
+                        text "次へスキップ"
+                    button press=controlTimer("stop") buttonStyle="filled" testId="school-study-timer-stop"
+                      text "記録しておわる"
+                else
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=setTimerMode("pomodoro") buttonStyle=(timerMode == "pomodoro" ? "filled" : "bordered") testId="school-study-mode-pomodoro"
+                      text "ポモドーロ"
+                    button press=setTimerMode("stopwatch") buttonStyle=(timerMode == "stopwatch" ? "filled" : "bordered") testId="school-study-mode-stopwatch"
+                      text "ストップウォッチ"
+                  if data.subjects.length > 0
+                    row flex-wrap="wrap" gap=6 min-width=0
+                      for s in data.subjects key=s.id
+                        button press=pickTimerSubject(s.id) buttonStyle=(timerSubjectId == s.id ? "filled" : "bordered") testId=`school-study-timer-subj-${s.id}`
+                          text `${s.emoji} ${s.name}`
+                  input type="text" value=timerMemo input=editTimerMemo maxlength=200 placeholder="メモ（例: ワーク p.42〜58）" aria-label="タイマーのメモ" testId="school-study-timer-memo"
+                  button press=startTimer buttonStyle="filled" testId="school-study-timer-start"
+                    text (pending(timerStartOp) ? "開始中…" : "タイマーをスタート")
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-study-log-form"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "あとから勉強時間を記録" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                  button press=fillTodayLogDate buttonStyle="borderless" testId="school-study-log-today"
+                    text "今日を入れる"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=quickLogMinutes("30") buttonStyle="bordered" testId="school-study-quick-30m"
+                    text "今すぐ30分を記録"
+                  button press=quickLogMinutes("60") buttonStyle="bordered" testId="school-study-quick-60m"
+                    text "今すぐ60分を記録"
+                input type="date" value=logDate change=editLogDate aria-label="勉強した日" testId="school-study-log-date"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  input type="text" value=logStartTime input=editLogStartTime placeholder="開始 19:00" aria-label="開始時刻" flex="1 1 8rem" min-width=0 testId="school-study-log-start"
+                  input type="text" value=logEndTime input=editLogEndTime placeholder="終了 20:00" aria-label="終了時刻" flex="1 1 8rem" min-width=0 testId="school-study-log-end"
+                if data.subjects.length > 0
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    for s in data.subjects key=s.id
+                      button press=pickLogSubject(s.id) buttonStyle=(logSubjectId == s.id ? "filled" : "bordered") testId=`school-study-log-subj-${s.id}`
+                        text `${s.emoji} ${s.name}`
+                input type="text" value=logMemo input=editLogMemo maxlength=200 placeholder="勉強内容のメモ（任意）" aria-label="勉強ログのメモ" testId="school-study-log-memo"
+                button press=submitLogSession buttonStyle="filled" testId="school-study-log-submit"
+                  text (pending(logSessionOp) ? "記録中…" : "勉強ログを記録する")
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-study-sessions-list"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text `勉強の記録 (${data.sessions.length})` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    button press=setSummaryPeriod("day") buttonStyle=(summaryPeriod == "day" ? "filled" : "bordered") testId="school-study-sum-day"
+                      text "今日"
+                    button press=setSummaryPeriod("week") buttonStyle=(summaryPeriod == "week" ? "filled" : "bordered") testId="school-study-sum-week"
+                      text "今週"
+                    button press=setSummaryPeriod("month") buttonStyle=(summaryPeriod == "month" ? "filled" : "bordered") testId="school-study-sum-month"
+                      text "今月"
+                text `集計合計: ${data.summaryTotalLabel}${data.summaryDiffLabel != "" ? ` (${data.summaryDiffLabel})` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                if data.sessions.length == 0
+                  EmptyState(symbol="symbol:timer", title="まだ勉強ログがありません", message="タイマーをスタートするか、上のボタンから勉強時間を記録しよう！")
+                else
+                  for sess in data.sessions key=sess.id
+                    column padding=12 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`school-study-session-${sess.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${sess.subjectEmoji} ${sess.subjectName} · ${sess.durationLabel}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                        text sess.sourceLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                      if sess.startedAtLabel != ""
+                        text `${sess.startedAtLabel}${sess.cheerCount > 0 ? ` · 📣 ${sess.cheerCount}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                      if sess.memo != ""
+                        text sess.memo font="-exact-footnote" color="text.primary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=deleteSession(sess.id) buttonStyle="bordered" destructive=true testId=`school-study-del-session-${sess.id}`
+                          text "削除"
+
+              if data.studyingFriends.length > 0
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-study-friends-list"
+                  text `いま勉強中のともだち (${data.studyingFriends.length})` font="-exact-headline" color="text.primary" min-width=0
+                  for f in data.studyingFriends key=f.userId
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color="surface.subtle" min-width=0 testId=`school-study-friend-${f.userId}`
+                      column flex="1 1 10rem" min-width=0 gap=2
+                        text `${f.displayName} (${f.stateLabel})` font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                        text `${f.subjectEmoji} ${f.subjectName} · ${f.durationLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                      button press=sendCheer(f.userId) buttonStyle="bordered" testId=`school-study-cheer-${f.userId}`
+                        text "がんばれ!"
+
+          else if studyTab == "assignments"
+            column gap=14 min-width=0 testId="school-study-assignments-view"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-assignment-create-form"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "あたらしい課題を追加" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                  button press=fillTomorrowDueDate buttonStyle="borderless" testId="school-assign-fill-tomorrow"
+                    text "明日を入れる"
+                input type="text" value=assignTitle input=editAssignTitle maxlength=80 placeholder="やること（例: 数学ワーク p.30〜35）" aria-label="課題タイトル" testId="school-assign-title-input"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  input type="date" value=assignDueDate change=editAssignDueDate aria-label="しめきり日" flex="1 1 9rem" min-width=0 testId="school-assign-due-date"
+                  input type="text" value=assignDueTime input=editAssignDueTime placeholder="23:59" aria-label="しめきり時刻" flex="1 1 7rem" min-width=0 testId="school-assign-due-time"
+                if data.subjects.length > 0
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    for s in data.subjects key=s.id
+                      button press=pickAssignSubject(s.id) buttonStyle=(assignSubjectId == s.id ? "filled" : "bordered") testId=`school-assign-subj-${s.id}`
+                        text `${s.emoji} ${s.name}`
+                input type="text" value=assignMemo input=editAssignMemo maxlength=200 placeholder="メモ（任意）" aria-label="課題のメモ" testId="school-assign-memo-input"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text "しめきり前にリマインドする" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                  input type="checkbox" switch checked=assignRemind change=setAssignRemind aria-label="リマインドする" testId="school-assign-remind-switch"
+                button press=submitAssignment buttonStyle="filled" testId="school-assign-submit-btn"
+                  text (pending(createAssignOp) ? "追加中…" : "課題を追加する")
+
+              row flex-wrap="wrap" gap=8 min-width=0 testId="school-assign-filter-tabs"
+                button press=setAssignmentFilter("open") buttonStyle=(assignmentFilter == "open" ? "filled" : "bordered") testId="school-assign-filter-open"
+                  text "これから"
+                button press=setAssignmentFilter("done") buttonStyle=(assignmentFilter == "done" ? "filled" : "bordered") testId="school-assign-filter-done"
+                  text "おわった"
+                button press=setAssignmentFilter("all") buttonStyle=(assignmentFilter == "all" ? "filled" : "bordered") testId="school-assign-filter-all"
+                  text "ぜんぶ"
+
+              column gap=10 min-width=0 testId="school-assignments-list"
+                if data.assignments.length == 0
+                  EmptyState(symbol="symbol:checkmark", title="課題はありません", message="上のフォームから宿題やレポートを追加するとしめきりを管理できます。")
+                else
+                  for a in data.assignments key=a.id
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(a.urgency == "overdue" ? "status.danger" : "border.hairline") gap=8 min-width=0 testId=`school-assign-card-${a.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `${a.done ? "✅" : "⬜"} ${a.subjectEmoji} ${a.title}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                        text a.urgencyLabel font="-exact-caption1" font-weight=700 color=(a.urgency == "overdue" ? "status.danger" : (a.done ? "status.success" : "accent.fill"))
+                      text `${a.subjectName != "" ? `${a.subjectName} · ` : ""}しめきり: ${a.dueLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                      if a.memo != ""
+                        text a.memo font="-exact-footnote" color="text.primary" min-width=0
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        button press=toggleAssignment(a.id, not a.done) buttonStyle=(a.done ? "bordered" : "filled") testId=`school-assign-toggle-${a.id}`
+                          text (a.done ? "未完了にもどす" : "完了にする")
+                        button press=deleteAssignment(a.id) buttonStyle="bordered" destructive=true testId=`school-assign-delete-${a.id}`
+                          text "削除"
+
+          else
+            column gap=14 min-width=0 testId="school-study-exams-view"
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-exam-create-form"
+                text "テスト期間を追加（カウントダウン）" font="-exact-headline" color="text.primary" min-width=0
+                input type="text" value=examName input=editExamName maxlength=40 placeholder="例: 2学期 期末テスト" aria-label="テスト名" testId="school-exam-name-input"
+                row flex-wrap="wrap" gap=8 min-width=0
+                  input type="date" value=examStartDate change=editExamStartDate aria-label="開始日" flex="1 1 9rem" min-width=0 testId="school-exam-start-date"
+                  input type="date" value=examEndDate change=editExamEndDate aria-label="終了日" flex="1 1 9rem" min-width=0 testId="school-exam-end-date"
+                input type="text" value=examMemo input=editExamMemo maxlength=200 placeholder="目標やメモ（任意）" aria-label="テストのメモ" testId="school-exam-memo-input"
+                if not isMinor
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text "プロフィールに「テスト期間」を表示" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+                    input type="checkbox" switch checked=examShowOnProfile change=setExamShowOnProfile aria-label="プロフィールにテスト期間を表示" testId="school-exam-profile-switch"
+                button press=submitExam buttonStyle="filled" testId="school-exam-submit-btn"
+                  text (pending(createExamOp) ? "追加中…" : "テストを追加する")
+
+              column gap=10 min-width=0 testId="school-exams-list"
+                if data.exams.length == 0
+                  EmptyState(symbol="symbol:sparkles", title="テストの予定はまだありません", message="テスト期間を登録するとカウントダウンと教科別範囲を管理できます。")
+                else
+                  for ex in data.exams key=ex.id
+                    column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(ex.status == "ongoing" ? "AccentColor" : "border.hairline") gap=8 min-width=0 testId=`school-exam-card-${ex.id}`
+                      row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                        text `📝 ${ex.name}` font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+                        text ex.countdownLabel font="-exact-headline" color="accent.fill" testId=`school-exam-countdown-${ex.id}`
+                      text `${ex.startDate} 〜 ${ex.endDate} · ${ex.subjectCount}教科` font="-exact-caption1" color="text.secondary" min-width=0
+                      if ex.memo != ""
+                        text ex.memo font="-exact-footnote" color="text.primary" min-width=0
+                      for es in ex.subjects key=es.id
+                        column padding=10 border-radius=10 background-color="surface.subtle" gap=4 min-width=0 testId=`school-exam-subj-${es.id}`
+                          row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                            text `${es.subjectEmoji} ${es.subjectName}${es.date != "" ? ` (${es.date}${es.period > 0 ? ` ${es.period}限` : ""})` : ""}` font="-exact-subheadline" font-weight=600 color="text.primary" flex="1 1 10rem" min-width=0
+                            if es.hasResult
+                              text `${es.score}/${es.maxScore}点${es.rank > 0 ? ` · ${es.rank}位` : ""}` font="-exact-caption1" font-weight=700 color="status.success"
+                          if es.scope != ""
+                            text `範囲: ${es.scope}` font="-exact-caption1" color="text.secondary" min-width=0
+                          button press=openResultForm(es.id) buttonStyle="borderless" testId=`school-exam-res-btn-${es.id}`
+                            text (es.hasResult ? "結果を編集" : "点数をメモ（自分専用）")
+                      row flex-wrap="wrap" gap=8 min-width=0
+                        if data.subjects.length > 0
+                          button press=selectExamForSubject(ex.id) buttonStyle="bordered" testId=`school-exam-add-subj-open-${ex.id}`
+                            text "教科・範囲を追加"
+                        button press=deleteExam(ex.id) buttonStyle="bordered" destructive=true testId=`school-exam-delete-${ex.id}`
+                          text "テストを削除"
+
+              if activeExamId != "" and data.subjects.length > 0
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="AccentColor" gap=8 min-width=0 testId="school-exam-subj-form"
+                  text "テスト教科・範囲を追加" font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    for s in data.subjects key=s.id
+                      button press=pickExamSubjectId(s.id) buttonStyle=(examSubjectId == s.id ? "filled" : "bordered") testId=`school-exam-pick-subj-${s.id}`
+                        text `${s.emoji} ${s.name}`
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    input type="date" value=examSubjectDate change=editExamSubjectDate aria-label="試験日" flex="1 1 9rem" min-width=0 testId="school-exam-subj-date"
+                    input type="text" value=examSubjectPeriod input=editExamSubjectPeriod inputmode="numeric" placeholder="時限" aria-label="試験時限" flex="1 1 5rem" min-width=0 testId="school-exam-subj-period"
+                  input type="text" value=examSubjectScope input=editExamSubjectScope maxlength=200 placeholder="テスト範囲（例: 教科書 p.80〜132）" aria-label="テスト範囲" testId="school-exam-subj-scope"
+                  button press=submitExamSubject buttonStyle="filled" testId="school-exam-subj-save"
+                    text "教科を追加する"
+
+              if resultExamSubjId != ""
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="AccentColor" gap=8 min-width=0 testId="school-exam-res-form"
+                  text "テスト結果を記録（自分専用）" font="-exact-headline" color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=6 min-width=0
+                    input type="text" value=resultScore input=editResultScore inputmode="numeric" placeholder="点数" aria-label="点数" flex="1 1 5rem" min-width=0 testId="school-exam-res-score"
+                    input type="text" value=resultMaxScore input=editResultMaxScore inputmode="numeric" placeholder="満点" aria-label="満点" flex="1 1 5rem" min-width=0 testId="school-exam-res-max"
+                    input type="text" value=resultAverage input=editResultAverage placeholder="平均点" aria-label="平均点" flex="1 1 5rem" min-width=0 testId="school-exam-res-avg"
+                    input type="text" value=resultRank input=editResultRank inputmode="numeric" placeholder="順位" aria-label="順位" flex="1 1 5rem" min-width=0 testId="school-exam-res-rank"
+                  input type="text" value=resultMemo input=editResultMemo maxlength=200 placeholder="ふりかえりメモ" aria-label="結果メモ" testId="school-exam-res-memo"
+                  button press=submitExamResult buttonStyle="filled" testId="school-exam-res-save"
+                    text "結果を保存"
+
+component SchoolCampusScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state searchInput = ""
+  state searchQuery = ""
+  state schoolNameInput = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  // Settings form
+  state classSoonInput = "15"
+  state studyVisInput = "friends"
+  state shareActivityInput = true
+  state joinRankingInput = false
+  state assignRemindInput = true
+  state dailyGoalInput = "60"
+
+  // Create study room form
+  state roomTitle = ""
+  state roomAudience = "friends"
+  state roomMode = "pomodoro"
+  state roomCap = ""
+  state roomSubjectId = ""
+
+  resource data = schoolLoadCampus(authGen, searchQuery, isMinor) when authGen > 0 as shape SchoolCampusData else empty()
+
+  mutation schoolUpdateOp as shape SchoolActionResult refreshes data then onSchoolUpdated
+  mutation commJoinOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation settingsOp as shape SchoolActionResult refreshes data then onOpDone
+  mutation createRoomOp as shape SchoolActionResult refreshes data then onRoomCreated
+
+  derive busy = pending(schoolUpdateOp) or pending(commJoinOp) or pending(settingsOp) or pending(createRoomOp)
+
+  action reloadCampus
+    noticeMsg = ""
+    noticeIsError = false
+    refresh data
+
+  action editSchoolName(v: string)
+    schoolNameInput = v
+
+  action saveMySchool
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send schoolUpdateOp = schoolUpdateMySchool(schoolNameInput, isMinor)
+
+  action leaveMySchool
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send schoolUpdateOp = schoolUpdateMySchool("", isMinor)
+
+  action editSearch(v: string)
+    searchInput = v
+
+  action submitSearch
+    searchQuery = searchInput.trim()
+
+  action clearSearch
+    searchInput = ""
+    searchQuery = ""
+
+  action toggleCommunity(communityId: string, shouldJoin: bool)
+    if not busy and communityId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send commJoinOp = schoolJoinOrLeaveCommunity(communityId, shouldJoin)
+
+  action editClassSoon(v: string)
+    classSoonInput = v
+
+  action setStudyVis(v: string)
+    studyVisInput = v
+
+  action setShareActivity(v: bool)
+    shareActivityInput = v
+
+  action setJoinRanking(v: bool)
+    joinRankingInput = v
+
+  action setAssignRemind(v: bool)
+    assignRemindInput = v
+
+  action editDailyGoal(v: string)
+    dailyGoalInput = v
+
+  action saveSettings
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send settingsOp = schoolUpdateSettings(classSoonInput, studyVisInput, shareActivityInput, joinRankingInput, assignRemindInput, dailyGoalInput, isMinor)
+
+  action editRoomTitle(v: string)
+    roomTitle = v
+
+  action setRoomAudience(a: string)
+    roomAudience = a
+
+  action setRoomMode(m: string)
+    roomMode = m
+
+  action editRoomCap(v: string)
+    roomCap = v
+
+  action pickRoomSubject(sid: string)
+    roomSubjectId = roomSubjectId == sid ? "" : sid
+
+  action submitCreateRoom
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send createRoomOp = schoolCreateRoom(roomTitle, roomAudience, roomMode, roomCap, roomSubjectId, isMinor)
+
+  action onSchoolUpdated
+    match schoolUpdateOp
+      case some(res)
+        if res.ok
+          schoolNameInput = ""
+          noticeMsg = res.message
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onRoomCreated
+    match createRoomOp
+      case some(res)
+        if res.ok
+          roomTitle = ""
+          noticeMsg = res.message
+          noticeIsError = false
+          if res.routePath != ""
+            openRoute(res.routePath)
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onOpDone
+    match commJoinOp
+      case some(r)
+        noticeMsg = r.ok ? r.message : r.error
+        noticeIsError = not r.ok
+      case none
+        match settingsOp
+          case some(r2)
+            noticeMsg = r2.ok ? r2.message : r2.error
+            noticeIsError = not r2.ok
+          case none
+            noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="school-campus-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="school-campus-back"
+          image "symbol:back"
+        text "学校・もくもく部屋" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadCampus aria-label="更新" testId="school-campus-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="school-campus-notice")
+          ActionNotice(message=data.error, isError=true, noticeId="school-campus-error")
+
+          if isMinor
+            FeatureCard(title="未成年安全ガイド", subtitle="全体公開の部屋は非表示になり、作成する部屋もともだち・招待限定に保護されます。学校名の入力にクラスや個人番号は書かないでね。", badge="未成年保護", cardId="school-campus-minor-card")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-campus-myschool-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "所属学校の設定" font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              text (data.mySchoolName != "" ? `🏫 ${data.mySchoolName}` : "未設定") font="-exact-caption1" font-weight=700 color="accent.fill" testId="school-campus-current-school"
+            input type="text" value=schoolNameInput input=editSchoolName maxlength=40 placeholder="学校名を入力（例: 東京高校）" aria-label="学校名" testId="school-campus-school-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=saveMySchool buttonStyle="filled" testId="school-campus-school-save"
+                text (pending(schoolUpdateOp) ? "保存中…" : "学校を登録・更新")
+              if data.mySchoolName != ""
+                button press=leaveMySchool buttonStyle="bordered" destructive=true testId="school-campus-school-leave"
+                  text "学校から抜ける"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-campus-communities-card"
+            text "学校・部活コミュニティを探す" font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=searchInput input=editSearch submit=submitSearch maxlength=64 placeholder="学校名や部活名で検索…" aria-label="学校コミュニティ検索" flex="1 1 10rem" min-width=0 testId="school-campus-search-input"
+              button press=submitSearch buttonStyle="filled" testId="school-campus-search-btn"
+                text "検索"
+              if searchQuery != ""
+                button press=clearSearch buttonStyle="bordered" testId="school-campus-search-clear"
+                  text "クリア"
+
+            if data.mySchoolCommunities.length > 0
+              text `自分の学校のコミュニティ (${data.mySchoolCommunities.length})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+              for mc in data.mySchoolCommunities key=mc.id
+                column padding=10 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`school-campus-mycomm-${mc.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text `${mc.name} (${mc.categoryLabel})` font="-exact-subheadline" font-weight=700 color="text.primary" flex="1 1 10rem" min-width=0
+                    text `${mc.memberCount}人 · ${mc.statusLabel}` font="-exact-caption1" color="accent.fill"
+                  if mc.description != ""
+                    text mc.description font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=toggleCommunity(mc.id, not mc.isMember) buttonStyle=(mc.isMember ? "bordered" : "filled") testId=`school-campus-mycomm-act-${mc.id}`
+                      text (mc.isMember ? "抜ける" : "参加する")
+
+            if data.searchCommunities.length == 0
+              text "該当する学校・部活コミュニティが見つかりませんでした。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              text `検索・学校一覧 (${data.searchCommunities.length})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+              for sc in data.searchCommunities key=sc.id
+                column padding=10 border-radius=12 background-color="surface.subtle" gap=6 min-width=0 testId=`school-campus-comm-${sc.id}`
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    text sc.name font="-exact-subheadline" font-weight=700 color="text.primary" flex="1 1 10rem" min-width=0
+                    text `${sc.memberCount}人 · ${sc.statusLabel}` font="-exact-caption1" color="accent.fill"
+                  if sc.schoolName != "" or sc.description != ""
+                    text `${sc.schoolName != "" ? `🏫 ${sc.schoolName} · ` : ""}${sc.description}` font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=toggleCommunity(sc.id, not sc.isMember) buttonStyle=(sc.isMember ? "bordered" : "filled") testId=`school-campus-comm-act-${sc.id}`
+                      text (sc.isMember ? "抜ける" : (sc.isRequested ? "承認待ち" : "参加する"))
+
+          if data.classmates.length > 0
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="school-campus-classmates-card"
+              text `時間割を共有中のともだち (${data.classmates.length})` font="-exact-headline" color="text.primary" min-width=0
+              for cm in data.classmates key=cm.userId
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=8 border-radius=10 background-color="surface.subtle" min-width=0 testId=`school-campus-classmate-${cm.userId}`
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text `${cm.displayName}${cm.termName != "" ? ` · ${cm.termName}` : ""}` font="-exact-subheadline" font-weight=600 color="text.primary" min-width=0
+                    text (cm.subjectName != "" ? `${cm.nowLabel}: ${cm.subjectEmoji} ${cm.subjectName} ${cm.timeLabel}` : cm.nowLabel) font="-exact-caption1" color="text.secondary" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-campus-rooms-section"
+            text "もくもく部屋をつくる" font="-exact-headline" color="text.primary" min-width=0
+            input type="text" value=roomTitle input=editRoomTitle maxlength=40 placeholder="部屋の名前（例: テスト前もくもく会）" aria-label="部屋の名前" testId="school-campus-room-title-input"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setRoomAudience("friends") buttonStyle=(roomAudience == "friends" ? "filled" : "bordered") testId="school-campus-room-aud-friends"
+                text "ともだち"
+              button press=setRoomAudience("invited") buttonStyle=(roomAudience == "invited" ? "filled" : "bordered") testId="school-campus-room-aud-invited"
+                text "招待だけ"
+              if not isMinor
+                button press=setRoomAudience("public") buttonStyle=(roomAudience == "public" ? "filled" : "bordered") testId="school-campus-room-aud-public"
+                  text "だれでも"
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setRoomMode("pomodoro") buttonStyle=(roomMode == "pomodoro" ? "filled" : "bordered") testId="school-campus-room-mode-pomo"
+                text "ポモドーロ"
+              button press=setRoomMode("stopwatch") buttonStyle=(roomMode == "stopwatch" ? "filled" : "bordered") testId="school-campus-room-mode-sw"
+                text "ストップウォッチ"
+              input type="text" value=roomCap input=editRoomCap inputmode="numeric" placeholder="定員(2〜50)" aria-label="部屋の定員" flex="1 1 7rem" min-width=0 testId="school-campus-room-cap-input"
+            if data.subjects.length > 0
+              row flex-wrap="wrap" gap=6 min-width=0
+                for s in data.subjects key=s.id
+                  button press=pickRoomSubject(s.id) buttonStyle=(roomSubjectId == s.id ? "filled" : "bordered") testId=`school-campus-room-subj-${s.id}`
+                    text `${s.emoji} ${s.name}`
+            button press=submitCreateRoom buttonStyle="filled" testId="school-campus-create-room-btn"
+              text (pending(createRoomOp) ? "作成中…" : "部屋をつくって入る")
+
+            if data.myRooms.length > 0
+              text "入室中・ホスト中の部屋" font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+              for r in data.myRooms key=r.id
+                button press=openRoute(`/school/rooms/${r.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="AccentColor" min-width=0 testId=`school-campus-myroom-${r.id}`
+                  column width="100%" min-width=0 gap=4 align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text r.title font="-exact-headline" color="text.primary" text-align="left" flex="1 1 8rem" min-width=0
+                      text `${r.timerPhaseLabel} ${r.timerText}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text `${r.hostDisplayName} · ${r.memberCount}/${r.memberCap}人 · ${r.audienceLabel}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+
+            text `ともだち・招待の部屋 (${data.friendRooms.length})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+            if data.friendRooms.length == 0
+              text "ともだちが開いている部屋はいまありません。" font="-exact-footnote" color="text.secondary" min-width=0
+            else
+              for r in data.friendRooms key=r.id
+                button press=openRoute(`/school/rooms/${r.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`school-campus-froom-${r.id}`
+                  column width="100%" min-width=0 gap=4 align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text r.title font="-exact-headline" color="text.primary" text-align="left" flex="1 1 8rem" min-width=0
+                      text `${r.timerPhaseLabel} ${r.timerText}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text `${r.hostDisplayName} · ${r.memberCount}/${r.memberCap}人 · ${r.audienceLabel}` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+
+            if not isMinor and not data.minorPublicHidden
+              text `オープンな部屋 (${data.publicRooms.length})` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+              for r in data.publicRooms key=r.id
+                button press=openRoute(`/school/rooms/${r.id}`) width="100%" box-sizing="border-box" padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`school-campus-proom-${r.id}`
+                  column width="100%" min-width=0 gap=4 align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text r.title font="-exact-headline" color="text.primary" text-align="left" flex="1 1 8rem" min-width=0
+                      text `${r.timerPhaseLabel} ${r.timerText}` font="-exact-caption1" font-weight=700 color="accent.fill"
+                    text `${r.hostDisplayName} · ${r.memberCount}/${r.memberCap}人` font="-exact-caption1" color="text.secondary" text-align="left" min-width=0
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-campus-settings-card"
+            text "スクールのプライバシー・通知設定" font="-exact-headline" color="text.primary" min-width=0
+            text `現在の公開設定: ${data.settings.studyVisibilityLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0
+              button press=setStudyVis("friends") buttonStyle=(studyVisInput == "friends" ? "filled" : "bordered") testId="school-campus-vis-friends"
+                text "勉強中をともだちに公開"
+              button press=setStudyVis("nobody") buttonStyle=(studyVisInput == "nobody" ? "filled" : "bordered") testId="school-campus-vis-nobody"
+                text "だれにも見せない"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "勉強アクティビティを共有" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=shareActivityInput change=setShareActivity aria-label="勉強アクティビティを共有" testId="school-campus-share-activity"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "週間ランキングに参加" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=joinRankingInput change=setJoinRanking aria-label="週間ランキングに参加" testId="school-campus-join-ranking"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "課題のリマインド通知" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=assignRemindInput change=setAssignRemind aria-label="課題のリマインド通知" testId="school-campus-assign-remind"
+            row flex-wrap="wrap" gap=8 min-width=0
+              input type="text" value=dailyGoalInput input=editDailyGoal inputmode="numeric" placeholder="1日の目標（分）" aria-label="1日の目標時間" flex="1 1 8rem" min-width=0 testId="school-campus-goal-input"
+              input type="text" value=classSoonInput input=editClassSoon inputmode="numeric" placeholder="1限の何分前に通知" aria-label="授業前通知分数" flex="1 1 8rem" min-width=0 testId="school-campus-soon-input"
+            button press=saveSettings buttonStyle="bordered" testId="school-campus-save-settings-btn"
+              text (pending(settingsOp) ? "保存中…" : "設定を保存する")
+
+component SchoolRoomDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state selectedSubjectId = ""
+  state editTitle = ""
+  state editAudience = "friends"
+  state editMode = "pomodoro"
+  state editCap = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource detail = schoolLoadRoomDetail(authGen, itemId, isMinor) when authGen > 0 as shape SchoolRoomDetailData else empty()
+
+  mutation joinOp as shape SchoolActionResult refreshes detail then onOpDone
+  mutation leaveOp as shape SchoolActionResult refreshes detail then onOpDone
+  mutation subjectOp as shape SchoolActionResult refreshes detail then onOpDone
+  mutation timerOp as shape SchoolActionResult refreshes detail then onOpDone
+  mutation reactionOp as shape SchoolActionResult refreshes detail then onOpDone
+  mutation updateOp as shape SchoolActionResult refreshes detail then onOpDone
+  mutation closeOp as shape SchoolActionResult refreshes detail then onCloseDone
+  mutation heartbeatOp as shape SchoolActionResult refreshes detail then onOpDone
+
+  derive busy = pending(joinOp) or pending(leaveOp) or pending(subjectOp) or pending(timerOp) or pending(reactionOp) or pending(updateOp) or pending(closeOp) or pending(heartbeatOp)
+
+  action reloadRoom
+    noticeMsg = ""
+    noticeIsError = false
+    refresh detail
+
+  action pickSubject(sid: string)
+    selectedSubjectId = selectedSubjectId == sid ? "" : sid
+
+  action joinRoom
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send joinOp = schoolJoinRoom(itemId, selectedSubjectId, isMinor)
+
+  action leaveRoom
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send leaveOp = schoolLeaveRoom()
+
+  action updateSubject
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send subjectOp = schoolSetRoomSubject(selectedSubjectId)
+
+  action controlTimer(act: string)
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send timerOp = schoolControlRoomTimer(itemId, act)
+
+  action sendReaction(kind: string)
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send reactionOp = schoolSendRoomReaction(kind, "")
+
+  action syncHeartbeat
+    if not busy
+      noticeMsg = ""
+      noticeIsError = false
+      send heartbeatOp = schoolHeartbeat()
+
+  action editRoomTitle(v: string)
+    editTitle = v
+
+  action setEditAudience(a: string)
+    editAudience = a
+
+  action setEditMode(m: string)
+    editMode = m
+
+  action editRoomCap(v: string)
+    editCap = v
+
+  action submitRoomUpdate
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send updateOp = schoolUpdateRoom(itemId, editTitle, editAudience, editMode, editCap, isMinor)
+
+  action closeRoom
+    if not busy and itemId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send closeOp = schoolCloseRoom(itemId)
+
+  action onCloseDone
+    match closeOp
+      case some(res)
+        if res.ok
+          noticeMsg = res.message
+          noticeIsError = false
+          if res.routePath != ""
+            back()
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action onOpDone
+    match joinOp
+      case some(r)
+        noticeMsg = r.ok ? r.message : r.error
+        noticeIsError = not r.ok
+      case none
+        match leaveOp
+          case some(r2)
+            noticeMsg = r2.ok ? r2.message : r2.error
+            noticeIsError = not r2.ok
+          case none
+            match subjectOp
+              case some(r3)
+                noticeMsg = r3.ok ? r3.message : r3.error
+                noticeIsError = not r3.ok
+              case none
+                match timerOp
+                  case some(r4)
+                    noticeMsg = r4.ok ? r4.message : r4.error
+                    noticeIsError = not r4.ok
+                  case none
+                    match reactionOp
+                      case some(r5)
+                        noticeMsg = r5.ok ? r5.message : r5.error
+                        noticeIsError = not r5.ok
+                      case none
+                        match updateOp
+                          case some(r6)
+                            noticeMsg = r6.ok ? r6.message : r6.error
+                            noticeIsError = not r6.ok
+                          case none
+                            match heartbeatOp
+                              case some(r7)
+                                noticeMsg = r7.ok ? r7.message : r7.error
+                                noticeIsError = not r7.ok
+                              case none
+                                noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="school-room-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="school-room-back"
+          image "symbol:back"
+        text (detail.found ? detail.room.title : "もくもく部屋") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadRoom aria-label="更新" testId="school-room-refresh"
+          image "symbol:refresh"
+
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="school-room-notice")
+          ActionNotice(message=detail.error, isError=true, noticeId="school-room-error")
+
+          if isMinor
+            FeatureCard(title="もくもく部屋 安全保護", subtitle="チャットはなく定型リアクションのみで安心して集中できます。メンバーのハンドルは非表示に保護されています。", badge="未成年保護", cardId="school-room-minor-card")
+
+          if pending(detail) and not detail.found
+            column padding=20 align-items="center" min-width=0 testId="school-room-loading"
+              text "部屋を読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if not detail.found
+            EmptyState(symbol="symbol:people", title="もくもく部屋が見つかりませんでした", message="部屋が閉じられたか、参加できない部屋です。")
+              button press=openRoute("/school/campus") buttonStyle="filled" testId="school-room-notfound-back"
+                text "学校・部屋一覧へ"
+          else
+            column gap=14 min-width=0 testId="school-room-body"
+              column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(detail.room.timerState == "running" ? "AccentColor" : "border.hairline") gap=10 min-width=0 testId="school-room-timer-card"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  text detail.room.title font="-exact-title2" font-weight=700 color="text.primary" flex="1 1 10rem" min-width=0 testId="school-room-title"
+                  text detail.room.audienceLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                text detail.room.timerText font="-exact-title1" font-weight=700 color="AccentColor" testId="school-room-clock"
+                text `${detail.room.timerPhaseLabel} · ${detail.room.timerMode == "pomodoro" ? `ポモドーロ ${detail.room.round}/${detail.room.rounds}` : "ストップウォッチ"} · ホスト: ${detail.room.hostDisplayName}` font="-exact-footnote" color="text.secondary" min-width=0
+                StatRow(label="参加人数", value=`${detail.room.memberCount} / ${detail.room.memberCap}人`)
+
+                if detail.canControlTimer
+                  row flex-wrap="wrap" gap=8 min-width=0 testId="school-room-host-controls"
+                    if detail.room.timerState == "idle"
+                      button press=controlTimer("start") buttonStyle="filled" testId="school-room-timer-start"
+                        text "タイマー開始"
+                    else if detail.room.timerState == "running"
+                      button press=controlTimer("pause") buttonStyle="bordered" testId="school-room-timer-pause"
+                        text "一時停止"
+                    else
+                      button press=controlTimer("resume") buttonStyle="filled" testId="school-room-timer-resume"
+                        text "再開"
+                    if detail.room.timerMode == "pomodoro" and detail.room.timerState == "running"
+                      button press=controlTimer("skip") buttonStyle="bordered" testId="school-room-timer-skip"
+                        text "次へ"
+                    if detail.room.timerState != "idle"
+                      button press=controlTimer("reset") buttonStyle="bordered" testId="school-room-timer-reset"
+                        text "リセット"
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-room-actions-card"
+                if detail.minorBlocked
+                  ActionNotice(message="未成年保護のため、全体公開のもくもく部屋には参加できません（ともだちの部屋・招待された部屋のみ利用できます）。", isError=true, noticeId="school-room-minor-blocked")
+                else if detail.room.joined
+                  text (detail.mySubjectName != "" ? `いま勉強中: ${detail.mySubjectName}` : "勉強する教科を選択") font="-exact-headline" color="text.primary" min-width=0
+                  if detail.subjects.length > 0
+                    row flex-wrap="wrap" gap=6 min-width=0
+                      for s in detail.subjects key=s.id
+                        button press=pickSubject(s.id) buttonStyle=(selectedSubjectId == s.id ? "filled" : "bordered") testId=`school-room-subj-${s.id}`
+                          text `${s.emoji} ${s.name}`
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=updateSubject buttonStyle="bordered" testId="school-room-set-subject-btn"
+                      text "教科を変更"
+                    button press=syncHeartbeat buttonStyle="bordered" testId="school-room-heartbeat-btn"
+                      text "勉強時間を同期"
+                    button press=leaveRoom buttonStyle="bordered" destructive=true testId="school-room-leave-btn"
+                      text "部屋を出る"
+
+                  text "定型リアクションを送る" font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0 testId="school-room-reactions"
+                    button press=sendReaction("cheer") buttonStyle="bordered" testId="school-room-react-cheer"
+                      text "📣 がんばれ!"
+                    button press=sendReaction("clap") buttonStyle="bordered" testId="school-room-react-clap"
+                      text "👏 おつかれ!"
+                    button press=sendReaction("fire") buttonStyle="bordered" testId="school-room-react-fire"
+                      text "🔥 集中!"
+                    button press=sendReaction("coffee") buttonStyle="bordered" testId="school-room-react-coffee"
+                      text "☕ 休憩しよ"
+                    button press=sendReaction("wave") buttonStyle="bordered" testId="school-room-react-wave"
+                      text "👋 やっほー"
+                else
+                  text "勉強する教科を選んで入室" font="-exact-headline" color="text.primary" min-width=0
+                  if detail.subjects.length > 0
+                    row flex-wrap="wrap" gap=6 min-width=0
+                      for s in detail.subjects key=s.id
+                        button press=pickSubject(s.id) buttonStyle=(selectedSubjectId == s.id ? "filled" : "bordered") testId=`school-room-join-subj-${s.id}`
+                          text `${s.emoji} ${s.name}`
+                  if detail.canJoin
+                    button press=joinRoom buttonStyle="filled" testId="school-room-join-btn"
+                      text (pending(joinOp) ? "入室中…" : "この部屋に入る")
+                  else
+                    text (detail.room.closed ? "この部屋は終了しました。" : "満員のため入室できません。") font="-exact-footnote" color="status.danger" min-width=0
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="school-room-members-card"
+                text `参加中のメンバー (${detail.members.length})` font="-exact-headline" color="text.primary" min-width=0
+                if detail.members.length == 0
+                  text "まだメンバーがいません。" font="-exact-footnote" color="text.secondary" min-width=0
+                else
+                  for m in detail.members key=m.userId
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=10 border-radius=12 background-color=(m.isSelf ? "surface.subtle" : "surface.page") border-width=1 border-style="solid" border-color=(m.isSelf ? "AccentColor" : "border.hairline") min-width=0 testId=`school-room-member-${m.userId}`
+                      column flex="1 1 10rem" min-width=0 gap=2
+                        text `${m.displayName}${m.isHost ? " (ホスト)" : ""}${m.isSelf ? " · あなた" : ""}` font="-exact-subheadline" font-weight=700 color="text.primary" min-width=0
+                        text `${m.subjectEmoji} ${m.subjectName}` font="-exact-caption1" color="text.secondary" min-width=0
+                      text m.durationLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+
+              if detail.room.isHost and not detail.room.closed
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="school-room-host-settings"
+                  text "ホスト設定" font="-exact-headline" color="text.primary" min-width=0
+                  input type="text" value=editTitle input=editRoomTitle maxlength=40 placeholder="新しい部屋名（任意）" aria-label="部屋名の変更" testId="school-room-edit-title"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=setEditAudience("friends") buttonStyle=(editAudience == "friends" ? "filled" : "bordered") testId="school-room-edit-aud-friends"
+                      text "ともだち"
+                    button press=setEditAudience("invited") buttonStyle=(editAudience == "invited" ? "filled" : "bordered") testId="school-room-edit-aud-invited"
+                      text "招待だけ"
+                    if not isMinor
+                      button press=setEditAudience("public") buttonStyle=(editAudience == "public" ? "filled" : "bordered") testId="school-room-edit-aud-public"
+                        text "だれでも"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=setEditMode("pomodoro") buttonStyle=(editMode == "pomodoro" ? "filled" : "bordered") testId="school-room-edit-mode-pomo"
+                      text "ポモドーロ"
+                    button press=setEditMode("stopwatch") buttonStyle=(editMode == "stopwatch" ? "filled" : "bordered") testId="school-room-edit-mode-sw"
+                      text "ストップウォッチ"
+                    input type="text" value=editCap input=editRoomCap inputmode="numeric" placeholder="定員(2〜50)" aria-label="定員の変更" flex="1 1 7rem" min-width=0 testId="school-room-edit-cap"
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=submitRoomUpdate buttonStyle="bordered" testId="school-room-update-btn"
+                      text "設定を更新"
+                    button press=closeRoom buttonStyle="bordered" destructive=true testId="school-room-close-btn"
+                      text "部屋を閉じる"

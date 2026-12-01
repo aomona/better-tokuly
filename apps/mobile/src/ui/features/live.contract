@@ -1,0 +1,901 @@
+use EmptyState from "exact:content"
+use SubRouteHeader, FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape LiveStreamItem
+  id: string
+  shortId: string
+  title: string
+  thumbnailUrl: string
+  channelId: string
+  channelHandle: string
+  channelName: string
+  channelIconUrl: string
+  channelVerified: bool
+  status: string
+  statusLabel: string
+  visibility: string
+  visibilityLabel: string
+  category: number
+  categoryLabel: string
+  game: string
+  viewerCount: number
+  peakViewerCount: number
+  likeCount: number
+  lowLatency: bool
+  scheduledAtMs: number
+  scheduledAtLabel: string
+  startedAtMs: number
+  startedAtLabel: string
+  endedAtMs: number
+  endedAtLabel: string
+  isFriendStream: bool
+
+shape LiveListResult
+  tab: string
+  friendStreams: LiveStreamItem[]
+  subscribedStreams: LiveStreamItem[]
+  streams: LiveStreamItem[]
+  totalCount: number
+  error: string
+
+shape LiveChatMessageItem
+  id: string
+  kind: string
+  authorName: string
+  authorHandle: string
+  role: string
+  roleLabel: string
+  text: string
+  giftCoins: number
+  giftTier: number
+  stampName: string
+  noticeText: string
+  offsetMs: number
+  createdAtLabel: string
+  isOwner: bool
+  isModerator: bool
+  isGift: bool
+  isNotice: bool
+
+shape LivePollOptionItem
+  index: number
+  text: string
+  voteCount: number
+  percent: number
+  selected: bool
+
+shape LiveGiftTierItem
+  level: number
+  minCoins: number
+  color: string
+  backgroundColor: string
+  textColor: string
+  maxMessageLength: number
+  highlightSeconds: number
+
+shape LiveSupporterItem
+  userId: string
+  handle: string
+  displayName: string
+  coins: number
+  giftCount: number
+
+shape LiveRoomDetail
+  found: bool
+  id: string
+  shortId: string
+  title: string
+  description: string
+  tagsText: string
+  thumbnailUrl: string
+  channelId: string
+  channelHandle: string
+  channelName: string
+  channelIconUrl: string
+  channelVerified: bool
+  subscriberCount: number
+  status: string
+  statusLabel: string
+  visibility: string
+  visibilityLabel: string
+  category: number
+  categoryLabel: string
+  game: string
+  viewerCount: number
+  peakViewerCount: number
+  likeCount: number
+  lowLatency: bool
+  dvrEnabled: bool
+  autoArchive: bool
+  archiveStatus: string
+  archiveStatusLabel: string
+  archiveVideoId: string
+  raidTargetStreamId: string
+  scheduledAtLabel: string
+  startedAtLabel: string
+  endedAtLabel: string
+  realtimeTopic: string
+  reportIntervalSeconds: number
+  hasPlayback: bool
+  hlsUrl: string
+  whepUrl: string
+  isOwner: bool
+  isModerator: bool
+  subscribed: bool
+  reminderSet: bool
+  canChat: bool
+  chatBlockReason: string
+  chatBlockMessage: string
+  slowModeSeconds: number
+  chatEnabled: bool
+  linksAllowed: bool
+  stampsEnabled: bool
+  encoderConnected: bool
+  encoderProtocol: string
+  autoStart: bool
+  giftCoinsTotal: number
+  giftCountTotal: number
+  endReasonLabel: string
+  whipUrl: string
+  rtmpServerUrl: string
+  giftsEnabled: bool
+  giftsAgeRestricted: bool
+  giftsMinorBlocked: bool
+  giftsAllowed: bool
+  giftsSafetyNotice: string
+  pinnedMessageId: string
+  pinnedAuthorName: string
+  pinnedText: string
+  hasActivePoll: bool
+  pollId: string
+  pollQuestion: string
+  pollTotalVotes: number
+  pollViewerChoice: number
+  pollClosed: bool
+  pollEndsAtLabel: string
+  pollOptions: LivePollOptionItem[]
+  messages: LiveChatMessageItem[]
+  highlightedGifts: LiveChatMessageItem[]
+  giftTiers: LiveGiftTierItem[]
+  topSupporters: LiveSupporterItem[]
+  error: string
+
+shape LiveStartStreamResult
+  ok: bool
+  streamId: string
+  shortId: string
+  title: string
+  status: string
+  statusLabel: string
+  whipUrl: string
+  rtmpServerUrl: string
+  streamName: string
+  giftsEnabled: bool
+  giftsAgeRestricted: bool
+  error: string
+
+shape LiveEndStreamResult
+  ok: bool
+  streamId: string
+  status: string
+  statusLabel: string
+  endReasonLabel: string
+  error: string
+
+shape LiveSendChatResult
+  ok: bool
+  messageId: string
+  text: string
+  error: string
+
+shape LiveVotePollResult
+  ok: bool
+  pollId: string
+  viewerChoice: number
+  totalVotes: number
+  error: string
+
+shape LiveSendGiftResult
+  ok: bool
+  giftId: string
+  coins: number
+  balance: number
+  error: string
+
+component LiveListScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state tab = "now"
+  state category = 0
+  state gameFilter = ""
+
+  resource listRes = liveLoadList(tab, category, gameFilter, authGen) when authGen > 0 as shape LiveListResult else empty()
+
+  action setTab(next: string)
+    tab = next
+
+  action setCategory(next: number)
+    category = next
+
+  action editGameFilter(v: string)
+    gameFilter = v
+
+  action clearGameFilter
+    gameFilter = ""
+
+  action reloadList
+    refresh listRes
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="live-list-root"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="live-list-back"
+          image "symbol:back"
+        text "ライブ配信" role="heading" aria-level=1 flex="1 1 8rem" min-width=0
+        button press=openRoute("/live/go") aria-label="配信を始める" testId="live-go-btn"
+          image "symbol:camera"
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="live-studio-banner"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "スマホからライブ配信" font="-exact-headline" color="text.primary" min-width=0
+                text "カメラや配信ソフトで、みんなとリアルタイムにつながろう" font="-exact-caption1" color="text.secondary" min-width=0
+              button press=openRoute("/live/go") buttonStyle="filled" testId="live-go-cta"
+                text "配信を始める"
+            if isMinor
+              row flex-wrap="wrap" align-items="center" gap=6 min-width=0 testId="live-list-minor-note"
+                image "symbol:lock" font-size="1rem" color="accent.fill" aria-hidden=true
+                text "未成年保護モード: ギフト（投げ銭）の送信・受け取り機能は18歳以上向けのため制限されています。" font="-exact-caption1" color="text.secondary" flex="1 1 10rem" min-width=0
+
+          row flex-wrap="wrap" gap=8 align-items="center" min-width=0
+            button press=setTab("now") buttonStyle=(tab == "now" ? "filled" : "bordered") testId="live-tab-now"
+              text "ライブ中"
+            button press=setTab("upcoming") buttonStyle=(tab == "upcoming" ? "filled" : "bordered") testId="live-tab-upcoming"
+              text "配信予定"
+            button press=reloadList buttonStyle="borderless" aria-label="更新" testId="live-refresh-btn"
+              image "symbol:refresh"
+
+          row flex-wrap="wrap" gap=6 min-width=0 testId="live-category-filters"
+            button press=setCategory(0) buttonStyle=(category == 0 ? "bordered" : "borderless") testId="live-cat-0"
+              text "すべて"
+            button press=setCategory(1) buttonStyle=(category == 1 ? "bordered" : "borderless") testId="live-cat-1"
+              text "ゲーム"
+            button press=setCategory(2) buttonStyle=(category == 2 ? "bordered" : "borderless") testId="live-cat-2"
+              text "雑談"
+            button press=setCategory(3) buttonStyle=(category == 3 ? "bordered" : "borderless") testId="live-cat-3"
+              text "音楽"
+            button press=setCategory(4) buttonStyle=(category == 4 ? "bordered" : "borderless") testId="live-cat-4"
+              text "エンタメ"
+            button press=setCategory(5) buttonStyle=(category == 5 ? "bordered" : "borderless") testId="live-cat-5"
+              text "日常"
+
+          row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+            input type="text" value=gameFilter input=editGameFilter placeholder="ゲームタイトルで絞り込み" aria-label="ゲームタイトルで絞り込み" flex="1 1 10rem" min-width=0 testId="live-game-filter"
+            if gameFilter != ""
+              button press=clearGameFilter buttonStyle="borderless" testId="live-game-clear"
+                text "クリア"
+
+          ActionNotice(message=listRes.error, isError=true, noticeId="live-list-error")
+
+          if listRes.friendStreams.length > 0
+            column gap=8 min-width=0 testId="live-friend-section"
+              text "ともだちの配信" font="-exact-headline" color="text.primary" min-width=0
+              for s in listRes.friendStreams key=s.id
+                button press=openRoute(`/live/${s.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" min-width=0 testId=`live-friend-card-${s.id}`
+                  column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text (s.status == "live" ? "● LIVE · ともだち" : `${s.statusLabel} · ともだち`) font="-exact-caption1" font-weight=700 color=(s.status == "live" ? "status.danger" : "accent.fill")
+                      text (s.status == "live" ? `${s.viewerCount}人が視聴中` : s.scheduledAtLabel) font="-exact-caption1" color="text.secondary"
+                    text s.title font="-exact-headline" color="text.primary" min-width=0
+                    text `${s.channelName}${s.categoryLabel != "" ? ` · ${s.categoryLabel}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+
+          if listRes.subscribedStreams.length > 0
+            column gap=8 min-width=0 testId="live-subscribed-section"
+              text "登録チャンネル" font="-exact-headline" color="text.primary" min-width=0
+              for s in listRes.subscribedStreams key=s.id
+                button press=openRoute(`/live/${s.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId=`live-sub-card-${s.id}`
+                  column width="100%" min-width=0 gap=6 text-align="left" align-items="stretch"
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text (s.status == "live" ? "● LIVE" : s.statusLabel) font="-exact-caption1" font-weight=700 color=(s.status == "live" ? "status.danger" : "accent.fill")
+                      text (s.status == "live" ? `${s.viewerCount}人が視聴中` : s.scheduledAtLabel) font="-exact-caption1" color="text.secondary"
+                    text s.title font="-exact-headline" color="text.primary" min-width=0
+                    text s.channelName font="-exact-caption1" color="text.secondary" min-width=0
+
+          text (tab == "upcoming" ? "予定されている配信" : "いま配信中") font="-exact-headline" color="text.primary" min-width=0
+
+          if pending(listRes) and listRes.streams.length == 0
+            column padding=20 align-items="center" min-width=0 testId="live-list-loading"
+              text "ライブ配信を読み込み中…" font="-exact-subheadline" color="text.secondary"
+          else if listRes.streams.length == 0
+            EmptyState(symbol="symbol:radio", title=(tab == "upcoming" ? "予定されている配信はまだありません" : "いま配信中のライブはありません"), message=(tab == "upcoming" ? "配信スケジュールを作成すると、ここに表示されます。" : "「配信を始める」から最初の配信をスタートできます！"))
+              button press=openRoute("/live/go") buttonStyle="bordered" testId="live-empty-go"
+                text "配信を作成する"
+          else
+            column gap=10 min-width=0 testId="live-stream-list"
+              for s in listRes.streams key=s.id
+                button press=openRoute(`/live/${s.id}`) width="100%" box-sizing="border-box" padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(s.status == "live" ? "status.danger" : "border.hairline") min-width=0 testId=`live-card-${s.id}`
+                  column width="100%" min-width=0 gap=8 text-align="left" align-items="stretch"
+                    if s.thumbnailUrl != ""
+                      image s.thumbnailUrl alt=s.title width="100%" height=160 object-fit="cover" border-radius=10
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        if s.status == "live"
+                          text "● LIVE" font="-exact-caption1" font-weight=700 color="status.danger"
+                        else if s.statusLabel != ""
+                          text s.statusLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                        if s.categoryLabel != "" and s.category != 0
+                          text s.categoryLabel font="-exact-caption1" color="text.secondary"
+                        if s.game != ""
+                          text s.game font="-exact-caption1" color="accent.fill"
+                      text (s.status == "live" ? `${s.viewerCount}人が視聴中` : (s.scheduledAtLabel != "" ? s.scheduledAtLabel : s.visibilityLabel)) font="-exact-caption1" color="text.secondary"
+                    text s.title font="-exact-headline" color="text.primary" min-width=0
+                    row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                      text (s.channelHandle != "" ? `${s.channelName} (@${s.channelHandle})` : s.channelName) font="-exact-subheadline" color="text.secondary" flex="1 1 10rem" min-width=0
+                      if s.lowLatency
+                        text "低遅延" font="-exact-caption2" font-weight=700 color="accent.fill"
+
+component LiveGoScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+  state title = ""
+  state description = ""
+  state category = 0
+  state visibility = 1
+  state game = ""
+  state tagsText = ""
+  state lowLatency = true
+  state dvrEnabled = true
+  state autoArchive = true
+  state autoStart = true
+  state giftsEnabled = true
+  state cameraPreviewOn = true
+  state micPreviewMuted = false
+  state activeStreamId = ""
+  state activeTitle = ""
+  state activeStatus = ""
+  state activeStatusLabel = ""
+  state whipUrl = ""
+  state rtmpServerUrl = ""
+  state streamName = ""
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  mutation createMut as shape LiveStartStreamResult then afterCreate
+  mutation startMut as shape LiveStartStreamResult then afterStart
+  mutation endMut as shape LiveEndStreamResult then afterEnd
+
+  derive studioBusy = pending(createMut) or pending(startMut) or pending(endMut)
+
+  action editTitle(v: string)
+    title = v
+
+  action editDescription(v: string)
+    description = v
+
+  action editGame(v: string)
+    game = v
+
+  action editTags(v: string)
+    tagsText = v
+
+  action setCategory(next: number)
+    category = next
+
+  action setVisibility(next: number)
+    visibility = next
+
+  action setLowLatency(b: bool)
+    lowLatency = b
+
+  action setDvr(b: bool)
+    dvrEnabled = b
+
+  action setAutoArchive(b: bool)
+    autoArchive = b
+
+  action setAutoStart(b: bool)
+    autoStart = b
+
+  action setGiftsEnabled(b: bool)
+    giftsEnabled = b
+
+  action toggleCameraPreview
+    cameraPreviewOn = not cameraPreviewOn
+
+  action toggleMicPreview
+    micPreviewMuted = not micPreviewMuted
+
+  action submitCreate
+    if not studioBusy
+      if title.trim() == ""
+        noticeMsg = "配信タイトルを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send createMut = liveStartStream("create", "", title.trim(), description.trim(), category, visibility, game.trim(), tagsText, (isMinor ? false : giftsEnabled), lowLatency, dvrEnabled, autoArchive, autoStart, isMinor)
+
+  action afterCreate
+    match createMut
+      case some(res)
+        if res.ok and res.streamId != ""
+          activeStreamId = res.streamId
+          activeTitle = res.title
+          activeStatus = res.status
+          activeStatusLabel = res.statusLabel
+          whipUrl = res.whipUrl
+          rtmpServerUrl = res.rtmpServerUrl
+          streamName = res.streamName
+          noticeMsg = "配信を作成しました。プレビューと接続情報を確認できます。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action startExistingStream
+    if not studioBusy and activeStreamId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send startMut = liveStartStream("start", activeStreamId, "", "", 0, 1, "", "", false, true, true, true, true, isMinor)
+
+  action afterStart
+    match startMut
+      case some(res)
+        if res.ok
+          activeStatus = res.status
+          activeStatusLabel = res.statusLabel
+          if res.whipUrl != ""
+            whipUrl = res.whipUrl
+          if res.rtmpServerUrl != ""
+            rtmpServerUrl = res.rtmpServerUrl
+          noticeMsg = "配信を開始しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action endActiveStream
+    if not studioBusy and activeStreamId != ""
+      noticeMsg = ""
+      noticeIsError = false
+      send endMut = liveEndStream(activeStreamId)
+
+  action afterEnd
+    match endMut
+      case some(res)
+        if res.ok
+          activeStatus = res.status
+          activeStatusLabel = res.statusLabel
+          noticeMsg = res.endReasonLabel != "" ? res.endReasonLabel : "配信を終了しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="live-go-root"
+      SubRouteHeader(title="配信スタジオ", back=back, backId="live-go-back")
+      scroll flex=1 min-height=0
+        column padding=16 gap=14 min-width=0
+          ActionNotice(message=noticeMsg, isError=noticeIsError, noticeId="live-go-notice")
+
+          column padding=20 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color=(activeStatus == "live" ? "status.danger" : "accent.fill") align-items="center" gap=10 min-width=0 testId="live-rtc-placeholder"
+            image (cameraPreviewOn ? "symbol:camera" : "symbol:radio") font-size="2.25rem" color=(activeStatus == "live" ? "status.danger" : "accent.fill") aria-hidden=true
+            text (activeTitle != "" ? activeTitle : "LiveKit 配信カメラ・マイクプレビュー") font="-exact-headline" color="text.primary" text-align="center" min-width=0
+            text (activeStatus == "live" ? "● 配信中 (ON AIR)" : (activeStatus == "ended" ? "配信終了" : (activeStreamId != "" ? "配信準備完了 (接続待機)" : "接続準備中 (プレースホルダー)"))) font="-exact-subheadline" font-weight=700 color=(activeStatus == "live" ? "status.danger" : "accent.fill") text-align="center" min-width=0
+            if streamName != ""
+              text `Stream: ${streamName}` font="-exact-caption1" color="text.secondary" text-align="center" min-width=0
+            if whipUrl != ""
+              text `WHIP: ${whipUrl}` font="-exact-caption2" color="text.secondary" text-align="center" min-width=0
+            if rtmpServerUrl != ""
+              text `RTMP: ${rtmpServerUrl}` font="-exact-caption2" color="text.secondary" text-align="center" min-width=0
+            tokuly-rtc-view kind="live" roomId=(activeStreamId != "" ? activeStreamId : "preview") roomStatus=(activeStatus != "" ? activeStatus : "ready") cameraOn=(cameraPreviewOn ? "true" : "false") micOn=(micPreviewMuted ? "false" : "true") participants="1" aria-label="配信プレビュー" width="100%" height=160 testId="live-go-rtc-native-view"
+            text "tokuly-rtc-view (LiveKit / WHIP) ネイティブメディアブリッジが接続されています。" font="-exact-footnote" color="text.secondary" text-align="center" min-width=0
+            row flex-wrap="wrap" gap=8 justify-content="center" min-width=0
+              button press=toggleCameraPreview buttonStyle="bordered" testId="live-go-cam-toggle"
+                text (cameraPreviewOn ? "カメラ: オン" : "カメラ: オフ")
+              button press=toggleMicPreview buttonStyle="bordered" testId="live-go-mic-toggle"
+                text (micPreviewMuted ? "マイク: ミュート" : "マイク: オン")
+
+          if isMinor
+            column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="border.hairline" gap=4 min-width=0 testId="live-go-minor-note"
+              text "未成年保護モードが有効です" font="-exact-footnote" font-weight=700 color="accent.fill" min-width=0
+              text "18歳未満のアカウントではギフト（投げ銭）の受け取り・送信機能は無効化されます。" font="-exact-caption1" color="text.secondary" min-width=0
+
+          if activeStreamId != ""
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="live-go-session-card"
+              StatRow(label="配信ID", value=activeStreamId)
+              StatRow(label="ステータス", value=(activeStatusLabel != "" ? activeStatusLabel : "準備中"))
+              row flex-wrap="wrap" gap=8 min-width=0
+                if activeStatus != "live" and activeStatus != "ended"
+                  button press=startExistingStream buttonStyle="filled" testId="live-go-start-btn"
+                    text (pending(startMut) ? "開始中…" : "配信スタート")
+                if activeStatus != "ended"
+                  button press=endActiveStream buttonStyle="bordered" destructive=true testId="live-go-end-btn"
+                    text (pending(endMut) ? "終了中…" : "配信を終了する")
+                button press=openRoute(`/live/${activeStreamId}`) buttonStyle="bordered" testId="live-go-open-room"
+                  text "配信ルームを開く"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 min-width=0 testId="live-go-form"
+            text "配信の設定" font="-exact-headline" color="text.primary" min-width=0
+
+            column gap=4 min-width=0
+              text "タイトル（必須）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=title input=editTitle placeholder="例：放課後まったり雑談！" aria-label="配信タイトル" testId="live-go-title"
+
+            column gap=4 min-width=0
+              text "説明" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              textarea value=description input=editDescription rows=3 max-height=140 placeholder="配信の内容やルールを書こう" aria-label="配信の説明" testId="live-go-desc"
+
+            column gap=6 min-width=0
+              text "ジャンル" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=6 min-width=0
+                button press=setCategory(0) buttonStyle=(category == 0 ? "bordered" : "borderless") testId="live-go-cat-0"
+                  text "指定なし"
+                button press=setCategory(1) buttonStyle=(category == 1 ? "bordered" : "borderless") testId="live-go-cat-1"
+                  text "ゲーム"
+                button press=setCategory(2) buttonStyle=(category == 2 ? "bordered" : "borderless") testId="live-go-cat-2"
+                  text "雑談"
+                button press=setCategory(3) buttonStyle=(category == 3 ? "bordered" : "borderless") testId="live-go-cat-3"
+                  text "音楽"
+                button press=setCategory(4) buttonStyle=(category == 4 ? "bordered" : "borderless") testId="live-go-cat-4"
+                  text "エンタメ"
+                button press=setCategory(5) buttonStyle=(category == 5 ? "bordered" : "borderless") testId="live-go-cat-5"
+                  text "日常"
+
+            column gap=4 min-width=0
+              text "ゲームタイトル" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=game input=editGame placeholder="ゲーム実況なら入力" aria-label="ゲームタイトル" testId="live-go-game"
+
+            column gap=4 min-width=0
+              text "タグ" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              input type="text" value=tagsText input=editTags placeholder="カンマやスペースで区切って入力" aria-label="タグ" testId="live-go-tags"
+
+            column gap=6 min-width=0
+              text "公開範囲" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+              row flex-wrap="wrap" gap=6 min-width=0
+                button press=setVisibility(1) buttonStyle=(visibility == 1 ? "bordered" : "borderless") testId="live-go-vis-public"
+                  text "みんなに公開"
+                button press=setVisibility(3) buttonStyle=(visibility == 3 ? "bordered" : "borderless") testId="live-go-vis-unlisted"
+                  text "リンク限定"
+                button press=setVisibility(4) buttonStyle=(visibility == 4 ? "bordered" : "borderless") testId="live-go-vis-friends"
+                  text "ともだち限定"
+                button press=setVisibility(6) buttonStyle=(visibility == 6 ? "bordered" : "borderless") testId="live-go-vis-followers"
+                  text "フォロワー限定"
+                button press=setVisibility(5) buttonStyle=(visibility == 5 ? "bordered" : "borderless") testId="live-go-vis-private"
+                  text "自分のみ"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "低遅延配信 (WebRTC)" font="-exact-subheadline" color="text.primary" min-width=0
+                text "視聴者とのタイムラグを最小限にします" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=lowLatency change=setLowLatency aria-label="低遅延配信" testId="live-go-low-latency"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "さかのぼり再生 (DVR)" font="-exact-subheadline" color="text.primary" min-width=0
+                text "視聴者が配信中に巻き戻しできます" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=dvrEnabled change=setDvr aria-label="さかのぼり再生" testId="live-go-dvr"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "自動アーカイブ" font="-exact-subheadline" color="text.primary" min-width=0
+                text "終了後に録画を動画として残します" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=autoArchive change=setAutoArchive aria-label="自動アーカイブ" testId="live-go-auto-archive"
+
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              column flex="1 1 10rem" min-width=0 gap=2
+                text "映像受信で自動スタート" font="-exact-subheadline" color="text.primary" min-width=0
+                text "オフにすると手動で配信スタートします" font="-exact-caption1" color="text.secondary" min-width=0
+              input type="checkbox" switch checked=autoStart change=setAutoStart aria-label="映像受信で自動スタート" testId="live-go-auto-start"
+
+            if not isMinor
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "ギフトを受け取る" font="-exact-subheadline" color="text.primary" min-width=0
+                  text "視聴者からのコイン付きメッセージを有効にします" font="-exact-caption1" color="text.secondary" min-width=0
+                input type="checkbox" switch checked=giftsEnabled change=setGiftsEnabled aria-label="ギフトを受け取る" testId="live-go-gifts"
+
+            button press=submitCreate buttonStyle="filled" testId="live-go-submit"
+              text (pending(createMut) ? "作成中…" : "配信を作成する")
+
+component LiveRoomScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+  state chatDraft = ""
+  state giftCoinsText = "100"
+  state giftMessage = ""
+  state showGiftPanel = false
+  state noticeMsg = ""
+  state noticeIsError = false
+
+  resource room = liveLoadDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape LiveRoomDetail else empty()
+
+  mutation chatMut as shape LiveSendChatResult refreshes room then afterChat
+  mutation voteMut as shape LiveVotePollResult refreshes room then afterVote
+  mutation giftMut as shape LiveSendGiftResult refreshes room then afterGift
+  mutation endMut as shape LiveEndStreamResult refreshes room then afterEnd
+
+  derive roomBusy = pending(chatMut) or pending(voteMut) or pending(giftMut) or pending(endMut)
+  derive activeNotice = noticeMsg != "" ? noticeMsg : room.error
+  derive activeIsError = noticeMsg != "" ? noticeIsError : (room.error != "")
+
+  action reloadRoom
+    noticeMsg = ""
+    noticeIsError = false
+    refresh room
+
+  action editChatDraft(v: string)
+    chatDraft = v
+
+  action submitChat
+    if not pending(chatMut) and room.canChat
+      if chatDraft.trim() == ""
+        noticeMsg = "コメントを入力してください。"
+        noticeIsError = true
+      else
+        noticeMsg = ""
+        noticeIsError = false
+        send chatMut = liveSendChat(itemId, chatDraft.trim(), "")
+
+  action afterChat
+    match chatMut
+      case some(res)
+        if res.ok
+          chatDraft = ""
+          noticeMsg = ""
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action voteOption(optionIndex: number)
+    if not roomBusy and room.hasActivePoll and not room.pollClosed and room.pollViewerChoice == 0
+      noticeMsg = ""
+      noticeIsError = false
+      send voteMut = liveVotePoll(room.pollId, optionIndex)
+
+  action afterVote
+    match voteMut
+      case some(res)
+        if res.ok
+          noticeMsg = "投票しました！"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action toggleGiftPanel
+    showGiftPanel = not showGiftPanel
+
+  action pickGiftCoins(val: string)
+    giftCoinsText = val
+
+  action editGiftCoins(v: string)
+    giftCoinsText = v
+
+  action editGiftMessage(v: string)
+    giftMessage = v
+
+  action submitGift
+    if not roomBusy and not isMinor and room.giftsAllowed
+      match parseNumber(giftCoinsText)
+        case some(coins)
+          if coins <= 0
+            noticeMsg = "1コイン以上を入力してください。"
+            noticeIsError = true
+          else
+            noticeMsg = ""
+            noticeIsError = false
+            send giftMut = liveSendGift(itemId, coins, giftMessage.trim(), isMinor)
+        case none
+          noticeMsg = "有効なコイン数を入力してください。"
+          noticeIsError = true
+
+  action afterGift
+    match giftMut
+      case some(res)
+        if res.ok
+          giftMessage = ""
+          showGiftPanel = false
+          noticeMsg = `${res.coins}コインのギフトを贈りました！（残高: ${res.balance}）`
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  action endStream
+    if not roomBusy and room.isOwner and room.status != "ended"
+      noticeMsg = ""
+      noticeIsError = false
+      send endMut = liveEndStream(itemId)
+
+  action afterEnd
+    match endMut
+      case some(res)
+        if res.ok
+          noticeMsg = res.endReasonLabel != "" ? res.endReasonLabel : "配信を終了しました。"
+          noticeIsError = false
+        else
+          noticeMsg = res.error
+          noticeIsError = true
+      case none
+        noticeMsg = ""
+
+  view
+    column flex=1 min-height=0 background-color="surface.page" testId="live-room-root"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="live-room-back"
+          image "symbol:back"
+        text (room.title != "" ? room.title : "ライブ配信") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=reloadRoom aria-label="更新" testId="live-room-refresh"
+          image "symbol:refresh"
+      column flex=1 min-height=0 min-width=0
+        scroll flex=1 min-height=0
+          column padding=16 gap=12 min-width=0
+            ActionNotice(message=activeNotice, isError=activeIsError, noticeId="live-room-notice")
+
+            column padding=20 border-radius=16 background-color="surface.card" border-width=1 border-style="solid" border-color=(room.status == "live" ? "status.danger" : "border.hairline") align-items="center" gap=8 min-width=0 testId="live-player-placeholder"
+              if room.thumbnailUrl != ""
+                image room.thumbnailUrl alt=room.title width="100%" height=160 object-fit="cover" border-radius=10
+              else
+                image (room.status == "live" ? "symbol:play" : "symbol:radio") font-size="2.25rem" color=(room.status == "live" ? "status.danger" : "accent.fill") aria-hidden=true
+              row flex-wrap="wrap" align-items="center" justify-content="center" gap=8 min-width=0
+                if room.status == "live"
+                  text "● LIVE" font="-exact-caption1" font-weight=700 color="status.danger"
+                else if room.statusLabel != ""
+                  text room.statusLabel font="-exact-caption1" font-weight=700 color="accent.fill"
+                text `${room.viewerCount}人が視聴中` font="-exact-caption1" color="text.secondary" testId="live-room-viewers"
+                text `♥ ${room.likeCount}` font="-exact-caption1" color="text.secondary"
+              text (room.title != "" ? room.title : `配信 ${itemId}`) font="-exact-headline" color="text.primary" text-align="center" min-width=0
+              text (room.hasPlayback ? (room.lowLatency ? "WebRTC (WHEP) / LL-HLS 再生準備完了" : "HLS ライブ再生準備完了") : (room.status == "ended" ? "この配信は終了しました" : "配信の開始を待っています")) font="-exact-footnote" color="text.secondary" text-align="center" min-width=0
+              tokuly-rtc-view kind="live" roomId=itemId roomStatus=(room.status != "" ? room.status : "ready") cameraOn=(room.hasPlayback ? "true" : "false") micOn="false" participants=`${room.viewerCount}` aria-label="ライブ配信ステージ" width="100%" height=160 testId="live-room-rtc-native-view"
+              text "tokuly-rtc-view (LL-HLS / WebRTC WHEP) 映像プレイヤーが接続されています。" font="-exact-caption1" color="text.secondary" text-align="center" min-width=0
+
+            if pending(room) and not room.found
+              column padding=16 align-items="center" min-width=0 testId="live-room-loading"
+                text "配信ルームを読み込み中…" font="-exact-subheadline" color="text.secondary"
+            else if not room.found
+              EmptyState(symbol="symbol:radio", title="配信が見つかりませんでした", message="配信が終了または削除された可能性があります。")
+                button press=back buttonStyle="bordered" testId="live-room-notfound-back"
+                  text "一覧へ戻る"
+            else
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="live-room-info-card"
+                row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                  column flex="1 1 10rem" min-width=0 gap=2
+                    text (room.channelHandle != "" ? `${room.channelName} (@${room.channelHandle})` : room.channelName) font="-exact-headline" color="text.primary" min-width=0
+                    text `${room.categoryLabel}${room.game != "" ? ` · ${room.game}` : ""} · ${room.visibilityLabel}` font="-exact-caption1" color="text.secondary" min-width=0
+                  if room.isOwner and room.status != "ended"
+                    button press=endStream buttonStyle="bordered" destructive=true testId="live-end-stream-btn"
+                      text (pending(endMut) ? "終了中…" : "配信を終了")
+                if room.description != ""
+                  text room.description font="-exact-subheadline" color="text.secondary" white-space="pre-wrap" min-width=0
+                if room.tagsText != ""
+                  text room.tagsText font="-exact-caption1" color="accent.fill" min-width=0
+                if room.archiveStatusLabel != ""
+                  text room.archiveStatusLabel font="-exact-caption1" color="text.secondary" min-width=0
+                if room.endReasonLabel != ""
+                  text room.endReasonLabel font="-exact-caption1" color="text.secondary" min-width=0
+
+              if room.pinnedText != ""
+                column padding=12 border-radius=12 background-color="surface.subtle" border-width=1 border-style="solid" border-color="accent.fill" gap=4 min-width=0 testId="live-pinned-message"
+                  row align-items="center" gap=6 min-width=0
+                    image "symbol:pin" font-size="0.875rem" color="accent.fill" aria-hidden=true
+                    text (room.pinnedAuthorName != "" ? `固定: ${room.pinnedAuthorName}` : "固定メッセージ") font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                  text room.pinnedText font="-exact-subheadline" color="text.primary" min-width=0
+
+              if room.hasActivePoll
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId="live-poll-card"
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    row align-items="center" gap=6 flex="1 1 10rem" min-width=0
+                      image "symbol:chart" font-size="1rem" color="accent.fill" aria-hidden=true
+                      text room.pollQuestion font="-exact-headline" color="text.primary" min-width=0
+                    text (room.pollClosed ? "締切済み" : "投票受付中") font="-exact-caption1" font-weight=700 color="accent.fill"
+                  for opt in room.pollOptions key=opt.index
+                    button press=voteOption(opt.index) buttonStyle=(opt.selected ? "filled" : "bordered") width="100%" min-width=0 testId=`live-poll-option-${opt.index}`
+                      text (room.pollViewerChoice > 0 or room.pollClosed ? (opt.selected ? `✓ ${opt.text} — ${opt.percent}% (${opt.voteCount}票)` : `${opt.text} — ${opt.percent}% (${opt.voteCount}票)`) : (opt.selected ? `✓ ${opt.text}` : opt.text))
+                  text `合計 ${room.pollTotalVotes}票` font="-exact-caption1" color="text.secondary" min-width=0
+
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="live-gift-bar"
+                if isMinor
+                  row flex-wrap="wrap" align-items="center" gap=8 min-width=0 testId="live-gift-minor-notice"
+                    image "symbol:lock" font-size="1.125rem" color="accent.fill" aria-hidden=true
+                    text "未成年保護モード: 18歳未満のアカウントではギフト（投げ銭）の送信・購入は制限されています。" font="-exact-footnote" color="text.secondary" flex="1 1 10rem" min-width=0
+                else if room.giftsAllowed
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    column flex="1 1 10rem" min-width=0 gap=2
+                      text "ギフトで応援しよう" font="-exact-headline" color="text.primary" min-width=0
+                      text "コインを贈るとメッセージがチャットで目立ちます" font="-exact-caption1" color="text.secondary" min-width=0
+                    button press=toggleGiftPanel buttonStyle="bordered" testId="live-gift-toggle"
+                      text (showGiftPanel ? "閉じる" : "ギフトを贈る")
+                  if showGiftPanel
+                    column gap=8 padding-top=6 min-width=0 testId="live-gift-form"
+                      row flex-wrap="wrap" gap=6 min-width=0
+                        button press=pickGiftCoins("100") buttonStyle=(giftCoinsText == "100" ? "filled" : "bordered") testId="live-gift-preset-100"
+                          text "100コイン"
+                        button press=pickGiftCoins("500") buttonStyle=(giftCoinsText == "500" ? "filled" : "bordered") testId="live-gift-preset-500"
+                          text "500コイン"
+                        button press=pickGiftCoins("1000") buttonStyle=(giftCoinsText == "1000" ? "filled" : "bordered") testId="live-gift-preset-1000"
+                          text "1000コイン"
+                        button press=pickGiftCoins("5000") buttonStyle=(giftCoinsText == "5000" ? "filled" : "bordered") testId="live-gift-preset-5000"
+                          text "5000コイン"
+                      input type="text" value=giftCoinsText input=editGiftCoins inputmode="numeric" placeholder="コイン数" aria-label="ギフトのコイン数" testId="live-gift-amount"
+                      input type="text" value=giftMessage input=editGiftMessage placeholder="応援メッセージ（任意）" aria-label="ギフトメッセージ" testId="live-gift-message"
+                      text "贈ったコインは戻せません。" font="-exact-caption2" color="text.secondary" min-width=0
+                      button press=submitGift buttonStyle="filled" testId="live-gift-send"
+                        text (pending(giftMut) ? "送信中…" : `${giftCoinsText}コインを贈る`)
+                else
+                  text (room.giftsSafetyNotice != "" ? room.giftsSafetyNotice : "この配信ではギフトを利用できません。") font="-exact-footnote" color="text.secondary" min-width=0 testId="live-gift-disabled-note"
+
+                if room.topSupporters.length > 0 and not isMinor
+                  column gap=4 padding-top=4 min-width=0 testId="live-top-supporters"
+                    text "トップサポーター" font="-exact-caption1" font-weight=700 color="text.secondary" min-width=0
+                    for sup in room.topSupporters key=sup.userId
+                      StatRow(label=sup.displayName, value=`${sup.coins}コイン`)
+
+              if room.highlightedGifts.length > 0 and not isMinor
+                column gap=6 min-width=0 testId="live-gift-highlights"
+                  text "ハイライト中のギフト" font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                  for hg in room.highlightedGifts key=hg.id
+                    column padding=10 border-radius=12 background-color="accent.soft" border-width=1 border-style="solid" border-color="accent.fill" gap=2 min-width=0
+                      text `${hg.authorName} · ${hg.giftCoins}コイン` font="-exact-caption1" font-weight=700 color="accent.fill" min-width=0
+                      if hg.text != ""
+                        text hg.text font="-exact-subheadline" color="text.primary" min-width=0
+
+              column gap=8 min-width=0 testId="live-chat-list"
+                text "ライブチャット" font="-exact-headline" color="text.primary" min-width=0
+                if room.messages.length == 0
+                  text "まだコメントはありません。最初のコメントを送ってみましょう！" font="-exact-subheadline" color="text.secondary" min-width=0 testId="live-chat-empty"
+                else
+                  for m in room.messages key=m.id
+                    column padding=10 border-radius=12 background-color=(m.isGift ? "accent.soft" : "surface.card") border-width=1 border-style="solid" border-color=(m.isGift ? "accent.fill" : "border.hairline") gap=4 min-width=0 testId=`live-chat-msg-${m.id}`
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text m.authorName font="-exact-caption1" font-weight=700 color=(m.isOwner ? "accent.fill" : "text.primary") min-width=0
+                        if m.roleLabel != ""
+                          text m.roleLabel font="-exact-caption2" font-weight=700 color="accent.fill"
+                        if m.isGift
+                          text `★ ${m.giftCoins}コイン` font="-exact-caption2" font-weight=700 color="status.danger"
+                        if m.createdAtLabel != ""
+                          text m.createdAtLabel font="-exact-caption2" color="text.secondary"
+                      if m.isNotice and m.noticeText != ""
+                        text m.noticeText font="-exact-subheadline" color="accent.fill" min-width=0
+                      else if m.stampName != "" and m.text == ""
+                        text `スタンプ: ${m.stampName}` font="-exact-subheadline" color="text.secondary" min-width=0
+                      else
+                        text m.text font="-exact-subheadline" white-space="pre-wrap" color="text.primary" min-width=0
+
+        if room.found
+          if not room.canChat
+            column padding=12 background-color="surface.subtle" border-top-width=1 border-top-style="solid" border-top-color="border.hairline" min-width=0 testId="live-chat-blocked"
+              text (room.chatBlockMessage != "" ? room.chatBlockMessage : "現在はコメントできません。") font="-exact-footnote" color="text.secondary" text-align="center" min-width=0
+          else
+            column padding="8px 12px" gap=6 background-color="surface.card" border-top-width=1 border-top-style="solid" border-top-color="border.hairline" min-width=0
+              if room.slowModeSeconds > 0
+                text `低速モード: ${room.slowModeSeconds}秒ごとに送信できます` font="-exact-caption2" color="text.secondary" min-width=0
+              row align-items="center" gap=8 min-width=0
+                input type="text" value=chatDraft input=editChatDraft placeholder="コメントしよう！" aria-label="チャットにメッセージを書く" flex=1 min-width=0 testId="live-chat-input"
+                button press=submitChat buttonStyle="filled" testId="live-chat-send"
+                  text (pending(chatMut) ? "送信中" : "送信")

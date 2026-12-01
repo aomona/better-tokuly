@@ -1,0 +1,234 @@
+test "sign in and browse all 6 tabs and secondary routes"
+  expect tree has "welcome-sign-in"
+  tap "welcome-sign-in"
+  clock settle
+  type "signin-identifier" "alice"
+  type "signin-password" "password123"
+  tap "signin-submit"
+  clock data
+  clock settle
+  expect tree missing "session-gate"
+  expect text "map-active-user" == "Alice (@alice)"
+  tap "tab-chat"
+  expect state nav.tab == "chat"
+  tap "tab-notes"
+  expect state nav.tab == "notes"
+  tap "tab-shorts"
+  expect state nav.tab == "shorts"
+  tap "tab-notifications"
+  expect state nav.tab == "notifications"
+  tap "tab-me"
+  expect state nav.tab == "me"
+  expect tree has "me-link-friends"
+  expect tree has "me-link-wallet"
+  expect tree has "me-link-licenses"
+  tap "tab-map"
+  expect state nav.tab == "map"
+
+test "add second account, switch, reload preserves active, and sign out"
+  tap "welcome-sign-in"
+  clock settle
+  type "signin-identifier" "alice"
+  type "signin-password" "wrong"
+  tap "signin-submit"
+  clock data
+  expect tree has "signin-error"
+  type "signin-password" "password123"
+  tap "signin-submit"
+  clock data
+  clock settle
+  tap "tab-me"
+  tap "me-link-accounts"
+  clock settle
+  expect tree has "account-active-alice"
+  tap "accounts-add"
+  clock settle
+  type "signin-identifier" "bob"
+  type "signin-password" "password123"
+  tap "signin-submit"
+  clock data
+  clock settle
+  expect tree has "account-active-bob"
+  tap "account-switch-alice"
+  clock data
+  clock settle
+  expect tree has "account-active-alice"
+  reload
+  clock data
+  clock settle
+  expect tree has "account-active-alice"
+  tap "accounts-sign-out"
+  clock data
+  clock settle
+  expect tree has "account-active-bob"
+
+test "server selection validates bad URL and reconnects to preset"
+  tap "change-server"
+  clock settle
+  type "server-url-input" "ftp://invalid.example"
+  tap "server-connect"
+  clock data
+  expect tree has "server-error"
+  tap "server-preset-local"
+  tap "server-connect"
+  clock data
+  clock settle
+  expect tree has "welcome-sign-in"
+
+test "age gates block under-13 and collect missing birthdate"
+  tap "welcome-sign-in"
+  clock settle
+  type "signin-identifier" "younguser"
+  type "signin-password" "password123"
+  tap "signin-submit"
+  clock data
+  clock settle
+  expect tree has "too-young-gate"
+  tap "too-young-signout"
+  clock data
+  clock settle
+  expect tree has "welcome-sign-in"
+  tap "welcome-sign-in"
+  clock settle
+  type "signin-identifier" "nobirth"
+  type "signin-password" "password123"
+  tap "signin-submit"
+  clock data
+  clock settle
+  expect tree has "birthdate-gate"
+  type "birthdate-year" "1998"
+  type "birthdate-month" "04"
+  type "birthdate-day" "15"
+  tap "birthdate-submit"
+  clock data
+  clock settle
+  expect tree missing "session-gate"
+  expect text "map-active-user" == "No Birthdate (@nobirth)"
+
+test "sign up new adult user enters app cleanly"
+  tap "welcome-sign-up"
+  clock settle
+  type "signup-handle" "taro_tokuly"
+  type "signup-display-name" "Taro"
+  type "signup-email" "taro@example.com"
+  type "signup-password" "password123"
+  type "signup-birth-year" "1999"
+  type "signup-birth-month" "07"
+  type "signup-birth-day" "21"
+  tap "signup-submit"
+  clock data
+  clock settle
+  expect tree missing "session-gate"
+  expect text "map-active-user" == "Taro (@taro_tokuly)"
+
+test "navigate Batch 1-3 screens across tabs and hub links"
+  tap "welcome-sign-in"
+  clock settle
+  type "signin-identifier" "alice"
+  type "signin-password" "password123"
+  tap "signin-submit"
+  clock data
+  clock settle
+  expect tree missing "session-gate"
+  tap "tab-chat"
+  clock data
+  clock settle
+  expect state nav.tab == "chat"
+  tap "tab-notes"
+  clock data
+  clock settle
+  expect state nav.tab == "notes"
+  expect tree has "notes-tab-screen"
+  tap "notes-sources-btn"
+  clock settle
+  tap "notes-src-feed"
+  clock data
+  clock settle
+  expect tree has "notes-feed-tab-screen"
+  tap "notes-feed-go-notes"
+  clock data
+  clock settle
+  expect tree has "notes-tab-screen"
+  tap "tab-shorts"
+  clock data
+  clock settle
+  expect state nav.tab == "shorts"
+  expect tree has "shorts-tab-screen"
+  tap "tab-notifications"
+  clock data
+  clock settle
+  expect state nav.tab == "notifications"
+  tap "tab-me"
+  clock settle
+  expect state nav.tab == "me"
+  tap "me-link-friends"
+  clock data
+  clock settle
+  expect tree has "friends-tab-screen"
+  tap "friends-tab-back"
+  clock settle
+  tap "me-link-settings"
+  clock data
+  clock settle
+  expect tree has "screen-settings"
+  tap "settings-home-back"
+  clock settle
+  tap "me-link-places"
+  clock data
+  clock settle
+  expect tree has "screen-places"
+  tap "places-list-back"
+  clock settle
+  tap "me-link-stamps"
+  clock data
+  clock settle
+  expect tree has "screen-stamps"
+  tap "stamps-store-back"
+  clock settle
+  tap "tab-map"
+  expect state nav.tab == "map"
+
+test "navigate Batch 4-6 hub screens"
+  tap "welcome-sign-in"
+  clock settle
+  type "signin-identifier" "alice"
+  type "signin-password" "password123"
+  tap "signin-submit"
+  clock data
+  clock settle
+  expect tree missing "session-gate"
+  tap "tab-me"
+  clock settle
+  expect state nav.tab == "me"
+  tap "me-link-wallet"
+  clock data
+  clock settle
+  expect tree has "screen-wallet"
+  tap "wallet-home-back"
+  clock settle
+  tap "me-link-school"
+  clock data
+  clock settle
+  expect tree has "screen-school"
+  tap "school-home-back"
+  clock settle
+  tap "me-link-spaces"
+  clock data
+  clock settle
+  expect tree has "screen-spaces"
+  tap "spaces-list-back"
+  clock settle
+  tap "me-link-search"
+  clock data
+  clock settle
+  expect tree has "screen-search"
+  tap "search-back"
+  clock settle
+  tap "me-link-web"
+  clock data
+  clock settle
+  expect tree has "screen-webHandoff"
+  tap "web-handoff-back"
+  clock settle
+  tap "tab-map"
+  expect state nav.tab == "map"

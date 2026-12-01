@@ -1,0 +1,1078 @@
+use EmptyState from "exact:content"
+use FeatureCard, StatRow, ActionNotice from "../feature-kit.contract"
+
+shape EmojiCategoryItem
+  name: string
+  label: string
+  emojiCount: number
+
+shape EmojiItemData
+  id: string
+  name: string
+  shortcode: string
+  imageUrl: string
+  previewUrl: string
+  animated: bool
+  category: string
+  aliases: string[]
+  aliasesText: string
+  sensitive: bool
+  sensitiveBlocked: bool
+  localOnly: bool
+  isCustom: bool
+  favorited: bool
+  addedAtMs: number
+  addedAtLabel: string
+
+shape EmojiBrowseResult
+  mode: string
+  query: string
+  category: string
+  sort: string
+  items: EmojiItemData[]
+  categories: EmojiCategoryItem[]
+  deckCount: number
+  deckIsDefault: bool
+  catalogVersion: number
+  uncategorizedCount: number
+  error: string
+
+shape EmojiPackItem
+  id: string
+  name: string
+  description: string
+  emojiCount: number
+  installedCount: number
+  installed: bool
+  favorited: bool
+  coverImageUrl: string
+  sampleShortcodes: string
+  previewEmojis: EmojiItemData[]
+
+shape EmojiPacksResult
+  filter: string
+  packs: EmojiPackItem[]
+  deckItems: EmojiItemData[]
+  deckCount: number
+  deckMax: number
+  deckIsDefault: bool
+  allPacksCount: number
+  installedPacksCount: number
+  favoritePacksCount: number
+  error: string
+
+shape EmojiDetailResult
+  found: bool
+  emoji: EmojiItemData
+  state: number
+  stateCode: string
+  stateLabel: string
+  authorId: string
+  authorHandle: string
+  authorName: string
+  authorAvatarUrl: string
+  authorVerified: bool
+  packName: string
+  license: string
+  useCount: number
+  createdAtLabel: string
+  updatedAtLabel: string
+  reviewNote: string
+  reviewedAtLabel: string
+  canEdit: bool
+  favorited: bool
+  sensitiveBlocked: bool
+  reportedInSession: bool
+  authorEmojis: EmojiItemData[]
+  error: string
+
+shape EmojiSubmitterProfileData
+  trusted: bool
+  pendingCount: number
+  maxPending: number
+  approvedCount: number
+  maxImageBytes: number
+  maxImageKb: number
+  minImageEdge: number
+  maxAliases: number
+  queueFull: bool
+
+shape EmojiSubmissionItem
+  id: string
+  name: string
+  shortcode: string
+  imageUrl: string
+  mediaRef: string
+  category: string
+  aliases: string[]
+  aliasesText: string
+  license: string
+  sensitive: bool
+  state: number
+  stateCode: string
+  stateLabel: string
+  reviewNote: string
+  canEdit: bool
+  createdAtLabel: string
+  reviewedAtLabel: string
+
+shape EmojiSubmissionsResult
+  stateFilter: string
+  profile: EmojiSubmitterProfileData
+  categories: EmojiCategoryItem[]
+  submissions: EmojiSubmissionItem[]
+  error: string
+
+shape EmojiNameCheckResult
+  ok: bool
+  available: bool
+  name: string
+  shortcode: string
+  reason: string
+  message: string
+
+shape EmojiSubmissionMutationResult
+  ok: bool
+  action: string
+  emojiId: string
+  name: string
+  shortcode: string
+  stateCode: string
+  approvedImmediately: bool
+  message: string
+  error: string
+
+shape EmojiActionResult
+  ok: bool
+  action: string
+  targetId: string
+  active: bool
+  count: number
+  message: string
+  error: string
+
+fn emojiNormalizeName(raw: string): string =
+  raw.trim().toLowerCase().replaceAll(":", "").replaceAll(" ", "_").replaceAll("-", "_")
+
+fn emojiShortcodePreview(raw: string): string =
+  emojiNormalizeName(raw) != "" ? `:${emojiNormalizeName(raw)}:` : ":name:"
+
+fn emojiDetailRoute(e: EmojiItemData): string =
+  `/emoji/${e.id != "" ? e.id : e.name}`
+
+component EmojiBrowseScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state mode = "all"
+  state searchDraft = ""
+  state activeQuery = ""
+  state selectedCategory = ""
+  state sort = "all"
+  state showSensitive = false
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource browseRes = emojiLoadBrowse(mode, activeQuery, selectedCategory, sort, isMinor, authGen) when authGen > 0 as shape EmojiBrowseResult else empty()
+
+  mutation actOp as shape EmojiActionResult refreshes browseRes then afterActOp
+
+  derive busy = pending(actOp)
+  derive activeNotice = noticeText != "" ? noticeText : browseRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (browseRes.error != "")
+
+  action editSearch(v: string)
+    searchDraft = v
+
+  action submitSearch
+    noticeText = ""
+    noticeIsError = false
+    activeQuery = searchDraft.trim()
+
+  action clearFilters
+    noticeText = ""
+    noticeIsError = false
+    searchDraft = ""
+    activeQuery = ""
+    selectedCategory = ""
+    sort = "all"
+
+  action setMode(next: string)
+    noticeText = ""
+    noticeIsError = false
+    mode = next
+    if next == "favorites" or next == "recent"
+      selectedCategory = ""
+
+  action pickCategory(cat: string)
+    noticeText = ""
+    noticeIsError = false
+    selectedCategory = selectedCategory == cat ? "" : cat
+    if mode == "favorites" or mode == "recent"
+      mode = "all"
+
+  action setSort(next: string)
+    noticeText = ""
+    noticeIsError = false
+    sort = next
+
+  action toggleShowSensitive(checked: bool)
+    if not isMinor
+      showSensitive = checked
+
+  action reloadBrowse
+    noticeText = ""
+    noticeIsError = false
+    refresh browseRes
+
+  action toggleFavorite(shortcode: string, currentlyFavorited: bool)
+    if shortcode != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiToggleFavoriteEmoji(shortcode, not currentlyFavorited)
+
+  action clearRecents
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiClearRecents()
+
+  action resetDeck
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiResetDeck()
+
+  action afterActOp
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="emoji-browse-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="emoji-browse-back"
+          image "symbol:back"
+        text "カスタム絵文字" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/emoji/packs") aria-label="絵文字パック" testId="emoji-browse-header-packs"
+          image "symbol:package"
+        button press=openRoute("/emoji/new") aria-label="絵文字を申請" testId="emoji-browse-header-new"
+          image "symbol:add"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          row flex-wrap="wrap" gap=8 min-width=0 testId="emoji-browse-shortcuts"
+            button press=openRoute("/emoji/packs") buttonStyle="bordered" testId="emoji-browse-go-packs"
+              image "symbol:package" font-size="-exact-subheadline"
+              text "絵文字パック"
+            button press=openRoute("/emoji/new") buttonStyle="bordered" testId="emoji-browse-go-new"
+              image "symbol:add" font-size="-exact-subheadline"
+              text "新しい絵文字を申請"
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=10 min-width=0 testId="emoji-browse-search-card"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=searchDraft input=editSearch submit=submitSearch placeholder="名前・:コード:・エイリアスで検索" aria-label="絵文字を検索" flex="1 1 10rem" min-width=0 testId="emoji-browse-search-input"
+              button press=submitSearch buttonStyle="filled" testId="emoji-browse-search-btn"
+                text "検索"
+              if activeQuery != "" or selectedCategory != ""
+                button press=clearFilters buttonStyle="bordered" testId="emoji-browse-clear-btn"
+                  text "クリア"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              row flex-wrap="wrap" gap=8 min-width=0 testId="emoji-browse-mode-chips"
+                button press=setMode("all") buttonStyle=(mode == "all" ? "filled" : "bordered") testId="emoji-browse-chip-all"
+                  text "すべて"
+                button press=setMode("favorites") buttonStyle=(mode == "favorites" ? "filled" : "bordered") testId="emoji-browse-chip-favorites"
+                  text `お気に入り (${browseRes.deckCount})`
+                button press=setMode("custom") buttonStyle=(mode == "custom" ? "filled" : "bordered") testId="emoji-browse-chip-custom"
+                  text "カスタム"
+                button press=setMode("recent") buttonStyle=(mode == "recent" ? "filled" : "bordered") testId="emoji-browse-chip-recent"
+                  text "最近"
+              button press=reloadBrowse buttonStyle="borderless" aria-label="更新" testId="emoji-browse-refresh"
+                image "symbol:refresh"
+
+            if mode == "all" and activeQuery == "" and selectedCategory == ""
+              row flex-wrap="wrap" gap=8 min-width=0 testId="emoji-browse-sorts"
+                button press=setSort("all") buttonStyle=(sort == "all" ? "filled" : "bordered") testId="emoji-browse-sort-all"
+                  text "カタログ順"
+                button press=setSort("popular") buttonStyle=(sort == "popular" ? "filled" : "bordered") testId="emoji-browse-sort-popular"
+                  text "人気"
+                button press=setSort("new") buttonStyle=(sort == "new" ? "filled" : "bordered") testId="emoji-browse-sort-new"
+                  text "新着"
+
+          if (mode == "all" or mode == "custom") and browseRes.categories.length > 0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="emoji-browse-category-chips"
+              button press=pickCategory("") buttonStyle=(selectedCategory == "" ? "filled" : "bordered") testId="emoji-browse-cat-all"
+                text "全カテゴリ"
+              for cat in browseRes.categories key=cat.name
+                button press=pickCategory(cat.name) buttonStyle=(selectedCategory == cat.name ? "filled" : "bordered") testId=`emoji-browse-cat-${cat.name}`
+                  text `${cat.label} (${cat.emojiCount})`
+              if browseRes.uncategorizedCount > 0
+                button press=pickCategory("__uncategorized__") buttonStyle=(selectedCategory == "__uncategorized__" ? "filled" : "bordered") testId="emoji-browse-cat-uncat"
+                  text `未分類 (${browseRes.uncategorizedCount})`
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="センシティブ指定の絵文字は安全のため自動的に非表示になります。", badge="保護中", cardId="emoji-browse-minor-card")
+          else
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 padding=12 border-radius=12 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" min-width=0 testId="emoji-browse-sensitive-row"
+              text "センシティブな絵文字も表示する" font="-exact-subheadline" color="text.primary" flex="1 1 10rem" min-width=0
+              input type="checkbox" switch checked=showSensitive change=toggleShowSensitive aria-label="センシティブな絵文字も表示する" testId="emoji-browse-sensitive-switch"
+
+          if mode == "recent" and browseRes.items.length > 0
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `最近使った絵文字 (${browseRes.items.length}件)` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=clearRecents buttonStyle="bordered" destructive=true disabled=busy testId="emoji-browse-clear-recents"
+                text "履歴をクリア"
+
+          if mode == "favorites" and not browseRes.deckIsDefault
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text `お気に入りデッキ (${browseRes.deckCount}件)` font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              button press=resetDeck buttonStyle="bordered" disabled=busy testId="emoji-browse-reset-deck"
+                text "初期設定に戻す"
+
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="emoji-browse-notice")
+
+          if pending(browseRes) and browseRes.items.length == 0
+            text "カスタム絵文字を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="emoji-browse-loading"
+          else if browseRes.items.length == 0
+            EmptyState(symbol="symbol:emoji", title=(activeQuery != "" ? "該当する絵文字がありません" : (mode == "favorites" ? "お気に入り絵文字がありません" : (mode == "recent" ? "最近使った絵文字はありません" : "カスタム絵文字がまだありません"))), message=(activeQuery != "" ? "別のキーワードやカテゴリで探してみてください。" : "パックを追加したり、新しい絵文字を申請してみましょう。"))
+              if activeQuery != "" or selectedCategory != ""
+                button press=clearFilters buttonStyle="bordered" testId="emoji-browse-empty-clear"
+                  text "条件をリセット"
+              else
+                button press=openRoute("/emoji/new") buttonStyle="filled" testId="emoji-browse-empty-new"
+                  text "絵文字を申請する"
+          else
+            column gap=10 min-width=0 testId="emoji-browse-list"
+              for e in browseRes.items key=(e.id != "" ? e.id : e.shortcode)
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(e.favorited ? "accent.fill" : "border.hairline") gap=8 min-width=0 testId=`emoji-browse-card-${e.id != "" ? e.id : e.name}`
+                  if e.isCustom
+                    button press=openRoute(emojiDetailRoute(e)) appearance="none" width="100%" box-sizing="border-box" padding=0 border-width=0 background-color="transparent" min-width=0 testId=`emoji-browse-open-${e.id != "" ? e.id : e.name}`
+                      row width="100%" flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                        if e.sensitiveBlocked or (e.sensitive and not showSensitive)
+                          column padding=12 border-radius=10 background-color="surface.subtle" align-items="center" justify-content="center"
+                            image "symbol:lock" font="-exact-title2" color="text.secondary" aria-hidden=true
+                        else if e.previewUrl != "" or e.imageUrl != ""
+                          image (e.previewUrl != "" ? e.previewUrl : e.imageUrl) alt=e.shortcode width=48 height=48 object-fit="contain" border-radius=10
+                        else
+                          column padding=12 border-radius=10 background-color="surface.subtle" align-items="center" justify-content="center"
+                            image "symbol:emoji" font="-exact-title2" color="accent.fill" aria-hidden=true
+                        column flex="1 1 10rem" min-width=0 gap=4 text-align="left" align-items="stretch"
+                          row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                            text e.shortcode font="-exact-headline" color="text.primary" min-width=0
+                            if e.animated
+                              text "うごく" font="-exact-caption2" font-weight=700 color="accent.fill"
+                            if e.sensitive
+                              text "センシティブ" font="-exact-caption2" font-weight=700 color="status.danger"
+                            if e.localOnly
+                              text "サーバー限定" font="-exact-caption2" color="text.secondary"
+                          if e.category != ""
+                            text `カテゴリ: ${e.category}` font="-exact-caption1" color="text.secondary" min-width=0
+                          if e.aliasesText != ""
+                            text e.aliasesText font="-exact-caption2" color="text.secondary" min-width=0
+                        image "symbol:forward-chevron" color="text.secondary" aria-hidden=true
+                  else
+                    row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                      text e.shortcode font="-exact-title2" color="text.primary"
+                      column flex="1 1 8rem" min-width=0 gap=2
+                        text `Unicode 絵文字 (${e.shortcode})` font="-exact-headline" color="text.primary" min-width=0
+                        text "標準絵文字" font="-exact-caption1" color="text.secondary" min-width=0
+                  row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                    row flex-wrap="wrap" gap=8 min-width=0
+                      button press=toggleFavorite(e.shortcode, e.favorited) buttonStyle=(e.favorited ? "filled" : "bordered") testId=`emoji-browse-fav-${e.id != "" ? e.id : e.name}`
+                        image (e.favorited ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                        text (e.favorited ? "お気に入り済" : "お気に入り")
+                      if e.isCustom
+                        button press=openRoute(emojiDetailRoute(e)) buttonStyle="bordered" testId=`emoji-browse-detail-btn-${e.id != "" ? e.id : e.name}`
+                          text "詳細を見る"
+
+component EmojiNewScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state stateFilter = "all"
+  state editingId = ""
+  state editingShortcode = ""
+  state nameInput = ""
+  state mediaRefInput = ""
+  state categoryInput = ""
+  state aliasesInput = ""
+  state licenseInput = ""
+  state sensitiveInput = false
+  state checkMessage = ""
+  state checkAvailable = false
+  state noticeText = ""
+  state noticeIsError = false
+  state withdrawTargetId = ""
+  state withdrawTargetCode = ""
+
+  resource subRes = emojiLoadSubmissions(stateFilter, isMinor, authGen) when authGen > 0 as shape EmojiSubmissionsResult else empty()
+
+  mutation checkOp as shape EmojiNameCheckResult then afterCheckName
+  mutation submitOp as shape EmojiSubmissionMutationResult refreshes subRes then afterSubmitOp
+  mutation withdrawOp as shape EmojiActionResult refreshes subRes then afterWithdrawOp
+
+  derive busy = pending(checkOp) or pending(submitOp) or pending(withdrawOp)
+  derive normalizedName = emojiNormalizeName(nameInput)
+  derive shortcodePreview = emojiShortcodePreview(nameInput)
+  derive activeNotice = noticeText != "" ? noticeText : subRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (subRes.error != "")
+
+  action setStateFilter(next: string)
+    stateFilter = next
+
+  action editName(v: string)
+    nameInput = v
+    checkMessage = ""
+
+  action editMediaRef(v: string)
+    mediaRefInput = v
+
+  action changeCategory(v: string)
+    categoryInput = v
+
+  action editAliases(v: string)
+    aliasesInput = v
+
+  action editLicense(v: string)
+    licenseInput = v
+
+  action toggleSensitive(b: bool)
+    if not isMinor
+      sensitiveInput = b
+
+  action runCheckName
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send checkOp = emojiCheckName(nameInput)
+
+  action afterCheckName
+    match checkOp
+      case some(res)
+        checkMessage = res.message
+        checkAvailable = res.available
+      case none
+        checkMessage = ""
+
+  action startEdit(id: string, name: string, shortcode: string, mediaRef: string, category: string, aliasesText: string, license: string, sensitive: bool)
+    noticeText = ""
+    noticeIsError = false
+    editingId = id
+    editingShortcode = shortcode
+    nameInput = name
+    mediaRefInput = mediaRef
+    categoryInput = category
+    aliasesInput = aliasesText
+    licenseInput = license
+    sensitiveInput = isMinor ? false : sensitive
+    checkMessage = ""
+
+  action cancelEdit
+    editingId = ""
+    editingShortcode = ""
+    nameInput = ""
+    mediaRefInput = ""
+    categoryInput = ""
+    aliasesInput = ""
+    licenseInput = ""
+    sensitiveInput = false
+    checkMessage = ""
+
+  action submitProposal
+    if not busy
+      if normalizedName.length < 2 or normalizedName.length > 32
+        noticeText = "ショートコードは英小文字・数字・_ の2〜32文字で入力してください。"
+        noticeIsError = true
+      else if editingId == "" and mediaRefInput.trim() == ""
+        noticeText = "画像アセットID（mediaRef）を入力してください。"
+        noticeIsError = true
+      else if isMinor and sensitiveInput
+        noticeText = "未成年保護モードではセンシティブな絵文字は申請できません。"
+        noticeIsError = true
+      else
+        noticeText = ""
+        noticeIsError = false
+        if editingId != ""
+          send submitOp = emojiUpdateProposal(editingId, nameInput, mediaRefInput, categoryInput, aliasesInput, licenseInput, sensitiveInput, isMinor)
+        else
+          send submitOp = emojiSubmitProposal(nameInput, mediaRefInput, categoryInput, aliasesInput, licenseInput, sensitiveInput, isMinor)
+
+  action afterSubmitOp
+    match submitOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          editingId = ""
+          editingShortcode = ""
+          nameInput = ""
+          mediaRefInput = ""
+          categoryInput = ""
+          aliasesInput = ""
+          licenseInput = ""
+          sensitiveInput = false
+          checkMessage = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action askWithdraw(emojiId: string, code: string)
+    withdrawTargetId = emojiId
+    withdrawTargetCode = code
+    showModal("emoji-new-withdraw-dialog")
+
+  action confirmWithdraw
+    if withdrawTargetId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send withdrawOp = emojiWithdrawProposal(withdrawTargetId)
+
+  action afterWithdrawOp
+    match withdrawOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if editingId == res.targetId
+            editingId = ""
+            editingShortcode = ""
+          withdrawTargetId = ""
+          withdrawTargetCode = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  action reloadSubmissions
+    noticeText = ""
+    noticeIsError = false
+    refresh subRes
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="emoji-new-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="emoji-new-back"
+          image "symbol:back"
+        text (editingId != "" ? "申請を修正" : "カスタム絵文字を申請") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/emoji") aria-label="絵文字一覧" testId="emoji-new-header-browse"
+          image "symbol:emoji"
+        button press=openRoute("/emoji/packs") aria-label="絵文字パック" testId="emoji-new-header-packs"
+          image "symbol:package"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="emoji-new-notice")
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="センシティブ指定の絵文字申請は制限されています。通常の絵文字申請は審査後に公開されます。", badge="保護中", cardId="emoji-new-minor-note")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="emoji-new-profile-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (subRes.profile.trusted ? "申請ステータス（信頼ユーザー）" : "申請ステータス") font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=reloadSubmissions buttonStyle="borderless" aria-label="更新" testId="emoji-new-refresh"
+                image "symbol:refresh"
+            StatRow(label="承認・公開中", value=`${subRes.profile.approvedCount}個`)
+            StatRow(label="審査待ち", value=(subRes.profile.trusted ? "審査スキップ" : `${subRes.profile.pendingCount} / ${subRes.profile.maxPending}件`))
+            StatRow(label="画像サイズ上限", value=`${subRes.profile.maxImageKb} KB (${subRes.profile.minImageEdge}px以上)`)
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(editingId != "" ? "accent.fill" : "border.hairline") gap=10 min-width=0 testId="emoji-new-form-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text (editingId != "" ? `申請を編集 (${editingShortcode})` : "新しい絵文字を提案") font="-exact-headline" color="text.primary" flex="1 1 8rem" min-width=0
+              if editingId != ""
+                button press=cancelEdit buttonStyle="borderless" testId="emoji-new-cancel-edit"
+                  text "新規に戻る"
+
+            if subRes.profile.queueFull and editingId == ""
+              FeatureCard(title="審査待ち上限に達しています", subtitle=`審査待ちの申請は最大${subRes.profile.maxPending}件までです。既存の申請を取り下げるか、審査完了をお待ちください。`, badge="上限", cardId="emoji-new-queue-full")
+
+            text `ショートコード (${shortcodePreview})` font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0 testId="emoji-new-shortcode-preview"
+            row flex-wrap="wrap" align-items="center" gap=8 min-width=0
+              input type="text" value=nameInput input=editName submit=runCheckName maxlength=34 autocapitalize="none" autocorrect="off" spellcheck=false placeholder="neko_love（英小文字・数字・_ / 2〜32文字）" aria-label="ショートコード" flex="1 1 10rem" min-width=0 testId="emoji-new-name"
+              button press=runCheckName buttonStyle="bordered" disabled=busy testId="emoji-new-check-btn"
+                text (pending(checkOp) ? "確認中…" : "重複チェック")
+            if checkMessage != ""
+              ActionNotice(message=checkMessage, isError=(not checkAvailable), noticeId="emoji-new-check-notice")
+
+            text "画像アセットID (mediaRef)" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=mediaRefInput input=editMediaRef autocapitalize="none" autocorrect="off" spellcheck=false placeholder=(editingId != "" ? "変更する場合のみ新しいアセットIDを入力" : "例: asset_custom_emoji_01 (PNG/WebP/JPEG/GIF)") aria-label="画像アセットID" min-width=0 testId="emoji-new-media-ref"
+
+            text "カテゴリ" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            select value=categoryInput change=changeCategory aria-label="カテゴリ" min-width=0 testId="emoji-new-category"
+              option "カテゴリなし" value=""
+              for cat in subRes.categories key=cat.name
+                option `${cat.label} (${cat.emojiCount})` value=cat.name
+
+            text `検索エイリアス（スペースまたはカンマ区切り・最大${subRes.profile.maxAliases}個）` font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            input type="text" value=aliasesInput input=editAliases placeholder="例: ねこ cat にゃー" aria-label="エイリアス" min-width=0 testId="emoji-new-aliases"
+
+            text "ライセンス・クレジット（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+            textarea value=licenseInput input=editLicense rows=2 maxlength=1024 placeholder="例: 自作 / CC0 / ©制作者名" aria-label="ライセンス" min-width=0 testId="emoji-new-license"
+
+            if not isMinor
+              row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+                column flex="1 1 10rem" min-width=0 gap=2
+                  text "センシティブな絵文字としてマーク" font="-exact-subheadline" color="text.primary" min-width=0
+                  text "閲覧時にぼかし表示などの配慮が行われます" font="-exact-caption1" color="text.secondary" min-width=0
+                input type="checkbox" switch checked=sensitiveInput change=toggleSensitive aria-label="センシティブ設定" testId="emoji-new-sensitive"
+
+            button press=submitProposal buttonStyle="filled" testId="emoji-new-submit"
+              text (pending(submitOp) ? "送信中…" : (editingId != "" ? "修正して再提出する" : "絵文字を申請する"))
+
+          column gap=10 min-width=0 testId="emoji-new-submissions-section"
+            text `自分の申請履歴 (${subRes.submissions.length}件)` font="-exact-headline" color="text.primary" min-width=0
+            row flex-wrap="wrap" gap=8 min-width=0 testId="emoji-new-state-filters"
+              button press=setStateFilter("all") buttonStyle=(stateFilter == "all" ? "filled" : "bordered") testId="emoji-new-filter-all"
+                text "すべて"
+              button press=setStateFilter("pending") buttonStyle=(stateFilter == "pending" ? "filled" : "bordered") testId="emoji-new-filter-pending"
+                text "審査中"
+              button press=setStateFilter("approved") buttonStyle=(stateFilter == "approved" ? "filled" : "bordered") testId="emoji-new-filter-approved"
+                text "承認済み"
+              button press=setStateFilter("rejected") buttonStyle=(stateFilter == "rejected" ? "filled" : "bordered") testId="emoji-new-filter-rejected"
+                text "見送り"
+              button press=setStateFilter("disabled") buttonStyle=(stateFilter == "disabled" ? "filled" : "bordered") testId="emoji-new-filter-disabled"
+                text "停止中"
+
+            if pending(subRes) and subRes.submissions.length == 0
+              text "申請一覧を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="emoji-new-loading"
+            else if subRes.submissions.length == 0
+              EmptyState(symbol="symbol:compose", title="申請履歴がありません", message="上のフォームからカスタム絵文字を提案してみましょう。")
+            else
+              for s in subRes.submissions key=s.id
+                column padding=12 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId=`emoji-new-sub-${s.id}`
+                  row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                    if s.imageUrl != ""
+                      image s.imageUrl alt=s.shortcode width=44 height=44 object-fit="contain" border-radius=8
+                    else
+                      column padding=10 border-radius=8 background-color="surface.subtle" align-items="center" justify-content="center"
+                        image "symbol:emoji" font="-exact-title2" color="accent.fill" aria-hidden=true
+                    column flex="1 1 8rem" min-width=0 gap=2
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text s.shortcode font="-exact-headline" color="text.primary" min-width=0
+                        text s.stateLabel font="-exact-caption1" font-weight=700 color=(s.stateCode == "approved" ? "status.success" : (s.stateCode == "rejected" or s.stateCode == "disabled" ? "status.danger" : "accent.fill"))
+                      if s.category != "" or s.createdAtLabel != ""
+                        text `${s.category != "" ? `カテゴリ: ${s.category}` : "カテゴリなし"}${s.createdAtLabel != "" ? ` ・ ${s.createdAtLabel}` : ""}` font="-exact-caption1" color="text.secondary" min-width=0
+                      if s.aliasesText != ""
+                        text `エイリアス: ${s.aliasesText}` font="-exact-caption2" color="text.secondary" min-width=0
+                  if s.reviewNote != ""
+                    column padding=10 border-radius=10 background-color="surface.subtle" gap=2 min-width=0
+                      text "モデレーターからのメモ" font="-exact-caption2" font-weight=700 color="text.secondary"
+                      text s.reviewNote font="-exact-footnote" color="status.danger" min-width=0
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    button press=openRoute(`/emoji/${s.id != "" ? s.id : s.name}`) buttonStyle="bordered" testId=`emoji-new-sub-open-${s.id}`
+                      text "詳細"
+                    if s.canEdit
+                      button press=startEdit(s.id, s.name, s.shortcode, s.mediaRef, s.category, s.aliasesText, s.license, s.sensitive) buttonStyle="bordered" testId=`emoji-new-sub-edit-${s.id}`
+                        image "symbol:pencil" font-size="-exact-subheadline"
+                        text "編集"
+                      button press=askWithdraw(s.id, s.shortcode) buttonStyle="bordered" destructive=true disabled=busy testId=`emoji-new-sub-withdraw-${s.id}`
+                        text "取り下げる"
+
+      dialog id="emoji-new-withdraw-dialog" role="alertdialog" aria-label="申請を取り下げますか？"
+        text `${withdrawTargetCode} の申請を取り下げて削除します。この操作は元に戻せません。`
+        button press=confirmWithdraw destructive=true commandfor="emoji-new-withdraw-dialog" command="close" testId="emoji-new-withdraw-confirm"
+          text "取り下げる"
+        button commandfor="emoji-new-withdraw-dialog" command="close" testId="emoji-new-withdraw-cancel"
+          text "キャンセル"
+
+component EmojiPacksScreen
+  props
+    authGen: number
+    isMinor: bool
+    openRoute: action
+    back: action
+
+  state packFilter = "all"
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource packsRes = emojiLoadPacks(packFilter, isMinor, authGen) when authGen > 0 as shape EmojiPacksResult else empty()
+
+  mutation actOp as shape EmojiActionResult refreshes packsRes then afterActOp
+
+  derive busy = pending(actOp)
+  derive activeNotice = noticeText != "" ? noticeText : packsRes.error
+  derive activeIsError = noticeText != "" ? noticeIsError : (packsRes.error != "")
+
+  action setFilter(next: string)
+    noticeText = ""
+    noticeIsError = false
+    packFilter = next
+
+  action reloadPacks
+    noticeText = ""
+    noticeIsError = false
+    refresh packsRes
+
+  action installPack(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiInstallPack(packId)
+
+  action uninstallPack(packId: string)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiUninstallPack(packId)
+
+  action toggleFavoritePack(packId: string, currentlyFavorited: bool)
+    if packId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiToggleFavoritePack(packId, not currentlyFavorited)
+
+  action resetDeck
+    if not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiResetDeck()
+
+  action afterActOp
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="emoji-packs-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="emoji-packs-back"
+          image "symbol:back"
+        text "絵文字パック" role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openRoute("/emoji") aria-label="絵文字一覧" testId="emoji-packs-header-browse"
+          image "symbol:emoji"
+        button press=openRoute("/emoji/new") aria-label="絵文字を申請" testId="emoji-packs-header-new"
+          image "symbol:add"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="emoji-packs-notice")
+
+          column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="emoji-packs-deck-card"
+            row flex-wrap="wrap" align-items="center" justify-content="space-between" gap=8 min-width=0
+              text "マイデッキ（ピッカー優先表示）" font="-exact-headline" color="text.primary" flex="1 1 10rem" min-width=0
+              button press=reloadPacks buttonStyle="borderless" aria-label="更新" testId="emoji-packs-refresh"
+                image "symbol:refresh"
+            StatRow(label="登録絵文字 / 上限", value=`${packsRes.deckCount} / ${packsRes.deckMax}`)
+            StatRow(label="導入済みパック / お気に入り", value=`${packsRes.installedPacksCount} / ${packsRes.favoritePacksCount}`)
+            if not packsRes.deckIsDefault
+              button press=resetDeck buttonStyle="bordered" disabled=busy testId="emoji-packs-reset-deck"
+                text "デッキを初期設定に戻す"
+
+          row flex-wrap="wrap" gap=8 min-width=0 testId="emoji-packs-filters"
+            button press=setFilter("all") buttonStyle=(packFilter == "all" ? "filled" : "bordered") testId="emoji-packs-filter-all"
+              text `すべて (${packsRes.allPacksCount})`
+            button press=setFilter("installed") buttonStyle=(packFilter == "installed" ? "filled" : "bordered") testId="emoji-packs-filter-installed"
+              text `追加済み (${packsRes.installedPacksCount})`
+            button press=setFilter("favorites") buttonStyle=(packFilter == "favorites" ? "filled" : "bordered") testId="emoji-packs-filter-favorites"
+              text `お気に入り (${packsRes.favoritePacksCount})`
+
+          if isMinor
+            FeatureCard(title="未成年保護モード", subtitle="センシティブ絵文字のプレビューはパック内でも自動的に非表示になります。", badge="保護中", cardId="emoji-packs-minor-card")
+
+          if pending(packsRes) and packsRes.packs.length == 0
+            text "絵文字パックを読み込み中…" font="-exact-subheadline" color="text.secondary" testId="emoji-packs-loading"
+          else if packsRes.packs.length == 0
+            EmptyState(symbol="symbol:package", title="該当するパックがありません", message="パックを追加またはお気に入り登録すると、ここに表示されます。")
+              if packFilter != "all"
+                button press=setFilter("all") buttonStyle="bordered" testId="emoji-packs-empty-all"
+                  text "すべてのパックを表示"
+              else
+                button press=openRoute("/emoji") buttonStyle="filled" testId="emoji-packs-empty-browse"
+                  text "絵文字一覧を見る"
+          else
+            column gap=10 min-width=0 testId="emoji-packs-list"
+              for p in packsRes.packs key=p.id
+                column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color=(p.installed ? "accent.fill" : "border.hairline") gap=10 min-width=0 testId=`emoji-packs-card-${p.id}`
+                  row flex-wrap="wrap" align-items="center" gap=10 min-width=0
+                    if p.coverImageUrl != ""
+                      image p.coverImageUrl alt=p.name width=52 height=52 object-fit="contain" border-radius=10
+                    else
+                      column padding=12 border-radius=10 background-color="surface.subtle" align-items="center" justify-content="center"
+                        image "symbol:package" font="-exact-title2" color="accent.fill" aria-hidden=true
+                    column flex="1 1 10rem" min-width=0 gap=4
+                      row flex-wrap="wrap" align-items="center" gap=6 min-width=0
+                        text p.name font="-exact-headline" color="text.primary" min-width=0
+                        if p.installed
+                          text "追加済み" font="-exact-caption2" font-weight=700 color="status.success"
+                        if p.favorited
+                          text "★お気に入り" font="-exact-caption2" font-weight=700 color="accent.fill"
+                      text p.description font="-exact-caption1" color="text.secondary" min-width=0
+                      text `${p.emojiCount}個（デッキ収録: ${p.installedCount}個）` font="-exact-caption2" color="text.secondary" min-width=0
+                  if p.previewEmojis.length > 0
+                    row flex-wrap="wrap" gap=8 min-width=0 testId=`emoji-packs-previews-${p.id}`
+                      for pe in p.previewEmojis key=(pe.id != "" ? pe.id : pe.shortcode)
+                        button press=openRoute(emojiDetailRoute(pe)) buttonStyle="bordered" testId=`emoji-packs-preview-${p.id}-${pe.name}`
+                          text pe.shortcode
+                  row flex-wrap="wrap" gap=8 min-width=0
+                    if p.installed
+                      button press=uninstallPack(p.id) buttonStyle="bordered" destructive=true disabled=busy testId=`emoji-packs-uninstall-${p.id}`
+                        text "デッキから外す"
+                    else
+                      button press=installPack(p.id) buttonStyle="filled" testId=`emoji-packs-install-${p.id}`
+                        image "symbol:add" font-size="-exact-subheadline"
+                        text "パックを追加"
+                    button press=toggleFavoritePack(p.id, p.favorited) buttonStyle=(p.favorited ? "filled" : "bordered") testId=`emoji-packs-fav-${p.id}`
+                      image (p.favorited ? "symbol:star-fill" : "symbol:star") font-size="-exact-subheadline"
+                      text (p.favorited ? "お気に入り済" : "お気に入り")
+
+component EmojiDetailScreen
+  props
+    authGen: number
+    isMinor: bool
+    itemId: string
+    openRoute: action
+    back: action
+
+  state revealSensitive = false
+  state copiedNotice = ""
+  state reportCategory = "copyright"
+  state reportReason = ""
+  state noticeText = ""
+  state noticeIsError = false
+
+  resource detailRes = emojiLoadDetail(itemId, isMinor, authGen) when authGen > 0 and itemId != "" as shape EmojiDetailResult else empty()
+
+  mutation actOp as shape EmojiActionResult refreshes detailRes then afterActOp
+
+  derive busy = pending(actOp)
+  derive emojiId = detailRes.emoji.id != "" ? detailRes.emoji.id : itemId
+  derive activeNotice = noticeText != "" ? noticeText : (copiedNotice != "" ? copiedNotice : detailRes.error)
+  derive activeIsError = noticeText != "" ? noticeIsError : (copiedNotice != "" ? false : (detailRes.error != ""))
+
+  action reloadDetail
+    noticeText = ""
+    noticeIsError = false
+    copiedNotice = ""
+    refresh detailRes
+
+  action toggleRevealSensitive
+    if not isMinor
+      revealSensitive = not revealSensitive
+
+  action copyShortcode
+    if detailRes.emoji.shortcode != ""
+      copyText(detailRes.emoji.shortcode)
+      copiedNotice = `${detailRes.emoji.shortcode} をコピーしました！`
+
+  action toggleFavorite
+    if detailRes.emoji.shortcode != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      copiedNotice = ""
+      send actOp = emojiToggleFavoriteEmoji(detailRes.emoji.shortcode, not detailRes.favorited)
+
+  action markUsed
+    if detailRes.emoji.shortcode != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      copiedNotice = ""
+      send actOp = emojiRecordUse(detailRes.emoji.shortcode)
+
+  action withdrawSubmission
+    if emojiId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiWithdrawProposal(emojiId)
+
+  action openReportModal
+    reportCategory = "copyright"
+    reportReason = ""
+    showModal("emoji-detail-report-dialog")
+
+  action setReportCategory(v: string)
+    reportCategory = v
+
+  action editReportReason(v: string)
+    reportReason = v
+
+  action submitReport
+    if emojiId != "" and not busy
+      noticeText = ""
+      noticeIsError = false
+      send actOp = emojiReportEmoji(emojiId, reportCategory, reportReason)
+      close("emoji-detail-report-dialog")
+
+  action afterActOp
+    match actOp
+      case some(res)
+        if res.ok
+          noticeText = res.message
+          noticeIsError = false
+          if res.action == "report"
+            reportReason = ""
+        else
+          noticeText = res.error
+          noticeIsError = true
+      case none
+        noticeText = ""
+
+  view
+    column flex=1 min-height=0 min-width=0 background-color="surface.page" testId="emoji-detail-screen"
+      header display="flex" flex-wrap="wrap" align-items="center" gap=8 padding="8px 16px"
+        button press=back aria-label="戻る" testId="emoji-detail-back"
+          image "symbol:back"
+        text (detailRes.emoji.shortcode != "" ? detailRes.emoji.shortcode : "絵文字詳細") role="heading" aria-level=2 flex="1 1 8rem" min-width=0
+        button press=openReportModal aria-label="この絵文字を通報" testId="emoji-detail-header-report"
+          image "symbol:alert"
+        button press=openRoute("/emoji/packs") aria-label="絵文字パック" testId="emoji-detail-header-packs"
+          image "symbol:package"
+      scroll flex=1 min-height=0
+        column padding=16 gap=12 min-width=0
+          ActionNotice(message=activeNotice, isError=activeIsError, noticeId="emoji-detail-notice")
+
+          if pending(detailRes) and not detailRes.found
+            text "絵文字の詳細を読み込み中…" font="-exact-subheadline" color="text.secondary" testId="emoji-detail-loading"
+          else if not detailRes.found
+            EmptyState(symbol="symbol:emoji", title="絵文字が見つかりません", message="削除されたか、まだ公開されていない可能性があります。")
+              button press=openRoute("/emoji") buttonStyle="filled" testId="emoji-detail-notfound-browse"
+                text "絵文字一覧へ戻る"
+          else
+            column padding=16 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=12 align-items="center" min-width=0 testId="emoji-detail-hero"
+              if detailRes.sensitiveBlocked
+                column padding=16 border-radius=14 background-color="surface.subtle" align-items="center" gap=6 min-width=0 testId="emoji-detail-sensitive-blocked"
+                  image "symbol:lock" font="-exact-title1" color="status.danger" aria-hidden=true
+                  text "未成年保護モードにより非表示" font="-exact-footnote" font-weight=700 color="status.danger"
+              else if detailRes.emoji.sensitive and not revealSensitive
+                column padding=16 border-radius=14 background-color="surface.subtle" align-items="center" gap=8 min-width=0 testId="emoji-detail-sensitive-hidden"
+                  image "symbol:lock" font="-exact-title1" color="text.secondary" aria-hidden=true
+                  text "センシティブ指定の絵文字です" font="-exact-footnote" color="text.secondary"
+                  button press=toggleRevealSensitive buttonStyle="bordered" testId="emoji-detail-reveal-btn"
+                    text "表示する"
+              else
+                if detailRes.emoji.imageUrl != ""
+                  image detailRes.emoji.imageUrl alt=detailRes.emoji.shortcode width=96 height=96 object-fit="contain" border-radius=14 testId="emoji-detail-image"
+                else
+                  column padding=16 border-radius=14 background-color="surface.subtle" align-items="center" justify-content="center"
+                    image "symbol:emoji" font="-exact-large-title" color="accent.fill" aria-hidden=true
+                if detailRes.emoji.sensitive and revealSensitive
+                  button press=toggleRevealSensitive buttonStyle="borderless" testId="emoji-detail-hide-btn"
+                    text "また隠す"
+
+              text detailRes.emoji.shortcode font="-exact-title2" font-weight=700 color="text.primary" min-width=0 testId="emoji-detail-shortcode"
+
+              row flex-wrap="wrap" justify-content="center" gap=6 min-width=0 testId="emoji-detail-flags"
+                if detailRes.stateLabel != "" and detailRes.stateCode != "approved"
+                  text detailRes.stateLabel font="-exact-caption1" font-weight=700 color="status.danger"
+                if detailRes.emoji.animated
+                  text "うごく" font="-exact-caption1" font-weight=700 color="accent.fill"
+                if detailRes.emoji.sensitive
+                  text "センシティブ" font="-exact-caption1" font-weight=700 color="status.danger"
+                if detailRes.emoji.localOnly
+                  text "サーバー限定" font="-exact-caption1" color="text.secondary"
+
+              row flex-wrap="wrap" justify-content="center" gap=8 min-width=0 testId="emoji-detail-actions"
+                button press=copyShortcode buttonStyle="bordered" testId="emoji-detail-copy-btn"
+                  image "symbol:copy" font-size="-exact-subheadline"
+                  text "ショートコードをコピー"
+                button press=toggleFavorite buttonStyle=(detailRes.favorited ? "filled" : "bordered") testId="emoji-detail-fav-btn"
+                  image (detailRes.favorited ? "symbol:heart-fill" : "symbol:heart") font-size="-exact-subheadline"
+                  text (detailRes.favorited ? "お気に入り済" : "お気に入り")
+                button press=markUsed buttonStyle="bordered" disabled=busy testId="emoji-detail-use-btn"
+                  image "symbol:history" font-size="-exact-subheadline"
+                  text "最近に記録"
+                button press=openReportModal buttonStyle="bordered" testId="emoji-detail-report-btn"
+                  image "symbol:alert" font-size="-exact-subheadline"
+                  text (detailRes.reportedInSession ? "通報済み" : "通報する")
+                button press=reloadDetail buttonStyle="borderless" aria-label="更新" testId="emoji-detail-refresh"
+                  image "symbol:refresh"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="emoji-detail-summary-card"
+              text "使い方・プレビュー" font="-exact-headline" color="text.primary" min-width=0
+              text `投稿やリアクションで「${detailRes.emoji.shortcode}」と入力すると表示されます。` font="-exact-footnote" color="text.secondary" min-width=0
+              column padding=10 border-radius=10 background-color="surface.subtle" min-width=0
+                text `やっほー ${detailRes.emoji.shortcode} きょうもいい日！` font="-exact-subheadline" color="text.primary" min-width=0 testId="emoji-detail-sample-line"
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=6 min-width=0 testId="emoji-detail-meta-card"
+              text "制作者・パック情報" font="-exact-headline" color="text.primary" min-width=0
+              StatRow(label="制作者", value=(detailRes.authorHandle != "" ? `${detailRes.authorName} (@${detailRes.authorHandle})` : detailRes.authorName))
+              if detailRes.authorHandle != ""
+                button press=openRoute(`/u/${detailRes.authorHandle}`) buttonStyle="borderless" testId="emoji-detail-author-profile"
+                  text `@${detailRes.authorHandle} のプロフィールを見る`
+              StatRow(label="パック・カテゴリ", value=detailRes.packName)
+              button press=openRoute("/emoji/packs") buttonStyle="borderless" testId="emoji-detail-open-packs"
+                text "パック一覧を見る"
+              StatRow(label="ライセンス", value=(detailRes.license != "" ? detailRes.license : "なし"))
+              if detailRes.emoji.addedAtLabel != "" or detailRes.createdAtLabel != ""
+                StatRow(label="追加日", value=(detailRes.emoji.addedAtLabel != "" ? detailRes.emoji.addedAtLabel : detailRes.createdAtLabel))
+              if detailRes.useCount > 0
+                StatRow(label="使用回数", value=`${detailRes.useCount}回`)
+
+            column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="border.hairline" gap=8 min-width=0 testId="emoji-detail-aliases-card"
+              text "エイリアス（検索ワード）" font="-exact-headline" color="text.primary" min-width=0
+              if detailRes.emoji.aliases.length == 0
+                text "登録されているエイリアスはありません。" font="-exact-footnote" color="text.secondary" min-width=0
+              else
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for al in detailRes.emoji.aliases key=al
+                    column padding="6px 10px" border-radius=10 background-color="surface.subtle" min-width=0
+                      text al font="-exact-caption1" font-weight=600 color="text.primary" min-width=0
+
+            if detailRes.canEdit
+              column padding=14 border-radius=14 background-color="surface.card" border-width=1 border-style="solid" border-color="accent.fill" gap=8 min-width=0 testId="emoji-detail-owner-card"
+                text "申請管理" font="-exact-headline" color="text.primary" min-width=0
+                if detailRes.reviewNote != ""
+                  text `モデレーターメモ: ${detailRes.reviewNote}` font="-exact-footnote" color="status.danger" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  button press=openRoute("/emoji/new") buttonStyle="bordered" testId="emoji-detail-owner-edit"
+                    text "申請一覧・編集へ"
+                  button commandfor="emoji-detail-withdraw-dialog" command="show-modal" buttonStyle="bordered" destructive=true disabled=busy testId="emoji-detail-owner-withdraw"
+                    text "申請を取り下げる"
+
+            if detailRes.authorEmojis.length > 0
+              column gap=8 min-width=0 testId="emoji-detail-author-others"
+                text `${detailRes.authorName} のほかの絵文字` font="-exact-headline" color="text.primary" min-width=0
+                row flex-wrap="wrap" gap=8 min-width=0
+                  for ae in detailRes.authorEmojis key=(ae.id != "" ? ae.id : ae.name)
+                    button press=openRoute(emojiDetailRoute(ae)) buttonStyle="bordered" testId=`emoji-detail-sibling-${ae.name}`
+                      text ae.shortcode
+
+      dialog id="emoji-detail-withdraw-dialog" role="alertdialog" aria-label="申請を取り下げますか？"
+        text `${detailRes.emoji.shortcode} の申請を取り下げて削除します。`
+        button press=withdrawSubmission destructive=true commandfor="emoji-detail-withdraw-dialog" command="close" testId="emoji-detail-withdraw-confirm"
+          text "取り下げる"
+        button commandfor="emoji-detail-withdraw-dialog" command="close" testId="emoji-detail-withdraw-cancel"
+          text "キャンセル"
+
+      dialog id="emoji-detail-report-dialog" aria-label="カスタム絵文字を通報" width="100%" max-width="32rem" box-sizing="border-box" padding=16 background-color="surface.card" border-radius=16
+        column gap=12 min-width=0
+          text "カスタム絵文字を通報" font="-exact-headline" color="text.primary" min-width=0
+          text `対象: ${detailRes.emoji.shortcode != "" ? detailRes.emoji.shortcode : emojiId}` font="-exact-footnote" color="text.secondary" min-width=0
+          text "通報の理由" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          select value=reportCategory change=setReportCategory aria-label="通報の理由" min-width=0 testId="emoji-detail-report-category"
+            option "著作権の侵害・無断転載" value="copyright"
+            option "スパム・迷惑行為" value="spam"
+            option "いやがらせ・いじめ" value="harassment"
+            option "差別・ヘイトスピーチ" value="hate"
+            option "性的なコンテンツ" value="sexual"
+            option "暴力的・危険な表現" value="violence"
+            option "自傷・自殺の助長" value="self_harm"
+            option "違法・危険な行為" value="illegal"
+            option "なりすまし" value="impersonation"
+            option "その他" value="other"
+          text "詳しい状況（任意）" font="-exact-footnote" font-weight=600 color="text.secondary" min-width=0
+          textarea value=reportReason input=editReportReason rows=3 maxlength=1000 placeholder="問題の詳細があれば記入してください" aria-label="通報の詳細" min-width=0 testId="emoji-detail-report-reason"
+          row flex-wrap="wrap" gap=8 justify-content="flex-end" min-width=0
+            button commandfor="emoji-detail-report-dialog" command="close" buttonStyle="bordered" testId="emoji-detail-report-cancel"
+              text "キャンセル"
+            button press=submitReport buttonStyle="filled" testId="emoji-detail-report-submit"
+              text "通報を送信"
