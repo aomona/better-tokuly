@@ -1,0 +1,59 @@
+# SDK: Julia: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Julia"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/julia/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-julia.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/julia/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-julia.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-julia:
+    name: "SDK: Julia"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Generated from sdk/catalog + sdk/ir: prove the committed files are current.
+      - run: python3 sdk/julia/gen/generate.py
+      - run: git diff --exit-code -- sdk/julia/src
+      - uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9 # v2
+        with:
+          version: '1.10'
+      - name: Install the locked dependencies
+        run: julia --project=sdk/julia -e 'using Pkg; Pkg.instantiate()'
+      - name: Contract-equivalent tests (against sdk/contract vectors)
+        run: julia --project=sdk/julia sdk/julia/test/runtests.jl
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+        working-directory: sdk/typescript
+      - run: pnpm install --frozen-lockfile
+        working-directory: sdk/contract
+      - run: pnpm validate
+        working-directory: sdk/contract
