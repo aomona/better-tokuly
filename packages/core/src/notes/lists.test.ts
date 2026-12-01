@@ -1,10 +1,10 @@
 import { QueryClient } from "@tanstack/query-core";
-import { create, notes } from "@tokuly/api";
+import { create, type MessageInitShape, notes } from "@tokuly/api";
 import { describe, expect, it } from "vitest";
 import { listKeys, notesKeys } from "./keys";
 import { resetListTimeline, storeList } from "./lists";
 
-const list = (fields: Partial<notes.NoteList>) =>
+const list = (fields: MessageInitShape<typeof notes.NoteListSchema>) =>
   create(notes.NoteListSchema, { id: "l1", name: "友達", ...fields });
 
 describe("storeList", () => {
