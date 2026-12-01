@@ -1,0 +1,53 @@
+# SDK: Kotlin: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Kotlin"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/kotlin/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-kotlin.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/kotlin/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-kotlin.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-kotlin:
+    name: "SDK: Kotlin"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Generates the protobuf-Java and typed service clients at build time
+      # (pinned toolchains, fetched on demand), then runs the unit tests plus
+      # the contract tests driven by sdk/contract/cases.json.
+      - run: bash sdk/kotlin/scripts/build.sh
+      # Nothing generated is committed: CoverageTest (inside build.sh) proves
+      # the generated surface matches sdk/catalog/rpcs.json, and the tracked
+      # tree must be untouched by the build.
+      - name: Tracked tree is clean after regeneration
+        run: |
+          git diff --exit-code -- sdk/kotlin
+          test -z "$(git status --porcelain=v1 --untracked-files=normal -- sdk/kotlin)"
