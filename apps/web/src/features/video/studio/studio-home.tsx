@@ -11,7 +11,6 @@ import {
   Pencil,
   Play,
   Plus,
-  Star,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -24,9 +23,11 @@ import { Menu, type MenuAction } from "#/components/ui/menu";
 import { EmptyState, Skeleton } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
 import { useHeldCount } from "#/features/comments";
+import { ChannelHeading } from "#/features/creator-studio/channel-heading";
 import { ChannelPicker } from "#/features/creator-studio/channel-picker";
 import { useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { StudioPage } from "#/features/creator-studio/studio-page";
+import { StudioWelcome } from "#/features/creator-studio/studio-welcome";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import {
@@ -38,13 +39,13 @@ import {
   videoKeys,
 } from "../api";
 import { formatCount } from "../format";
-import { ChannelAvatar, ChannelName, Thumbnail } from "../video-card";
+import { Thumbnail } from "../video-card";
 import { VideoStateChips } from "./shared";
 
 const { VideoStatus, ProcessingState } = video;
 
 /**
- * `/studio`: the creator's home. Without a channel it explains the three
+ * `/studio/videos`: the creator's home. Without a channel it explains the three
  * steps to a first video; with one it shows the channel, the shortcuts
  * (upload, analytics, comments) and every video with its state.
  */
@@ -55,7 +56,7 @@ export function StudioHome() {
 
   if (query.isPending) {
     return (
-      <StudioPage format="video" title={t("studio.title")} back="/watch">
+      <StudioPage format="video" title={t("studio.title")} back="/studio">
         <Skeleton className="h-28 rounded-card" />
         <Skeleton className="mt-4 h-64 rounded-card" />
       </StudioPage>
@@ -63,68 +64,19 @@ export function StudioHome() {
   }
   if (query.isError) {
     return (
-      <StudioPage format="video" title={t("studio.title")} back="/watch">
+      <StudioPage format="video" title={t("studio.title")} back="/studio">
         <EmptyState emoji="😵‍💫" title={errorMessage(query.error, { namespace: "video" })} />
       </StudioPage>
     );
   }
   const summary = channel?.summary;
-  if (!channel || !summary) return <Welcome />;
+  if (!channel || !summary) return <StudioWelcome format="video" />;
 
   return (
-    <StudioPage format="video" title={t("studio.title")} back="/watch">
+    <StudioPage format="video" title={t("studio.title")} back="/studio">
       <ChannelPicker channels={channels} selectedId={summary.id} />
 
-      <section
-        className="sticker mt-3 flex flex-col gap-4 rounded-card bg-surface p-4 sm:flex-row sm:items-center"
-        data-testid="studio-channel"
-      >
-        <ChannelAvatar channel={summary} size="lg" outlined />
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-xl font-black">
-            <ChannelName channel={summary} className="max-w-full" />
-            {channel.viewer?.isDefault && (
-              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-sun px-2.5 text-xs font-black text-[#17122b]">
-                <Star className="size-3.5 fill-current" />
-                {t("studio.defaultChannel")}
-              </span>
-            )}
-          </p>
-          <p className="flex flex-wrap gap-x-3 text-sm font-bold text-ink-soft">
-            <span>@{summary.handle}</span>
-            <span>
-              {t("channel.subscribers", {
-                count: Number(summary.subscriberCount),
-                formatted: formatCount(summary.subscriberCount),
-              })}
-            </span>
-            <span>
-              {t("card.views", {
-                count: Number(channel.viewCount),
-                formatted: formatCount(channel.viewCount),
-              })}
-            </span>
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/c/$handle"
-            params={{ handle: summary.handle }}
-            className="pressable sticker-sm inline-flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-sm font-bold"
-          >
-            <Eye className="size-4" />
-            {t("studio.viewChannel")}
-          </Link>
-          <Link
-            to="/studio/channels/$channelId"
-            params={{ channelId: summary.id }}
-            className="pressable sticker-sm inline-flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-sm font-bold"
-          >
-            <Pencil className="size-4" />
-            {t("actions.edit")}
-          </Link>
-        </div>
-      </section>
+      <ChannelHeading channel={channel} />
 
       <nav
         className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4"
@@ -190,42 +142,6 @@ function Shortcut({
       </span>
       <span className="truncate text-sm font-black">{label}</span>
     </Link>
-  );
-}
-
-/** What someone without a channel sees: the three steps to a first video. */
-function Welcome() {
-  const { t } = useTranslation("video");
-  const steps = ["studio.welcome.step1", "studio.welcome.step2", "studio.welcome.step3"] as const;
-  return (
-    <StudioPage format="video" title={t("studio.title")} back="/watch">
-      <section className="sticker rounded-card bg-surface p-6 text-center">
-        <p className="animate-float text-6xl" aria-hidden>
-          🎬
-        </p>
-        <h2 className="mt-3 text-2xl font-black">{t("studio.welcome.title")}</h2>
-        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-soft">
-          {t("studio.welcome.lead")}
-        </p>
-        <ol className="mx-auto mt-6 flex max-w-sm flex-col gap-3 text-left">
-          {steps.map((key, index) => (
-            <li key={key} className="flex items-center gap-3 rounded-2xl bg-surface-2 p-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-ink bg-lime font-black text-[#17122b]">
-                {index + 1}
-              </span>
-              <span className="font-bold">{t(key)}</span>
-            </li>
-          ))}
-        </ol>
-        <Link
-          to="/studio/channels/new"
-          className="pressable sticker mt-6 inline-flex h-14 items-center gap-2 rounded-full bg-brand px-7 text-lg font-bold text-on-brand"
-        >
-          <Plus className="size-5" />
-          {t("studio.welcome.action")}
-        </Link>
-      </section>
-    </StudioPage>
   );
 }
 

@@ -21,6 +21,13 @@ test("the video, shorts and live studios keep the selected channel across naviga
   await expect(channel).toHaveAttribute("aria-pressed", "true");
 
   const formats = page.getByRole("navigation", { name: "スタジオ", exact: true });
+  await expect(formats.getByRole("link", { name: "概要", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await formats.getByRole("link", { name: "動画", exact: true }).click();
+  await expect(page).toHaveURL(/\/studio\/videos$/);
+  await expect(channel).toHaveAttribute("aria-pressed", "true");
   await formats.getByRole("link", { name: "ショート", exact: true }).click();
   await expect(page).toHaveURL(/\/shorts\/studio$/);
   await expect(channel).toHaveAttribute("aria-pressed", "true");

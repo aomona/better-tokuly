@@ -15,7 +15,7 @@ export function AnalyticsScreen() {
   const channelId = channel?.summary?.id;
 
   return (
-    <Page title={t("studio.analytics.title")} back="/studio" wide>
+    <Page title={t("studio.analytics.title")} back="/studio/videos" wide>
       {query.isPending ? (
         <Skeleton className="h-96 rounded-card" />
       ) : !channelId ? (
