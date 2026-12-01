@@ -1,0 +1,7 @@
+# Nim build artifacts
+nimcache/
+*.out
+tests/test_contract
+examples/basic
+htmldocs/
+.nimble/
