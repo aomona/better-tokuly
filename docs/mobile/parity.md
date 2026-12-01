@@ -127,3 +127,26 @@ web (or its "more" web screen). Web-only by decision are listed as such.
 | `emoji`, `emoji/$name` | `emoji/index`, `emoji/[name]` | 機能が足りない | not yet audited |
 | `emoji/my-deck` | web screen | ない | |
 | `emoji/new-emoji`, `emoji/submissions`, `emoji/submissions/$emojiId` | web screen | ない | |
+
+## Shorts, stories, recap
+
+| web route | app screen | status | note |
+|---|---|---|---|
+| `/shorts` (the three feeds) | `(tabs)/shorts` | 機能が足りない | swiping, likes, comments, sharing and sound are native; saving, the more menu (not interested, remix, duet, the remixes of a short, report, an own short's edit and numbers), copying the link and sharing to a chat are missing |
+| `/shorts/$shortId` | `shorts/watch` | 揃ってる | the feed opened on a short, in the list it came from |
+| `/shorts/new` | `shorts/new` | 機能が足りない | recording or picking, trimming, caption with hashtags, the channel (or making one on the web), the sound, every audience, comments, remix and duet permissions, notifying subscribers, a link starting it from a sound, a remix or a tag, and asking before leaving are native; the cover (a frame or a picture) and starting from a clip are missing |
+| `/shorts/saved` | — | ない | saved and liked shorts |
+| `/shorts/studio` | `shorts/mine` | 劣る | a plain grid with the failed ones listed; the channel and status filters, pinning, deleting, editing and the numbers of each short are missing |
+| `/shorts/studio/$shortId` | — | ない | edit a short: caption, sound, cover, audience, delete |
+| `/shorts/studio/analytics` | — | ない | the channel's or one short's numbers |
+| `/shorts/tags` | — | ない | trending hashtags |
+| `/shorts/tags/$tag` | `shorts/tag/[tag]` | 機能が足りない | the sort (top, recent) and posting with the tag are missing |
+| `/sound/$soundId` | `shorts/sound/[id]` | 機能が足りない | the origin short, "use this sound" and the origin being gone are missing |
+| a creator's shorts (profile, channel tab) | — | ない | the shorts on a profile and a channel's tab with its sort |
+| `/stories/$storyId` | `stories/[userId]` | 機能が足りない | a story's own address (notifications, reports) opens its reel; the app only opens a person's reel |
+| the story viewer | `stories/[userId]` | 機能が足りない | watching, reactions, replies, who watched and deleting are native; reporting, adding to or editing a highlight and previous/next by tap zones' labels are missing |
+| the story composer | `stories/new` | 機能が足りない | pictures and videos, captions, title, audience and picking close friends are native; reordering and searching the friends are missing |
+| `/stories/archive` | — | ない | the calendar of past stories and their highlights |
+| highlights (profile) | — | ない | making, editing, ordering and deleting them; viewing them on a profile |
+| `/recap` | — (web screen) | ない | the month's or year's cards and the share picture |
+| `/recap/$period` | — (web screen) | ない | goes to `/recap?p=` |

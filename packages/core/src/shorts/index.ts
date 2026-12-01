@@ -6,7 +6,19 @@
  * load, and labels.
  * The player, gestures, studio and feeds' query wiring stay in each app.
  */
+
 export { forgetShorts, patchShortEverywhere, patchViewer, removeShortEverywhere } from "./cache";
+export {
+  type CreateSearch,
+  circleOf,
+  DEFAULT_SETTINGS,
+  type ShortSettings,
+  type SoundChoice,
+  soundInput,
+  VISIBILITIES,
+  validateCreateSearch,
+  visibilityKey,
+} from "./compose";
 export { shortKeys } from "./keys";
 export {
   type FeedEntry,

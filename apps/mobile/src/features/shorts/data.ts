@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { create, shorts } from "@tokuly/api";
+import { create, shorts, video } from "@tokuly/api";
 import { nextCursor } from "@tokuly/core/query";
 import {
   type FeedContext,
@@ -18,6 +18,7 @@ import {
   type Stay,
   shortKeys,
 } from "@tokuly/core/shorts";
+import { videoKeys } from "@tokuly/core/video";
 import { Share } from "react-native";
 import { api } from "#/lib/api";
 
@@ -74,10 +75,40 @@ export function useHashtag(tag: string) {
   });
 }
 
-export function useSound(soundId: string) {
+export function useSound(soundId: string | undefined) {
   return useQuery({
-    queryKey: shortKeys.sound(soundId),
-    queryFn: async () => (await discoveryClient().getSound({ soundId })).sound,
+    queryKey: shortKeys.sound(soundId ?? ""),
+    queryFn: async () => (await discoveryClient().getSound({ soundId: soundId ?? "" })).sound,
+    enabled: Boolean(soundId),
+  });
+}
+
+/** One short by its ID or short ID (a remix is made of it). */
+export function useShort(shortId: string | undefined) {
+  return useQuery({
+    queryKey: shortKeys.short(shortId ?? ""),
+    queryFn: async () => (await shortClient().getShort({ shortId: shortId ?? "" })).short!,
+    enabled: Boolean(shortId),
+    retry: false,
+  });
+}
+
+/** The signed-in person's channels, default first: a short is posted to one of them. */
+export function useMyChannels() {
+  return useQuery({
+    queryKey: videoKeys.myChannels,
+    queryFn: () => api().service(video.ChannelService).listMyChannels({}),
+    staleTime: 60_000,
+  });
+}
+
+/** Sounds to attach to a new short, the ones in use first. */
+export function useSoundSuggestions(query: string, enabled: boolean) {
+  return useQuery({
+    queryKey: shortKeys.soundSuggestions(query),
+    queryFn: async () => (await discoveryClient().suggestSounds({ query, limit: 8 })).sounds,
+    enabled,
+    staleTime: 60_000,
   });
 }
 

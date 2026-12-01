@@ -1,4 +1,5 @@
 import { common } from "@tokuly/api";
+import { circleOf, DEFAULT_SETTINGS, visibilityKey } from "@tokuly/core/shorts";
 import enLive from "@tokuly/i18n/en/live";
 import enShorts from "@tokuly/i18n/en/shorts";
 import enVideo from "@tokuly/i18n/en/video";
@@ -7,7 +8,6 @@ import jaShorts from "@tokuly/i18n/ja/shorts";
 import jaVideo from "@tokuly/i18n/ja/video";
 import { describe, expect, it } from "vitest";
 import { VISIBILITIES as STREAM_VISIBILITIES } from "../live/labels";
-import { circleOf, DEFAULT_SETTINGS, visibilityKey } from "../shorts/studio/settings-fields";
 import { circleChoice } from "./audience";
 import { audienceNote } from "./description";
 import { VIDEO_VISIBILITIES, visibilityOption } from "./labels";

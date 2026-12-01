@@ -268,6 +268,7 @@ export default {
     leaveTitle: "Stop posting?",
     leaveBody: "The video you chose and what you wrote will be lost.",
     leave: "Leave",
+    keepEditing: "Keep editing",
     clips: {
       title: "Choose a clip",
       empty: "No clips yet",

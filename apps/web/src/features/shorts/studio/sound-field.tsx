@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { shorts } from "@tokuly/api";
-import { soundTitle } from "@tokuly/core/shorts";
+import { type SoundChoice, soundTitle } from "@tokuly/core/shorts";
 import { Music2, X } from "lucide-react";
 import { useState } from "react";
 import { TextField } from "#/components/ui/field";
@@ -10,33 +10,6 @@ import { compactCount } from "#/features/engagement";
 import { useTranslation } from "#/lib/use-translation";
 import { discoveryClient, shortKeys } from "../api";
 import { ChoiceChips } from "../sort-chips";
-
-/** What a new short is set to. */
-export type SoundChoice =
-  /** The video's own audio, which becomes an original sound; `title` names it (optional). */
-  | { kind: "own"; title: string }
-  /** A sound that already exists: another short's, or a named track. */
-  | { kind: "existing"; sound: shorts.Sound }
-  /** A track from outside Tokuly, by name. */
-  | { kind: "external"; title: string; artist: string };
-
-/** The choice as the API takes it. `undefined` leaves it to the server (an original sound of its own). */
-export function soundInput(choice: SoundChoice):
-  | { sound: { case: "soundId" | "originalTitle"; value: string } }
-  | {
-      sound: { case: "external"; value: { title: string; artist: string } };
-    }
-  | undefined {
-  if (choice.kind === "existing") return { sound: { case: "soundId", value: choice.sound.id } };
-  if (choice.kind === "external") {
-    const title = choice.title.trim();
-    return title
-      ? { sound: { case: "external", value: { title, artist: choice.artist.trim() } } }
-      : undefined;
-  }
-  const title = choice.title.trim();
-  return title ? { sound: { case: "originalTitle", value: title } } : undefined;
-}
 
 /** Sound attribution of a new short: its own audio, a sound picked from the ones in use, or a track by name. */
 export function SoundField({

@@ -44,6 +44,17 @@ export interface ShortDraft {
   /** VISIBILITY_CIRCLE: which of the creator's circles. */
   circleId: string;
   commentsEnabled: boolean;
+  /** The channel it is posted to; empty (or not there) is the account's default one. */
+  channelId?: string;
+  /** Unset is allowed, as the server's default. */
+  allowRemix?: boolean;
+  allowDuet?: boolean;
+  /** Unset tells the subscribers when it first goes public, as the server's default. */
+  notifySubscribers?: boolean;
+  /** Where its sound comes from; unset is the video's own audio as an original sound. */
+  sound?: ShortSoundDraft;
+  /** The short it builds on. */
+  remix?: { shortId: string; kind: "remix" | "duet" };
 }
 
 /** A long video of a channel: it becomes a draft, which the studio's editor publishes. */
@@ -53,6 +64,11 @@ export interface VideoDraft {
   title: string;
   description: string;
 }
+
+/** `SoundInput` as plain data, so that it is kept in the queue file. */
+export type ShortSoundDraft =
+  | { case: "soundId" | "originalTitle"; value: string }
+  | { case: "external"; value: { title: string; artist: string } };
 
 export type PostStatus =
   /** Bytes are going up, or the server is processing them. */
@@ -222,6 +238,15 @@ async function publish(
         visibility: draft.visibility,
         circleId: draft.visibility === common.Visibility.CIRCLE ? draft.circleId : "",
         commentsEnabled: draft.commentsEnabled,
+        channelId: draft.channelId ?? "",
+        allowRemix: draft.allowRemix,
+        allowDuet: draft.allowDuet,
+        notifySubscribers: draft.notifySubscribers,
+        sound: draft.sound && { sound: draft.sound },
+        remix: draft.remix && {
+          shortId: draft.remix.shortId,
+          kind: draft.remix.kind === "duet" ? shorts.RemixKind.DUET : shorts.RemixKind.REMIX,
+        },
       },
       { signal },
     );

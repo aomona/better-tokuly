@@ -23,19 +23,27 @@ env:
 - extendedWaitUntil:
     visible: { id: "short-video" }
     timeout: 15000
+- takeScreenshot: 06-short-form
 - tapOn: { id: "short-caption-input" }
 - inputText: ${output.caption}
 - hideKeyboard
 - runFlow:
     file: ../subflows/tap-in-view.yaml
-    env: { ID: short-visibility-public }
+    env: { ID: short-visibility }
+- tapOn: { id: "short-visibility-public" }
+# The form is long now: scroll to the end, so that the button is not under the screen's edge.
+- swipe:
+    start: 2%, 75%
+    end: 2%, 15%
+    duration: 500
 - runFlow:
     file: ../subflows/tap-in-view.yaml
     env: { ID: short-post }
-# My shorts: it goes up, then is processed, then is live.
+# My shorts: it goes up, then is processed, then is live. Posting leaves the form without asking.
 - extendedWaitUntil:
     visible: { id: "my-shorts" }
     timeout: 15000
+- assertNotVisible: "(投稿をやめる\\?|Stop posting\\?)"
 - extendedWaitUntil:
     visible: { id: "post-done" }
     timeout: 90000

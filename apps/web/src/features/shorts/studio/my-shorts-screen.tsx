@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { shorts } from "@tokuly/api";
-import { imageUrl } from "@tokuly/core/shorts";
+import { imageUrl, visibilityKey } from "@tokuly/core/shorts";
 import {
   BarChart3,
   Eye,
@@ -37,7 +37,6 @@ import {
   shortKeys,
 } from "../api";
 import { ChoiceChips } from "../sort-chips";
-import { visibilityKey } from "./settings-fields";
 
 const { ShortStatus } = shorts;
 

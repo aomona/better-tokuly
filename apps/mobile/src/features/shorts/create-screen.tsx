@@ -1,69 +1,96 @@
-import { useQuery } from "@tanstack/react-query";
-import { common, media, social } from "@tokuly/api";
+import { common, media } from "@tokuly/api";
 import { durationLimit } from "@tokuly/core/errors";
-import { circleKeys, isCloseFriends } from "@tokuly/core/friends";
-import { clock, completeToken, MAX_CAPTION, tokenAtCaret } from "@tokuly/core/shorts";
-import { router } from "expo-router";
-import { Camera, Film, Lock } from "lucide-react-native";
-import { useState } from "react";
+import {
+  type CreateSearch,
+  circleOf,
+  clock,
+  completeToken,
+  DEFAULT_SETTINGS,
+  MAX_CAPTION,
+  type ShortSettings,
+  type SoundChoice,
+  soundInput,
+  tokenAtCaret,
+} from "@tokuly/core/shorts";
+import { router, useNavigation, usePreventRemove } from "expo-router";
+import { Camera, Film, Shuffle } from "lucide-react-native";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "#/components/button";
-import { useAccountLocked } from "#/features/friends/data";
+import { ChoiceRow, SwitchRow } from "#/components/form-rows";
+import { EmptyState, Section, Spinner } from "#/components/page";
 import { CameraScreen } from "#/features/media/camera-screen";
 import { useRecordingLimits } from "#/features/media/limits";
 import { pickFromLibrary } from "#/features/media/pick";
 import { type LocalMedia, submitPost } from "#/features/media/posts";
 import { useTrimmer } from "#/features/media/trim-screen";
-import { api } from "#/lib/api";
+import { webScreenHref } from "#/features/web/handoff";
 import { errorMessage } from "#/lib/errors";
 import i18n from "#/lib/i18n";
 import { useTheme } from "#/lib/theme";
-import { useHashtagSuggestions } from "./data";
-
-const { Visibility } = common;
-
-/** Who a short can be shown to (`#96`/`#99`: the audience API), in the order they are offered. */
-const AUDIENCES = [
-  { value: Visibility.PUBLIC, key: "public" },
-  { value: Visibility.FOLLOWERS, key: "followers" },
-  { value: Visibility.FRIENDS, key: "friends" },
-  { value: Visibility.CLOSE_FRIENDS, key: "closeFriends" },
-  { value: Visibility.CIRCLE, key: "circle" },
-  { value: Visibility.PRIVATE, key: "private" },
-] as const;
-
-const circleClient = () => api().service(social.CircleService);
+import { useHashtagSuggestions, useMyChannels, useShort, useSound } from "./data";
+import { SettingsFields } from "./settings-fields";
+import { SoundField } from "./sound-field";
 
 /**
  * Posting a short: a vertical video recorded here or picked from the
  * library, cut down to the server's limit when it is longer, a caption with
- * hashtags (suggested while typing), who sees it, and whether it takes
- * comments. It goes up in the background; "my shorts" shows how it is doing.
+ * hashtags (suggested while typing), the channel, its sound, who sees it and
+ * what others may do with it. It goes up in the background; "my shorts"
+ * shows how it is doing. A link can start it from a sound, a remix or a
+ * hashtag (`search`).
  */
-export function CreateShortScreen() {
+export function CreateShortScreen({ search = {} }: { search?: CreateSearch }) {
   const { t } = useTranslation("shorts");
   const { t: tm } = useTranslation("mobile");
   const { colors } = useTheme();
-  const locked = useAccountLocked();
   const limit = useRecordingLimits((limits) => limits[media.AssetPurpose.SHORT]);
+  const channels = useMyChannels();
+  const [channelId, setChannelId] = useState("");
   const [video, setVideo] = useState<LocalMedia | null>(null);
-  const [caption, setCaption] = useState("");
+  const [caption, setCaption] = useState(search.tag ? `#${search.tag} ` : "");
   const [caret, setCaret] = useState(0);
-  const [visibility, setVisibility] = useState<common.Visibility>(Visibility.FRIENDS);
-  const [circleId, setCircleId] = useState("");
-  const [comments, setComments] = useState(true);
+  const [settings, setSettings] = useState<ShortSettings>(DEFAULT_SETTINGS);
+  const [notify, setNotify] = useState(true);
+  const [sound, setSound] = useState<SoundChoice>({ kind: "own", title: "" });
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [posted, setPosted] = useState(false);
+  const navigation = useNavigation();
   const trimmer = useTrimmer();
   const token = tokenAtCaret(caption, caret);
   const suggestions = useHashtagSuggestions(token?.kind === "hashtag" ? token.query : "");
-  const circles = useQuery({
-    queryKey: circleKeys.list,
-    queryFn: async () => (await circleClient().listCircles({})).circles,
-    enabled: visibility === Visibility.CIRCLE,
-  });
+
+  // "Use this sound" and "remix this short": what the link asked for.
+  const linkedSound = useSound(search.sound);
+  const [soundApplied, setSoundApplied] = useState(false);
+  if (linkedSound.data && !soundApplied) {
+    setSoundApplied(true);
+    if (linkedSound.data.reusable) setSound({ kind: "existing", sound: linkedSound.data });
+  }
+  const remixOf = useShort(search.remix);
+
+  const myChannels = channels.data?.channels ?? [];
+  const channel = myChannels.find((entry) => entry.summary?.id === channelId) ?? myChannels[0];
+
+  // Leaving gives up the video and what was typed, so it asks first. Once posted it does not:
+  // the guard goes off through state, and the form leaves in the effect below, after that
+  // render (leaving while the guard is still on would be held back again, without end).
+  usePreventRemove(video !== null && !posted, ({ data }) =>
+    Alert.alert(t("create.leaveTitle"), t("create.leaveBody"), [
+      { text: t("create.keepEditing"), style: "cancel" },
+      {
+        text: t("create.leave"),
+        style: "destructive",
+        onPress: () => navigation.dispatch(data.action),
+      },
+    ]),
+  );
+  useEffect(() => {
+    if (posted) router.replace("/shorts/mine");
+  }, [posted]);
 
   /** A video longer than the server takes is cut down first (or not taken). */
   const take = async (picked: LocalMedia) => {
@@ -85,17 +112,32 @@ export function CreateShortScreen() {
   };
 
   const post = async () => {
-    if (!video) return;
+    if (!video || !channel?.summary) return;
     setBusy(true);
     try {
+      const soundDraft = soundInput(sound)?.sound;
       await submitPost(
         {
           kind: "short",
-          short: { caption: caption.trim(), visibility, circleId, commentsEnabled: comments },
+          short: {
+            caption: caption.trim(),
+            visibility: settings.visibility,
+            circleId: circleOf(settings),
+            commentsEnabled: settings.commentsEnabled,
+            channelId: channel.summary.id,
+            allowRemix: settings.allowRemix,
+            allowDuet: settings.allowDuet,
+            notifySubscribers: notify,
+            sound: soundDraft,
+            remix:
+              search.remix && remixOf.data
+                ? { shortId: remixOf.data.id, kind: search.kind ?? "remix" }
+                : undefined,
+          },
         },
         [video],
       );
-      router.replace("/shorts/mine");
+      setPosted(true);
     } catch (error) {
       Alert.alert(errorMessage(error, { namespace: "shorts" }));
     } finally {
@@ -103,14 +145,49 @@ export function CreateShortScreen() {
     }
   };
 
-  const canPost = Boolean(video) && (visibility !== Visibility.CIRCLE || circleId) && !busy;
-  const customCircles = (circles.data ?? []).filter((circle) => !isCloseFriends(circle));
+  if (channels.isPending) return <Spinner />;
+  if (!channel)
+    return (
+      <View className="flex-1 justify-center bg-bg">
+        <EmptyState
+          emoji="📡"
+          title={t("create.needChannel")}
+          body={t("create.needChannelBody")}
+          action={
+            <Button
+              testID="short-make-channel"
+              onPress={() => router.push(webScreenHref("/studio/channels/new") as never)}
+            >
+              {t("create.makeChannel")}
+            </Button>
+          }
+        />
+      </View>
+    );
+
+  const canPost =
+    Boolean(video) &&
+    (settings.visibility !== common.Visibility.CIRCLE || settings.circleId) &&
+    !busy;
   return (
     <SafeAreaView edges={["bottom"]} className="flex-1 bg-bg" testID="short-composer">
       <ScrollView
         contentContainerClassName="gap-4 px-4 pt-4 pb-12"
         keyboardShouldPersistTaps="handled"
       >
+        {search.remix && remixOf.data && (
+          <View
+            testID="short-remix-banner"
+            className="flex-row items-center gap-2 rounded-card bg-brand-soft px-4 py-3"
+          >
+            <Shuffle color={colors.ink} size={20} />
+            <Text className="flex-1 font-bold text-ink">
+              {t(search.kind === "duet" ? "create.duetOf" : "create.remixOf", {
+                name: remixOf.data.channel?.name ?? "",
+              })}
+            </Text>
+          </View>
+        )}
         {video ? (
           <View className="flex-row items-center gap-3 rounded-card bg-surface p-3">
             <Text className="text-3xl">🎬</Text>
@@ -181,68 +258,34 @@ export function CreateShortScreen() {
             </View>
           )}
         </View>
-        <View className="gap-2">
-          <Text className="px-1 text-xs font-black text-ink-soft">{t("form.visibility")}</Text>
-          <View className="overflow-hidden rounded-card bg-surface">
-            {AUDIENCES.map((option) => (
-              <Pressable
-                key={option.key}
-                testID={`short-visibility-${option.key}`}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: visibility === option.value }}
-                onPress={() => setVisibility(option.value)}
-                className={`gap-0.5 px-4 py-3 ${visibility === option.value ? "bg-brand-soft" : ""}`}
-              >
-                <Text className="font-black text-ink">{t(`visibility.${option.key}.label`)}</Text>
-                <Text className="text-xs text-ink-soft">
-                  {/* Public, from a locked account, is not public: it never says "everyone, search too". */}
-                  {locked && option.value === Visibility.PUBLIC
-                    ? t("form.lockedNote")
-                    : t(`visibility.${option.key}.hint`)}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          {locked && (
-            <View testID="locked-note" className="flex-row items-start gap-2 px-1">
-              <Lock color={colors["ink-soft"]} size={16} />
-              <Text className="flex-1 text-sm text-ink-soft">{t("form.lockedNote")}</Text>
-            </View>
-          )}
-          {visibility === Visibility.CIRCLE && (
-            <View className="gap-2">
-              <Text className="px-1 text-xs font-black text-ink-soft">{t("form.circle")}</Text>
-              {customCircles.length === 0 && !circles.isPending ? (
-                <Text className="text-sm text-ink-soft">{t("form.circleNone")}</Text>
-              ) : (
-                <View className="flex-row flex-wrap gap-2">
-                  {customCircles.map((circle) => (
-                    <Pressable
-                      key={circle.id}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: circleId === circle.id }}
-                      onPress={() => setCircleId(circle.id)}
-                      className={`rounded-full px-3 py-2 ${circleId === circle.id ? "bg-ink" : "bg-surface"}`}
-                    >
-                      <Text
-                        className={`font-bold ${circleId === circle.id ? "text-surface" : "text-ink"}`}
-                      >
-                        {circle.emoji} {circle.name}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </View>
-          )}
-        </View>
-        <View className="flex-row items-center gap-3 rounded-card bg-surface px-4 py-3">
-          <View className="flex-1">
-            <Text className="font-black text-ink">{t("form.comments")}</Text>
-            <Text className="text-xs text-ink-soft">{t("form.commentsHint")}</Text>
-          </View>
-          <Switch value={comments} onValueChange={setComments} />
-        </View>
+        {myChannels.length > 1 && (
+          <Section>
+            <ChoiceRow
+              testID="short-channel"
+              label={t("form.channel")}
+              value={channel.summary?.id ?? ""}
+              choices={myChannels.map((entry) => ({
+                value: entry.summary?.id ?? "",
+                label: entry.summary?.name ?? "",
+                hint: `@${entry.summary?.handle ?? ""}`,
+              }))}
+              onChange={setChannelId}
+            />
+          </Section>
+        )}
+        <Section title={t("form.sound.title")} lead={t("form.sound.lead")}>
+          <SoundField value={sound} onChange={setSound} />
+        </Section>
+        <Section title={t("form.audience")}>
+          <SettingsFields value={settings} onChange={setSettings} />
+          <SwitchRow
+            testID="short-notify-switch"
+            label={t("form.notify")}
+            hint={t("form.notifyHint")}
+            value={notify}
+            onChange={setNotify}
+          />
+        </Section>
         <Button
           testID="short-post"
           block

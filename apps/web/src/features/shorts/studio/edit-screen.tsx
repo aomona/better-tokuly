@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { media, shorts } from "@tokuly/api";
-import { imageUrl, soundTitle } from "@tokuly/core/shorts";
+import { circleOf, imageUrl, type ShortSettings, soundTitle } from "@tokuly/core/shorts";
 import { BarChart3, Music2, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ import { CaptionField } from "./caption-field";
 import { type CoverChoice, CoverPicker } from "./cover-picker";
 import { FormSection } from "./form-section";
 import { useProcessingWatch } from "./my-shorts-screen";
-import { circleOf, SettingsFields, type ShortSettings } from "./settings-fields";
+import { SettingsFields } from "./settings-fields";
 
 const { ShortStatus, CoverKind } = shorts;
 

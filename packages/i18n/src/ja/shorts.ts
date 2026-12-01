@@ -267,6 +267,7 @@ export default {
     leaveTitle: "投稿をやめる?",
     leaveBody: "えらんだ動画と書いた内容は消えちゃうよ。",
     leave: "やめる",
+    keepEditing: "つづける",
     clips: {
       title: "クリップをえらぶ",
       empty: "クリップはまだないよ",
