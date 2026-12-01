@@ -28,7 +28,23 @@ def measured():
     return seconds
 
 
+# Characters actions/upload-artifact refuses in a path. Maestro names each flow's output folder
+# after the flow's `name:`, so a flow named with one of them loses its shard's results (#1195).
+NOT_IN_NAMES = set('"*:<>|?\r\n')
+
+
+def check_names():
+    for path in sorted(FLOWS.glob("*.yaml")):
+        for line in path.read_text().splitlines():
+            if line.startswith("name:"):
+                bad = sorted(set(line.removeprefix("name:").strip()) & NOT_IN_NAMES)
+                if bad:
+                    sys.exit(f"{path.name}: the flow's name has {' '.join(bad)}, which artifacts cannot hold")
+                break
+
+
 def plan(count, shard):
+    check_names()
     seconds = measured()
     flows = sorted(path.name for path in FLOWS.glob("*.yaml"))
     average = sum(seconds.values()) / len(seconds) if seconds else 60

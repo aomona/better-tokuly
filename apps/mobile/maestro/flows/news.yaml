@@ -1,5 +1,5 @@
 appId: app.tokuly.mobile
-name: Read the news newest first, open an article, answer "more like this", filter by its tag and source
+name: Read the news newest first, open an article, answer 「more like this」, filter by its tag and source
 env:
   PASSWORD: tokuly-e2e-pass
 ---
