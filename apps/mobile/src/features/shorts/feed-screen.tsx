@@ -1,6 +1,6 @@
 import { contextOfSearch, type FeedContext, validateShortSearch } from "@tokuly/core/shorts";
 import { router } from "expo-router";
-import { Clapperboard, Plus } from "lucide-react-native";
+import { Bookmark, Clapperboard, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
@@ -44,6 +44,13 @@ export function ShortsTabScreen() {
               </Pressable>
             ))}
           </View>
+          <IconButton
+            testID="shorts-saved"
+            look="glass"
+            label={t("bar.saved")}
+            icon={<Bookmark color="white" size={22} />}
+            onPress={() => router.push("/shorts/saved")}
+          />
           <IconButton
             testID="shorts-new"
             look="glass"

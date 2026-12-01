@@ -192,6 +192,7 @@ describe("the features on the seams", () => {
       "settings/totp",
       "shorts/mine",
       "shorts/new",
+      "shorts/saved",
       "shorts/sound/[id]",
       "shorts/tag/[tag]",
       "shorts/watch",

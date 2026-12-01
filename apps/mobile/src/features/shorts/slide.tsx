@@ -13,7 +13,15 @@ import { useEventListener } from "expo";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { Heart, MessageCircle, Music, Share2, Volume2, VolumeX } from "lucide-react-native";
+import {
+  Bookmark,
+  Heart,
+  MessageCircle,
+  Music,
+  Share2,
+  Volume2,
+  VolumeX,
+} from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, Text, View } from "react-native";
@@ -24,7 +32,7 @@ import { useEngagement, useLike } from "#/features/engagement/data";
 import { mediaUrl } from "#/lib/config";
 import { errorMessage } from "#/lib/errors";
 import { CommentsSheet } from "./comments-sheet";
-import { feedClient, reportStay, useShareShort } from "./data";
+import { feedClient, reportStay, useSaveShort, useShareShort } from "./data";
 
 /** Two taps closer than this are a double tap. */
 const DOUBLE_TAP_MS = 280;
@@ -217,6 +225,7 @@ function Overlay({ entry }: { entry: FeedEntry }) {
   const subject = shortSubject(short);
   const { data: counts } = useEngagement(subject);
   const like = useLike(subject);
+  const save = useSaveShort(short);
   const share = useShareShort(short);
   const liked = counts
     ? counts.viewerReaction?.kind === engagement.ReactionKind.LIKE
@@ -247,6 +256,20 @@ function Overlay({ entry }: { entry: FeedEntry }) {
           icon={<MessageCircle color="white" size={28} />}
           count={count(commentCount)}
           onPress={() => setComments(true)}
+        />
+        <Action
+          testID="short-save"
+          label={t(short.viewer?.saved ? "actions.unsave" : "actions.save")}
+          icon={
+            <Bookmark
+              color="white"
+              fill={short.viewer?.saved ? "white" : "transparent"}
+              size={26}
+            />
+          }
+          onPress={() =>
+            void save().catch((error) => Alert.alert(errorMessage(error, { namespace: "shorts" })))
+          }
         />
         <Action
           testID="short-share"

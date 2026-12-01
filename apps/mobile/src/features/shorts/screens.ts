@@ -18,4 +18,5 @@ export default [
     options: () => ({ title: i18n.t("shorts:create.title"), presentation: "modal" }),
   },
   { name: "shorts/mine", options: () => ({ title: i18n.t("shorts:studio.title") }) },
+  { name: "shorts/saved", options: () => ({ title: i18n.t("shorts:saved.title") }) },
 ] satisfies ScreenEntry[];
