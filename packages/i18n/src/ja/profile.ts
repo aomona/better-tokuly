@@ -17,6 +17,7 @@ export default {
   },
   nowPlaying: "再生中",
   actions: {
+    editProfile: "プロフィールを編集",
     add: "ともだちに追加",
     requested: "リクエスト済み",
     accept: "リクエストを承認",

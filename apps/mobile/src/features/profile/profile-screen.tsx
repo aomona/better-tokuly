@@ -1,17 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
 import { toDate } from "@tokuly/api";
 import { profileQuery, relationshipOf } from "@tokuly/core/profile";
+import { router } from "expo-router";
+import { Pencil } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
+import { Button } from "#/components/button";
 import { EmptyState, Page, Spinner } from "#/components/page";
 import { profileClient } from "#/lib/api";
 import { sticker, useTheme } from "#/lib/theme";
 import { type ProfileSectionProps, ProfileSlotView } from "#/seams/profile";
 
 /**
- * A person's profile, read-only for now: who they are, their status and bio,
+ * A person's profile: who they are, their status and bio,
  * how the viewer is connected to them, their numbers, and what the other
  * features show of them (`#/seams/profile`). `footer` holds the screen's own
  * actions (the own profile's hub).
@@ -68,6 +71,18 @@ export function ProfileScreen({ handle, footer }: { handle: string; footer?: Rea
               {t("mutual", { count: profile.mutualFriendCount })}
             </Text>
           )}
+        </View>
+      )}
+      {isSelf && (
+        <View className="items-center">
+          <Button
+            testID="profile-edit-action"
+            variant="secondary"
+            icon={<Pencil size={16} color={colors.ink} />}
+            onPress={() => router.push("/settings/profile")}
+          >
+            {t("actions.editProfile")}
+          </Button>
         </View>
       )}
       <ProfileSlotView slot="action" {...section} />

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, LogOut, Search, UserRound } from "lucide-react";
+import { ChevronRight, LogOut, Pencil, Search, UserRound } from "lucide-react";
 import { HubSections } from "#/components/hub";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -16,7 +16,7 @@ import { signOut as signOutOfApp, useMe } from "#/stores/session";
  * (`src/features/<area>/hub.tsx`).
  */
 export function MeScreen() {
-  const { t } = useTranslation("me");
+  const { t } = useTranslation(["me", "profile"]);
   const me = useMe();
   const navigate = useNavigate();
   if (!me?.user) return null;
@@ -45,6 +45,14 @@ export function MeScreen() {
           </span>
         </span>
         <ChevronRight className="size-6 shrink-0 text-ink-faint" />
+      </Link>
+
+      <Link
+        to="/settings/profile"
+        className="pressable sticker-sm mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-4 font-bold"
+      >
+        <Pencil aria-hidden className="size-4" />
+        {t("profile:actions.editProfile")}
       </Link>
 
       {/* Search from the hub: on phones this is the way in to the quick search. */}

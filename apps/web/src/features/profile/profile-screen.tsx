@@ -2,7 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { common, identity, social, toDate } from "@tokuly/api";
 import { profileKeys, profileQuery, relationshipOf } from "@tokuly/core/profile";
-import { Ban, LogOut, MessageCircle, Music, Settings, UserMinus, UserPlus } from "lucide-react";
+import {
+  Ban,
+  LogOut,
+  MessageCircle,
+  Music,
+  Pencil,
+  Settings,
+  UserMinus,
+  UserPlus,
+} from "lucide-react";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { Avatar } from "#/components/ui/avatar";
@@ -172,10 +181,17 @@ export function ProfileScreen({ handle }: { handle: string }) {
           {isSelf ? (
             <>
               <Link
-                to="/settings"
+                to="/settings/profile"
                 className="pressable sticker inline-flex h-11 items-center gap-2 rounded-full bg-brand px-5 font-bold text-on-brand"
               >
-                <Settings className="size-4" />
+                <Pencil aria-hidden className="size-4" />
+                {t("actions.editProfile")}
+              </Link>
+              <Link
+                to="/settings"
+                className="pressable sticker inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 font-bold text-ink"
+              >
+                <Settings aria-hidden className="size-4" />
                 {t("actions.settings")}
               </Link>
               <ProfileSlotView slot="action" {...section} />
