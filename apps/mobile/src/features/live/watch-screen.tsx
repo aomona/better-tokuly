@@ -2,9 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { common, engagement, live, toMillis } from "@tokuly/api";
 import type { Subject } from "@tokuly/core/engagement";
 import { compactCount } from "@tokuly/core/engagement";
-import { refreshStream } from "@tokuly/core/live";
+import { addChatMessages, refreshStream } from "@tokuly/core/live";
 import { Image } from "expo-image";
 import { router } from "expo-router";
+import { useVideoPlayer, type VideoPlayer, VideoView } from "expo-video";
 import {
   Bell,
   BellRing,
@@ -14,21 +15,33 @@ import {
   Share2,
   Swords,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, AppState, KeyboardAvoidingView, Pressable, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  AppState,
+  FlatList,
+  KeyboardAvoidingView,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionSheet, type SheetAction } from "#/components/action-sheet";
 import { Button } from "#/components/button";
 import { EmptyState, Spinner } from "#/components/page";
 import { useEngagement, useLike } from "#/features/engagement/data";
+import { videoClient } from "#/features/video/data";
 import { webScreenHref } from "#/features/web/handoff";
+import { mediaUrl } from "#/lib/config";
 import { errorMessage } from "#/lib/errors";
 import { useTheme } from "#/lib/theme";
 import { screenFor } from "#/seams/links";
 import { ReportSheet } from "./actions";
+import { ChatLine } from "./chat-line";
 import { LiveChat } from "./chat-panel";
-import { shareStream, streamClient, useStream } from "./data";
+import { chatClient, shareStream, streamClient, useGiftTiers, useStream } from "./data";
 import {
   ChannelFace,
   Countdown,
@@ -91,6 +104,8 @@ function StreamRoom({ stream }: { stream: live.Stream }) {
   const inFront = useInFront();
   const raid = useLiveRoom(stream);
   useWatchingReport(stream, inFront);
+  // One player for the archive and the chat replay that follows its position.
+  const replay = useArchivePlayback(status === StreamStatus.ENDED ? stream.archiveVideoId : "");
 
   // The recording becomes a video a little after the end.
   const archivePending =
@@ -113,7 +128,7 @@ function StreamRoom({ stream }: { stream: live.Stream }) {
         onSessionLost={() => refreshStream(queryClient, streamId)}
       />
     ) : status === StreamStatus.ENDED ? (
-      <EndedStage stream={stream} />
+      <EndedStage stream={stream} replay={replay} />
     ) : (
       <UpcomingStage stream={stream} />
     );
@@ -145,7 +160,11 @@ function StreamRoom({ stream }: { stream: live.Stream }) {
           />
         )}
         <StreamInfo stream={stream} />
-        <LiveChat stream={stream} />
+        {status === StreamStatus.ENDED ? (
+          <ChatReplay stream={stream} player={replay.player} />
+        ) : (
+          <LiveChat stream={stream} />
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -231,11 +250,32 @@ function UpcomingStage({ stream }: { stream: live.Stream }) {
 }
 
 /** A stream that is over: the archive (a video, on the web screen) when there is one. */
-function EndedStage({ stream }: { stream: live.Stream }) {
+function EndedStage({
+  stream,
+  replay,
+}: {
+  stream: live.Stream;
+  replay: ReturnType<typeof useArchivePlayback>;
+}) {
   const { t } = useTranslation("live");
   const summary = stream.summary;
   const poster = summary ? thumbnailOf(summary, 640) : undefined;
   const archive = stream.archiveStatus;
+  if (replay.source || replay.loading) {
+    return (
+      <View testID="archive-player" className="aspect-video w-full bg-black">
+        {replay.source && (
+          <VideoView
+            player={replay.player}
+            style={{ flex: 1 }}
+            nativeControls
+            contentFit="contain"
+          />
+        )}
+        {replay.loading && <ActivityIndicator className="absolute inset-0" color="#ffffff" />}
+      </View>
+    );
+  }
   return (
     <View
       testID="ended-stage"
@@ -260,6 +300,114 @@ function EndedStage({ stream }: { stream: live.Stream }) {
           <Text className="text-sm font-bold text-white/85">{t("ended.noArchive")}</Text>
         )}
       </View>
+    </View>
+  );
+}
+
+/** Resolve the archived video's playback URL and play it on the live screen. */
+function useArchivePlayback(videoId: string) {
+  const player = useVideoPlayer(null);
+  const [source, setSource] = useState<string>();
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (!videoId) {
+      setSource(undefined);
+      return;
+    }
+    setLoading(true);
+    void videoClient()
+      .getVideo({ videoId })
+      .then(({ video: item }) => {
+        if (cancelled) return;
+        const url = mediaUrl(item?.playback?.hlsUrl);
+        setSource(url);
+        if (url)
+          void player.replaceAsync({ uri: url, contentType: "hls" }).then(() => player.play());
+      })
+      .catch(() => {
+        if (!cancelled) setSource(undefined);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      player.pause();
+    };
+  }, [videoId, player]);
+  return { player, source, loading };
+}
+
+const REPLAY_WINDOW_MS = 5 * 60_000;
+
+/** Read-only chat replay, loaded around the archive position and capped in memory. */
+function ChatReplay({ stream, player }: { stream: live.Stream; player: VideoPlayer }) {
+  const { t } = useTranslation("live");
+  const tiers = useGiftTiers().data?.tiers ?? [];
+  const streamId = stream.summary?.id ?? "";
+  const [position, setPosition] = useState(0);
+  const [messages, setMessages] = useState<live.ChatMessage[]>([]);
+  // Windows asked for (done or on their way): the position ticks every half second, so a request
+  // must outlive the tick that started it.
+  const requested = useRef(new Set<number>());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const timer = setInterval(() => setPosition(Math.floor(player.currentTime * 1000)), 500);
+    return () => clearInterval(timer);
+  }, [player]);
+  useEffect(() => {
+    const index = Math.floor(position / REPLAY_WINDOW_MS);
+    for (const window of [index, index + 1]) {
+      if (requested.current.has(window)) continue;
+      requested.current.add(window);
+      const load = async (from: number): Promise<void> => {
+        const response = await chatClient().listChatReplay({
+          streamId,
+          fromOffsetMs: BigInt(from),
+          toOffsetMs: BigInt((window + 1) * REPLAY_WINDOW_MS),
+        });
+        if (!mounted.current) return;
+        setMessages((current) => addChatMessages(current, response.messages, 5000));
+        const last = response.messages.at(-1);
+        if (
+          response.truncated &&
+          last &&
+          Number(last.offsetMs) + 1 < (window + 1) * REPLAY_WINDOW_MS
+        )
+          await load(Number(last.offsetMs) + 1);
+      };
+      // A failed window is asked for again on the next tick.
+      void load(window * REPLAY_WINDOW_MS).catch(() => requested.current.delete(window));
+    }
+  }, [position, streamId]);
+  const shown = messages
+    .filter((message) => Number(message.offsetMs) <= position)
+    .slice(-300)
+    .reverse();
+  return (
+    <View testID="chat-replay" className="min-h-0 flex-1 bg-surface">
+      <Text className="border-b-2 border-line px-4 py-3 font-black text-ink">
+        {t("replay.title")}
+      </Text>
+      {shown.length ? (
+        <FlatList
+          inverted
+          data={shown}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => <ChatLine message={item} tiers={tiers} />}
+        />
+      ) : (
+        <View className="flex-1 items-center justify-center">
+          <Text className="text-sm font-bold text-ink-soft">{t("replay.emptyTitle")}</Text>
+        </View>
+      )}
     </View>
   );
 }
