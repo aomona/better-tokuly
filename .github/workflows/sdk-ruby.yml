@@ -1,0 +1,50 @@
+# SDK: Ruby: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Ruby"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/ruby/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-ruby.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/ruby/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-ruby.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-ruby:
+    name: "SDK: Ruby"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show Ruby toolchain
+        run: ruby --version && gem --version
+      - name: Install Ruby dependencies
+        run: gem install --no-document google-protobuf rake minitest
+      - name: Regenerate Ruby clients from the catalog
+        working-directory: sdk/ruby
+        run: ruby codegen/generate.rb
+      - name: Generated output is current
+        run: git diff --exit-code -- sdk/ruby
+      - name: Ruby contract and unit tests
+        working-directory: sdk/ruby
+        run: rake test
