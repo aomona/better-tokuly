@@ -1,0 +1,72 @@
+# SDK: MoonBit: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: MoonBit"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/moonbit/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-moonbit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/moonbit/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-moonbit.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-moonbit:
+    name: "SDK: MoonBit"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      # Generated MoonBit output (gen_*.mbt) is build-time output and must stay
+      # uncommitted: it is reproduced here from sdk/ir + sdk/catalog before the
+      # tests run. Deterministic output keeps the package reproducible without
+      # checking in thousands of files.
+      - name: Generate MoonBit sources from sdk/ir and sdk/catalog
+        run: python3 tools/gen_moonbit.py
+        working-directory: sdk/moonbit
+      - name: Generated output must stay uncommitted
+        run: |
+          if git ls-files -- 'sdk/moonbit/gen_*.mbt' 'sdk/moonbit/**/pkg.generated.mbti' | grep -q .; then
+            echo "generated MoonBit output must not be committed; generate it at build time instead (python3 tools/gen_moonbit.py)" >&2
+            git ls-files -- 'sdk/moonbit/gen_*.mbt' 'sdk/moonbit/**/pkg.generated.mbti'
+            exit 1
+          fi
+          test -f sdk/moonbit/gen_index.mbt
+      - name: Committed sources are current
+        run: git diff --exit-code -- sdk/moonbit
+      - name: Type-check
+        run: moon check
+        working-directory: sdk/moonbit
+      - name: Unit tests
+        run: moon test
+        working-directory: sdk/moonbit
+      - name: Contract tests against sdk/contract
+        run: python3 tests/contract_runner.py
+        working-directory: sdk/moonbit
