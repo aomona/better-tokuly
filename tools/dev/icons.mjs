@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Draws every raster image the installable web app needs from one source,
-// `apps/web/public/icon.svg`, so the icon can change in one place:
+// Draws every raster image for mobile, Studio and the installable web app
+// from `assets/icon.svg`, so the icon can change in one place:
 //
 //   public/icons/icon-{192,512}.png        the icon as it is (rounded square, transparent corners)
 //   public/icons/maskable-{192,512}.png    full-bleed background, artwork inside the safe zone
@@ -11,6 +11,8 @@
 //   public/icons/shortcut-*.png            the manifest's shortcuts
 //   public/splash/iphone-*.png             launch images for iPhones, light and dark
 //   src/features/pwa/splash-screens.ts     the <link> each launch image needs
+//   apps/mobile/assets/*.png                iOS, Android and splash icons
+//   apps/studio/src-tauri/icons/*            macOS, Windows and Linux icons
 //
 //   node tools/dev/icons.mjs                     # write everything
 //   node tools/dev/icons.mjs --preview <dir>     # also save sheets to look at: the icons under the
@@ -38,6 +40,9 @@ import { chromium } from "@playwright/test";
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const web = path.join(repo, "apps/web");
 const publicDir = path.join(web, "public");
+const sourceFile = path.join(repo, "assets/icon.svg");
+const mobileAssets = path.join(repo, "apps/mobile/assets");
+const studioIcons = path.join(repo, "apps/studio/src-tauri/icons");
 const iconsDir = path.join(publicDir, "icons");
 const splashDir = path.join(publicDir, "splash");
 const splashModule = path.join(web, "src/features/pwa/splash-screens.ts");
@@ -49,7 +54,8 @@ const previewDir =
 // ── The source icon, taken apart ────────────────────────────────────
 
 const INK = "#17122b";
-const source = fs.readFileSync(path.join(publicDir, "icon.svg"), "utf8");
+const source = fs.readFileSync(sourceFile, "utf8");
+fs.copyFileSync(sourceFile, path.join(publicDir, "icon.svg"));
 const viewBox = source.match(/viewBox="0 0 (\d+) (\d+)"/);
 const body = source.match(/<svg[^>]*>([\s\S]*)<\/svg>/)?.[1];
 const plate = body?.match(/<rect[^>]*\/>/)?.[0];
@@ -73,7 +79,7 @@ if (!pinPath || !pinEye)
 const pinOutline = Number(pinPath[0].match(/stroke-width="([\d.]+)"/)?.[1] ?? 0);
 
 const svg = (box, content) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${content}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="${box}">${content}</svg>`;
 
 /** The icon without its rounded corners: the plate fills the square, the artwork is scaled around the middle. */
 function fullBleed(scale, center) {
@@ -82,6 +88,15 @@ function fullBleed(scale, center) {
     `0 0 ${SIZE} ${SIZE}`,
     `<rect width="${SIZE}" height="${SIZE}" fill="${plateFill}"/>` +
       `<g transform="translate(${middle} ${middle}) scale(${scale}) translate(${-center.x} ${-center.y})">${artwork}</g>`,
+  );
+}
+
+/** Artwork layer for Android's adaptive icon, with details inside its 66% safe zone. */
+function adaptiveForeground(scale, center) {
+  const middle = SIZE / 2;
+  return svg(
+    `0 0 ${SIZE} ${SIZE}`,
+    `<g transform="translate(${middle} ${middle}) scale(${scale}) translate(${-center.x} ${-center.y})">${artwork}</g>`,
   );
 }
 
@@ -138,14 +153,8 @@ const SHORTCUTS = {
 // ── Launch images (iOS shows one while the app starts) ──────────────
 
 const THEMES = { light: "#f4f1ff", dark: "#0d0b14" }; // --bg of each theme in src/styles.css
-/** The mark the app itself shows while it restores the session (`LogoMark` in src/components/ui/logo.tsx), 80 px. */
-const LAUNCH_MARK = svg(
-  "0 0 64 64",
-  `<circle cx="32" cy="34" r="26" fill="#c6f24e" stroke="${INK}" stroke-width="3"/>` +
-    `<path d="M32 8c-9.400 0-17 7.400-17 16.600 0 11.700 13.600 24.300 15.800 26.200a1.800 1.800 0 0 0 2.400 0C35.400 48.900 49 36.300 49 24.600 49 15.400 41.400 8 32 8Z" fill="#7c5cff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>` +
-    `<circle cx="32" cy="24.500" r="6.500" fill="#fff" stroke="${INK}" stroke-width="3"/>` +
-    `<circle cx="46.500" cy="45.500" r="5" fill="#ff5c9d" stroke="${INK}" stroke-width="3"/>`,
-);
+/** The transparent mark shared by the app and its light/dark launch images. */
+const LAUNCH_MARK = svg(`0 0 ${SIZE} ${SIZE}`, artwork);
 const LAUNCH_MARK_SIZE = 80;
 
 /**
@@ -173,12 +182,11 @@ const IPHONES = [
   { width: 414, height: 736, ratio: 3, statusBar: 20, models: "8 Plus" },
   { width: 375, height: 667, ratio: 2, statusBar: 20, models: "SE (2nd and 3rd generation), 8" },
 ];
-
-function launchPage(phone, background) {
-  const left = (phone.width - LAUNCH_MARK_SIZE) / 2;
-  const top = phone.statusBar + (phone.height - phone.statusBar - LAUNCH_MARK_SIZE) / 2;
-  return `<body style="margin:0;background:${background}"><div style="position:absolute;left:${left}px;top:${top}px;width:${LAUNCH_MARK_SIZE}px;height:${LAUNCH_MARK_SIZE}px">${LAUNCH_MARK}</div></body>`;
-}
+const links = IPHONES.flatMap((phone) =>
+  Object.keys(THEMES).map((scheme) => ({
+    href: `/splash/iphone-${phone.width * phone.ratio}x${phone.height * phone.ratio}-${scheme}.png`,
+  })),
+);
 
 // ── Drawing ─────────────────────────────────────────────────────────
 
@@ -248,6 +256,7 @@ async function boxOf(fragment) {
 const centerOf = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
 fs.mkdirSync(iconsDir, { recursive: true });
+fs.mkdirSync(mobileAssets, { recursive: true });
 fs.rmSync(splashDir, { recursive: true, force: true });
 fs.mkdirSync(splashDir, { recursive: true });
 
@@ -261,6 +270,35 @@ const pinShape = {
   width: pinBox.width + pinOutline,
   height: pinBox.height + pinOutline,
 };
+
+// Mobile: iOS applies its own corner mask; Android places a transparent
+// foreground over a solid background and may tint the monochrome pin.
+await png(fullBleed(1, middle), 1024, path.join(mobileAssets, "icon.png"), { opaque: true });
+await png(
+  adaptiveForeground(0.84, artCenter),
+  1024,
+  path.join(mobileAssets, "adaptive-icon-foreground.png"),
+);
+await png(silhouette(0.52, pinShape), 1024, path.join(mobileAssets, "monochrome-icon.png"));
+await png(LAUNCH_MARK, 256, path.join(mobileAssets, "splash-icon.png"));
+
+// Studio: use Tauri's platform-specific ICNS, ICO and PNG generation, then
+// retain only the files referenced from tauri.conf.json.
+const generatedStudioIcons = path.join(scratch, "studio-icons");
+const tauriCli = path.join(repo, "apps/studio/node_modules/@tauri-apps/cli/tauri.js");
+execFileSync(process.execPath, [tauriCli, "icon", sourceFile, "--output", generatedStudioIcons], {
+  cwd: repo,
+  stdio: "inherit",
+});
+for (const name of [
+  "32x32.png",
+  "128x128.png",
+  "128x128@2x.png",
+  "icon.png",
+  "icon.icns",
+  "icon.ico",
+])
+  fs.copyFileSync(path.join(generatedStudioIcons, name), path.join(studioIcons, name));
 
 // The icon as drawn.
 for (const size of [192, 512]) await png(source, size, path.join(iconsDir, `icon-${size}.png`));
@@ -291,19 +329,43 @@ magick(...favicons, path.join(publicDir, "favicon.ico"));
 for (const [name, draw] of Object.entries(SHORTCUTS))
   await png(draw(centerOf(pinShape)), 192, path.join(iconsDir, `shortcut-${name}.png`));
 
-// Launch images, and the list the links that tell iOS which one belongs to which screen are made from.
+// Launch images: composite the flat background and small transparent mark
+// directly, instead of screenshotting a multi-megapixel browser viewport.
+// The direct composite keeps large iPhone sizes reliable and deterministic.
+const launchMarks = new Map();
 for (const phone of IPHONES) {
   for (const [scheme, background] of Object.entries(THEMES)) {
     const name = `iphone-${phone.width * phone.ratio}x${phone.height * phone.ratio}-${scheme}.png`;
-    const shot = await shoot(launchPage(phone, background), phone.width, phone.height, phone.ratio);
+    const markSize = LAUNCH_MARK_SIZE * phone.ratio;
+    let markFile = launchMarks.get(phone.ratio);
+    if (!markFile) {
+      markFile = path.join(scratch, `launch-mark-${phone.ratio}.png`);
+      magick(
+        path.join(mobileAssets, "splash-icon.png"),
+        "-resize",
+        `${markSize}x${markSize}`,
+        markFile,
+      );
+      launchMarks.set(phone.ratio, markFile);
+    }
+    const left = Math.round(((phone.width - LAUNCH_MARK_SIZE) / 2) * phone.ratio);
+    const top = Math.round(
+      (phone.statusBar + (phone.height - phone.statusBar - LAUNCH_MARK_SIZE) / 2) * phone.ratio,
+    );
     // Two flat colours and a small mark: a palette keeps each file to a few kilobytes.
     magick(
-      shot,
-      "-alpha",
-      "off",
+      "-size",
+      `${phone.width * phone.ratio}x${phone.height * phone.ratio}`,
+      `xc:${background}`,
+      markFile,
+      "-geometry",
+      `+${left}+${top}`,
+      "-composite",
       "+dither",
       "-colors",
       "64",
+      "-depth",
+      "8",
       "-strip",
       "-define",
       "png:compression-level=9",
@@ -370,6 +432,28 @@ if (previewDir) {
     masked("apple-touch-icon.png", "inset(0 round 22.500%)", "apple-touch-icon as iOS cuts it"),
     masked("icon-512.png", "none", "icon-512"),
   ].join("");
+  const mobile = [
+    tile(
+      "iOS home screen",
+      `<div style="background:linear-gradient(145deg,#91b8f4,#d4c6ff);padding:24px 24px 12px;border-radius:28px"><img src="${data(path.join(mobileAssets, "icon.png"))}" width="112" height="112" style="display:block;border-radius:22%"><div style="margin-top:8px;color:white;text-shadow:0 1px 2px #555;text-align:center;font:13px sans-serif">Tokuly</div></div>`,
+    ),
+    tile(
+      "Android adaptive",
+      `<div style="background:#17122b;padding:24px;border-radius:28px"><img src="${data(path.join(mobileAssets, "adaptive-icon-foreground.png"))}" width="112" height="112" style="display:block"></div>`,
+    ),
+    tile(
+      "Android themed",
+      `<div style="background:#c6f24e;padding:24px;border-radius:28px"><img src="${data(path.join(mobileAssets, "monochrome-icon.png"))}" width="112" height="112" style="display:block"></div>`,
+    ),
+    tile(
+      "Studio / Dock",
+      `<div style="background:linear-gradient(#555,#111);padding:24px 32px 16px;border-radius:14px"><img src="${data(path.join(studioIcons, "icon.png"))}" width="112" height="112" style="display:block;border-radius:22%"><div style="margin-top:8px;color:white;text-align:center;font:13px sans-serif">Tokuly Studio</div></div>`,
+    ),
+    tile(
+      "Browser tab",
+      `<div style="width:184px;box-sizing:border-box;background:#e6e6ed;border-radius:12px;padding:10px"><div style="display:flex;align-items:center;gap:8px;background:white;border:1px solid #d3d3dd;border-radius:8px;padding:8px 10px;font:13px sans-serif;color:#222"><img src="${icon("favicon-32.png")}" width="16" height="16"><span>Tokuly</span><span style="margin-left:auto;color:#777">×</span></div></div>`,
+    ),
+  ].join("");
   const onColour = (name, size, background, label) =>
     tile(
       label,
@@ -388,9 +472,9 @@ if (previewDir) {
   const row = (content) =>
     `<div style="display:flex;gap:20px;align-items:flex-end;padding:20px">${content}</div>`;
   const sheet = await shoot(
-    `<body style="margin:0;background:#cfcfd8">${row(masks)}${row(small)}</body>`,
-    1120,
-    420,
+    `<body style="margin:0;background:#cfcfd8">${row(mobile)}${row(masks)}${row(small)}</body>`,
+    1280,
+    640,
   );
   fs.copyFileSync(sheet, path.join(previewDir, "icons.png"));
 

@@ -81,6 +81,7 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     name: "Tokuly",
     slug: "tokuly",
     scheme: "tokuly",
+    icon: "./assets/icon.png",
     version: appVersion,
     // Upright on phones, set at run time by the window's size: a foldable's inner screen and a
     // tablet turn and are never letterboxed (`platform/orientation.ts`).
@@ -98,6 +99,11 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     android: {
       package: "app.tokuly.mobile",
       versionCode,
+      adaptiveIcon: {
+        foregroundImage: "./assets/adaptive-icon-foreground.png",
+        backgroundColor: "#17122b",
+        monochromeImage: "./assets/monochrome-icon.png",
+      },
       permissions: [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
@@ -130,6 +136,16 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       ["expo-secure-store", { faceIDPermission: false }],
       "expo-localization",
       "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          image: "./assets/splash-icon.png",
+          imageWidth: 120,
+          resizeMode: "contain",
+          backgroundColor: "#f4f1ff",
+          dark: { backgroundColor: "#0d0b14" },
+        },
+      ],
       "@maplibre/maplibre-react-native",
       // Long videos keep playing in a small window (and on the lock screen) outside the app.
       ["expo-video", { supportsPictureInPicture: true, supportsBackgroundPlayback: true }],
