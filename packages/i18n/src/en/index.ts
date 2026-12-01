@@ -19,6 +19,7 @@ import live from "./live";
 import map from "./map";
 import mobile from "./mobile";
 import moments from "./moments";
+import news from "./news";
 import notelists from "./notelists";
 import notes from "./notes";
 import notifications from "./notifications";
@@ -72,4 +73,5 @@ export default {
   emoji,
   wallet,
   mobile,
+  news,
 };

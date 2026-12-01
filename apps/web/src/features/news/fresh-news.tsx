@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { feed } from "@tokuly/api";
+import { newsQueries } from "@tokuly/core/news";
 import { ChevronRight, Newspaper } from "lucide-react";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { newsClient, newsKeys } from "./api";
+import { newsClient } from "./api";
 import { ArticlePicture, PublishedAt, SourceIcon } from "./parts";
 
 /**
@@ -14,12 +14,7 @@ import { ArticlePicture, PublishedAt, SourceIcon } from "./parts";
  */
 export function FreshNews({ limit = 4, className }: { limit?: number; className?: string }) {
   const { t } = useTranslation("news");
-  const latest = useQuery({
-    queryKey: newsKeys.fresh(limit),
-    queryFn: () => newsClient().listNews({ page: { limit }, order: feed.NewsOrder.LATEST }),
-    staleTime: 60_000,
-    retry: false,
-  });
+  const latest = useQuery({ ...newsQueries.fresh(newsClient, limit), retry: false });
   const articles = latest.data?.articles ?? [];
   if (articles.length === 0) return null;
   return (

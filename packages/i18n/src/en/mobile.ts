@@ -418,6 +418,9 @@ export default {
     openPrivacy: "Open privacy settings",
     memoPhotos: "Its photos ({{count}}) stay as they are: add or remove them on the web",
   },
+  news: {
+    opensAt: "Opens {{host}} in the browser",
+  },
   places: {
     noRecentPosition:
       "We couldn't tell where you are right now. Turn location on, wait a moment and try again",

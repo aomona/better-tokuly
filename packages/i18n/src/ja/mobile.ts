@@ -423,6 +423,9 @@ export default {
     openPrivacy: "プライバシー設定をひらく",
     memoPhotos: "写真 {{count}}枚はそのままのこるよ（写真の追加・削除はWebで）",
   },
+  news: {
+    opensAt: "{{host}} をブラウザでひらくよ",
+  },
   places: {
     noRecentPosition:
       "いまどこにいるか、わからなかったよ。位置情報をオンにして、少し待ってからもう一度ためしてね",

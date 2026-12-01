@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { newsKeys } from "@tokuly/core/news";
 import { Flame, Heart, RotateCcw, ThumbsDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
@@ -11,7 +12,7 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
-import { newsClient, newsKeys, useNewsTags, useNewsTrainingConsent } from "./api";
+import { newsClient, useNewsTags, useNewsTrainingConsent } from "./api";
 
 /** The strongest interest the API keeps (scores stay within ±20). */
 const MAX_SCORE = 20;

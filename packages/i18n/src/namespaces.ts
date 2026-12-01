@@ -22,6 +22,7 @@ export const NAMESPACES = [
   "map",
   "mobile",
   "moments",
+  "news",
   "notelists",
   "notes",
   "notifications",

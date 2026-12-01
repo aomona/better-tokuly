@@ -2,6 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Code, errorReason, feed, isApiError } from "@tokuly/api";
 import {
+  dropArticle,
+  hostOf,
+  newsQueries,
+  relatedArticles,
+  safeArticleUrl,
+} from "@tokuly/core/news";
+import {
   BookOpen,
   Dices,
   ExternalLink,
@@ -21,27 +28,8 @@ import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
-import { dropArticle, newsAdminClient, newsClient, newsKeys, recordClick } from "./api";
+import { newsAdminClient, newsClient, recordClick } from "./api";
 import { ArticlePicture, FeedbackButtons, PublishedAt, SourceIcon, TagLink } from "./parts";
-
-/** The host of an address, for "read on example.com". */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-/** Only http(s) addresses are opened: an article's URL comes from a feed. */
-function safeUrl(url: string): string | undefined {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * `/news/$articleId`: what the app knows about an article — excerpt, source,
@@ -51,10 +39,7 @@ function safeUrl(url: string): string | undefined {
 export function ArticleScreen({ articleId }: { articleId: string }) {
   const { t } = useTranslation("news");
   const queryClient = useQueryClient();
-  const detail = useQuery({
-    queryKey: newsKeys.article(articleId),
-    queryFn: () => newsClient().getNewsArticle({ articleId }),
-  });
+  const detail = useQuery(newsQueries.article(newsClient, articleId));
   const article = detail.data?.article;
 
   // Once per visit of the page, as soon as the article is known to exist.
@@ -99,7 +84,7 @@ export function ArticleScreen({ articleId }: { articleId: string }) {
     );
   }
 
-  const url = safeUrl(article.url);
+  const url = safeArticleUrl(article.url);
   const share = async () => {
     const link = `${window.location.origin}/news/${article.id}`;
     if (navigator.share) {
@@ -224,16 +209,8 @@ export function ArticleScreen({ articleId }: { articleId: string }) {
 /** More articles carrying the article's first tag. */
 function Related({ article }: { article: feed.NewsArticle }) {
   const { t } = useTranslation("news");
-  const tag = article.tags[0];
-  const related = useQuery({
-    queryKey: newsKeys.related(tag ?? ""),
-    queryFn: () => newsClient().listNews({ tag, page: { limit: 6 } }),
-    enabled: Boolean(tag),
-    staleTime: 60_000,
-  });
-  const others = (related.data?.articles ?? [])
-    .filter((candidate) => candidate.id !== article.id)
-    .slice(0, 4);
+  const related = useQuery(newsQueries.related(newsClient, article.tags[0] ?? ""));
+  const others = relatedArticles(article, related.data?.articles);
   if (others.length === 0) return null;
   return (
     <section aria-label={t("article.related")} className="mt-8">

@@ -1,116 +1,21 @@
-import {
-  type InfiniteData,
-  type QueryClient,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { feed } from "@tokuly/api";
+import { markRead, newsKeys, newsQueries, patchArticle } from "@tokuly/core/news";
 import { toast } from "sonner";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
-import type { NewsParams } from "./params";
 
 export const newsClient = () => api().service(feed.NewsService);
 export const newsAdminClient = () => api().service(feed.NewsAdminService);
 
-/** Query keys of the news half of the feed domain. */
-export const newsKeys = {
-  all: ["feed", "news"] as const,
-  lists: ["feed", "news", "list"] as const,
-  list: (params: NewsParams) =>
-    [
-      "feed",
-      "news",
-      "list",
-      params.order ?? "recommended",
-      params.tag ?? "",
-      params.source ?? "",
-      params.lang ?? "",
-    ] as const,
-  fresh: (limit: number) => ["feed", "news", "list", "fresh", limit] as const,
-  related: (tag: string) => ["feed", "news", "list", "related", tag] as const,
-  article: (articleId: string) => ["feed", "news", "article", articleId] as const,
-  tags: ["feed", "news", "tags"] as const,
-  sources: ["feed", "news", "sources"] as const,
-  training: ["feed", "news", "training"] as const,
-  admin: { sources: ["feed", "news", "admin", "sources"] as const },
-};
-
 /** The sources articles come from (for filters and the sources page). */
-export function useNewsSources() {
-  return useQuery({
-    queryKey: newsKeys.sources,
-    queryFn: () => newsClient().listNewsSources({}),
-    staleTime: 5 * 60_000,
-  });
-}
+export const useNewsSources = () => useQuery(newsQueries.sources(newsClient));
 
 /** The reader's interests and the tags most common among recent articles. */
-export function useNewsTags(limit = 20) {
-  return useQuery({
-    queryKey: [...newsKeys.tags, limit],
-    queryFn: () => newsClient().listNewsTags({ limit }),
-  });
-}
+export const useNewsTags = (limit = 20) => useQuery(newsQueries.tags(newsClient, limit));
 
 /** Whether the signed-in reader lets their clicks train the recommendations. */
-export function useNewsTrainingConsent() {
-  return useQuery({
-    queryKey: newsKeys.training,
-    queryFn: async () => (await newsClient().getNewsTrainingConsent({})).consent ?? null,
-  });
-}
-
-// ───────────────────────────── Cache patching ─────────────────────────────
-
-type ListPage = Awaited<ReturnType<ReturnType<typeof newsClient>["listNews"]>>;
-
-const isInfinite = (data: unknown): data is InfiniteData<ListPage> =>
-  typeof data === "object" && data !== null && Array.isArray((data as { pages?: unknown }).pages);
-
-/** Applies a change to one article wherever it is cached: every list and its own page. */
-export function patchArticle(
-  queryClient: QueryClient,
-  articleId: string,
-  update: (article: feed.NewsArticle) => feed.NewsArticle,
-): void {
-  const patchList = <T extends { articles: feed.NewsArticle[] }>(page: T): T =>
-    page.articles.some((article) => article.id === articleId)
-      ? {
-          ...page,
-          articles: page.articles.map((article) =>
-            article.id === articleId ? update(article) : article,
-          ),
-        }
-      : page;
-  for (const [key, data] of queryClient.getQueriesData({ queryKey: newsKeys.lists })) {
-    if (isInfinite(data))
-      queryClient.setQueryData(key, { ...data, pages: data.pages.map(patchList) });
-    else if (data && Array.isArray((data as ListPage).articles))
-      queryClient.setQueryData(key, patchList(data as ListPage));
-  }
-  queryClient.setQueryData(
-    newsKeys.article(articleId),
-    (data: { article?: feed.NewsArticle } | undefined) =>
-      data?.article ? { ...data, article: update(data.article) } : data,
-  );
-}
-
-/** Takes an article out of every cached list (after staff removed it). */
-export function dropArticle(queryClient: QueryClient, articleId: string): void {
-  const dropFrom = <T extends { articles: feed.NewsArticle[] }>(page: T): T =>
-    page.articles.some((article) => article.id === articleId)
-      ? { ...page, articles: page.articles.filter((article) => article.id !== articleId) }
-      : page;
-  for (const [key, data] of queryClient.getQueriesData({ queryKey: newsKeys.lists })) {
-    if (isInfinite(data))
-      queryClient.setQueryData(key, { ...data, pages: data.pages.map(dropFrom) });
-    else if (data && Array.isArray((data as ListPage).articles))
-      queryClient.setQueryData(key, dropFrom(data as ListPage));
-  }
-  queryClient.removeQueries({ queryKey: newsKeys.article(articleId) });
-}
+export const useNewsTrainingConsent = () => useQuery(newsQueries.training(newsClient));
 
 // ───────────────────────────── Reading and feedback ─────────────────────────────
 
@@ -124,9 +29,7 @@ export function recordClick(
   article: Pick<feed.NewsArticle, "id" | "clicked">,
 ): void {
   const first = !article.clicked;
-  patchArticle(queryClient, article.id, (current) =>
-    current.clicked ? current : { ...current, clicked: true, clickCount: current.clickCount + 1n },
-  );
+  markRead(queryClient, article.id);
   newsClient()
     .recordNewsClick({ articleId: article.id })
     .then(() => {

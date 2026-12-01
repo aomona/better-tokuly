@@ -1,6 +1,13 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import {
+  listShape,
+  type NewsParams,
+  newsQueries,
+  sourceLanguages,
+  tagChips,
+} from "@tokuly/core/news";
 import { Heart, Megaphone, RotateCw, Rss, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import { LoadMore } from "#/components/ui/load-more";
@@ -8,11 +15,9 @@ import { EmptyState, Page } from "#/components/ui/page";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
-import { newsClient, newsKeys, useNewsSources, useNewsTags } from "./api";
+import { newsClient, useNewsSources, useNewsTags } from "./api";
 import { ArticleCard, ArticleSkeleton } from "./article-card";
-import type { NewsParams } from "./params";
 import { SourceIcon } from "./parts";
-import { listRequest } from "./requests";
 
 const PAGE_SIZE = 20;
 
@@ -27,18 +32,9 @@ const chipOn = "border-ink bg-ink text-surface";
  */
 export function NewsScreen({ params }: { params: NewsParams }) {
   const { t } = useTranslation("news");
-  const list = useInfiniteQuery({
-    queryKey: newsKeys.list(params),
-    queryFn: ({ pageParam }) => newsClient().listNews(listRequest(params, pageParam, PAGE_SIZE)),
-    initialPageParam: "",
-    getNextPageParam: (last) => last.page?.nextCursor || undefined,
-  });
+  const list = useInfiniteQuery(newsQueries.list(newsClient, params, PAGE_SIZE));
   const articles = list.data?.pages.flatMap((page) => page.articles) ?? [];
-  // A tag or a source makes the list newest-first; a language only narrows it, in either order.
-  const filtered = Boolean(params.tag || params.source);
-  const narrowed = filtered || Boolean(params.lang);
-  // Filtered lists are always newest first; the API says which order a page is in.
-  const recommended = list.data?.pages[0]?.recommended ?? (!filtered && params.order !== "latest");
+  const { filtered, narrowed, recommended } = listShape(params, list.data?.pages[0]);
 
   return (
     <Page
@@ -160,20 +156,8 @@ function Filters({
     ? sources.data?.sources.find((candidate) => candidate.id === params.source)
     : undefined;
 
-  // The reader's interests first, then what is common right now; the chosen tag is always among them.
-  const interests = (tags.data?.interests ?? []).map((interest) => interest.tag);
-  const names = [
-    ...new Set([
-      ...(params.tag ? [params.tag] : []),
-      ...interests.slice(0, 6),
-      ...(tags.data?.popular ?? []).map((entry) => entry.tag),
-    ]),
-  ].slice(0, 24);
-  const languages = [
-    ...new Set(
-      (sources.data?.sources ?? []).map((candidate) => candidate.language).filter(Boolean),
-    ),
-  ].sort();
+  const chips = tagChips(params.tag, tags.data);
+  const languages = sourceLanguages(sources.data?.sources);
 
   return (
     <div className="mb-4 flex flex-col gap-3">
@@ -246,7 +230,7 @@ function Filters({
           <p className="text-xs font-bold text-ink-faint">{t("order.filteredHint")}</p>
         )}
       </div>
-      {names.length > 0 && (
+      {chips.length > 0 && (
         <nav
           aria-label={t("filters.tags")}
           className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
@@ -261,7 +245,7 @@ function Filters({
           >
             {t("filters.allTags")}
           </Link>
-          {names.map((tag) => {
+          {chips.map(({ tag, interest }) => {
             const active = params.tag === tag;
             return (
               <Link
@@ -272,7 +256,7 @@ function Filters({
                 aria-current={active ? "page" : undefined}
                 className={cn(chip, active ? chipOn : chipOff)}
               >
-                {interests.includes(tag) && (
+                {interest && (
                   <Heart
                     className={cn("size-3.5", active ? "fill-current" : "fill-pink text-pink")}
                     aria-label={t("filters.interest")}

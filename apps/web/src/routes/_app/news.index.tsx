@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { parseNewsParams } from "@tokuly/core/news";
 import { NewsScreen } from "#/features/news/news-screen";
-import { parseNewsParams } from "#/features/news/params";
 
 // `/news?order=latest&tag=…&source=…&lang=…`: the order and the filters live in the address.
 export const Route = createFileRoute("/_app/news/")({

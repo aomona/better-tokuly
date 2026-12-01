@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkPreviewImage } from "./link-preview-image";
+import { linkPreviewImage } from "./link-image";
 
 const ORIGIN = "https://tokuly.example";
 

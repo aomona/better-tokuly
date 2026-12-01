@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { dropArticle, newsKeys } from "@tokuly/core/news";
 import { Search, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -6,7 +7,7 @@ import { Button } from "#/components/ui/button";
 import { ConfirmDialog } from "#/components/ui/confirm";
 import { TextField } from "#/components/ui/field";
 import { useTranslation } from "#/lib/use-translation";
-import { dropArticle, newsAdminClient, newsClient, newsKeys } from "../api";
+import { newsAdminClient, newsClient } from "../api";
 import { PublishedAt, SourceIcon } from "../parts";
 import { articleIdFrom } from "./input";
 import { Pane, staffErrorMessage } from "./parts";

@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { feed, type Timestamp, toMillis } from "@tokuly/api";
+import { toggledFeedback } from "@tokuly/core/news";
 import { Dices, Globe, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import { cn } from "#/lib/cn";
@@ -7,7 +8,6 @@ import { compactAge } from "#/lib/format";
 import { linkPreviewImage } from "#/lib/link-preview-image";
 import { useTranslation } from "#/lib/use-translation";
 import { useFeedback } from "./api";
-import { toggledFeedback } from "./requests";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 

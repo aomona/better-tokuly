@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { feed } from "@tokuly/api";
+import { newsKeys } from "@tokuly/core/news";
 import { CircleAlert, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +11,7 @@ import { EmptyState, Skeleton } from "#/components/ui/page";
 import { useStaffAccess } from "#/features/admin";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { newsAdminClient, newsKeys } from "../api";
+import { newsAdminClient } from "../api";
 import { SourceIcon } from "../parts";
 import { formatDateTime, Pane, StaffPage, staffErrorMessage, ToneChip } from "./parts";
 import { RemoveArticle } from "./remove-article";
