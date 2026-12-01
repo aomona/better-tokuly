@@ -122,6 +122,8 @@ export function CallScreen({ active, myId }: { active: ActiveCall; myId: string 
       ) : null}
       {localCamera ? (
         <View
+          // Which camera is in use, for the end-to-end flows: the picture itself says nothing to them.
+          testID={active.frontCamera ? "call-self-front" : "call-self-back"}
           className="absolute right-4 overflow-hidden rounded-2xl"
           style={{ top: insets.top + 16, width: 110, height: 160 }}
         >

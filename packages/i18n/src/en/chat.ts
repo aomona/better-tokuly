@@ -404,6 +404,8 @@ export default {
     unmute: "Unmute",
     cameraOn: "Turn camera on",
     cameraOff: "Turn camera off",
+    switchCamera: "Switch camera",
+    cameraNumber: "Camera {{number}}",
     shareScreen: "Share screen",
     stopSharing: "Stop sharing",
     gridView: "Grid view",

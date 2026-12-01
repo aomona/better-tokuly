@@ -2,6 +2,7 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { chat, type common, toMillis } from "@tokuly/api";
 import type { Participant, Track } from "livekit-client";
 import {
+  Check,
   Grid2x2,
   Maximize2,
   Mic,
@@ -10,12 +11,14 @@ import {
   MonitorUp,
   PhoneOff,
   RectangleHorizontal,
+  SwitchCamera,
   Video,
   VideoOff,
   Volume2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
+import { Menu } from "#/components/ui/menu";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
@@ -27,12 +30,15 @@ import { ring } from "./ringtone";
 import {
   type ActiveCall,
   canShareScreen,
+  chooseCamera,
   currentRoom,
+  flipCamera,
   hangUp,
   setMinimized,
   toggleCamera,
   toggleMicrophone,
   toggleScreenShare,
+  turnsCameras,
   unblockAudio,
   useCallSession,
 } from "./session";
@@ -48,6 +54,8 @@ interface Tile {
   user: common.UserSummary | undefined;
   name: string;
   local: boolean;
+  /** Drawn as in a mirror: one's own picture from a camera facing them. */
+  mirrored: boolean;
   /** The picture to show: their camera, or the screen they share. */
   video: Track | undefined;
   screen: boolean;
@@ -63,7 +71,12 @@ function videoOf(participant: Participant, source: Track.Source): Track | undefi
 }
 
 /** The tiles of the call: everyone connected (shared screens first), then the people still being rung. */
-function tilesOf(call: chat.Call | undefined, me: common.UserSummary, connected: boolean): Tile[] {
+function tilesOf(
+  call: chat.Call | undefined,
+  me: common.UserSummary,
+  connected: boolean,
+  frontCamera: boolean,
+): Tile[] {
   const room = currentRoom();
   const known = new Map(
     (call?.participants ?? []).flatMap((participant) =>
@@ -93,12 +106,14 @@ function tilesOf(call: chat.Call | undefined, me: common.UserSummary, connected:
           key: `${participant.identity}:screen`,
           video: screen,
           screen: true,
+          mirrored: false,
         });
       tiles.push({
         ...base,
         key: participant.identity,
         video: videoOf(participant, CAMERA),
         screen: false,
+        mirrored: local && frontCamera,
       });
     }
   } else {
@@ -107,6 +122,7 @@ function tilesOf(call: chat.Call | undefined, me: common.UserSummary, connected:
       user: me,
       name: displayName(me),
       local: true,
+      mirrored: false,
       video: undefined,
       screen: false,
       micOn: false,
@@ -126,6 +142,7 @@ function tilesOf(call: chat.Call | undefined, me: common.UserSummary, connected:
       user: participant.user,
       name: displayName(participant.user),
       local: false,
+      mirrored: false,
       video: undefined,
       screen: false,
       micOn: false,
@@ -193,6 +210,7 @@ function VideoView({
       autoPlay
       playsInline
       muted
+      data-mirrored={mirrored || undefined}
       className={cn(
         "size-full",
         contain ? "object-contain" : "object-cover",
@@ -217,7 +235,7 @@ function TileView({ tile, small, className }: { tile: Tile; small?: boolean; cla
       data-waiting={tile.waiting || undefined}
     >
       {tile.video ? (
-        <VideoView track={tile.video} mirrored={tile.local && !tile.screen} contain={tile.screen} />
+        <VideoView track={tile.video} mirrored={tile.mirrored} contain={tile.screen} />
       ) : (
         <span className={cn(tile.waiting && "animate-pulse")}>
           <Avatar user={tile.user} size={small ? "md" : "xl"} outlined />
@@ -304,7 +322,7 @@ export function CallScreen({ active }: { active: ActiveCall }) {
 
   if (!me) return null;
   const connected = active.phase === "connected" || active.phase === "reconnecting";
-  const tiles = tilesOf(call, me, connected);
+  const tiles = tilesOf(call, me, connected, active.frontCamera);
   const title = conversation ? titleOf(conversation, me.id) : "";
   const status =
     active.phase === "reconnecting"
@@ -450,6 +468,7 @@ export function CallScreen({ active }: { active: ActiveCall }) {
             >
               {active.cameraOn ? <Video /> : <VideoOff />}
             </RoundButton>
+            {active.cameraOn && active.cameras.length > 1 && <CameraSwitch active={active} />}
             {canShareScreen() && (
               <RoundButton
                 label={active.screenOn ? t("call.stopSharing") : t("call.shareScreen")}
@@ -467,5 +486,40 @@ export function CallScreen({ active }: { active: ActiveCall }) {
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>
+  );
+}
+
+/**
+ * Another camera: on a phone a tap turns it around (front, back); on a computer a list of its
+ * cameras. Shown only when the device has more than one.
+ */
+function CameraSwitch({ active }: { active: ActiveCall }) {
+  const { t } = useTranslation("chat");
+  const label = t("call.switchCamera");
+  if (turnsCameras())
+    return (
+      <RoundButton label={label} onClick={() => void flipCamera()}>
+        <SwitchCamera />
+      </RoundButton>
+    );
+  return (
+    <Menu
+      align="center"
+      trigger={
+        <button
+          type="button"
+          aria-label={label}
+          title={label}
+          className="pressable grid size-14 shrink-0 place-items-center rounded-full border-2 border-white/20 bg-white/15 text-white [&>svg]:size-6"
+        >
+          <SwitchCamera />
+        </button>
+      }
+      actions={active.cameras.map((camera, index) => ({
+        label: camera.label || t("call.cameraNumber", { number: index + 1 }),
+        icon: camera.deviceId === active.cameraId ? <Check /> : <span />,
+        onSelect: () => void chooseCamera(camera.deviceId),
+      }))}
+    />
   );
 }

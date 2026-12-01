@@ -63,6 +63,22 @@ env:
     notVisible: { id: "call-screen" }
     timeout: 10000
 
+# A video call starts on the front camera (the emulator's back camera is the default device),
+# and the first flip goes to the back one.
+- tapOn: { id: "conversation-call" }
+- tapOn: { id: "sheet-call-video" }
+- extendedWaitUntil:
+    visible: { id: "call-self-front" }
+    timeout: 20000
+- tapOn: { id: "call-flip" }
+- extendedWaitUntil:
+    visible: { id: "call-self-back" }
+    timeout: 10000
+- tapOn: { id: "call-hangup" }
+- extendedWaitUntil:
+    notVisible: { id: "call-screen" }
+    timeout: 10000
+
 # The friend calls back: the call rings over the app, and declining stops it.
 - runScript:
     file: ../scripts/friend-call.js

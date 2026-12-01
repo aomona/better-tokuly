@@ -8,7 +8,14 @@ import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
 import { CallHistoryScreen } from "../calls/call-history-screen";
 import { CallHost } from "../calls/call-host";
-import { callEnded, hangUpAs, startCall, useCallSession } from "../calls/session";
+import {
+  callEnded,
+  flipCamera,
+  hangUpAs,
+  startCall,
+  toggleCamera,
+  useCallSession,
+} from "../calls/session";
 import { useLive } from "../live";
 import { MessageBubble } from "../message-bubble";
 
@@ -17,22 +24,43 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }
 jest.mock("livekit-client", () => ({
   RoomEvent: new Proxy({}, { get: (_target, name) => String(name) }),
   Track: { Source: { Camera: "camera" } },
+  VideoPresets: {
+    h180: { resolution: { width: 320, height: 180 } },
+    h360: { resolution: { width: 640, height: 360 } },
+    h720: {
+      resolution: { width: 1280, height: 720, frameRate: 30 },
+      encoding: { maxBitrate: 1_700_000, maxFramerate: 30 },
+    },
+  },
 }));
 // LiveKit is the device's: a connection that opens at once and holds no one else.
-const mockRooms: { connect: jest.Mock; disconnect: jest.Mock; mic: jest.Mock }[] = [];
+const mockRooms: {
+  connect: jest.Mock;
+  disconnect: jest.Mock;
+  mic: jest.Mock;
+  camera: jest.Mock;
+  restartCamera: jest.Mock;
+}[] = [];
 jest.mock("#/lib/livekit", () => ({
   openRoom: async () => {
     const mic = jest.fn(async () => {});
+    const restartCamera = jest.fn(async () => {});
+    let cameraTrack: { restartTrack: jest.Mock } | undefined;
+    const camera = jest.fn(async (enabled: boolean) => {
+      if (enabled) cameraTrack ??= { restartTrack: restartCamera };
+    });
     const room = {
       on: () => {},
       connect: jest.fn(async () => {}),
       disconnect: jest.fn(async () => {}),
       mic,
+      camera,
+      restartCamera,
       remoteParticipants: new Map(),
       localParticipant: {
         setMicrophoneEnabled: mic,
-        setCameraEnabled: jest.fn(async () => {}),
-        getTrackPublication: () => undefined,
+        setCameraEnabled: camera,
+        getTrackPublication: () => (cameraTrack ? { track: cameraTrack } : undefined),
       },
     };
     mockRooms.push(room);
@@ -163,6 +191,71 @@ describe("calls", () => {
     expect(me.calls).toContain("leaveCall:call-1");
     expect(firstRoom().disconnect).toHaveBeenCalled();
     expect(screen.queryByTestId("call-screen")).toBeNull();
+  });
+
+  it("starts a video call on the front camera, in 720p and simulcast layers", async () => {
+    const me = account();
+    signIn(me);
+    const queryClient = await host();
+    await act(() => startCall(queryClient, "c1", true));
+    expect(firstRoom().camera).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({
+        facingMode: "user",
+        resolution: expect.objectContaining({ width: 1280, height: 720 }),
+      }),
+      expect.objectContaining({ simulcast: true, videoSimulcastLayers: expect.any(Array) }),
+    );
+    expect(useCallSession.getState().active).toMatchObject({ cameraOn: true, frontCamera: true });
+    expect(screen.getByTestId("call-flip")).toBeOnTheScreen();
+
+    // The first flip goes to the back camera, the next one back to the front.
+    await act(() => flipCamera());
+    expect(firstRoom().restartCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ facingMode: "environment" }),
+    );
+    expect(useCallSession.getState().active?.frontCamera).toBe(false);
+    await act(() => flipCamera());
+    expect(firstRoom().restartCamera).toHaveBeenLastCalledWith(
+      expect.objectContaining({ facingMode: "user" }),
+    );
+    expect(useCallSession.getState().active?.frontCamera).toBe(true);
+    await act(() => callEnded("call-1"));
+  });
+
+  it("turns the camera back on facing the person, even after a flip", async () => {
+    const me = account();
+    signIn(me);
+    const queryClient = await host();
+    await act(() => startCall(queryClient, "c1", true));
+    await act(() => flipCamera());
+    await act(() => toggleCamera());
+    expect(firstRoom().camera).toHaveBeenLastCalledWith(false);
+    expect(useCallSession.getState().active).toMatchObject({ cameraOn: false });
+
+    firstRoom().restartCamera.mockClear();
+    await act(() => toggleCamera());
+    expect(firstRoom().camera).toHaveBeenLastCalledWith(
+      true,
+      expect.objectContaining({ facingMode: "user" }),
+      expect.objectContaining({ simulcast: true }),
+    );
+    // The track kept the back camera through the pause: it is restarted on the front one.
+    expect(firstRoom().restartCamera).toHaveBeenCalledWith(
+      expect.objectContaining({ facingMode: "user" }),
+    );
+    expect(useCallSession.getState().active).toMatchObject({ cameraOn: true, frontCamera: true });
+    await act(() => callEnded("call-1"));
+  });
+
+  it("starts a voice call without the camera", async () => {
+    const me = account();
+    signIn(me);
+    const queryClient = await host();
+    await act(() => startCall(queryClient, "c1", false));
+    expect(firstRoom().camera).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("call-flip")).toBeNull();
+    await act(() => callEnded("call-1"));
   });
 
   it("rings for an incoming call, answers it, and closes when it ends", async () => {

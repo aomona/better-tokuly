@@ -398,6 +398,8 @@ export default {
     unmute: "マイクをオン",
     cameraOn: "カメラをオン",
     cameraOff: "カメラをオフ",
+    switchCamera: "カメラ切り替え",
+    cameraNumber: "カメラ {{number}}",
     shareScreen: "画面を共有",
     stopSharing: "画面共有を止める",
     gridView: "グリッド表示",

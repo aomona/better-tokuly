@@ -1,7 +1,15 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { chat, errorReason } from "@tokuly/api";
 import { patchConversation, readConversation } from "@tokuly/core/chat";
-import { type LocalVideoTrack, type Room, RoomEvent, Track } from "livekit-client";
+import {
+  type LocalVideoTrack,
+  type Room,
+  RoomEvent,
+  Track,
+  type TrackPublishOptions,
+  type VideoCaptureOptions,
+  VideoPresets,
+} from "livekit-client";
 import { Alert } from "react-native";
 import { create } from "zustand";
 import { type Account, currentAccount } from "#/features/session/account";
@@ -44,6 +52,26 @@ let owner: Account | null = null;
 export function currentRoom(): Room | null {
   return room;
 }
+
+/**
+ * What the camera captures: 720p at 30 fps, from the camera facing the person unless they flipped
+ * it. The facing mode is always explicit: on Android the default device is usually the back one.
+ */
+export function cameraCapture(front: boolean): VideoCaptureOptions {
+  return { facingMode: front ? "user" : "environment", resolution: VideoPresets.h720.resolution };
+}
+
+/** How the camera is sent: in three layers, so a weak connection on the other side gets a smaller one. */
+export const CAMERA_PUBLISH: TrackPublishOptions = {
+  simulcast: true,
+  videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
+  videoEncoding: VideoPresets.h720.encoding,
+};
+
+const cameraTrack = () =>
+  room?.localParticipant.getTrackPublication(Track.Source.Camera)?.track as
+    | LocalVideoTrack
+    | undefined;
 
 const t = (key: string) => i18n.t(key, { ns: "chat" });
 const tm = (key: string) => i18n.t(key, { ns: "mobile" });
@@ -119,8 +147,8 @@ async function connect(
   }
   if (video && mine()) {
     try {
-      await session.localParticipant.setCameraEnabled(true);
-      update({ cameraOn: true });
+      await session.localParticipant.setCameraEnabled(true, cameraCapture(true), CAMERA_PUBLISH);
+      update({ cameraOn: true, frontCamera: true });
     } catch {
       Alert.alert(tm("chat.call.noCamera"));
     }
@@ -268,12 +296,20 @@ export async function toggleMicrophone(): Promise<void> {
   }
 }
 
+/** Turns the camera off, or on again: on the front camera, whichever one was in use before. */
 export async function toggleCamera(): Promise<void> {
   const active = useCallSession.getState().active;
   if (!room || !active) return;
   try {
-    await room.localParticipant.setCameraEnabled(!active.cameraOn);
-    update({ cameraOn: !active.cameraOn });
+    if (active.cameraOn) {
+      await room.localParticipant.setCameraEnabled(false);
+      update({ cameraOn: false });
+      return;
+    }
+    await room.localParticipant.setCameraEnabled(true, cameraCapture(true), CAMERA_PUBLISH);
+    // Turned back on, the track keeps the device it had: after a flip, that is the back camera.
+    if (!active.frontCamera) await cameraTrack()?.restartTrack(cameraCapture(true));
+    update({ cameraOn: true, frontCamera: true });
   } catch {
     Alert.alert(tm("chat.call.noCamera"));
   }
@@ -282,13 +318,11 @@ export async function toggleCamera(): Promise<void> {
 /** The front camera or the back one. */
 export async function flipCamera(): Promise<void> {
   const active = useCallSession.getState().active;
-  const track = room?.localParticipant.getTrackPublication(Track.Source.Camera)?.track as
-    | LocalVideoTrack
-    | undefined;
+  const track = cameraTrack();
   if (!active || !track) return;
   const frontCamera = !active.frontCamera;
   try {
-    await track.restartTrack({ facingMode: frontCamera ? "user" : "environment" });
+    await track.restartTrack(cameraCapture(frontCamera));
     update({ frontCamera });
   } catch {
     Alert.alert(tm("chat.call.noCamera"));
