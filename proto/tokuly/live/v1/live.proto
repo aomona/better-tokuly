@@ -42,6 +42,11 @@ syntax = "proto3";
 // stream; guests included for public ones). Offsets (`offset_ms`) are
 // positions on the stream's media timeline, counted from the moment it went
 // live, so chat lines up with the archive.
+//
+// Reasons every RPC may return besides its own: INVALID_ID (a malformed ID),
+// INVALID_CURSOR (a page cursor the server did not issue), RATE_LIMITED.
+//
+// Rules, events and notifications of the domain: `docs/domains/live.md`.
 package tokuly.live.v1;
 
 import "buf/validate/validate.proto";
@@ -56,18 +61,18 @@ import "tokuly/video/v1/video.proto";
 // Creating, running, finding and watching live streams.
 service LiveStreamService {
   // Creates a stream on one of the caller's channels (their default channel
-  // when `channel_id` is empty). Errors: CHANNEL_NOT_FOUND,
-  // CHANNEL_REQUIRED (the caller has no channel yet), STREAM_LIMIT_REACHED,
-  // TITLE_INVALID, DESCRIPTION_TOO_LONG, TAGS_INVALID, GAME_INVALID,
-  // CATEGORY_INVALID, VISIBILITY_INVALID, SCHEDULE_INVALID,
-  // CHAT_SETTINGS_INVALID, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
-  // ASSET_NOT_READY, ASSET_NOT_IMAGE, RATE_LIMITED.
+  // when `channel_id` is empty).
+  // Errors: CHANNEL_NOT_FOUND, CHANNEL_REQUIRED (the caller has no channel
+  // yet), STREAM_LIMIT_REACHED, TITLE_INVALID, DESCRIPTION_TOO_LONG,
+  // TAGS_INVALID, GAME_INVALID, CATEGORY_INVALID, VISIBILITY_INVALID,
+  // SCHEDULE_INVALID, CHAT_SETTINGS_INVALID, ASSET_NOT_FOUND,
+  // ASSET_WRONG_PURPOSE, ASSET_NOT_READY, ASSET_NOT_IMAGE.
   rpc CreateStream(CreateStreamRequest) returns (CreateStreamResponse);
   // Changes a stream of the caller. Unset fields stay as they are. The
   // schedule and `auto_start` can only change before the stream is on air;
   // an ended stream keeps accepting title, description and visibility.
-  // Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED, RATE_LIMITED, plus
-  // the validation errors of CreateStream.
+  // Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED, plus the validation
+  // errors of CreateStream.
   rpc UpdateStream(UpdateStreamRequest) returns (UpdateStreamResponse);
   // Deletes a stream of the caller: it is gone for everyone at once, with
   // its recording. A stream that is on air is ended first. Its archive
@@ -76,7 +81,8 @@ service LiveStreamService {
   // Errors: STREAM_NOT_FOUND.
   rpc DeleteStream(DeleteStreamRequest) returns (DeleteStreamResponse);
   // One stream as the caller sees it, with playback URLs while it can be
-  // watched. Anonymous callers allowed. Errors: STREAM_NOT_FOUND.
+  // watched. Anonymous callers allowed.
+  // Errors: STREAM_NOT_FOUND.
   rpc GetStream(GetStreamRequest) returns (GetStreamResponse);
   // Streams of a channel, newest first. The owner sees all of them; everyone
   // else what is listed for them. Anonymous callers allowed.
@@ -95,47 +101,53 @@ service LiveStreamService {
   // first, then the scheduled ones.
   rpc ListFriendStreams(ListFriendStreamsRequest) returns (ListFriendStreamsResponse);
   // Where and with which key the encoder of a stream of the caller
-  // publishes. Errors: STREAM_NOT_FOUND, STREAM_ENDED,
-  // MEDIA_SERVER_NOT_CONFIGURED (unavailable).
+  // publishes.
+  // Errors: STREAM_NOT_FOUND, STREAM_ENDED, MEDIA_SERVER_NOT_CONFIGURED
+  // (unavailable).
   rpc GetIngestInfo(GetIngestInfoRequest) returns (GetIngestInfoResponse);
   // Replaces the stream key; an encoder publishing with the old one is
-  // disconnected. Errors: STREAM_NOT_FOUND, STREAM_ENDED, RATE_LIMITED.
+  // disconnected.
+  // Errors: STREAM_NOT_FOUND, STREAM_ENDED.
   rpc RotateStreamKey(RotateStreamKeyRequest) returns (RotateStreamKeyResponse);
   // Puts a stream on air whose encoder is connected (needed with
-  // `auto_start` off; a no-op when it already is live). Errors:
-  // STREAM_NOT_FOUND, STREAM_ENDED, ENCODER_NOT_CONNECTED,
+  // `auto_start` off; a no-op when it already is live).
+  // Errors: STREAM_NOT_FOUND, STREAM_ENDED, ENCODER_NOT_CONNECTED,
   // MEDIA_SERVER_NOT_CONFIGURED (unavailable).
   rpc StartStream(StartStreamRequest) returns (StartStreamResponse);
   // Ends a stream of the caller: viewers are told, the encoder is
   // disconnected and, with `auto_archive`, the archive is produced. Ending
-  // a stream that never went on air cancels it. Errors: STREAM_NOT_FOUND.
+  // a stream that never went on air cancels it.
+  // Errors: STREAM_NOT_FOUND.
   rpc EndStream(EndStreamRequest) returns (EndStreamResponse);
   // Asks for (or cancels) a `live.reminder` notification when the stream
-  // starts. Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED, RATE_LIMITED.
+  // starts.
+  // Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED.
   rpc SetReminder(SetReminderRequest) returns (SetReminderResponse);
   // Heartbeat of a viewer's player, every `report_interval_seconds`: keeps
   // the viewer in the audience (viewer count, the streamer's viewer list),
   // measures watch time and renews the playback token. Anonymous callers
   // allowed (pass a stable `client_id`); only a few guests per network
-  // address are counted. Errors: STREAM_NOT_FOUND, RATE_LIMITED.
+  // address are counted.
+  // Errors: STREAM_NOT_FOUND.
   rpc ReportWatching(ReportWatchingRequest) returns (ReportWatchingResponse);
   // Signed-in viewers watching right now, for the streamer and the
-  // channel's moderators. Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
+  // channel's moderators.
+  // Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
   rpc ListViewers(ListViewersRequest) returns (ListViewersResponse);
   // Sends the audience of the caller's live stream to another stream that
   // is on air: viewers receive `LiveEvent.raid` with the target, the target
   // chat a system message, and the caller's stream ends. Viewers in a block
-  // with the target's streamer are neither told nor moved. Errors:
-  // STREAM_NOT_FOUND, STREAM_NOT_LIVE, RAID_TARGET_NOT_FOUND,
-  // RAID_TARGET_NOT_LIVE, RAID_SELF, RAID_REFUSED (the target's channel
-  // takes no raids from the caller, see `RaidSettings`),
-  // RAID_LIMIT_REACHED (the target's channel was raided as often as the
-  // server allows in an hour), RATE_LIMITED.
+  // with the target's streamer are neither told nor moved.
+  // Errors: STREAM_NOT_FOUND, STREAM_NOT_LIVE, RAID_TARGET_NOT_FOUND,
+  // RAID_TARGET_NOT_LIVE, RAID_SELF, RAID_REFUSED (the target's channel takes
+  // no raids from the caller, see `RaidSettings`), RAID_LIMIT_REACHED (the
+  // target's channel was raided as often as the server allows in an hour).
   rpc RaidStream(RaidStreamRequest) returns (RaidStreamResponse);
-  // Who may raid a channel of the caller. Errors: CHANNEL_NOT_FOUND.
+  // Who may raid a channel of the caller.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc GetRaidSettings(GetRaidSettingsRequest) returns (GetRaidSettingsResponse);
-  // Changes who may raid a channel of the caller. Errors: CHANNEL_NOT_FOUND,
-  // RAID_POLICY_INVALID, RATE_LIMITED.
+  // Changes who may raid a channel of the caller.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc SetRaidSettings(SetRaidSettingsRequest) returns (SetRaidSettingsResponse);
 }
 
@@ -339,6 +351,7 @@ message Stream {
   int32 report_interval_seconds = 18;
 }
 
+// Wrapper so "replace the tags" can be told apart from "leave them".
 message TagList {
   repeated string tags = 1;
 }
@@ -633,58 +646,64 @@ message SetRaidSettingsResponse {
 // Live chat and its moderation. Guests read; members write.
 service LiveChatService {
   // Posts a text message (1-200 characters) or a stamp to a stream that is
-  // upcoming or on air. Errors: STREAM_NOT_FOUND, STREAM_ENDED,
-  // CHAT_DISABLED, CHAT_NOT_ALLOWED (a block between caller and streamer),
-  // CHAT_BANNED, CHAT_TIMED_OUT, MEMBERS_ONLY, SUBSCRIBERS_ONLY,
-  // MESSAGE_INVALID, MESSAGE_BLOCKED (banned word), LINKS_NOT_ALLOWED,
-  // STAMPS_DISABLED, STAMP_NOT_USABLE, SLOW_MODE, RATE_LIMITED.
+  // upcoming or on air.
+  // Errors: STREAM_NOT_FOUND, STREAM_ENDED, CHAT_DISABLED, CHAT_NOT_ALLOWED (a
+  // block between caller and streamer), CHAT_BANNED, CHAT_TIMED_OUT,
+  // MEMBERS_ONLY, SUBSCRIBERS_ONLY, MESSAGE_INVALID, MESSAGE_BLOCKED (banned
+  // word), LINKS_NOT_ALLOWED, STAMPS_DISABLED, STAMP_NOT_USABLE, SLOW_MODE.
   rpc SendChatMessage(SendChatMessageRequest) returns (SendChatMessageResponse);
   // Chat history of a stream, newest first. Anonymous callers allowed.
   // Errors: STREAM_NOT_FOUND.
   rpc ListChatMessages(ListChatMessagesRequest) returns (ListChatMessagesResponse);
   // Chat replay for an archive: the messages whose offset lies in
   // `[from_offset_ms, to_offset_ms)`, in order. Name the stream or its
-  // archive video. Anonymous callers allowed. Errors: STREAM_NOT_FOUND,
-  // REPLAY_RANGE_INVALID.
+  // archive video. Anonymous callers allowed.
+  // Errors: STREAM_NOT_FOUND.
   rpc ListChatReplay(ListChatReplayRequest) returns (ListChatReplayResponse);
   // Deletes a message: its author, the streamer or a moderator. Gift
   // messages can only be removed by the streamer or a moderator, and the
   // streamer's own messages only by the streamer. A deleted message leaves
-  // the chat but can still be reported. Errors: MESSAGE_NOT_FOUND,
-  // NOT_A_MODERATOR, CANNOT_MODERATE_STREAMER, RATE_LIMITED.
+  // the chat but can still be reported.
+  // Errors: MESSAGE_NOT_FOUND, NOT_A_MODERATOR, CANNOT_MODERATE_STREAMER.
   rpc DeleteChatMessage(DeleteChatMessageRequest) returns (DeleteChatMessageResponse);
   // Pins a message at the top of the chat (replacing the pinned one).
-  // Streamer and moderators. Errors: MESSAGE_NOT_FOUND, NOT_A_MODERATOR.
+  // Streamer and moderators.
+  // Errors: MESSAGE_NOT_FOUND, NOT_A_MODERATOR.
   rpc PinChatMessage(PinChatMessageRequest) returns (PinChatMessageResponse);
-  // Removes the pinned message. Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
+  // Removes the pinned message.
+  // Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
   rpc UnpinChatMessage(UnpinChatMessageRequest) returns (UnpinChatMessageResponse);
   // Changes the chat rules of a stream (closing it included). Streamer
-  // only. Errors: STREAM_NOT_FOUND, NOT_THE_STREAMER, CHAT_SETTINGS_INVALID,
-  // RATE_LIMITED.
+  // only.
+  // Errors: STREAM_NOT_FOUND, NOT_THE_STREAMER, CHAT_SETTINGS_INVALID.
   rpc UpdateChatSettings(UpdateChatSettingsRequest) returns (UpdateChatSettingsResponse);
   // The words that may not appear in the chat of a channel's streams.
-  // Streamer and moderators. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
+  // Streamer and moderators.
+  // Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
   rpc GetBannedWords(GetBannedWordsRequest) returns (GetBannedWordsResponse);
   // Replaces a channel's banned words (at most 200, each up to 30
-  // characters). Streamer only. Errors: CHANNEL_NOT_FOUND,
-  // BANNED_WORDS_INVALID.
+  // characters). Streamer only.
+  // Errors: CHANNEL_NOT_FOUND, BANNED_WORDS_INVALID.
   rpc SetBannedWords(SetBannedWordsRequest) returns (SetBannedWordsResponse);
   // Keeps a user out of the chat of a channel's streams: for
   // `duration_seconds` (a timeout, 10 s to 14 days) or for good (0 = ban).
   // Streamer and moderators; moderators cannot restrict each other or the
-  // streamer. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR, USER_NOT_FOUND,
-  // CANNOT_RESTRICT, RESTRICTION_INVALID, RATE_LIMITED.
+  // streamer.
+  // Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR, USER_NOT_FOUND,
+  // CANNOT_RESTRICT, RESTRICTION_INVALID.
   rpc RestrictChatUser(RestrictChatUserRequest) returns (RestrictChatUserResponse);
-  // Lifts a timeout or ban. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
+  // Lifts a timeout or ban.
+  // Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
   rpc UnrestrictChatUser(UnrestrictChatUserRequest) returns (UnrestrictChatUserResponse);
   // Timeouts and bans in force on a channel, newest first. Streamer and
-  // moderators. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
+  // moderators.
+  // Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
   rpc ListChatRestrictions(ListChatRestrictionsRequest) returns (ListChatRestrictionsResponse);
   // Appoints a moderator of a channel's chats (at most 50): a subscriber
   // of the channel or a friend of the streamer. Streamer only. The user is
-  // notified (`live.moderator`). Errors: CHANNEL_NOT_FOUND, USER_NOT_FOUND,
-  // MODERATOR_NOT_ELIGIBLE, MODERATOR_LIMIT_REACHED, CANNOT_MODERATE_SELF,
-  // RATE_LIMITED.
+  // notified (`live.moderator`).
+  // Errors: CHANNEL_NOT_FOUND, USER_NOT_FOUND, MODERATOR_NOT_ELIGIBLE,
+  // MODERATOR_LIMIT_REACHED, CANNOT_MODERATE_SELF.
   rpc AddModerator(AddModeratorRequest) returns (AddModeratorResponse);
   // Dismisses a moderator. Streamer, or the moderator stepping down.
   // Errors: CHANNEL_NOT_FOUND.
@@ -928,11 +947,12 @@ message ListModeratorsResponse {
 service LivePollService {
   // Opens a poll: a question (1-100 characters), 2 to 5 options (1-50
   // characters each) and a duration of 15 s to 30 min. One poll per stream
-  // is open at a time. Errors: STREAM_NOT_FOUND, STREAM_ENDED,
-  // NOT_A_MODERATOR, POLL_INVALID, POLL_ALREADY_OPEN, RATE_LIMITED.
+  // is open at a time.
+  // Errors: STREAM_NOT_FOUND, STREAM_ENDED, NOT_A_MODERATOR, POLL_INVALID,
+  // POLL_ALREADY_OPEN.
   rpc CreatePoll(CreatePollRequest) returns (CreatePollResponse);
-  // Casts the caller's one vote. Errors: POLL_NOT_FOUND, POLL_CLOSED,
-  // POLL_OPTION_INVALID, ALREADY_VOTED, RATE_LIMITED.
+  // Casts the caller's one vote.
+  // Errors: POLL_NOT_FOUND, POLL_CLOSED, POLL_OPTION_INVALID, ALREADY_VOTED.
   rpc VotePoll(VotePollRequest) returns (VotePollResponse);
   // Closes a poll before its time. Streamer and moderators.
   // Errors: POLL_NOT_FOUND, NOT_A_MODERATOR.
@@ -1013,23 +1033,25 @@ service LiveGiftService {
   // the streamer's earnings (minus the platform fee), exactly once per
   // `idempotency_key`: repeating a call with the same key returns the
   // first gift and moves nothing, and a call that was cut off is finished
-  // by repeating it. Errors: STREAM_NOT_FOUND, STREAM_NOT_LIVE,
-  // GIFTS_DISABLED (the stream takes no gifts, `Stream.gifts_enabled`: the
-  // streamer turned them off or cannot receive any), GIFT_OWN_STREAM,
-  // GIFT_AMOUNT_INVALID, GIFT_MESSAGE_TOO_LONG, GIFT_MESSAGE_INVALID,
-  // MESSAGE_BLOCKED, IDEMPOTENCY_KEY_INVALID,
-  // LINKS_NOT_ALLOWED, CHAT_NOT_ALLOWED, CHAT_BANNED, CHAT_TIMED_OUT,
-  // INSUFFICIENT_COINS, RATE_LIMITED, and GIFT_RETURNED (failed_precondition)
-  // when the stream was deleted while the gift was being paid: the coins
-  // are back in the caller's wallet and there is no gift.
+  // by repeating it.
   //
-  // The caller's wallet history shows the payment without naming the
-  // account behind the channel (`LedgerEntry.counterpart_hidden`).
+  // The caller's wallet history shows the payment without naming the account
+  // behind the channel (`LedgerEntry.counterpart_hidden`). If the stream is
+  // deleted while the gift is being paid, the coins return to the wallet and
+  // there is no gift (GIFT_RETURNED).
+  //
+  // Errors: STREAM_NOT_FOUND, STREAM_NOT_LIVE, GIFTS_DISABLED (the stream takes
+  // no gifts, `Stream.gifts_enabled`: the streamer turned them off or cannot
+  // receive any), GIFT_OWN_STREAM, GIFT_AMOUNT_INVALID, GIFT_MESSAGE_TOO_LONG,
+  // GIFT_MESSAGE_INVALID, MESSAGE_BLOCKED, IDEMPOTENCY_KEY_INVALID,
+  // LINKS_NOT_ALLOWED, CHAT_NOT_ALLOWED, CHAT_BANNED, CHAT_TIMED_OUT,
+  // INSUFFICIENT_COINS, GIFT_RETURNED.
   rpc SendGift(SendGiftRequest) returns (SendGiftResponse);
   // Gifts the caller sent, newest first.
   rpc ListSentGifts(ListSentGiftsRequest) returns (ListSentGiftsResponse);
   // Gifts received on a channel of the caller (optionally one stream),
-  // newest first. Errors: CHANNEL_NOT_FOUND, STREAM_NOT_FOUND.
+  // newest first.
+  // Errors: CHANNEL_NOT_FOUND, STREAM_NOT_FOUND.
   rpc ListReceivedGifts(ListReceivedGiftsRequest) returns (ListReceivedGiftsResponse);
   // Who gave the most on a stream. Anonymous callers allowed.
   // Errors: STREAM_NOT_FOUND.
@@ -1150,25 +1172,29 @@ service ClipService {
   // or out of a video (an archive included) that anyone with the link may
   // watch. The clip
   // is produced in the background: PROCESSING → READY or FAILED, announced
-  // to the creator with `LiveEvent.clip_updated`. Errors: STREAM_NOT_FOUND,
-  // VIDEO_NOT_FOUND, CLIP_SOURCE_REQUIRED, CLIP_SOURCE_NOT_READY,
-  // CLIP_SOURCE_NOT_PUBLIC (friends-only and private sources cannot be
-  // clipped), CLIP_RANGE_INVALID, CLIP_TITLE_INVALID, DVR_DISABLED,
-  // RATE_LIMITED.
+  // to the creator with `LiveEvent.clip_updated`.
+  // Errors: STREAM_NOT_FOUND, VIDEO_NOT_FOUND, CLIP_SOURCE_REQUIRED,
+  // CLIP_SOURCE_NOT_READY, CLIP_SOURCE_NOT_PUBLIC (friends-only and private
+  // sources cannot be clipped), CLIP_RANGE_INVALID, CLIP_TITLE_INVALID,
+  // DVR_DISABLED.
   rpc CreateClip(CreateClipRequest) returns (CreateClipResponse);
   // One clip. Its visibility follows its source. Anonymous callers
-  // allowed. Errors: CLIP_NOT_FOUND.
+  // allowed.
+  // Errors: CLIP_NOT_FOUND.
   rpc GetClip(GetClipRequest) returns (GetClipResponse);
-  // Renames a clip of the caller. Errors: CLIP_NOT_FOUND, CLIP_TITLE_INVALID.
+  // Renames a clip of the caller.
+  // Errors: CLIP_NOT_FOUND, CLIP_TITLE_INVALID.
   rpc UpdateClip(UpdateClipRequest) returns (UpdateClipResponse);
   // Deletes a clip: its creator, or the owner of the channel it was cut
-  // from. Errors: CLIP_NOT_FOUND.
+  // from.
+  // Errors: CLIP_NOT_FOUND.
   rpc DeleteClip(DeleteClipRequest) returns (DeleteClipResponse);
   // Clips of a stream, a video, a channel (everything cut from it) or a
   // creator, newest first; exactly one filter. Only READY clips of sources
   // the caller may see, except for the caller's own. Anonymous callers
-  // allowed. Errors: CLIP_FILTER_REQUIRED, STREAM_NOT_FOUND,
-  // VIDEO_NOT_FOUND, CHANNEL_NOT_FOUND.
+  // allowed.
+  // Errors: CLIP_FILTER_REQUIRED, STREAM_NOT_FOUND, VIDEO_NOT_FOUND,
+  // CHANNEL_NOT_FOUND.
   rpc ListClips(ListClipsRequest) returns (ListClipsResponse);
 }
 
@@ -1277,17 +1303,19 @@ message ListClipsResponse {
 service OverlayService {
   // The built-in styles per kind of widget. Anonymous callers allowed.
   rpc ListOverlayPresets(ListOverlayPresetsRequest) returns (ListOverlayPresetsResponse);
-  // Widgets of a channel of the caller. Errors: CHANNEL_NOT_FOUND.
+  // Widgets of a channel of the caller.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc ListOverlays(ListOverlaysRequest) returns (ListOverlaysResponse);
-  // Adds a widget (at most 20 per channel). Errors: CHANNEL_NOT_FOUND,
-  // OVERLAY_LIMIT_REACHED, OVERLAY_KIND_INVALID, OVERLAY_NAME_INVALID,
-  // OVERLAY_PRESET_UNKNOWN, OVERLAY_CSS_TOO_LONG, OVERLAY_CSS_UNSAFE (custom
-  // CSS that would load images, fonts or stylesheets, or uses escapes),
-  // OVERLAY_SETTINGS_INVALID.
+  // Adds a widget (at most 20 per channel).
+  // Errors: CHANNEL_NOT_FOUND, OVERLAY_LIMIT_REACHED, OVERLAY_KIND_INVALID,
+  // OVERLAY_NAME_INVALID, OVERLAY_PRESET_UNKNOWN, OVERLAY_CSS_TOO_LONG,
+  // OVERLAY_CSS_UNSAFE (custom CSS that would load images, fonts or
+  // stylesheets, or uses escapes), OVERLAY_SETTINGS_INVALID.
   rpc CreateOverlay(CreateOverlayRequest) returns (CreateOverlayResponse);
-  // Changes a widget; open widgets reload. Unset fields stay. Errors:
-  // OVERLAY_NOT_FOUND, plus the validation errors of CreateOverlay.
+  // Changes a widget; open widgets reload. Unset fields stay.
+  // Errors: OVERLAY_NOT_FOUND, plus the validation errors of CreateOverlay.
   rpc UpdateOverlay(UpdateOverlayRequest) returns (UpdateOverlayResponse);
+  // Deletes a widget of the caller; its URL stops working.
   // Errors: OVERLAY_NOT_FOUND.
   rpc DeleteOverlay(DeleteOverlayRequest) returns (DeleteOverlayResponse);
   // Gives a widget a new token: its old URL stops working.
@@ -1295,10 +1323,11 @@ service OverlayService {
   rpc RotateOverlayToken(RotateOverlayTokenRequest) returns (RotateOverlayTokenResponse);
   // What an open widget needs, by its token: configuration, resolved CSS,
   // the channel, its stream that is on air and the topic to subscribe to.
-  // No sign-in. Errors: OVERLAY_NOT_FOUND, RATE_LIMITED.
+  // No sign-in.
+  // Errors: OVERLAY_NOT_FOUND.
   rpc GetOverlay(GetOverlayRequest) returns (GetOverlayResponse);
   // Plays a sample alert on the channel's alert boxes, to position them.
-  // Errors: CHANNEL_NOT_FOUND, RATE_LIMITED.
+  // Errors: CHANNEL_NOT_FOUND, ALERT_KIND_INVALID.
   rpc SendTestAlert(SendTestAlertRequest) returns (SendTestAlertResponse);
 }
 
@@ -1535,7 +1564,8 @@ service LiveAnalyticsService {
   // Errors: STREAM_NOT_FOUND, ANALYTICS_UNAVAILABLE.
   rpc GetStreamAnalytics(GetStreamAnalyticsRequest) returns (GetStreamAnalyticsResponse);
   // The streams of a channel of the caller that went on air, newest first,
-  // with their headline numbers. Errors: CHANNEL_NOT_FOUND.
+  // with their headline numbers.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc ListStreamReports(ListStreamReportsRequest) returns (ListStreamReportsResponse);
 }
 

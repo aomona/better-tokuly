@@ -41,6 +41,11 @@ syntax = "proto3";
 // Blocks: nothing owned by a user in a block relation with the caller is
 // ever returned; it reads as not found. The same goes for everything owned
 // by a suspended account, for everyone but that account.
+//
+// Reasons every RPC may return besides its own: INVALID_ID (a malformed ID),
+// INVALID_CURSOR (a page cursor the server did not issue), RATE_LIMITED.
+//
+// Rules, events and notifications of the domain: `docs/domains/shorts.md`.
 package tokuly.shorts.v1;
 
 import "buf/validate/validate.proto";
@@ -68,16 +73,16 @@ service ShortService {
   // complete, or a clip's media is not READY), ASSET_FAILED,
   // ASSET_ALREADY_USED, SHORT_TOO_LONG, SHORT_NOT_VERTICAL, CAPTION_TOO_LONG,
   // VISIBILITY_INVALID, COVER_OFFSET_INVALID, ASSET_NOT_IMAGE (cover),
-  // SOUND_NOT_FOUND, SOUND_NOT_REUSABLE, SOUND_TITLE_INVALID,
-  // SOURCE_INVALID, SOURCE_NOT_FOUND, REMIX_NOT_FOUND, REMIX_NOT_ALLOWED,
-  // REMIX_KIND_INVALID, INVALID_ID, RATE_LIMITED.
+  // SOUND_NOT_FOUND, SOUND_NOT_REUSABLE, SOUND_TITLE_INVALID, SOURCE_INVALID,
+  // SOURCE_NOT_FOUND, REMIX_NOT_FOUND, REMIX_NOT_ALLOWED, REMIX_KIND_INVALID,
+  // CIRCLE_REQUIRED, CIRCLE_NOT_FOUND (the two for `VISIBILITY_CIRCLE`).
   rpc CreateShort(CreateShortRequest) returns (CreateShortResponse);
   // Changes a short of the caller. Unset fields stay as they are. Hashtags
   // and mentions follow the caption; people mentioned for the first time
   // are notified (nobody is notified twice about one short).
   //
-  // Errors: SHORT_NOT_FOUND, plus the caption, visibility and cover errors
-  // of CreateShort, RATE_LIMITED.
+  // Errors: SHORT_NOT_FOUND, plus the caption, visibility, circle and cover
+  // errors of CreateShort.
   rpc UpdateShort(UpdateShortRequest) returns (UpdateShortResponse);
   // Deletes a short of the caller, with its upload: it is gone for everyone
   // at once. A short that has been reported, or that notified someone of
@@ -92,10 +97,10 @@ service ShortService {
   // Errors: SHORT_NOT_FOUND.
   rpc GetShort(GetShortRequest) returns (GetShortResponse);
   // Up to 50 shorts, in request order; unknown or invisible ones are
-  // skipped. Callable without signing in. Errors: TOO_MANY_SHORTS.
+  // skipped. Callable without signing in.
   rpc BatchGetShorts(BatchGetShortsRequest) returns (BatchGetShortsResponse);
   // The caller's own shorts in every state, newest first (the studio list).
-  // Errors: CHANNEL_NOT_FOUND, INVALID_CURSOR.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc ListMyShorts(ListMyShortsRequest) returns (ListMyShortsResponse);
 
   // Pins a published short to the top of its channel's grid. A channel has
@@ -103,16 +108,16 @@ service ShortService {
   // changes nothing.
   // Errors: SHORT_NOT_FOUND, SHORT_NOT_PUBLISHED, PIN_LIMIT_REACHED.
   rpc PinShort(PinShortRequest) returns (PinShortResponse);
-  // Removes a pin. Errors: SHORT_NOT_FOUND.
+  // Removes a pin.
+  // Errors: SHORT_NOT_FOUND.
   rpc UnpinShort(UnpinShortRequest) returns (UnpinShortResponse);
 
   // Adds a short to the caller's saved list (private: only the count is
   // public). Saving a saved short changes nothing.
-  // Errors: SHORT_NOT_FOUND, SAVE_LIMIT_REACHED, RATE_LIMITED.
+  // Errors: SHORT_NOT_FOUND, SAVE_LIMIT_REACHED.
   rpc SaveShort(SaveShortRequest) returns (SaveShortResponse);
   // Removes a short from the caller's saved list. Succeeds whether or not
   // the short was saved, still exists or is still visible to the caller.
-  // Errors: INVALID_ID (not an ID at all).
   rpc UnsaveShort(UnsaveShortRequest) returns (UnsaveShortResponse);
   // The caller's saved shorts, most recently saved first. Shorts that are
   // gone or no longer visible to the caller are left out.
@@ -124,10 +129,11 @@ service ShortService {
   // Records a share and returns the link to pass on. Callable without
   // signing in. An account's shares of one short count once a week; a
   // visitor's do not count. The link is returned every time.
-  // Errors: SHORT_NOT_FOUND, SHARE_TARGET_INVALID, RATE_LIMITED.
+  // Errors: SHORT_NOT_FOUND, SHARE_TARGET_INVALID.
   rpc ShareShort(ShareShortRequest) returns (ShareShortResponse);
   // Public remixes and duets of a short, newest first. Callable without
-  // signing in. Errors: SHORT_NOT_FOUND.
+  // signing in.
+  // Errors: SHORT_NOT_FOUND.
   rpc ListRemixes(ListRemixesRequest) returns (ListRemixesResponse);
 }
 
@@ -374,8 +380,7 @@ message CreateShortRequest {
   RemixInput remix = 11;
   // Unset = subscribers are told when the short first goes public.
   optional bool notify_subscribers = 12;
-  // For VISIBILITY_CIRCLE: one of the caller's circles (CIRCLE_REQUIRED
-  // without one, CIRCLE_NOT_FOUND for anyone else's).
+  // For `VISIBILITY_CIRCLE`: one of the caller's circles.
   string circle_id = 13;
 }
 
@@ -550,15 +555,12 @@ service ShortFeedService {
   // and a new batch starts when it is used up or expired. A new batch
   // leaves out what the viewer watched and what earlier pages already
   // returned to them. Visitors share one batch, and their feed ends with it.
-  // Errors: INVALID_CURSOR, RATE_LIMITED.
   rpc GetForYouFeed(GetForYouFeedRequest) returns (GetForYouFeedResponse);
   // Shorts of the channels the caller subscribes to, newest first: public
   // ones, and friends-only ones when the channel's owner is a friend.
-  // Errors: INVALID_CURSOR.
   rpc GetFollowingFeed(GetFollowingFeedRequest) returns (GetFollowingFeedResponse);
   // Shorts of channels owned by the caller's friends, newest first,
   // friends-only ones included. Each item names the friend.
-  // Errors: INVALID_CURSOR.
   rpc GetFriendsFeed(GetFriendsFeedRequest) returns (GetFriendsFeedResponse);
 
   // Reports what happened to shorts on screen, in batches (up to 50 per
@@ -574,7 +576,6 @@ service ShortFeedService {
   // view count that is shown and to nothing the ranking reads. Reports
   // about shorts the caller may not see, and about the caller's own shorts,
   // are ignored.
-  // Errors: TOO_MANY_REPORTS, RATE_LIMITED.
   rpc ReportPlayback(ReportPlaybackRequest) returns (ReportPlaybackResponse);
 
   // "Not interested" (興味なし): hides the short from the caller's feeds and
@@ -582,8 +583,7 @@ service ShortFeedService {
   // Errors: SHORT_NOT_FOUND.
   rpc MarkNotInterested(MarkNotInterestedRequest) returns (MarkNotInterestedResponse);
   // Takes a "not interested" back, with everything that followed from it.
-  // Succeeds whether or not there was one. Errors: INVALID_ID (not an ID
-  // at all).
+  // Succeeds whether or not there was one.
   rpc UndoNotInterested(UndoNotInterestedRequest) returns (UndoNotInterestedResponse);
 }
 
@@ -714,38 +714,40 @@ service ShortDiscoveryService {
   // feed-hidden ones, plus friends-only ones for friends of the owner; the
   // owner sees every published short of theirs. Sorted LATEST, the pinned
   // shorts open the first page.
-  // Errors: CHANNEL_NOT_FOUND, INVALID_CURSOR.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc ListChannelShorts(ListChannelShortsRequest) returns (ListChannelShortsResponse);
   // A person's shorts across their channels, as the caller may see them
   // listed (the rules of ListChannelShorts: public and feed-hidden ones,
   // friends-only ones for friends, everything published for the person
   // themselves), newest first, without pins. For a profile.
-  // Errors: USER_NOT_FOUND (also for a suspended account and for someone in
-  // a block relation with the caller), INVALID_CURSOR.
+  // Errors: USER_NOT_FOUND (also for a suspended account and for someone in a
+  // block relation with the caller).
   rpc ListUserShorts(ListUserShortsRequest) returns (ListUserShortsResponse);
 
   // A hashtag with the number of public shorts carrying it.
   // Errors: HASHTAG_INVALID, HASHTAG_NOT_FOUND (nothing public carries it).
   rpc GetHashtag(GetHashtagRequest) returns (GetHashtagResponse);
   // Public shorts carrying a hashtag: the best ranked first (TOP) or the
-  // newest first (RECENT). Errors: HASHTAG_INVALID, INVALID_CURSOR.
+  // newest first (RECENT).
+  // Errors: HASHTAG_INVALID.
   rpc ListHashtagShorts(ListHashtagShortsRequest) returns (ListHashtagShortsResponse);
   // Hashtags that are being used and watched most right now.
   rpc ListTrendingHashtags(ListTrendingHashtagsRequest) returns (ListTrendingHashtagsResponse);
   // Hashtags starting with what the caller typed, the most used first, for
-  // completion while writing a caption. Errors: RATE_LIMITED.
+  // completion while writing a caption.
   rpc SuggestHashtags(SuggestHashtagsRequest) returns (SuggestHashtagsResponse);
 
   // A sound. A sound outlives the short it came from: when that short is
   // gone or not visible to the caller, the sound is still here, without its
-  // origin. Errors: SOUND_NOT_FOUND.
+  // origin.
+  // Errors: SOUND_NOT_FOUND.
   rpc GetSound(GetSoundRequest) returns (GetSoundResponse);
   // Public shorts using a sound, newest first.
-  // Errors: SOUND_NOT_FOUND, INVALID_CURSOR.
+  // Errors: SOUND_NOT_FOUND.
   rpc ListSoundShorts(ListSoundShortsRequest) returns (ListSoundShortsResponse);
   // Sounds whose title or artist contains what the caller typed, the most
   // used first; with an empty query, the most used sounds. For picking a
-  // sound while creating a short. Errors: RATE_LIMITED.
+  // sound while creating a short.
   rpc SuggestSounds(SuggestSoundsRequest) returns (SuggestSoundsResponse);
 }
 
@@ -885,12 +887,10 @@ message SuggestSoundsResponse {
 // are rounded.
 service ShortAnalyticsService {
   // Totals, a daily series and traffic sources of one short.
-  // Errors: SHORT_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE,
-  // RATE_LIMITED.
+  // Errors: SHORT_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE.
   rpc GetShortAnalytics(GetShortAnalyticsRequest) returns (GetShortAnalyticsResponse);
   // The same over all shorts of a channel, plus its most viewed shorts.
-  // Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE,
-  // RATE_LIMITED.
+  // Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE.
   rpc GetChannelShortsAnalytics(GetChannelShortsAnalyticsRequest) returns (GetChannelShortsAnalyticsResponse);
 }
 

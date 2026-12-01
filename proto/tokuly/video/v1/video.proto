@@ -21,8 +21,7 @@ syntax = "proto3";
 //   UNLISTED  everyone with the link; listed nowhere
 //   FRIENDS   friends of the channel's owner; listed for them on the channel
 //             page and in their subscriptions feed. With `allow_link` anyone
-//             who has the link may watch too (the original Tokuly's
-//             「フレンド/リンク限定」); the listing stays friends-only
+//             who has the link may watch too; the listing stays friends-only
 //   FOLLOWERS the owner's followers and friends (tokuly.social.v1); listed
 //             for them like FRIENDS
 //   CLOSE_FRIENDS  the owner's close-friends circle (members still a friend
@@ -45,6 +44,11 @@ syntax = "proto3";
 // Blocks: nothing owned by a user in a block relation with the caller is
 // ever returned; it reads as not found. The same goes for everything owned by
 // a suspended account, for everyone but that account.
+//
+// Reasons every RPC may return besides its own: INVALID_ID (a malformed ID),
+// INVALID_CURSOR (a page cursor the server did not issue), RATE_LIMITED.
+//
+// Rules, events and notifications of the domain: `docs/domains/video.md`.
 package tokuly.video.v1;
 
 import "buf/validate/validate.proto";
@@ -60,8 +64,8 @@ service ChannelService {
   // Creates a channel for the caller. The first channel becomes the default.
   // Errors: CHANNEL_LIMIT_REACHED, HANDLE_INVALID, HANDLE_RESERVED,
   // HANDLE_TAKEN, CHANNEL_NAME_INVALID, CHANNEL_DESCRIPTION_TOO_LONG,
-  // CHANNEL_LINKS_INVALID, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY,
-  // ASSET_NOT_IMAGE, INVALID_ID, RATE_LIMITED.
+  // CHANNEL_LINKS_INVALID, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
+  // ASSET_NOT_READY, ASSET_NOT_IMAGE.
   rpc CreateChannel(CreateChannelRequest) returns (CreateChannelResponse);
   // Changes a channel of the caller. Unset fields stay as they are.
   // Errors: CHANNEL_NOT_FOUND, plus the validation errors of CreateChannel,
@@ -69,7 +73,8 @@ service ChannelService {
   rpc UpdateChannel(UpdateChannelRequest) returns (UpdateChannelResponse);
   // Deletes a channel of the caller with everything on it: videos, playlists,
   // subscriptions. If it was the default, the oldest remaining channel
-  // becomes the default. Errors: CHANNEL_NOT_FOUND.
+  // becomes the default.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse);
   // The caller's channels, default first.
   rpc ListMyChannels(ListMyChannelsRequest) returns (ListMyChannelsResponse);
@@ -79,7 +84,8 @@ service ChannelService {
   // Whether a channel handle can be taken. Public; never an error for a
   // well-formed request (the answer is in the response).
   rpc CheckChannelHandle(CheckChannelHandleRequest) returns (CheckChannelHandleResponse);
-  // A channel by ID or handle. Public. Errors: CHANNEL_NOT_FOUND.
+  // A channel by ID or handle. Public.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc GetChannel(GetChannelRequest) returns (GetChannelResponse);
   // The channel's home tab: trailer, latest and popular videos, live
   // archives, playlists. Sections without content are omitted. Shorts and
@@ -87,11 +93,12 @@ service ChannelService {
   // Errors: CHANNEL_NOT_FOUND.
   rpc GetChannelPage(GetChannelPageRequest) returns (GetChannelPageResponse);
   // Videos of a channel that the caller may see listed. Public.
-  // Errors: CHANNEL_NOT_FOUND, SORT_INVALID, ORIGIN_INVALID.
+  // Errors: CHANNEL_NOT_FOUND, SORT_INVALID.
   rpc ListChannelVideos(ListChannelVideosRequest) returns (ListChannelVideosResponse);
   // Subscribes the caller to a channel, or changes the notification level of
-  // an existing subscription. Errors: CHANNEL_NOT_FOUND,
-  // CANNOT_SUBSCRIBE_TO_OWN_CHANNEL, NOTIFICATION_LEVEL_INVALID, RATE_LIMITED.
+  // an existing subscription.
+  // Errors: CHANNEL_NOT_FOUND, CANNOT_SUBSCRIBE_TO_OWN_CHANNEL,
+  // NOTIFICATION_LEVEL_INVALID.
   rpc Subscribe(SubscribeRequest) returns (SubscribeResponse);
   // Ends the caller's subscription. Not being subscribed is not an error.
   // Errors: CHANNEL_NOT_FOUND.
@@ -253,6 +260,7 @@ enum ChannelSectionKind {
   CHANNEL_SECTION_KIND_PLAYLISTS = 5;
 }
 
+// One block of a channel's home tab: `videos` or `playlists`, by `kind`.
 message ChannelSection {
   ChannelSectionKind kind = 1;
   repeated VideoSummary videos = 2;
@@ -362,54 +370,56 @@ message ListRecommendedChannelsResponse {
 // page (get, rate).
 service VideoService {
   // Creates a draft video on one of the caller's channels from an upload,
-  // which may still be processing. Errors: CHANNEL_REQUIRED (the caller has
-  // no channel), CHANNEL_NOT_FOUND, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
-  // ASSET_FAILED, ASSET_NOT_READY (the upload itself is unfinished),
-  // ASSET_ALREADY_USED, plus the validation errors of UpdateVideo,
-  // RATE_LIMITED.
+  // which may still be processing.
+  // Errors: CHANNEL_REQUIRED (the caller has no channel), CHANNEL_NOT_FOUND,
+  // ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_FAILED, ASSET_NOT_READY (the
+  // upload itself is unfinished), ASSET_ALREADY_USED, plus the validation
+  // errors of UpdateVideo.
   rpc CreateVideo(CreateVideoRequest) returns (CreateVideoResponse);
   // Changes a video of the caller. Unset fields stay as they are.
-  // Errors: VIDEO_NOT_FOUND, TITLE_INVALID, DESCRIPTION_TOO_LONG,
-  // TAGS_INVALID, GAME_INVALID, CATEGORY_INVALID, CHAPTERS_INVALID,
-  // VISIBILITY_INVALID, CIRCLE_REQUIRED (VISIBILITY_CIRCLE without
-  // `circle_id`), CIRCLE_NOT_FOUND (not one of the caller's circles),
-  // ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY, ASSET_NOT_IMAGE.
+  // Errors: VIDEO_NOT_FOUND, TITLE_INVALID, DESCRIPTION_TOO_LONG, TAGS_INVALID,
+  // GAME_INVALID, CATEGORY_INVALID, CHAPTERS_INVALID, VISIBILITY_INVALID,
+  // CIRCLE_REQUIRED (VISIBILITY_CIRCLE without `circle_id`), CIRCLE_NOT_FOUND
+  // (not one of the caller's circles), ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
+  // ASSET_NOT_READY, ASSET_NOT_IMAGE.
   rpc UpdateVideo(UpdateVideoRequest) returns (UpdateVideoResponse);
   // Publishes a video now or at `publish_at`. A video still processing is
   // published as soon as it is ready (or at `publish_at`, whichever is
-  // later). Errors: VIDEO_NOT_FOUND, VIDEO_PROCESSING_FAILED,
-  // SCHEDULE_INVALID (in the past or more than a year ahead), and the
-  // visibility errors of UpdateVideo.
+  // later).
+  // Errors: VIDEO_NOT_FOUND, VIDEO_PROCESSING_FAILED, SCHEDULE_INVALID (in the
+  // past or more than a year ahead), and the visibility errors of UpdateVideo.
   rpc PublishVideo(PublishVideoRequest) returns (PublishVideoResponse);
   // Takes a video back to DRAFT (also cancels a schedule).
   // Errors: VIDEO_NOT_FOUND.
   rpc UnpublishVideo(UnpublishVideoRequest) returns (UnpublishVideoResponse);
-  // Deletes a video of the caller with its upload. Errors: VIDEO_NOT_FOUND.
+  // Deletes a video of the caller with its upload.
+  // Errors: VIDEO_NOT_FOUND.
   rpc DeleteVideo(DeleteVideoRequest) returns (DeleteVideoResponse);
   // A video for the watch page. Public. An age-restricted video is returned
   // without `playback` to callers who may not watch it (`playback_block`
-  // says why). Errors: VIDEO_NOT_FOUND.
+  // says why).
+  // Errors: VIDEO_NOT_FOUND.
   rpc GetVideo(GetVideoRequest) returns (GetVideoResponse);
   // Cards for up to 100 videos, in request order (e.g. to render activity
   // feed entries or chat embeds). Videos that do not exist or that the
-  // caller may not watch are left out. Public. Errors: TOO_MANY_IDS.
+  // caller may not watch are left out. Public.
   rpc BatchGetVideos(BatchGetVideosRequest) returns (BatchGetVideosResponse);
   // Every video on the caller's channels, in any state, newest first.
-  // Errors: CHANNEL_NOT_FOUND, STATUS_INVALID.
+  // Errors: CHANNEL_NOT_FOUND.
   rpc ListStudioVideos(ListStudioVideosRequest) returns (ListStudioVideosResponse);
   // Likes or dislikes a video, or takes the rating back. Liked videos appear
-  // in the caller's `LL` playlist. Errors: VIDEO_NOT_FOUND, RATING_INVALID,
-  // RATE_LIMITED.
+  // in the caller's `LL` playlist.
+  // Errors: VIDEO_NOT_FOUND, RATING_INVALID.
   rpc RateVideo(RateVideoRequest) returns (RateVideoResponse);
   // Game titles that start with or resemble `query`, most used first. Public.
-  // Errors: QUERY_TOO_LONG, RATE_LIMITED.
+  // Errors: QUERY_TOO_LONG.
   rpc SuggestGames(SuggestGamesRequest) returns (SuggestGamesResponse);
   // Adds a subtitle track from a WebVTT or SRT file (SRT is converted).
   // Errors: VIDEO_NOT_FOUND, SUBTITLE_SOURCE_REQUIRED,
   // SUBTITLE_LANGUAGE_INVALID, SUBTITLE_LANGUAGE_EXISTS,
   // SUBTITLE_LABEL_INVALID, SUBTITLE_INVALID (not WebVTT/SRT, no cues or
   // malformed timings), SUBTITLE_TOO_LARGE, SUBTITLE_LIMIT_REACHED,
-  // ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY, RATE_LIMITED.
+  // ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY.
   rpc AddSubtitle(AddSubtitleRequest) returns (AddSubtitleResponse);
   // Changes a track's label, language, default flag or content.
   // Errors: SUBTITLE_NOT_FOUND, plus the validation errors of AddSubtitle.
@@ -822,8 +832,9 @@ message ListSubtitlesResponse {
 service PlaybackService {
   // Call when playback starts. Opens a session for `ReportPlayback` and
   // returns where to resume. Public (anonymous viewers are counted by
-  // network address). Errors: VIDEO_NOT_FOUND, PLAYBACK_BLOCKED (not ready,
-  // or age-restricted for this caller), SOURCE_INVALID, RATE_LIMITED.
+  // network address).
+  // Errors: VIDEO_NOT_FOUND, PLAYBACK_BLOCKED (not ready, or age-restricted for
+  // this caller).
   rpc StartPlayback(StartPlaybackRequest) returns (StartPlaybackResponse);
   // Call every `report_interval_seconds` while the session lasts and once
   // when playback pauses, seeks or ends. Feeds watch time, the resume
@@ -831,8 +842,8 @@ service PlaybackService {
   // accumulated `min_view_seconds` of watching, at most once per viewer and
   // video within the de-duplication period. Views of the channel's owner
   // are never counted. Public.
-  // Errors: PLAYBACK_SESSION_NOT_FOUND (expired, someone else's, or the
-  // video is gone: start a new one), RATE_LIMITED.
+  // Errors: PLAYBACK_SESSION_NOT_FOUND (expired, someone else's, or the video
+  // is gone: start a new one).
   rpc ReportPlayback(ReportPlaybackRequest) returns (ReportPlaybackResponse);
   // The caller's watch history, most recently watched first.
   rpc ListWatchHistory(ListWatchHistoryRequest) returns (ListWatchHistoryResponse);
@@ -952,14 +963,20 @@ message SetWatchHistoryPausedResponse {
 
 // Playlists, including the two built-in ones: watch later (`WL`) and liked
 // videos (`LL`, maintained by `VideoService.RateVideo`).
+//
+// Naming `WL` or `LL` as `playlist_id` needs a signed-in caller, else the
+// RPC returns SIGN_IN_REQUIRED (not repeated on the RPCs).
 service PlaylistService {
+  // Creates a custom playlist for the caller.
   // Errors: PLAYLIST_LIMIT_REACHED, PLAYLIST_TITLE_INVALID,
   // PLAYLIST_DESCRIPTION_TOO_LONG, VISIBILITY_INVALID (playlists are PUBLIC,
-  // UNLISTED or PRIVATE), CHANNEL_NOT_FOUND, RATE_LIMITED.
+  // UNLISTED or PRIVATE), CHANNEL_NOT_FOUND.
   rpc CreatePlaylist(CreatePlaylistRequest) returns (CreatePlaylistResponse);
+  // Changes a custom playlist of the caller.
   // Errors: PLAYLIST_NOT_FOUND, PLAYLIST_BUILT_IN (built-in lists cannot be
   // edited), plus the validation errors of CreatePlaylist.
   rpc UpdatePlaylist(UpdatePlaylistRequest) returns (UpdatePlaylistResponse);
+  // Deletes a custom playlist of the caller.
   // Errors: PLAYLIST_NOT_FOUND, PLAYLIST_BUILT_IN.
   rpc DeletePlaylist(DeletePlaylistRequest) returns (DeletePlaylistResponse);
   // A playlist the caller may see. Public for PUBLIC and UNLISTED lists.
@@ -973,14 +990,16 @@ service PlaylistService {
   // Errors: CHANNEL_NOT_FOUND.
   rpc ListChannelPlaylists(ListChannelPlaylistsRequest) returns (ListChannelPlaylistsResponse);
   // Videos of a playlist in order (built-in lists: newest first). Videos the
-  // caller may not see are left out. Errors: PLAYLIST_NOT_FOUND.
+  // caller may not see are left out.
+  // Errors: PLAYLIST_NOT_FOUND.
   rpc ListPlaylistItems(ListPlaylistItemsRequest) returns (ListPlaylistItemsResponse);
   // Appends a video the caller may watch. Adding a video twice is a no-op.
   // Errors: PLAYLIST_NOT_FOUND, PLAYLIST_FULL, VIDEO_NOT_FOUND,
   // PLAYLIST_READ_ONLY (`LL` changes only through RateVideo), RATE_LIMITED
-  // (adding and removing together, 120 a minute).
+  // (adding and removing items share one limit).
   rpc AddPlaylistItem(AddPlaylistItemRequest) returns (AddPlaylistItemResponse);
-  // Errors: PLAYLIST_NOT_FOUND, PLAYLIST_READ_ONLY, RATE_LIMITED.
+  // Takes a video out of a playlist of the caller.
+  // Errors: PLAYLIST_NOT_FOUND, PLAYLIST_READ_ONLY.
   rpc RemovePlaylistItem(RemovePlaylistItemRequest) returns (RemovePlaylistItemResponse);
   // Moves a video to a new place in the list.
   // Errors: PLAYLIST_NOT_FOUND, PLAYLIST_ITEM_NOT_FOUND, PLAYLIST_READ_ONLY
@@ -1140,20 +1159,22 @@ service VideoFeedService {
   // marked "not interested". Anonymous callers get popular and new videos.
   // The ranking is fixed for a visit: following `next_cursor` never repeats
   // or skips a video; a request without a cursor starts a fresh visit.
-  // Public. Errors: RATE_LIMITED.
+  // Public.
   rpc GetHomeFeed(GetHomeFeedRequest) returns (GetHomeFeedResponse);
   // Newest videos of the channels the caller subscribes to.
   rpc GetSubscriptionsFeed(GetSubscriptionsFeedRequest) returns (GetSubscriptionsFeedResponse);
   // Public videos ranked by recent views and likes with time decay. Public.
-  // Errors: CATEGORY_INVALID, INVALID_CURSOR.
+  // Errors: CATEGORY_INVALID.
   rpc ListTrending(ListTrendingRequest) returns (ListTrendingResponse);
   // Videos to watch next: same channel, shared tags, same game or category.
-  // Public. Errors: VIDEO_NOT_FOUND.
+  // Public.
+  // Errors: VIDEO_NOT_FOUND.
   rpc ListRelatedVideos(ListRelatedVideosRequest) returns (ListRelatedVideosResponse);
   // Keeps a video, or everything of a channel, out of the caller's home feed.
   // Errors: VIDEO_NOT_FOUND, CHANNEL_NOT_FOUND, TARGET_REQUIRED.
   rpc MarkNotInterested(MarkNotInterestedRequest) returns (MarkNotInterestedResponse);
-  // Takes a "not interested" back. Errors: TARGET_REQUIRED.
+  // Takes a "not interested" back.
+  // Errors: TARGET_REQUIRED.
   rpc UndoNotInterested(UndoNotInterestedRequest) returns (UndoNotInterestedResponse);
 }
 
@@ -1239,7 +1260,8 @@ service WatchPartyService {
   // Starts a party for a video the caller may watch and joins as host.
   // Errors: VIDEO_NOT_FOUND, PLAYBACK_BLOCKED, PLAYLIST_NOT_FOUND,
   // PLAYBACK_INVALID (the start position is outside the video),
-  // PARTY_LIMIT_REACHED (the caller hosts too many parties), RATE_LIMITED.
+  // PARTY_LIMIT_REACHED (the caller hosts too many parties),
+  // PARTY_CODE_UNAVAILABLE (no free join code was found: try again).
   rpc CreateParty(CreatePartyRequest) returns (CreatePartyResponse);
   // What an invite link shows before joining. Public; by join code only.
   // Errors: PARTY_NOT_FOUND.
@@ -1247,8 +1269,8 @@ service WatchPartyService {
   // Joins by join code — signed in, or as a guest with a display name.
   // Joining again returns the existing seat. Public.
   // Errors: PARTY_NOT_FOUND, PARTY_FULL, PARTY_GUESTS_NOT_ALLOWED,
-  // GUEST_NAME_INVALID, PARTY_BANNED (removed by the host), VIDEO_NOT_FOUND
-  // or PLAYBACK_BLOCKED (the caller may not watch the video), RATE_LIMITED.
+  // GUEST_NAME_INVALID, PARTY_BANNED (removed by the host), VIDEO_NOT_FOUND or
+  // PLAYBACK_BLOCKED (the caller may not watch the video).
   rpc JoinParty(JoinPartyRequest) returns (JoinPartyResponse);
   // The party as a member sees it: playback, members, recent chat. A party
   // that ended stays readable (with `ended_at`) for those who were in it
@@ -1261,7 +1283,8 @@ service WatchPartyService {
   rpc HeartbeatParty(HeartbeatPartyRequest) returns (HeartbeatPartyResponse);
   // Leaves the party. When the host leaves, the longest-present co-host (or
   // else signed-in member) becomes host; a party without signed-in members
-  // ends. Errors: PARTY_NOT_FOUND.
+  // ends.
+  // Errors: PARTY_NOT_FOUND.
   rpc LeaveParty(LeavePartyRequest) returns (LeavePartyResponse);
   // Play, pause, seek or change speed. Host and co-hosts only.
   // Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER, NOT_PARTY_HOST,
@@ -1287,13 +1310,13 @@ service WatchPartyService {
   // Errors: PARTY_NOT_FOUND, NOT_PARTY_HOST.
   rpc UpdateParty(UpdatePartyRequest) returns (UpdatePartyResponse);
   // Sends a chat message: text of at most 500 characters and/or, for
-  // signed-in members, a stamp. Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER,
-  // MESSAGE_EMPTY, MESSAGE_TOO_LONG, STAMP_NOT_USABLE (also for guests and
-  // when the server has no stamp service), RATE_LIMITED.
+  // signed-in members, a stamp.
+  // Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER, MESSAGE_EMPTY,
+  // MESSAGE_TOO_LONG, STAMP_NOT_USABLE (also for guests and when the server has
+  // no stamp service).
   rpc SendPartyMessage(SendPartyMessageRequest) returns (SendPartyMessageResponse);
   // Notifies friends of the caller with a link to the party.
-  // Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER, NOT_FRIENDS, TOO_MANY_INVITES,
-  // RATE_LIMITED.
+  // Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER, NOT_FRIENDS.
   rpc InviteToParty(InviteToPartyRequest) returns (InviteToPartyResponse);
   // Ends the party for everyone. Host only.
   // Errors: PARTY_NOT_FOUND, NOT_PARTY_HOST.
@@ -1550,16 +1573,18 @@ message EndPartyResponse {}
 // Studio analytics for the owner of a channel.
 service StudioAnalyticsService {
   // Totals, a daily series, traffic sources and top videos of a channel
-  // over a date range. Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID,
-  // TIME_ZONE_INVALID, ANALYTICS_UNAVAILABLE.
+  // over a date range.
+  // Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID, TIME_ZONE_INVALID,
+  // ANALYTICS_UNAVAILABLE.
   rpc GetChannelAnalytics(GetChannelAnalyticsRequest) returns (GetChannelAnalyticsResponse);
   // The same for one video, plus its audience retention curve.
   // Errors: VIDEO_NOT_FOUND, DATE_RANGE_INVALID, TIME_ZONE_INVALID,
   // ANALYTICS_UNAVAILABLE.
   rpc GetVideoAnalytics(GetVideoAnalyticsRequest) returns (GetVideoAnalyticsResponse);
   // Views of the last 48 hours (per hour) and 60 minutes (per minute) for a
-  // channel or one video. Errors: CHANNEL_NOT_FOUND, VIDEO_NOT_FOUND,
-  // TARGET_REQUIRED, ANALYTICS_UNAVAILABLE.
+  // channel or one video.
+  // Errors: CHANNEL_NOT_FOUND, VIDEO_NOT_FOUND, TARGET_REQUIRED,
+  // ANALYTICS_UNAVAILABLE.
   rpc GetRealtimeAnalytics(GetRealtimeAnalyticsRequest) returns (GetRealtimeAnalyticsResponse);
 }
 
@@ -1674,20 +1699,27 @@ message GetRealtimeAnalyticsResponse {
 // Pushed over the realtime gateway (as a tokuly.realtime.v1.Event).
 //
 // `video_updated` is sent to the owner (user-scoped). The `party_*` events
-// are sent on the party's topic (see WatchPartyService).
+// are sent on the topic `party:<party id>` to the signed-in members and, to
+// guests, on a topic of their own that `JoinParty` returns (see
+// WatchPartyService).
 message VideoEvent {
   oneof event {
     // A video of the caller changed state: processing finished or failed,
     // or a scheduled video went live.
     VideoSummary video_updated = 1;
+    // Play, pause, seek or speed changed; clients drop one whose `sequence`
+    // is older than the one they hold.
     PartyPlayback party_playback = 2;
     PartyMember party_member_joined = 3;
     PartyMemberLeft party_member_left = 4;
     // A member's role changed.
     PartyMember party_member_updated = 5;
+    // A chat message of the party.
     PartyMessage party_message = 6;
     // The party switched videos or its settings changed; `playback` restarts.
     Party party_updated = 7;
+    // The party is over: the host ended it, it ran out of time or members, or
+    // its video is gone.
     PartyEnded party_ended = 8;
   }
 }
