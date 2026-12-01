@@ -77,6 +77,15 @@ halt() {
   fi
   rm -f "$PID"
 }
+# Maestro's `addMedia` copies a fixture into shared storage on every run and never takes it back;
+# with about 32 copies of one name, MediaProvider cannot make up another and `addMedia` fails.
+# The copies (and their rows in MediaStore) go before each command run under `use`.
+clean_media() {
+  running || return 0
+  adb shell "rm -f /sdcard/Pictures/story*.jpg /sdcard/Movies/short*.mp4 /sdcard/DCIM/story*.jpg /sdcard/DCIM/short*.mp4; \
+    content delete --uri content://media/external/file \
+      --where \"_display_name LIKE 'story%.jpg' OR _display_name LIKE 'short%.mp4'\"" >/dev/null 2>&1 || true
+}
 case "${1:-status}" in
   env)
     printf 'export ANDROID_HOME=%s ANDROID_SDK_ROOT=%s ANDROID_AVD_HOME=%s/avd JAVA_HOME=%s\n' "$A" "$A" "$A" "$JAVA_HOME"
@@ -101,6 +110,7 @@ case "${1:-status}" in
   use)
     shift; [ $# -gt 0 ] || { echo "usage: android.sh use <command…>" >&2; exit 2; }
     hold use "$@"
+    clean_media
     "$@" ;;
   small|fold)
     avd=tokuly-$1; shift; [ $# -gt 0 ] || { echo "usage: android.sh small|fold <command…>" >&2; exit 2; }
@@ -109,6 +119,7 @@ case "${1:-status}" in
     was_running=false; running && was_running=true
     trap 'halt; if $was_running; then boot tokuly; fi' EXIT
     halt; boot "$avd"
+    clean_media
     "$@" ;;
   shot)
     adb exec-out screencap -p >"${2:?file.png}"; echo "${2}" ;;
