@@ -31,6 +31,11 @@ export const apiClientKind = Platform.OS === "ios" ? "ios" : "android";
 
 export const appVersion = Application.nativeApplicationVersion ?? "dev";
 
+/** The time zone this phone is set to. */
+export function deviceZone(): string {
+  return getCalendars()[0]?.timeZone ?? "Asia/Tokyo";
+}
+
 /** What a sign-in tells the server about this device (shown in the account's device list). */
 export async function clientInfo(): Promise<identity.ClientInfo> {
   return create(identity.ClientInfoSchema, {
@@ -39,6 +44,6 @@ export async function clientInfo(): Promise<identity.ClientInfo> {
     appVersion,
     deviceId: await deviceId(),
     locale: getLocales()[0]?.languageTag ?? "ja-JP",
-    timeZone: getCalendars()[0]?.timeZone ?? "Asia/Tokyo",
+    timeZone: deviceZone(),
   });
 }

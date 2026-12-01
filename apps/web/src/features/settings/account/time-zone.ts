@@ -12,11 +12,6 @@ export function allTimeZones(): string[] {
   return zones.includes("UTC") ? zones : ["UTC", ...zones];
 }
 
-/** "Asia/Ho_Chi_Minh" → "Asia/Ho Chi Minh". */
-export function zoneLabel(zone: string): string {
-  return zone.replaceAll("_", " ");
-}
-
 /** The zone's current offset as "UTC+9" / "UTC-3:30"; empty for a zone the browser does not know. */
 export function zoneOffset(zone: string, at = new Date()): string {
   try {
@@ -31,17 +26,4 @@ export function zoneOffset(zone: string, at = new Date()): string {
   } catch {
     return "";
   }
-}
-
-/** Zones whose name contains every word of the query (case and `_` insensitive). */
-export function searchTimeZones(zones: string[], query: string): string[] {
-  const words = query
-    .toLowerCase()
-    .split(/[\s_/]+/)
-    .filter(Boolean);
-  if (words.length === 0) return zones;
-  return zones.filter((zone) => {
-    const name = zone.toLowerCase().replaceAll("_", " ");
-    return words.every((word) => name.includes(word));
-  });
 }

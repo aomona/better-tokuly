@@ -13,7 +13,7 @@ web (or its "more" web screen). Web-only by decision are listed as such.
 | `/settings/profile` | `settings/profile` | 機能が足りない | name, handle, bio, school, birthdate, avatar and banner are native; the status (emoji, text, how long) is missing |
 | `/settings/profile-book` | — | ない | the プロフ帳: about, cards, links, oshi, song, tags |
 | `/settings/accounts` | `accounts` | 揃ってる | |
-| `/settings/account` | — | ない | email (change, verify), password, time zone and language |
+| `/settings/account` | `settings/account` | 揃ってる | email (change, verify), password, language and time zone |
 | `/settings/security` | `settings/security`, `settings/totp` | 機能が足りない | two-step verification and the signed-in devices are native; passkeys are missing, and the links to the log and to approving another device |
 | `/settings/security/log` | — | ない | |
 | `/settings/security/device` | — | ない | approve another device's sign-in |

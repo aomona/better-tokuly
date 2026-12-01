@@ -239,6 +239,9 @@ catalogs:
     '@vitejs/plugin-react':
       specifier: 6.3.0
       version: 6.3.0
+    '@vvo/tzdb':
+      specifier: 6.204.0
+      version: 6.204.0
     babel-plugin-react-compiler:
       specifier: 1.0.0
       version: 1.0.0
@@ -431,6 +434,9 @@ importers:
       '@tokuly/realtime':
         specifier: workspace:*
         version: link:../../packages/realtime
+      '@vvo/tzdb':
+        specifier: 'catalog:'
+        version: 6.204.0
       date-fns:
         specifier: 4.4.0
         version: 4.4.0
@@ -4464,6 +4470,9 @@ packages:
 
   '@vitest/spy@5.1.1':
     resolution: {integrity: sha512-6K8C6alQG1/Yc8/ZI22iJS7JEsxPdVzqtqDq+/xM4Z0mGVykemMVjLhqMy/q6/IHYG3kKD8hKSwRen/ZdyI9vQ==}
+
+  '@vvo/tzdb@6.204.0':
+    resolution: {integrity: sha512-GC7i3D4rCs6l5jnf6NofoRRumZwVHS1cBNhgbenDLLyJNqJOrTo/8zrWovIrJl5BujiFurqn0Ayj10wysmOKrQ==}
 
   '@webassemblyjs/ast@1.14.1':
     resolution: {integrity: sha512-nuBEDgQfm1ccRp/8bCQrx1frohyufl4JlbMMZ4P1wpeOfDhF6FQkxZJ1b/e+PLwr6X1Nhw6OLme5usuBWYBvuQ==}
@@ -12811,6 +12820,8 @@ snapshots:
       vite: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)(terser@5.51.4)
 
   '@vitest/spy@5.1.1': {}
+
+  '@vvo/tzdb@6.204.0': {}
 
   '@webassemblyjs/ast@1.14.1':
     dependencies:

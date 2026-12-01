@@ -10,6 +10,7 @@
     "./format": "./src/format/index.ts",
     "./text/fold": "./src/text/fold.ts",
     "./format/bytes": "./src/format/bytes.ts",
+    "./format/time-zone": "./src/format/time-zone.ts",
     "./errors": "./src/errors/index.ts",
     "./engagement": "./src/engagement/index.ts",
     "./query": "./src/query/index.ts",

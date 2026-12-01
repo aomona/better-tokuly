@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import type { identity } from "@tokuly/api";
+import { searchTimeZones, zoneLabel } from "@tokuly/core/format/time-zone";
 import { Check, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,7 +13,7 @@ import { type Language, normalizeLanguage, setLanguage } from "#/lib/i18n";
 import { useTranslation } from "#/lib/use-translation";
 import { adoptMe } from "../data";
 import { Group } from "../shell/settings-page";
-import { allTimeZones, deviceTimeZone, searchTimeZones, zoneLabel, zoneOffset } from "./time-zone";
+import { allTimeZones, deviceTimeZone, zoneOffset } from "./time-zone";
 
 /** Languages are named in themselves, so the list reads the same in every language. */
 const LANGUAGES: { value: Language; label: string }[] = [

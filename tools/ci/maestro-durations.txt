@@ -16,6 +16,7 @@
      79 school.yaml
      75 search.yaml
     172 settings.yaml
+    100 settings-account.yaml
     176 shorts.yaml
     131 sign-in.yaml
     104 spaces.yaml

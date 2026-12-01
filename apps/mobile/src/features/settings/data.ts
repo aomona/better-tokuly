@@ -134,3 +134,21 @@ export async function adoptTotp(account: Account, enabled: boolean): Promise<voi
   else if (state.status === "signedIn")
     account.api.session.updateMe({ ...state.me, totpEnabled: enabled });
 }
+
+/**
+ * Puts the account the server answered with into the session, while that
+ * account is still the active one; `false` once another took over.
+ */
+export function adoptMe(account: Account, me: identity.Me | undefined): boolean {
+  if (!isActive(account)) return false;
+  if (me) account.api.session.updateMe(me);
+  return true;
+}
+
+/** Reads the account again after a change that moved more than the answer carried (`false` once another took over). */
+export async function refreshMe(account: Account): Promise<boolean> {
+  const fresh = await accountService(account.api)
+    .getMe({})
+    .catch(() => null);
+  return adoptMe(account, fresh?.me);
+}

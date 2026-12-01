@@ -43,6 +43,7 @@ against a real stack on Android and iOS.
 | `places` | finds an own place, checks in there with a few words, finds it by name and deletes it |
 | `footprints` | after a walk sees the own level, regions and place in the ranking, and marks the recap seen |
 | `settings` | changes the account's settings and avatar on the native screens and finds them kept when they open again |
+| `settings-account` | chooses the language, asks for a new email address (the old one stays), changes the password, picks a time zone by city and finds it kept |
 | `spaces` | finds a friend's room, enters it (audio over LiveKit, Bluetooth headsets declined), raises a hand, sends an emoji, comes back from the mini player and leaves; accepts a hangout invitation, enters, mutes from the mini player on the tabs and leaves |
 | `plans` | answers a friend's plan and sees its place on the map, makes a plan on a chosen day with a place and invites the friend |
 | `quest` | collects a finished mission's reward with a double tap (one claim), opens the badges and one badge, sees the quest card on the own profile |

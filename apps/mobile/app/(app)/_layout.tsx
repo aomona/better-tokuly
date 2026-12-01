@@ -37,7 +37,9 @@ export default function AppLayout() {
 }
 
 function SignedIn() {
-  // The titles are read below in the language of this render.
+  // The titles are read below in the language of this render. Opted out of the React Compiler:
+  // `screen.options()` has no input it could see change, so it would keep the first language's titles.
+  "use no memo";
   useTranslation();
   const { colors } = useTheme();
   return (

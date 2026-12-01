@@ -59,6 +59,7 @@ describe("the features on the seams", () => {
     expect(waitingInHub({ friends: 2, chat: 5 })).toBe(2);
     expect(SETTINGS_ROWS.map((row) => row.id)).toEqual([
       "profile",
+      "account",
       "privacy",
       "federation",
       "notifications",
@@ -175,6 +176,7 @@ describe("the features on the seams", () => {
       "school/term",
       "school/timetable",
       "search",
+      "settings/account",
       "settings/blocked",
       "settings/federation",
       "settings/import",

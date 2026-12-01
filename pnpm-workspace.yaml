@@ -96,6 +96,7 @@ catalog:
   qrcode: 1.5.4
   "@simplewebauthn/browser": 14.0.0
   livekit-client: 2.25.0
+  "@vvo/tzdb": 6.204.0
 
 minimumReleaseAgeExclude:
   - "@tanstack/query-core@5.108.1"

@@ -8,6 +8,10 @@ export default [
     options: () => ({ title: i18n.t("settings:sections.profile.title") }),
   },
   {
+    name: "settings/account",
+    options: () => ({ title: i18n.t("settings:sections.account.title") }),
+  },
+  {
     name: "settings/privacy",
     options: () => ({ title: i18n.t("settings:sections.privacy.title") }),
   },

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { LockKeyhole, Scale, ShieldHalf, UserRound } from "lucide-react-native";
+import { AtSign, LockKeyhole, Scale, ShieldHalf, UserRound } from "lucide-react-native";
 import i18n from "#/lib/i18n";
 import type { SettingsRow } from "#/seams/settings";
 
@@ -11,6 +11,14 @@ export default [
     label: () => i18n.t("settings:sections.profile.title"),
     hint: () => i18n.t("settings:sections.profile.hint"),
     onPress: () => router.push("/settings/profile"),
+  },
+  {
+    id: "account",
+    order: 3,
+    icon: AtSign,
+    label: () => i18n.t("settings:sections.account.title"),
+    hint: () => i18n.t("settings:sections.account.hint"),
+    onPress: () => router.push("/settings/account"),
   },
   {
     id: "privacy",
