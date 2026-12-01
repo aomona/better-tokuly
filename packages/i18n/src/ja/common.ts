@@ -29,6 +29,7 @@ export default {
     sections: { play: "あそぶ", out: "おでかけ", make: "つくる・みる", me: "アカウント" },
   },
   actions: {
+    createMedia: "投稿・配信",
     ok: "OK",
     cancel: "キャンセル",
     close: "閉じる",

@@ -29,6 +29,7 @@ export default {
     sections: { play: "Hang out", out: "Out and about", make: "Make & watch", me: "Account" },
   },
   actions: {
+    createMedia: "Post or go live",
     ok: "OK",
     cancel: "Cancel",
     close: "Close",

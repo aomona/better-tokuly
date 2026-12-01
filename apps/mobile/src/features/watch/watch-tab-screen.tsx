@@ -6,6 +6,7 @@ import { Tabs } from "#/components/tabs";
 import { BrowseLiveScreen } from "#/features/live/browse-screen";
 import { ShortsTabScreen } from "#/features/shorts/feed-screen";
 import { FeedsScreen } from "#/features/video/feeds-screen";
+import { CreateMediaMenu } from "./create-media-menu";
 
 type Section = "videos" | "shorts" | "live";
 
@@ -15,6 +16,7 @@ export function WatchTabScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-bg" edges={["top", "left", "right"]}>
+      <CreateMediaMenu />
       <View className="flex-row px-4 pt-2 pb-2">
         <Tabs
           testID="watch-section"
