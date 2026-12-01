@@ -87,3 +87,22 @@ web (or its "more" web screen). Web-only by decision are listed as such.
 | `/studio/channels/new`, `/studio/channels/$channelId` | — (opens the web) | ない | |
 | `/party/$partyId`, `/join/party/$code` | — | ない | watch party: room, sync, chat, members, invite, guest page |
 | `/clip/$clipId` | — | ない | live clips; with the live area |
+
+## Live, rooms, hangouts, news
+
+| web route | app screen | status | note |
+|---|---|---|---|
+| `/live` | `live/index` | 機能が足りない | now / upcoming shelves; no category filter, no `?tab=` link |
+| `/live/<id>` on air | `live/[id]` | 機能が足りない | player, chat, polls, gifts, likes, raids; no description or tags, no supporters, no subscribe button, no clip strip, no info sheet, no chat moderation (restrict, viewers), no chat settings |
+| `/live/<id>` upcoming | `live/[id]` | 揃ってる | countdown, reminder; the streamer goes to the control room |
+| `/live/<id>` ended | `live/[id]` | 劣る | archive opens as a web screen; no chat replay |
+| `/live/gifts` | web screen | ない | gift history (sent, received) |
+| `/live/clips/new`, `/clip/<id>` | web screen | ない | clip editor, clip page, strips |
+| `/studio/live/new` | `live/studio/new` | 機能が足りない | title, words, tags, genre, game, audience (no circle), schedule, delivery options; no thumbnail, no chat settings |
+| `/studio/live/<id>` | `live/studio/[id]` | 機能が足りない | going live from the phone (camera and microphone over WHIP), start, end, cancel, delete, chat; no viewers, polls, gifts panes, health, raid, OBS ingest (RTMP key) |
+| `/studio/live/<id>/edit` | web screen | ない | |
+| `/studio/live`, `…/analytics`, `…/moderation`, `…/overlays` | web screen | ない | the stream list, reports, results, chat restrictions, OBS widgets |
+| `/spaces` | `spaces/index` | 機能が足りない | to be checked: scheduling and editing a room, the tag filter, friends-in-rooms strip |
+| `/spaces/<id>` | `spaces/[id]` | 機能が足りない | to be checked: pins, invitations, bans, devices |
+| `/spaces/hangouts/<id>`, `/hangouts/<id>` | `spaces/hangouts/[id]` | 機能が足りない | to be checked: making and managing hangouts |
+| `/news`, `/news/<id>`, `/news/interests`, `/news/sources` | `news/*` | 揃ってる | the staff's removal stays on the web |

@@ -116,6 +116,8 @@ describe("the features on the seams", () => {
       "licenses",
       "live/[id]",
       "live/index",
+      "live/studio/[id]",
+      "live/studio/new",
       "miniapps/[id]",
       "moments/calendar",
       "moments/friends/[momentId]",

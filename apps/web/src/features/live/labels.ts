@@ -1,8 +1,7 @@
-import { common, live } from "@tokuly/api";
+import type { common } from "@tokuly/api";
+import { STREAM_VISIBILITIES } from "@tokuly/core/live";
 import { CircleDot, EyeOff, Globe, Link2, Lock, Star, UserRoundCheck, Users } from "lucide-react";
 import type { ComponentType } from "react";
-
-const { Visibility } = common;
 
 /** The genres a stream can have, in the order chips and menus list them (`@tokuly/core/live`). */
 export { STREAM_CATEGORIES as CATEGORIES, streamCategoryOf as categoryOf } from "@tokuly/core/live";
@@ -14,17 +13,23 @@ export interface VisibilityOption {
   icon: ComponentType<{ className?: string }>;
 }
 
-/** Who can watch a stream, from widest to narrowest. */
-export const VISIBILITIES: VisibilityOption[] = [
-  { value: Visibility.PUBLIC, key: "public", icon: Globe },
-  { value: Visibility.NO_FEED, key: "noFeed", icon: EyeOff },
-  { value: Visibility.UNLISTED, key: "unlisted", icon: Link2 },
-  { value: Visibility.FOLLOWERS, key: "followers", icon: UserRoundCheck },
-  { value: Visibility.FRIENDS, key: "friends", icon: Users },
-  { value: Visibility.CLOSE_FRIENDS, key: "closeFriends", icon: Star },
-  { value: Visibility.CIRCLE, key: "circle", icon: CircleDot },
-  { value: Visibility.PRIVATE, key: "private", icon: Lock },
-];
+const ICONS: Record<string, VisibilityOption["icon"]> = {
+  public: Globe,
+  noFeed: EyeOff,
+  unlisted: Link2,
+  followers: UserRoundCheck,
+  friends: Users,
+  closeFriends: Star,
+  circle: CircleDot,
+  private: Lock,
+};
+
+/** Who can watch a stream, from widest to narrowest, with the web's icons. */
+export const VISIBILITIES: VisibilityOption[] = STREAM_VISIBILITIES.map(({ value, key }) => ({
+  value,
+  key,
+  icon: ICONS[key] as VisibilityOption["icon"],
+}));
 
 export function visibilityOf(visibility: common.Visibility): VisibilityOption {
   // A value this screen does not know reads as the narrowest, never as public.
@@ -32,22 +37,10 @@ export function visibilityOf(visibility: common.Visibility): VisibilityOption {
 }
 
 /** Whether anyone with the link may watch (what a clip can be cut from). */
-export function isOpenVisibility(visibility: common.Visibility): boolean {
-  return (
-    visibility === Visibility.PUBLIC ||
-    visibility === Visibility.NO_FEED ||
-    visibility === Visibility.UNLISTED
-  );
-}
-
 /** `chatRole.<key>` names a badge next to a chat author; viewers have none. */
-export { CHAT_ROLE_KEYS as ROLE_KEYS } from "@tokuly/core/live";
-
 /** `endReason.<key>` says why a stream ended. */
-export const END_REASON_KEYS: Partial<Record<live.EndReason, string>> = {
-  [live.EndReason.STREAMER]: "streamer",
-  [live.EndReason.ENCODER_GONE]: "encoderGone",
-  [live.EndReason.TOO_LONG]: "tooLong",
-  [live.EndReason.RAID]: "raid",
-  [live.EndReason.REMOVED]: "removed",
-};
+export {
+  CHAT_ROLE_KEYS as ROLE_KEYS,
+  isOpenStreamVisibility as isOpenVisibility,
+  STREAM_END_REASON_KEYS as END_REASON_KEYS,
+} from "@tokuly/core/live";

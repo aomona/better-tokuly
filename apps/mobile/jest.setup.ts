@@ -32,6 +32,12 @@ jest.mock("@livekit/react-native", () => ({
   },
 }));
 
+// The camera and microphone capture of going live (native WebRTC).
+jest.mock("@livekit/react-native-webrtc", () => ({
+  RTCView: () => null,
+  mediaDevices: { getUserMedia: jest.fn() },
+}));
+
 // The phone's network state: online, and nothing changes unless a test says so.
 jest.mock("expo-network", () => ({
   addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),

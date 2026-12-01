@@ -19,13 +19,6 @@ import { StreamCard } from "./parts";
 
 type Tab = "now" | "upcoming";
 
-/**
- * Going live stays on the web screen: the phone app has no WebRTC (WHIP) or
- * RTMP publisher, and the studio there sets the stream up and publishes from
- * the camera in the browser.
- */
-export const GO_LIVE_HREF = webScreenHref("/studio/live");
-
 /** A row of cards that scrolls sideways; nothing when it is empty. */
 function Shelf({
   title,
@@ -85,7 +78,7 @@ export function BrowseLiveScreen() {
                 testID="live-go-live"
                 size="sm"
                 icon={<Video size={16} color={colors["on-brand"]} />}
-                onPress={() => router.push(GO_LIVE_HREF as never)}
+                onPress={() => router.push("/live/studio/new")}
               >
                 {t("browse.goLive")}
               </Button>

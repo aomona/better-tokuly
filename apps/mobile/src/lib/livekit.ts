@@ -23,8 +23,12 @@ export interface VoiceHolder {
 let holder: VoiceHolder | null = null;
 let registered = false;
 
-/** A new connection for `owner`, its audio session started; whoever held the voice lets go first. */
-export async function openRoom(owner: VoiceHolder): Promise<Room> {
+/**
+ * The voice for `owner`: whoever held it lets go first, and WebRTC's globals
+ * (`RTCPeerConnection`, `mediaDevices`) are in place. Without a LiveKit room,
+ * for what captures the microphone itself (going live).
+ */
+export async function takeVoice(owner: VoiceHolder): Promise<void> {
   if (holder && holder.name !== owner.name) {
     const previous = holder;
     holder = null;
@@ -36,6 +40,16 @@ export async function openRoom(owner: VoiceHolder): Promise<Room> {
     registerGlobals();
     registered = true;
   }
+}
+
+/** `owner` is done with the voice; nobody else's claim is touched. */
+export function giveBackVoice(owner: VoiceHolder): void {
+  if (holder?.name === owner.name) holder = null;
+}
+
+/** A new connection for `owner`, its audio session started; whoever held the voice lets go first. */
+export async function openRoom(owner: VoiceHolder): Promise<Room> {
+  await takeVoice(owner);
   await AudioSession.configureAudio({
     android: {
       preferredOutputList: ["bluetooth", "headset", "speaker"],
