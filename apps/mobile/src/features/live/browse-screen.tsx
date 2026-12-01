@@ -54,38 +54,40 @@ function useListsOnWelcome() {
  * `/live`: what is on air — friends first, then the channels the viewer
  * subscribes to, then everyone public — and what is scheduled.
  */
-export function BrowseLiveScreen() {
+export function BrowseLiveScreen({ inWatchTab = false }: { inWatchTab?: boolean }) {
   const { t } = useTranslation("live");
   const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>("now");
   useListsOnWelcome();
+  const actions = (
+    <View className="flex-row items-center gap-1">
+      <Pressable
+        testID="live-gift-history"
+        accessibilityRole="button"
+        accessibilityLabel={t("giftHistory.title")}
+        onPress={() => router.push(webScreenHref("/live/gifts") as never)}
+        className="p-2"
+      >
+        <Gift size={22} color={colors.ink} />
+      </Pressable>
+      <Button
+        testID="live-go-live"
+        size="sm"
+        icon={<Video size={16} color={colors["on-brand"]} />}
+        onPress={() => router.push("/live/studio/new")}
+      >
+        {t("browse.goLive")}
+      </Button>
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-bg" testID="live-browse">
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <View className="flex-row items-center gap-1">
-              <Pressable
-                testID="live-gift-history"
-                accessibilityRole="button"
-                accessibilityLabel={t("giftHistory.title")}
-                onPress={() => router.push(webScreenHref("/live/gifts") as never)}
-                className="p-2"
-              >
-                <Gift size={22} color={colors.ink} />
-              </Pressable>
-              <Button
-                testID="live-go-live"
-                size="sm"
-                icon={<Video size={16} color={colors["on-brand"]} />}
-                onPress={() => router.push("/live/studio/new")}
-              >
-                {t("browse.goLive")}
-              </Button>
-            </View>
-          ),
-        }}
-      />
+      {inWatchTab ? (
+        <View className="items-end px-4">{actions}</View>
+      ) : (
+        <Stack.Screen options={{ headerRight: () => actions }} />
+      )}
       <View className="flex-row px-4 pt-3 pb-2">
         <Tabs
           testID="live-tab"

@@ -17,6 +17,11 @@ env:
 
 # The creator posts a public short from the library.
 - tapOn: { id: "tab-shorts" }
+- tapOn: { id: "watch-section-videos" }
+- assertVisible: { id: "video-library" }
+- tapOn: { id: "watch-section-live" }
+- assertVisible: { id: "live-go-live" }
+- tapOn: { id: "watch-section-shorts" }
 - tapOn: { id: "shorts-new" }
 - tapOn: { id: "short-pick" }
 - runFlow: ../subflows/pick-first-media.yaml

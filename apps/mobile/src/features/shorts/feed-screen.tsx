@@ -4,21 +4,20 @@ import { Bookmark, Clapperboard, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { IconButton } from "#/components/icon-button";
 import { DarkStage } from "#/components/stage";
 import { ShortsFeed } from "./feed";
 
 const TABS = ["forYou", "following", "friends"] as const;
 
-/** The shorts tab: the three swipe feeds, with posting and the creator's own list one tap away. */
+/** The shorts section: the three swipe feeds, with posting and the creator's own list one tap away. */
 export function ShortsTabScreen() {
   const { t } = useTranslation("shorts");
   const [tab, setTab] = useState<(typeof TABS)[number]>("forYou");
   return (
     <DarkStage>
       <ShortsFeed key={tab} context={{ kind: tab }} />
-      <SafeAreaView edges={["top"]} pointerEvents="box-none" className="absolute inset-x-0 top-0">
+      <View pointerEvents="box-none" className="absolute inset-x-0 top-0">
         <View pointerEvents="box-none" className="flex-row items-center justify-between px-3 pt-1">
           <IconButton
             testID="shorts-mine"
@@ -59,7 +58,7 @@ export function ShortsTabScreen() {
             onPress={() => router.push("/shorts/new")}
           />
         </View>
-      </SafeAreaView>
+      </View>
     </DarkStage>
   );
 }

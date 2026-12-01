@@ -6,7 +6,7 @@ export default [
   {
     name: "shorts",
     order: 30,
-    title: () => i18n.t("mobile:tabs.shorts"),
+    title: () => i18n.t("common:nav.watch"),
     icon: Clapperboard,
     noHeader: true,
   },

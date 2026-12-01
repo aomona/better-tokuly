@@ -1,5 +1,6 @@
-import { ShortsTabScreen } from "#/features/shorts/feed-screen";
+import { WatchTabScreen } from "#/features/watch/watch-tab-screen";
 
-export default function Shorts() {
-  return <ShortsTabScreen />;
+// Keep the existing tab route for links and navigation state.
+export default function WatchTab() {
+  return <WatchTabScreen />;
 }
