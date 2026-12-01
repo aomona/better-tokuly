@@ -61,3 +61,11 @@ config/tokuly.toml
 tokuly.example.toml.new
 __pycache__/
 *.pyc
+
+# Pascal SDK derived files (regenerate with `python3 sdk/pascal/tools/gen_pascal.py`;
+# sdk/pascal/README.md). The generator runs as the first step of the test suite,
+# and CI proves the checked-in tree stays current.
+sdk/pascal/generated/
+# Local Free Pascal build output (tests/.build, examples/.build).
+sdk/pascal/tests/.build/
+sdk/pascal/examples/.build/
