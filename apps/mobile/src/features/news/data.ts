@@ -2,7 +2,8 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import { feed } from "@tokuly/api";
 import { markRead, newsKeys, newsQueries, patchArticle } from "@tokuly/core/news";
 import { Alert } from "react-native";
-import { type Account, currentAccount, isActive } from "#/features/session/account";
+import type { Account } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
 import i18n from "#/lib/i18n";
@@ -25,24 +26,6 @@ export const useNewsTags = (limit = 20) => useQuery(newsQueries.tags(newsClient,
 
 /** Whether the signed-in reader lets their clicks train the recommendations (`available`: not for minors). */
 export const useNewsTrainingConsent = () => useQuery(newsQueries.training(newsClient));
-
-/**
- * Sends one request as the account signed in when it was asked, through
- * that account's own client, and hands back its answer — or its refusal —
- * only while that account still is (`undefined` otherwise: whoever took
- * over sees nothing of it; README, "Accounts").
- */
-export async function asAccount<T>(send: (account: Account) => Promise<T>): Promise<T | undefined> {
-  const account = currentAccount();
-  if (!account) return undefined;
-  try {
-    const answer = await send(account);
-    return isActive(account) ? answer : undefined;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return undefined;
-  }
-}
 
 /** The news service of the account a write is sent as. */
 const newsOf = (account: Account) => account.api.service(feed.NewsService);

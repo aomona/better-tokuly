@@ -3,8 +3,10 @@ import { type common, quest, wallet } from "@tokuly/api";
 import { localized, questQueries } from "@tokuly/core/quest";
 import { walletQueries } from "@tokuly/core/wallet";
 import { useTranslation } from "react-i18next";
-import { type Account, currentAccount, isActive } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { api } from "#/lib/api";
+
+export { asAccount };
 
 /**
  * Quests in the query cache. The keys, query options, rules and cache edits
@@ -42,22 +44,4 @@ export const useUserBadges = (userId: string) =>
 export function useLocalized(): (text: common.LocalizedText | undefined) => string {
   const { i18n } = useTranslation();
   return (text) => localized(text, i18n.language);
-}
-
-/**
- * Sends one request as the account signed in when it was asked, through
- * that account's own client, and hands back its answer — or its refusal —
- * only while that account still is (`undefined` otherwise: whoever took
- * over sees nothing of it; README, "Accounts").
- */
-export async function asAccount<T>(send: (account: Account) => Promise<T>): Promise<T | undefined> {
-  const account = currentAccount();
-  if (!account) return undefined;
-  try {
-    const answer = await send(account);
-    return isActive(account) ? answer : undefined;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return undefined;
-  }
 }

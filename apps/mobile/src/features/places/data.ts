@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { geo } from "@tokuly/api";
 import { historyQueries } from "@tokuly/core/history";
 import { type LatLng, placeKeys, placeQueries, withDismissed } from "@tokuly/core/places";
-import { currentAccount, isActive } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { api } from "#/lib/api";
 import {
   askForegroundAccess,
@@ -10,6 +10,8 @@ import {
   RECENT_FIX_MS,
   readLocationAccess,
 } from "#/platform/location";
+
+export { asAccount };
 
 /**
  * Places in the query cache. The keys, query options and rules are
@@ -24,24 +26,6 @@ export const historyClient = () => api().service(geo.HistoryService);
 
 /** Strings of this area (`@tokuly/i18n`). */
 export const NS = "places";
-
-/**
- * One write as the account signed in now (`send` is called at once, before
- * any await). Its answer — or its refusal — belongs to that account: once
- * another one took over it is `undefined`, so nothing of it is shown under
- * the next account (README, "Accounts").
- */
-export async function asAccount<T>(send: () => Promise<T>): Promise<T | undefined> {
-  const account = currentAccount();
-  if (!account) return undefined;
-  try {
-    const answer = await send();
-    return isActive(account) ? answer : undefined;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return undefined;
-  }
-}
 
 export function useMyPlaces() {
   return useQuery(placeQueries.mine(placeClient));

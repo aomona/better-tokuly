@@ -1,8 +1,10 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { wallet } from "@tokuly/api";
 import { uniqueById, walletQueries } from "@tokuly/core/wallet";
-import { type Account, currentAccount, isActive } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { api } from "#/lib/api";
+
+export { asAccount };
 
 /**
  * The wallet in the query cache. Keys, query options and cache edits are
@@ -37,22 +39,4 @@ export function usePurchases() {
   const query = useInfiniteQuery(walletQueries.purchases(walletClient, PAGE_SIZE));
   const purchases = uniqueById(query.data?.pages.flatMap((page) => page.purchases) ?? []);
   return { ...query, purchases };
-}
-
-/**
- * Sends one request as the account signed in when it was asked, through
- * that account's own client, and hands back its answer — or its refusal —
- * only while that account still is (`undefined` otherwise: whoever took
- * over sees nothing of it; README, "Accounts").
- */
-export async function asAccount<T>(send: (account: Account) => Promise<T>): Promise<T | undefined> {
-  const account = currentAccount();
-  if (!account) return undefined;
-  try {
-    const answer = await send(account);
-    return isActive(account) ? answer : undefined;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return undefined;
-  }
 }

@@ -4,10 +4,12 @@ import { DEFAULT_TIME_ZONE, zonedTime } from "@tokuly/core/format";
 import { loadedAssignments, schoolQueries } from "@tokuly/core/school";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { currentAccount, isActive } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { useMe } from "#/features/session/store";
 import { api } from "#/lib/api";
 import { syncClock } from "./clock";
+
+export { asAccount };
 
 /**
  * School in the query cache. The keys, query options and rules are
@@ -25,24 +27,6 @@ export const assignmentClient = () => api().service(school.AssignmentService);
 
 /** Strings of this area (`@tokuly/i18n`). */
 export const NS = "school";
-
-/**
- * One write as the account signed in now (`send` is called at once, before
- * any await). Its answer — or its refusal — belongs to that account: once
- * another one took over it is `undefined`, so nothing of it is shown under
- * the next account (README, "Accounts").
- */
-export async function asAccount<T>(send: () => Promise<T>): Promise<T | undefined> {
-  const account = currentAccount();
-  if (!account) return undefined;
-  try {
-    const answer = await send();
-    return isActive(account) ? answer : undefined;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return undefined;
-  }
-}
 
 /** The signed-in account's time zone: the API's dates and "today" are on its calendar, not the phone's. */
 export function useAccountTimeZone(): string {

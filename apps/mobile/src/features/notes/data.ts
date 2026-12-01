@@ -18,8 +18,10 @@ import {
   timelineQuery,
 } from "@tokuly/core/notes";
 import { nextCursor } from "@tokuly/core/query";
-import { currentAccount, isActive } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { api } from "#/lib/api";
+
+export { asAccount };
 
 /**
  * Notes in the query cache. Timelines, the cache edits and the rules of a
@@ -33,24 +35,6 @@ export const listClient = () => api().service(notes.NoteListService);
 export const antennaClient = () => api().service(notes.AntennaService);
 export const clipClient = () => api().service(notes.ClipService);
 export const muteClient = () => api().service(notes.NoteMuteService);
-
-/**
- * One write as the account signed in now (`send` is called at once, before
- * any await). Its answer — or its refusal — belongs to that account: once
- * another one took over it is `undefined`, so nothing of it is shown under
- * the next account (README, "Accounts").
- */
-export async function asAccount<T>(send: () => Promise<T>): Promise<T | undefined> {
-  const account = currentAccount();
-  if (!account) return undefined;
-  try {
-    const answer = await send();
-    return isActive(account) ? answer : undefined;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return undefined;
-  }
-}
 
 /** One note by ID; `null` when it is gone or hidden. Requests of the same moment share one `BatchGetNotes` call. */
 export const loadNote = noteLoader(noteClient);

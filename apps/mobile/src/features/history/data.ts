@@ -5,9 +5,11 @@ import { dayRange, historyQueries, type Month } from "@tokuly/core/history";
 import { placeQueries } from "@tokuly/core/places";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
-import { currentAccount, isActive } from "#/features/session/account";
+import { asAccount } from "#/features/session/as-account";
 import { useMe } from "#/features/session/store";
 import { api } from "#/lib/api";
+
+export { asAccount };
 
 /**
  * The history in the query cache. The keys, query options and rules are
@@ -22,24 +24,6 @@ export const placeClient = () => api().service(geo.PlaceService);
 
 /** Strings of this area (`@tokuly/i18n`). */
 export const NS = "history";
-
-/**
- * One write as the account signed in now (`send` is called at once, before
- * any await). Its answer — or its refusal — belongs to that account: once
- * another one took over it is `undefined`, so nothing of it is shown under
- * the next account (README, "Accounts").
- */
-export async function asAccount<T>(send: () => Promise<T>): Promise<T | undefined> {
-  const account = currentAccount();
-  if (!account) return undefined;
-  try {
-    const answer = await send();
-    return isActive(account) ? answer : undefined;
-  } catch (error) {
-    if (isActive(account)) throw error;
-    return undefined;
-  }
-}
 
 /** The account's time zone: the history's days are cut on its calendar, not the phone's. */
 export function useAccountTimeZone(): string {
