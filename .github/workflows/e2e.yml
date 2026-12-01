@@ -20,26 +20,14 @@
 name: End to end
 
 on:
+  # Heavy, so neither on pull requests nor on every merge (docs/agents/rules.md): nightly on main,
+  # and by hand on the commit a release is cut from or on a branch that needs it.
   workflow_dispatch:
-  # Not on pull requests: they merge without waiting for it (docs/agents/rules.md); main covers it
-  # (a newer push cancels the older run), and a pull request can still start it by hand.
-  push:
-    branches: [main]
-    paths:
-      - apps/web/**
-      - apps/mobile/**
-      - packages/**
-      - proto/**
-      - pnpm-lock.yaml
-      - .github/workflows/e2e.yml
-      - .github/actions/**
-      - tools/ci/use-images.sh
-      - tools/ci/registry-image.sh
+  schedule:
+    - cron: "30 17 * * *" # 02:30 in Japan, before iOS end to end (03:00) and Stack (04:00)
 
-# One run per branch at a time. On main the running one finishes and only the newest push
-# waits (the ones between are dropped): merges come faster than a run takes, and a run that is
-# always cancelled leaves main's pass rate unknown (docs/agents/process.md). Elsewhere a newer
-# push replaces the run.
+# One run per branch at a time. On main the running one finishes (its pass rate is what tells
+# whether main is green, docs/agents/process.md); elsewhere a newer run replaces it.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -59,42 +47,16 @@ jobs:
   changes:
     name: What changed
     runs-on: ubuntu-latest
-    permissions:
-      contents: read # compare the commits
-      pull-requests: read # the pull request's changed files
+    permissions: {}
+    # Every run is a nightly one or started on purpose: both test everything.
     outputs:
-      playwright: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
-      maestro: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
+      playwright: "true"
+      maestro: "true"
       shards: ${{ steps.shards.outputs.list }}
       shard-count: ${{ steps.shards.outputs.count }}
       maestro-shards: ${{ steps.shards.outputs.maestro-list }}
       maestro-shard-count: ${{ steps.shards.outputs.maestro-count }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            web:
-              - 'apps/web/**'
-              - 'packages/**'
-              - 'proto/**'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/e2e.yml'
-              - '.github/actions/**'
-              - 'tools/ci/use-images.sh'
-              - 'tools/ci/registry-image.sh'
-            mobile:
-              - 'apps/mobile/**'
-              - 'packages/**'
-              - 'proto/**'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/e2e.yml'
-              - '.github/actions/**'
-              - 'tools/ci/use-images.sh'
-              - 'tools/ci/registry-image.sh'
       - id: shards
         run: |
           {

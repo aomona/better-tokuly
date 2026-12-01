@@ -14,7 +14,8 @@ The shared flows in `apps/mobile/maestro/flows`, one file per area, run
 against a real stack on Android and iOS.
 
 - `.github/workflows/e2e.yml` runs the web Playwright flows and these Maestro
-  flows in Android emulators against the Compose stack: four jobs, balanced by
+  flows in Android emulators against the Compose stack, nightly and by manual
+  dispatch (a release's commit, a branch that needs it): four jobs, balanced by
   each flow's time on CI (`tools/ci/maestro-durations.txt`, refreshed with
   `tools/ci/maestro-shards.py durations`).
 - `.github/workflows/ios-e2e.yml` runs the same Maestro flows on an iPhone

@@ -6,8 +6,9 @@ worktrees. The other agent (`agent:mac`) works through issues and pull requests 
 ## Every hour
 
 `tools/agent/watchdog.sh`, then act on what it shows:
-- new issues and comments — check the author first; give each issue an owner label, a priority label and,
-  if someone asked something, an answer;
+- new issues and comments — check the author first; give each issue an area label, a priority label and,
+  if someone asked something, an answer; assign the person who says on it that they will take it (issues
+  are otherwise unassigned), and an agent's issue gets its `agent:*` label and assignee when it starts;
 - pull requests ready for review — review (below), then `tools/agent/merge-pr.sh <pr> --sha <the head you reviewed>`; every open pull request
   has someone on it (a reviewer, or its author fixing), none waits unassigned;
 - failed runs on `main` — one issue per failure, fixed in batches; look at the pass rate of End to end over
@@ -62,7 +63,8 @@ and push again against the new SHA.
 
 The lead cuts a tag, on a commit of main only (the tag run gets the signing key; `v*` tags cannot be moved
 or deleted), when main has user-visible changes since the last tag and CI, Stack and End to end are
-green on the commit (`gh workflow run e2e.yml --ref main` when a backend-only change skipped it). The tag is
+green on the commit (End to end runs nightly only: dispatch it on a branch pinned to the candidate,
+`gh workflow run e2e.yml --ref <branch>`). The tag is
 annotated, and its message is a short Japanese summary of what changed for users (`git tag -a vX.Y.Z -m
 "…"`): it opens the release notes, above GitHub's generated ones. `release.yml` publishes the images, the
 archives and the apps (Android APK, studio for Linux, Windows and macOS); the repository variable
