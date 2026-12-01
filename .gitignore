@@ -59,3 +59,5 @@ config/tokuly.toml
 
 # What `tokuly config example` writes before it replaces tokuly.example.toml (backend/README.md).
 tokuly.example.toml.new
+__pycache__/
+*.pyc

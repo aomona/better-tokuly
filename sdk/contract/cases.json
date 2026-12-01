@@ -1,0 +1,304 @@
+{
+  "version": 2,
+  "description": "Language-neutral Connect JSON and server-streaming contract cases for Tokuly SDKs.",
+  "cases": [
+    {
+      "id": "auth-capabilities-success",
+      "description": "Empty unary message, bearer token, and protoJSON lowerCamelCase response.",
+      "request": {
+        "service": "tokuly.identity.v1.AuthService",
+        "method": "GetAuthCapabilities",
+        "path": "/tokuly.identity.v1.AuthService/GetAuthCapabilities",
+        "body": {}
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "capabilities": {
+            "passkeysAvailable": true
+          }
+        }
+      },
+      "expect": {
+        "kind": "success",
+        "requiredRequestHeaders": {
+          "content-type": "application/json",
+          "connect-protocol-version": "1",
+          "authorization": "Bearer contract-token"
+        }
+      }
+    },
+    {
+      "id": "sign-in-nested-scalars",
+      "description": "Nested message, snake-to-lowerCamel fields, enum string, and boolean values.",
+      "request": {
+        "service": "tokuly.identity.v1.AuthService",
+        "method": "SignIn",
+        "path": "/tokuly.identity.v1.AuthService/SignIn",
+        "body": {
+          "identifier": "alice",
+          "password": "secret",
+          "client": {
+            "platform": "PLATFORM_ANDROID",
+            "deviceName": "Pixel 10",
+            "appVersion": "1.0.0",
+            "deviceId": "device-1",
+            "locale": "ja-JP",
+            "timeZone": "Asia/Tokyo"
+          },
+          "addAccount": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "accessToken": "access-token",
+          "refreshToken": "refresh-token",
+          "mfaRequired": false,
+          "sessionId": "session-1"
+        }
+      },
+      "expect": {
+        "kind": "success"
+      }
+    },
+    {
+      "id": "update-space-well-known-types",
+      "description": "Timestamp, repeated strings, enum, and boolean in one protoJSON request.",
+      "request": {
+        "service": "tokuly.spaces.v1.SpaceService",
+        "method": "UpdateSpace",
+        "path": "/tokuly.spaces.v1.SpaceService/UpdateSpace",
+        "body": {
+          "spaceId": "space-1",
+          "title": "勉強会",
+          "tags": [
+            "study",
+            "friends"
+          ],
+          "setTags": true,
+          "audience": "SPACE_AUDIENCE_FRIENDS",
+          "scheduledAt": "2026-12-01T10:00:00Z"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "expect": {
+        "kind": "success"
+      }
+    },
+    {
+      "id": "follow-prefs-int64",
+      "description": "int64 uses protoJSON string representation.",
+      "request": {
+        "service": "tokuly.social.v1.FollowService",
+        "method": "UpdateFollowPrefs",
+        "path": "/tokuly.social.v1.FollowService/UpdateFollowPrefs",
+        "body": {
+          "userId": "user-1",
+          "muted": true,
+          "muteSeconds": "3600",
+          "notifyLevel": "FOLLOW_NOTIFY_LEVEL_ALL"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "expect": {
+        "kind": "success"
+      }
+    },
+    {
+      "id": "cut-out-subject-bytes",
+      "description": "bytes uses protoJSON base64 representation.",
+      "request": {
+        "service": "tokuly.stamp.v1.StampLibraryService",
+        "method": "CutOutSubject",
+        "path": "/tokuly.stamp.v1.StampLibraryService/CutOutSubject",
+        "body": {
+          "image": "AQID"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "expect": {
+        "kind": "success"
+      }
+    },
+    {
+      "id": "block-sender-oneof",
+      "description": "A real oneof field is serialized as exactly one protoJSON member.",
+      "request": {
+        "service": "tokuly.ask.v1.QuestionBoxService",
+        "method": "BlockSender",
+        "path": "/tokuly.ask.v1.QuestionBoxService/BlockSender",
+        "body": {
+          "questionId": "question-1"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {}
+      },
+      "expect": {
+        "kind": "success"
+      }
+    },
+    {
+      "id": "connect-error",
+      "description": "A Connect JSON error keeps code, message, details, and x-tokuly-error.",
+      "request": {
+        "service": "tokuly.identity.v1.AuthService",
+        "method": "CheckHandle",
+        "path": "/tokuly.identity.v1.AuthService/CheckHandle",
+        "body": {
+          "handle": "rate-limited"
+        }
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "content-type": "application/json",
+          "x-tokuly-error": "RATE_LIMITED"
+        },
+        "body": {
+          "code": "resource_exhausted",
+          "message": "too many handle checks",
+          "details": [
+            {
+              "type": "google.protobuf.StringValue",
+              "value": "RATE_LIMITED"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "kind": "error",
+        "status": 429,
+        "code": "resource_exhausted",
+        "message": "too many handle checks",
+        "reason": "RATE_LIMITED"
+      }
+    },
+    {
+      "id": "non-json-error",
+      "description": "A non-JSON gateway error keeps the HTTP status and raw body.",
+      "request": {
+        "service": "tokuly.identity.v1.AuthService",
+        "method": "VerifyEmail",
+        "path": "/tokuly.identity.v1.AuthService/VerifyEmail",
+        "body": {
+          "token": "gateway-error"
+        }
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "content-type": "text/plain"
+        },
+        "bodyText": "bad gateway"
+      },
+      "expect": {
+        "kind": "error",
+        "status": 502,
+        "rawBody": "bad gateway"
+      }
+    },
+    {
+      "id": "watch-friend-locations-stream",
+      "description": "Connect server-streaming success: two data frames and an end frame.",
+      "request": {
+        "service": "tokuly.geo.v1.LocationService",
+        "method": "WatchFriendLocations",
+        "path": "/tokuly.geo.v1.LocationService/WatchFriendLocations",
+        "body": {},
+        "contentType": "application/connect+json"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/connect+json"
+        },
+        "stream": {
+          "messages": [
+            {
+              "location": {
+                "userId": "user-1"
+              }
+            },
+            {
+              "location": {
+                "userId": "user-2"
+              }
+            }
+          ],
+          "end": {}
+        }
+      },
+      "expect": {
+        "kind": "stream",
+        "messageCount": 2,
+        "requiredRequestHeaders": {
+          "content-type": "application/connect+json",
+          "connect-protocol-version": "1"
+        }
+      }
+    },
+    {
+      "id": "watch-friend-locations-stream-error",
+      "description": "Connect server-streaming end frame can carry a structured error.",
+      "request": {
+        "service": "tokuly.geo.v1.LocationService",
+        "method": "WatchLiveShare",
+        "path": "/tokuly.geo.v1.LocationService/WatchLiveShare",
+        "body": {
+          "token": "expired-token"
+        },
+        "contentType": "application/connect+json"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/connect+json"
+        },
+        "stream": {
+          "messages": [],
+          "end": {
+            "error": {
+              "code": "permission_denied",
+              "message": "location sharing is disabled"
+            }
+          }
+        }
+      },
+      "expect": {
+        "kind": "streamError",
+        "code": "permission_denied",
+        "message": "location sharing is disabled"
+      }
+    }
+  ]
+}

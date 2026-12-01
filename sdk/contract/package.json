@@ -1,0 +1,21 @@
+{
+  "name": "@tokuly/sdk-contract",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference Connect mock server for Tokuly SDK contract tests",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --import tsx --test contract.test.mjs ../catalog/catalog.test.mjs ../ir/ir.test.mjs",
+    "validate": "node --import tsx validate.mjs"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-node": "2.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "tsx": "4.23.15"
+  }
+}
