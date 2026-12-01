@@ -73,6 +73,11 @@ tokuly.example.toml.new
 __pycache__/
 *.pyc
 
+# R SDK local install library and check/build artifacts (sdk/r/README.md).
+sdk/r/.Rlib/
+sdk/r/*.Rcheck/
+sdk/r/*.tar.gz
+
 # ocaml / dune (sdk/ocaml)
 _build/
 
