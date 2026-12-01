@@ -70,6 +70,23 @@ test("the primary item a page belongs to stays lit on nested pages", async ({ pa
   }
 });
 
+test("the watch feeds link to one another", async ({ page, me: _me }) => {
+  await page.goto("/watch?feed=trending");
+  const watch = page.getByRole("main").getByRole("navigation", { name: "みる" });
+  for (const [name, path] of [
+    ["ショート", "/shorts"],
+    ["ライブ", "/live"],
+    ["動画", "/watch"],
+  ]) {
+    await watch.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(watch.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
+});
+
 test("every page below a top-level one leads back; the top-level ones do not", async ({
   page,
   me,

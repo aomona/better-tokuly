@@ -19,6 +19,7 @@ import { LoadMore } from "#/components/ui/load-more";
 import type { MenuAction } from "#/components/ui/menu";
 import { EmptyState, Page } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
+import { WatchNavigation } from "#/features/watch/watch-navigation";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
@@ -130,6 +131,9 @@ export function FeedsScreen({
         </nav>
       }
     >
+      <div className="mb-4">
+        <WatchNavigation />
+      </div>
       <Tabs<Feed>
         value={feed}
         onChange={setFeed}

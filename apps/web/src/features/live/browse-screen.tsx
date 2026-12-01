@@ -8,6 +8,7 @@ import { LoadMore } from "#/components/ui/load-more";
 import { EmptyState, Page } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
 import { BalancePill } from "#/features/wallet";
+import { WatchNavigation } from "#/features/watch/watch-navigation";
 import { cn } from "#/lib/cn";
 import { realtime } from "#/lib/realtime";
 import { useTranslation } from "#/lib/use-translation";
@@ -268,6 +269,9 @@ export function BrowseLiveScreen({
         </>
       }
     >
+      <div className="mb-4">
+        <WatchNavigation />
+      </div>
       <Tabs
         className="mb-4"
         items={[
