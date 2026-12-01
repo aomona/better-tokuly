@@ -27,6 +27,9 @@
 #   TOKULY_DEV_EDGE=1 tools/dev/infra.sh up
 # It forwards to the API and the realtime gateway that `tokuly all` runs here,
 # to the web app on $P_WEB and the tiles on $P_TILES when they run.
+#
+# On Linux with an NVIDIA GPU, `install` also puts ONNX Runtime with CUDA in
+# $TOKULY_DEV_HOME/onnxruntime (with `uv`), for the stamp cut-out ("背景を消す").
 set -euo pipefail
 
 DEV_HOME="${TOKULY_DEV_HOME:-$HOME/tokuly-dev}"
@@ -79,6 +82,7 @@ MEDIAMTX_VERSION=1.21.4
 LIVEKIT_VERSION=1.13.11
 PMTILES_VERSION=1.31.2
 CADDY_VERSION=2.11.9 # the edge image of compose.yaml
+ONNXRUNTIME_VERSION=1.32.0 # as infra/docker/backend.Dockerfile
 
 S3_ACCESS_KEY="${TOKULY_S3_ACCESS_KEY:-tokuly}"
 S3_SECRET_KEY="${TOKULY_S3_SECRET_KEY:-tokuly-secret}"
@@ -173,7 +177,24 @@ install_bins() {
   [ "${TOKULY_DEV_LIVEKIT:-1}" = "1" ] && install_bin livekit-server
   install_bin pmtiles
   [ "${TOKULY_DEV_EDGE:-0}" = "1" ] && install_bin caddy
+  install_onnxruntime
   echo "binaries ready in $BIN"
+}
+
+# ONNX Runtime with its CUDA provider and the CUDA libraries, one flat directory
+# as in the backend image. Only where there is an NVIDIA GPU to run it on.
+ONNXRUNTIME="$DEV_HOME/onnxruntime"
+install_onnxruntime() {
+  [ "$PLATFORM" = linux-amd64 ] && command -v nvidia-smi >/dev/null || return 0
+  [ -e "$ONNXRUNTIME/libonnxruntime.so.$ONNXRUNTIME_VERSION" ] && return 0
+  command -v uv >/dev/null || { echo "  WARNING: no uv, so no ONNX Runtime (the stamp cut-out stays off)"; return 0; }
+  echo "  ONNX Runtime $ONNXRUNTIME_VERSION with CUDA"
+  uv pip install -q --python 3.12 --target "$tmp/wheels" "onnxruntime-gpu[cuda,cudnn]==$ONNXRUNTIME_VERSION"
+  rm -rf "${ONNXRUNTIME:?}"; mkdir -p "$ONNXRUNTIME"
+  (cd "$tmp/wheels/onnxruntime/capi" \
+    && cp -L "libonnxruntime.so.$ONNXRUNTIME_VERSION" libonnxruntime_providers_shared.so \
+      libonnxruntime_providers_cuda.so "$tmp"/wheels/nvidia/*/lib/*.so* "$ONNXRUNTIME/")
+  ln -s "libonnxruntime.so.$ONNXRUNTIME_VERSION" "$ONNXRUNTIME/libonnxruntime.so"
 }
 
 running() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
@@ -345,6 +366,14 @@ export TOKULY_LIVEKIT_API_KEY="$LIVEKIT_KEY"
 export TOKULY_LIVEKIT_API_SECRET="$LIVEKIT_SECRET"
 export TOKULY_SECRET="\${TOKULY_SECRET:-dev-secret-dev-secret-dev-secret-dev-secret}"
 EOF
+  # The stamp cut-out, where `install` set up ONNX Runtime (else it is unavailable).
+  if [ -e "$ONNXRUNTIME/libonnxruntime.so" ]; then
+    cat <<EOF
+export TOKULY_STAMP_ONNXRUNTIME="$ONNXRUNTIME/libonnxruntime.so"
+export TOKULY_STAMP_CUTOUT_MODELS="$DEV_HOME/models/stamp"
+export LD_LIBRARY_PATH="$ONNXRUNTIME\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+EOF
+  fi
   # Live streams, only while a media server is there to follow (started here
   # with TOKULY_DEV_MEDIAMTX=1, or the `live` profile of compose.dev.yaml).
   if [ "${TOKULY_DEV_MEDIAMTX:-0}" = "1" ] || running mediamtx; then

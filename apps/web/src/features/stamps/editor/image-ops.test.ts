@@ -11,6 +11,7 @@ import {
   floodErase,
   fullMask,
   History,
+  keepSubject,
   outsideOfShape,
   paintMask,
   toPicture,
@@ -301,5 +302,15 @@ describe("history", () => {
     expect(history.undo()).toBe(8);
     expect(history.undo()).toBe(7);
     expect(history.undo()).toBeUndefined();
+  });
+});
+
+describe("keepSubject", () => {
+  it("keeps the lesser of the two, so what was cut stays cut and edges stay soft", () => {
+    const mask = Uint8Array.from([255, 255, 255, 0]);
+    const erased = keepSubject(mask, Uint8Array.from([255, 200, 10, 255]));
+    expect([...mask]).toEqual([255, 200, 10, 0]);
+    // Only the pixel that went from kept to gone counts.
+    expect(erased).toBe(1);
   });
 });

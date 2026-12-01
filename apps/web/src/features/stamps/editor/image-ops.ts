@@ -464,3 +464,19 @@ export class History<T> {
     return next;
   }
 }
+
+/**
+ * Cuts away what `subject` (how likely each pixel is the subject, 0–255, from
+ * the cut-out model) says is background: each pixel keeps the lesser of the
+ * two, so what was cut away stays cut and the edge stays soft. Returns how
+ * many pixels went from mostly kept to mostly gone.
+ */
+export function keepSubject(mask: Uint8Array, subject: Uint8Array): number {
+  let erased = 0;
+  for (let index = 0; index < mask.length; index++) {
+    const kept = Math.min(mask[index]!, subject[index] ?? 0);
+    if (mask[index]! >= 128 && kept < 128) erased++;
+    mask[index] = kept;
+  }
+  return erased;
+}

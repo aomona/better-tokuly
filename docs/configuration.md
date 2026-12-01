@@ -53,6 +53,19 @@ API・OAuth のトークンをすべて取り消します（全員がログイ�
 （ブラウザはアプリを開いたときに登録し直します。`TOKULY_VAPID_PRIVATE_KEY` を決めていれば変わりません）。
 進行中だったデバイスログイン・QR での引き継ぎ・OAuth の認可（数分のもの）はやり直しになります。
 
+## GPU を使うとき
+
+スタンプを作るときの「背景を消す」は、写真から主役（ペット、料理、モノ、人）を切り抜くモデル
+（[BiRefNet](https://github.com/ZhengPeng7/BiRefNet)）を API サーバーで動かします。NVIDIA の GPU で 1 枚 1 秒ほどです。
+
+1. ホストに NVIDIA のドライバと [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) を入れる
+2. `.env` に `COMPOSE_FILE=compose.yaml:compose.gpu.yaml` を足して `docker compose up -d`
+
+ONNX Runtime と CUDA のライブラリは `backend` イメージに入っています。モデルの重み（約 490 MB）は
+最初の起動時にダウンロードし、ハッシュを確かめて `stamp-models` ボリュームに置きます。
+GPU がなければ「背景を消す」は色で切り抜くやり方になります。GPU のないサーバーで CPU を使うこともできますが
+（`TOKULY_STAMP_CUTOUT_DEVICE=cpu`）、1 枚に数十秒と数 GB のメモリがかかります。
+
 ## LAN の IP アドレスで動かすとき
 
 `TOKULY_PUBLIC_URL=http://192.168.1.10` のように IP アドレスでひらくと、**パスキーは使えません**

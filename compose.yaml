@@ -188,6 +188,10 @@ services:
     <<: *backend
     command: ["api"]
     mem_limit: 384m
+    volumes:
+      - ./config:/etc/tokuly:ro # as in x-backend, which this list replaces
+      # The stamp cut-out's weights, fetched once (on a GPU: compose.gpu.yaml).
+      - stamp-models:/var/lib/tokuly/models
     healthcheck:
       test: ["CMD", "tokuly", "healthcheck", "http://127.0.0.1:8081/readyz"]
       interval: 10s
@@ -583,6 +587,7 @@ volumes:
   tiles-data:
   recordings:
   map-assets:
+  stamp-models:
   edge-data:
   edge-config:
   observability-data:

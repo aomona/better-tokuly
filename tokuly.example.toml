@@ -679,6 +679,19 @@
 # (TOKULY_STAMP_SEED_OFFICIAL; console; restart: api, worker)
 # seed_official = true
 
+# Where "背景を消す" (the segmentation model) runs: `gpu` through CUDA, `cpu` (slow: tens of seconds and
+# several GB a photo), or `off`. Where it cannot run, the editors cut by colour instead.
+# (TOKULY_STAMP_CUTOUT_DEVICE; restart: api, worker; one of: gpu, cpu, off)
+# cutout_device = "gpu"
+
+# The ONNX Runtime library the cut-out loads (its GPU build has the CUDA provider).
+# (TOKULY_STAMP_ONNXRUNTIME; restart: api, worker)
+# onnxruntime = "libonnxruntime.so"
+
+# Where the cut-out's model weights are kept once fetched.
+# (TOKULY_STAMP_CUTOUT_MODELS; restart: api, worker)
+# cutout_models = "models/stamp"
+
 [wallet]
 
 # Enables the built-in "development" payment provider, which treats every purchase as paid on the

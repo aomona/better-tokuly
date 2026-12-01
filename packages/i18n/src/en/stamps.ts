@@ -196,7 +196,7 @@ export default {
     redo: "Redo",
     magic: "Remove background",
     wandHint: "Tap the colour you want gone!",
-    magicNothing: "No background found… try a wider reach",
+    magicNothing: "No background found… try the brush or a tap",
     reset: "Start over",
     outline: "White sticker outline",
     pickAnother: "Choose another",
@@ -389,6 +389,7 @@ export default {
     unfeatured: '"{{name}}" is no longer featured',
   },
   errors: {
+    CUTOUT_UNAVAILABLE: "Background removal is not available right now — use the brush",
     PROCESSING_FAILED: "This file couldn't be turned into a stamp",
     UNSUPPORTED_CONTENT: "This file type can't be a stamp",
     CORRUPT_MEDIA: "The file seems to be damaged",

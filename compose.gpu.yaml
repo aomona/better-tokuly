@@ -1,0 +1,17 @@
+# The GPU for the server, on a host with an NVIDIA GPU and the NVIDIA Container
+# Toolkit (docs/configuration.md, "GPU"): the API cuts the subject out of
+# photos for stamps (「背景を消す」) on it.
+#
+#   COMPOSE_FILE=compose.yaml:compose.gpu.yaml   (in .env)
+
+services:
+  api:
+    # The model, the CUDA libraries and their working memory, beside the API's own.
+    mem_limit: 4g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,3 +1,4 @@
+import { errorReason } from "@tokuly/api";
 import {
   Eraser,
   Hand,
@@ -18,6 +19,7 @@ import { Slider } from "#/components/ui/slider";
 import { PaneSpinner } from "#/components/ui/spinner";
 import { SwitchRow } from "#/components/ui/switch";
 import { cn } from "#/lib/cn";
+import { errorMessage } from "#/lib/errors";
 import { useHotkeys } from "#/lib/hotkeys";
 import { useTranslation } from "#/lib/use-translation";
 import {
@@ -30,6 +32,7 @@ import {
   floodErase,
   fullMask,
   History,
+  keepSubject,
   type Placement,
   type Point,
   paintMask,
@@ -38,6 +41,7 @@ import {
   toPicture,
   zoomPlacement,
 } from "./image-ops";
+import { findSubject } from "./subject";
 
 type Tool = "move" | "erase" | "restore" | "wand";
 
@@ -124,6 +128,7 @@ export function CutoutEditor({
   const [steps, setSteps] = useState({ undo: false, redo: false });
   const [cursor, setCursor] = useState<Point | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [finding, setFinding] = useState(false);
 
   // ── Drawing ──
 
@@ -272,6 +277,36 @@ export function CutoutEditor({
     commit();
     refreshCut();
     fit();
+  };
+
+  /**
+   * Removes the background: the server's model finds the subject. Where this
+   * server has no model, the colour of the corners is flooded away instead,
+   * and the 範囲 slider tunes it.
+   */
+  const removeBackground = async () => {
+    const current = session.current;
+    if (!current) return;
+    setFinding(true);
+    try {
+      const subject = await findSubject(current.source);
+      if (session.current !== current) return;
+      const next = current.mask.slice();
+      if (keepSubject(next, subject) === 0) {
+        toast(t("editor.magicNothing"));
+        return;
+      }
+      current.mask.set(next);
+      commit();
+      refreshCut();
+      fit();
+    } catch (error) {
+      if (session.current !== current) return;
+      if (errorReason(error) === "CUTOUT_UNAVAILABLE") magic(tolerance, false);
+      else toast.error(errorMessage(error, { namespace: "stamps" }));
+    } finally {
+      setFinding(false);
+    }
   };
 
   /** Magic removal from the corners. With `adjust`, it redoes the last removal with a new tolerance. */
@@ -661,7 +696,8 @@ export function CutoutEditor({
           className="shrink-0"
           icon={<Sparkles className="size-4" />}
           disabled={status !== "ready"}
-          onClick={() => magic(tolerance, false)}
+          loading={finding}
+          onClick={() => void removeBackground()}
         >
           {t("editor.magic")}
         </Button>
@@ -685,7 +721,7 @@ export function CutoutEditor({
         <Button variant="ghost" onClick={onBack} disabled={exporting}>
           {t("editor.pickAnother")}
         </Button>
-        <Button onClick={finish} loading={exporting} disabled={status !== "ready"}>
+        <Button onClick={finish} loading={exporting} disabled={status !== "ready" || finding}>
           {t("common:actions.next")}
         </Button>
       </div>

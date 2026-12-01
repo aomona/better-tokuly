@@ -296,6 +296,21 @@ impl StampLibraryService for Stamp {
         .await
     }
 
+    async fn cut_out_subject(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, CutOutSubjectRequest>,
+    ) -> ServiceResult<CutOutSubjectResponse> {
+        handle(async {
+            let (_, user_id) = Viewer::signed_in(&ctx)?;
+            // A model run on the GPU (or seconds of CPU): a few a minute is what an editor needs.
+            self.core.cache.rate_limit(&format!("stamp-cutout:{user_id}"), 20, Duration::from_secs(60)).await?;
+            let mask = self.cutout.cut_out(request.image.to_vec()).await?;
+            ok(CutOutSubjectResponse { mask, ..Default::default() })
+        })
+        .await
+    }
+
     async fn create_personal_stamp(
         &self,
         ctx: RequestContext,

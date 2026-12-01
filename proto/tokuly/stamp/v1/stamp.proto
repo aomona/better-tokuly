@@ -376,6 +376,14 @@ service StampLibraryService {
   // `RATE_LIMITED`.
   rpc SaveStamp(SaveStampRequest) returns (SaveStampResponse);
 
+  // "背景を消す": finds the subject of a photo (a person, a pet, a dish, a
+  // thing) with a segmentation model and returns its mask, which the stamp
+  // editor applies and the person touches up. Runs on the server's GPU when
+  // it has one. Errors: `IMAGE_INVALID` (not a JPEG, PNG or WebP picture),
+  // `IMAGE_TOO_LARGE` (over 1024 pixels on a side), `CUTOUT_UNAVAILABLE` (the
+  // server does not cut out; the editor keeps its own tools), `RATE_LIMITED`.
+  rpc CutOutSubject(CutOutSubjectRequest) returns (CutOutSubjectResponse);
+
   // Turns an uploaded image (`ASSET_PURPOSE_STAMP`, cut out on the client)
   // into a personal stamp. Errors: `ASSET_NOT_FOUND`, `ASSET_WRONG_PURPOSE`,
   // `ASSET_NOT_READY`, `ASSET_FAILED`, `STAMP_ASSET_INVALID`,
@@ -400,6 +408,28 @@ service StampLibraryService {
 
   // The user's own sending history, newest first.
   rpc ListUsageLog(ListUsageLogRequest) returns (ListUsageLogResponse);
+}
+
+message CutOutSubjectRequest {
+  // The picture being made into a stamp, as JPEG, PNG or WebP, at most 1024
+  // pixels on a side (the editor's working size).
+  bytes image = 1 [
+    (buf.validate.field).bytes = {
+      min_len: 1
+      max_len: 4000000
+    },
+    (tokuly.common.v1.reason) = "IMAGE_INVALID",
+    (tokuly.common.v1.rule_reasons) = {
+      rule: "bytes.max_len"
+      reason: "IMAGE_TOO_LARGE"
+    }
+  ];
+}
+
+message CutOutSubjectResponse {
+  // The subject as an 8-bit greyscale PNG the size of the picture: 255 where
+  // the subject is, 0 for the background, in between along soft edges (hair, fur).
+  bytes mask = 1;
 }
 
 message GetLibraryRequest {}

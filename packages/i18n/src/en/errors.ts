@@ -93,6 +93,7 @@ export default {
   FLAG_NAME_INVALID: "Start with a letter and use 2-64 characters of a-z, 0-9, _ - .",
   FLAG_NOT_FOUND: "This flag could not be found",
   IMAGE_INVALID: "This image cannot be used",
+  CUTOUT_UNAVAILABLE: "Background removal is not available right now",
   INVALID_CURSOR: "Couldn't load more. Please reopen the page",
   NOTE_INVALID: "A note needs 1 to 2000 characters",
   NOT_AN_ACCOUNT: "This case is not about an account",

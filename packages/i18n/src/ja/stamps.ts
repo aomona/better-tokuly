@@ -195,7 +195,7 @@ export default {
     redo: "やり直す",
     magic: "背景を消す",
     wandHint: "消したい色のところをタップ！",
-    magicNothing: "消せる背景が見つからなかった…「範囲」を広げてみてね",
+    magicNothing: "消せる背景が見つからなかった…ブラシかタップで消してね",
     reset: "さいしょから",
     outline: "白フチをつける",
     pickAnother: "えらびなおす",
@@ -381,6 +381,7 @@ export default {
     unfeatured: "「{{name}}」をおすすめからはずしました",
   },
   errors: {
+    CUTOUT_UNAVAILABLE: "いまは背景を消せないみたい。ブラシで消してね",
     PROCESSING_FAILED: "このファイルはスタンプにできませんでした",
     UNSUPPORTED_CONTENT: "このファイル形式はスタンプにできません",
     CORRUPT_MEDIA: "ファイルがこわれているみたい",

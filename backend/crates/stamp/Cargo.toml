@@ -37,6 +37,11 @@ thumbhash.workspace = true
 base64.workspace = true
 svg.workspace = true
 resvg.workspace = true
+# "背景を消す": a segmentation model on ONNX Runtime, its weights fetched and checked once.
+ort.workspace = true
+ndarray.workspace = true
+reqwest.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 tokuly-testkit.workspace = true

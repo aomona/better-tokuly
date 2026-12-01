@@ -90,6 +90,19 @@ RUN /src/tools/ci/third-party-notices.sh /THIRD-PARTY-NOTICES.html
 # binary and its terms with it (README, "ライセンス").
 FROM mwader/static-ffmpeg:9.1 AS ffmpeg
 
+# ONNX Runtime for the stamp cut-out (backend/crates/stamp/src/cutout.rs), the build with the CUDA
+# provider, and the CUDA and cuDNN libraries it loads: NVIDIA ships them as Python wheels, which
+# are the one place to get matching versions of all three. Only the shared libraries are kept.
+# Without a GPU handed to the container they stay unused (docs/configuration.md, "GPU").
+FROM python:3.12-slim-trixie AS onnxruntime
+ARG ONNXRUNTIME_VERSION=1.32.0
+RUN pip install --no-cache-dir --target /wheels "onnxruntime-gpu[cuda,cudnn]==${ONNXRUNTIME_VERSION}" \
+ && mkdir /onnxruntime \
+ && cd /wheels/onnxruntime/capi \
+ && cp -L "libonnxruntime.so.${ONNXRUNTIME_VERSION}" libonnxruntime_providers_shared.so \
+      libonnxruntime_providers_cuda.so /wheels/nvidia/*/lib/*.so* /onnxruntime/ \
+ && ln -s "libonnxruntime.so.${ONNXRUNTIME_VERSION}" /onnxruntime/libonnxruntime.so
+
 FROM debian:trixie-slim AS runtime
 LABEL org.opencontainers.image.source="https://github.com/fa0311/better-tokuly" \
       org.opencontainers.image.title="Tokuly backend" \
@@ -102,11 +115,14 @@ RUN apt-get update \
  # user so that a fresh volume mounted here is too.
  && install -d -o tokuly -g tokuly /recordings
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
+COPY --from=onnxruntime /onnxruntime /usr/local/lib/onnxruntime
+RUN echo /usr/local/lib/onnxruntime > /etc/ld.so.conf.d/onnxruntime.conf && ldconfig
 COPY --from=build /usr/local/bin/tokuly /usr/local/bin/tokuly
 COPY --from=build /THIRD-PARTY-NOTICES.html /usr/share/doc/tokuly/
 COPY LICENSE docs/third-party.md /usr/share/doc/tokuly/
 USER tokuly
 WORKDIR /var/lib/tokuly
-ENV TOKULY_LOG_FORMAT=json
+ENV TOKULY_LOG_FORMAT=json \
+    TOKULY_STAMP_ONNXRUNTIME=/usr/local/lib/onnxruntime/libonnxruntime.so
 ENTRYPOINT ["tini", "--", "tokuly"]
 CMD ["api"]

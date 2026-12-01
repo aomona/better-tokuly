@@ -92,6 +92,7 @@ export default {
   FLAG_NAME_INVALID: "フラグ名は英字で始めて、a-z・0-9・_ - . の2〜64文字にしてね",
   FLAG_NOT_FOUND: "このフラグは見つかりませんでした",
   IMAGE_INVALID: "この画像は使えません",
+  CUTOUT_UNAVAILABLE: "いまは背景を消せないみたい",
   INVALID_CURSOR: "続きを読み込めなかったよ。ページを開き直してね",
   NOTE_INVALID: "メモは1〜2000文字で入力してね",
   NOT_AN_ACCOUNT: "このケースはアカウントについてではありません",

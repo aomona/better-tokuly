@@ -3,7 +3,9 @@
 //! The server flattens every domain's settings into one command line, where
 //! both the flag and clap's internal argument ID (by default the field name)
 //! must be unique. Every argument therefore carries a `stamp` prefix in both.
-use clap::Args;
+use std::path::PathBuf;
+
+use clap::{Args, ValueEnum};
 
 #[derive(Debug, Clone, Args)]
 pub struct StampConfig {
@@ -50,6 +52,48 @@ pub struct StampConfig {
     /// Create the built-in official packs when the workers start.
     #[arg(id = "stamp_seed_official", long = "stamp-seed-official", env = "TOKULY_STAMP_SEED_OFFICIAL", default_value_t = true, action = clap::ArgAction::Set)]
     pub seed_official: bool,
+
+    /// Where "背景を消す" (the segmentation model) runs: `gpu` through CUDA,
+    /// `cpu` (slow: tens of seconds and several GB a photo), or `off`. Where
+    /// it cannot run, the editors cut by colour instead.
+    #[arg(
+        id = "stamp_cutout_device",
+        long = "stamp-cutout-device",
+        env = "TOKULY_STAMP_CUTOUT_DEVICE",
+        value_enum,
+        default_value_t = CutoutDevice::Gpu
+    )]
+    pub cutout_device: CutoutDevice,
+
+    /// The ONNX Runtime library the cut-out loads (its GPU build has the CUDA provider).
+    #[arg(
+        id = "stamp_onnxruntime",
+        long = "stamp-onnxruntime",
+        env = "TOKULY_STAMP_ONNXRUNTIME",
+        default_value = "libonnxruntime.so"
+    )]
+    pub onnxruntime: PathBuf,
+
+    /// Where the cut-out's model weights are kept once fetched.
+    #[arg(
+        id = "stamp_cutout_models",
+        long = "stamp-cutout-models",
+        env = "TOKULY_STAMP_CUTOUT_MODELS",
+        default_value = "models/stamp"
+    )]
+    pub cutout_models: PathBuf,
+}
+
+/// Where the stamp cut-out runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum CutoutDevice {
+    /// The GPU, through CUDA: about a second a photo. Without one, the
+    /// cut-out is unavailable and the editors fall back to their own tools.
+    Gpu,
+    /// The CPU, for a server without a GPU that can spare it: the lighter
+    /// model, still tens of seconds and several GB of memory a photo.
+    Cpu,
+    Off,
 }
 
 impl Default for StampConfig {
@@ -61,6 +105,9 @@ impl Default for StampConfig {
             ranking_interval_seconds: 300,
             usage_retention_days: 180,
             seed_official: true,
+            cutout_device: CutoutDevice::Off,
+            onnxruntime: PathBuf::from("libonnxruntime.so"),
+            cutout_models: PathBuf::from("models/stamp"),
         }
     }
 }
