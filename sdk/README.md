@@ -42,7 +42,7 @@ SDK は proto 定義を一次情報源にした generated protobuf type を使�
 | tier | 対象 | 品質 |
 | --- | --- | --- |
 | Tier 1: typed protobuf SDK | TypeScript, Go, Rust, Python, Java, Kotlin, C#/.NET, C/C++, Swift, Dart, Ruby, PHP など | generated protobuf type、typed service client、unary + streaming、Connect binary/json |
-| Tier 2: generated dynamic SDK | Perl, Lua, Julia, Nim, Erlang, Elixir, OCaml, Pascal, R など | protobuf runtime の有無に応じた dynamic message。全RPC wrapper、descriptorベース validation、streaming対応 |
+| Tier 2: generated dynamic SDK | PowerShell, Perl, Lua, Julia, Nim, Erlang, Elixir, OCaml, Pascal, R など | protobuf runtime の有無に応じた dynamic message。全RPC wrapper、descriptorベース validation、streaming対応 |
 | Tier 3: transport/bindings | shell系, Vim script, GAS, VBA, COBOL, Brainfuck, Scratch, なでしこ, Nix など | 「型付きSDK」と呼ばず、request builder / CLI / protoJSON client。対応範囲を README に明示 |
 
 ## transport / runtime の共通仕様
