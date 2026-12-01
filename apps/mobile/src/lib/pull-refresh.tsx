@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { RefreshControl } from "react-native";
+import { RefreshControl, type RefreshControlProps } from "react-native";
 
 type Refresh = () => Promise<unknown>;
 
@@ -25,8 +25,15 @@ export function usePullRefresh(refresh: Refresh) {
   return { refreshing, onRefresh };
 }
 
-/** A `RefreshControl` that spins only for a pull started by the user. */
-export function PullRefreshControl({ refresh }: { refresh: Refresh }) {
+/**
+ * A `RefreshControl` that spins only for a pull started by the user. On
+ * Android the scroll view hands the control its own view and layout style
+ * (`children`, `style`) to wrap: they are passed on.
+ */
+export function PullRefreshControl({
+  refresh,
+  ...props
+}: { refresh: Refresh } & Omit<RefreshControlProps, "refreshing" | "onRefresh">) {
   const pull = usePullRefresh(refresh);
-  return <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} />;
+  return <RefreshControl {...props} refreshing={pull.refreshing} onRefresh={pull.onRefresh} />;
 }
