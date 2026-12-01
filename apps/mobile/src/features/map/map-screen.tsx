@@ -8,14 +8,22 @@ import {
 } from "@maplibre/maplibre-react-native";
 import type { geo } from "@tokuly/api";
 import { useFocusEffect } from "expo-router";
-import { Camera as CameraIcon, Ghost, LocateFixed, X } from "lucide-react-native";
+import {
+  Camera as CameraIcon,
+  ChevronRight,
+  Ghost,
+  LocateFixed,
+  Users,
+  X,
+} from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton } from "#/components/icon-button";
+import { Tabs } from "#/components/tabs";
 import { useMapStyle } from "#/lib/map-style";
-import { sticker, useTheme } from "#/lib/theme";
+import { type Colors, sticker, useTheme } from "#/lib/theme";
 import { useNow } from "./clock";
 import { boundsOf, type Crowd, crowdsAt } from "./crowds";
 import { useFriendsById, useGhostSettings } from "./data";
@@ -26,6 +34,7 @@ import { GhostPanel, ghostChipText } from "./ghost";
 import { useLocations } from "./locations-store";
 import { useMapMoments } from "./moments-data";
 import { MomentMapPanel } from "./moments-layer";
+import { useSharing, useSharingState } from "./sharing";
 import { SharingCard } from "./sharing-card";
 
 /** Tokyo, until this device or a friend says where to look. */
@@ -36,6 +45,7 @@ type Panel =
   | { kind: "friend"; userId: string }
   | { kind: "moment"; momentId: string }
   | { kind: "list"; crowd?: Crowd }
+  | { kind: "moments" }
   | { kind: "ghost" }
   | { kind: "sharing" }
   | null;
@@ -52,7 +62,6 @@ type Panel =
  */
 export function MapScreen() {
   const { t, i18n } = useTranslation("map");
-  const { t: tm } = useTranslation("mobile");
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const camera = useRef<CameraRef>(null);
@@ -119,6 +128,7 @@ export function MapScreen() {
   const focus = (lng: number, lat: number) =>
     camera.current?.easeTo({ center: [lng, lat], zoom: 15, duration: 600 });
   const openFriend = (location: geo.FriendLocation) => {
+    setLayer("friends");
     setPanel({ kind: "friend", userId: location.userId });
     if (location.position) focus(location.position.lng, location.position.lat);
   };
@@ -229,168 +239,249 @@ export function MapScreen() {
 
       <View
         pointerEvents="box-none"
-        className="absolute inset-x-0 flex-row flex-wrap items-center gap-2 px-4"
+        className="absolute inset-x-0 flex-row items-start gap-3 px-4"
         style={{ top: insets.top + 8 }}
       >
-        <Chip
-          testID="ghost-chip"
-          label={ghostChip ?? tm("map.ghost")}
-          active={Boolean(ghostChip)}
-          icon={<Ghost size={16} color={ghostChip ? theme.colors.surface : theme.colors.ink} />}
-          onPress={() => setPanel({ kind: "ghost" })}
-        />
-        <Chip
-          testID="sharing-chip"
-          label={own ? tm("sharing.sharing.title") : tm("map.sharingOff")}
-          active={false}
-          icon={<Text>{own ? "🟢" : "⚪️"}</Text>}
-          onPress={() => setPanel({ kind: "sharing" })}
-        />
-        <Chip
-          testID="map-moments-chip"
-          label={t("moments.layer")}
-          active={layer === "moments"}
-          icon={
-            <CameraIcon
-              size={16}
-              color={layer === "moments" ? theme.colors.surface : theme.colors.ink}
+        <View pointerEvents="box-none" className="min-w-0 flex-1 items-start gap-2">
+          <View className="rounded-full bg-surface p-0.5" style={sticker(theme.colors, "sm")}>
+            <Tabs
+              testID="map-layer"
+              value={layer}
+              onChange={(next) => {
+                setLayer(next);
+                setPanel(null);
+              }}
+              items={[
+                { value: "friends", label: t("moments.friendsLayer"), badge: pins.length },
+                { value: "moments", label: t("moments.layer") },
+              ]}
             />
-          }
-          onPress={() => {
-            setLayer("moments");
-            setPanel(null);
-          }}
-        />
-        <Pressable
-          testID="map-friends-chip"
-          accessibilityRole="button"
-          disabled={layer === "friends" && pins.length === 0}
-          onPress={() => {
-            if (layer === "moments") {
-              setLayer("friends");
-              setPanel(null);
-            } else setPanel({ kind: "list" });
-          }}
-          className={`ml-auto h-9 justify-center rounded-full px-3 ${layer === "friends" ? "bg-ink" : "bg-surface"}`}
-          style={sticker(theme.colors, "sm")}
+          </View>
+          {ghostChip && (
+            <StatusPill
+              testID="ghost-status"
+              tone="ink"
+              icon={<Ghost size={16} color={theme.colors.surface} />}
+              label={ghostChip}
+              onPress={() => setPanel({ kind: "ghost" })}
+            />
+          )}
+          <SharingStatus onPress={() => setPanel({ kind: "sharing" })} />
+          {layer === "moments" && (
+            <MomentsStatus query={momentsQuery} onPress={() => setPanel({ kind: "moments" })} />
+          )}
+        </View>
+        <View
+          pointerEvents="box-none"
+          className="gap-2"
+          accessibilityRole="toolbar"
+          accessibilityLabel={t("controls.label")}
         >
-          <Text
-            className={`text-xs font-black ${layer === "friends" ? "text-surface" : "text-ink"}`}
-          >
-            {layer === "moments"
-              ? t("moments.friendsLayer")
-              : tm("map.friendsOnMap", { count: pins.length })}
-          </Text>
-        </Pressable>
-      </View>
-
-      <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0 gap-3 px-4 pb-4">
-        {own && (
-          <View className="self-end">
+          <IconButton
+            testID="map-friend-list"
+            look="sticker"
+            label={t("list.title")}
+            icon={<Users size={22} color={theme.colors.ink} />}
+            onPress={() => setPanel({ kind: "list" })}
+          />
+          <IconButton
+            testID="map-ghost"
+            look="sticker"
+            label={t("ghost.title")}
+            icon={<Ghost size={22} color={theme.colors.ink} />}
+            onPress={() => setPanel({ kind: "ghost" })}
+          />
+          {own && (
             <IconButton
+              testID="map-recenter"
               look="sticker"
               label={t("recenter")}
               icon={<LocateFixed size={22} color={theme.colors.ink} />}
               onPress={() => focus(own.lng, own.lat)}
             />
-          </View>
-        )}
-        <Sheet panel={panel} onClose={() => setPanel(null)}>
-          {layer === "moments" ? (
-            <MomentMapPanel
-              query={momentsQuery}
-              selected={
-                panel?.kind === "moment"
-                  ? visibleMoments.find((moment) => moment.id === panel.momentId)
-                  : undefined
-              }
-              onRetry={() => void momentsQuery.refetch()}
-            />
-          ) : panel?.kind === "friend" && selected ? (
-            <FriendCard
-              friend={friends[selected]}
-              location={locations[selected]}
-              online={Boolean(online[selected])}
-              now={now}
-            />
-          ) : panel?.kind === "list" ? (
-            <FriendList
-              friends={friends}
-              locations={panel.crowd?.members ?? pins}
-              online={online}
-              now={now}
-              onPick={openFriend}
-            />
-          ) : panel?.kind === "ghost" ? (
-            <GhostPanel now={now} />
-          ) : (
-            <SharingCard />
           )}
-        </Sheet>
+        </View>
+      </View>
+
+      <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0 px-4 pb-4">
+        {panel && (
+          <Sheet onClose={() => setPanel(null)}>
+            {panel.kind === "moments" || panel.kind === "moment" ? (
+              <MomentMapPanel
+                query={momentsQuery}
+                selected={
+                  panel.kind === "moment"
+                    ? visibleMoments.find((moment) => moment.id === panel.momentId)
+                    : undefined
+                }
+                onRetry={() => void momentsQuery.refetch()}
+              />
+            ) : panel.kind === "friend" ? (
+              <FriendCard
+                friend={friends[panel.userId]}
+                location={locations[panel.userId]}
+                online={Boolean(online[panel.userId])}
+                now={now}
+              />
+            ) : panel.kind === "list" ? (
+              <FriendList
+                friends={friends}
+                locations={panel.crowd?.members ?? pins}
+                online={online}
+                now={now}
+                onPick={openFriend}
+              />
+            ) : panel.kind === "ghost" ? (
+              <GhostPanel now={now} />
+            ) : (
+              <SharingCard />
+            )}
+          </Sheet>
+        )}
       </View>
     </View>
   );
 }
 
-/** The card at the bottom: the sharing state by default, or what was tapped. */
-function Sheet({
-  panel,
-  onClose,
-  children,
-}: {
-  panel: Panel;
-  onClose(): void;
-  children: React.ReactNode;
-}) {
+/** The card at the bottom, for what was tapped; × puts it away and leaves the map clear. */
+function Sheet({ onClose, children }: { onClose(): void; children: React.ReactNode }) {
   const { colors } = useTheme();
   const { t } = useTranslation("common");
   return (
-    <View className="max-h-[420px] rounded-card bg-surface" style={sticker(colors)}>
-      {panel && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("actions.close")}
-          onPress={onClose}
-          hitSlop={10}
-          className="absolute top-3 right-3 z-10 size-8 items-center justify-center rounded-full bg-surface-2"
-        >
-          <X size={16} color={colors.ink} />
-        </Pressable>
-      )}
+    <View
+      className="max-h-[420px] rounded-card bg-surface"
+      style={sticker(colors)}
+      testID="map-sheet"
+    >
       <ScrollView contentContainerClassName="p-4">{children}</ScrollView>
+      <Pressable
+        testID="map-sheet-close"
+        accessibilityRole="button"
+        accessibilityLabel={t("actions.close")}
+        onPress={onClose}
+        hitSlop={10}
+        className="absolute top-3 right-3 size-8 items-center justify-center rounded-full bg-surface-2"
+      >
+        <X size={16} color={colors.ink} />
+      </Pressable>
     </View>
   );
 }
 
-function Chip({
+const PILL_TONES = {
+  /** Something is on that changes what friends see (ghost mode). */
+  ink: { box: "bg-ink", text: "text-surface", chevron: (c: Colors) => c.surface },
+  /** A plain state. */
+  surface: { box: "bg-surface", text: "text-ink", chevron: (c: Colors) => c["ink-soft"] },
+  /** The one step that makes the map work. */
+  lime: { box: "bg-lime", text: "text-[#17122b]", chevron: () => "#17122b" },
+  /** Went wrong, needs a tap. */
+  danger: { box: "bg-danger", text: "text-white", chevron: () => "#ffffff" },
+} as const;
+
+/**
+ * A state shown on the map without opening anything (sharing, ghost mode, the
+ * moments layer); a tap opens the card that changes it, as the chevron says.
+ */
+function StatusPill({
   label,
   icon,
-  active,
+  tone,
   onPress,
   testID,
 }: {
   label: string;
   icon: React.ReactNode;
-  active: boolean;
+  tone: keyof typeof PILL_TONES;
   onPress(): void;
-  testID?: string;
+  testID: string;
 }) {
   const { colors } = useTheme();
+  const { box, text, chevron } = PILL_TONES[tone];
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
-      className={`h-9 flex-row items-center gap-1.5 rounded-full px-3 ${active ? "bg-ink" : "bg-surface"}`}
+      className={`h-8 max-w-full flex-row items-center gap-1.5 rounded-full pr-2 pl-3 active:opacity-70 ${box}`}
       style={sticker(colors, "sm")}
     >
       {icon}
-      <Text
-        numberOfLines={1}
-        className={`text-xs font-black ${active ? "text-surface" : "text-ink"}`}
-      >
+      <Text numberOfLines={1} className={`shrink text-xs font-black ${text}`}>
         {label}
       </Text>
+      <ChevronRight size={14} color={chevron(colors)} />
     </Pressable>
+  );
+}
+
+/** Whether my own pin is on friends' maps, and the next step when it is not. */
+function SharingStatus({ onPress }: { onPress(): void }) {
+  const { t } = useTranslation("mobile");
+  const state = useSharingState();
+  const stopOwed = useSharing((s) => s.stopOwed);
+  if (state === "loading") return null;
+  const key = stopOwed ? "stopFailed" : state;
+  const tone =
+    key === "stopFailed"
+      ? "danger"
+      : key === "needsConsent" || key === "stopped"
+        ? "lime"
+        : "surface";
+  const emoji = {
+    stopFailed: "⚠️",
+    needsConsent: "📍",
+    stopped: "⏸️",
+    blocked: "🚫",
+    servicesOff: "🚫",
+    starting: "⏳",
+    sharing: "🟢",
+  }[key];
+  return (
+    <StatusPill
+      testID={`sharing-status-${key}`}
+      tone={tone}
+      icon={<Text className="text-xs">{emoji}</Text>}
+      label={t(`map.sharingStatus.${key}`)}
+      onPress={onPress}
+    />
+  );
+}
+
+/** What the moments layer shows, or why it shows nothing. */
+function MomentsStatus({
+  query,
+  onPress,
+}: {
+  query: ReturnType<typeof useMapMoments>;
+  onPress(): void;
+}) {
+  const { t } = useTranslation("map");
+  const { colors } = useTheme();
+  const count = query.data?.moments.filter((moment) => moment.location).length ?? 0;
+  const [emoji, label] =
+    query.isPending || query.isFetching
+      ? ["⏳", t("moments.loading")]
+      : query.isError
+        ? ["⚠️", t("moments.loadError")]
+        : !query.data?.unlocked
+          ? ["🔒", t("moments.lockedTitle")]
+          : count === 0
+            ? ["🌤️", t("moments.emptyTitle")]
+            : [null, t("moments.count", { count })];
+  return (
+    <StatusPill
+      testID="moments-status"
+      tone="surface"
+      icon={
+        emoji ? (
+          <Text className="text-xs">{emoji}</Text>
+        ) : (
+          <CameraIcon size={14} color={colors.ink} />
+        )
+      }
+      label={label}
+      onPress={onPress}
+    />
   );
 }

@@ -28,7 +28,7 @@ export function FriendCard({
   const user = friend?.user;
   if (!user) {
     return (
-      <View className="gap-1">
+      <View className="gap-1 pr-10">
         <Text className="text-lg font-black text-ink">{t("friend.gone")}</Text>
         <Text className="text-sm text-ink-soft">{t("friend.goneBody")}</Text>
       </View>
@@ -57,7 +57,7 @@ export function FriendCard({
           : null;
   return (
     <View className="gap-3" testID="friend-card">
-      <View className="flex-row items-center gap-3">
+      <View className="flex-row items-center gap-3 pr-10">
         <Avatar user={user} size="lg" outlined online={online} />
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-xl font-black text-ink">

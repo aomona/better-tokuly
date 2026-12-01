@@ -118,7 +118,7 @@ export function SharingCard() {
 
 function Title({ title, body }: { title: string; body: string }) {
   return (
-    <View className="gap-1">
+    <View className="gap-1 pr-10">
       <Text className="text-lg font-black text-ink">{title}</Text>
       <Text className="text-sm text-ink-soft">{body}</Text>
     </View>

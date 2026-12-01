@@ -1,7 +1,9 @@
 import type { geo, social } from "@tokuly/api";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
+import { Button } from "#/components/button";
 import { friendName } from "./data";
 import { pinLabel } from "./pin-label";
 
@@ -29,7 +31,20 @@ export function FriendList({
   );
   return (
     <View className="gap-1" testID="map-friend-list">
-      <Text className="pb-1 text-lg font-black text-ink">{t("list.title")}</Text>
+      <Text className="pr-10 pb-1 text-lg font-black text-ink">{t("list.title")}</Text>
+      {rows.length === 0 &&
+        (Object.keys(friends).length === 0 ? (
+          <View className="items-center gap-2 py-4" testID="map-friend-list-empty">
+            <Text className="text-4xl">🫡</Text>
+            <Text className="font-black text-ink">{t("noFriendsTitle")}</Text>
+            <Text className="text-center text-sm text-ink-soft">{t("noFriendsBody")}</Text>
+            <Button size="sm" variant="lime" onPress={() => router.push("/friends")}>
+              {t("addFriends")}
+            </Button>
+          </View>
+        ) : (
+          <Text className="py-2 text-sm font-bold text-ink-soft">{t("list.notOnMap")}</Text>
+        ))}
       {rows.map((location) => {
         const friend = friends[location.userId];
         return (

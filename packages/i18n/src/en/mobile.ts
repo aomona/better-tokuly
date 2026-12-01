@@ -73,9 +73,15 @@ export default {
     },
   },
   map: {
-    ghost: "Ghost",
-    sharingOff: "Sharing off",
-    friendsOnMap: "{{count}} on the map",
+    sharingStatus: {
+      sharing: "Sharing your now",
+      starting: "Starting to share…",
+      stopped: "Sharing paused",
+      needsConsent: "Share where you are!",
+      blocked: "Location is off",
+      servicesOff: "Location services are off",
+      stopFailed: "Your stop hasn't arrived yet",
+    },
   },
   friends: {
     add: "Add friends",
