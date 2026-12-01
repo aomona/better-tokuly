@@ -3,7 +3,20 @@ syntax = "proto3";
 // The friend graph and everything playful that happens between friends:
 // requests, best friends, invites, nearby discovery, bumps, buzzes, knocks
 // and map reactions ("supersends"); follows (with locked accounts) and
-// circles (close friends and custom lists) for what people share.
+// circles (close friends and custom lists) for what people share
+// (docs/domains/social.md).
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller, except `FriendService.ResolveInvite`.
+// - Friendship is mutual; a follow is one-way. Friends count as followers when
+//   an audience says "followers" (`tokuly.common.v1.Visibility`).
+// - Blocking is silent: someone blocked by the caller, or who blocked the
+//   caller, is answered like a user that does not exist (USER_NOT_FOUND) and
+//   left out of lists and counts. The blocker is told USER_BLOCKED only when
+//   they act on the user they blocked.
+// - Other domains reach the graph through `tokuly_social::graph`
+//   (docs/domains/social.md#for-other-domains).
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed ID).
 package tokuly.social.v1;
 
 import "buf/validate/validate.proto";
@@ -30,7 +43,8 @@ service FriendService {
   // TOO_MANY_PENDING_REQUESTS, MESSAGE_TOO_LONG, RATE_LIMITED, REQUEST_CHANGED
   // (aborted: the other side withdrew their request at the same moment; retry).
   rpc SendFriendRequest(SendFriendRequestRequest) returns (SendFriendRequestResponse);
-  // Withdraws a request the caller sent. Errors: REQUEST_NOT_FOUND.
+  // Withdraws a request the caller sent.
+  // Errors: REQUEST_NOT_FOUND.
   rpc CancelFriendRequest(CancelFriendRequestRequest) returns (CancelFriendRequestResponse);
   // Accepts or declines a request addressed to the caller. Declining is
   // silent: the sender keeps seeing the request as pending.
@@ -43,9 +57,11 @@ service FriendService {
   // newest friendships first.
   // Errors: USER_NOT_FOUND, FRIEND_LIST_PRIVATE, QUERY_TOO_LONG.
   rpc ListFriends(ListFriendsRequest) returns (ListFriendsResponse);
-  // Ends a friendship (both sides). Errors: NOT_FRIENDS.
+  // Ends a friendship (both sides).
+  // Errors: NOT_FRIENDS.
   rpc RemoveFriend(RemoveFriendRequest) returns (RemoveFriendResponse);
-  // Relationship details between the caller and one friend. Errors: NOT_FRIENDS.
+  // Relationship details between the caller and one friend.
+  // Errors: NOT_FRIENDS.
   rpc GetFriendship(GetFriendshipRequest) returns (GetFriendshipResponse);
   // Per-friend preferences (nickname, favorite, mute).
   // Errors: NOT_FRIENDS, NICKNAME_TOO_LONG, TOO_MANY_FAVORITES.
@@ -81,10 +97,12 @@ service FriendService {
   //
   // The caller's invite, created on first use.
   rpc GetMyInvite(GetMyInviteRequest) returns (GetMyInviteResponse);
-  // Replaces the caller's code; the old link stops working. Errors: RATE_LIMITED.
+  // Replaces the caller's code; the old link stops working.
+  // Errors: RATE_LIMITED.
   rpc ResetMyInvite(ResetMyInviteRequest) returns (ResetMyInviteResponse);
   // Who an invite code belongs to. Works anonymously, so the sign-up page can
-  // show the inviter. Errors: INVITE_NOT_FOUND, RATE_LIMITED.
+  // show the inviter.
+  // Errors: INVITE_NOT_FOUND, RATE_LIMITED.
   rpc ResolveInvite(ResolveInviteRequest) returns (ResolveInviteResponse);
   // People who joined through a user's invites, newest first. Someone else's
   // list follows their friend list privacy.
@@ -445,7 +463,8 @@ service InteractionService {
   // Errors: INVALID_LOCATION, LOCATION_NOT_VERIFIED, LOCATION_TOO_COARSE,
   // RATE_LIMITED.
   rpc Bump(BumpRequest) returns (BumpResponse);
-  // The caller's bumps, newest first. Errors: INVALID_ID.
+  // The caller's bumps, newest first.
+  // Errors: INVALID_ID.
   rpc ListBumps(ListBumpsRequest) returns (ListBumpsResponse);
 
   // Buzz: a burst of notifications/vibration; only allowed while physically near.
@@ -471,7 +490,8 @@ service InteractionService {
   rpc AckMapReactions(AckMapReactionsRequest) returns (AckMapReactionsResponse);
 
   // Records that the caller opened a friend's pin ("eyes" / map views).
-  // Repeats within a minute count once. Errors: NOT_FRIENDS, RATE_LIMITED.
+  // Repeats within a minute count once.
+  // Errors: NOT_FRIENDS, RATE_LIMITED.
   rpc RecordMapView(RecordMapViewRequest) returns (RecordMapViewResponse);
   // Who looked at my location in the last 24 h (count only unless shared).
   rpc GetMapViews(GetMapViewsRequest) returns (GetMapViewsResponse);
@@ -653,7 +673,8 @@ service FollowService {
   rpc Unfollow(UnfollowRequest) returns (UnfollowResponse);
   // Removes a follower of the caller. Silent: they are not told, and can
   // follow again (or ask to, when the caller is locked). Succeeds when the
-  // user does not follow the caller. Errors: RATE_LIMITED.
+  // user does not follow the caller.
+  // Errors: RATE_LIMITED.
   rpc RemoveFollower(RemoveFollowerRequest) returns (RemoveFollowerResponse);
 
   // Follow requests in one direction, newest first. Incoming requests are
@@ -663,7 +684,8 @@ service FollowService {
   // Approves or (silently) declines a request to follow the caller.
   // Errors: REQUEST_NOT_FOUND.
   rpc RespondFollowRequest(RespondFollowRequestRequest) returns (RespondFollowRequestResponse);
-  // Withdraws a follow request the caller sent. Errors: REQUEST_NOT_FOUND.
+  // Withdraws a follow request the caller sent.
+  // Errors: REQUEST_NOT_FOUND.
   rpc CancelFollowRequest(CancelFollowRequestRequest) returns (CancelFollowRequestResponse);
 
   // Someone's followers, the accounts they follow, their mutual follows, or
@@ -675,7 +697,8 @@ service FollowService {
   // Errors: USER_NOT_FOUND, FOLLOW_LIST_PRIVATE, QUERY_TOO_LONG.
   rpc ListFollows(ListFollowsRequest) returns (ListFollowsResponse);
   // Counts and the caller's relationship to one user (what a profile header
-  // shows). Errors: USER_NOT_FOUND.
+  // shows).
+  // Errors: USER_NOT_FOUND.
   rpc GetFollowSummary(GetFollowSummaryRequest) returns (GetFollowSummaryResponse);
   // The caller's own settings for one account they follow: mute (with an
   // optional duration) and notifications for their posts. Both are private.
@@ -693,9 +716,11 @@ service FollowService {
   // friends of friends, accounts followed by people the caller follows,
   // accounts popular among the caller's schoolmates (and other signals as
   // domains provide them). Only discoverable accounts in the caller's own
-  // age group. Errors: RATE_LIMITED.
+  // age group.
+  // Errors: RATE_LIMITED.
   rpc ListFollowSuggestions(ListFollowSuggestionsRequest) returns (ListFollowSuggestionsResponse);
-  // Stops suggesting a user to follow, for good. Errors: USER_NOT_FOUND.
+  // Stops suggesting a user to follow, for good.
+  // Errors: USER_NOT_FOUND.
   rpc DismissFollowSuggestion(DismissFollowSuggestionRequest) returns (DismissFollowSuggestionResponse);
 }
 
@@ -973,14 +998,17 @@ service CircleService {
   // RATE_LIMITED.
   rpc CreateCircle(CreateCircleRequest) returns (CreateCircleResponse);
   // Renames, re-emojis or recolours a custom circle (close friends only
-  // takes a colour). Errors: CIRCLE_NOT_FOUND, NAME_REQUIRED, NAME_TOO_LONG,
+  // takes a colour).
+  // Errors: CIRCLE_NOT_FOUND, NAME_REQUIRED, NAME_TOO_LONG,
   // INVALID_EMOJI, CLOSE_FRIENDS_FIXED.
   rpc UpdateCircle(UpdateCircleRequest) returns (UpdateCircleResponse);
   // Deletes a custom circle. Content shared with it stays visible to its
-  // owner only. Errors: CIRCLE_NOT_FOUND, CLOSE_FRIENDS_FIXED.
+  // owner only.
+  // Errors: CIRCLE_NOT_FOUND, CLOSE_FRIENDS_FIXED.
   rpc DeleteCircle(DeleteCircleRequest) returns (DeleteCircleResponse);
   // Puts the custom circles in a new order: every custom circle's ID,
-  // exactly once. Errors: INVALID_ORDER.
+  // exactly once.
+  // Errors: INVALID_ORDER.
   rpc ReorderCircles(ReorderCirclesRequest) returns (ReorderCirclesResponse);
 
   // Adds people (up to 100 per call). Adding a member again is harmless.
@@ -991,10 +1019,12 @@ service CircleService {
   // Removes people (up to 100 per call); unknown ones are ignored.
   // Errors: CIRCLE_NOT_FOUND, INVALID_ID, TOO_MANY_IDS.
   rpc RemoveCircleMembers(RemoveCircleMembersRequest) returns (RemoveCircleMembersResponse);
-  // Members, most recently added first. Errors: CIRCLE_NOT_FOUND.
+  // Members, most recently added first.
+  // Errors: CIRCLE_NOT_FOUND.
   rpc ListCircleMembers(ListCircleMembersRequest) returns (ListCircleMembersResponse);
   // People who can be added: the caller's friends and followers, by name,
-  // each marked if already a member. Errors: CIRCLE_NOT_FOUND, QUERY_TOO_LONG.
+  // each marked if already a member.
+  // Errors: CIRCLE_NOT_FOUND, QUERY_TOO_LONG.
   rpc ListCircleCandidates(ListCircleCandidatesRequest) returns (ListCircleCandidatesResponse);
 }
 

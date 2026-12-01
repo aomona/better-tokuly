@@ -1,6 +1,20 @@
 syntax = "proto3";
 
-// Accounts, authentication, sessions, profiles and per-account settings.
+// Accounts, authentication, sessions, profiles and per-account settings
+// (docs/domains/identity.md).
+//
+// Conventions of this package:
+// - AuthService needs no sign-in unless an RPC says so; AccountService needs a
+//   signed-in session; ProfileService reads work signed out for public data.
+// - Dates are `YYYY-MM-DD` strings; time zones are IANA names.
+// - Sensitive changes (new sign-in method, email, deletion) ask for the
+//   account's `current_password` and answer INVALID_CREDENTIALS when it is
+//   wrong. An account without a password (passkey-only) is not asked.
+// - Most RPCs are rate limited per account, or per address when signed out.
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed
+//   ID), RATE_LIMITED (not repeated under each RPC), ACCOUNT_TOO_YOUNG (an
+//   account under the minimum age reaches only AuthService, GetMe and the
+//   deletion RPCs, see `Me.too_young`).
 package tokuly.identity.v1;
 
 import "buf/validate/validate.proto";
@@ -10,21 +24,35 @@ import "tokuly/common/v1/options.proto";
 
 // ───────────────────────────── Auth ─────────────────────────────
 
-// Unauthenticated entry points plus token lifecycle.
+// Sign-up, sign-in and the token lifecycle.
 //
-// Token model: a short-lived access token (JWT, EdDSA, ~15 min) sent as
-// `Authorization: Bearer`, and a rotating opaque refresh token. Web clients
-// send `x-tokuly-client: web`; the server then stores the refresh token in an
+// Token model: a short-lived access token (JWT, EdDSA) sent as
+// `Authorization: Bearer`, and a rotating opaque refresh token; reusing a
+// rotated refresh token ends the session. Web clients send
+// `x-tokuly-client: web`; the server then stores the refresh token in an
 // HttpOnly cookie and leaves `refresh_token` empty in responses.
 service AuthService {
+  // Creates an account and signs it in.
+  // Errors: REGISTRATION_CLOSED, EMAIL_INVALID, PASSWORD_TOO_WEAK,
+  // HANDLE_INVALID, HANDLE_RESERVED, HANDLE_TAKEN, DISPLAY_NAME_INVALID,
+  // BIRTHDATE_INVALID, AGE_RESTRICTED (under the minimum age), EMAIL_TAKEN,
+  // TOO_MANY_ACCOUNTS (`add_account`).
   rpc SignUp(SignUpRequest) returns (AuthResponse);
+  // Signs in with email or handle and password. With two-factor on and no
+  // `totp_code` the answer is `mfa_required` instead of tokens.
+  // Errors: INVALID_CREDENTIALS, INVALID_TOTP, ACCOUNT_BANNED,
+  // TOO_MANY_ACCOUNTS (`add_account`).
   rpc SignIn(SignInRequest) returns (AuthResponse);
   // Exchanges a refresh token (body or cookie) for a new token pair.
+  // Errors: REFRESH_INVALID, SESSION_EXPIRED, REFRESH_TOKEN_REUSE,
+  // SWITCH_REQUIRED, ACCOUNT_BANNED.
   rpc RefreshToken(RefreshTokenRequest) returns (AuthResponse);
+  // Ends the session of the token it is called with, optionally every other
+  // session and every account on the device.
   rpc SignOut(SignOutRequest) returns (SignOutResponse);
 
-  // Whether a handle can be taken. RATE_LIMITED past 120 a minute per
-  // account, or per address when signed out.
+  // Whether a handle can be taken; the answer is in the response, not an error.
+  // Errors: none besides the shared ones.
   rpc CheckHandle(CheckHandleRequest) returns (CheckHandleResponse);
 
   // What this server supports for signing in, so clients show only the ways
@@ -32,31 +60,41 @@ service AuthService {
   rpc GetAuthCapabilities(GetAuthCapabilitiesRequest) returns (GetAuthCapabilitiesResponse);
 
   // Passkeys (WebAuthn). Option/response payloads are the standard WebAuthn
-  // JSON objects, passed through as strings.
-  //
-  // All four: PASSKEYS_UNAVAILABLE when the server has no passkeys
+  // JSON objects, passed through as strings. All four fail with
+  // PASSKEYS_UNAVAILABLE when the server has no passkeys
   // (`AuthCapabilities.passkeys_available` is false).
-  // BeginPasskeyRegistration: INVALID_CREDENTIALS (wrong `current_password`),
-  // TOO_MANY_PASSKEYS, RATE_LIMITED.
+  //
+  // Starts adding a passkey to the signed-in account.
+  // Errors: INVALID_CREDENTIALS, TOO_MANY_PASSKEYS.
   rpc BeginPasskeyRegistration(BeginPasskeyRegistrationRequest) returns (BeginPasskeyRegistrationResponse);
+  // Stores the passkey the device made.
+  // Errors: PASSKEY_EXPIRED (the challenge timed out), PASSKEY_INVALID,
+  // PASSKEY_FAILED, PASSKEY_EXISTS.
   rpc FinishPasskeyRegistration(FinishPasskeyRegistrationRequest) returns (FinishPasskeyRegistrationResponse);
+  // Starts a passkey sign-in, for a given account or a discoverable one.
   rpc BeginPasskeySignIn(BeginPasskeySignInRequest) returns (BeginPasskeySignInResponse);
-  // RATE_LIMITED past 60 in 5 minutes per address (as BeginPasskeySignIn).
+  // Signs in with the passkey's assertion.
+  // Errors: PASSKEY_EXPIRED, PASSKEY_INVALID, PASSKEY_UNKNOWN, PASSKEY_FAILED,
+  // ACCOUNT_BANNED, TOO_MANY_ACCOUNTS (`add_account`).
   rpc FinishPasskeySignIn(FinishPasskeySignInRequest) returns (AuthResponse);
 
+  // Mails a verification link to the account's address; signed-in callers only.
+  // Errors: EMAIL_ALREADY_VERIFIED, EMAIL_MISSING.
   rpc RequestEmailVerification(RequestEmailVerificationRequest) returns (RequestEmailVerificationResponse);
   // Opens a mailed link: confirms an address, completes an address change,
   // or undoes one. A completed change signs out every other device and voids
   // pending reset links; when the previous address was verified it is mailed
   // an undo link (7 days, once) and stays reserved for it until then
   // (sign-up and ChangeEmail treat it as taken). The undo restores the
-  // address with its original verification. TOKEN_INVALID, EMAIL_TAKEN (the
-  // link stays usable).
+  // address with its original verification.
+  // Errors: TOKEN_INVALID, EMAIL_TAKEN (the link stays usable).
   rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse);
+  // Mails a reset link when the address belongs to an account; the answer is
+  // the same either way.
   rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse);
   // Sets a new password with the token of a reset mail and signs every
-  // device out. TOKEN_INVALID, the password reasons of SignUp, RATE_LIMITED
-  // past 30 an hour per address.
+  // device out.
+  // Errors: TOKEN_INVALID, PASSWORD_TOO_WEAK.
   rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
 
   // Device login: an app without a browser session (desktop Studio, TV, CLI)
@@ -64,10 +102,16 @@ service AuthService {
   // signed-in client, and the app polls until tokens are issued. Tokens never
   // travel through URLs.
   rpc StartDeviceLogin(StartDeviceLoginRequest) returns (StartDeviceLoginResponse);
+  // The poll: `status` says whether the code was approved. An unknown or
+  // expired code answers EXPIRED.
+  // Errors: ACCOUNT_BANNED.
   rpc PollDeviceLogin(PollDeviceLoginRequest) returns (PollDeviceLoginResponse);
-  // Get and Approve: DEVICE_CODE_INVALID, DEVICE_CODE_USED (Approve), and
-  // RATE_LIMITED past 20 codes per account in 10 minutes.
+  // What a code asks for, so the user can compare it with the device. Needs a
+  // signed-in caller.
+  // Errors: DEVICE_CODE_INVALID.
   rpc GetDeviceLogin(GetDeviceLoginRequest) returns (GetDeviceLoginResponse);
+  // Approves or denies a code. Needs a signed-in caller.
+  // Errors: DEVICE_CODE_INVALID, DEVICE_CODE_USED.
   rpc ApproveDeviceLogin(ApproveDeviceLoginRequest) returns (ApproveDeviceLoginResponse);
 
   // Accounts on this device (quick switching between a main account, a 裏垢,
@@ -77,7 +121,8 @@ service AuthService {
   // through SwitchAccount (RefreshToken answers SWITCH_REQUIRED). An account
   // is added by signing in to it in full (SignIn, SignUp or
   // FinishPasskeySignIn with `add_account`), with its own password and second
-  // factor; at most 5 accounts per device (TOO_MANY_ACCOUNTS).
+  // factor; a device holds a limited number of accounts
+  // (`ListDeviceAccountsResponse.limit`, TOO_MANY_ACCOUNTS).
   //
   // Web keeps the parked refresh tokens in an HttpOnly cookie; native clients
   // hold them and pass them in `refresh_tokens` / `refresh_token`.
@@ -86,12 +131,14 @@ service AuthService {
   // that was active is parked. When the target account has two-factor
   // authentication on and its session on this device has not passed the
   // second factor in the last 12 hours, the answer is `mfa_required` until
-  // `totp_code` (or a recovery code) is given. ACCOUNT_NOT_ON_DEVICE (no such
-  // parked session: signed out, expired, revoked by a password change),
-  // INVALID_TOTP, ACCOUNT_BANNED, RATE_LIMITED. The switch is written to the
+  // `totp_code` (or a recovery code) is given. The switch is written to the
   // target account's security log (ACCOUNT_SWITCHED).
+  // Errors: ACCOUNT_NOT_ON_DEVICE (no such parked session: signed out,
+  // expired, revoked by a password change), ACCOUNT_ALREADY_ACTIVE,
+  // INVALID_TOTP, ACCOUNT_BANNED.
   rpc SwitchAccount(SwitchAccountRequest) returns (AuthResponse);
   // Signs a parked account out of this device; the others stay.
+  // Errors: ACCOUNT_NOT_ON_DEVICE.
   rpc RemoveDeviceAccount(RemoveDeviceAccountRequest) returns (RemoveDeviceAccountResponse);
 
   // Opens the web signed in from an app: a single-use code (60 seconds) for
@@ -107,14 +154,16 @@ service AuthService {
   // verifier itself on that first load, in the `x-tokuly-handoff-verifier`
   // header, never in the URL. A load without it (a link someone was sent,
   // the code leaked) signs nobody in, so nobody can be signed in as somebody
-  // else's account. Sessions only: not
-  // available to API tokens or OAuth apps, nor to a session that came from a
-  // hand-off itself. INVALID_VERIFIER, INVALID_PATH (not a path of the web app: a scheme, a
-  // host, `//`, a backslash, or an unknown route), NOT_AVAILABLE (a web
-  // session from a hand-off), RATE_LIMITED.
+  // else's account. Sessions only: not available to API tokens or OAuth apps,
+  // nor to a session that came from a hand-off itself.
+  // Errors: INVALID_VERIFIER, INVALID_PATH (not a path of the web app: a
+  // scheme, a host, `//`, a backslash, or an unknown route), NOT_AVAILABLE (a
+  // web session from a hand-off).
   rpc CreateWebHandoff(CreateWebHandoffRequest) returns (CreateWebHandoffResponse);
 }
 
+// The device and app a request comes from; stored with the session and shown
+// in the session list and the security log.
 message ClientInfo {
   tokuly.common.v1.Platform platform = 1;
   // Human readable device name, e.g. "Pixel 10" or "Chrome on macOS".
@@ -129,6 +178,8 @@ message ClientInfo {
 }
 
 message SignUpRequest {
+  // A mailbox the account can receive mail at; verified later with
+  // `RequestEmailVerification`.
   string email = 1;
   string password = 2 [
     (buf.validate.field).string = {
@@ -141,7 +192,10 @@ message SignUpRequest {
       reason: "PASSWORD_TOO_LONG"
     }
   ];
+  // 3-24 characters of a-z, 0-9, `_` and `-`, case-insensitive; see
+  // `CheckHandle`.
   string handle = 3;
+  // 1-40 characters.
   string display_name = 4;
   // ISO date (YYYY-MM-DD). Used for the minimum-age check.
   string birthdate = 5;
@@ -154,7 +208,7 @@ message SignUpRequest {
     (tokuly.common.v1.reason) = "TERMS_REQUIRED"
   ];
   // Keep the account that is signed in on this device (parked) and add the
-  // new one beside it, instead of replacing it. TOO_MANY_ACCOUNTS past 5.
+  // new one beside it, instead of replacing it.
   bool add_account = 9;
 }
 
@@ -169,6 +223,8 @@ message SignInRequest {
   bool add_account = 5;
 }
 
+// A new session, or the request for a second factor. The tokens are empty
+// while `mfa_required` is set.
 message AuthResponse {
   string access_token = 1;
   // Empty for web clients (stored in an HttpOnly cookie instead).
@@ -177,6 +233,7 @@ message AuthResponse {
   Me me = 4;
   // Set instead of tokens when a second factor is needed.
   bool mfa_required = 5;
+  // Names the session in `ListSessions` and `RevokeSession`.
   string session_id = 6;
 }
 
@@ -202,6 +259,7 @@ message CheckHandleRequest {
   string handle = 1;
 }
 
+// Whether a handle can be taken. `reason` says why not.
 message CheckHandleResponse {
   bool available = 1;
   // Normalized form the server would store.
@@ -313,6 +371,7 @@ message StartDeviceLoginRequest {
   ClientInfo client = 1;
 }
 
+// The device shows `user_code` and polls with `device_code`.
 message StartDeviceLoginResponse {
   // Secret held by the device; used for polling.
   string device_code = 1;
@@ -320,7 +379,9 @@ message StartDeviceLoginResponse {
   string user_code = 2;
   // URL to open (or encode as QR) on a signed-in device.
   string verification_url = 3;
+  // How long the code can still be approved.
   int32 expires_in_seconds = 4;
+  // How often to poll.
   int32 poll_interval_seconds = 5;
 }
 
@@ -328,12 +389,14 @@ message PollDeviceLoginRequest {
   string device_code = 1;
 }
 
+// Answer to a poll: tokens arrive once, with the first poll after approval.
 message PollDeviceLoginResponse {
   DeviceLoginStatus status = 1;
   // Present when status is APPROVED.
   AuthResponse auth = 2;
 }
 
+// Where a device login stands.
 enum DeviceLoginStatus {
   DEVICE_LOGIN_STATUS_UNSPECIFIED = 0;
   DEVICE_LOGIN_STATUS_PENDING = 1;
@@ -428,53 +491,75 @@ message CreateWebHandoffResponse {
 
 // Everything about the signed-in account itself.
 service AccountService {
+  // The signed-in account in full.
   rpc GetMe(GetMeRequest) returns (GetMeResponse);
+  // Changes the profile fields present in the request. Asset IDs come from
+  // `tokuly.media.v1` uploads.
+  // Errors: HANDLE_INVALID, HANDLE_RESERVED, HANDLE_TAKEN,
+  // DISPLAY_NAME_INVALID, BIO_TOO_LONG, LOCALE_INVALID, TIME_ZONE_INVALID,
+  // SCHOOL_NAME_INVALID, the asset reasons of `tokuly.media.v1`
+  // (ASSET_NOT_FOUND, ASSET_NOT_READY, ASSET_NOT_IMAGE...) and ASSET_NOT_VIDEO
+  // (an avatar video that is not a video).
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+  // Sets or clears the status shown on the profile and the map pin.
+  // Errors: STATUS_INVALID.
   rpc SetStatus(SetStatusRequest) returns (SetStatusResponse);
 
   rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
-  // SETTINGS_INVALID; SETTING_RESTRICTED when an account under 18 widens a
-  // setting past what minors may choose (`PrivacySettings`);
-  // BIRTHDAY_YEAR_RESTRICTED.
+  // Replaces the setting groups present in the request.
+  // Errors: SETTING_RESTRICTED when an account under 18 widens a setting past
+  // what minors may choose (`PrivacySettings`), BIRTHDAY_YEAR_RESTRICTED.
   rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
-  // Gives the birthdate of an account that has none (made before sign-up
-  // asked for it; clients ask when `Me.birthdate` is empty). It cannot be
-  // changed afterwards. An account under 18 then gets the privacy defaults
-  // of minors, as at sign-up. Under the minimum age the account is too young
-  // (`Me.too_young`): the client refreshes its access token at once, and the
-  // new one reaches what a too-young account may. BIRTHDATE_INVALID,
-  // BIRTHDATE_ALREADY_SET, RATE_LIMITED.
+  // Gives the birthdate of an account that has none (clients ask when
+  // `Me.birthdate` is empty). It cannot be changed afterwards. An account
+  // under 18 then gets the privacy defaults of minors, as at sign-up. Under
+  // the minimum age the account is too young (`Me.too_young`): the client
+  // refreshes its access token at once, and the new one reaches what a
+  // too-young account may.
+  // Errors: BIRTHDATE_INVALID, BIRTHDATE_ALREADY_SET.
   rpc SetBirthdate(SetBirthdateRequest) returns (SetBirthdateResponse);
 
+  // Sets a new password and signs the other sessions out.
+  // Errors: INVALID_CREDENTIALS (wrong `current_password`), PASSWORD_TOO_WEAK.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
-  // INVALID_CREDENTIALS, EMAIL_INVALID, EMAIL_UNCHANGED, RATE_LIMITED. An
-  // address that belongs to another account is answered like any other (so
-  // the RPC does not reveal who is registered) but is sent no link.
+  // Mails a verification link to the new address; the change applies when the
+  // link is opened (`AuthService.VerifyEmail`). An address that belongs to
+  // another account is answered like any other (so the RPC does not reveal who
+  // is registered) but is sent no link.
+  // Errors: INVALID_CREDENTIALS, EMAIL_INVALID, EMAIL_UNCHANGED.
   rpc ChangeEmail(ChangeEmailRequest) returns (ChangeEmailResponse);
 
+  // The account's sessions, one per signed-in device.
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // Signs one session out.
+  // Errors: SESSION_NOT_FOUND.
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
 
   rpc ListPasskeys(ListPasskeysRequest) returns (ListPasskeysResponse);
+  // Errors: PASSKEY_NOT_FOUND, LAST_CREDENTIAL (the account has no password
+  // and this is its only passkey).
   rpc DeletePasskey(DeletePasskeyRequest) returns (DeletePasskeyResponse);
 
-  // TOTP two-factor authentication. Every code is accepted once; attempts
-  // are limited to 8 per 5 minutes and 30 a day (RATE_LIMITED).
+  // TOTP two-factor authentication. Every code is accepted once; wrong
+  // attempts are limited more tightly than other RPCs (RATE_LIMITED).
+  // Errors: TOTP_ALREADY_ENABLED.
   rpc BeginTotpSetup(BeginTotpSetupRequest) returns (BeginTotpSetupResponse);
-  // INVALID_CREDENTIALS (wrong `current_password`), INVALID_TOTP,
-  // TOTP_SETUP_EXPIRED, RATE_LIMITED.
+  // Turns two-factor on and returns the recovery codes.
+  // Errors: INVALID_CREDENTIALS (wrong `current_password`), INVALID_TOTP,
+  // TOTP_SETUP_EXPIRED.
   rpc EnableTotp(EnableTotpRequest) returns (EnableTotpResponse);
-  // INVALID_TOTP (wrong or already used code), TOTP_NOT_ENABLED, RATE_LIMITED.
+  // Errors: INVALID_TOTP (wrong or already used code), TOTP_NOT_ENABLED.
   rpc DisableTotp(DisableTotpRequest) returns (DisableTotpResponse);
 
   // Security log: sign-ins, password changes, new devices, etc.
   rpc ListSecurityEvents(ListSecurityEventsRequest) returns (ListSecurityEventsResponse);
 
-  // Account deletion has a 30 day grace period. The account keeps working
-  // meanwhile (`Me.deletion_scheduled_at` says when it ends) and
+  // Account deletion has a grace period (30 days by default). The account
+  // keeps working meanwhile (`Me.deletion_scheduled_at` says when it ends) and
   // CancelAccountDeletion calls it off; signing in does not. When the period
   // ends the account is erased, its devices are signed out at once and its
   // handle stays unclaimable for 30 days.
+  // Errors: INVALID_CREDENTIALS (wrong `current_password`).
   rpc RequestAccountDeletion(RequestAccountDeletionRequest) returns (RequestAccountDeletionResponse);
   rpc CancelAccountDeletion(CancelAccountDeletionRequest) returns (CancelAccountDeletionResponse);
 
@@ -482,9 +567,16 @@ service AccountService {
   // is delivered as a notification with a download link.
   rpc RequestDataExport(RequestDataExportRequest) returns (RequestDataExportResponse);
 
-  // Third-party connections (e.g. Spotify for "now playing").
+  // Third-party connections (e.g. Spotify for "now playing"). All but
+  // ListConnections fail with PROVIDER_UNKNOWN for a provider that does not
+  // exist and PROVIDER_DISABLED for one this server is not configured for
+  // (`ListConnectionsResponse.available_providers`).
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  // Errors: REDIRECT_INVALID (`redirect_uri` is not of this server).
   rpc BeginConnection(BeginConnectionRequest) returns (BeginConnectionResponse);
+  // Errors: CONNECTION_EXPIRED (no pending request for `state`),
+  // PROVIDER_UNAVAILABLE (the provider did not answer), FORBIDDEN (the request
+  // belongs to another account).
   rpc FinishConnection(FinishConnectionRequest) returns (FinishConnectionResponse);
   rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
 
@@ -496,14 +588,15 @@ service AccountService {
   // THEME_INVALID, VISIBILITY_INVALID, TOO_MANY_OSHI, OSHI_INVALID,
   // TOO_MANY_TAGS, TAG_INVALID, TOO_MANY_LINKS, LINK_INVALID,
   // TOO_MANY_CARDS, CARD_INVALID, PROMPT_NOT_FOUND, CARD_NOT_FOUND, the
-  // media errors for an oshi image, RATE_LIMITED (60 an hour).
+  // asset reasons of `tokuly.media.v1` for an oshi image.
   rpc UpdateProfileExtras(UpdateProfileExtrasRequest) returns (UpdateProfileExtrasResponse);
   // Pins a song on the profile from the connected Spotify account: the track
-  // named, or what is playing now. SPOTIFY_NOT_CONNECTED, TRACK_INVALID,
-  // NOTHING_PLAYING, PROVIDER_ERROR, RATE_LIMITED.
+  // named, or what is playing now.
+  // Errors: SPOTIFY_NOT_CONNECTED, TRACK_INVALID, NOTHING_PLAYING,
+  // PROVIDER_UNAVAILABLE.
   rpc PinSong(PinSongRequest) returns (PinSongResponse);
   // Checks the profile links again for a link back (`rel="me"`) to this
-  // profile. The check runs in the background; RATE_LIMITED past 5 an hour.
+  // profile. The check runs in the background.
   rpc RecheckProfileLinks(RecheckProfileLinksRequest) returns (RecheckProfileLinksResponse);
 }
 
@@ -540,10 +633,10 @@ message Me {
   // account has given none yet (an empty `birthdate`; a bot goes by its
   // owner).
   bool minor = 21;
-  // Under the minimum age (13) by the birthdate given: the account cannot use
-  // the app until that birthday. Its sessions reach the AuthService, GetMe,
-  // RequestAccountDeletion and CancelAccountDeletion only; everything else
-  // answers PERMISSION_DENIED with ACCOUNT_TOO_YOUNG.
+  // Under the minimum age (13 by default) by the birthdate given: the
+  // account cannot use the app until that birthday. Its sessions reach the
+  // AuthService, GetMe, RequestAccountDeletion and CancelAccountDeletion
+  // only; everything else answers PERMISSION_DENIED with ACCOUNT_TOO_YOUNG.
   bool too_young = 22;
   // When a too-young account is let in (midnight of that birthday in the
   // account's time zone): the client refreshes its access token then, and
@@ -553,8 +646,11 @@ message Me {
 
 // Ephemeral mood/status shown on the profile and next to the map pin.
 message Status {
+  // One or two emoji.
   string emoji = 1;
+  // At most 60 characters.
   string text = 2;
+  // Unset: kept until cleared.
   google.protobuf.Timestamp expires_at = 3;
   google.protobuf.Timestamp set_at = 4;
 }
@@ -881,6 +977,7 @@ message ThemeColors {
   ];
 }
 
+// The account's settings, two groups that are read and replaced as a whole.
 message Settings {
   PrivacySettings privacy = 1;
   AppearanceSettings appearance = 2;
@@ -941,6 +1038,7 @@ message ChangeEmailRequest {
 // A verification mail is sent to the new address; the change applies on verify.
 message ChangeEmailResponse {}
 
+// A signed-in device of the account.
 message Session {
   string id = 1;
   ClientInfo client = 2;
@@ -970,8 +1068,10 @@ message RevokeSessionRequest {
 
 message RevokeSessionResponse {}
 
+// A passkey registered on the account.
 message Passkey {
   string id = 1;
+  // The label given at registration.
   string name = 2;
   google.protobuf.Timestamp created_at = 3;
   google.protobuf.Timestamp last_used_at = 4;
@@ -1016,6 +1116,7 @@ message DisableTotpRequest {
 
 message DisableTotpResponse {}
 
+// One entry of the account's security log.
 message SecurityEvent {
   string id = 1;
   // SIGN_IN | SIGN_IN_FAILED | SIGN_OUT | PASSWORD_CHANGED | EMAIL_CHANGED |
@@ -1056,6 +1157,7 @@ message RequestDataExportResponse {
   string export_id = 1;
 }
 
+// An account at a third-party service linked to this one.
 message Connection {
   // "spotify" | ...
   string provider = 1;
@@ -1211,20 +1313,30 @@ message RecheckProfileLinksResponse {}
 
 // Public-facing profiles of any user.
 service ProfileService {
-  // Look up by ID or handle. Works anonymously for public data.
+  // Look up by ID or handle. Works anonymously for public data. A profile the
+  // caller may not see (a block between the two) is answered like a missing
+  // one.
+  // Errors: MISSING_TARGET, USER_NOT_FOUND.
   rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+  // The summaries of the users with these IDs.
   rpc BatchGetUsers(BatchGetUsersRequest) returns (BatchGetUsersResponse);
+  // Finds users by handle or display name, within what each person's
+  // `PrivacySettings.discoverable_to` allows. Works anonymously.
+  // Errors: QUERY_TOO_LONG.
   rpc SearchUsers(SearchUsersRequest) returns (SearchUsersResponse);
-  // Records that the caller viewed a profile (deduplicated per day).
+  // Records that the caller viewed a profile (deduplicated per day). Does
+  // nothing for the caller's own profile or one they may not see, and answers
+  // the same then.
   rpc RecordProfileView(RecordProfileViewRequest) returns (RecordProfileViewResponse);
   // Who viewed my profile: cumulative count plus recent viewers who share views.
   rpc GetProfileViews(GetProfileViewsRequest) returns (GetProfileViewsResponse);
-  // The curated questions of the プロフ帳.
+  // The curated questions of the プロフ帳. Works anonymously.
   rpc ListProfilePrompts(ListProfilePromptsRequest) returns (ListProfilePromptsResponse);
   // Favourite things other people show publicly, most used first, for the
-  // tag picker. A tag is suggested once at least 5 people show it (one
-  // person's tag would point at them); locked accounts and bots do not
-  // count. QUERY_TOO_LONG, RATE_LIMITED.
+  // tag picker. A tag is suggested once enough people show it (one person's
+  // tag would point at them); locked accounts and bots do not count. Works
+  // anonymously.
+  // Errors: QUERY_TOO_LONG, TAG_INVALID (no category).
   rpc SuggestProfileTags(SuggestProfileTagsRequest) returns (SuggestProfileTagsResponse);
 }
 
@@ -1496,8 +1608,8 @@ message GetProfileRequest {
     string user_id = 1;
     string handle = 2;
   }
-  // Field 3 (as_moderator) is gone: moderators read a reported プロフ帳
-  // through tokuly.admin.v1.ModerationService.GetReportedProfile.
+  // Moderators read a reported プロフ帳 through
+  // tokuly.admin.v1.ModerationService.GetReportedProfile.
   reserved 3;
   reserved "as_moderator";
 }

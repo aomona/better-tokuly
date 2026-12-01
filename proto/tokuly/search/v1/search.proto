@@ -1,7 +1,8 @@
 syntax = "proto3";
 
 // Unified search across users, channels, notes, videos, shorts, live streams,
-// clips, playlists, stamp packs, places, hashtags and news.
+// clips, playlists, stamp packs, places, hashtags and news
+// (docs/domains/search.md).
 //
 // No client writes to the index. Every backend domain publishes the documents
 // everyone may find through the `search.changed` event
@@ -12,6 +13,9 @@ syntax = "proto3";
 //
 // What the caller never sees, whatever the index holds: content of users they
 // blocked or who blocked them, and content of suspended or deleted accounts.
+//
+// Reasons every RPC may return besides its own: RATE_LIMITED,
+// SEARCH_UNAVAILABLE (the index cannot be reached; retry).
 package tokuly.search.v1;
 
 import "google/protobuf/timestamp.proto";
@@ -34,17 +38,20 @@ service SearchService {
   // Typeahead while the user types: query completions and a few top hits.
   // Clients debounce (~150 ms) and drop responses to superseded input. An
   // empty query returns an empty response. Works anonymously. Nothing is
-  // remembered. Errors: QUERY_TOO_LONG, KIND_UNKNOWN, RATE_LIMITED,
+  // remembered.
+  // Errors: QUERY_TOO_LONG, KIND_UNKNOWN, RATE_LIMITED,
   // SEARCH_UNAVAILABLE.
   rpc Suggest(SuggestRequest) returns (SuggestResponse);
   // What many people are searching for right now. A query only trends once
   // enough different signed-in users searched it, and never when it matches
-  // the moderators' blocklist. Works anonymously. Errors: RATE_LIMITED.
+  // the moderators' blocklist. Works anonymously.
+  // Errors: RATE_LIMITED.
   rpc GetTrending(GetTrendingRequest) returns (GetTrendingResponse);
   // The caller's recent searches, newest first (at most 50 are kept).
   // Errors: INVALID_CURSOR.
   rpc ListRecentSearches(ListRecentSearchesRequest) returns (ListRecentSearchesResponse);
-  // Forgets one recent search. Errors: INVALID_ID, RECENT_SEARCH_NOT_FOUND.
+  // Forgets one recent search.
+  // Errors: INVALID_ID, RECENT_SEARCH_NOT_FOUND.
   rpc DeleteRecentSearch(DeleteRecentSearchRequest) returns (DeleteRecentSearchResponse);
   // Forgets every recent search of the caller.
   rpc ClearRecentSearches(ClearRecentSearchesRequest) returns (ClearRecentSearchesResponse);
@@ -286,7 +293,8 @@ service SearchAdminService {
   // Errors: KIND_REQUIRED, KIND_UNKNOWN, INVALID_ID.
   rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse);
   // Words that keep a query out of trending and out of popular completions.
-  // Alphabetical. Errors: INVALID_CURSOR.
+  // Alphabetical.
+  // Errors: INVALID_CURSOR.
   rpc ListBlockedTerms(ListBlockedTermsRequest) returns (ListBlockedTermsResponse);
   // Blocks every query containing the term (case and width insensitive).
   // Adding a term that is already blocked updates its note.

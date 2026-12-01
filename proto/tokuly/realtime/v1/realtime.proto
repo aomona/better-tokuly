@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-// The realtime gateway protocol.
+// The realtime gateway protocol (docs/domains/realtime.md#client-contract).
 //
 // One long-lived connection per client carries location reports up and every
 // kind of live event down. Two transports speak the same frames:
@@ -22,6 +22,11 @@ syntax = "proto3";
 // carries what belongs to a domain as encoded bytes (`Event` down,
 // `ClientFrame.location` up), so it imports no domain and a domain can change
 // its events without touching the gateway.
+//
+// Conventions of this package:
+// - A frame the gateway refuses is answered with `Error` (when it carried an
+//   `id`) or ends the connection (`Error.fatal`). `Error.message` holds the
+//   reason, e.g. TOKEN_EXPIRED, FRAME_INVALID, RATE_LIMITED.
 package tokuly.realtime.v1;
 
 import "google/protobuf/timestamp.proto";
@@ -29,12 +34,15 @@ import "tokuly/common/v1/common.proto";
 
 // Connection bootstrap info for clients.
 service RealtimeService {
-  // Where and how to connect. Public; the token is sent in the Hello frame.
+  // Where and how to connect. Public (no sign-in); the token is sent in the
+  // Hello frame. No RPC-specific errors.
   rpc GetEndpoints(GetEndpointsRequest) returns (GetEndpointsResponse);
 }
 
 message GetEndpointsRequest {}
 
+// Where the gateway listens. Clients try WebTransport first and fall back to
+// the WebSocket.
 message GetEndpointsResponse {
   // e.g. "https://rt.example.com:4433/rt". Empty when WebTransport is disabled.
   string webtransport_url = 1;
@@ -49,6 +57,7 @@ message GetEndpointsResponse {
 
 // ───────────────────────────── Client → server ─────────────────────────────
 
+// One message of the client to the gateway.
 message ClientFrame {
   // Client-chosen non-zero ID; echoed as `reply_to` in the Ack/Error answer.
   // 0 for frames that need no answer (location samples, pings).
@@ -68,6 +77,7 @@ message ClientFrame {
   }
 }
 
+// The first frame of every connection, answered with `Welcome`.
 message Hello {
   // Access token. Empty for an anonymous connection.
   string access_token = 1;
@@ -83,6 +93,7 @@ message Hello {
   repeated string topics = 6;
 }
 
+// Keeps the connection alive; answered with `Pong`.
 message Ping {
   // Echoed back for round-trip measurement.
   uint64 nonce = 1;
@@ -114,6 +125,7 @@ message Subscribe {
   repeated string topics = 1;
 }
 
+// Leaves topics; topics the connection does not follow are ignored.
 message Unsubscribe {
   repeated string topics = 1;
 }
@@ -123,6 +135,8 @@ message AppState {
   bool foreground = 1;
 }
 
+// The user starts or stops typing in a chat conversation; the chat domain
+// forwards it to the other members.
 message Typing {
   string conversation_id = 1;
   // False = stopped typing.
@@ -137,6 +151,7 @@ message ConversationPresence {
 
 // ───────────────────────────── Server → client ─────────────────────────────
 
+// One message of the gateway to the client.
 message ServerFrame {
   // Numbers of the per-domain variants that `event` replaced.
   reserved 10 to 26;
@@ -194,6 +209,7 @@ message Event {
   bytes payload = 2;
 }
 
+// Answer to `Hello`: the connection is established.
 message Welcome {
   string connection_id = 1;
   // Empty for anonymous connections.
@@ -207,13 +223,13 @@ message Welcome {
   int32 moving_interval_seconds = 6;
   int32 stationary_interval_seconds = 7;
   // Version of this protocol the gateway speaks. It goes up when a client
-  // built for the previous one would no longer understand what it is sent
-  // (2: domain events travel in `Event`; servers before that sent 0). A
-  // client that sees a higher number than it was built for keeps its
+  // built for the previous one would no longer understand what it is sent.
+  // A client that sees a higher number than it was built for keeps its
   // connection and asks to be reloaded.
   uint32 protocol_version = 8;
 }
 
+// Answer to `Ping`.
 message Pong {
   uint64 nonce = 1;
   google.protobuf.Timestamp server_time = 2;
@@ -223,9 +239,13 @@ message Pong {
 // topics are subscribed).
 message Ack {}
 
+// A frame was refused. Fatal ones are followed by the server closing the
+// connection.
 message Error {
   // Connect-style code name, e.g. "unauthenticated", "permission_denied".
   string code = 1;
+  // The reason, SCREAMING_SNAKE_CASE, as in the `x-tokuly-error` header of
+  // RPCs.
   string message = 2;
   // The connection will be closed by the server after this frame.
   bool fatal = 3;

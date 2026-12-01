@@ -1,6 +1,8 @@
 syntax = "proto3";
 
-// Shared building blocks used by every Tokuly domain.
+// Shared building blocks used by every Tokuly domain; the types other
+// packages cite (`UserSummary`, `Image`, `PageRequest`, `Visibility`,
+// `SubjectRef`).
 //
 // Conventions for the whole API (all packages):
 // - IDs are opaque strings (UUIDv7 in canonical text form). Shareable content
@@ -13,12 +15,19 @@ syntax = "proto3";
 // - Errors use Connect codes. A machine-readable reason (SCREAMING_SNAKE_CASE,
 //   e.g. `HANDLE_TAKEN`) is sent in the `x-tokuly-error` response header /
 //   trailer so clients can localize; the error message is English for logs.
+//   A field's reason for a broken `buf.validate` rule is declared by the
+//   `reason` option (common/v1/options.proto), which the API reference shows
+//   next to the rule; RPC comments list only the other reasons (`Errors:`).
+// - Realtime frames (tokuly.realtime.v1) carry the domains' `<Domain>Event`
+//   messages; an RPC comment names the events it triggers only when that is
+//   not obvious.
 package tokuly.common.v1;
 
 import "google/protobuf/timestamp.proto";
 
 // Cursor pagination request. `limit` 0 means the server default (usually 30);
-// the server clamps to a per-RPC maximum.
+// the server clamps to a per-RPC maximum. `cursor` is opaque: empty for the
+// first page, otherwise the `next_cursor` of the previous one.
 message PageRequest {
   int32 limit = 1;
   string cursor = 2;
@@ -36,6 +45,7 @@ message LatLng {
   double lng = 2;
 }
 
+// A rectangle on the map, given by two opposite corners.
 message BoundingBox {
   LatLng south_west = 1;
   LatLng north_east = 2;
@@ -57,7 +67,9 @@ message Image {
   repeated ImageVariant variants = 7;
 }
 
+// One rendition of an `Image`.
 message ImageVariant {
+  // Longest edge in pixels.
   int32 size = 1;
   string url = 2;
 }
@@ -79,11 +91,12 @@ message UserSummary {
   bool bot = 8;
 }
 
-// A creator identity. One account owns up to 5 channels and can act as any of
-// them when publishing, commenting, chatting or sending gifts.
+// A creator identity. One account owns a limited number of channels and can
+// act as any of them when publishing, commenting, chatting or sending gifts.
 message ChannelSummary {
   string id = 1;
   string handle = 2;
+  // Display name (not unique, unlike `handle`).
   string name = 3;
   Image icon = 4;
   bool verified = 5;
@@ -201,6 +214,7 @@ message StampRef {
   int32 height = 8;
 }
 
+// How a stamp is animated.
 enum StampFormat {
   STAMP_FORMAT_UNSPECIFIED = 0;
   // Still image (WebP/PNG).
@@ -220,7 +234,7 @@ enum Platform {
   PLATFORM_DESKTOP = 4;
 }
 
-// Generic counter snapshot returned alongside content.
+// When a record was created and last changed.
 message Timestamps {
   google.protobuf.Timestamp created_at = 1;
   google.protobuf.Timestamp updated_at = 2;
