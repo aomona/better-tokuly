@@ -28,7 +28,7 @@ void startSession();
  *
  * A screen that throws while rendering shows `ScreenError` in its place: every
  * navigator under this stack inherits it, so the tabs and the other screens stay.
- * Every `Sheet` is drawn at `SheetHost`, over all of it. The app stays
+ * Every `Sheet` outside a modal screen is drawn at `SheetHost`, over all of it. The app stays
  * upright on phones and turns on large windows (`useOrientationByWindow`).
  */
 export default function RootLayout() {

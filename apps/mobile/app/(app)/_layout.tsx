@@ -1,6 +1,7 @@
 import { Redirect, Stack, usePathname } from "expo-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { ModalSheetHost } from "#/components/sheet";
 import { routeFor, usePendingLink } from "#/features/session/routing";
 import { useSessionStore } from "#/features/session/store";
 import { AccountTheme } from "#/features/settings/account-theme";
@@ -16,7 +17,8 @@ import { SCREENS } from "#/seams/screens";
  * All three come from the features (`#/seams`): nothing is listed here. An
  * account without a birthdate is asked for it first (`BirthdateGate`); one under 13
  * sees nothing of the app, background work included (`TooYoungGate`). Everything
- * here wears the account's colours (`AccountTheme`).
+ * here wears the account's colours (`AccountTheme`). A screen presented as a modal draws
+ * its own sheets (`ModalSheetHost`).
  */
 export const unstable_settings = { initialRouteName: "(tabs)" };
 
@@ -55,6 +57,13 @@ function SignedIn() {
             headerTitleStyle: { fontWeight: "900" },
             contentStyle: { backgroundColor: colors.bg },
           }}
+          screenLayout={({ options, children }) =>
+            options.presentation && options.presentation !== "card" ? (
+              <ModalSheetHost>{children}</ModalSheetHost>
+            ) : (
+              children
+            )
+          }
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           {SCREENS.map((screen) => (

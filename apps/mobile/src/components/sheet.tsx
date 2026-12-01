@@ -2,6 +2,7 @@ import type { BottomSheetMethods } from "@expo/ui/community/bottom-sheet";
 import BottomSheet from "@expo/ui/community/bottom-sheet";
 import { Portal, PortalHost } from "@rn-primitives/portal";
 import {
+  createContext,
   forwardRef,
   type ReactNode,
   useContext,
@@ -18,6 +19,23 @@ import { AccountThemes, StageTheme, useTheme } from "#/lib/theme";
 /** Where every `Sheet` is drawn: once, in the root layout, inside the app's providers. */
 export const SheetHost = PortalHost;
 
+const ModalHostName = createContext<string | undefined>(undefined);
+
+/**
+ * Where the sheets of a screen presented as a modal are drawn: inside it. iOS
+ * presents a sheet from the view controller it is drawn in, and one drawn at
+ * `SheetHost`, under the modal, takes the modal down to show itself (#1191).
+ */
+export function ModalSheetHost({ children }: { children: ReactNode }) {
+  const name = `modal${useId()}`;
+  return (
+    <ModalHostName.Provider value={name}>
+      {children}
+      <PortalHost name={name} />
+    </ModalHostName.Provider>
+  );
+}
+
 /**
  * A sheet rising from the bottom, drawn by the platform (Jetpack Compose's
  * `ModalBottomSheet`, SwiftUI's sheet) through `@expo/ui`: it can be dragged
@@ -26,9 +44,10 @@ export const SheetHost = PortalHost;
  * the rest). `onClose` is called when the person closes it, not when
  * `visible` turns false. `onDismiss` runs after the platform finishes closing.
  *
- * It is drawn at `SheetHost`, not where it is written: a sheet opened from a
- * list row would otherwise sit inside that list's `ScrollView`, which takes
- * the first tap while the keyboard is open to close it (#975). It still
+ * It is drawn at `SheetHost` (in a modal, at its `ModalSheetHost`), not where
+ * it is written: a sheet opened from a list row would otherwise sit inside
+ * that list's `ScrollView`, which takes the first tap while the keyboard is
+ * open to close it (#975). It still
  * belongs to the component that wrote it: a row that unmounts (recycled,
  * scrolled out of a list's window) takes its sheet along. The colours of the
  * place it was opened from come along.
@@ -53,13 +72,14 @@ export const Sheet = forwardRef<SheetRef, SheetProps>(function Sheet(props, ref)
   const name = useId();
   const themes = useContext(AccountThemes);
   const stage = useContext(StageTheme);
+  const host = useContext(ModalHostName);
   const [mounted, setMounted] = useState(props.visible);
   if (props.visible && !mounted) setMounted(true);
   if (!mounted) return null;
   // The host draws every sheet in one list, and keys none of them: this key keeps each sheet
   // itself (and what is typed in it) when one before it goes, as a row leaving a list does.
   return (
-    <Portal name={`sheet${name}`}>
+    <Portal name={`sheet${name}`} hostName={host}>
       <AccountThemes.Provider key={name} value={themes}>
         <StageTheme.Provider value={stage}>
           <SheetBody {...props} ref={ref} onClosed={() => setMounted(false)} />

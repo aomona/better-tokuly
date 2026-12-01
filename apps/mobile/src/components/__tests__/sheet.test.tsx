@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { useState } from "react";
 import { Keyboard, Text, TextInput, View } from "react-native";
-import { Sheet, SheetHost } from "../sheet";
+import { ModalSheetHost, Sheet, SheetHost } from "../sheet";
 
 // The real portal: what this checks is how its host keeps each sheet apart.
 jest.unmock("@rn-primitives/portal");
@@ -66,5 +66,24 @@ describe("Sheet", () => {
     await act(async () => rerender(app(false)));
     expect(screen.queryByText(/renote/)).toBeNull();
     listeners.mockRestore();
+  });
+
+  it("opened in a modal screen, is drawn in that screen, not over the app (#1191)", async () => {
+    await render(
+      <>
+        <View testID="modal">
+          <ModalSheetHost>
+            <Sheet visible onClose={() => {}}>
+              <Text>stamps</Text>
+            </Sheet>
+          </ModalSheetHost>
+        </View>
+        <View testID="root">
+          <SheetHost />
+        </View>
+      </>,
+    );
+    expect(within(screen.getByTestId("modal")).getByText("stamps")).toBeOnTheScreen();
+    expect(within(screen.getByTestId("root")).queryByText("stamps")).toBeNull();
   });
 });
