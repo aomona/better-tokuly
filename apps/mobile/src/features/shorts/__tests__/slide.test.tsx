@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { create, shorts } from "@tokuly/api";
+import { router } from "expo-router";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { api } from "#/lib/api";
 import { testQueryClient } from "#/testing/query";
@@ -42,7 +43,11 @@ function account() {
 }
 
 const entry = {
-  short: create(shorts.ShortSchema, { id: "u1", shortId: "abc", channel: { name: "ch" } }),
+  short: create(shorts.ShortSchema, {
+    id: "u1",
+    shortId: "abc",
+    channel: { name: "ch", handle: "creator" },
+  }),
 };
 
 describe("ShortSlide", () => {
@@ -70,6 +75,11 @@ describe("ShortSlide", () => {
         </QueryClientProvider>
       </SafeAreaProvider>,
     );
+    await fireEvent.press(view.getByTestId("short-channel"));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/c/[handle]",
+      params: { handle: "creator" },
+    });
     await act(async () => mockListeners.get("playingChange")?.({ isPlaying: true }));
     now = 4_000;
     // Another account takes over; then the slide leaves the screen.
