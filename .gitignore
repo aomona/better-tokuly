@@ -51,6 +51,11 @@ coverage/
 playwright-report/
 test-results/
 
+# Scala SDK build outputs (sbt)
+sdk/scala/target/
+sdk/scala/examples/target/
+sdk/scala/project/target/
+
 # the deployment's own settings file (config/README.md)
 config/tokuly.toml
 
