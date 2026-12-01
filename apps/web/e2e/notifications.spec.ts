@@ -899,7 +899,7 @@ test("the service worker shows a pushed notification, and a tap on it opens the 
     .poll(() => worker.evaluate(`self.registration.active?.state ?? "none"`), { timeout: 20_000 })
     .toBe("activated");
 
-  // The payload the server sends for this entry (docs/events/notify.md), delivered as a push event.
+  // The payload the server sends for this entry (docs/domains/notify.md), delivered as a push event.
   const payload = {
     web_push: 8030,
     notification: {

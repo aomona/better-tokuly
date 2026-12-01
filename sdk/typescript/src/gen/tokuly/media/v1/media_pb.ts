@@ -4,7 +4,18 @@
 
 // Binary assets: resumable uploads straight to object storage, image
 // processing, and the video transcoding pipeline shared by videos, shorts,
-// stories, chat attachments and live archives.
+// stories, chat attachments and live archives (docs/domains/media.md).
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller.
+// - An asset has a purpose (`AssetPurpose`) that fixes what it may hold and
+//   which domain may attach it; a domain attaches an asset by its ID and
+//   refuses it with the reasons below.
+// - Reasons other domains return when they attach an asset the caller
+//   uploaded: ASSET_NOT_FOUND (not the caller's, or unknown),
+//   ASSET_WRONG_PURPOSE, ASSET_NOT_READY (still uploading or processing),
+//   ASSET_FAILED, ASSET_NOT_IMAGE (where a picture is required).
+// - Reasons every RPC may return besides its own: INVALID_ID.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -1154,8 +1165,6 @@ export const AssetStatusSchema: GenEnum<AssetStatus> = /*@__PURE__*/
   enumDesc(file_tokuly_media_v1_media, 2);
 
 /**
- * Every RPC requires a signed-in caller.
- *
  * Upload flow: CreateUpload -> PUT the bytes straight to object storage (one
  * request, or part by part) -> CompleteUpload -> wait for READY through
  * WatchAsset, the realtime `MediaEvent`, or the `asset:{asset_id}` topic.

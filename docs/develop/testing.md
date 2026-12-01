@@ -114,14 +114,16 @@ repository; jobs stay isolated per runner.
 
 | Workflow | Triggers | Checks |
 |---|---|---|
-| `ci.yml` | every pull request, push to `main` | per area and only when its files changed: `buf lint`/`build`, `cargo fmt`/`clippy`/`check`, backend tests (binaries built once, split across runners, the crates the change touches), `tools/ci/domain-boundaries.py`, the migration upgrade check, web, packages, mobile and Studio lint, typecheck, tests and build, workflow lint (zizmor), image build |
+| `ci.yml` | every pull request, push to `main` | per area and only when its files changed: `buf lint`/`build`, `cargo fmt`/`clippy`/`check`, backend tests (binaries built once, split across runners, the crates the change touches), `tools/ci/domain-boundaries.py`, `tools/ci/doc-links.py` (every change), the migration upgrade check, web, packages, mobile and Studio lint, typecheck, tests and build, workflow lint (zizmor), image build |
 | `audit.yml` | weekly, and pull requests that change its inputs | `cargo-deny`, third-party notices, `pnpm audit` |
-| `stack.yml` | push to `main` touching the stack, nightly | builds the images, brings the Compose stack up as a self-hoster would, `tools/ci/smoke.sh`, backup round trip; publishes the `edge` images |
+| `stack.yml` | push to `main` touching the stack, nightly | calls `images.yml` to publish the `edge` images |
+| `images.yml` | reusable: called by `stack.yml` and `release.yml` | builds the images for amd64 and arm64, brings the Compose stack up as a self-hoster would, `tools/ci/smoke.sh` and the backup round trip; for a release also the previous-release and demo-data checks; publishes under the caller's tags |
 | `e2e.yml` | nightly, manual | Playwright shards and Maestro shards on Android emulators, each against its own Compose stack from images built once per commit |
 | `ios-e2e.yml` | nightly, manual | the same Maestro flows on an iPhone simulator against a native stack (`tools/ci/native-stack.sh`) |
 | `ios.yml` | push to `main` touching the app, manual | builds the app for the iOS simulator: Xcode project, config plugins, pods and Swift modules; no flows |
 | `release.yml` | version tags, manual dry run, pull requests that change it | images, previous-release and upgrade checks, the Android APK and Studio bundles, the GitHub Release |
-| `backend-image.yml`, `ci-cleanup.yml` | push to `main` / nightly | publishes the backend image; removes old CI images |
+| `backend-image.yml` | push to `main` touching the backend image, manual | publishes the backend image the end to end runs and the shared dev API reuse |
+| `ci-cleanup.yml` | nightly, when a pull request closes, manual | removes old CI images and the Actions caches of closed pull requests |
 
 - Pull requests run only the light checks (`ci.yml`). The heavy end to end runs are nightly on `main`
   and by hand on the commit a release is cut from or on a branch that needs them
@@ -133,7 +135,7 @@ repository; jobs stay isolated per runner.
 - `tools/ci/` holds what the workflows run, each documented in its header: `smoke.sh`,
   `stack-up.sh`, `backup-roundtrip.sh`, `migrations-upgrade.sh`, `previous-release.sh`,
   `demo-data.sh`, `native-stack.sh`, `backend-packages.sh`, `test-archive.sh`,
-  `registry-image.sh`, `use-images.sh`, `third-party-notices.sh`, `maestro-shards.py`.
+  `registry-image.sh`, `use-images.sh`, `third-party-notices.sh`, `maestro-shards.py`, `domain-boundaries.py`, `doc-links.py`.
 - Maestro shards are balanced by each flow's time on CI (`tools/ci/maestro-durations.txt`,
   refreshed with `tools/ci/maestro-shards.py durations <junit…>`).
 - Backend CI uses `compose.dev.yaml` for its backing services.

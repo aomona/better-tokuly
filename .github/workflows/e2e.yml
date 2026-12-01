@@ -20,14 +20,14 @@
 name: End to end
 
 on:
-  # Heavy, so neither on pull requests nor on every merge (docs/agents/rules.md): nightly on main,
+  # Heavy, so neither on pull requests nor on every merge (docs/develop/testing.md#ci): nightly on main,
   # and by hand on the commit a release is cut from or on a branch that needs it.
   workflow_dispatch:
   schedule:
     - cron: "30 17 * * *" # 02:30 in Japan, before iOS end to end (03:00) and Stack (04:00)
 
 # One run per branch at a time. On main the running one finishes (its pass rate is what tells
-# whether main is green, docs/agents/process.md); elsewhere a newer run replaces it.
+# whether main is green, docs/agents/release.md); elsewhere a newer run replaces it.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

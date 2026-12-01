@@ -1,4 +1,4 @@
-<!-- Sized for one small machine (docs/memory.md). ClickHouse reads its container's memory limit
+<!-- Sized for one small machine (docs/operate/hardware.md). ClickHouse reads its container's memory limit
      (mem_limit in compose.yaml) as the machine's RAM, so the ratio follows that limit. -->
 <clickhouse>
     <max_server_memory_usage_to_ram_ratio>0.75</max_server_memory_usage_to_ram_ratio>

@@ -29,7 +29,7 @@ import { UserPicker } from "../ui/user-picker";
 import { type AuditSearch, TARGET_TYPES, type TargetType } from "./audit-search";
 import { JsonDiff } from "./json-diff";
 
-/** Every action the admin domain records, grouped by what it acts on (`docs/events/admin.md`). */
+/** Every action the admin domain records, grouped by what it acts on (`docs/domains/admin.md`). */
 const ACTIONS: Record<string, string[]> = {
   "case.": [
     "case.assigned",

@@ -17,5 +17,5 @@ packages/api/src/gen
 *.log
 docs
 # Shipped in the image (/usr/share/doc/tokuly).
-!docs/third-party.md
+!docs/operate/third-party.md
 tools/news-recommender/

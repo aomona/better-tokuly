@@ -3,35 +3,36 @@
 /* eslint-disable */
 
 // Direct and group conversations, messages, reactions, read state, POV
-// requests, voice/video calls and the optional AI writing assistant.
+// requests, voice/video calls and the optional AI writing assistant. Behaviour
+// rules: docs/domains/chat.md.
 //
-// How the pieces fit:
+// Conventions of this package:
+// - Every RPC needs a signed-in caller (AssistAdminService also the `admin`
+//   role).
 // - A conversation is either DIRECT (exactly two people, unique per pair) or a
-//   GROUP (up to 100 members with owner/admin/member roles).
+//   GROUP (up to `Capabilities.max_group_members` members with
+//   owner/admin/member roles).
 // - Every message has a per-conversation sequence number (`seq`). Read
 //   cursors, unread counts and pagination are all expressed in `seq`.
-// - Everything that changes is pushed as a `ChatEvent` over the realtime
-//   gateway to every device of every member, including the sender's other
-//   devices. Events are best-effort: after a reconnect, clients list the
-//   conversations again and fetch messages after the last `seq` they hold.
+// - Everything that changes is pushed as a `ChatEvent` to every device of
+//   every member, including the sender's other devices. Events are
+//   best-effort: after a reconnect, clients list the conversations again and
+//   fetch messages after the last `seq` they hold.
 // - Typing and "has the conversation open" signals travel over the realtime
 //   gateway (`ClientFrame.typing`, `ClientFrame.conversation_presence`), not
 //   through RPCs. A client that keeps a conversation open repeats its
 //   presence signal every 30 seconds; the server forgets it after 75 seconds
 //   of silence.
-// - Drafts are a client-side concern and are not stored by the server.
-// - Blocks: a direct conversation between two users of whom one blocked the
-//   other becomes read-only for both. A group is shared ground: members who
-//   blocked each other still see each other's messages there, but nothing the
-//   one does in the group ever notifies the other.
-//
-// Every RPC in this file needs a signed-in caller. A conversation the caller
-// is not a member of is indistinguishable from one that does not exist
-// (CONVERSATION_NOT_FOUND); the same holds for messages (MESSAGE_NOT_FOUND).
-// RPCs that reach other people (sending, editing, pinning, renaming, roles,
-// reactions, calls…) are rate limited per user and fail with RATE_LIMITED
-// (resource_exhausted) when the limit is hit, whether or not their comment
-// lists it.
+// - A direct conversation between two users of whom one blocked the other is
+//   read-only for both. A group is shared ground: members who blocked each
+//   other still see each other's messages there, but nothing the one does in
+//   the group ever notifies the other.
+// - Reasons every RPC may return besides its own: INVALID_ID,
+//   CONVERSATION_NOT_FOUND or MESSAGE_NOT_FOUND (a conversation or message the
+//   caller is not a member of looks the same as one that does not exist), and
+//   RATE_LIMITED (resource_exhausted) on RPCs that reach other people
+//   (sending, editing, pinning, renaming, roles, reactions, calls…), whether
+//   or not their own comment lists it.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -93,9 +94,7 @@ export type Conversation = Message$1<"tokuly.chat.v1.Conversation"> & {
   members: UserSummary[];
 
   /**
-   * Latest message the viewer may see, for the list preview ("あなた: …" is
-   * built by comparing `last_message.sender.id` with the viewer). Unset when
-   * there is none.
+   * Latest message the viewer may see. Unset when there is none.
    *
    * @generated from field: tokuly.chat.v1.Message last_message = 7;
    */
@@ -1540,14 +1539,15 @@ export type SendMessageRequest = Message$1<"tokuly.chat.v1.SendMessageRequest"> 
   conversationId: string;
 
   /**
-   * Idempotency key chosen by the client, 1-64 characters (a UUID works well).
+   * Idempotency key chosen by the client (a UUID works well).
    *
    * @generated from field: string client_id = 2;
    */
   clientId: string;
 
   /**
-   * The message text, or the caption of a media message. At most 4000 characters.
+   * The message text, or the caption of a media message; longest allowed
+   * `Capabilities.max_text_length`.
    *
    * @generated from field: string text = 3;
    */
@@ -1559,8 +1559,8 @@ export type SendMessageRequest = Message$1<"tokuly.chat.v1.SendMessageRequest"> 
   stampId: string;
 
   /**
-   * Up to 10 uploads of the caller with purpose CHAT_IMAGE, CHAT_VIDEO,
-   * CHAT_AUDIO or CHAT_FILE.
+   * Uploads of the caller with purpose CHAT_IMAGE, CHAT_VIDEO, CHAT_AUDIO or
+   * CHAT_FILE; at most `Capabilities.max_attachments`.
    *
    * @generated from field: repeated string attachment_asset_ids = 5;
    */
@@ -1944,8 +1944,8 @@ export type ForwardMessagesRequest = Message$1<"tokuly.chat.v1.ForwardMessagesRe
   conversationIds: string[];
 
   /**
-   * Idempotency key for the whole request, 1-48 bytes (each copy adds a
-   * suffix of its own).
+   * Idempotency key for the whole request (each copy adds a suffix of its
+   * own, which is why it is shorter than a `SendMessageRequest.client_id`).
    *
    * @generated from field: string client_id = 3;
    */
@@ -2405,7 +2405,7 @@ export type PovRequest = Message$1<"tokuly.chat.v1.PovRequest"> & {
   targetId: string;
 
   /**
-   * Optional short note ("今どこ？"), at most 200 characters.
+   * Optional short note shown with the request.
    *
    * @generated from field: string note = 5;
    */
@@ -2577,7 +2577,7 @@ export type AnswerPovRequest = Message$1<"tokuly.chat.v1.AnswerPovRequest"> & {
   attachmentAssetIds: string[];
 
   /**
-   * Idempotency key, 1-64 characters.
+   * Idempotency key chosen by the client.
    *
    * @generated from field: string client_id = 3;
    */
@@ -3293,7 +3293,8 @@ export type AssistSettings = Message$1<"tokuly.chat.v1.AssistSettings"> & {
   ownKeys: OwnApiKey[];
 
   /**
-   * 「AI に自分のメッセージを使ってもいい」.
+   * Other people's suggestions and translations may send the caller's
+   * messages to the AI service.
    *
    * @generated from field: bool allow_message_use = 7;
    */
@@ -3317,7 +3318,7 @@ export type AssistSettings = Message$1<"tokuly.chat.v1.AssistSettings"> & {
   bot?: UserSummary | undefined;
 
   /**
-   * 「Tokuly Bot と話す」: the bot answers the caller.
+   * The bot answers the caller.
    *
    * @generated from field: bool bot_enabled = 10;
    */
@@ -5381,9 +5382,8 @@ export const MessageService: GenService<{
    *
    * Errors: CONVERSATION_NOT_FOUND, CONVERSATION_READ_ONLY (a block between
    * the two, or the other account is gone), REQUEST_PENDING (the limit or the
-   * content rule above), CLIENT_ID_INVALID (empty or longer than 64
-   * characters), MESSAGE_EMPTY, MESSAGE_CONTENT_CONFLICT (more than one kind
-   * of content), TEXT_TOO_LONG, TOO_MANY_ATTACHMENTS, ASSET_NOT_FOUND,
+   * content rule above), MESSAGE_EMPTY, MESSAGE_CONTENT_CONFLICT (more than one
+   * kind of content), TEXT_TOO_LONG, TOO_MANY_ATTACHMENTS, ASSET_NOT_FOUND,
    * ASSET_WRONG_PURPOSE, ASSET_NOT_READY (only videos may still be
    * processing), ASSET_FAILED, STAMP_NOT_USABLE, LOCATION_INVALID,
    * REPLY_NOT_FOUND, RATE_LIMITED.
@@ -5446,7 +5446,8 @@ export const MessageService: GenService<{
     output: typeof DeleteMessageResponseSchema;
   },
   /**
-   * One message. Errors: MESSAGE_NOT_FOUND.
+   * One message.
+   * Errors: MESSAGE_NOT_FOUND.
    *
    * @generated from rpc tokuly.chat.v1.MessageService.GetMessage
    */
@@ -5487,9 +5488,7 @@ export const MessageService: GenService<{
    * (not the answer to a POV request); a stamp only if the caller may use
    * it. Idempotent on `client_id`.
    * Errors: MESSAGE_NOT_FOUND, MESSAGE_NOT_FORWARDABLE, CONVERSATION_NOT_FOUND,
-   * CONVERSATION_READ_ONLY, REQUEST_PENDING, TOO_MANY_MESSAGES,
-   * TOO_MANY_CONVERSATIONS, NOTHING_TO_FORWARD, CLIENT_ID_INVALID,
-   * STAMP_NOT_USABLE, RATE_LIMITED.
+   * CONVERSATION_READ_ONLY, REQUEST_PENDING, STAMP_NOT_USABLE, RATE_LIMITED.
    *
    * @generated from rpc tokuly.chat.v1.MessageService.ForwardMessages
    */
@@ -5516,7 +5515,7 @@ export const MessageService: GenService<{
   },
   /**
    * Removes one of the caller's reactions. Succeeds when it is not there.
-   * Errors: MESSAGE_NOT_FOUND, EMOJI_INVALID.
+   * Errors: MESSAGE_NOT_FOUND.
    *
    * @generated from rpc tokuly.chat.v1.MessageService.RemoveReaction
    */
@@ -5588,7 +5587,7 @@ export const MessageService: GenService<{
   },
   /**
    * The photos, videos, voice messages and files shared in a conversation,
-   * newest first ("写真・動画" / "ファイル" tabs).
+   * newest first.
    * Errors: CONVERSATION_NOT_FOUND.
    *
    * @generated from rpc tokuly.chat.v1.MessageService.ListSharedMedia
@@ -5635,8 +5634,7 @@ export const PovService: GenService<{
    * declined, cancelled or expired), NO_ATTACHMENTS, TOO_MANY_ATTACHMENTS,
    * ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE (not CHAT_IMAGE / CHAT_VIDEO),
    * ASSET_NOT_READY (only videos may still be processing), ASSET_FAILED,
-   * POV_NOT_LIVE (an upload older than the request), CLIENT_ID_INVALID,
-   * CONVERSATION_READ_ONLY.
+   * POV_NOT_LIVE (an upload older than the request), CONVERSATION_READ_ONLY.
    *
    * @generated from rpc tokuly.chat.v1.PovService.AnswerPov
    */
@@ -5800,8 +5798,8 @@ export const CallService: GenService<{
   serviceDesc(file_tokuly_chat_v1_chat, 3);
 
 /**
- * Optional writing help ("AI搭載でチャットがより盛り上がる!"): rewrite a draft
- * in another tone, suggest quick replies, translate a message.
+ * Optional writing help: rewrite a draft in another tone, suggest quick
+ * replies, translate a message.
  *
  * PRIVACY: these RPCs send message text to an AI service outside this
  * server: Anthropic (Claude), OpenAI, or an OpenAI-compatible server the
@@ -5816,11 +5814,11 @@ export const CallService: GenService<{
  * offering them.
  *
  * Consent of the people quoted: other people's messages are only sent when
- * their author allows it (AssistSettings.allow_message_use, 「AI に自分の
- * メッセージを使ってもいい」, default off for accounts of minors and on for
- * adults, fixed when the account is created). SuggestReplies leaves out the messages of authors who do not
- * allow it; TranslateMessage refuses them (SENDER_DISALLOWS_AI). The
- * caller's own messages and drafts are always theirs to send.
+ * their author allows it (AssistSettings.allow_message_use, default off for
+ * accounts of minors and on for adults, fixed when the account is created).
+ * SuggestReplies leaves out the messages of authors who do not allow it;
+ * TranslateMessage refuses them (SENDER_DISALLOWS_AI). The caller's own
+ * messages and drafts are always theirs to send.
  *
  * Available only when the operator enabled at least one provider
  * (`Capabilities.assist_enabled`, which is also false for a user who turned
@@ -5886,8 +5884,8 @@ export const AssistService: GenService<{
   },
   /**
    * Chooses the provider (UNSPECIFIED: the server's default) or switches
-   * the assistant off. Errors: PROVIDER_NOT_AVAILABLE (not enabled by the
-   * operator).
+   * the assistant off.
+   * Errors: PROVIDER_NOT_AVAILABLE (not enabled by the operator).
    *
    * @generated from rpc tokuly.chat.v1.AssistService.ChooseAssistProvider
    */
@@ -5900,8 +5898,9 @@ export const AssistService: GenService<{
    * Stores the caller's own API key for Anthropic or OpenAI, encrypted, for
    * their own requests only (the operator's base URL and model are used; a
    * user can never point the server at an address). The key is never
-   * returned. Errors: PROVIDER_INVALID (only Anthropic and OpenAI take
-   * users' keys), API_KEY_INVALID, RATE_LIMITED.
+   * returned.
+   * Errors: PROVIDER_INVALID (only Anthropic and OpenAI take users' keys),
+   * API_KEY_INVALID, RATE_LIMITED.
    *
    * @generated from rpc tokuly.chat.v1.AssistService.SetOwnApiKey
    */
@@ -5911,7 +5910,8 @@ export const AssistService: GenService<{
     output: typeof SetOwnApiKeyResponseSchema;
   },
   /**
-   * Forgets the caller's own key for a provider. Errors: PROVIDER_INVALID.
+   * Forgets the caller's own key for a provider.
+   * Errors: PROVIDER_INVALID.
    *
    * @generated from rpc tokuly.chat.v1.AssistService.RemoveOwnApiKey
    */
@@ -5921,9 +5921,9 @@ export const AssistService: GenService<{
     output: typeof RemoveOwnApiKeyResponseSchema;
   },
   /**
-   * 「AI に自分のメッセージを使ってもいい」: whether other people's reply
-   * suggestions and translations, and Tokuly Bot's answers to them, may send
-   * the caller's messages to the AI service.
+   * Whether other people's reply suggestions and translations, and Tokuly
+   * Bot's answers to them, may send the caller's messages to the AI service
+   * (`AssistSettings.allow_message_use`).
    *
    * @generated from rpc tokuly.chat.v1.AssistService.SetAiMessageConsent
    */
@@ -5946,10 +5946,11 @@ export const AssistService: GenService<{
    *
    * Opens (or creates) the caller's direct conversation with Tokuly Bot. To
    * bring it into a group, add `bot.id` with ConversationService.AddMembers
-   * (no friendship needed). Errors: AI_DISABLED (no provider, or the bot is
-   * switched off on this server), BOT_TURNED_OFF (the caller's switch is
-   * off), BOT_BLOCKED (the caller blocked the bot), the errors of the
-   * caller's provider route (AI_TURNED_OFF, AI_PROVIDER_UNAVAILABLE).
+   * (no friendship needed).
+   * Errors: AI_DISABLED (no provider, or the bot is switched off on this
+   * server), BOT_TURNED_OFF (the caller's switch is off), BOT_BLOCKED (the
+   * caller blocked the bot), AI_TURNED_OFF and AI_PROVIDER_UNAVAILABLE (the
+   * caller's provider route).
    *
    * @generated from rpc tokuly.chat.v1.AssistService.OpenBotConversation
    */
@@ -5959,8 +5960,9 @@ export const AssistService: GenService<{
     output: typeof OpenBotConversationResponseSchema;
   },
   /**
-   * 「Tokuly Bot と話す」: whether Tokuly Bot answers the caller. Off by
-   * default for a minor, on for an adult (stored when the account is made).
+   * Whether Tokuly Bot answers the caller (`AssistSettings.bot_enabled`).
+   * Off by default for a minor, on for an adult (stored when the account is
+   * made).
    *
    * @generated from rpc tokuly.chat.v1.AssistService.SetBotEnabled
    */
@@ -5989,11 +5991,10 @@ export const AssistService: GenService<{
 /**
  * Operator settings of the AI assistant: which providers this server offers,
  * with which keys, models and addresses. Every RPC needs the `admin` role.
- * The environment (TOKULY_ANTHROPIC_*, TOKULY_OPENAI_*,
- * TOKULY_OPENAI_COMPAT_*, TOKULY_AI_DEFAULT_PROVIDER) gives the initial
- * values; once a provider is saved here, the saved values win. API keys are
- * stored encrypted and never returned (only whether one is set and its last
- * four characters). Every change is recorded as a `chat.assist.*` event.
+ * Environment values give the initial settings; once a provider is saved
+ * here, the saved values win. API keys are stored encrypted and never
+ * returned (only whether one is set and its last four characters). Every
+ * change is recorded as a `chat.assist.*` event.
  *
  * @generated from service tokuly.chat.v1.AssistAdminService
  */
@@ -6009,11 +6010,11 @@ export const AssistAdminService: GenService<{
     output: typeof GetAssistInstanceResponseSchema;
   },
   /**
-   * Saves one provider's settings as a whole. Errors: PROVIDER_INVALID,
-   * MODEL_INVALID, BASE_URL_INVALID (not an http(s) URL, credentials, query
-   * or fragment in it), BASE_URL_NOT_ALLOWED (a private address without the
-   * allowance), API_KEY_INVALID, PRIVATE_HOST_NOT_ALLOWED (the allowance is
-   * only for the compatible provider).
+   * Saves one provider's settings as a whole.
+   * Errors: PROVIDER_INVALID, MODEL_INVALID, BASE_URL_INVALID (not an http(s)
+   * URL, credentials, query or fragment in it), BASE_URL_NOT_ALLOWED (a private
+   * address without the allowance), API_KEY_INVALID, PRIVATE_HOST_NOT_ALLOWED
+   * (the allowance is only for the compatible provider).
    *
    * @generated from rpc tokuly.chat.v1.AssistAdminService.UpdateAssistProvider
    */

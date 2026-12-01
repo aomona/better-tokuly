@@ -1,4 +1,4 @@
-//! Event topics and payloads of the admin domain (see `docs/events/admin.md`).
+//! Event topics and payloads of the admin domain (see `docs/domains/admin.md`).
 //!
 //! Emitted:
 //! - [`CONTENT_REMOVED`] — [`ContentRemoved`]: the domain owning the subject

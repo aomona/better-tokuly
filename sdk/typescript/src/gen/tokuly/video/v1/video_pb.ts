@@ -23,8 +23,7 @@
 //   UNLISTED  everyone with the link; listed nowhere
 //   FRIENDS   friends of the channel's owner; listed for them on the channel
 //             page and in their subscriptions feed. With `allow_link` anyone
-//             who has the link may watch too (the original Tokuly's
-//             「フレンド/リンク限定」); the listing stays friends-only
+//             who has the link may watch too; the listing stays friends-only
 //   FOLLOWERS the owner's followers and friends (tokuly.social.v1); listed
 //             for them like FRIENDS
 //   CLOSE_FRIENDS  the owner's close-friends circle (members still a friend
@@ -47,6 +46,11 @@
 // Blocks: nothing owned by a user in a block relation with the caller is
 // ever returned; it reads as not found. The same goes for everything owned by
 // a suspended account, for everyone but that account.
+//
+// Reasons every RPC may return besides its own: INVALID_ID (a malformed ID),
+// INVALID_CURSOR (a page cursor the server did not issue), RATE_LIMITED.
+//
+// Rules, events and notifications of the domain: `docs/domains/video.md`.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -553,6 +557,8 @@ export const GetChannelResponseSchema: GenMessage<GetChannelResponse> = /*@__PUR
   messageDesc(file_tokuly_video_v1_video, 17);
 
 /**
+ * One block of a channel's home tab: `videos` or `playlists`, by `kind`.
+ *
  * @generated from message tokuly.video.v1.ChannelSection
  */
 export type ChannelSection = Message<"tokuly.video.v1.ChannelSection"> & {
@@ -4581,7 +4587,9 @@ export const GetRealtimeAnalyticsResponseSchema: GenMessage<GetRealtimeAnalytics
  * Pushed over the realtime gateway (as a tokuly.realtime.v1.Event).
  *
  * `video_updated` is sent to the owner (user-scoped). The `party_*` events
- * are sent on the party's topic (see WatchPartyService).
+ * are sent on the topic `party:<party id>` to the signed-in members and, to
+ * guests, on a topic of their own that `JoinParty` returns (see
+ * WatchPartyService).
  *
  * @generated from message tokuly.video.v1.VideoEvent
  */
@@ -4600,6 +4608,9 @@ export type VideoEvent = Message<"tokuly.video.v1.VideoEvent"> & {
     case: "videoUpdated";
   } | {
     /**
+     * Play, pause, seek or speed changed; clients drop one whose `sequence`
+     * is older than the one they hold.
+     *
      * @generated from field: tokuly.video.v1.PartyPlayback party_playback = 2;
      */
     value: PartyPlayback;
@@ -4626,6 +4637,8 @@ export type VideoEvent = Message<"tokuly.video.v1.VideoEvent"> & {
     case: "partyMemberUpdated";
   } | {
     /**
+     * A chat message of the party.
+     *
      * @generated from field: tokuly.video.v1.PartyMessage party_message = 6;
      */
     value: PartyMessage;
@@ -4640,6 +4653,9 @@ export type VideoEvent = Message<"tokuly.video.v1.VideoEvent"> & {
     case: "partyUpdated";
   } | {
     /**
+     * The party is over: the host ended it, it ran out of time or members, or
+     * its video is gone.
+     *
      * @generated from field: tokuly.video.v1.PartyEnded party_ended = 8;
      */
     value: PartyEnded;
@@ -5383,8 +5399,8 @@ export const ChannelService: GenService<{
    * Creates a channel for the caller. The first channel becomes the default.
    * Errors: CHANNEL_LIMIT_REACHED, HANDLE_INVALID, HANDLE_RESERVED,
    * HANDLE_TAKEN, CHANNEL_NAME_INVALID, CHANNEL_DESCRIPTION_TOO_LONG,
-   * CHANNEL_LINKS_INVALID, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY,
-   * ASSET_NOT_IMAGE, INVALID_ID, RATE_LIMITED.
+   * CHANNEL_LINKS_INVALID, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
+   * ASSET_NOT_READY, ASSET_NOT_IMAGE.
    *
    * @generated from rpc tokuly.video.v1.ChannelService.CreateChannel
    */
@@ -5408,7 +5424,8 @@ export const ChannelService: GenService<{
   /**
    * Deletes a channel of the caller with everything on it: videos, playlists,
    * subscriptions. If it was the default, the oldest remaining channel
-   * becomes the default. Errors: CHANNEL_NOT_FOUND.
+   * becomes the default.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.ChannelService.DeleteChannel
    */
@@ -5450,7 +5467,8 @@ export const ChannelService: GenService<{
     output: typeof CheckChannelHandleResponseSchema;
   },
   /**
-   * A channel by ID or handle. Public. Errors: CHANNEL_NOT_FOUND.
+   * A channel by ID or handle. Public.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.ChannelService.GetChannel
    */
@@ -5474,7 +5492,7 @@ export const ChannelService: GenService<{
   },
   /**
    * Videos of a channel that the caller may see listed. Public.
-   * Errors: CHANNEL_NOT_FOUND, SORT_INVALID, ORIGIN_INVALID.
+   * Errors: CHANNEL_NOT_FOUND, SORT_INVALID.
    *
    * @generated from rpc tokuly.video.v1.ChannelService.ListChannelVideos
    */
@@ -5485,8 +5503,9 @@ export const ChannelService: GenService<{
   },
   /**
    * Subscribes the caller to a channel, or changes the notification level of
-   * an existing subscription. Errors: CHANNEL_NOT_FOUND,
-   * CANNOT_SUBSCRIBE_TO_OWN_CHANNEL, NOTIFICATION_LEVEL_INVALID, RATE_LIMITED.
+   * an existing subscription.
+   * Errors: CHANNEL_NOT_FOUND, CANNOT_SUBSCRIBE_TO_OWN_CHANNEL,
+   * NOTIFICATION_LEVEL_INVALID.
    *
    * @generated from rpc tokuly.video.v1.ChannelService.Subscribe
    */
@@ -5550,11 +5569,11 @@ export const ChannelService: GenService<{
 export const VideoService: GenService<{
   /**
    * Creates a draft video on one of the caller's channels from an upload,
-   * which may still be processing. Errors: CHANNEL_REQUIRED (the caller has
-   * no channel), CHANNEL_NOT_FOUND, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
-   * ASSET_FAILED, ASSET_NOT_READY (the upload itself is unfinished),
-   * ASSET_ALREADY_USED, plus the validation errors of UpdateVideo,
-   * RATE_LIMITED.
+   * which may still be processing.
+   * Errors: CHANNEL_REQUIRED (the caller has no channel), CHANNEL_NOT_FOUND,
+   * ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_FAILED, ASSET_NOT_READY (the
+   * upload itself is unfinished), ASSET_ALREADY_USED, plus the validation
+   * errors of UpdateVideo.
    *
    * @generated from rpc tokuly.video.v1.VideoService.CreateVideo
    */
@@ -5565,11 +5584,11 @@ export const VideoService: GenService<{
   },
   /**
    * Changes a video of the caller. Unset fields stay as they are.
-   * Errors: VIDEO_NOT_FOUND, TITLE_INVALID, DESCRIPTION_TOO_LONG,
-   * TAGS_INVALID, GAME_INVALID, CATEGORY_INVALID, CHAPTERS_INVALID,
-   * VISIBILITY_INVALID, CIRCLE_REQUIRED (VISIBILITY_CIRCLE without
-   * `circle_id`), CIRCLE_NOT_FOUND (not one of the caller's circles),
-   * ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY, ASSET_NOT_IMAGE.
+   * Errors: VIDEO_NOT_FOUND, TITLE_INVALID, DESCRIPTION_TOO_LONG, TAGS_INVALID,
+   * GAME_INVALID, CATEGORY_INVALID, CHAPTERS_INVALID, VISIBILITY_INVALID,
+   * CIRCLE_REQUIRED (VISIBILITY_CIRCLE without `circle_id`), CIRCLE_NOT_FOUND
+   * (not one of the caller's circles), ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
+   * ASSET_NOT_READY, ASSET_NOT_IMAGE.
    *
    * @generated from rpc tokuly.video.v1.VideoService.UpdateVideo
    */
@@ -5581,9 +5600,9 @@ export const VideoService: GenService<{
   /**
    * Publishes a video now or at `publish_at`. A video still processing is
    * published as soon as it is ready (or at `publish_at`, whichever is
-   * later). Errors: VIDEO_NOT_FOUND, VIDEO_PROCESSING_FAILED,
-   * SCHEDULE_INVALID (in the past or more than a year ahead), and the
-   * visibility errors of UpdateVideo.
+   * later).
+   * Errors: VIDEO_NOT_FOUND, VIDEO_PROCESSING_FAILED, SCHEDULE_INVALID (in the
+   * past or more than a year ahead), and the visibility errors of UpdateVideo.
    *
    * @generated from rpc tokuly.video.v1.VideoService.PublishVideo
    */
@@ -5604,7 +5623,8 @@ export const VideoService: GenService<{
     output: typeof UnpublishVideoResponseSchema;
   },
   /**
-   * Deletes a video of the caller with its upload. Errors: VIDEO_NOT_FOUND.
+   * Deletes a video of the caller with its upload.
+   * Errors: VIDEO_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.VideoService.DeleteVideo
    */
@@ -5616,7 +5636,8 @@ export const VideoService: GenService<{
   /**
    * A video for the watch page. Public. An age-restricted video is returned
    * without `playback` to callers who may not watch it (`playback_block`
-   * says why). Errors: VIDEO_NOT_FOUND.
+   * says why).
+   * Errors: VIDEO_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.VideoService.GetVideo
    */
@@ -5628,7 +5649,7 @@ export const VideoService: GenService<{
   /**
    * Cards for up to 100 videos, in request order (e.g. to render activity
    * feed entries or chat embeds). Videos that do not exist or that the
-   * caller may not watch are left out. Public. Errors: TOO_MANY_IDS.
+   * caller may not watch are left out. Public.
    *
    * @generated from rpc tokuly.video.v1.VideoService.BatchGetVideos
    */
@@ -5639,7 +5660,7 @@ export const VideoService: GenService<{
   },
   /**
    * Every video on the caller's channels, in any state, newest first.
-   * Errors: CHANNEL_NOT_FOUND, STATUS_INVALID.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.VideoService.ListStudioVideos
    */
@@ -5650,8 +5671,8 @@ export const VideoService: GenService<{
   },
   /**
    * Likes or dislikes a video, or takes the rating back. Liked videos appear
-   * in the caller's `LL` playlist. Errors: VIDEO_NOT_FOUND, RATING_INVALID,
-   * RATE_LIMITED.
+   * in the caller's `LL` playlist.
+   * Errors: VIDEO_NOT_FOUND, RATING_INVALID.
    *
    * @generated from rpc tokuly.video.v1.VideoService.RateVideo
    */
@@ -5662,7 +5683,7 @@ export const VideoService: GenService<{
   },
   /**
    * Game titles that start with or resemble `query`, most used first. Public.
-   * Errors: QUERY_TOO_LONG, RATE_LIMITED.
+   * Errors: QUERY_TOO_LONG.
    *
    * @generated from rpc tokuly.video.v1.VideoService.SuggestGames
    */
@@ -5677,7 +5698,7 @@ export const VideoService: GenService<{
    * SUBTITLE_LANGUAGE_INVALID, SUBTITLE_LANGUAGE_EXISTS,
    * SUBTITLE_LABEL_INVALID, SUBTITLE_INVALID (not WebVTT/SRT, no cues or
    * malformed timings), SUBTITLE_TOO_LARGE, SUBTITLE_LIMIT_REACHED,
-   * ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY, RATE_LIMITED.
+   * ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY.
    *
    * @generated from rpc tokuly.video.v1.VideoService.AddSubtitle
    */
@@ -5731,8 +5752,9 @@ export const PlaybackService: GenService<{
   /**
    * Call when playback starts. Opens a session for `ReportPlayback` and
    * returns where to resume. Public (anonymous viewers are counted by
-   * network address). Errors: VIDEO_NOT_FOUND, PLAYBACK_BLOCKED (not ready,
-   * or age-restricted for this caller), SOURCE_INVALID, RATE_LIMITED.
+   * network address).
+   * Errors: VIDEO_NOT_FOUND, PLAYBACK_BLOCKED (not ready, or age-restricted for
+   * this caller).
    *
    * @generated from rpc tokuly.video.v1.PlaybackService.StartPlayback
    */
@@ -5748,8 +5770,8 @@ export const PlaybackService: GenService<{
    * accumulated `min_view_seconds` of watching, at most once per viewer and
    * video within the de-duplication period. Views of the channel's owner
    * are never counted. Public.
-   * Errors: PLAYBACK_SESSION_NOT_FOUND (expired, someone else's, or the
-   * video is gone: start a new one), RATE_LIMITED.
+   * Errors: PLAYBACK_SESSION_NOT_FOUND (expired, someone else's, or the video
+   * is gone: start a new one).
    *
    * @generated from rpc tokuly.video.v1.PlaybackService.ReportPlayback
    */
@@ -5816,13 +5838,17 @@ export const PlaybackService: GenService<{
  * Playlists, including the two built-in ones: watch later (`WL`) and liked
  * videos (`LL`, maintained by `VideoService.RateVideo`).
  *
+ * Naming `WL` or `LL` as `playlist_id` needs a signed-in caller, else the
+ * RPC returns SIGN_IN_REQUIRED (not repeated on the RPCs).
+ *
  * @generated from service tokuly.video.v1.PlaylistService
  */
 export const PlaylistService: GenService<{
   /**
+   * Creates a custom playlist for the caller.
    * Errors: PLAYLIST_LIMIT_REACHED, PLAYLIST_TITLE_INVALID,
    * PLAYLIST_DESCRIPTION_TOO_LONG, VISIBILITY_INVALID (playlists are PUBLIC,
-   * UNLISTED or PRIVATE), CHANNEL_NOT_FOUND, RATE_LIMITED.
+   * UNLISTED or PRIVATE), CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.PlaylistService.CreatePlaylist
    */
@@ -5832,6 +5858,7 @@ export const PlaylistService: GenService<{
     output: typeof CreatePlaylistResponseSchema;
   },
   /**
+   * Changes a custom playlist of the caller.
    * Errors: PLAYLIST_NOT_FOUND, PLAYLIST_BUILT_IN (built-in lists cannot be
    * edited), plus the validation errors of CreatePlaylist.
    *
@@ -5843,6 +5870,7 @@ export const PlaylistService: GenService<{
     output: typeof UpdatePlaylistResponseSchema;
   },
   /**
+   * Deletes a custom playlist of the caller.
    * Errors: PLAYLIST_NOT_FOUND, PLAYLIST_BUILT_IN.
    *
    * @generated from rpc tokuly.video.v1.PlaylistService.DeletePlaylist
@@ -5888,7 +5916,8 @@ export const PlaylistService: GenService<{
   },
   /**
    * Videos of a playlist in order (built-in lists: newest first). Videos the
-   * caller may not see are left out. Errors: PLAYLIST_NOT_FOUND.
+   * caller may not see are left out.
+   * Errors: PLAYLIST_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.PlaylistService.ListPlaylistItems
    */
@@ -5901,7 +5930,7 @@ export const PlaylistService: GenService<{
    * Appends a video the caller may watch. Adding a video twice is a no-op.
    * Errors: PLAYLIST_NOT_FOUND, PLAYLIST_FULL, VIDEO_NOT_FOUND,
    * PLAYLIST_READ_ONLY (`LL` changes only through RateVideo), RATE_LIMITED
-   * (adding and removing together, 120 a minute).
+   * (adding and removing items share one limit).
    *
    * @generated from rpc tokuly.video.v1.PlaylistService.AddPlaylistItem
    */
@@ -5911,7 +5940,8 @@ export const PlaylistService: GenService<{
     output: typeof AddPlaylistItemResponseSchema;
   },
   /**
-   * Errors: PLAYLIST_NOT_FOUND, PLAYLIST_READ_ONLY, RATE_LIMITED.
+   * Takes a video out of a playlist of the caller.
+   * Errors: PLAYLIST_NOT_FOUND, PLAYLIST_READ_ONLY.
    *
    * @generated from rpc tokuly.video.v1.PlaylistService.RemovePlaylistItem
    */
@@ -5947,7 +5977,7 @@ export const VideoFeedService: GenService<{
    * marked "not interested". Anonymous callers get popular and new videos.
    * The ranking is fixed for a visit: following `next_cursor` never repeats
    * or skips a video; a request without a cursor starts a fresh visit.
-   * Public. Errors: RATE_LIMITED.
+   * Public.
    *
    * @generated from rpc tokuly.video.v1.VideoFeedService.GetHomeFeed
    */
@@ -5968,7 +5998,7 @@ export const VideoFeedService: GenService<{
   },
   /**
    * Public videos ranked by recent views and likes with time decay. Public.
-   * Errors: CATEGORY_INVALID, INVALID_CURSOR.
+   * Errors: CATEGORY_INVALID.
    *
    * @generated from rpc tokuly.video.v1.VideoFeedService.ListTrending
    */
@@ -5979,7 +6009,8 @@ export const VideoFeedService: GenService<{
   },
   /**
    * Videos to watch next: same channel, shared tags, same game or category.
-   * Public. Errors: VIDEO_NOT_FOUND.
+   * Public.
+   * Errors: VIDEO_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.VideoFeedService.ListRelatedVideos
    */
@@ -6000,7 +6031,8 @@ export const VideoFeedService: GenService<{
     output: typeof MarkNotInterestedResponseSchema;
   },
   /**
-   * Takes a "not interested" back. Errors: TARGET_REQUIRED.
+   * Takes a "not interested" back.
+   * Errors: TARGET_REQUIRED.
    *
    * @generated from rpc tokuly.video.v1.VideoFeedService.UndoNotInterested
    */
@@ -6038,7 +6070,8 @@ export const WatchPartyService: GenService<{
    * Starts a party for a video the caller may watch and joins as host.
    * Errors: VIDEO_NOT_FOUND, PLAYBACK_BLOCKED, PLAYLIST_NOT_FOUND,
    * PLAYBACK_INVALID (the start position is outside the video),
-   * PARTY_LIMIT_REACHED (the caller hosts too many parties), RATE_LIMITED.
+   * PARTY_LIMIT_REACHED (the caller hosts too many parties),
+   * PARTY_CODE_UNAVAILABLE (no free join code was found: try again).
    *
    * @generated from rpc tokuly.video.v1.WatchPartyService.CreateParty
    */
@@ -6062,8 +6095,8 @@ export const WatchPartyService: GenService<{
    * Joins by join code — signed in, or as a guest with a display name.
    * Joining again returns the existing seat. Public.
    * Errors: PARTY_NOT_FOUND, PARTY_FULL, PARTY_GUESTS_NOT_ALLOWED,
-   * GUEST_NAME_INVALID, PARTY_BANNED (removed by the host), VIDEO_NOT_FOUND
-   * or PLAYBACK_BLOCKED (the caller may not watch the video), RATE_LIMITED.
+   * GUEST_NAME_INVALID, PARTY_BANNED (removed by the host), VIDEO_NOT_FOUND or
+   * PLAYBACK_BLOCKED (the caller may not watch the video).
    *
    * @generated from rpc tokuly.video.v1.WatchPartyService.JoinParty
    */
@@ -6100,7 +6133,8 @@ export const WatchPartyService: GenService<{
   /**
    * Leaves the party. When the host leaves, the longest-present co-host (or
    * else signed-in member) becomes host; a party without signed-in members
-   * ends. Errors: PARTY_NOT_FOUND.
+   * ends.
+   * Errors: PARTY_NOT_FOUND.
    *
    * @generated from rpc tokuly.video.v1.WatchPartyService.LeaveParty
    */
@@ -6174,9 +6208,10 @@ export const WatchPartyService: GenService<{
   },
   /**
    * Sends a chat message: text of at most 500 characters and/or, for
-   * signed-in members, a stamp. Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER,
-   * MESSAGE_EMPTY, MESSAGE_TOO_LONG, STAMP_NOT_USABLE (also for guests and
-   * when the server has no stamp service), RATE_LIMITED.
+   * signed-in members, a stamp.
+   * Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER, MESSAGE_EMPTY,
+   * MESSAGE_TOO_LONG, STAMP_NOT_USABLE (also for guests and when the server has
+   * no stamp service).
    *
    * @generated from rpc tokuly.video.v1.WatchPartyService.SendPartyMessage
    */
@@ -6187,8 +6222,7 @@ export const WatchPartyService: GenService<{
   },
   /**
    * Notifies friends of the caller with a link to the party.
-   * Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER, NOT_FRIENDS, TOO_MANY_INVITES,
-   * RATE_LIMITED.
+   * Errors: PARTY_NOT_FOUND, NOT_A_PARTY_MEMBER, NOT_FRIENDS.
    *
    * @generated from rpc tokuly.video.v1.WatchPartyService.InviteToParty
    */
@@ -6219,8 +6253,9 @@ export const WatchPartyService: GenService<{
 export const StudioAnalyticsService: GenService<{
   /**
    * Totals, a daily series, traffic sources and top videos of a channel
-   * over a date range. Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID,
-   * TIME_ZONE_INVALID, ANALYTICS_UNAVAILABLE.
+   * over a date range.
+   * Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID, TIME_ZONE_INVALID,
+   * ANALYTICS_UNAVAILABLE.
    *
    * @generated from rpc tokuly.video.v1.StudioAnalyticsService.GetChannelAnalytics
    */
@@ -6243,8 +6278,9 @@ export const StudioAnalyticsService: GenService<{
   },
   /**
    * Views of the last 48 hours (per hour) and 60 minutes (per minute) for a
-   * channel or one video. Errors: CHANNEL_NOT_FOUND, VIDEO_NOT_FOUND,
-   * TARGET_REQUIRED, ANALYTICS_UNAVAILABLE.
+   * channel or one video.
+   * Errors: CHANNEL_NOT_FOUND, VIDEO_NOT_FOUND, TARGET_REQUIRED,
+   * ANALYTICS_UNAVAILABLE.
    *
    * @generated from rpc tokuly.video.v1.StudioAnalyticsService.GetRealtimeAnalytics
    */

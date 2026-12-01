@@ -5,7 +5,7 @@ import { questKeys as keys } from "./keys";
 
 /**
  * The quest caches kept in step with what the caller does and what realtime
- * announces (`docs/realtime-consistency.md`, rule 2): every change goes
+ * announces (`docs/domains/realtime.md#client-contract`, rule 2): every change goes
  * through `pushTo`, so a read in flight does not undo it, and what only has
  * to be read again is `reread`. A level is versioned by `totalXp`, which
  * only grows: an older level never replaces a newer one.

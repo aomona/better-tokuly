@@ -66,7 +66,7 @@ export function subjectTopic(type: common.SubjectType, uuid: string): string {
 
 /*
  * Every change to a cached thread or replies goes through the read journal
- * (`docs/realtime-consistency.md`, rule 2): their queries read with
+ * (`docs/domains/realtime.md#client-contract`, rule 2): their queries read with
  * `persister: journal`, and a change made while a read is on its way is
  * applied to its answer too, so an older read cannot bring back a removed
  * comment. Changes must therefore be idempotent (by comment ID).

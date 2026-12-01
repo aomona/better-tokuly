@@ -9,7 +9,7 @@
 //! ([`facts`]), so a `#tag` inside inline code is neither a hashtag in the
 //! text nor one in the hashtag timeline.
 //!
-//! Grammar (documented for people in `docs/events/notes.md`):
+//! Grammar (`docs/domains/notes.md` names the rules; this module is the reference):
 //!
 //! - **Blocks**, line by line: a line ```` ```lang ```` up to a line
 //!   ```` ``` ```` is a code block (no closing line: plain text); lines

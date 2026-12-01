@@ -1,4 +1,4 @@
-<!-- Metrics in the Prometheus format for the monitoring profile (docs/monitoring.md).
+<!-- Metrics in the Prometheus format for the monitoring profile (docs/operate/monitoring.md).
      The port is not published: only containers of the stack reach it. -->
 <clickhouse>
     <prometheus>

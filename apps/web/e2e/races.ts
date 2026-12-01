@@ -1,7 +1,7 @@
 import { expect, type Page, type WebSocketRoute } from "@playwright/test";
 
 /**
- * The race of `docs/realtime-consistency.md`, rule 2, set up in a browser: a
+ * The race of `docs/domains/realtime.md#client-contract`, rule 2, set up in a browser: a
  * read whose answer the server made before a push, landing after the push.
  *
  * `holdAnswers` lets the page's requests to `procedure` (as `rpc` takes it) reach

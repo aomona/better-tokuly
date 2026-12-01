@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Brings back a backup made by tools/backup.sh (docs/backup.md) into the
+# Brings back a backup made by tools/backup.sh (docs/operate/backup.md) into the
 # Compose stack of this checkout, then starts it. The search index is rebuilt
 # from the database while the stack runs.
 #

@@ -43,6 +43,11 @@
 // Blocks: nothing owned by a user in a block relation with the caller is
 // ever returned; it reads as not found. The same goes for everything owned
 // by a suspended account, for everyone but that account.
+//
+// Reasons every RPC may return besides its own: INVALID_ID (a malformed ID),
+// INVALID_CURSOR (a page cursor the server did not issue), RATE_LIMITED.
+//
+// Rules, events and notifications of the domain: `docs/domains/shorts.md`.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -756,8 +761,7 @@ export type CreateShortRequest = Message<"tokuly.shorts.v1.CreateShortRequest"> 
   notifySubscribers?: boolean | undefined;
 
   /**
-   * For VISIBILITY_CIRCLE: one of the caller's circles (CIRCLE_REQUIRED
-   * without one, CIRCLE_NOT_FOUND for anyone else's).
+   * For `VISIBILITY_CIRCLE`: one of the caller's circles.
    *
    * @generated from field: string circle_id = 13;
    */
@@ -2825,9 +2829,9 @@ export const ShortService: GenService<{
    * complete, or a clip's media is not READY), ASSET_FAILED,
    * ASSET_ALREADY_USED, SHORT_TOO_LONG, SHORT_NOT_VERTICAL, CAPTION_TOO_LONG,
    * VISIBILITY_INVALID, COVER_OFFSET_INVALID, ASSET_NOT_IMAGE (cover),
-   * SOUND_NOT_FOUND, SOUND_NOT_REUSABLE, SOUND_TITLE_INVALID,
-   * SOURCE_INVALID, SOURCE_NOT_FOUND, REMIX_NOT_FOUND, REMIX_NOT_ALLOWED,
-   * REMIX_KIND_INVALID, INVALID_ID, RATE_LIMITED.
+   * SOUND_NOT_FOUND, SOUND_NOT_REUSABLE, SOUND_TITLE_INVALID, SOURCE_INVALID,
+   * SOURCE_NOT_FOUND, REMIX_NOT_FOUND, REMIX_NOT_ALLOWED, REMIX_KIND_INVALID,
+   * CIRCLE_REQUIRED, CIRCLE_NOT_FOUND (the two for `VISIBILITY_CIRCLE`).
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.CreateShort
    */
@@ -2841,8 +2845,8 @@ export const ShortService: GenService<{
    * and mentions follow the caption; people mentioned for the first time
    * are notified (nobody is notified twice about one short).
    *
-   * Errors: SHORT_NOT_FOUND, plus the caption, visibility and cover errors
-   * of CreateShort, RATE_LIMITED.
+   * Errors: SHORT_NOT_FOUND, plus the caption, visibility, circle and cover
+   * errors of CreateShort.
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.UpdateShort
    */
@@ -2881,7 +2885,7 @@ export const ShortService: GenService<{
   },
   /**
    * Up to 50 shorts, in request order; unknown or invisible ones are
-   * skipped. Callable without signing in. Errors: TOO_MANY_SHORTS.
+   * skipped. Callable without signing in.
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.BatchGetShorts
    */
@@ -2892,7 +2896,7 @@ export const ShortService: GenService<{
   },
   /**
    * The caller's own shorts in every state, newest first (the studio list).
-   * Errors: CHANNEL_NOT_FOUND, INVALID_CURSOR.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.ListMyShorts
    */
@@ -2915,7 +2919,8 @@ export const ShortService: GenService<{
     output: typeof PinShortResponseSchema;
   },
   /**
-   * Removes a pin. Errors: SHORT_NOT_FOUND.
+   * Removes a pin.
+   * Errors: SHORT_NOT_FOUND.
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.UnpinShort
    */
@@ -2927,7 +2932,7 @@ export const ShortService: GenService<{
   /**
    * Adds a short to the caller's saved list (private: only the count is
    * public). Saving a saved short changes nothing.
-   * Errors: SHORT_NOT_FOUND, SAVE_LIMIT_REACHED, RATE_LIMITED.
+   * Errors: SHORT_NOT_FOUND, SAVE_LIMIT_REACHED.
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.SaveShort
    */
@@ -2939,7 +2944,6 @@ export const ShortService: GenService<{
   /**
    * Removes a short from the caller's saved list. Succeeds whether or not
    * the short was saved, still exists or is still visible to the caller.
-   * Errors: INVALID_ID (not an ID at all).
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.UnsaveShort
    */
@@ -2974,7 +2978,7 @@ export const ShortService: GenService<{
    * Records a share and returns the link to pass on. Callable without
    * signing in. An account's shares of one short count once a week; a
    * visitor's do not count. The link is returned every time.
-   * Errors: SHORT_NOT_FOUND, SHARE_TARGET_INVALID, RATE_LIMITED.
+   * Errors: SHORT_NOT_FOUND, SHARE_TARGET_INVALID.
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.ShareShort
    */
@@ -2985,7 +2989,8 @@ export const ShortService: GenService<{
   },
   /**
    * Public remixes and duets of a short, newest first. Callable without
-   * signing in. Errors: SHORT_NOT_FOUND.
+   * signing in.
+   * Errors: SHORT_NOT_FOUND.
    *
    * @generated from rpc tokuly.shorts.v1.ShortService.ListRemixes
    */
@@ -3024,7 +3029,6 @@ export const ShortFeedService: GenService<{
    * and a new batch starts when it is used up or expired. A new batch
    * leaves out what the viewer watched and what earlier pages already
    * returned to them. Visitors share one batch, and their feed ends with it.
-   * Errors: INVALID_CURSOR, RATE_LIMITED.
    *
    * @generated from rpc tokuly.shorts.v1.ShortFeedService.GetForYouFeed
    */
@@ -3036,7 +3040,6 @@ export const ShortFeedService: GenService<{
   /**
    * Shorts of the channels the caller subscribes to, newest first: public
    * ones, and friends-only ones when the channel's owner is a friend.
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.shorts.v1.ShortFeedService.GetFollowingFeed
    */
@@ -3048,7 +3051,6 @@ export const ShortFeedService: GenService<{
   /**
    * Shorts of channels owned by the caller's friends, newest first,
    * friends-only ones included. Each item names the friend.
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.shorts.v1.ShortFeedService.GetFriendsFeed
    */
@@ -3071,7 +3073,6 @@ export const ShortFeedService: GenService<{
    * view count that is shown and to nothing the ranking reads. Reports
    * about shorts the caller may not see, and about the caller's own shorts,
    * are ignored.
-   * Errors: TOO_MANY_REPORTS, RATE_LIMITED.
    *
    * @generated from rpc tokuly.shorts.v1.ShortFeedService.ReportPlayback
    */
@@ -3094,8 +3095,7 @@ export const ShortFeedService: GenService<{
   },
   /**
    * Takes a "not interested" back, with everything that followed from it.
-   * Succeeds whether or not there was one. Errors: INVALID_ID (not an ID
-   * at all).
+   * Succeeds whether or not there was one.
    *
    * @generated from rpc tokuly.shorts.v1.ShortFeedService.UndoNotInterested
    */
@@ -3119,7 +3119,7 @@ export const ShortDiscoveryService: GenService<{
    * feed-hidden ones, plus friends-only ones for friends of the owner; the
    * owner sees every published short of theirs. Sorted LATEST, the pinned
    * shorts open the first page.
-   * Errors: CHANNEL_NOT_FOUND, INVALID_CURSOR.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.shorts.v1.ShortDiscoveryService.ListChannelShorts
    */
@@ -3133,8 +3133,8 @@ export const ShortDiscoveryService: GenService<{
    * listed (the rules of ListChannelShorts: public and feed-hidden ones,
    * friends-only ones for friends, everything published for the person
    * themselves), newest first, without pins. For a profile.
-   * Errors: USER_NOT_FOUND (also for a suspended account and for someone in
-   * a block relation with the caller), INVALID_CURSOR.
+   * Errors: USER_NOT_FOUND (also for a suspended account and for someone in a
+   * block relation with the caller).
    *
    * @generated from rpc tokuly.shorts.v1.ShortDiscoveryService.ListUserShorts
    */
@@ -3156,7 +3156,8 @@ export const ShortDiscoveryService: GenService<{
   },
   /**
    * Public shorts carrying a hashtag: the best ranked first (TOP) or the
-   * newest first (RECENT). Errors: HASHTAG_INVALID, INVALID_CURSOR.
+   * newest first (RECENT).
+   * Errors: HASHTAG_INVALID.
    *
    * @generated from rpc tokuly.shorts.v1.ShortDiscoveryService.ListHashtagShorts
    */
@@ -3177,7 +3178,7 @@ export const ShortDiscoveryService: GenService<{
   },
   /**
    * Hashtags starting with what the caller typed, the most used first, for
-   * completion while writing a caption. Errors: RATE_LIMITED.
+   * completion while writing a caption.
    *
    * @generated from rpc tokuly.shorts.v1.ShortDiscoveryService.SuggestHashtags
    */
@@ -3189,7 +3190,8 @@ export const ShortDiscoveryService: GenService<{
   /**
    * A sound. A sound outlives the short it came from: when that short is
    * gone or not visible to the caller, the sound is still here, without its
-   * origin. Errors: SOUND_NOT_FOUND.
+   * origin.
+   * Errors: SOUND_NOT_FOUND.
    *
    * @generated from rpc tokuly.shorts.v1.ShortDiscoveryService.GetSound
    */
@@ -3200,7 +3202,7 @@ export const ShortDiscoveryService: GenService<{
   },
   /**
    * Public shorts using a sound, newest first.
-   * Errors: SOUND_NOT_FOUND, INVALID_CURSOR.
+   * Errors: SOUND_NOT_FOUND.
    *
    * @generated from rpc tokuly.shorts.v1.ShortDiscoveryService.ListSoundShorts
    */
@@ -3212,7 +3214,7 @@ export const ShortDiscoveryService: GenService<{
   /**
    * Sounds whose title or artist contains what the caller typed, the most
    * used first; with an empty query, the most used sounds. For picking a
-   * sound while creating a short. Errors: RATE_LIMITED.
+   * sound while creating a short.
    *
    * @generated from rpc tokuly.shorts.v1.ShortDiscoveryService.SuggestSounds
    */
@@ -3246,8 +3248,7 @@ export const ShortDiscoveryService: GenService<{
 export const ShortAnalyticsService: GenService<{
   /**
    * Totals, a daily series and traffic sources of one short.
-   * Errors: SHORT_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE,
-   * RATE_LIMITED.
+   * Errors: SHORT_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE.
    *
    * @generated from rpc tokuly.shorts.v1.ShortAnalyticsService.GetShortAnalytics
    */
@@ -3258,8 +3259,7 @@ export const ShortAnalyticsService: GenService<{
   },
   /**
    * The same over all shorts of a channel, plus its most viewed shorts.
-   * Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE,
-   * RATE_LIMITED.
+   * Errors: CHANNEL_NOT_FOUND, DATE_RANGE_INVALID, ANALYTICS_UNAVAILABLE.
    *
    * @generated from rpc tokuly.shorts.v1.ShortAnalyticsService.GetChannelShortsAnalytics
    */

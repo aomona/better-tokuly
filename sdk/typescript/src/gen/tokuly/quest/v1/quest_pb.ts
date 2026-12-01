@@ -5,10 +5,12 @@
 // XP and levels, missions, badges, friend streaks and leaderboards.
 //
 // The quest domain rewards using the app with friends. It is fed entirely by
-// what the other domains announce (see `docs/events/quest.md`): nothing here
+// what the other domains announce (see `docs/domains/quest.md`): nothing here
 // "does" an action, the RPCs read progress and collect rewards.
 //
 // Conventions of this package:
+// - RPCs marked "Public" work without signing in; every other RPC needs a
+//   signed-in caller. `QuestAdminService` also needs the `admin` role.
 // - A "day" is a calendar date in the caller's time zone (account setting),
 //   written `YYYY-MM-DD`. Days, weeks (Monday to Sunday) and seasons
 //   (calendar months) all turn over at local midnight.
@@ -16,6 +18,9 @@
 //   string keys and always come with their display text, so a client shows
 //   new ones without a release.
 // - Nothing can be bought here except one streak restore a month.
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed
+//   ID), RATE_LIMITED. RPCs that first apply the caller's pending XP may also
+//   return QUEST_BUSY: the progress was being updated at that moment; try again.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -545,7 +550,7 @@ export type QuestProfile = Message<"tokuly.quest.v1.QuestProfile"> & {
   title?: Title | undefined;
 
   /**
-   * Up to 5 badges the player chose to show, in their order.
+   * The badges the player chose to show, in their order.
    *
    * @generated from field: repeated tokuly.quest.v1.Badge showcase = 4;
    */
@@ -2267,8 +2272,7 @@ export const ListBadgeActionsResponseSchema: GenMessage<ListBadgeActionsResponse
 
 /**
  * Pushed over the realtime gateway (as a tokuly.realtime.v1.Event),
- * always to the player concerned. Clients celebrate in proportion to the
- * account's ドパガキ度.
+ * always to the player concerned.
  *
  * @generated from message tokuly.quest.v1.QuestEvent
  */
@@ -2287,6 +2291,8 @@ export type QuestEvent = Message<"tokuly.quest.v1.QuestEvent"> & {
     case: "xpGained";
   } | {
     /**
+     * XP crossed one or more level thresholds.
+     *
      * @generated from field: tokuly.quest.v1.LevelUp level_up = 2;
      */
     value: LevelUp;
@@ -2309,6 +2315,9 @@ export type QuestEvent = Message<"tokuly.quest.v1.QuestEvent"> & {
     case: "missionCompleted";
   } | {
     /**
+     * A streak of the player started, grew, is about to end, ended, or was
+     * restored (see `StreakChange`).
+     *
      * @generated from field: tokuly.quest.v1.StreakChanged streak_changed = 5;
      */
     value: StreakChanged;
@@ -2634,7 +2643,7 @@ export enum StreakState {
   ACTIVE = 2,
 
   /**
-   * Running, but it ends within 4 hours unless it is continued (⌛).
+   * Running, but it ends within 4 hours unless it is continued.
    *
    * @generated from enum value: STREAK_STATE_EXPIRING = 3;
    */
@@ -2952,8 +2961,7 @@ export const BadgeService: GenService<{
    * Every badge, grouped by family, with rarity and (for a signed-in
    * caller) what they own and how far they are. Secret badges the caller
    * does not own are listed without name, description or their real key.
-   * Public.
-   * Errors: RATE_LIMITED.
+   * Public. Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.quest.v1.BadgeService.ListBadgeCatalog
    */
@@ -2963,7 +2971,7 @@ export const BadgeService: GenService<{
     output: typeof ListBadgeCatalogResponseSchema;
   },
   /**
-   * One badge with the caller's friends who own it.
+   * One badge with the caller's friends who own it. Public.
    * Errors: BADGE_NOT_FOUND (also for the real key of a secret badge the
    * caller does not own), RATE_LIMITED.
    *
@@ -2979,8 +2987,8 @@ export const BadgeService: GenService<{
    * Everyone sees the showcase and the title (the player chose to show
    * them); the full list is for the player and their friends, and `badges`
    * holds only the showcase for anybody else. Public.
-   * Errors: USER_NOT_FOUND (also when either side blocked the other),
-   * RATE_LIMITED.
+   * Errors: SIGN_IN_REQUIRED (no `user_id` and no signed-in caller),
+   * USER_NOT_FOUND (also when either side blocked the other), RATE_LIMITED.
    *
    * @generated from rpc tokuly.quest.v1.BadgeService.ListUserBadges
    */
@@ -2990,9 +2998,8 @@ export const BadgeService: GenService<{
     output: typeof ListUserBadgesResponseSchema;
   },
   /**
-   * Chooses up to 5 owned badges to show on the profile, in order. An empty
-   * list clears the showcase.
-   * Errors: TOO_MANY_BADGES, DUPLICATE_BADGE, BADGE_NOT_OWNED, RATE_LIMITED.
+   * Chooses owned badges to show on the profile, in order. An empty list
+   * clears the showcase. Errors: BADGE_NOT_OWNED, RATE_LIMITED.
    *
    * @generated from rpc tokuly.quest.v1.BadgeService.SetShowcase
    */
@@ -3017,7 +3024,7 @@ export const BadgeService: GenService<{
   serviceDesc(file_tokuly_quest_v1_quest, 2);
 
 /**
- * Friend streaks 🔥.
+ * Friend streaks.
  *
  * Two friends keep a streak for every consecutive day on which each of them
  * did something towards the other (a message, a stamp, a map reaction, a

@@ -27,6 +27,11 @@
 // exist (NOTE_NOT_FOUND, or it is simply absent from lists).
 //
 // Stories are for friends only: see StoryService.
+//
+// Reasons every RPC may return besides its own: INVALID_ID (a malformed ID),
+// INVALID_CURSOR (a page cursor the server did not issue), RATE_LIMITED.
+//
+// Rules, events and notifications of the domain: `docs/domains/notes.md`.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -470,7 +475,7 @@ export const ChannelRefSchema: GenMessage<ChannelRef> = /*@__PURE__*/
  * A note's text parsed on the server into a typed tree, stored with the
  * note and returned in `Note.body`: clients render it and never parse the
  * text themselves, and nothing outside this tree can be expressed (no HTML,
- * no styles). The grammar (docs/events/notes.md has the full rules):
+ * no styles). The grammar (`docs/domains/notes.md` has the rules):
  *
  *   blocks:  `> ` at the start of lines → quote; a line of ``` (optionally
  *            followed by a language) up to the next line of ``` → code
@@ -6445,8 +6450,8 @@ export const GetHighlightResponseSchema: GenMessage<GetHighlightResponse> = /*@_
 /**
  * Pushed over the realtime gateway (as a tokuly.realtime.v1.Event).
  *
- * The first three events are topic-scoped: clients showing a note subscribe
- * to `subject:3:<note_id>` (3 = SUBJECT_TYPE_NOTE) and get its numbers live.
+ * The note events are topic-scoped: clients showing a note subscribe to
+ * `subject:3:<note_id>` (3 = SUBJECT_TYPE_NOTE) and get its numbers live.
  * Whether a client may follow the topic is checked once, when it subscribes
  * (it must be able to see the note then), so the topic only ever carries
  * numbers and IDs, plus content that is public anyway.
@@ -7073,9 +7078,9 @@ export const NoteService: GenService<{
    * INVALID_PLACE, INVALID_VISIBILITY, CIRCLE_NOT_FOUND (not a circle of the
    * caller), TOO_MANY_RECIPIENTS (a direct note names at most 20 people),
    * RECIPIENT_NOT_FOUND, DIRECT_NOT_ALLOWED (someone named does not accept
-   * messages from the caller: their `direct_messages_from` setting), INVALID_IDEMPOTENCY_KEY, REQUEST_IN_PROGRESS,
-   * NOTE_NOT_FOUND (the note replied to or quoted), NOTE_NOT_PUBLIC (only
-   * notes everyone may see can be quoted), RATE_LIMITED.
+   * messages from the caller: their `direct_messages_from` setting),
+   * REQUEST_IN_PROGRESS, NOTE_NOT_FOUND (the note replied to or quoted),
+   * NOTE_NOT_PUBLIC (only notes everyone may see can be quoted).
    *
    * @generated from rpc tokuly.notes.v1.NoteService.CreateNote
    */
@@ -7102,7 +7107,7 @@ export const NoteService: GenService<{
    * answers; the audience actually applied is in the returned note.
    * Errors: NOTE_NOT_FOUND, NOT_NOTE_AUTHOR, INVALID_VISIBILITY,
    * CIRCLE_NOT_FOUND, TOO_MANY_RECIPIENTS, RECIPIENT_NOT_FOUND, RATE_LIMITED
-   * (more than 30 changes per minute).
+   * (visibility changes have a limit of their own).
    *
    * @generated from rpc tokuly.notes.v1.NoteService.SetNoteVisibility
    */
@@ -7141,8 +7146,7 @@ export const NoteService: GenService<{
    * who may see the note (ListNoteEdits). People newly mentioned are told;
    * a poll, the media themselves and the audience do not change here.
    * Errors: NOTE_NOT_FOUND, NOT_NOTE_AUTHOR, EDIT_WINDOW_CLOSED,
-   * TOO_MANY_EDITS, NOTE_EMPTY, NOTE_TOO_LONG, CW_TOO_LONG, ALT_TEXT_TOO_LONG,
-   * RATE_LIMITED.
+   * TOO_MANY_EDITS, NOTE_EMPTY, NOTE_TOO_LONG, CW_TOO_LONG, ALT_TEXT_TOO_LONG.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.EditNote
    */
@@ -7165,8 +7169,8 @@ export const NoteService: GenService<{
   /**
    * Deletes one of the caller's notes and returns a draft
    * (NoteDraftService) with its content, uploads included, to post again
-   * ("削除して再編集"). Errors: NOTE_NOT_FOUND, NOT_NOTE_AUTHOR,
-   * TOO_MANY_DRAFTS.
+   * ("削除して再編集").
+   * Errors: NOTE_NOT_FOUND, NOT_NOTE_AUTHOR, TOO_MANY_DRAFTS.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.RedraftNote
    */
@@ -7179,7 +7183,7 @@ export const NoteService: GenService<{
    * Votes in a note's poll: one choice, or several when the poll allows it.
    * A vote is final, and who voted for what is never shown to anyone.
    * Errors: NOTE_NOT_FOUND, POLL_NOT_FOUND, POLL_CLOSED, ALREADY_VOTED,
-   * INVALID_CHOICE, RATE_LIMITED.
+   * INVALID_CHOICE.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.VotePoll
    */
@@ -7201,7 +7205,8 @@ export const NoteService: GenService<{
     output: typeof GetNoteAnalyticsResponseSchema;
   },
   /**
-   * One note. Errors: NOTE_NOT_FOUND.
+   * One note.
+   * Errors: NOTE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.GetNote
    */
@@ -7213,7 +7218,6 @@ export const NoteService: GenService<{
   /**
    * Several notes at once (at most 100), in the order asked for. Notes that
    * do not exist or that the caller may not see are left out.
-   * Errors: TOO_MANY_NOTES.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.BatchGetNotes
    */
@@ -7225,7 +7229,8 @@ export const NoteService: GenService<{
   /**
    * A note in its conversation: the notes it answers, the note itself and
    * its direct replies (oldest first, paginated). Opening a thread counts
-   * as a view of the note. Errors: NOTE_NOT_FOUND.
+   * as a view of the note.
+   * Errors: NOTE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.GetNoteThread
    */
@@ -7235,7 +7240,8 @@ export const NoteService: GenService<{
     output: typeof GetNoteThreadResponseSchema;
   },
   /**
-   * Quote notes of a note, newest first. Errors: NOTE_NOT_FOUND.
+   * Quote notes of a note, newest first.
+   * Errors: NOTE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.ListNoteQuotes
    */
@@ -7247,7 +7253,7 @@ export const NoteService: GenService<{
   /**
    * Reports that notes were shown on screen (at most 100 per call). Each
    * viewer counts once per note every few hours; authors never count
-   * towards their own notes. Works anonymously. Errors: TOO_MANY_NOTES.
+   * towards their own notes. Works anonymously.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.RecordNoteViews
    */
@@ -7258,7 +7264,7 @@ export const NoteService: GenService<{
   },
   /**
    * Likes a note. Liking twice changes nothing.
-   * Errors: NOTE_NOT_FOUND, RATE_LIMITED.
+   * Errors: NOTE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.LikeNote
    */
@@ -7287,7 +7293,7 @@ export const NoteService: GenService<{
    * notes of a locked account; nobody for DIRECT and PRIVATE notes. A
    * renote never widens the note's audience: timelines show it only to
    * people who may see the note itself.
-   * Errors: NOTE_NOT_FOUND, NOTE_NOT_RENOTABLE, RATE_LIMITED.
+   * Errors: NOTE_NOT_FOUND, NOTE_NOT_RENOTABLE.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.RenoteNote
    */
@@ -7308,7 +7314,8 @@ export const NoteService: GenService<{
     output: typeof UndoRenoteResponseSchema;
   },
   /**
-   * Who liked a note, most recent first. Errors: NOTE_NOT_FOUND.
+   * Who liked a note, most recent first.
+   * Errors: NOTE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.ListNoteLikers
    */
@@ -7318,7 +7325,8 @@ export const NoteService: GenService<{
     output: typeof ListNoteLikersResponseSchema;
   },
   /**
-   * Who renoted a note, most recent first. Errors: NOTE_NOT_FOUND.
+   * Who renoted a note, most recent first.
+   * Errors: NOTE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.ListNoteRenoters
    */
@@ -7381,7 +7389,8 @@ export const NoteService: GenService<{
   },
   /**
    * Notes carrying a hashtag. Works anonymously. An unused hashtag gives an
-   * empty timeline. Errors: INVALID_HASHTAG.
+   * empty timeline.
+   * Errors: INVALID_HASHTAG.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.GetHashtagTimeline
    */
@@ -7403,10 +7412,10 @@ export const NoteService: GenService<{
   },
   /**
    * Hashtags that many different people are using in listed notes right
-   * now, best first, optionally in one language. Recomputed every few
-   * minutes. One account counts once per hashtag; new accounts count for
-   * little, and a group of accounts created around the same day counts as
-   * one person. Works anonymously.
+   * now, best first, optionally in one language (`ja` or `en`). Recomputed
+   * every few minutes; the ranking rules are in `docs/domains/notes.md`.
+   * Works anonymously.
+   * Errors: INVALID_LANGUAGE.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.ListTrendingHashtags
    */
@@ -7418,8 +7427,9 @@ export const NoteService: GenService<{
   /**
    * Notes everyone may see that are getting attention right now (likes,
    * renotes, replies and quotes by different, established people, decayed
-   * over hours), best first, optionally in one language. Muted words and
-   * accounts of the caller apply. Works anonymously.
+   * over hours), best first, optionally in one language (`ja` or `en`).
+   * Muted words and accounts of the caller apply. Works anonymously.
+   * Errors: INVALID_LANGUAGE.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.ListTrendingNotes
    */
@@ -7430,7 +7440,7 @@ export const NoteService: GenService<{
   },
   /**
    * Hashtags starting with what the user typed, most used first: completion
-   * while writing a note. Works anonymously. Errors: RATE_LIMITED.
+   * while writing a note. Works anonymously.
    *
    * @generated from rpc tokuly.notes.v1.NoteService.SearchHashtags
    */
@@ -7455,9 +7465,10 @@ export const NoteDraftService: GenService<{
   /**
    * Creates a draft (`draft_id` empty) or replaces one, optionally scheduled.
    * Nothing about the content is checked until it is posted, except its
-   * size. Errors: DRAFT_NOT_FOUND, TOO_MANY_DRAFTS, TOO_MANY_SCHEDULED,
+   * size.
+   * Errors: DRAFT_NOT_FOUND, TOO_MANY_DRAFTS, TOO_MANY_SCHEDULED,
    * INVALID_SCHEDULE (less than 5 minutes or more than 90 days ahead),
-   * NOTE_TOO_LONG, ASSET_NOT_FOUND, RATE_LIMITED.
+   * NOTE_TOO_LONG, ASSET_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteDraftService.SaveDraft
    */
@@ -7467,6 +7478,7 @@ export const NoteDraftService: GenService<{
     output: typeof SaveDraftResponseSchema;
   },
   /**
+   * One of the caller's drafts.
    * Errors: DRAFT_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteDraftService.GetDraft
@@ -7487,6 +7499,7 @@ export const NoteDraftService: GenService<{
     output: typeof ListDraftsResponseSchema;
   },
   /**
+   * Deletes one of the caller's drafts.
    * Errors: DRAFT_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteDraftService.DeleteDraft
@@ -7498,7 +7511,8 @@ export const NoteDraftService: GenService<{
   },
   /**
    * Posts a draft now (as CreateNote would, with its errors) and deletes it.
-   * Errors: DRAFT_NOT_FOUND and CreateNote's.
+   * Errors: DRAFT_NOT_FOUND, DRAFT_ALREADY_POSTED (an earlier request
+   * posted it) and CreateNote's.
    *
    * @generated from rpc tokuly.notes.v1.NoteDraftService.PublishDraft
    */
@@ -7523,8 +7537,9 @@ export const NoteDraftService: GenService<{
  */
 export const NoteListService: GenService<{
   /**
+   * Creates a list.
    * Errors: INVALID_NAME (1–50 characters), DESCRIPTION_TOO_LONG (200),
-   * TOO_MANY_LISTS, RATE_LIMITED.
+   * TOO_MANY_LISTS.
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.CreateList
    */
@@ -7534,6 +7549,8 @@ export const NoteListService: GenService<{
     output: typeof CreateListResponseSchema;
   },
   /**
+   * Changes the name, description or whether it is public, of one of the
+   * caller's lists.
    * Errors: LIST_NOT_FOUND, INVALID_NAME, DESCRIPTION_TOO_LONG.
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.UpdateList
@@ -7544,6 +7561,7 @@ export const NoteListService: GenService<{
     output: typeof UpdateListResponseSchema;
   },
   /**
+   * Deletes one of the caller's lists.
    * Errors: LIST_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.DeleteList
@@ -7566,7 +7584,8 @@ export const NoteListService: GenService<{
   },
   /**
    * The lists of a user (all of them for the owner, public ones for
-   * others), in the owner's order. Works anonymously. Errors: USER_NOT_FOUND.
+   * others), in the owner's order. Works anonymously.
+   * Errors: USER_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.ListLists
    */
@@ -7598,8 +7617,8 @@ export const NoteListService: GenService<{
   /**
    * Adds accounts to one of the caller's lists (at most 50 per call).
    * Errors: LIST_NOT_FOUND, USER_NOT_FOUND (also across a block),
-   * MEMBER_NOT_ALLOWED (a locked account that does not let the caller
-   * follow it, on a public list), TOO_MANY_MEMBERS, RATE_LIMITED.
+   * MEMBER_NOT_ALLOWED (a locked account that does not let the caller follow
+   * it, on a public list).
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.AddListMembers
    */
@@ -7609,6 +7628,8 @@ export const NoteListService: GenService<{
     output: typeof AddListMembersResponseSchema;
   },
   /**
+   * Takes accounts off one of the caller's lists. Succeeds for accounts that
+   * were not on it.
    * Errors: LIST_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.RemoveListMembers
@@ -7620,7 +7641,8 @@ export const NoteListService: GenService<{
   },
   /**
    * Members, most recently added first (people hidden from the caller by a
-   * block left out). Works anonymously for public lists. Errors: LIST_NOT_FOUND.
+   * block left out). Works anonymously for public lists.
+   * Errors: LIST_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.ListListMembers
    */
@@ -7630,7 +7652,8 @@ export const NoteListService: GenService<{
     output: typeof ListListMembersResponseSchema;
   },
   /**
-   * Takes the caller off someone's public list. Errors: LIST_NOT_FOUND.
+   * Takes the caller off someone's public list.
+   * Errors: LIST_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.LeaveList
    */
@@ -7640,8 +7663,9 @@ export const NoteListService: GenService<{
     output: typeof LeaveListResponseSchema;
   },
   /**
-   * Follows a public list of someone else. Errors: LIST_NOT_FOUND,
-   * CANNOT_FOLLOW_OWN_LIST, TOO_MANY_FOLLOWED_LISTS (200).
+   * Follows a public list of someone else.
+   * Errors: LIST_NOT_FOUND, CANNOT_FOLLOW_OWN_LIST, TOO_MANY_FOLLOWED_LISTS
+   * (200).
    *
    * @generated from rpc tokuly.notes.v1.NoteListService.FollowList
    */
@@ -7651,6 +7675,8 @@ export const NoteListService: GenService<{
     output: typeof FollowListResponseSchema;
   },
   /**
+   * Unfollows a list. Succeeds when it was not followed.
+   *
    * @generated from rpc tokuly.notes.v1.NoteListService.UnfollowList
    */
   unfollowList: {
@@ -7680,16 +7706,17 @@ export const NoteListService: GenService<{
  * and none of the excluded words (case and width folded), it comes from the
  * chosen source, and the owner may see it. At most 5 antennas per person,
  * 10 groups of 5 words each (2–50 characters a word), 10 excluded words, 50
- * accounts; matching costs the same however many antennas exist (one pass
- * over the text), and one note is checked for at most 2000 owners. Each
- * antenna keeps its latest 1000 notes. Only the owner sees an antenna.
+ * accounts. Each antenna keeps its latest 1000 notes. Only the owner sees an
+ * antenna.
  *
  * @generated from service tokuly.notes.v1.AntennaService
  */
 export const AntennaService: GenService<{
   /**
-   * Errors: INVALID_NAME (1–30), INVALID_KEYWORDS, LIST_NOT_FOUND,
-   * USER_NOT_FOUND, TOO_MANY_ANTENNAS, RATE_LIMITED.
+   * Creates an antenna.
+   * Errors: INVALID_NAME (1–30), INVALID_SOURCE, INVALID_USERS (an antenna of
+   * accounts names 1–50 of them), LIST_NOT_FOUND, USER_NOT_FOUND,
+   * TOO_MANY_ANTENNAS.
    *
    * @generated from rpc tokuly.notes.v1.AntennaService.CreateAntenna
    */
@@ -7710,6 +7737,7 @@ export const AntennaService: GenService<{
     output: typeof UpdateAntennaResponseSchema;
   },
   /**
+   * Deletes an antenna with what it collected.
    * Errors: ANTENNA_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.AntennaService.DeleteAntenna
@@ -7720,6 +7748,7 @@ export const AntennaService: GenService<{
     output: typeof DeleteAntennaResponseSchema;
   },
   /**
+   * One antenna of the caller.
    * Errors: ANTENNA_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.AntennaService.GetAntenna
@@ -7730,6 +7759,8 @@ export const AntennaService: GenService<{
     output: typeof GetAntennaResponseSchema;
   },
   /**
+   * The caller's antennas.
+   *
    * @generated from rpc tokuly.notes.v1.AntennaService.ListAntennas
    */
   listAntennas: {
@@ -7765,9 +7796,10 @@ export const AntennaService: GenService<{
  */
 export const NoteChannelService: GenService<{
   /**
+   * Creates a channel owned by the caller.
    * Errors: INVALID_NAME (1–50), DESCRIPTION_TOO_LONG (500), INVALID_COLOR,
    * ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE (banner: a NOTE_IMAGE upload),
-   * ASSET_NOT_READY, TOO_MANY_CHANNELS, RATE_LIMITED.
+   * ASSET_NOT_READY, TOO_MANY_CHANNELS.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.CreateChannel
    */
@@ -7777,8 +7809,9 @@ export const NoteChannelService: GenService<{
     output: typeof CreateChannelResponseSchema;
   },
   /**
-   * Owner and moderators. Errors: CHANNEL_NOT_FOUND, NOT_CHANNEL_MODERATOR,
-   * CHANNEL_ARCHIVED and CreateChannel's.
+   * Owner and moderators.
+   * Errors: CHANNEL_NOT_FOUND, NOT_CHANNEL_MODERATOR, CHANNEL_ARCHIVED and
+   * CreateChannel's.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.UpdateChannel
    */
@@ -7799,6 +7832,7 @@ export const NoteChannelService: GenService<{
     output: typeof ArchiveChannelResponseSchema;
   },
   /**
+   * One channel. Works anonymously.
    * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.GetChannel
@@ -7809,7 +7843,9 @@ export const NoteChannelService: GenService<{
     output: typeof GetChannelResponseSchema;
   },
   /**
-   * Channels by filter, optionally matching a name.
+   * Channels by filter, optionally matching a name. The followed and managed
+   * filters need a signed-in caller.
+   * Errors: QUERY_TOO_LONG.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.ListChannels
    */
@@ -7819,6 +7855,7 @@ export const NoteChannelService: GenService<{
     output: typeof ListChannelsResponseSchema;
   },
   /**
+   * Follows a channel: its notes join the caller's home timeline.
    * Errors: CHANNEL_NOT_FOUND, TOO_MANY_FOLLOWED_CHANNELS (500).
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.FollowChannel
@@ -7829,6 +7866,8 @@ export const NoteChannelService: GenService<{
     output: typeof FollowChannelResponseSchema;
   },
   /**
+   * Unfollows a channel. Succeeds when it was not followed.
+   *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.UnfollowChannel
    */
   unfollowChannel: {
@@ -7837,8 +7876,9 @@ export const NoteChannelService: GenService<{
     output: typeof UnfollowChannelResponseSchema;
   },
   /**
-   * Owner only, at most 20 moderators. Errors: CHANNEL_NOT_FOUND,
-   * NOT_CHANNEL_OWNER, USER_NOT_FOUND, TOO_MANY_MODERATORS.
+   * Owner only, at most 20 moderators.
+   * Errors: CHANNEL_NOT_FOUND, NOT_CHANNEL_OWNER, USER_NOT_FOUND,
+   * TOO_MANY_MODERATORS.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.AddChannelModerator
    */
@@ -7859,6 +7899,8 @@ export const NoteChannelService: GenService<{
     output: typeof RemoveChannelModeratorResponseSchema;
   },
   /**
+   * The moderators of a channel.
+   *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.ListChannelModerators
    */
   listChannelModerators: {
@@ -7867,9 +7909,9 @@ export const NoteChannelService: GenService<{
     output: typeof ListChannelModeratorsResponseSchema;
   },
   /**
-   * Up to 5 pinned notes, latest first. Errors: CHANNEL_NOT_FOUND,
-   * NOT_CHANNEL_MODERATOR, NOTE_NOT_FOUND (also a note of another channel),
-   * TOO_MANY_PINNED.
+   * Up to 5 pinned notes, latest first.
+   * Errors: CHANNEL_NOT_FOUND, NOT_CHANNEL_MODERATOR, NOTE_NOT_FOUND (also a
+   * note of another channel), TOO_MANY_PINNED.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.PinChannelNote
    */
@@ -7879,6 +7921,8 @@ export const NoteChannelService: GenService<{
     output: typeof PinChannelNoteResponseSchema;
   },
   /**
+   * Takes a note off the channel's pins. Succeeds when it was not pinned.
+   *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.UnpinChannelNote
    */
   unpinChannelNote: {
@@ -7888,8 +7932,8 @@ export const NoteChannelService: GenService<{
   },
   /**
    * Takes a note out of the channel (it stays on its author's profile).
-   * The author is told. Errors: CHANNEL_NOT_FOUND, NOT_CHANNEL_MODERATOR,
-   * NOTE_NOT_FOUND.
+   * The author is told.
+   * Errors: CHANNEL_NOT_FOUND, NOT_CHANNEL_MODERATOR, NOTE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.RemoveChannelNote
    */
@@ -7900,7 +7944,8 @@ export const NoteChannelService: GenService<{
   },
   /**
    * The channel's notes the caller may see, newest first; its pinned notes
-   * on the first page. Errors: CHANNEL_NOT_FOUND.
+   * on the first page.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.NoteChannelService.GetChannelTimeline
    */
@@ -7923,8 +7968,8 @@ export const NoteChannelService: GenService<{
  */
 export const ClipService: GenService<{
   /**
-   * Errors: INVALID_NAME (1–50), DESCRIPTION_TOO_LONG (500), TOO_MANY_CLIPS,
-   * RATE_LIMITED.
+   * Creates a clip.
+   * Errors: INVALID_NAME (1–50), DESCRIPTION_TOO_LONG (500), TOO_MANY_CLIPS.
    *
    * @generated from rpc tokuly.notes.v1.ClipService.CreateClip
    */
@@ -7934,6 +7979,8 @@ export const ClipService: GenService<{
     output: typeof CreateClipResponseSchema;
   },
   /**
+   * Changes the name, description or whether it is public, of one of the
+   * caller's clips.
    * Errors: CLIP_NOT_FOUND, INVALID_NAME, DESCRIPTION_TOO_LONG.
    *
    * @generated from rpc tokuly.notes.v1.ClipService.UpdateClip
@@ -7944,6 +7991,7 @@ export const ClipService: GenService<{
     output: typeof UpdateClipResponseSchema;
   },
   /**
+   * Deletes one of the caller's clips; the notes in it stay.
    * Errors: CLIP_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.ClipService.DeleteClip
@@ -7966,7 +8014,8 @@ export const ClipService: GenService<{
   },
   /**
    * A user's clips (all for the owner, public ones for others), latest
-   * changed first. Works anonymously. Errors: USER_NOT_FOUND.
+   * changed first. Works anonymously.
+   * Errors: USER_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.ClipService.ListClips
    */
@@ -7987,6 +8036,7 @@ export const ClipService: GenService<{
     output: typeof AddNoteToClipResponseSchema;
   },
   /**
+   * Takes a note out of one of the caller's clips.
    * Errors: CLIP_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.ClipService.RemoveNoteFromClip
@@ -8033,6 +8083,8 @@ export const ClipService: GenService<{
  */
 export const NoteMuteService: GenService<{
   /**
+   * The caller's muted words, hidden renotes and muted conversations.
+   *
    * @generated from rpc tokuly.notes.v1.NoteMuteService.GetMuteSettings
    */
   getMuteSettings: {
@@ -8043,7 +8095,7 @@ export const NoteMuteService: GenService<{
   /**
    * Replaces the muted words. At most 100, each 1–100 characters; a regular
    * expression must compile within the engine's size limit.
-   * Errors: TOO_MANY_MUTED_WORDS, INVALID_MUTED_WORD.
+   * Errors: INVALID_MUTED_WORD.
    *
    * @generated from rpc tokuly.notes.v1.NoteMuteService.UpdateMutedWords
    */
@@ -8053,8 +8105,8 @@ export const NoteMuteService: GenService<{
     output: typeof UpdateMutedWordsResponseSchema;
   },
   /**
-   * Mutes the conversation a note is in. Errors: NOTE_NOT_FOUND,
-   * TOO_MANY_MUTED_THREADS (1000).
+   * Mutes the conversation a note is in.
+   * Errors: NOTE_NOT_FOUND, TOO_MANY_MUTED_THREADS (1000).
    *
    * @generated from rpc tokuly.notes.v1.NoteMuteService.MuteThread
    */
@@ -8064,6 +8116,8 @@ export const NoteMuteService: GenService<{
     output: typeof MuteThreadResponseSchema;
   },
   /**
+   * Unmutes a conversation. Succeeds when it was not muted.
+   *
    * @generated from rpc tokuly.notes.v1.NoteMuteService.UnmuteThread
    */
   unmuteThread: {
@@ -8072,6 +8126,7 @@ export const NoteMuteService: GenService<{
     output: typeof UnmuteThreadResponseSchema;
   },
   /**
+   * Hides the renotes of one account from the caller's timelines.
    * Errors: USER_NOT_FOUND, TOO_MANY_RENOTE_MUTES (1000).
    *
    * @generated from rpc tokuly.notes.v1.NoteMuteService.HideRenotesFrom
@@ -8082,6 +8137,8 @@ export const NoteMuteService: GenService<{
     output: typeof HideRenotesFromResponseSchema;
   },
   /**
+   * Shows an account's renotes again. Succeeds when they were not hidden.
+   *
    * @generated from rpc tokuly.notes.v1.NoteMuteService.ShowRenotesFrom
    */
   showRenotesFrom: {
@@ -8110,11 +8167,10 @@ export const NoteMuteService: GenService<{
 export const StoryService: GenService<{
   /**
    * Posts a story.
-   * Errors: STORY_EMPTY, TOO_MANY_ITEMS (more than 10), TITLE_TOO_LONG,
-   * CAPTION_TOO_LONG, ATTACHMENT_UNSUPPORTED (not an image or a video),
-   * ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY, ASSET_FAILED,
-   * AUDIENCE_EMPTY, AUDIENCE_TOO_LARGE, AUDIENCE_NOT_FRIENDS,
-   * INVALID_IDEMPOTENCY_KEY, REQUEST_IN_PROGRESS, RATE_LIMITED.
+   * Errors: TITLE_TOO_LONG, CAPTION_TOO_LONG, ATTACHMENT_UNSUPPORTED (not an
+   * image or a video), ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY,
+   * ASSET_FAILED, AUDIENCE_EMPTY, AUDIENCE_TOO_LARGE, AUDIENCE_NOT_FRIENDS,
+   * REQUEST_IN_PROGRESS.
    *
    * @generated from rpc tokuly.notes.v1.StoryService.CreateStory
    */
@@ -8125,7 +8181,8 @@ export const StoryService: GenService<{
   },
   /**
    * Deletes one of the caller's stories, live or archived, from everywhere
-   * (highlights included). Errors: STORY_NOT_FOUND.
+   * (highlights included).
+   * Errors: STORY_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.StoryService.DeleteStory
    */
@@ -8135,7 +8192,8 @@ export const StoryService: GenService<{
     output: typeof DeleteStoryResponseSchema;
   },
   /**
-   * One story. Errors: STORY_NOT_FOUND.
+   * One story.
+   * Errors: STORY_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.StoryService.GetStory
    */
@@ -8171,7 +8229,8 @@ export const StoryService: GenService<{
   /**
    * Records that the caller watched a story. The first time counts as a
    * view and adds the caller to the owner's viewer list; the owner's own
-   * views are ignored. Errors: STORY_NOT_FOUND.
+   * views are ignored.
+   * Errors: STORY_NOT_FOUND.
    *
    * @generated from rpc tokuly.notes.v1.StoryService.MarkStoryViewed
    */
@@ -8182,7 +8241,8 @@ export const StoryService: GenService<{
   },
   /**
    * Who watched one of the caller's stories and how they reacted, most
-   * recent first. Errors: STORY_NOT_FOUND (also for other people's stories).
+   * recent first.
+   * Errors: STORY_NOT_FOUND (also for other people's stories).
    *
    * @generated from rpc tokuly.notes.v1.StoryService.ListStoryViewers
    */
@@ -8194,8 +8254,7 @@ export const StoryService: GenService<{
   /**
    * Reacts to a friend's story with one emoji; reacting again replaces the
    * emoji. Reacting also counts as having watched the story.
-   * Errors: STORY_NOT_FOUND, INVALID_REACTION, CANNOT_REACT_TO_OWN_STORY,
-   * RATE_LIMITED.
+   * Errors: STORY_NOT_FOUND, INVALID_REACTION, CANNOT_REACT_TO_OWN_STORY.
    *
    * @generated from rpc tokuly.notes.v1.StoryService.ReactToStory
    */
@@ -8229,7 +8288,8 @@ export const StoryService: GenService<{
   },
   /**
    * The caller's own stories, live and archived, newest first; optionally
-   * only those of one day. Errors: INVALID_DATE.
+   * only those of one day.
+   * Errors: INVALID_DATE.
    *
    * @generated from rpc tokuly.notes.v1.StoryService.ListArchivedStories
    */
@@ -8276,7 +8336,8 @@ export const StoryService: GenService<{
   },
   /**
    * Sets the order of the caller's highlights on their profile. The request
-   * must name each of them exactly once. Errors: HIGHLIGHTS_MISMATCH.
+   * must name each of them exactly once.
+   * Errors: HIGHLIGHTS_MISMATCH.
    *
    * @generated from rpc tokuly.notes.v1.StoryService.ReorderHighlights
    */

@@ -70,7 +70,7 @@ export const useGhostSettings = () =>
 
 /**
  * The gatherings the caller sees, with where their members are. Pushes reach
- * it through `pushTo` (`docs/realtime-consistency.md`, rule 2): a read made
+ * it through `pushTo` (`docs/domains/realtime.md#client-contract`, rule 2): a read made
  * before a gathering ended, or a member left, does not bring them back.
  */
 export const useGatherings = () =>

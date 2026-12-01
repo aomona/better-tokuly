@@ -1,4 +1,4 @@
-//! Valkey keys owned by the gateway (documented in `docs/events/realtime.md`).
+//! Valkey keys owned by the gateway (documented in `docs/domains/realtime.md`).
 //!
 //! The online markers and topic audience reports themselves belong to
 //! `tokuly_core::presence`; these are the gateway's own bookkeeping around

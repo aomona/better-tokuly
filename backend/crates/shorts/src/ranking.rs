@@ -1,6 +1,6 @@
 //! The for-you ranking: how a short's score is computed, where the
 //! candidates of a viewer's feed come from, and how they are ordered for
-//! that viewer. `docs/events/shorts.md` explains the same in prose.
+//! that viewer. `docs/domains/shorts.md` explains the same in prose.
 //!
 //! # 1. The base score (per short, written by the ranking worker)
 //!

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Merges a pull request the way this project does (docs/collaboration.md): marks it ready,
+# Merges a pull request the way this project does (docs/agents/process.md): marks it ready,
 # squash-merges the exact head that was reviewed, and only then deletes its branch (not a fork's:
 # that branch is not in this repository).
 #   merge-pr.sh <pr> [--sha <reviewed head>] [--merge]
-#     --sha    the head the review looked at: refuses when the PR has moved past it (twice on 11/30 a
-#              commit pushed during the review was merged unseen)
+#     --sha    the head the review looked at: refuses when the PR has moved past it (a commit pushed
+#              during the review is not merged unseen)
 #     --merge  a merge commit (for fix PRs into a feature branch)
 # Fails without touching anything when the PR conflicts or moved since it was read.
 set -euo pipefail

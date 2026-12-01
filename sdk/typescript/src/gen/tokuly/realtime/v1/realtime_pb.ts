@@ -2,7 +2,7 @@
 // @generated from file tokuly/realtime/v1/realtime.proto (package tokuly.realtime.v1, syntax proto3)
 /* eslint-disable */
 
-// The realtime gateway protocol.
+// The realtime gateway protocol (docs/domains/realtime.md#client-contract).
 //
 // One long-lived connection per client carries location reports up and every
 // kind of live event down. Two transports speak the same frames:
@@ -24,6 +24,11 @@
 // carries what belongs to a domain as encoded bytes (`Event` down,
 // `ClientFrame.location` up), so it imports no domain and a domain can change
 // its events without touching the gateway.
+//
+// Conventions of this package:
+// - A frame the gateway refuses is answered with `Error` (when it carried an
+//   `id`) or ends the connection (`Error.fatal`). `Error.message` holds the
+//   reason, e.g. TOKEN_EXPIRED, FRAME_INVALID, RATE_LIMITED.
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -53,6 +58,9 @@ export const GetEndpointsRequestSchema: GenMessage<GetEndpointsRequest> = /*@__P
   messageDesc(file_tokuly_realtime_v1_realtime, 0);
 
 /**
+ * Where the gateway listens. Clients try WebTransport first and fall back to
+ * the WebSocket.
+ *
  * @generated from message tokuly.realtime.v1.GetEndpointsResponse
  */
 export type GetEndpointsResponse = Message<"tokuly.realtime.v1.GetEndpointsResponse"> & {
@@ -89,6 +97,8 @@ export const GetEndpointsResponseSchema: GenMessage<GetEndpointsResponse> = /*@_
   messageDesc(file_tokuly_realtime_v1_realtime, 1);
 
 /**
+ * One message of the client to the gateway.
+ *
  * @generated from message tokuly.realtime.v1.ClientFrame
  */
 export type ClientFrame = Message<"tokuly.realtime.v1.ClientFrame"> & {
@@ -166,6 +176,8 @@ export const ClientFrameSchema: GenMessage<ClientFrame> = /*@__PURE__*/
   messageDesc(file_tokuly_realtime_v1_realtime, 2);
 
 /**
+ * The first frame of every connection, answered with `Welcome`.
+ *
  * @generated from message tokuly.realtime.v1.Hello
  */
 export type Hello = Message<"tokuly.realtime.v1.Hello"> & {
@@ -217,6 +229,8 @@ export const HelloSchema: GenMessage<Hello> = /*@__PURE__*/
   messageDesc(file_tokuly_realtime_v1_realtime, 3);
 
 /**
+ * Keeps the connection alive; answered with `Pong`.
+ *
  * @generated from message tokuly.realtime.v1.Ping
  */
 export type Ping = Message<"tokuly.realtime.v1.Ping"> & {
@@ -276,6 +290,8 @@ export const SubscribeSchema: GenMessage<Subscribe> = /*@__PURE__*/
   messageDesc(file_tokuly_realtime_v1_realtime, 5);
 
 /**
+ * Leaves topics; topics the connection does not follow are ignored.
+ *
  * @generated from message tokuly.realtime.v1.Unsubscribe
  */
 export type Unsubscribe = Message<"tokuly.realtime.v1.Unsubscribe"> & {
@@ -312,6 +328,9 @@ export const AppStateSchema: GenMessage<AppState> = /*@__PURE__*/
   messageDesc(file_tokuly_realtime_v1_realtime, 7);
 
 /**
+ * The user starts or stops typing in a chat conversation; the chat domain
+ * forwards it to the other members.
+ *
  * @generated from message tokuly.realtime.v1.Typing
  */
 export type Typing = Message<"tokuly.realtime.v1.Typing"> & {
@@ -360,6 +379,8 @@ export const ConversationPresenceSchema: GenMessage<ConversationPresence> = /*@_
   messageDesc(file_tokuly_realtime_v1_realtime, 9);
 
 /**
+ * One message of the gateway to the client.
+ *
  * @generated from message tokuly.realtime.v1.ServerFrame
  */
 export type ServerFrame = Message<"tokuly.realtime.v1.ServerFrame"> & {
@@ -498,6 +519,8 @@ export const EventSchema: GenMessage<Event> = /*@__PURE__*/
   messageDesc(file_tokuly_realtime_v1_realtime, 11);
 
 /**
+ * Answer to `Hello`: the connection is established.
+ *
  * @generated from message tokuly.realtime.v1.Welcome
  */
 export type Welcome = Message<"tokuly.realtime.v1.Welcome"> & {
@@ -546,9 +569,8 @@ export type Welcome = Message<"tokuly.realtime.v1.Welcome"> & {
 
   /**
    * Version of this protocol the gateway speaks. It goes up when a client
-   * built for the previous one would no longer understand what it is sent
-   * (2: domain events travel in `Event`; servers before that sent 0). A
-   * client that sees a higher number than it was built for keeps its
+   * built for the previous one would no longer understand what it is sent.
+   * A client that sees a higher number than it was built for keeps its
    * connection and asks to be reloaded.
    *
    * @generated from field: uint32 protocol_version = 8;
@@ -564,6 +586,8 @@ export const WelcomeSchema: GenMessage<Welcome> = /*@__PURE__*/
   messageDesc(file_tokuly_realtime_v1_realtime, 12);
 
 /**
+ * Answer to `Ping`.
+ *
  * @generated from message tokuly.realtime.v1.Pong
  */
 export type Pong = Message<"tokuly.realtime.v1.Pong"> & {
@@ -602,6 +626,9 @@ export const AckSchema: GenMessage<Ack> = /*@__PURE__*/
   messageDesc(file_tokuly_realtime_v1_realtime, 14);
 
 /**
+ * A frame was refused. Fatal ones are followed by the server closing the
+ * connection.
+ *
  * @generated from message tokuly.realtime.v1.Error
  */
 export type Error = Message<"tokuly.realtime.v1.Error"> & {
@@ -613,6 +640,9 @@ export type Error = Message<"tokuly.realtime.v1.Error"> & {
   code: string;
 
   /**
+   * The reason, SCREAMING_SNAKE_CASE, as in the `x-tokuly-error` header of
+   * RPCs.
+   *
    * @generated from field: string message = 2;
    */
   message: string;
@@ -721,7 +751,8 @@ export const TopicStatsSchema: GenMessage<TopicStats> = /*@__PURE__*/
  */
 export const RealtimeService: GenService<{
   /**
-   * Where and how to connect. Public; the token is sent in the Hello frame.
+   * Where and how to connect. Public (no sign-in); the token is sent in the
+   * Hello frame. No RPC-specific errors.
    *
    * @generated from rpc tokuly.realtime.v1.RealtimeService.GetEndpoints
    */

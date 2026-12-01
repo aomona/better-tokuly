@@ -7,7 +7,7 @@
 //! by WebFinger and follow; its notes that everyone may see go to its
 //! followers' servers as signed deliveries, and nothing else leaves the
 //! server. It can follow accounts on other servers too: their public posts
-//! then reach its following timeline. `docs/federation.md` is the security model.
+//! then reach its following timeline. `docs/domains/federation-security.md` is the security model.
 //!
 //! # For other domains
 //!

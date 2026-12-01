@@ -17,6 +17,8 @@
 //   offset and never report elapsed time themselves.
 // - Reasons every RPC may return besides its own: INVALID_ID, INVALID_DATE
 //   (not a `YYYY-MM-DD` date, or outside 2000-2100), RATE_LIMITED.
+// - RPCs that change the caller's study session or their study room may also
+//   return SESSION_BUSY: the session was changing at that moment; try again.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -438,7 +440,7 @@ export type Term = Message<"tokuly.school.v1.Term"> & {
   ownerId: string;
 
   /**
-   * "2026年度 前期"; 1-40 characters.
+   * "前期", "1学期". 1-40 characters.
    *
    * @generated from field: string name = 3;
    */
@@ -1558,7 +1560,7 @@ export type PutTimetableEntriesRequest = Message<"tokuly.school.v1.PutTimetableE
   termId: string;
 
   /**
-   * 1 to 100 classes; no two for the same slot and week.
+   * No two classes for the same slot and week.
    *
    * @generated from field: repeated tokuly.school.v1.TimetableEntryInput entries = 2;
    */
@@ -2234,8 +2236,8 @@ export type FindCommonFreePeriodsRequest = Message<"tokuly.school.v1.FindCommonF
   days: number;
 
   /**
-   * Friends to compare with (up to 50); every friend sharing a timetable
-   * with the caller when empty.
+   * Friends to compare with; every friend sharing a timetable with the
+   * caller when empty.
    *
    * @generated from field: repeated string user_ids = 3;
    */
@@ -4236,7 +4238,7 @@ export type InviteToStudyRoomRequest = Message<"tokuly.school.v1.InviteToStudyRo
   roomId: string;
 
   /**
-   * 1 to 50 friends.
+   * Friends to invite.
    *
    * @generated from field: repeated string user_ids = 2;
    */
@@ -5199,7 +5201,7 @@ export type SchoolEvent = Message<"tokuly.school.v1.SchoolEvent"> & {
     case: "roomInvitation";
   } | {
     /**
-     * The user is no longer in a room without having left it themselves.
+     * The user is out of a room without having left it themselves.
      *
      * @generated from field: tokuly.school.v1.RoomLeft room_left = 5;
      */
@@ -6516,7 +6518,8 @@ export const TimetableService: GenService<{
   /**
    * Changes a term: name, dates, layout, A/B weeks, public holidays, the
    * audience, or which term is current. Shrinking the layout removes the
-   * classes that no longer fit. Errors: TERM_NOT_FOUND and those of CreateTerm.
+   * classes without a slot in the new layout. Errors: TERM_NOT_FOUND and
+   * those of CreateTerm.
    *
    * @generated from rpc tokuly.school.v1.TimetableService.UpdateTerm
    */
@@ -6541,9 +6544,9 @@ export const TimetableService: GenService<{
    * Puts classes into slots of the weekly grid. A slot holds either one class
    * every week or one for week A and/or one for week B: whatever a new class
    * collides with is replaced. All or nothing.
-   * Errors: TERM_NOT_FOUND, NO_ENTRIES, TOO_MANY_ENTRIES, SLOT_INVALID (weekday
-   * or period outside the term's layout), WEEK_PATTERN_INVALID (A/B in a term
-   * without alternating weeks), SUBJECT_NOT_FOUND, COLOR_INVALID, TEXT_TOO_LONG.
+   * Errors: TERM_NOT_FOUND, SLOT_INVALID (weekday or period outside the term's
+   * layout), WEEK_PATTERN_INVALID (A/B in a term without alternating weeks),
+   * SUBJECT_NOT_FOUND, COLOR_INVALID, TEXT_TOO_LONG.
    *
    * @generated from rpc tokuly.school.v1.TimetableService.PutTimetableEntries
    */
@@ -6692,7 +6695,7 @@ export const TimetableService: GenService<{
    * 空きコマ: the caller's free periods on up to seven days, each with the
    * friends who are free at the same time. Only friends whose timetable is
    * shared with the caller can be compared.
-   * Errors: DATE_RANGE_INVALID, TOO_MANY_USERS.
+   * Errors: DATE_RANGE_INVALID.
    *
    * @generated from rpc tokuly.school.v1.TimetableService.FindCommonFreePeriods
    */
@@ -7056,8 +7059,8 @@ export const StudyRoomService: GenService<{
   /**
    * Host: starts, pauses, resumes or resets the shared timer, or skips to
    * the next phase. Errors: ROOM_NOT_FOUND, NOT_HOST, ROOM_CLOSED,
-   * TIMER_ACTION_REQUIRED, TIMER_ACTION_INVALID (pausing a timer that is not
-   * running, skipping in a room without phases...).
+   * TIMER_ACTION_INVALID (pausing a timer that is not running, skipping in a
+   * room without phases...).
    *
    * @generated from rpc tokuly.school.v1.StudyRoomService.ControlStudyRoomTimer
    */
@@ -7068,7 +7071,7 @@ export const StudyRoomService: GenService<{
   },
   /**
    * Sends one of the fixed reactions to the room, or to one member.
-   * Errors: NOT_IN_ROOM, REACTION_REQUIRED, USER_NOT_IN_ROOM, RATE_LIMITED.
+   * Errors: NOT_IN_ROOM, USER_NOT_IN_ROOM, RATE_LIMITED.
    *
    * @generated from rpc tokuly.school.v1.StudyRoomService.SendStudyRoomReaction
    */
@@ -7079,8 +7082,8 @@ export const StudyRoomService: GenService<{
   },
   /**
    * Host: invites friends. They are notified and may enter whatever the
-   * audience is. Errors: ROOM_NOT_FOUND, NOT_HOST, ROOM_CLOSED, NO_USERS,
-   * TOO_MANY_USERS, NOT_FRIENDS, RATE_LIMITED.
+   * audience is. Errors: ROOM_NOT_FOUND, NOT_HOST, ROOM_CLOSED, NOT_FRIENDS,
+   * RATE_LIMITED.
    *
    * @generated from rpc tokuly.school.v1.StudyRoomService.InviteToStudyRoom
    */
@@ -7157,6 +7160,7 @@ export const ExamService: GenService<{
     output: typeof CreateExamResponseSchema;
   },
   /**
+   * Changes the name, the dates, the profile marker or the memo of an exam.
    * Errors: EXAM_NOT_FOUND and those of CreateExam.
    *
    * @generated from rpc tokuly.school.v1.ExamService.UpdateExam
@@ -7236,7 +7240,7 @@ export const AssignmentService: GenService<{
     output: typeof ListAssignmentsResponseSchema;
   },
   /**
-   * Errors: ASSIGNMENT_TITLE_INVALID, DUE_REQUIRED, DUE_INVALID (more than
+   * Adds an assignment. Errors: ASSIGNMENT_TITLE_INVALID, DUE_REQUIRED, DUE_INVALID (more than
    * two years away), SUBJECT_NOT_FOUND, TEXT_TOO_LONG, ASSIGNMENT_LIMIT_REACHED.
    *
    * @generated from rpc tokuly.school.v1.AssignmentService.CreateAssignment
@@ -7258,7 +7262,7 @@ export const AssignmentService: GenService<{
     output: typeof UpdateAssignmentResponseSchema;
   },
   /**
-   * Errors: ASSIGNMENT_NOT_FOUND.
+   * Deletes an assignment. Errors: ASSIGNMENT_NOT_FOUND.
    *
    * @generated from rpc tokuly.school.v1.AssignmentService.DeleteAssignment
    */

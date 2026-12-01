@@ -1,4 +1,4 @@
-//! Domain events of the chat domain (see `docs/events/chat.md`).
+//! Domain events of the chat domain (see `docs/domains/chat.md`).
 //!
 //! Emitted events are written in the same transaction as the change they
 //! describe; consumers deserialize the payloads with

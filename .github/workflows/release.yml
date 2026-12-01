@@ -3,7 +3,7 @@
 # the GitHub Container Registry under that version, and a GitHub Release is
 # created with notes, what a self-hoster needs to run it without a checkout,
 # and the apps people install: the Android APK (signed with the one release
-# key, docs/agents/machine.md) and the studio for Linux, Windows and macOS.
+# key, docs/agents/release.md) and the studio for Linux, Windows and macOS.
 # The apps ask which server to use at first launch; the repository variable
 # APP_SERVER_URL, when set, is the address they offer (https only).
 #
@@ -64,7 +64,7 @@ jobs:
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT"; echo "tags=$version" >> "$GITHUB_OUTPUT" ;;
             *)   echo "prerelease=false" >> "$GITHUB_OUTPUT"; echo "tags=$version latest" >> "$GITHUB_OUTPUT" ;;
           esac
-      # A stable release freezes every migration it ships (docs/agents/process.md, "Releasing"):
+      # A stable release freezes every migration it ships (docs/agents/release.md#freezing-migrations):
       # the table lists exactly them, and none changed since the stable release before.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.version.outputs.prerelease == 'false'
@@ -109,7 +109,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       DRY_RUN: ${{ needs.version.outputs.dry-run }}
-      # The release key's certificate (docs/agents/machine.md): a release APK is signed by it.
+      # The release key's certificate (docs/agents/release.md): a release APK is signed by it.
       RELEASE_CERT_SHA256: cec266b1fd5f32ed7f8d2bb18b59f2522fccd8cf39f2018bff1d4c8965bc40b0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -317,7 +317,7 @@ jobs:
         run: |
           git fetch --depth=1 origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           [ "$(git cat-file -t "$GITHUB_REF_NAME")" = tag ] || {
-            echo "::error::$GITHUB_REF_NAME is not an annotated tag: its message is the release's summary for users (docs/agents/process.md, \"Releasing\")"
+            echo "::error::$GITHUB_REF_NAME is not an annotated tag: its message is the release's summary for users (docs/agents/release.md, \"The tag\")"
             exit 1
           }
           if [ "$PRERELEASE" = true ]; then

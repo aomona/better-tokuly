@@ -2,7 +2,9 @@
 // @generated from file tokuly/common/v1/common.proto (package tokuly.common.v1, syntax proto3)
 /* eslint-disable */
 
-// Shared building blocks used by every Tokuly domain.
+// Shared building blocks used by every Tokuly domain; the types other
+// packages cite (`UserSummary`, `Image`, `PageRequest`, `Visibility`,
+// `SubjectRef`).
 //
 // Conventions for the whole API (all packages):
 // - IDs are opaque strings (UUIDv7 in canonical text form). Shareable content
@@ -15,6 +17,12 @@
 // - Errors use Connect codes. A machine-readable reason (SCREAMING_SNAKE_CASE,
 //   e.g. `HANDLE_TAKEN`) is sent in the `x-tokuly-error` response header /
 //   trailer so clients can localize; the error message is English for logs.
+//   A field's reason for a broken `buf.validate` rule is declared by the
+//   `reason` option (common/v1/options.proto), which the API reference shows
+//   next to the rule; RPC comments list only the other reasons (`Errors:`).
+// - Realtime frames (tokuly.realtime.v1) carry the domains' `<Domain>Event`
+//   messages; an RPC comment names the events it triggers only when that is
+//   not obvious.
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
@@ -30,7 +38,8 @@ export const file_tokuly_common_v1_common: GenFile = /*@__PURE__*/
 
 /**
  * Cursor pagination request. `limit` 0 means the server default (usually 30);
- * the server clamps to a per-RPC maximum.
+ * the server clamps to a per-RPC maximum. `cursor` is opaque: empty for the
+ * first page, otherwise the `next_cursor` of the previous one.
  *
  * @generated from message tokuly.common.v1.PageRequest
  */
@@ -102,6 +111,8 @@ export const LatLngSchema: GenMessage<LatLng> = /*@__PURE__*/
   messageDesc(file_tokuly_common_v1_common, 2);
 
 /**
+ * A rectangle on the map, given by two opposite corners.
+ *
  * @generated from message tokuly.common.v1.BoundingBox
  */
 export type BoundingBox = Message<"tokuly.common.v1.BoundingBox"> & {
@@ -183,10 +194,14 @@ export const ImageSchema: GenMessage<Image> = /*@__PURE__*/
   messageDesc(file_tokuly_common_v1_common, 4);
 
 /**
+ * One rendition of an `Image`.
+ *
  * @generated from message tokuly.common.v1.ImageVariant
  */
 export type ImageVariant = Message<"tokuly.common.v1.ImageVariant"> & {
   /**
+   * Longest edge in pixels.
+   *
    * @generated from field: int32 size = 1;
    */
   size: number;
@@ -268,8 +283,8 @@ export const UserSummarySchema: GenMessage<UserSummary> = /*@__PURE__*/
   messageDesc(file_tokuly_common_v1_common, 6);
 
 /**
- * A creator identity. One account owns up to 5 channels and can act as any of
- * them when publishing, commenting, chatting or sending gifts.
+ * A creator identity. One account owns a limited number of channels and can
+ * act as any of them when publishing, commenting, chatting or sending gifts.
  *
  * @generated from message tokuly.common.v1.ChannelSummary
  */
@@ -285,6 +300,8 @@ export type ChannelSummary = Message<"tokuly.common.v1.ChannelSummary"> & {
   handle: string;
 
   /**
+   * Display name (not unique, unlike `handle`).
+   *
    * @generated from field: string name = 3;
    */
   name: string;
@@ -474,7 +491,7 @@ export const StampRefSchema: GenMessage<StampRef> = /*@__PURE__*/
   messageDesc(file_tokuly_common_v1_common, 12);
 
 /**
- * Generic counter snapshot returned alongside content.
+ * When a record was created and last changed.
  *
  * @generated from message tokuly.common.v1.Timestamps
  */
@@ -754,6 +771,8 @@ export const SubjectTypeSchema: GenEnum<SubjectType> = /*@__PURE__*/
   enumDesc(file_tokuly_common_v1_common, 1);
 
 /**
+ * How a stamp is animated.
+ *
  * @generated from enum tokuly.common.v1.StampFormat
  */
 export enum StampFormat {

@@ -1,4 +1,4 @@
-//! Domain events of the spaces domain (see `docs/events/spaces.md`).
+//! Domain events of the spaces domain (see `docs/domains/spaces.md`).
 //!
 //! Consumers deserialize the emitted payloads with
 //! [`tokuly_core::events::Event::data`]. Every event is written in the

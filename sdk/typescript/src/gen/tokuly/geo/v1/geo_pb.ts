@@ -3,7 +3,19 @@
 /* eslint-disable */
 
 // Location sharing: the live friend map, ghost mode, places, visit history,
-// footprints (scratch map), trips/ETA, place alerts and public live shares.
+// footprints (scratch map), trips/ETA, place alerts and public live shares
+// (docs/domains/geo.md).
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller, except `GetLiveShare` and
+//   `WatchLiveShare`, which are public.
+// - Positions are WGS84 (`tokuly.common.v1.LatLng`), distances meters, speeds
+//   m/s. Dates and day boundaries follow the time zone the RPC takes, or the
+//   caller's account time zone.
+// - What a viewer sees of someone is decided by that person's ghost mode
+//   (`GhostMode`); anything derived from a true position needs PRECISE.
+//   Friends are the only audience of live locations.
+// - Reasons every RPC may return besides its own: INVALID_ID.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -3007,7 +3019,8 @@ export type Import = Message<"tokuly.geo.v1.Import"> & {
   newestAt?: Timestamp | undefined;
 
   /**
-   * Why it failed. Errors: UNSUPPORTED_IMPORT_FORMAT (nothing in the file is
+   * Why it failed.
+   * Errors: UNSUPPORTED_IMPORT_FORMAT (nothing in the file is
    * location history this server reads), ARCHIVE_TOO_LARGE (an archive that
    * unpacks to too much), IMPORT_TOO_LARGE (more points or cells than one
    * import takes; anything else is INTERNAL).
@@ -4850,6 +4863,8 @@ export const LocationService: GenService<{
     output: typeof CreateLiveShareResponseSchema;
   },
   /**
+   * The caller's live shares.
+   *
    * @generated from rpc tokuly.geo.v1.LocationService.ListLiveShares
    */
   listLiveShares: {
@@ -4894,10 +4909,14 @@ export const LocationService: GenService<{
   serviceDesc(file_tokuly_geo_v1_geo, 0);
 
 /**
+ * Named places (home, work, school, favourites), place search and check-ins.
+ *
  * @generated from service tokuly.geo.v1.PlaceService
  */
 export const PlaceService: GenService<{
   /**
+   * The caller's own places.
+   *
    * @generated from rpc tokuly.geo.v1.PlaceService.ListMyPlaces
    */
   listMyPlaces: {
@@ -4991,6 +5010,7 @@ export const PlaceService: GenService<{
     output: typeof DismissPlaceSuggestionResponseSchema;
   },
   /**
+   * Bookmarks a place the caller may see.
    * Errors: PLACE_NOT_FOUND, TOO_MANY_SAVED.
    *
    * @generated from rpc tokuly.geo.v1.PlaceService.SavePlace
@@ -5009,6 +5029,8 @@ export const PlaceService: GenService<{
     output: typeof UnsavePlaceResponseSchema;
   },
   /**
+   * The places the caller bookmarked.
+   *
    * @generated from rpc tokuly.geo.v1.PlaceService.ListSavedPlaces
    */
   listSavedPlaces: {
@@ -5017,6 +5039,7 @@ export const PlaceService: GenService<{
     output: typeof ListSavedPlacesResponseSchema;
   },
   /**
+   * The address of a point.
    * Errors: INVALID_LOCATION, RATE_LIMITED.
    *
    * @generated from rpc tokuly.geo.v1.PlaceService.ReverseGeocode
@@ -5403,6 +5426,8 @@ export const SafetyService: GenService<{
     output: typeof RespondPlaceAlertResponseSchema;
   },
   /**
+   * Alerts the caller created and alerts about the caller.
+   *
    * @generated from rpc tokuly.geo.v1.SafetyService.ListPlaceAlerts
    */
   listPlaceAlerts: {
@@ -5448,6 +5473,8 @@ export const SafetyService: GenService<{
     output: typeof ResolveSosResponseSchema;
   },
   /**
+   * The caller's active SOS, or those of friends who alerted the caller.
+   *
    * @generated from rpc tokuly.geo.v1.SafetyService.GetActiveSos
    */
   getActiveSos: {

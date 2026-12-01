@@ -1,4 +1,4 @@
-//! A verified sign-in for a mini app's server (`docs/miniapps.md`, #916): a
+//! A verified sign-in for a mini app's server (`docs/develop/miniapps.md`, #916): a
 //! one-time authorization code the page receives through the bridge
 //! (`StartMiniAppSignIn`) and the mini app's server redeems at the token
 //! endpoint with its PKCE verifier and client secret, then learns who signed

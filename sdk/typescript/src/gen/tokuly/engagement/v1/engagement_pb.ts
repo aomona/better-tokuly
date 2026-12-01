@@ -531,8 +531,8 @@ export type CreateCommentRequest = Message<"tokuly.engagement.v1.CreateCommentRe
   stampId: string;
 
   /**
-   * An uploaded image of the caller, purpose COMMENT_IMAGE (uploads made as
-   * NOTE_IMAGE or CHAT_IMAGE, what comments used before, are still taken).
+   * An uploaded image of the caller, purpose COMMENT_IMAGE (also taken:
+   * NOTE_IMAGE and CHAT_IMAGE).
    *
    * @generated from field: string image_asset_id = 5;
    */
@@ -2333,8 +2333,6 @@ export const GetEngagementResponseSchema: GenMessage<GetEngagementResponse> = /*
  */
 export type BatchGetEngagementRequest = Message<"tokuly.engagement.v1.BatchGetEngagementRequest"> & {
   /**
-   * At most 100.
-   *
    * @generated from field: repeated tokuly.common.v1.SubjectRef subjects = 1;
    */
   subjects: SubjectRef[];
@@ -3244,6 +3242,9 @@ export const ReportStatusSchema: GenEnum<ReportStatus> = /*@__PURE__*/
   enumDesc(file_tokuly_engagement_v1_engagement, 7);
 
 /**
+ * Comments and replies on any subject, as seen by readers and written by
+ * signed-in users.
+ *
  * @generated from service tokuly.engagement.v1.CommentService
  */
 export const CommentService: GenService<{
@@ -3306,8 +3307,9 @@ export const CommentService: GenService<{
    * parent), COMMENT_NOT_PUBLISHED (failed precondition: the parent is held
    * or hidden), COMMENTS_DISABLED (failed precondition), COMMENT_EMPTY,
    * COMMENT_TOO_LONG, TOO_MANY_MENTIONS, ATTACHMENT_CONFLICT,
-   * TIMESTAMP_INVALID, STAMP_NOT_USABLE, ASSET_NOT_FOUND, ASSET_NOT_READY,
-   * ASSET_FAILED, ASSET_WRONG_PURPOSE, ASSET_NOT_IMAGE, CHANNEL_NOT_FOUND,
+   * TIMESTAMP_INVALID, STAMP_NOT_USABLE (the stamp domain's), ASSET_NOT_FOUND,
+   * ASSET_NOT_READY, ASSET_FAILED, ASSET_WRONG_PURPOSE, ASSET_NOT_IMAGE (the
+   * media domain's, for the image), CHANNEL_NOT_FOUND,
    * DUPLICATE_COMMENT (already exists: the same comment was just posted
    * here), RATE_LIMITED.
    *
@@ -3525,6 +3527,9 @@ export const CommentModerationService: GenService<{
   serviceDesc(file_tokuly_engagement_v1_engagement, 1);
 
 /**
+ * Likes, dislikes and emoji reactions on any subject, and the owner's
+ * settings for them.
+ *
  * @generated from service tokuly.engagement.v1.ReactionService
  */
 export const ReactionService: GenService<{
@@ -3629,6 +3634,9 @@ export const ReactionService: GenService<{
   serviceDesc(file_tokuly_engagement_v1_engagement, 2);
 
 /**
+ * The caller's private saved subjects and the collections they sort them
+ * into.
+ *
  * @generated from service tokuly.engagement.v1.BookmarkService
  */
 export const BookmarkService: GenService<{
@@ -3729,6 +3737,8 @@ export const BookmarkService: GenService<{
   serviceDesc(file_tokuly_engagement_v1_engagement, 3);
 
 /**
+ * Engagement numbers of subjects, and shares.
+ *
  * @generated from service tokuly.engagement.v1.EngagementService
  */
 export const EngagementService: GenService<{
@@ -3748,7 +3758,7 @@ export const EngagementService: GenService<{
    * The same for up to 100 subjects at once, e.g. the items of a feed page.
    * Subjects the caller cannot see are left out of the result.
    *
-   * Public. Errors: TOO_MANY_SUBJECTS, UNSUPPORTED_SUBJECT.
+   * Public. Errors: UNSUPPORTED_SUBJECT.
    *
    * @generated from rpc tokuly.engagement.v1.EngagementService.BatchGetEngagement
    */
@@ -3789,6 +3799,9 @@ export const EngagementService: GenService<{
   serviceDesc(file_tokuly_engagement_v1_engagement, 4);
 
 /**
+ * Reports to the moderation team, which handles them in
+ * `tokuly.admin.v1.ModerationService`.
+ *
  * @generated from service tokuly.engagement.v1.ReportService
  */
 export const ReportService: GenService<{

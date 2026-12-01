@@ -89,7 +89,7 @@ export async function loadTimelinePage(
  * The query of a timeline, newest first, paged. It never goes stale by
  * itself: a refetch would read every loaded page again. New notes are put on
  * top instead (`lookForNewEntries`). Its reads go through the journal, so a
- * push made while a page is read is applied to it (`docs/realtime-consistency.md`).
+ * push made while a page is read is applied to it (`docs/domains/realtime.md#client-contract`).
  */
 export function timelineQuery(clients: TimelineClients, source: TimelineSource) {
   return {

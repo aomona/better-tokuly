@@ -1,6 +1,6 @@
 //! Background work and event payloads of the identity domain.
 //!
-//! Events emitted (see `docs/events.md`):
+//! Events emitted (see `docs/develop/backend/cross-domain.md`):
 //! - `identity.user.created` — [`UserCreated`]
 //! - `identity.user.birthdate_given` — [`BirthdateGiven`]
 //! - `identity.profile.updated` — [`crate::extras::ProfileUpdated`]

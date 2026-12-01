@@ -1,5 +1,5 @@
 //! Event topics and payloads of the federation domain (see
-//! `docs/events/federation.md`). Written in the transaction of the change
+//! `docs/domains/federation.md`). Written in the transaction of the change
 //! they describe.
 use serde::{Deserialize, Serialize};
 use tokuly_core::{outbound::Localized, prelude::*};

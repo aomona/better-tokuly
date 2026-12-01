@@ -100,7 +100,7 @@ impl Notes {
     /// public notes to match: a lock takes them out of search, hashtag
     /// counts and the global timeline, an unlock puts them back. For each
     /// note that changed, `notes.note.visibility_changed` tells the feed and
-    /// notification domains (see `docs/events/notes.md` for what `visible_to`
+    /// notification domains (see `docs/domains/notes.md` for what `visible_to`
     /// holds in this case). Idempotent; returns how many notes changed.
     pub async fn sync_author(&self, author: Uuid) -> AppResult<u64> {
         let core = &self.core;

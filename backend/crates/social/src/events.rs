@@ -1,4 +1,4 @@
-//! Domain events emitted by the social domain (see `docs/events/social.md`).
+//! Domain events emitted by the social domain (see `docs/domains/social.md`).
 //!
 //! Consumers deserialize these payloads with [`tokuly_core::events::Event::data`].
 use serde::{Deserialize, Serialize};

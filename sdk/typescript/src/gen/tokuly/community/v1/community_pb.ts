@@ -3,30 +3,31 @@
 /* eslint-disable */
 
 // Communities (コミュニティ): places for a class, a club, a game, an 推し, a
-// neighbourhood, a study group or a tech topic. A community has members with
-// roles, boards (channels holding threads and replies), events with RSVP and
-// check-in, announcements, and its own safety tools.
+// neighbourhood, a study group or a tech topic, with roles, boards (channels
+// holding threads and replies), events with RSVP and check-in, announcements
+// and the staff's safety tools. Behaviour rules: docs/domains/community.md.
 //
 // Conventions of this package:
-// - `community_id` accepts the community's UUID or its handle everywhere.
-// - `thread_id` accepts the thread's UUID or its 11-character short ID.
+// - `community_id` accepts the community's UUID or its handle everywhere;
+//   `thread_id` the thread's UUID or its 11-character short ID.
 // - Likes, emoji reactions, bookmarks, comments and reports on communities,
 //   threads, replies and events go through tokuly.engagement.v1 with the
 //   subject types COMMUNITY, COMMUNITY_THREAD, COMMUNITY_REPLY and
 //   COMMUNITY_EVENT. Replies to threads are part of this package.
-// - Who may do what is one table (see `Permission`); every response that
-//   carries a `viewer` block tells the client what the caller may do, so
-//   clients never copy the table.
-// - A community the caller may not know about (hidden, deleted) answers
-//   COMMUNITY_NOT_FOUND. Content of a community the caller may see from the
-//   outside but not read (restricted) answers NOT_A_MEMBER.
+// - Who may do what is one table (`Permission`); every response that carries
+//   a `viewer` block tells the client what the caller may do, so clients
+//   never copy the table.
 // - Accounts with the site-wide `moderator` or `admin` role may read every
 //   community and reveal anonymous authors; that is how reports are handled.
 // - A removed thread, reply or event keeps its content for a retention
-//   period (30 days by default), counted from its removal. Members no
-//   longer see it; it can still be reported, and the staff and site
-//   moderation can still read it (GetContentHistory) and look up its
-//   author. Deleting or editing a post does not take back what was posted.
+//   period (30 days by default), counted from its removal. Members no longer
+//   see it; it can still be reported, and the staff and site moderation can
+//   still read it (GetContentHistory) and look up its author. Deleting or
+//   editing a post does not take back what was posted.
+// - Reasons every RPC may return besides its own: INVALID_ID (not a UUID),
+//   COMMUNITY_NOT_FOUND for a community the caller may not know about
+//   (hidden, deleted), NOT_A_MEMBER for content of a community the caller
+//   sees from the outside but may not read (restricted).
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -528,7 +529,7 @@ export type Invite = Message<"tokuly.community.v1.Invite"> & {
   useCount: number;
 
   /**
-   * A label for the staff ("文化祭のポスター用"), at most 100 characters.
+   * A label for the staff, at most 100 characters.
    *
    * @generated from field: string note = 9;
    */
@@ -597,8 +598,6 @@ export type CreateCommunityRequest = Message<"tokuly.community.v1.CreateCommunit
   tags: string[];
 
   /**
-   * At most 20.
-   *
    * @generated from field: repeated tokuly.community.v1.Rule rules = 8;
    */
   rules: Rule[];
@@ -611,16 +610,16 @@ export type CreateCommunityRequest = Message<"tokuly.community.v1.CreateCommunit
   joinQuestions: string[];
 
   /**
-   * Image upload, purpose COMMUNITY_ICON (AVATAR and CHANNEL_ICON, used
-   * before, are still taken); empty = no icon.
+   * Image upload, purpose COMMUNITY_ICON (AVATAR and CHANNEL_ICON uploads are
+   * accepted too); empty = no icon.
    *
    * @generated from field: string icon_asset_id = 10;
    */
   iconAssetId: string;
 
   /**
-   * Image upload, purpose COMMUNITY_BANNER (BANNER and CHANNEL_BANNER, used
-   * before, are still taken); empty = no banner.
+   * Image upload, purpose COMMUNITY_BANNER (BANNER and CHANNEL_BANNER uploads
+   * are accepted too); empty = no banner.
    *
    * @generated from field: string banner_asset_id = 11;
    */
@@ -1678,9 +1677,9 @@ export const ChannelSchema: GenMessage<Channel> = /*@__PURE__*/
 
 /**
  * The name an author goes by in one thread of an anonymous channel: an
- * animal in a colour plus a short tag, e.g. "あおいペンギン #k3f9". Derived
- * with a server-side key from the thread and the author, so it cannot be
- * turned back into an account and tells nothing about other threads.
+ * animal in a colour plus a short tag. Derived with a server-side key from the
+ * thread and the author, so it cannot be turned back into an account and
+ * tells nothing about other threads.
  *
  * @generated from message tokuly.community.v1.Pseudonym
  */
@@ -4345,7 +4344,7 @@ export const ListModerationLogResponseSchema: GenMessage<ListModerationLogRespon
  */
 export type EventPlace = Message<"tokuly.community.v1.EventPlace"> & {
   /**
-   * 1-100 characters, e.g. "第2体育館".
+   * 1-100 characters.
    *
    * @generated from field: string name = 1;
    */
@@ -6889,8 +6888,8 @@ export const CommunityService: GenService<{
    * ("general"). The caller becomes its owner and first member.
    * Errors: NAME_INVALID, HANDLE_INVALID, HANDLE_RESERVED, HANDLE_TAKEN,
    * DESCRIPTION_TOO_LONG, CATEGORY_INVALID, VISIBILITY_INVALID,
-   * LANGUAGE_INVALID, TOO_MANY_TAGS, TAG_INVALID, TOO_MANY_RULES,
-   * RULE_INVALID, TOO_MANY_QUESTIONS, QUESTION_INVALID, SCHOOL_NAME_INVALID,
+   * LANGUAGE_INVALID, TOO_MANY_TAGS, TAG_INVALID, RULE_INVALID,
+   * TOO_MANY_QUESTIONS, QUESTION_INVALID, SCHOOL_NAME_INVALID,
    * ASSET_NOT_FOUND, ASSET_NOT_READY, ASSET_NOT_IMAGE, ASSET_WRONG_PURPOSE,
    * COMMUNITY_LIMIT_REACHED (the caller owns as many as one account may),
    * RATE_LIMITED.
@@ -6904,7 +6903,8 @@ export const CommunityService: GenService<{
   },
   /**
    * One community as the caller sees it. A hidden community exists only for
-   * its members. Works anonymously. Errors: COMMUNITY_NOT_FOUND.
+   * its members. Works anonymously.
+   * Errors: COMMUNITY_NOT_FOUND.
    *
    * @generated from rpc tokuly.community.v1.CommunityService.GetCommunity
    */
@@ -6915,8 +6915,8 @@ export const CommunityService: GenService<{
   },
   /**
    * Changes the community's profile and settings. Needs MANAGE_COMMUNITY.
-   * Errors: COMMUNITY_NOT_FOUND, PERMISSION_DENIED, plus the validation
-   * errors of CreateCommunity.
+   * Errors: COMMUNITY_NOT_FOUND, PERMISSION_DENIED, plus the reasons of
+   * CreateCommunity.
    *
    * @generated from rpc tokuly.community.v1.CommunityService.UpdateCommunity
    */
@@ -6990,9 +6990,10 @@ export const CommunityService: GenService<{
    * or declines. A hidden community is joined by invite code only.
    * Joining again while a member returns the membership.
    * Errors: COMMUNITY_NOT_FOUND, INVITE_INVALID (unknown, expired, revoked,
-   * used up, or its creator left, was removed or may no longer invite), BANNED, COMMUNITY_FULL, JOIN_LIMIT_REACHED (the caller is in
-   * as many communities as one account may), ANSWERS_REQUIRED,
-   * ANSWER_TOO_LONG, RATE_LIMITED.
+   * used up, or its creator left, was removed or may no longer invite),
+   * BANNED, COMMUNITY_FULL, JOIN_LIMIT_REACHED (the caller is in as many
+   * communities as one account may), ANSWERS_REQUIRED, ANSWER_TOO_LONG,
+   * RATE_LIMITED.
    *
    * @generated from rpc tokuly.community.v1.CommunityService.JoinCommunity
    */
@@ -7003,7 +7004,8 @@ export const CommunityService: GenService<{
   },
   /**
    * What an invite leads to: the community's front page, even when it is
-   * hidden. Errors: INVITE_INVALID, RATE_LIMITED.
+   * hidden.
+   * Errors: INVITE_INVALID, RATE_LIMITED.
    *
    * @generated from rpc tokuly.community.v1.CommunityService.PreviewInvite
    */
@@ -7014,8 +7016,8 @@ export const CommunityService: GenService<{
   },
   /**
    * Leaves a community. The owner must transfer ownership (or delete the
-   * community) first. Errors: COMMUNITY_NOT_FOUND, NOT_A_MEMBER,
-   * OWNER_CANNOT_LEAVE.
+   * community) first.
+   * Errors: COMMUNITY_NOT_FOUND, NOT_A_MEMBER, OWNER_CANNOT_LEAVE.
    *
    * @generated from rpc tokuly.community.v1.CommunityService.LeaveCommunity
    */
@@ -7050,8 +7052,9 @@ export const CommunityService: GenService<{
    * Approves or declines a join request. Approval makes the requester a
    * member and tells them; declining is silent (the requester keeps seeing
    * the request as pending and may ask again a week later).
-   * Needs MANAGE_MEMBERS. Errors: COMMUNITY_NOT_FOUND, PERMISSION_DENIED,
-   * REQUEST_NOT_FOUND, COMMUNITY_FULL, JOIN_LIMIT_REACHED, BANNED.
+   * Needs MANAGE_MEMBERS.
+   * Errors: COMMUNITY_NOT_FOUND, PERMISSION_DENIED, REQUEST_NOT_FOUND,
+   * COMMUNITY_FULL, JOIN_LIMIT_REACHED, BANNED.
    *
    * @generated from rpc tokuly.community.v1.CommunityService.RespondJoinRequest
    */
@@ -7253,7 +7256,8 @@ export const CommunityBoardService: GenService<{
     output: typeof CreateThreadResponseSchema;
   },
   /**
-   * One thread. Errors: THREAD_NOT_FOUND, NOT_A_MEMBER.
+   * One thread.
+   * Errors: THREAD_NOT_FOUND, NOT_A_MEMBER.
    *
    * @generated from rpc tokuly.community.v1.CommunityBoardService.GetThread
    */
@@ -7296,7 +7300,8 @@ export const CommunityBoardService: GenService<{
    * separately, on the first page; `threads` holds the rest in the chosen
    * order. The hot order moves while it is read (scores are recomputed
    * every few minutes): a later page may repeat a thread, which clients
-   * drop. Errors: COMMUNITY_NOT_FOUND, CHANNEL_NOT_FOUND, NOT_A_MEMBER,
+   * drop.
+   * Errors: COMMUNITY_NOT_FOUND, CHANNEL_NOT_FOUND, NOT_A_MEMBER,
    * SORT_INVALID, TAG_INVALID.
    *
    * @generated from rpc tokuly.community.v1.CommunityBoardService.ListThreads
@@ -7342,7 +7347,8 @@ export const CommunityBoardService: GenService<{
   },
   /**
    * Locks a thread (no new replies, no edits), or unlocks it.
-   * Needs MODERATE_CONTENT. Errors: THREAD_NOT_FOUND, PERMISSION_DENIED.
+   * Needs MODERATE_CONTENT.
+   * Errors: THREAD_NOT_FOUND, PERMISSION_DENIED.
    *
    * @generated from rpc tokuly.community.v1.CommunityBoardService.LockThread
    */
@@ -7366,7 +7372,8 @@ export const CommunityBoardService: GenService<{
   },
   /**
    * Follows a thread (notifications about new replies) or stops following.
-   * Members only. Errors: THREAD_NOT_FOUND, NOT_A_MEMBER.
+   * Members only.
+   * Errors: THREAD_NOT_FOUND, NOT_A_MEMBER.
    *
    * @generated from rpc tokuly.community.v1.CommunityBoardService.SetThreadFollow
    */
@@ -7403,8 +7410,8 @@ export const CommunityBoardService: GenService<{
   },
   /**
    * Ends a poll before its deadline. The thread's author or a member with
-   * MODERATE_CONTENT. Errors: THREAD_NOT_FOUND, PERMISSION_DENIED,
-   * POLL_NOT_FOUND.
+   * MODERATE_CONTENT.
+   * Errors: THREAD_NOT_FOUND, PERMISSION_DENIED, POLL_NOT_FOUND.
    *
    * @generated from rpc tokuly.community.v1.CommunityBoardService.ClosePoll
    */
@@ -7434,7 +7441,8 @@ export const CommunityBoardService: GenService<{
     output: typeof CreateReplyResponseSchema;
   },
   /**
-   * One reply. Errors: REPLY_NOT_FOUND, NOT_A_MEMBER.
+   * One reply.
+   * Errors: REPLY_NOT_FOUND, NOT_A_MEMBER.
    *
    * @generated from rpc tokuly.community.v1.CommunityBoardService.GetReply
    */
@@ -7446,8 +7454,9 @@ export const CommunityBoardService: GenService<{
   /**
    * Edits a reply's body; it shows as edited. Author only. What the reply
    * said before stays on file for the staff, and a reply can be edited 30
-   * times. Errors: REPLY_NOT_FOUND, PERMISSION_DENIED, TIMED_OUT,
-   * THREAD_LOCKED, BODY_TOO_LONG, REPLY_EMPTY, TOO_MANY_EDITS, RATE_LIMITED.
+   * times.
+   * Errors: REPLY_NOT_FOUND, PERMISSION_DENIED, TIMED_OUT, THREAD_LOCKED,
+   * BODY_TOO_LONG, REPLY_EMPTY, TOO_MANY_EDITS, RATE_LIMITED.
    *
    * @generated from rpc tokuly.community.v1.CommunityBoardService.UpdateReply
    */
@@ -7596,8 +7605,8 @@ export const CommunityModerationService: GenService<{
   },
   /**
    * Sets a channel's slow mode (0 = off, at most 6 hours).
-   * Needs MANAGE_SAFETY. Errors: CHANNEL_NOT_FOUND, PERMISSION_DENIED,
-   * DURATION_INVALID.
+   * Needs MANAGE_SAFETY.
+   * Errors: CHANNEL_NOT_FOUND, PERMISSION_DENIED, DURATION_INVALID.
    *
    * @generated from rpc tokuly.community.v1.CommunityModerationService.SetSlowMode
    */
@@ -7749,7 +7758,8 @@ export const CommunityEventService: GenService<{
     output: typeof DeleteEventResponseSchema;
   },
   /**
-   * One event. Errors: EVENT_NOT_FOUND, NOT_A_MEMBER.
+   * One event.
+   * Errors: EVENT_NOT_FOUND, NOT_A_MEMBER.
    *
    * @generated from rpc tokuly.community.v1.CommunityEventService.GetEvent
    */
@@ -7761,7 +7771,8 @@ export const CommunityEventService: GenService<{
   /**
    * The community's calendar: events overlapping a time range, earliest
    * first. Without a range: upcoming and running events (or past ones,
-   * latest first). Errors: COMMUNITY_NOT_FOUND, NOT_A_MEMBER, RANGE_INVALID.
+   * latest first).
+   * Errors: COMMUNITY_NOT_FOUND, NOT_A_MEMBER, RANGE_INVALID.
    *
    * @generated from rpc tokuly.community.v1.CommunityEventService.ListEvents
    */
@@ -7810,9 +7821,10 @@ export const CommunityEventService: GenService<{
   /**
    * The code the organiser shows at the venue. It changes every minute or
    * so; attendees enter the one on screen. The organiser, or a member with
-   * MODERATE_CONTENT. Errors: EVENT_NOT_FOUND, PERMISSION_DENIED,
-   * EVENT_CANCELLED, CHECK_IN_CLOSED (opens 1 hour before the start, closes
-   * 6 hours after the end).
+   * MODERATE_CONTENT.
+   * Errors: EVENT_NOT_FOUND, PERMISSION_DENIED, EVENT_CANCELLED,
+   * CHECK_IN_CLOSED (opens 1 hour before the start, closes 6 hours after the
+   * end).
    *
    * @generated from rpc tokuly.community.v1.CommunityEventService.GetCheckInCode
    */
@@ -7838,9 +7850,9 @@ export const CommunityEventService: GenService<{
    * Checks an attendee in by hand (a dead phone): a member who answered
    * that they are going. The organiser confirms that answer and cannot
    * give one for the member. The organiser, or a member with
-   * MODERATE_CONTENT. Errors: EVENT_NOT_FOUND, PERMISSION_DENIED,
-   * MEMBER_NOT_FOUND, NOT_GOING, EVENT_CANCELLED, CHECK_IN_CLOSED,
-   * RATE_LIMITED.
+   * MODERATE_CONTENT.
+   * Errors: EVENT_NOT_FOUND, PERMISSION_DENIED, MEMBER_NOT_FOUND, NOT_GOING,
+   * EVENT_CANCELLED, CHECK_IN_CLOSED, RATE_LIMITED.
    *
    * @generated from rpc tokuly.community.v1.CommunityEventService.CheckInAttendee
    */

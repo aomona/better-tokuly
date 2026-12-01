@@ -113,7 +113,7 @@ const REPORT_CATEGORIES = [
 
 /**
  * `/miniapps/<id>`: an approved mini app in a web view under Tokuly's bar,
- * answering its bridge calls (`docs/miniapps.md`). `path` is a card's page on
+ * answering its bridge calls (`docs/develop/miniapps.md`). `path` is a card's page on
  * its origin; `conversationId` the conversation it was opened from, where a
  * card goes.
  */

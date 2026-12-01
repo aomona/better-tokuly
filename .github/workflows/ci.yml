@@ -14,7 +14,7 @@ on:
 
 # A newer push replaces the run of a pull request's branch. On main a run that started is let
 # finish, and of the pushes waiting behind it only the newest runs next: main always reaches a
-# finished run to tell whether it is green (a release needs one, docs/agents/process.md), and
+# finished run to tell whether it is green (a release needs one, docs/agents/release.md), and
 # the runners still never queue more than one run behind the merges.
 concurrency:
   group: ci-${{ github.ref }}
@@ -217,6 +217,20 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: infra/postgres
+
+  # ── Documentation ───────────────────────────────────────────────────────────
+  # Every relative link and anchor in the Markdown files, and every `docs/….md` path named in the
+  # repository, resolves (tools/ci/doc-links.py). Seconds, no build, on every change: a renamed or
+  # reworded heading breaks links from anywhere.
+  docs-links:
+    name: "Docs: links"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/ci/doc-links.py
 
   # ── Workflows ───────────────────────────────────────────────────────────────
   # zizmor over every workflow and action (.github/zizmor.yml says which audits run). Among
@@ -646,7 +660,7 @@ jobs:
       - uses: $/.github/actions/setup-js
       # Jest's transform cache: without it every file is compiled cold, and the first test of a
       # file that renders pays for the components React Native loads on first use (over 5 s on
-      # a busy runner: #1137's timer test). Main keeps it; every run starts from main's. Jest keys
+      # a busy runner). Main keeps it; every run starts from main's. Jest keys
       # each file by its content and config, not by the transformers' versions: a new lockfile
       # starts from a cold cache.
       - name: Restore jest's cache

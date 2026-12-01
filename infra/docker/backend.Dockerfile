@@ -53,7 +53,7 @@ FROM toolchain AS build
 # `release` for the published images, `ci` for the ones CI tests against
 # (see backend/Cargo.toml).
 ARG PROFILE=release
-# Parallel Rust jobs. The generated API is one crate per package (#1025): its largest compile
+# Parallel Rust jobs. The generated API is one crate per package: its largest compile
 # takes under 2 GiB, so its layer needs no tighter cap on the 16 GiB CI runner.
 ARG CARGO_BUILD_JOBS=default
 COPY --from=planner /recipe.json /recipe.json
@@ -93,7 +93,7 @@ FROM mwader/static-ffmpeg:9.1 AS ffmpeg
 # ONNX Runtime for the stamp cut-out (backend/crates/stamp/src/cutout.rs), the build with the CUDA
 # provider, and the CUDA and cuDNN libraries it loads: NVIDIA ships them as Python wheels, which
 # are the one place to get matching versions of all three. Only the shared libraries are kept.
-# Without a GPU handed to the container they stay unused (docs/configuration.md, "GPU").
+# Without a GPU handed to the container they stay unused (docs/operate/hardware.md, "GPU").
 FROM python:3.12-slim-trixie AS onnxruntime
 ARG ONNXRUNTIME_VERSION=1.32.0
 RUN pip install --no-cache-dir --target /wheels "onnxruntime-gpu[cuda,cudnn]==${ONNXRUNTIME_VERSION}" \

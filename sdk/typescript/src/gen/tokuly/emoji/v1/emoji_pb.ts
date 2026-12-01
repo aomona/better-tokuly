@@ -5,35 +5,39 @@
 // Custom emoji (カスタム絵文字): small images with a `:shortcode:` that work
 // in text, display names and reactions everywhere, like on Misskey.
 //
-// An emoji has a unique name (`a-z`, `0-9`, `_`; 2-32 characters; written
-// `:name:` in text and matched without regard to case), an image made from a
-// media upload (still or animated), a category from the list moderators
-// keep, up to 16 aliases (search words, Japanese and English), an author and
-// a licence note, and two flags: `sensitive` (clients hide it until asked)
-// and `local_only` (never sent to other servers once Tokuly federates).
-//
-// Lifecycle: anyone signed in submits an emoji (PENDING); a moderator
-// approves it (APPROVED: it joins the catalogue) or rejects it with a reason
-// (REJECTED: the author may fix and resubmit). Emoji of trusted submitters
-// and of moderators skip the review. A moderator can take an approved emoji
-// out of the catalogue and put it back (DISABLED), edit or delete any emoji,
-// and add emoji directly. A name is held by every emoji that is not
-// REJECTED.
-//
-// The catalogue is the set of APPROVED emoji. Clients keep a copy: they
-// fetch it once with `GetCatalog`, remember its `version`, and from then on
-// ask `GetCatalogChanges` for what changed, when the realtime topic
-// `emoji:catalog` announces a newer version or when the app starts. The
-// version only ever grows.
-//
-// Images: `CustomEmoji.image.url` is the animated WebP of an animated emoji
-// and the largest still otherwise; `image.variants` are still WebP
-// renditions by longest edge, for small sizes and for users who turned
-// animations off.
-//
-// In decks, recently used lists and `RecordUse`, an emoji is written the way
-// it appears in text: `:name:` for a custom emoji, the character itself for
-// a Unicode emoji.
+// Conventions of this package:
+// - RPCs marked "Public" (reading the catalogue) work without signing in;
+//   every other RPC needs a signed-in caller, and `EmojiAdminService` also the
+//   `moderator` role.
+// - An emoji has a unique name (`a-z`, `0-9`, `_`; 2-32 characters; written
+//   `:name:` in text and matched without regard to case), an image made from a
+//   media upload (still or animated), a category from the list moderators
+//   keep, up to 16 aliases (search words, Japanese and English), an author and
+//   a licence note, and two flags: `sensitive` (clients hide it until asked)
+//   and `local_only` (never sent to other servers once Tokuly federates).
+// - Lifecycle: anyone signed in submits an emoji (PENDING); a moderator
+//   approves it (APPROVED: it joins the catalogue) or rejects it with a reason
+//   (REJECTED: the author may fix and resubmit). Emoji of trusted submitters
+//   and of moderators skip the review. A moderator can take an approved emoji
+//   out of the catalogue and put it back (DISABLED), edit or delete any emoji,
+//   and add emoji directly. A name is held by every emoji that is not
+//   REJECTED.
+// - The catalogue is the set of APPROVED emoji. Clients keep a copy: they
+//   fetch it once with `GetCatalog`, remember its `version`, and from then on
+//   ask `GetCatalogChanges` for what changed, when the realtime topic
+//   `emoji:catalog` announces a newer version or when the app starts. The
+//   version only ever grows.
+// - Images: `CustomEmoji.image.url` is the animated WebP of an animated emoji
+//   and the largest still otherwise; `image.variants` are still WebP
+//   renditions by longest edge, for small sizes and for users who turned
+//   animations off.
+// - In decks, recently used lists and `RecordUse`, an emoji is written the way
+//   it appears in text: `:name:` for a custom emoji, the character itself for
+//   a Unicode emoji.
+// - Lists page with `PageRequest`: 30 per page unless a field says otherwise,
+//   100 at most.
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed
+//   ID), RATE_LIMITED.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -530,8 +534,6 @@ export const ListPopularEmojiResponseSchema: GenMessage<ListPopularEmojiResponse
  */
 export type ListNewestEmojiRequest = Message<"tokuly.emoji.v1.ListNewestEmojiRequest"> & {
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -649,8 +651,6 @@ export type ListAuthorEmojiRequest = Message<"tokuly.emoji.v1.ListAuthorEmojiReq
   userId: string;
 
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 2;
    */
   page?: PageRequest | undefined;
@@ -796,7 +796,7 @@ export const ResetDeckResponseSchema: GenMessage<ResetDeckResponse> = /*@__PURE_
 export type RecordUseRequest = Message<"tokuly.emoji.v1.RecordUseRequest"> & {
   /**
    * `:name:` or a Unicode emoji each. An emoji used several times is listed
-   * once; at most 50.
+   * once.
    *
    * @generated from field: repeated string emojis = 1;
    */
@@ -1010,8 +1010,8 @@ export type CheckNameResponse = Message<"tokuly.emoji.v1.CheckNameResponse"> & {
   name: string;
 
   /**
-   * Why not, when `available` is false: `NAME_INVALID`, `NAME_RESERVED` or
-   * `NAME_TAKEN`.
+   * Why not, when `available` is false: NAME_INVALID, NAME_RESERVED or
+   * NAME_TAKEN.
    *
    * @generated from field: string reason = 3;
    */
@@ -1030,7 +1030,7 @@ export const CheckNameResponseSchema: GenMessage<CheckNameResponse> = /*@__PURE_
  */
 export type SubmitEmojiRequest = Message<"tokuly.emoji.v1.SubmitEmojiRequest"> & {
   /**
-   * 2-32 characters of `a-z`, `0-9` and `_`, with at least one letter or
+   * The name rules are at the top of this file, plus at least one letter or
    * digit. Capitals are accepted and lowered.
    *
    * @generated from field: string name = 1;
@@ -1038,8 +1038,8 @@ export type SubmitEmojiRequest = Message<"tokuly.emoji.v1.SubmitEmojiRequest"> &
   name: string;
 
   /**
-   * A READY upload with `ASSET_PURPOSE_CUSTOM_EMOJI` (or, as before,
-   * `ASSET_PURPOSE_STAMP`) owned by the caller.
+   * A READY upload owned by the caller, with `ASSET_PURPOSE_CUSTOM_EMOJI` or
+   * `ASSET_PURPOSE_STAMP`.
    *
    * @generated from field: string asset_id = 2;
    */
@@ -1053,7 +1053,7 @@ export type SubmitEmojiRequest = Message<"tokuly.emoji.v1.SubmitEmojiRequest"> &
   category: string;
 
   /**
-   * At most 16 search words of 1-32 characters.
+   * Search words, as in `AliasList`.
    *
    * @generated from field: repeated string aliases = 4;
    */
@@ -1206,8 +1206,6 @@ export type ListMySubmissionsRequest = Message<"tokuly.emoji.v1.ListMySubmission
   state: EmojiState;
 
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 2;
    */
   page?: PageRequest | undefined;
@@ -1247,8 +1245,6 @@ export const ListMySubmissionsResponseSchema: GenMessage<ListMySubmissionsRespon
  */
 export type ListReviewQueueRequest = Message<"tokuly.emoji.v1.ListReviewQueueRequest"> & {
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -1377,7 +1373,7 @@ export type ListEmojiRequest = Message<"tokuly.emoji.v1.ListEmojiRequest"> & {
   state: EmojiState;
 
   /**
-   * Part of a name or an alias. At most 64 characters.
+   * Part of a name or an alias.
    *
    * @generated from field: string query = 2;
    */
@@ -1398,8 +1394,6 @@ export type ListEmojiRequest = Message<"tokuly.emoji.v1.ListEmojiRequest"> & {
   authorId: string;
 
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 5;
    */
   page?: PageRequest | undefined;
@@ -1444,8 +1438,8 @@ export type AddEmojiRequest = Message<"tokuly.emoji.v1.AddEmojiRequest"> & {
   name: string;
 
   /**
-   * A READY upload with `ASSET_PURPOSE_CUSTOM_EMOJI` (or, as before,
-   * `ASSET_PURPOSE_STAMP`) owned by the caller.
+   * A READY upload owned by the caller, with `ASSET_PURPOSE_CUSTOM_EMOJI` or
+   * `ASSET_PURPOSE_STAMP`.
    *
    * @generated from field: string asset_id = 2;
    */
@@ -1901,8 +1895,6 @@ export const TrustedSubmitterSchema: GenMessage<TrustedSubmitter> = /*@__PURE__*
  */
 export type ListTrustedSubmittersRequest = Message<"tokuly.emoji.v1.ListTrustedSubmittersRequest"> & {
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -2127,12 +2119,12 @@ export type ImportEntry = Message<"tokuly.emoji.v1.ImportEntry"> & {
   name: string;
 
   /**
-   * For SKIPPED and FAILED entries: `NAME_TAKEN`, `NAME_INVALID`,
-   * `DUPLICATE_NAME` (the pack has the name twice), `NOT_DOWNLOADED` (the
-   * pack says it has no file for it), `FILE_NAME_INVALID`, `FILE_MISSING`,
-   * `FILE_UNREADABLE`, `IMAGE_TOO_LARGE`, `IMAGE_TOO_SMALL`,
-   * `UNSUPPORTED_CONTENT` or another media processing error,
-   * `PROCESSING_TIMEOUT`.
+   * For SKIPPED and FAILED entries: NAME_TAKEN, NAME_INVALID,
+   * DUPLICATE_NAME (the pack has the name twice), NOT_DOWNLOADED (the
+   * pack says it has no file for it), FILE_NAME_INVALID, FILE_MISSING,
+   * FILE_UNREADABLE, IMAGE_TOO_LARGE, IMAGE_TOO_SMALL,
+   * UNSUPPORTED_CONTENT, PROCESSING_FAILED or another media processing
+   * error, PROCESSING_TIMEOUT.
    *
    * @generated from field: string reason = 5;
    */
@@ -2214,8 +2206,8 @@ export type Import = Message<"tokuly.emoji.v1.Import"> & {
   failedCount: number;
 
   /**
-   * Why the whole import failed: `ARCHIVE_INVALID`, `ARCHIVE_TOO_LARGE`,
-   * `META_MISSING`, `META_INVALID`, `TOO_MANY_ENTRIES` or `INTERNAL`.
+   * Why the whole import failed: ARCHIVE_INVALID, ARCHIVE_TOO_LARGE,
+   * META_MISSING, META_INVALID, TOO_MANY_ENTRIES or INTERNAL.
    *
    * @generated from field: string error = 10;
    */
@@ -2307,7 +2299,7 @@ export type GetImportRequest = Message<"tokuly.emoji.v1.GetImportRequest"> & {
   importId: string;
 
   /**
-   * Pages through the entries: default 100, at most 500 per page.
+   * Entries per page: 100 by default, 500 at most.
    *
    * @generated from field: tokuly.common.v1.PageRequest page = 2;
    */
@@ -2353,8 +2345,6 @@ export const GetImportResponseSchema: GenMessage<GetImportResponse> = /*@__PURE_
  */
 export type ListImportsRequest = Message<"tokuly.emoji.v1.ListImportsRequest"> & {
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -2438,7 +2428,7 @@ export type Export = Message<"tokuly.emoji.v1.Export"> & {
   downloadUrl: string;
 
   /**
-   * `INTERNAL` when the export failed.
+   * INTERNAL when the export failed.
    *
    * @generated from field: string error = 8;
    */
@@ -2552,8 +2542,6 @@ export const GetExportResponseSchema: GenMessage<GetExportResponse> = /*@__PURE_
  */
 export type ListExportsRequest = Message<"tokuly.emoji.v1.ListExportsRequest"> & {
   /**
-   * Default 30, at most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -2964,17 +2952,16 @@ export const ExportStatusSchema: GenEnum<ExportStatus> = /*@__PURE__*/
   enumDesc(file_tokuly_emoji_v1_emoji, 5);
 
 /**
- * The catalogue as clients use it, and what each user keeps on top of it.
- * Reading the catalogue works without signing in; decks, recently used
- * emoji and `RecordUse` need an account.
+ * The catalogue as clients use it, and what each user keeps on top of it
+ * (a deck, a recently used list).
  *
  * @generated from service tokuly.emoji.v1.EmojiService
  */
 export const EmojiService: GenService<{
   /**
    * The whole catalogue: every approved emoji (ordered by name), the
-   * categories in display order, and the version to remember.
-   * Errors: `RATE_LIMITED`.
+   * categories in display order, and the version to remember. Public.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.GetCatalog
    */
@@ -2986,8 +2973,8 @@ export const EmojiService: GenService<{
   /**
    * What changed since a version the client holds. When that version is too
    * old to be answered with a difference (or unknown to this server) the
-   * response is the whole catalogue and says so with `full`.
-   * Errors: `VERSION_INVALID`, `RATE_LIMITED`.
+   * response is the whole catalogue and says so with `full`. Public.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.GetCatalogChanges
    */
@@ -3001,7 +2988,7 @@ export const EmojiService: GenService<{
    * first, then names and aliases starting with the query, then those
    * containing it; among equals the more popular emoji wins. Matching ignores
    * case, width and the difference between hiragana and katakana. Without a
-   * query it lists a category. Errors: `QUERY_TOO_LONG`, `RATE_LIMITED`.
+   * query it lists a category. Public. Errors: QUERY_TOO_LONG, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.SearchEmoji
    */
@@ -3014,7 +3001,7 @@ export const EmojiService: GenService<{
    * The emoji the most people used over the last days. A day counts for an
    * emoji only if at least three different people used it that day, and it
    * counts those people, not their uses: the list says what the crowd
-   * likes, and never moves with what one person does.
+   * likes, and never moves with what one person does. Public.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.ListPopularEmoji
    */
@@ -3024,7 +3011,7 @@ export const EmojiService: GenService<{
     output: typeof ListPopularEmojiResponseSchema;
   },
   /**
-   * The emoji that joined the catalogue last, newest first.
+   * The emoji that joined the catalogue last, newest first. Public.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.ListNewestEmoji
    */
@@ -3034,9 +3021,9 @@ export const EmojiService: GenService<{
     output: typeof ListNewestEmojiResponseSchema;
   },
   /**
-   * One emoji with author, licence and usage. Approved emoji are public; an
-   * emoji in another state is visible to its author and to moderators.
-   * Errors: `EMOJI_NOT_FOUND`, `RATE_LIMITED`.
+   * One emoji with author, licence and usage. Public for an approved emoji;
+   * an emoji in another state is visible to its author and to moderators.
+   * Errors: EMOJI_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.GetEmoji
    */
@@ -3047,6 +3034,7 @@ export const EmojiService: GenService<{
   },
   /**
    * The categories in display order, with how many approved emoji each holds.
+   * Public.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.ListCategories
    */
@@ -3058,7 +3046,7 @@ export const EmojiService: GenService<{
   /**
    * The approved emoji credited to one user, newest first. An emoji stays
    * listed whatever becomes of its author's account, until the account is
-   * deleted and the credit with it. Errors: `RATE_LIMITED`.
+   * deleted and the credit with it. Public. Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.ListAuthorEmoji
    */
@@ -3079,9 +3067,9 @@ export const EmojiService: GenService<{
     output: typeof GetDeckResponseSchema;
   },
   /**
-   * Replaces the caller's deck. At most 100 items, no duplicates; a custom
-   * emoji must be in the catalogue unless it already was in the deck.
-   * Errors: `DECK_TOO_LONG`, `DECK_ITEM_INVALID`, `EMOJI_NOT_FOUND`, `RATE_LIMITED`.
+   * Replaces the caller's deck. No duplicates; a custom emoji must be in the
+   * catalogue unless it already was in the deck.
+   * Errors: DECK_ITEM_INVALID, EMOJI_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.SetDeck
    */
@@ -3092,7 +3080,7 @@ export const EmojiService: GenService<{
   },
   /**
    * Forgets the caller's deck: they are back on the default one.
-   * Errors: `RATE_LIMITED`.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.ResetDeck
    */
@@ -3104,9 +3092,9 @@ export const EmojiService: GenService<{
   /**
    * Reports emoji the caller just used (in a message, a reaction, a name),
    * so they show up under "recently used" and count towards "popular".
-   * Clients collect uses and report them in batches of at most 50. Items
-   * that are no emoji and custom emoji that are not in the catalogue are
-   * ignored. Errors: `TOO_MANY_ITEMS`, `RATE_LIMITED`.
+   * Clients collect uses and report them in batches. Items that are no emoji
+   * and custom emoji that are not in the catalogue are ignored.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.RecordUse
    */
@@ -3126,7 +3114,7 @@ export const EmojiService: GenService<{
     output: typeof ListRecentEmojiResponseSchema;
   },
   /**
-   * Empties the caller's recently used list. Errors: `RATE_LIMITED`.
+   * Empties the caller's recently used list. Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiService.ClearRecentEmoji
    */
@@ -3139,13 +3127,12 @@ export const EmojiService: GenService<{
   serviceDesc(file_tokuly_emoji_v1_emoji, 0);
 
 /**
- * Submitting emoji and following one's own submissions. Every RPC needs an
- * account.
+ * Submitting emoji and following one's own submissions.
  *
  * The picture is a media upload with `ASSET_PURPOSE_CUSTOM_EMOJI` (a still
  * PNG, WebP, JPEG or GIF, or an animated GIF, APNG or WebP) that finished
- * processing; uploads made with `ASSET_PURPOSE_STAMP`, the purpose emoji
- * used before, are still taken. While an emoji exists it keeps its upload in use.
+ * processing; an upload made with `ASSET_PURPOSE_STAMP` is taken too. While an
+ * emoji exists it keeps its upload in use.
  *
  * @generated from service tokuly.emoji.v1.EmojiSubmissionService
  */
@@ -3163,7 +3150,7 @@ export const EmojiSubmissionService: GenService<{
   },
   /**
    * Whether a name could be submitted right now, for forms that check while
-   * the user types. Errors: `RATE_LIMITED`.
+   * the user types. Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiSubmissionService.CheckName
    */
@@ -3175,11 +3162,11 @@ export const EmojiSubmissionService: GenService<{
   /**
    * Submits an emoji. It waits for review (PENDING) unless the caller is a
    * trusted submitter or a moderator, whose emoji are approved at once.
-   * Errors: `NAME_INVALID`, `NAME_RESERVED`, `NAME_TAKEN`, `ASSET_NOT_FOUND`,
-   * `ASSET_WRONG_PURPOSE`, `ASSET_NOT_READY`, `ASSET_FAILED`,
-   * `ASSET_NOT_IMAGE`, `IMAGE_TOO_LARGE`, `IMAGE_TOO_SMALL`,
-   * `CATEGORY_NOT_FOUND`, `ALIASES_INVALID`, `LICENSE_TOO_LONG`,
-   * `TOO_MANY_PENDING`, `RATE_LIMITED`.
+   * Errors: NAME_INVALID, NAME_RESERVED, NAME_TAKEN, ASSET_NOT_FOUND,
+   * ASSET_WRONG_PURPOSE, ASSET_NOT_READY, ASSET_FAILED,
+   * ASSET_NOT_IMAGE, IMAGE_TOO_LARGE, IMAGE_TOO_SMALL,
+   * CATEGORY_NOT_FOUND, ALIASES_INVALID, LICENSE_TOO_LONG,
+   * TOO_MANY_PENDING, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiSubmissionService.SubmitEmoji
    */
@@ -3192,7 +3179,7 @@ export const EmojiSubmissionService: GenService<{
    * Changes one of the caller's emoji that is PENDING or REJECTED. A
    * rejected emoji is submitted again by this (it counts towards the limit
    * of waiting submissions and must find its name still free).
-   * Errors: `EMOJI_NOT_FOUND`, `EMOJI_NOT_EDITABLE`, and everything
+   * Errors: EMOJI_NOT_FOUND, EMOJI_NOT_EDITABLE, and everything
    * `SubmitEmoji` can return.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiSubmissionService.UpdateSubmission
@@ -3205,7 +3192,7 @@ export const EmojiSubmissionService: GenService<{
   /**
    * Deletes one of the caller's emoji that is PENDING or REJECTED. An
    * approved emoji belongs to everyone who uses it: ask a moderator.
-   * Errors: `EMOJI_NOT_FOUND`, `EMOJI_NOT_WITHDRAWABLE`.
+   * Errors: EMOJI_NOT_FOUND, EMOJI_NOT_WITHDRAWABLE.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiSubmissionService.WithdrawSubmission
    */
@@ -3231,15 +3218,15 @@ export const EmojiSubmissionService: GenService<{
 /**
  * What moderators do: review, direct edits, categories, trusted submitters,
  * and the import and export of whole sets. Every RPC requires the
- * `moderator` role (`FORBIDDEN` otherwise; admins hold every role).
+ * `moderator` role (FORBIDDEN otherwise; admins hold every role).
  *
  * `emoji_id` fields accept an emoji ID or the name of an emoji that is not
  * REJECTED.
  *
  * Decisions that tell the author (approve, reject, disable, enable) are
- * limited to 30 an hour per emoji, and changes of one user's trusted flag
- * to 10 an hour (`RATE_LIMITED`): a moderator's tools must not become a way
- * to flood someone with notifications.
+ * limited per emoji, and changes of one user's trusted flag per user
+ * (RATE_LIMITED): a moderator's tools must not become a way to flood someone
+ * with notifications.
  *
  * @generated from service tokuly.emoji.v1.EmojiAdminService
  */
@@ -3257,8 +3244,8 @@ export const EmojiAdminService: GenService<{
   /**
    * Puts a PENDING emoji into the catalogue and tells its author. A REJECTED
    * emoji can be approved too (a moderator changed their mind) if its name is
-   * still free. Errors: `EMOJI_NOT_FOUND`, `EMOJI_NOT_REVIEWABLE`,
-   * `NAME_TAKEN`, `RATE_LIMITED`.
+   * still free. Errors: EMOJI_NOT_FOUND, EMOJI_NOT_REVIEWABLE,
+   * NAME_TAKEN, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.ApproveEmoji
    */
@@ -3269,8 +3256,8 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Declines a PENDING emoji and tells its author why.
-   * Errors: `EMOJI_NOT_FOUND`, `EMOJI_NOT_REVIEWABLE`, `REASON_INVALID`,
-   * `RATE_LIMITED`.
+   * Errors: EMOJI_NOT_FOUND, EMOJI_NOT_REVIEWABLE, REASON_INVALID,
+   * RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.RejectEmoji
    */
@@ -3281,7 +3268,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Every emoji, in any state, newest first; filtered by state, category,
-   * author and a part of the name or an alias. Errors: `QUERY_TOO_LONG`.
+   * author and a part of the name or an alias.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.ListEmoji
    */
@@ -3293,8 +3280,8 @@ export const EmojiAdminService: GenService<{
   /**
    * Adds an emoji straight to the catalogue, from an upload of the caller.
    * Reserved names are allowed here. Errors: the validation errors of
-   * `SubmitEmoji` (without `NAME_RESERVED` and `TOO_MANY_PENDING`),
-   * `USER_NOT_FOUND` (the credited author).
+   * `SubmitEmoji` (without NAME_RESERVED and TOO_MANY_PENDING),
+   * USER_NOT_FOUND (the credited author).
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.AddEmoji
    */
@@ -3306,7 +3293,7 @@ export const EmojiAdminService: GenService<{
   /**
    * Changes an emoji in any state: name, picture, category, aliases,
    * licence, flags, credited author. Decks and recently used lists follow a
-   * rename. Errors: `EMOJI_NOT_FOUND`, `USER_NOT_FOUND`, and the validation
+   * rename. Errors: EMOJI_NOT_FOUND, USER_NOT_FOUND, and the validation
    * errors of `AddEmoji`.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.UpdateEmoji
@@ -3318,8 +3305,8 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Takes an APPROVED emoji out of the catalogue. It keeps its name and can
-   * be enabled again. Errors: `EMOJI_NOT_FOUND`, `EMOJI_NOT_APPROVED`,
-   * `REASON_INVALID`, `RATE_LIMITED`.
+   * be enabled again. Errors: EMOJI_NOT_FOUND, EMOJI_NOT_APPROVED,
+   * REASON_INVALID, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.DisableEmoji
    */
@@ -3330,7 +3317,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Puts a DISABLED emoji back into the catalogue.
-   * Errors: `EMOJI_NOT_FOUND`, `EMOJI_NOT_DISABLED`, `RATE_LIMITED`.
+   * Errors: EMOJI_NOT_FOUND, EMOJI_NOT_DISABLED, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.EnableEmoji
    */
@@ -3341,7 +3328,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Deletes an emoji in any state for good; its name becomes free and its
-   * upload is released. Errors: `EMOJI_NOT_FOUND`.
+   * upload is released. Errors: EMOJI_NOT_FOUND.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.DeleteEmoji
    */
@@ -3352,8 +3339,8 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Applies one change to up to 200 emoji at once. IDs that match no emoji
-   * are skipped. Errors: `EMOJI_IDS_INVALID`, `CHANGE_REQUIRED`,
-   * `CATEGORY_NOT_FOUND`, `ALIASES_INVALID`, `LICENSE_TOO_LONG`.
+   * are skipped. Errors: EMOJI_IDS_INVALID, CHANGE_REQUIRED,
+   * CATEGORY_NOT_FOUND, ALIASES_INVALID, LICENSE_TOO_LONG.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.BulkUpdateEmoji
    */
@@ -3363,7 +3350,7 @@ export const EmojiAdminService: GenService<{
     output: typeof BulkUpdateEmojiResponseSchema;
   },
   /**
-   * Deletes up to 200 emoji at once. Errors: `EMOJI_IDS_INVALID`.
+   * Deletes up to 200 emoji at once. Errors: EMOJI_IDS_INVALID.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.BulkDeleteEmoji
    */
@@ -3374,7 +3361,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Flags a user as a trusted submitter (their emoji are approved without
-   * review) or removes the flag. Errors: `USER_NOT_FOUND`, `RATE_LIMITED`.
+   * review) or removes the flag. Errors: USER_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.SetSubmitterTrusted
    */
@@ -3395,7 +3382,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Adds a category at the end of the list. Errors:
-   * `CATEGORY_NAME_INVALID`, `CATEGORY_EXISTS`, `TOO_MANY_CATEGORIES`.
+   * CATEGORY_NAME_INVALID, CATEGORY_EXISTS, TOO_MANY_CATEGORIES.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.CreateCategory
    */
@@ -3405,8 +3392,8 @@ export const EmojiAdminService: GenService<{
     output: typeof CreateCategoryResponseSchema;
   },
   /**
-   * Renames a category; its emoji follow. Errors: `CATEGORY_NOT_FOUND`,
-   * `CATEGORY_NAME_INVALID`, `CATEGORY_EXISTS`.
+   * Renames a category; its emoji follow. Errors: CATEGORY_NOT_FOUND,
+   * CATEGORY_NAME_INVALID, CATEGORY_EXISTS.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.RenameCategory
    */
@@ -3416,7 +3403,7 @@ export const EmojiAdminService: GenService<{
     output: typeof RenameCategoryResponseSchema;
   },
   /**
-   * Sets the display order of all categories. Errors: `ORDER_MISMATCH`
+   * Sets the display order of all categories. Errors: ORDER_MISMATCH
    * (the list is not exactly the existing categories).
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.ReorderCategories
@@ -3428,7 +3415,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * Deletes a category. Its emoji move to another category, or lose theirs.
-   * Errors: `CATEGORY_NOT_FOUND` (also for the category to move to).
+   * Errors: CATEGORY_NOT_FOUND (also for the category to move to).
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.DeleteCategory
    */
@@ -3443,8 +3430,8 @@ export const EmojiAdminService: GenService<{
    * uploaded by the caller with `ASSET_PURPOSE_CHAT_FILE`. The import runs
    * in the background; imported emoji are approved at once. Follow it with
    * `GetImport` or the `import_updated` realtime event.
-   * Errors: `ASSET_NOT_FOUND`, `ASSET_WRONG_PURPOSE`, `ASSET_NOT_READY`,
-   * `ASSET_FAILED`, `ARCHIVE_TOO_LARGE`, `CATEGORY_NAME_INVALID`, `RATE_LIMITED`.
+   * Errors: ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE, ASSET_NOT_READY,
+   * ASSET_FAILED, ARCHIVE_TOO_LARGE, CATEGORY_NAME_INVALID, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.StartImport
    */
@@ -3455,7 +3442,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * An import with the outcome of each entry of the pack, in pack order.
-   * Errors: `IMPORT_NOT_FOUND`.
+   * Errors: IMPORT_NOT_FOUND.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.GetImport
    */
@@ -3479,7 +3466,7 @@ export const EmojiAdminService: GenService<{
    * same format. The pictures are the processed renditions (WebP), which
    * carry none of the metadata an upload may hold. The export runs
    * in the background; follow it with `GetExport` or the `export_updated`
-   * realtime event. Errors: `CATEGORY_NOT_FOUND`, `RATE_LIMITED`.
+   * realtime event. Errors: CATEGORY_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.StartExport
    */
@@ -3490,7 +3477,7 @@ export const EmojiAdminService: GenService<{
   },
   /**
    * An export; once READY it carries a download link.
-   * Errors: `EXPORT_NOT_FOUND`.
+   * Errors: EXPORT_NOT_FOUND.
    *
    * @generated from rpc tokuly.emoji.v1.EmojiAdminService.GetExport
    */

@@ -84,7 +84,7 @@ connectrpc = { version = "0.9.1", features = ["axum", "server", "client"] }
 connectrpc-build = "0.9.0"
 buffa = { version = "0.9.2", features = ["json"] }
 buffa-types = { version = "0.9.2", features = ["json", "chrono"] }
-# Request validation from the protos' `buf.validate` rules (docs/validation.md). Generated code
+# Request validation from the protos' `buf.validate` rules (docs/develop/validation.md). Generated code
 # and runtime must match buffa and connectrpc exactly: bump them together.
 protovalidate-buffa = "=0.8.0"
 protoc-gen-protovalidate-buffa = "=0.11.0"

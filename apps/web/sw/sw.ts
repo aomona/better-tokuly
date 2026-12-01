@@ -244,7 +244,7 @@ async function clearOfflineData(event: ExtendableEvent): Promise<void> {
 // ── 3. Push ─────────────────────────────────────────────────────────
 
 /*
- * The payload is a declarative push message (docs/events/notify.md):
+ * The payload is a declarative push message (docs/domains/notify.md):
  *   { web_push: 8030,
  *     notification: { title, body, lang, navigate, tag, image, timestamp, requireInteraction,
  *                     data: { id, kind, category, path, extra, urgent } },

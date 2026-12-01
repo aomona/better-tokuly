@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The local Android emulator (needs /dev/kvm; the container has it since 2026-11-26).
+# The local Android emulator (needs /dev/kvm; the dev container has it).
 # Same device as CI: API 34, google_apis, x86_64, Pixel 6, headless, software GPU.
 #   android.sh start | stop | status | env | locale <ja-JP|en-US> | shot <file.png>
 #   android.sh use <command…>   run a command (an APK install, a Maestro run) holding the emulator alone;

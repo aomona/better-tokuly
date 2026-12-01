@@ -1,5 +1,5 @@
 # The third-party notices of what the server ships (`cargo about generate`, CI and the
-# release archives; see docs/third-party.md). The licences match deny.toml's allow-list and
+# release archives; see docs/operate/third-party.md). The licences match deny.toml's allow-list and
 # exceptions: a crate under another licence fails here as it fails there.
 accepted = [
   "MIT",

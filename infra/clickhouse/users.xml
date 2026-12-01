@@ -1,4 +1,4 @@
-<!-- What one query may use (docs/memory.md): spills to disk instead of failing on a small machine. -->
+<!-- What one query may use (docs/operate/hardware.md): spills to disk instead of failing on a small machine. -->
 <clickhouse>
     <profiles>
         <default>

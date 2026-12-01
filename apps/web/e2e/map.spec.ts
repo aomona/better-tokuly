@@ -1381,7 +1381,7 @@ test("when the browser cannot save the choice, sharing still starts and says it 
 });
 
 // A read answered before a push and landing after it does not undo the push
-// (`docs/realtime-consistency.md`, rule 2): what ended does not come back with
+// (`docs/domains/realtime.md#client-contract`, rule 2): what ended does not come back with
 // where the people in it are.
 
 /** Two friends of `me`, friends with each other, side by side long enough to be a gathering. */

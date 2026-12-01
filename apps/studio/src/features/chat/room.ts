@@ -38,7 +38,7 @@ export function useRealtimeStats(streamId: string, enabled: boolean) {
  * Keeps an open stream current while the studio shows it: subscribes to its
  * topic and applies what is pushed (numbers, chat, pins, settings, the end),
  * and reads the stream, its chat, its totals and its polls again whenever the
- * subscription is in effect anew (`docs/realtime-consistency.md`).
+ * subscription is in effect anew (`docs/domains/realtime.md#client-contract`).
  */
 export function useStudioRoom(stream: live.Stream): void {
   const queryClient = useQueryClient();

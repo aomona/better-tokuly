@@ -61,6 +61,8 @@ A document states the rule that explains them.
   `#web`, `#mobile` and `#ci`; `docs/develop/backend/cross-domain.md#dead-letters`,
   `#changing-a-payload` and `#realtime-pushes`; `docs/develop/backend/database.md#after-a-release`;
   `docs/agents/release.md#freezing-migrations`; `CONTRIBUTING.md#pull-requests`.
+- `tools/ci/doc-links.py` (CI job "Docs: links") fails on a relative link or anchor in a Markdown file, or a
+  `docs/….md` path in a comment or workflow, that resolves to nothing; run it after moving or renaming a doc or heading.
 - Code is referenced as `crates/foo/src/bar.rs`, without line numbers.
 - Every command, path, setting, route, topic and number is checked against the
   code before it is written; what cannot be verified is not written.

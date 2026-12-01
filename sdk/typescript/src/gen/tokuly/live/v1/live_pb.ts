@@ -44,6 +44,11 @@
 // stream; guests included for public ones). Offsets (`offset_ms`) are
 // positions on the stream's media timeline, counted from the moment it went
 // live, so chat lines up with the archive.
+//
+// Reasons every RPC may return besides its own: INVALID_ID (a malformed ID),
+// INVALID_CURSOR (a page cursor the server did not issue), RATE_LIMITED.
+//
+// Rules, events and notifications of the domain: `docs/domains/live.md`.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -556,6 +561,8 @@ export const StreamSchema: GenMessage<Stream> = /*@__PURE__*/
   messageDesc(file_tokuly_live_v1_live, 5);
 
 /**
+ * Wrapper so "replace the tags" can be told apart from "leave them".
+ *
  * @generated from message tokuly.live.v1.TagList
  */
 export type TagList = Message<"tokuly.live.v1.TagList"> & {
@@ -5531,12 +5538,12 @@ export const AlertKindSchema: GenEnum<AlertKind> = /*@__PURE__*/
 export const LiveStreamService: GenService<{
   /**
    * Creates a stream on one of the caller's channels (their default channel
-   * when `channel_id` is empty). Errors: CHANNEL_NOT_FOUND,
-   * CHANNEL_REQUIRED (the caller has no channel yet), STREAM_LIMIT_REACHED,
-   * TITLE_INVALID, DESCRIPTION_TOO_LONG, TAGS_INVALID, GAME_INVALID,
-   * CATEGORY_INVALID, VISIBILITY_INVALID, SCHEDULE_INVALID,
-   * CHAT_SETTINGS_INVALID, ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
-   * ASSET_NOT_READY, ASSET_NOT_IMAGE, RATE_LIMITED.
+   * when `channel_id` is empty).
+   * Errors: CHANNEL_NOT_FOUND, CHANNEL_REQUIRED (the caller has no channel
+   * yet), STREAM_LIMIT_REACHED, TITLE_INVALID, DESCRIPTION_TOO_LONG,
+   * TAGS_INVALID, GAME_INVALID, CATEGORY_INVALID, VISIBILITY_INVALID,
+   * SCHEDULE_INVALID, CHAT_SETTINGS_INVALID, ASSET_NOT_FOUND,
+   * ASSET_WRONG_PURPOSE, ASSET_NOT_READY, ASSET_NOT_IMAGE.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.CreateStream
    */
@@ -5549,8 +5556,8 @@ export const LiveStreamService: GenService<{
    * Changes a stream of the caller. Unset fields stay as they are. The
    * schedule and `auto_start` can only change before the stream is on air;
    * an ended stream keeps accepting title, description and visibility.
-   * Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED, RATE_LIMITED, plus
-   * the validation errors of CreateStream.
+   * Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED, plus the validation
+   * errors of CreateStream.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.UpdateStream
    */
@@ -5575,7 +5582,8 @@ export const LiveStreamService: GenService<{
   },
   /**
    * One stream as the caller sees it, with playback URLs while it can be
-   * watched. Anonymous callers allowed. Errors: STREAM_NOT_FOUND.
+   * watched. Anonymous callers allowed.
+   * Errors: STREAM_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.GetStream
    */
@@ -5642,8 +5650,9 @@ export const LiveStreamService: GenService<{
   },
   /**
    * Where and with which key the encoder of a stream of the caller
-   * publishes. Errors: STREAM_NOT_FOUND, STREAM_ENDED,
-   * MEDIA_SERVER_NOT_CONFIGURED (unavailable).
+   * publishes.
+   * Errors: STREAM_NOT_FOUND, STREAM_ENDED, MEDIA_SERVER_NOT_CONFIGURED
+   * (unavailable).
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.GetIngestInfo
    */
@@ -5654,7 +5663,8 @@ export const LiveStreamService: GenService<{
   },
   /**
    * Replaces the stream key; an encoder publishing with the old one is
-   * disconnected. Errors: STREAM_NOT_FOUND, STREAM_ENDED, RATE_LIMITED.
+   * disconnected.
+   * Errors: STREAM_NOT_FOUND, STREAM_ENDED.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.RotateStreamKey
    */
@@ -5665,8 +5675,8 @@ export const LiveStreamService: GenService<{
   },
   /**
    * Puts a stream on air whose encoder is connected (needed with
-   * `auto_start` off; a no-op when it already is live). Errors:
-   * STREAM_NOT_FOUND, STREAM_ENDED, ENCODER_NOT_CONNECTED,
+   * `auto_start` off; a no-op when it already is live).
+   * Errors: STREAM_NOT_FOUND, STREAM_ENDED, ENCODER_NOT_CONNECTED,
    * MEDIA_SERVER_NOT_CONFIGURED (unavailable).
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.StartStream
@@ -5679,7 +5689,8 @@ export const LiveStreamService: GenService<{
   /**
    * Ends a stream of the caller: viewers are told, the encoder is
    * disconnected and, with `auto_archive`, the archive is produced. Ending
-   * a stream that never went on air cancels it. Errors: STREAM_NOT_FOUND.
+   * a stream that never went on air cancels it.
+   * Errors: STREAM_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.EndStream
    */
@@ -5690,7 +5701,8 @@ export const LiveStreamService: GenService<{
   },
   /**
    * Asks for (or cancels) a `live.reminder` notification when the stream
-   * starts. Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED, RATE_LIMITED.
+   * starts.
+   * Errors: STREAM_NOT_FOUND, STREAM_ALREADY_STARTED.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.SetReminder
    */
@@ -5704,7 +5716,8 @@ export const LiveStreamService: GenService<{
    * the viewer in the audience (viewer count, the streamer's viewer list),
    * measures watch time and renews the playback token. Anonymous callers
    * allowed (pass a stable `client_id`); only a few guests per network
-   * address are counted. Errors: STREAM_NOT_FOUND, RATE_LIMITED.
+   * address are counted.
+   * Errors: STREAM_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.ReportWatching
    */
@@ -5715,7 +5728,8 @@ export const LiveStreamService: GenService<{
   },
   /**
    * Signed-in viewers watching right now, for the streamer and the
-   * channel's moderators. Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
+   * channel's moderators.
+   * Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.ListViewers
    */
@@ -5728,12 +5742,11 @@ export const LiveStreamService: GenService<{
    * Sends the audience of the caller's live stream to another stream that
    * is on air: viewers receive `LiveEvent.raid` with the target, the target
    * chat a system message, and the caller's stream ends. Viewers in a block
-   * with the target's streamer are neither told nor moved. Errors:
-   * STREAM_NOT_FOUND, STREAM_NOT_LIVE, RAID_TARGET_NOT_FOUND,
-   * RAID_TARGET_NOT_LIVE, RAID_SELF, RAID_REFUSED (the target's channel
-   * takes no raids from the caller, see `RaidSettings`),
-   * RAID_LIMIT_REACHED (the target's channel was raided as often as the
-   * server allows in an hour), RATE_LIMITED.
+   * with the target's streamer are neither told nor moved.
+   * Errors: STREAM_NOT_FOUND, STREAM_NOT_LIVE, RAID_TARGET_NOT_FOUND,
+   * RAID_TARGET_NOT_LIVE, RAID_SELF, RAID_REFUSED (the target's channel takes
+   * no raids from the caller, see `RaidSettings`), RAID_LIMIT_REACHED (the
+   * target's channel was raided as often as the server allows in an hour).
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.RaidStream
    */
@@ -5743,7 +5756,8 @@ export const LiveStreamService: GenService<{
     output: typeof RaidStreamResponseSchema;
   },
   /**
-   * Who may raid a channel of the caller. Errors: CHANNEL_NOT_FOUND.
+   * Who may raid a channel of the caller.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.GetRaidSettings
    */
@@ -5753,8 +5767,8 @@ export const LiveStreamService: GenService<{
     output: typeof GetRaidSettingsResponseSchema;
   },
   /**
-   * Changes who may raid a channel of the caller. Errors: CHANNEL_NOT_FOUND,
-   * RAID_POLICY_INVALID, RATE_LIMITED.
+   * Changes who may raid a channel of the caller.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveStreamService.SetRaidSettings
    */
@@ -5774,11 +5788,11 @@ export const LiveStreamService: GenService<{
 export const LiveChatService: GenService<{
   /**
    * Posts a text message (1-200 characters) or a stamp to a stream that is
-   * upcoming or on air. Errors: STREAM_NOT_FOUND, STREAM_ENDED,
-   * CHAT_DISABLED, CHAT_NOT_ALLOWED (a block between caller and streamer),
-   * CHAT_BANNED, CHAT_TIMED_OUT, MEMBERS_ONLY, SUBSCRIBERS_ONLY,
-   * MESSAGE_INVALID, MESSAGE_BLOCKED (banned word), LINKS_NOT_ALLOWED,
-   * STAMPS_DISABLED, STAMP_NOT_USABLE, SLOW_MODE, RATE_LIMITED.
+   * upcoming or on air.
+   * Errors: STREAM_NOT_FOUND, STREAM_ENDED, CHAT_DISABLED, CHAT_NOT_ALLOWED (a
+   * block between caller and streamer), CHAT_BANNED, CHAT_TIMED_OUT,
+   * MEMBERS_ONLY, SUBSCRIBERS_ONLY, MESSAGE_INVALID, MESSAGE_BLOCKED (banned
+   * word), LINKS_NOT_ALLOWED, STAMPS_DISABLED, STAMP_NOT_USABLE, SLOW_MODE.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.SendChatMessage
    */
@@ -5801,8 +5815,8 @@ export const LiveChatService: GenService<{
   /**
    * Chat replay for an archive: the messages whose offset lies in
    * `[from_offset_ms, to_offset_ms)`, in order. Name the stream or its
-   * archive video. Anonymous callers allowed. Errors: STREAM_NOT_FOUND,
-   * REPLAY_RANGE_INVALID.
+   * archive video. Anonymous callers allowed.
+   * Errors: STREAM_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.ListChatReplay
    */
@@ -5815,8 +5829,8 @@ export const LiveChatService: GenService<{
    * Deletes a message: its author, the streamer or a moderator. Gift
    * messages can only be removed by the streamer or a moderator, and the
    * streamer's own messages only by the streamer. A deleted message leaves
-   * the chat but can still be reported. Errors: MESSAGE_NOT_FOUND,
-   * NOT_A_MODERATOR, CANNOT_MODERATE_STREAMER, RATE_LIMITED.
+   * the chat but can still be reported.
+   * Errors: MESSAGE_NOT_FOUND, NOT_A_MODERATOR, CANNOT_MODERATE_STREAMER.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.DeleteChatMessage
    */
@@ -5827,7 +5841,8 @@ export const LiveChatService: GenService<{
   },
   /**
    * Pins a message at the top of the chat (replacing the pinned one).
-   * Streamer and moderators. Errors: MESSAGE_NOT_FOUND, NOT_A_MODERATOR.
+   * Streamer and moderators.
+   * Errors: MESSAGE_NOT_FOUND, NOT_A_MODERATOR.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.PinChatMessage
    */
@@ -5837,7 +5852,8 @@ export const LiveChatService: GenService<{
     output: typeof PinChatMessageResponseSchema;
   },
   /**
-   * Removes the pinned message. Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
+   * Removes the pinned message.
+   * Errors: STREAM_NOT_FOUND, NOT_A_MODERATOR.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.UnpinChatMessage
    */
@@ -5848,8 +5864,8 @@ export const LiveChatService: GenService<{
   },
   /**
    * Changes the chat rules of a stream (closing it included). Streamer
-   * only. Errors: STREAM_NOT_FOUND, NOT_THE_STREAMER, CHAT_SETTINGS_INVALID,
-   * RATE_LIMITED.
+   * only.
+   * Errors: STREAM_NOT_FOUND, NOT_THE_STREAMER, CHAT_SETTINGS_INVALID.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.UpdateChatSettings
    */
@@ -5860,7 +5876,8 @@ export const LiveChatService: GenService<{
   },
   /**
    * The words that may not appear in the chat of a channel's streams.
-   * Streamer and moderators. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
+   * Streamer and moderators.
+   * Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.GetBannedWords
    */
@@ -5871,8 +5888,8 @@ export const LiveChatService: GenService<{
   },
   /**
    * Replaces a channel's banned words (at most 200, each up to 30
-   * characters). Streamer only. Errors: CHANNEL_NOT_FOUND,
-   * BANNED_WORDS_INVALID.
+   * characters). Streamer only.
+   * Errors: CHANNEL_NOT_FOUND, BANNED_WORDS_INVALID.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.SetBannedWords
    */
@@ -5885,8 +5902,9 @@ export const LiveChatService: GenService<{
    * Keeps a user out of the chat of a channel's streams: for
    * `duration_seconds` (a timeout, 10 s to 14 days) or for good (0 = ban).
    * Streamer and moderators; moderators cannot restrict each other or the
-   * streamer. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR, USER_NOT_FOUND,
-   * CANNOT_RESTRICT, RESTRICTION_INVALID, RATE_LIMITED.
+   * streamer.
+   * Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR, USER_NOT_FOUND,
+   * CANNOT_RESTRICT, RESTRICTION_INVALID.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.RestrictChatUser
    */
@@ -5896,7 +5914,8 @@ export const LiveChatService: GenService<{
     output: typeof RestrictChatUserResponseSchema;
   },
   /**
-   * Lifts a timeout or ban. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
+   * Lifts a timeout or ban.
+   * Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.UnrestrictChatUser
    */
@@ -5907,7 +5926,8 @@ export const LiveChatService: GenService<{
   },
   /**
    * Timeouts and bans in force on a channel, newest first. Streamer and
-   * moderators. Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
+   * moderators.
+   * Errors: CHANNEL_NOT_FOUND, NOT_A_MODERATOR.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.ListChatRestrictions
    */
@@ -5919,9 +5939,9 @@ export const LiveChatService: GenService<{
   /**
    * Appoints a moderator of a channel's chats (at most 50): a subscriber
    * of the channel or a friend of the streamer. Streamer only. The user is
-   * notified (`live.moderator`). Errors: CHANNEL_NOT_FOUND, USER_NOT_FOUND,
-   * MODERATOR_NOT_ELIGIBLE, MODERATOR_LIMIT_REACHED, CANNOT_MODERATE_SELF,
-   * RATE_LIMITED.
+   * notified (`live.moderator`).
+   * Errors: CHANNEL_NOT_FOUND, USER_NOT_FOUND, MODERATOR_NOT_ELIGIBLE,
+   * MODERATOR_LIMIT_REACHED, CANNOT_MODERATE_SELF.
    *
    * @generated from rpc tokuly.live.v1.LiveChatService.AddModerator
    */
@@ -5964,8 +5984,9 @@ export const LivePollService: GenService<{
   /**
    * Opens a poll: a question (1-100 characters), 2 to 5 options (1-50
    * characters each) and a duration of 15 s to 30 min. One poll per stream
-   * is open at a time. Errors: STREAM_NOT_FOUND, STREAM_ENDED,
-   * NOT_A_MODERATOR, POLL_INVALID, POLL_ALREADY_OPEN, RATE_LIMITED.
+   * is open at a time.
+   * Errors: STREAM_NOT_FOUND, STREAM_ENDED, NOT_A_MODERATOR, POLL_INVALID,
+   * POLL_ALREADY_OPEN.
    *
    * @generated from rpc tokuly.live.v1.LivePollService.CreatePoll
    */
@@ -5975,8 +5996,8 @@ export const LivePollService: GenService<{
     output: typeof CreatePollResponseSchema;
   },
   /**
-   * Casts the caller's one vote. Errors: POLL_NOT_FOUND, POLL_CLOSED,
-   * POLL_OPTION_INVALID, ALREADY_VOTED, RATE_LIMITED.
+   * Casts the caller's one vote.
+   * Errors: POLL_NOT_FOUND, POLL_CLOSED, POLL_OPTION_INVALID, ALREADY_VOTED.
    *
    * @generated from rpc tokuly.live.v1.LivePollService.VotePoll
    */
@@ -6033,18 +6054,19 @@ export const LiveGiftService: GenService<{
    * the streamer's earnings (minus the platform fee), exactly once per
    * `idempotency_key`: repeating a call with the same key returns the
    * first gift and moves nothing, and a call that was cut off is finished
-   * by repeating it. Errors: STREAM_NOT_FOUND, STREAM_NOT_LIVE,
-   * GIFTS_DISABLED (the stream takes no gifts, `Stream.gifts_enabled`: the
-   * streamer turned them off or cannot receive any), GIFT_OWN_STREAM,
-   * GIFT_AMOUNT_INVALID, GIFT_MESSAGE_TOO_LONG, GIFT_MESSAGE_INVALID,
-   * MESSAGE_BLOCKED, IDEMPOTENCY_KEY_INVALID,
-   * LINKS_NOT_ALLOWED, CHAT_NOT_ALLOWED, CHAT_BANNED, CHAT_TIMED_OUT,
-   * INSUFFICIENT_COINS, RATE_LIMITED, and GIFT_RETURNED (failed_precondition)
-   * when the stream was deleted while the gift was being paid: the coins
-   * are back in the caller's wallet and there is no gift.
+   * by repeating it.
    *
-   * The caller's wallet history shows the payment without naming the
-   * account behind the channel (`LedgerEntry.counterpart_hidden`).
+   * The caller's wallet history shows the payment without naming the account
+   * behind the channel (`LedgerEntry.counterpart_hidden`). If the stream is
+   * deleted while the gift is being paid, the coins return to the wallet and
+   * there is no gift (GIFT_RETURNED).
+   *
+   * Errors: STREAM_NOT_FOUND, STREAM_NOT_LIVE, GIFTS_DISABLED (the stream takes
+   * no gifts, `Stream.gifts_enabled`: the streamer turned them off or cannot
+   * receive any), GIFT_OWN_STREAM, GIFT_AMOUNT_INVALID, GIFT_MESSAGE_TOO_LONG,
+   * GIFT_MESSAGE_INVALID, MESSAGE_BLOCKED, IDEMPOTENCY_KEY_INVALID,
+   * LINKS_NOT_ALLOWED, CHAT_NOT_ALLOWED, CHAT_BANNED, CHAT_TIMED_OUT,
+   * INSUFFICIENT_COINS, GIFT_RETURNED.
    *
    * @generated from rpc tokuly.live.v1.LiveGiftService.SendGift
    */
@@ -6065,7 +6087,8 @@ export const LiveGiftService: GenService<{
   },
   /**
    * Gifts received on a channel of the caller (optionally one stream),
-   * newest first. Errors: CHANNEL_NOT_FOUND, STREAM_NOT_FOUND.
+   * newest first.
+   * Errors: CHANNEL_NOT_FOUND, STREAM_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveGiftService.ListReceivedGifts
    */
@@ -6099,11 +6122,11 @@ export const ClipService: GenService<{
    * or out of a video (an archive included) that anyone with the link may
    * watch. The clip
    * is produced in the background: PROCESSING → READY or FAILED, announced
-   * to the creator with `LiveEvent.clip_updated`. Errors: STREAM_NOT_FOUND,
-   * VIDEO_NOT_FOUND, CLIP_SOURCE_REQUIRED, CLIP_SOURCE_NOT_READY,
-   * CLIP_SOURCE_NOT_PUBLIC (friends-only and private sources cannot be
-   * clipped), CLIP_RANGE_INVALID, CLIP_TITLE_INVALID, DVR_DISABLED,
-   * RATE_LIMITED.
+   * to the creator with `LiveEvent.clip_updated`.
+   * Errors: STREAM_NOT_FOUND, VIDEO_NOT_FOUND, CLIP_SOURCE_REQUIRED,
+   * CLIP_SOURCE_NOT_READY, CLIP_SOURCE_NOT_PUBLIC (friends-only and private
+   * sources cannot be clipped), CLIP_RANGE_INVALID, CLIP_TITLE_INVALID,
+   * DVR_DISABLED.
    *
    * @generated from rpc tokuly.live.v1.ClipService.CreateClip
    */
@@ -6114,7 +6137,8 @@ export const ClipService: GenService<{
   },
   /**
    * One clip. Its visibility follows its source. Anonymous callers
-   * allowed. Errors: CLIP_NOT_FOUND.
+   * allowed.
+   * Errors: CLIP_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.ClipService.GetClip
    */
@@ -6124,7 +6148,8 @@ export const ClipService: GenService<{
     output: typeof GetClipResponseSchema;
   },
   /**
-   * Renames a clip of the caller. Errors: CLIP_NOT_FOUND, CLIP_TITLE_INVALID.
+   * Renames a clip of the caller.
+   * Errors: CLIP_NOT_FOUND, CLIP_TITLE_INVALID.
    *
    * @generated from rpc tokuly.live.v1.ClipService.UpdateClip
    */
@@ -6135,7 +6160,8 @@ export const ClipService: GenService<{
   },
   /**
    * Deletes a clip: its creator, or the owner of the channel it was cut
-   * from. Errors: CLIP_NOT_FOUND.
+   * from.
+   * Errors: CLIP_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.ClipService.DeleteClip
    */
@@ -6148,8 +6174,9 @@ export const ClipService: GenService<{
    * Clips of a stream, a video, a channel (everything cut from it) or a
    * creator, newest first; exactly one filter. Only READY clips of sources
    * the caller may see, except for the caller's own. Anonymous callers
-   * allowed. Errors: CLIP_FILTER_REQUIRED, STREAM_NOT_FOUND,
-   * VIDEO_NOT_FOUND, CHANNEL_NOT_FOUND.
+   * allowed.
+   * Errors: CLIP_FILTER_REQUIRED, STREAM_NOT_FOUND, VIDEO_NOT_FOUND,
+   * CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.ClipService.ListClips
    */
@@ -6180,7 +6207,8 @@ export const OverlayService: GenService<{
     output: typeof ListOverlayPresetsResponseSchema;
   },
   /**
-   * Widgets of a channel of the caller. Errors: CHANNEL_NOT_FOUND.
+   * Widgets of a channel of the caller.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.OverlayService.ListOverlays
    */
@@ -6190,11 +6218,11 @@ export const OverlayService: GenService<{
     output: typeof ListOverlaysResponseSchema;
   },
   /**
-   * Adds a widget (at most 20 per channel). Errors: CHANNEL_NOT_FOUND,
-   * OVERLAY_LIMIT_REACHED, OVERLAY_KIND_INVALID, OVERLAY_NAME_INVALID,
-   * OVERLAY_PRESET_UNKNOWN, OVERLAY_CSS_TOO_LONG, OVERLAY_CSS_UNSAFE (custom
-   * CSS that would load images, fonts or stylesheets, or uses escapes),
-   * OVERLAY_SETTINGS_INVALID.
+   * Adds a widget (at most 20 per channel).
+   * Errors: CHANNEL_NOT_FOUND, OVERLAY_LIMIT_REACHED, OVERLAY_KIND_INVALID,
+   * OVERLAY_NAME_INVALID, OVERLAY_PRESET_UNKNOWN, OVERLAY_CSS_TOO_LONG,
+   * OVERLAY_CSS_UNSAFE (custom CSS that would load images, fonts or
+   * stylesheets, or uses escapes), OVERLAY_SETTINGS_INVALID.
    *
    * @generated from rpc tokuly.live.v1.OverlayService.CreateOverlay
    */
@@ -6204,8 +6232,8 @@ export const OverlayService: GenService<{
     output: typeof CreateOverlayResponseSchema;
   },
   /**
-   * Changes a widget; open widgets reload. Unset fields stay. Errors:
-   * OVERLAY_NOT_FOUND, plus the validation errors of CreateOverlay.
+   * Changes a widget; open widgets reload. Unset fields stay.
+   * Errors: OVERLAY_NOT_FOUND, plus the validation errors of CreateOverlay.
    *
    * @generated from rpc tokuly.live.v1.OverlayService.UpdateOverlay
    */
@@ -6215,6 +6243,7 @@ export const OverlayService: GenService<{
     output: typeof UpdateOverlayResponseSchema;
   },
   /**
+   * Deletes a widget of the caller; its URL stops working.
    * Errors: OVERLAY_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.OverlayService.DeleteOverlay
@@ -6238,7 +6267,8 @@ export const OverlayService: GenService<{
   /**
    * What an open widget needs, by its token: configuration, resolved CSS,
    * the channel, its stream that is on air and the topic to subscribe to.
-   * No sign-in. Errors: OVERLAY_NOT_FOUND, RATE_LIMITED.
+   * No sign-in.
+   * Errors: OVERLAY_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.OverlayService.GetOverlay
    */
@@ -6249,7 +6279,7 @@ export const OverlayService: GenService<{
   },
   /**
    * Plays a sample alert on the channel's alert boxes, to position them.
-   * Errors: CHANNEL_NOT_FOUND, RATE_LIMITED.
+   * Errors: CHANNEL_NOT_FOUND, ALERT_KIND_INVALID.
    *
    * @generated from rpc tokuly.live.v1.OverlayService.SendTestAlert
    */
@@ -6291,7 +6321,8 @@ export const LiveAnalyticsService: GenService<{
   },
   /**
    * The streams of a channel of the caller that went on air, newest first,
-   * with their headline numbers. Errors: CHANNEL_NOT_FOUND.
+   * with their headline numbers.
+   * Errors: CHANNEL_NOT_FOUND.
    *
    * @generated from rpc tokuly.live.v1.LiveAnalyticsService.ListStreamReports
    */

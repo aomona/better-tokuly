@@ -1,5 +1,5 @@
 /**
- * The messages between a mini app and Tokuly (`docs/miniapps.md`).
+ * The messages between a mini app and Tokuly (`docs/develop/miniapps.md`).
  *
  * A mini app sends a request (`{ protocol, id, call }`); Tokuly answers it
  * once (`{ protocol, id, ok, result | error }`). Both sides read what they

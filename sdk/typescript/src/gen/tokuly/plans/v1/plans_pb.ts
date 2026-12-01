@@ -17,6 +17,9 @@
 //   avatars are in the `participants` list of the plan or poll. A block
 //   between two participants is not visible there, to either of them: both
 //   stay listed like everyone else. (No notification goes between the two.)
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed
+//   ID), RATE_LIMITED (the overall request limit; RPCs with a limit of their
+//   own list it).
 // - Money is an integer in the currency's minor unit (yen for JPY, cents for
 //   USD) with an ISO 4217 code. No real money moves and coins are not involved.
 
@@ -2051,7 +2054,7 @@ export type Settlement = Message<"tokuly.plans.v1.Settlement"> & {
   createdAt?: Timestamp | undefined;
 
   /**
-   * Set when the transfer was taken back; it no longer counts then.
+   * Set when the transfer was taken back; it does not count then.
    *
    * @generated from field: google.protobuf.Timestamp removed_at = 9;
    */
@@ -2557,7 +2560,7 @@ export type CreatePollRequest = Message<"tokuly.plans.v1.CreatePollRequest"> & {
   description: string;
 
   /**
-   * 1 to 30 candidates, each once.
+   * Each candidate once.
    *
    * @generated from field: repeated tokuly.plans.v1.PollSlotInput slots = 3;
    */
@@ -4148,18 +4151,25 @@ export type PlansEvent = Message<"tokuly.plans.v1.PlansEvent"> & {
     case: "planChanged";
   } | {
     /**
+     * Someone in a plan the recipient is in answered; carries the new counts.
+     *
      * @generated from field: tokuly.plans.v1.PlanRsvpChanged plan_rsvp_changed = 4;
      */
     value: PlanRsvpChanged;
     case: "planRsvpChanged";
   } | {
     /**
+     * A checklist item of such a plan was added, changed or removed.
+     *
      * @generated from field: tokuly.plans.v1.ChecklistChanged checklist_changed = 5;
      */
     value: ChecklistChanged;
     case: "checklistChanged";
   } | {
     /**
+     * An expense of such a plan was added, changed or removed, or a transfer
+     * was marked as done or taken back.
+     *
      * @generated from field: tokuly.plans.v1.ExpensesChanged expenses_changed = 6;
      */
     value: ExpensesChanged;
@@ -4460,7 +4470,7 @@ export enum FreeWindow {
   UNSPECIFIED = 0,
 
   /**
-   * From now for a few hours (server setting, 3 by default).
+   * From now for a few hours (a server setting).
    *
    * @generated from enum value: FREE_WINDOW_NOW = 1;
    */
@@ -5034,7 +5044,7 @@ export enum PlanChange {
   PARTICIPANTS = 4,
 
   /**
-   * The recipient is no longer in the plan, or the plan is gone.
+   * The recipient is out of the plan, or the plan is gone.
    *
    * @generated from enum value: PLAN_CHANGE_REMOVED = 5;
    */
@@ -5188,8 +5198,8 @@ export const PlanService: GenService<{
   },
   /**
    * Changes a plan (host and co-hosts). Participants who have not declined
-   * are notified when the time or the place changes; that can be done 6
-   * times an hour per plan. Reminders are sent again only for a new start
+   * are notified when the time or the place changes; such announcements are
+   * limited per plan. Reminders are sent again only for a new start
    * time, and attendance is counted once per plan.
    * Errors: PLAN_NOT_FOUND, NOT_A_HOST, PLAN_CANCELLED, RATE_LIMITED, and the
    * validation errors of CreatePlan.
@@ -5228,10 +5238,8 @@ export const PlanService: GenService<{
    * only when the plan allows it. People already in the plan are skipped,
    * and so is anyone who left it by their own choice (LeavePlan).
    * Errors: PLAN_NOT_FOUND, CANNOT_INVITE, PLAN_CANCELLED, NOT_FRIENDS,
-   * TOO_MANY_PARTICIPANTS, RATE_LIMITED (300 invitations an hour per caller,
-   * CreatePlan and polls included, and per friend: the same friend can be
-   * invited to plans and polls 10 times a day),
-   * PLAN_CHANGED (aborted: the plan was handed over at the same moment; retry).
+   * TOO_MANY_PARTICIPANTS, RATE_LIMITED (invitations are limited per caller,
+   * CreatePlan and polls included, and per invited friend), PLAN_CHANGED (aborted: the plan was handed over at the same moment; retry).
    *
    * @generated from rpc tokuly.plans.v1.PlanService.InviteToPlan
    */
@@ -5268,8 +5276,7 @@ export const PlanService: GenService<{
   /**
    * Makes a participant a co-host or a guest again, or hands the plan over
    * (role HOST: the previous host becomes a co-host). Host only.
-   * Errors: PLAN_NOT_FOUND, NOT_THE_HOST, PARTICIPANT_NOT_FOUND, ROLE_INVALID,
-   * RATE_LIMITED.
+   * Errors: PLAN_NOT_FOUND, NOT_THE_HOST, PARTICIPANT_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.plans.v1.PlanService.SetPlanRole
    */
@@ -5282,9 +5289,8 @@ export const PlanService: GenService<{
    * RSVP: going, maybe or declined, with a short comment. When the plan is
    * full, GOING puts the caller on the waitlist; a place that frees up goes
    * to whoever has waited longest. The host is told (collapsed per plan).
-   * Errors: PLAN_NOT_FOUND, PLAN_CANCELLED, PLAN_OVER, RSVP_INVALID,
-   * HOST_IS_GOING (the host cannot decline their own plan), COMMENT_TOO_LONG,
-   * RATE_LIMITED.
+   * Errors: PLAN_NOT_FOUND, PLAN_CANCELLED, PLAN_OVER, HOST_IS_GOING (the
+   * host cannot decline their own plan), COMMENT_TOO_LONG, RATE_LIMITED.
    *
    * @generated from rpc tokuly.plans.v1.PlanService.RespondToPlan
    */
@@ -5337,9 +5343,8 @@ export const PlanService: GenService<{
    * Errors: PLAN_NOT_FOUND, NOT_GOING, TITLE_REQUIRED, TITLE_TOO_LONG,
    * AMOUNT_INVALID, CURRENCY_INVALID, PAYER_NOT_IN_PLAN, PAYER_NOT_GOING,
    * SHARES_REQUIRED, SHARE_NOT_IN_PLAN, SHARE_NOT_GOING, SHARE_DUPLICATE,
-   * SHARES_INVALID (exact amounts do not
-   * add up, or a weight is not positive), SPLIT_METHOD_REQUIRED,
-   * TOO_MANY_EXPENSES, RATE_LIMITED.
+   * SHARES_INVALID (exact amounts do not add up, or a weight is not
+   * positive), SPLIT_METHOD_REQUIRED, TOO_MANY_EXPENSES, RATE_LIMITED.
    *
    * @generated from rpc tokuly.plans.v1.PlanService.AddExpense
    */
@@ -5436,8 +5441,8 @@ export const PlanService: GenService<{
  */
 export const PollService: GenService<{
   /**
-   * Errors: TITLE_REQUIRED, TITLE_TOO_LONG, DESCRIPTION_TOO_LONG,
-   * SLOTS_REQUIRED, TOO_MANY_SLOTS (more than 30), SLOT_INVALID,
+   * Creates a poll with its candidate slots and invites friends to it.
+   * Errors: TITLE_REQUIRED, TITLE_TOO_LONG, DESCRIPTION_TOO_LONG, SLOT_INVALID,
    * SLOT_DUPLICATE, DEADLINE_INVALID, TIME_ZONE_INVALID, NOT_FRIENDS,
    * TOO_MANY_PARTICIPANTS, RATE_LIMITED.
    *
@@ -5572,8 +5577,8 @@ export const PollService: GenService<{
     output: typeof LeavePollResponseSchema;
   },
   /**
-   * Takes someone out of a poll, with their answers (creator only). They no
-   * longer see it, not even through its link, unless invited again.
+   * Takes someone out of a poll, with their answers (creator only). The poll
+   * is gone for them, even through its link, unless they are invited again.
    * Errors: POLL_NOT_FOUND, NOT_THE_CREATOR, PARTICIPANT_NOT_FOUND,
    * CANNOT_REMOVE_CREATOR, RATE_LIMITED.
    *
@@ -5585,8 +5590,8 @@ export const PollService: GenService<{
     output: typeof RemovePollParticipantResponseSchema;
   },
   /**
-   * Nudges the invited people who have not answered (creator only, at most
-   * once every 12 hours per poll; the server also does it once by itself).
+   * Nudges the invited people who have not answered (creator only, limited
+   * per poll; the server also does it once by itself).
    * Errors: POLL_NOT_FOUND, NOT_THE_CREATOR, POLL_NOT_OPEN, RATE_LIMITED.
    *
    * @generated from rpc tokuly.plans.v1.PollService.RemindPollParticipants
@@ -5621,8 +5626,9 @@ export const AnniversaryService: GenService<{
     output: typeof CreateCountdownResponseSchema;
   },
   /**
-   * Errors: COUNTDOWN_NOT_FOUND (also for someone else's), and the errors of
-   * CreateCountdown.
+   * Changes a countdown of the caller's; sharing is replaced together with
+   * `shared_with_ids`. Errors: COUNTDOWN_NOT_FOUND (also for someone else's),
+   * and the errors of CreateCountdown.
    *
    * @generated from rpc tokuly.plans.v1.AnniversaryService.UpdateCountdown
    */
@@ -5632,7 +5638,7 @@ export const AnniversaryService: GenService<{
     output: typeof UpdateCountdownResponseSchema;
   },
   /**
-   * Errors: COUNTDOWN_NOT_FOUND.
+   * Deletes a countdown of the caller's. Errors: COUNTDOWN_NOT_FOUND.
    *
    * @generated from rpc tokuly.plans.v1.AnniversaryService.DeleteCountdown
    */
@@ -5693,8 +5699,9 @@ export const AnniversaryService: GenService<{
    * Accepts or declines a couple invitation addressed to the caller.
    * Declining removes it without telling the sender. Accepting withdraws the
    * invitations either of the two still had out to other people.
-   * Errors: ANNIVERSARY_NOT_FOUND (also when the sender is no longer free:
-   * the invitation is gone, as if withdrawn), ALREADY_IN_COUPLE (the caller is).
+   * Errors: ANNIVERSARY_NOT_FOUND (also when the sender has paired up with
+   * someone else meanwhile: the invitation is gone, as if withdrawn),
+   * ALREADY_IN_COUPLE (the caller is).
    *
    * @generated from rpc tokuly.plans.v1.AnniversaryService.RespondCoupleInvite
    */
@@ -5751,6 +5758,8 @@ export const AnniversaryService: GenService<{
     output: typeof ListBirthdaysResponseSchema;
   },
   /**
+   * The caller's settings of this domain.
+   *
    * @generated from rpc tokuly.plans.v1.AnniversaryService.GetPlansSettings
    */
   getPlansSettings: {
@@ -5759,6 +5768,8 @@ export const AnniversaryService: GenService<{
     output: typeof GetPlansSettingsResponseSchema;
   },
   /**
+   * Changes the settings present in the request; the others keep their value.
+   *
    * @generated from rpc tokuly.plans.v1.AnniversaryService.UpdatePlansSettings
    */
   updatePlansSettings: {

@@ -3,32 +3,31 @@
 /* eslint-disable */
 
 // Drop-in audio rooms and always-on hangout rooms (たまり場) on LiveKit.
+// Behaviour rules: docs/domains/spaces.md.
 //
 // Two products share this package:
+// - A **room** (`Space`, SpaceService) is a talk with a stage and an audience:
+//   a host, co-hosts and speakers talk, listeners listen, raise a hand and
+//   send emoji. It is scheduled or started on the spot, runs once and ends.
+// - A **hangout** (`Hangout`, HangoutService) is a voice room that belongs to
+//   a group of friends and never ends: it is open whenever someone is inside.
 //
-// - A **room** (`Space`, SpaceService) is a talk with a stage and an
-//   audience, in the manner of Twitter Spaces: a host, co-hosts and speakers
-//   talk, listeners listen, raise a hand and send emoji. It is scheduled or
-//   started on the spot, runs once and ends.
-// - A **hangout** (`Hangout`, HangoutService) is a voice room that belongs
-//   to a group of friends and never ends: it is simply open whenever
-//   someone is inside, and who is inside is the whole point.
-//
-// Audio never passes through this API. JoinSpace / JoinHangout return
-// `AudioCredentials`: a LiveKit URL, room name and access token a LiveKit
-// client SDK connects with. What the token allows follows the role
-// (listeners can only subscribe), and a role change takes effect on the
-// connection at once. A person is inside one room or hangout at a time:
-// joining another leaves the first.
-//
-// The server keeps "who is inside" true by comparing with LiveKit: someone
-// whose app crashed disappears after a short grace period, and a room whose
-// host stays away is handed to a co-host or ended.
-//
-// RPCs that need audio fail with AUDIO_NOT_CONFIGURED (unavailable) when the
-// server has no LiveKit, and with AUDIO_UNAVAILABLE (unavailable) when
-// LiveKit cannot be reached; everything else keeps working.
-// GetSpacesConfig tells clients in advance.
+// Conventions of this package:
+// - Audio never passes through this API. JoinSpace / JoinHangout return
+//   `AudioCredentials`: a LiveKit URL, room name and access token a LiveKit
+//   client SDK connects with. What the token allows follows the role
+//   (listeners can only subscribe), and a role change takes effect on the
+//   connection at once.
+// - A person is inside one room or hangout at a time: joining another leaves
+//   the first.
+// - The server keeps "who is inside" true by comparing with LiveKit: someone
+//   whose app crashed disappears after a short grace period, and a room whose
+//   host stays away is handed to a co-host or ended.
+// - Reasons every RPC may return besides its own: INVALID_ID (not a UUID),
+//   RATE_LIMITED. RPCs that need audio fail with AUDIO_NOT_CONFIGURED
+//   (unavailable) when the server has no LiveKit, and with AUDIO_UNAVAILABLE
+//   (unavailable) when LiveKit cannot be reached; everything else keeps
+//   working. GetSpacesConfig tells clients in advance.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -1438,10 +1437,9 @@ export type SendReactionRequest = Message<"tokuly.spaces.v1.SendReactionRequest"
   emoji: string;
 
   /**
-   * Optional, at most 64 letters, digits, `-` and `_`: handed back in
-   * `SpaceReaction.nonce` so the sender's client can tell its own burst
-   * from the others. Everyone following the room sees it, so pick a fresh
-   * random value for every burst.
+   * Optional: handed back in `SpaceReaction.nonce` so the sender's client can
+   * tell its own burst from the others. Everyone following the room sees it,
+   * so pick a fresh random value for every burst.
    *
    * @generated from field: string nonce = 3;
    */
@@ -3518,8 +3516,7 @@ export const HangoutMemberStateSchema: GenEnum<HangoutMemberState> = /*@__PURE__
  * SPACE_NOT_FOUND for a room the caller may not see: a room that is not
  * public and to which they are neither invited nor (for friends rooms) a
  * friend of the host, and any room of a host on either side of a block.
- * "Moderator" below means the host or a co-host. Lists are rate limited
- * per caller (RATE_LIMITED), like everything that reaches other people.
+ * "Moderator" below means the host or a co-host.
  *
  * @generated from service tokuly.spaces.v1.SpaceService
  */
@@ -3673,14 +3670,14 @@ export const SpaceService: GenService<{
    * anyone else the unfiltered list is the stage), and who is gone only to
    * people who were inside: to moderators everyone who left, to the others
    * the people who left the room from the stage (with that departure, also
-   * while they are back in the audience). Except for moderators, people on either side of
-   * a block with the caller are left out, and listeners who do not share
-   * their online status are only counted (`hidden_count`). Except for
-   * moderators and the person themselves, a raised hand shows only when it
-   * went up while its owner was visible (and they still are), `joined_at`
-   * is only set for people on stage, as the time they came on stage, and
-   * the order says nothing of when listeners arrived: nothing from a time
-   * someone was hidden comes out later.
+   * while they are back in the audience). Except for moderators, people on
+   * either side of a block with the caller are left out, and listeners who do
+   * not share their online status are only counted (`hidden_count`). Except
+   * for moderators and the person themselves, a raised hand shows only when
+   * it went up while its owner was visible (and they still are), `joined_at`
+   * is only set for people on stage, as the time they came on stage, and the
+   * order says nothing of when listeners arrived: nothing from a time someone
+   * was hidden comes out later.
    * Errors: SPACE_NOT_FOUND, NOT_IN_SPACE (audience, hands or past asked for
    * from outside), RATE_LIMITED.
    *
@@ -3835,7 +3832,7 @@ export const SpaceService: GenService<{
    * over realtime only, without saying who sent it, and thinned out when a
    * large room sends more than anyone could watch. Callers must be inside.
    * Errors: SPACE_NOT_FOUND, SPACE_NOT_LIVE, NOT_IN_SPACE, INVALID_EMOJI,
-   * INVALID_NONCE, RATE_LIMITED.
+   * RATE_LIMITED.
    *
    * @generated from rpc tokuly.spaces.v1.SpaceService.SendReaction
    */

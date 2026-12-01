@@ -23,7 +23,7 @@ on:
       - tools/ci/registry-image.sh
 
 # The running build finishes, so that main always gets an image (the other workflows cancel
-# each other there: #747); of the pushes that arrive meanwhile, the newest is built next.
+# each other there); of the pushes that arrive meanwhile, the newest is built next.
 concurrency:
   group: backend-image-${{ github.ref }}
   cancel-in-progress: false

@@ -22,8 +22,7 @@ feature follows: [`docs/product.md`](docs/product.md). The repository is public.
   - `buf lint` when `proto/` changed;
   - `cargo test -p <crate>` from `backend/` for each crate you changed, and the crates that implement a changed
     proto service ([`backend/README.md`](backend/README.md)).
-- Pull requests run only the light checks. The heavy end-to-end tests run nightly on `main` and on the commit a release
-  is cut from; [`docs/develop/testing.md`](docs/develop/testing.md#ci) says what runs where.
+- What CI runs on a pull request, and what only nightly: [`docs/develop/testing.md`](docs/develop/testing.md#ci).
 - Screenshots are optional and generally not needed. If you add one, show test data only.
 - Never put secrets, personal data or local paths in a commit, issue or PR.
 

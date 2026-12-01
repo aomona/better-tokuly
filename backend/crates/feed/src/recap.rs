@@ -10,7 +10,7 @@
 //! Periods are calendar months and years in the caller's time zone.
 //!
 //! What producers put into `ActivityEntry.data` matters here (see
-//! `docs/events/feed.md`): `place_name`, `region_name` and `region_code`
+//! `docs/domains/feed.md`): `place_name`, `region_name` and `region_code`
 //! feed the places and regions of a recap.
 use std::{
     collections::{BTreeMap, HashMap, HashSet},

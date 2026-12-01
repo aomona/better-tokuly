@@ -3,7 +3,8 @@
 /* eslint-disable */
 
 // Unified search across users, channels, notes, videos, shorts, live streams,
-// clips, playlists, stamp packs, places, hashtags and news.
+// clips, playlists, stamp packs, places, hashtags and news
+// (docs/domains/search.md).
 //
 // No client writes to the index. Every backend domain publishes the documents
 // everyone may find through the `search.changed` event
@@ -14,6 +15,9 @@
 //
 // What the caller never sees, whatever the index holds: content of users they
 // blocked or who blocked them, and content of suspended or deleted accounts.
+//
+// Reasons every RPC may return besides its own: RATE_LIMITED,
+// SEARCH_UNAVAILABLE (the index cannot be reached; retry).
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -1324,7 +1328,8 @@ export const SearchService: GenService<{
    * Typeahead while the user types: query completions and a few top hits.
    * Clients debounce (~150 ms) and drop responses to superseded input. An
    * empty query returns an empty response. Works anonymously. Nothing is
-   * remembered. Errors: QUERY_TOO_LONG, KIND_UNKNOWN, RATE_LIMITED,
+   * remembered.
+   * Errors: QUERY_TOO_LONG, KIND_UNKNOWN, RATE_LIMITED,
    * SEARCH_UNAVAILABLE.
    *
    * @generated from rpc tokuly.search.v1.SearchService.Suggest
@@ -1337,7 +1342,8 @@ export const SearchService: GenService<{
   /**
    * What many people are searching for right now. A query only trends once
    * enough different signed-in users searched it, and never when it matches
-   * the moderators' blocklist. Works anonymously. Errors: RATE_LIMITED.
+   * the moderators' blocklist. Works anonymously.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.search.v1.SearchService.GetTrending
    */
@@ -1358,7 +1364,8 @@ export const SearchService: GenService<{
     output: typeof ListRecentSearchesResponseSchema;
   },
   /**
-   * Forgets one recent search. Errors: INVALID_ID, RECENT_SEARCH_NOT_FOUND.
+   * Forgets one recent search.
+   * Errors: INVALID_ID, RECENT_SEARCH_NOT_FOUND.
    *
    * @generated from rpc tokuly.search.v1.SearchService.DeleteRecentSearch
    */
@@ -1437,7 +1444,8 @@ export const SearchAdminService: GenService<{
   },
   /**
    * Words that keep a query out of trending and out of popular completions.
-   * Alphabetical. Errors: INVALID_CURSOR.
+   * Alphabetical.
+   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.search.v1.SearchAdminService.ListBlockedTerms
    */

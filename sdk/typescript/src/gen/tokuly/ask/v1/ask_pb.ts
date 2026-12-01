@@ -3,31 +3,35 @@
 /* eslint-disable */
 
 // Anonymous question boxes (質問箱), prompts (お題) and compliment polls
-// (ほめ投票).
+// (ほめ投票). Behaviour rules: docs/domains/ask.md.
 //
-// Anonymity, the same for all three features:
-// - Whoever sends a question, a prompt response or a compliment vote is
-//   always stored, so that moderators can act on abuse
-//   (AskModerationService), and is never returned to the person who receives
-//   it: no field of any message below carries the sender or anything derived
-//   from them, unless the sender chose to sign.
+// Conventions of this package:
+// - Every RPC needs a signed-in caller, except the public reads of a box
+//   (GetBox, ListAnswers, GetQuestion). The AskModerationService RPCs name the
+//   role they need.
+// - Whoever sends a question, a prompt response or a compliment vote is always
+//   stored, so that moderators can act on abuse (AskModerationService), and is
+//   never returned to the person who receives it: no field of any message
+//   below carries the sender or anything derived from them, unless the sender
+//   chose to sign.
 // - The receiver can block "whoever sent this" without learning who it is.
-//   From then on that sender's questions, responses and votes are accepted
-//   as usual and silently dropped: the sender cannot tell.
+//   From then on that sender's questions, responses and votes are accepted as
+//   usual and silently dropped: the sender cannot tell.
 // - What the sender sees of something they sent is only "waiting" or
 //   "answered". Whether the receiver read, archived, filtered or deleted it,
 //   or blocked them, is never visible.
 // - Nothing about an anonymous item changes for its receiver when the
-//   sender's account does (suspended, deleted, settings changed): only
-//   signed items follow their sender's account, and what a vote sells as
-//   hints is decided when the vote is cast.
-// - An anonymous item needs a crowd to hide in. Where only friends can send
-//   (a friends-only box, a prompt, a compliment poll), the receiver must
-//   have at least three friends; otherwise only signed items are accepted
-//   and the receiver is not offered in polls.
+//   sender's account does (suspended, deleted, settings changed): only signed
+//   items follow their sender's account, and what a vote sells as hints is
+//   decided when the vote is cast.
+// - An anonymous item needs a crowd to hide in. Where only friends can send (a
+//   friends-only box, a prompt, a compliment poll), the receiver must have at
+//   least three friends; otherwise only signed items are accepted and the
+//   receiver is not offered in polls.
 // - Reports go through tokuly.engagement.v1.ReportService against
 //   SUBJECT_TYPE_QUESTION with the ID of a question, a prompt or a prompt
 //   response.
+// - Reasons every RPC may return besides its own: INVALID_ID (not a UUID).
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -64,7 +68,7 @@ export type Settings = Message<"tokuly.ask.v1.Settings"> & {
   audience: AskerAudience;
 
   /**
-   * The line shown above the box, e.g. 「なんでも質問してね!」 (≤ 80 chars).
+   * The line shown above the box.
    *
    * @generated from field: string box_prompt = 3;
    */
@@ -1258,7 +1262,7 @@ export type Prompt = Message<"tokuly.ask.v1.Prompt"> & {
   owner?: UserSummary | undefined;
 
   /**
-   * The question to friends, e.g. 「私の第一印象は?」.
+   * The question to friends.
    *
    * @generated from field: string text = 3;
    */
@@ -2380,7 +2384,7 @@ export type FlameSummary = Message<"tokuly.ask.v1.FlameSummary"> & {
   thisWeek: number;
 
   /**
-   * "Most picked for…": the questions with the most flames, most first.
+   * The questions the caller was picked for most, most first.
    *
    * @generated from field: repeated tokuly.ask.v1.QuestionCount top_questions = 4;
    */
@@ -3530,7 +3534,6 @@ export const QuestionBoxService: GenService<{
   /**
    * Marks questions of the caller's inbox as read: the listed ones, or every
    * unread question when `all` is set.
-   * Errors: TOO_MANY_IDS (over 100).
    *
    * @generated from rpc tokuly.ask.v1.QuestionBoxService.MarkQuestionsRead
    */
@@ -3677,9 +3680,8 @@ export const PromptService: GenService<{
    * Posts a prompt to the caller's friends. It closes by itself after
    * `duration_seconds`.
    * Errors: PROMPT_TEXT_INVALID (empty, over 100 characters, or an `emoji`
-   * that is not one),
-   * PROMPT_DURATION_INVALID (under 10 minutes or over 7 days),
-   * TOO_MANY_OPEN_PROMPTS, RATE_LIMITED.
+   * that is not one), PROMPT_DURATION_INVALID (under 10 minutes or over 7
+   * days), TOO_MANY_OPEN_PROMPTS, RATE_LIMITED.
    *
    * @generated from rpc tokuly.ask.v1.PromptService.CreatePrompt
    */
@@ -3911,7 +3913,6 @@ export const ComplimentService: GenService<{
   },
   /**
    * Marks flames as seen: the listed ones, or all when `all` is set.
-   * Errors: TOO_MANY_IDS (over 100).
    *
    * @generated from rpc tokuly.ask.v1.ComplimentService.MarkFlamesSeen
    */

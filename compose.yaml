@@ -2,7 +2,7 @@
 #
 #   tools/init-env.sh          # once: writes .env with fresh secrets
 #   docker compose up -d       # then open http://localhost
-#   docker compose pull        # to update: newer images, then `up -d` again (docs/backup.md)
+#   docker compose pull        # to update: newer images, then `up -d` again (docs/operate/backup.md)
 #
 # The application images come prebuilt from the GitHub Container Registry
 # (TOKULY_VERSION picks the build: a release such as 0.1.0, or `edge`, the
@@ -28,7 +28,7 @@
 # points at a real mail server.
 #
 # Optional parts are Compose profiles (set COMPOSE_PROFILES in .env):
-#   monitoring     Prometheus + Grafana with Tokuly's dashboards at http://localhost:3002 (docs/monitoring.md)
+#   monitoring     Prometheus + Grafana with Tokuly's dashboards at http://localhost:3002 (docs/operate/monitoring.md)
 #   observability  Grafana + OpenTelemetry collector + Loki/Tempo/Prometheus at http://localhost:3001
 #   demo           the demo simulator: bots that walk around the map, chat and post, for a first
 #                  look at the app (tools/demo-env.sh adds what it needs to .env)
@@ -41,7 +41,7 @@
 # Any TOKULY_* variable put in .env still reaches the backend and wins over both.
 #
 # Memory: every service has a limit and is restarted when it goes over it. The
-# defaults fit a 4 GB machine; docs/memory.md has the lines for 8 GB.
+# defaults fit a 4 GB machine; docs/operate/hardware.md has the lines for 8 GB.
 
 name: tokuly
 
@@ -161,7 +161,7 @@ services:
       TOKULY_MEDIA_URL: ${TOKULY_MEDIA_URL:-}
       TOKULY_RT_PUBLIC_WT_URL: ${TOKULY_RT_PUBLIC_WT_URL:-}
       TOKULY_RT_PUBLIC_WS_URL: ${TOKULY_RT_PUBLIC_WS_URL:-}
-      # Your own Android build's signing key: invite links then open the app (docs/configuration.md).
+      # Your own Android build's signing key: invite links then open the app (docs/operate/configuration.md).
       TOKULY_ANDROID_CERT_SHA256: ${TOKULY_ANDROID_CERT_SHA256:-}
       TOKULY_ANDROID_PACKAGE: ${TOKULY_ANDROID_PACKAGE:-}
     healthcheck:
@@ -215,7 +215,7 @@ services:
   worker:
     <<: *backend
     command: ["worker"]
-    # Healthy while the outbox relay goes round (docs/events.md).
+    # Healthy while the outbox relay goes round (docs/develop/backend/cross-domain.md).
     healthcheck:
       test: ["CMD", "tokuly", "healthcheck", "http://127.0.0.1:8083/healthz"]
       interval: 15s
@@ -306,7 +306,7 @@ services:
       RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY:-tokuly}
       RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY:?run tools/init-env.sh first}
       RUSTFS_CONSOLE_ENABLE: "false"
-      # Its metrics go to Prometheus when the monitoring profile runs (docs/monitoring.md).
+      # Its metrics go to Prometheus when the monitoring profile runs (docs/operate/monitoring.md).
       RUSTFS_OBS_METRIC_ENDPOINT: ${TOKULY_STORAGE_METRICS_ENDPOINT:-}
       RUSTFS_OBS_TRACES_EXPORT_ENABLED: "false"
       RUSTFS_OBS_LOGS_EXPORT_ENABLED: "false"
@@ -479,7 +479,7 @@ services:
       api:
         condition: service_healthy
 
-  # Metrics and dashboards (docs/monitoring.md): Prometheus collects the
+  # Metrics and dashboards (docs/operate/monitoring.md): Prometheus collects the
   # services' own exporters and receives what pushes OTLP (the backend, the
   # storage service); Grafana shows it at http://localhost:3002 without a login.
   prometheus:

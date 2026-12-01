@@ -71,8 +71,8 @@ case "${1:-}" in
     # Web engineers in their own checkouts run dev servers on 53010-53039 against this API.
     export TOKULY_RT_ALLOWED_ORIGINS="$(for p in $(seq 53010 53039); do printf 'http://localhost:%s,' "$p"; done | sed 's/,$//')"
     nohup "$BIN" all >"$LOGS/tokuly.log" 2>&1 & echo $! >"$RUN/api.pid"
-    # Until the first stable release migrations are edited in place (backend/README.md), and the kept
-    # database then refuses the new binary (0900 and 0300 on 11/30, with the dev API down for hours):
+    # Until the first stable release migrations are edited in place (docs/develop/backend/database.md), and the kept
+    # database then refuses the new binary:
     # recreate it once, as `dev.sh api fresh` would.
     if [ "${2:-}" != fresh ]; then
       for _ in $(seq 1 60); do
@@ -131,7 +131,7 @@ case "${1:-}" in
   web-build-here)
     # A production build of the checkout you are in, served as CI's browser tests use it. Run the
     # browser tests against this: a development server sends a page's hundreds of modules one by
-    # one on its first visit, which often takes longer than the tests wait (#1039).
+    # one on its first visit, which often takes longer than the tests wait.
     #   dev.sh web-build-here <name> <port> [<api port>]     builds, then serves; stop: web-here-stop
     # logs: $TOKULY_DEV_HOME/logs/web-<name>-build.log, web-<name>.log
     name=${2:?name}; port=${3:?port}; api=${4:-58081}

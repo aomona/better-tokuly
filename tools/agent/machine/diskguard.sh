@@ -3,14 +3,14 @@
 # outputs that nothing has touched for a while from the build directories (cargo rebuilds them
 # when they are needed again, mostly from the shared cache). Start after a reboot:
 #   nohup $TOKULY_DEV_HOME/diskguard.sh > $TOKULY_DEV_HOME/logs/diskguard.log 2>&1 &
-# Since Rust 1.100 (#495) a build directory keeps each crate's outputs in
-# debug/build/<crate>/<hash>/ (formerly debug/deps): whole <hash> directories go, oldest first,
+# A build directory keeps each crate's outputs in
+# debug/build/<crate>/<hash>/: whole <hash> directories go, oldest first,
 # then incremental state; never the main checkout's API binary (target/main/debug/tokuly).
 THRESHOLD_GB=${DISKGUARD_THRESHOLD_GB:-25}
 TARGETS="${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/target"
 free_gb() { df --output=avail -BG /home | tail -1 | tr -dc 0-9; }
 # Build directories a running cargo or rustc writes to: an old output there may still be
-# linked into the build in progress, so they are left alone (two builds broke mid-way, 11/29).
+# linked into the build in progress, so they are left alone.
 idle_targets() {
   local busy
   busy=$(pgrep -a -f -- "$TARGETS/" | grep -oE "$TARGETS/[^/ ]+" | sort -u)

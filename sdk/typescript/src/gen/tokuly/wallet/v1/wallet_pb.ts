@@ -15,6 +15,14 @@
 // Every movement is one ledger entry. Amounts are whole coins (int64).
 // Money (package prices, payout amounts) is given in the minor unit of an
 // ISO 4217 currency: 1000 JPY = ¥1,000, 499 USD = $4.99.
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller, except `ListCoinPackages`; the staff
+//   RPCs of `WalletAdminService` name the role they need.
+// - Retried writes are safe with an `idempotency_key`: the same key returns
+//   the first result. The key is a client-generated string.
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID) and, for paged lists, INVALID_CURSOR.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -2463,7 +2471,6 @@ export const WalletService: GenService<{
   },
   /**
    * The caller's ledger history, newest first.
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.wallet.v1.WalletService.ListLedgerEntries
    */
@@ -2489,8 +2496,8 @@ export const WalletService: GenService<{
    * return the purchase already COMPLETED with the coins granted; otherwise
    * the client completes the provider's checkout and calls ConfirmPurchase.
    * Errors: PACKAGE_NOT_FOUND, PURCHASES_UNAVAILABLE (no provider enabled),
-   * PROVIDER_UNKNOWN, IDEMPOTENCY_KEY_INVALID, IDEMPOTENCY_KEY_REUSED (same
-   * key, different package or provider), PAYMENT_PROVIDER_ERROR, RATE_LIMITED,
+   * PROVIDER_UNKNOWN, IDEMPOTENCY_KEY_REUSED (same key, different package or
+   * provider), PAYMENT_PROVIDER_ERROR, RATE_LIMITED,
    * SPENDING_LIMIT_REACHED (the price would take the caller past their
    * monthly limit, see SpendingLimit).
    *
@@ -2540,7 +2547,6 @@ export const WalletService: GenService<{
   },
   /**
    * The caller's purchases, newest first.
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.wallet.v1.WalletService.ListPurchases
    */
@@ -2620,8 +2626,8 @@ export const EarningsService: GenService<{
    * or cancelled request returns them. One open request per user.
    * Errors: AMOUNT_INVALID, PAYOUT_BELOW_MINIMUM, INSUFFICIENT_EARNINGS,
    * PAYOUT_ALREADY_OPEN, PAYOUT_METHOD_INVALID, PAYOUT_DESTINATION_INVALID,
-   * PAYOUT_NOTE_TOO_LONG, IDEMPOTENCY_KEY_INVALID, IDEMPOTENCY_KEY_REUSED
-   * (same key, different amount, method or destination), RATE_LIMITED.
+   * PAYOUT_NOTE_TOO_LONG, IDEMPOTENCY_KEY_REUSED (same key, different amount,
+   * method or destination), RATE_LIMITED.
    *
    * @generated from rpc tokuly.wallet.v1.EarningsService.RequestPayout
    */
@@ -2643,7 +2649,6 @@ export const EarningsService: GenService<{
   },
   /**
    * The caller's payout requests, newest first.
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.wallet.v1.EarningsService.ListPayoutRequests
    */
@@ -2665,7 +2670,6 @@ export const EarningsService: GenService<{
 export const WalletAdminService: GenService<{
   /**
    * The payout review queue, oldest first so nobody waits forever.
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.wallet.v1.WalletAdminService.ListPayoutQueue
    */
@@ -2744,7 +2748,7 @@ export const WalletAdminService: GenService<{
    * and in GetUserWallet: the account they paid would show the gift, and a
    * refusal of that account alone would name it. Another staff member looks
    * into wallets for them.
-   * Errors: USER_NOT_FOUND, HIDDEN_PARTY, INVALID_CURSOR.
+   * Errors: USER_NOT_FOUND, HIDDEN_PARTY.
    *
    * @generated from rpc tokuly.wallet.v1.WalletAdminService.ListUserLedgerEntries
    */
@@ -2760,8 +2764,8 @@ export const WalletAdminService: GenService<{
    * Errors: USER_NOT_FOUND, SELF_ADJUSTMENT (an admin cannot adjust their
    * own balance), ACCOUNT_INVALID, AMOUNT_INVALID (zero or beyond
    * ±100,000,000), REASON_REQUIRED, REASON_TOO_LONG, INSUFFICIENT_COINS,
-   * INSUFFICIENT_EARNINGS, IDEMPOTENCY_KEY_INVALID, IDEMPOTENCY_KEY_REUSED
-   * (same key, different adjustment).
+   * INSUFFICIENT_EARNINGS, IDEMPOTENCY_KEY_REUSED (same key, different
+   * adjustment).
    *
    * @generated from rpc tokuly.wallet.v1.WalletAdminService.AdjustBalance
    */
@@ -2772,7 +2776,6 @@ export const WalletAdminService: GenService<{
   },
   /**
    * The adjustment log, newest first (role `admin`).
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.wallet.v1.WalletAdminService.ListAdjustments
    */

@@ -3,7 +3,8 @@
 /* eslint-disable */
 
 // Federation: an account and its public notes on the fediverse (ActivityPub:
-// Misskey, Mastodon and the other servers that speak it).
+// Misskey, Mastodon and the other servers that speak it)
+// (docs/domains/federation.md).
 //
 // - Off unless the server's operator turns it on (TOKULY_FEDERATION_ENABLED),
 //   and then off for every account until its owner turns it on. Minors
@@ -11,12 +12,21 @@
 // - An account that federates is `@handle@<server>` elsewhere. Only its
 //   notes that everyone may see (public, and the account not locked) leave
 //   the server; friends', followers' and private notes, stories, chat,
-//   location and everything else never do (docs/federation.md).
+//   location and everything else never do (docs/domains/federation-security.md).
 // - People on other servers can follow it (accepted automatically). They
 //   are listed here and can be removed or blocked.
 // - It can follow accounts on other servers, found by their address; their
 //   public posts then arrive in its following timeline (NoteService), marked as
 //   remote and read-only.
+//
+// Conventions of this package:
+// - Every RPC of `FederationService` needs a signed-in caller
+//   (SIGN_IN_REQUIRED); `FederationAdminService` needs the moderator role
+//   (FORBIDDEN).
+// - Remote accounts are named by their ActivityPub `actor_url`; text that
+//   comes from another server is plain text and never trusted markup.
+// - Reasons every changing RPC of `FederationService` may return besides its
+//   own: RATE_LIMITED.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -1142,14 +1152,14 @@ export const InstancePolicySchema: GenEnum<InstancePolicy> = /*@__PURE__*/
 
 /**
  * The caller's federation settings and their followers on other servers.
- *
- * Every RPC needs a signed-in caller (SIGN_IN_REQUIRED). Changes are rate
- * limited per caller (RATE_LIMITED).
+ * Changes are rate limited per caller (RATE_LIMITED).
  *
  * @generated from service tokuly.federation.v1.FederationService
  */
 export const FederationService: GenService<{
   /**
+   * Whether the caller federates and, if not, why they cannot.
+   *
    * @generated from rpc tokuly.federation.v1.FederationService.GetFederationSettings
    */
   getFederationSettings: {
@@ -1174,7 +1184,8 @@ export const FederationService: GenService<{
   },
   /**
    * Replaces the key other servers check the account's deliveries with,
-   * and tells its followers' servers. Errors: FEDERATION_OFF (the caller
+   * and tells its followers' servers.
+   * Errors: FEDERATION_OFF (the caller
    * does not federate), RATE_LIMITED.
    *
    * @generated from rpc tokuly.federation.v1.FederationService.RotateFederationKey
@@ -1196,7 +1207,8 @@ export const FederationService: GenService<{
   },
   /**
    * Removes one of them (their server is told). With `block`, that account
-   * cannot follow again. Errors: FOLLOWER_NOT_FOUND, RATE_LIMITED.
+   * cannot follow again.
+   * Errors: FOLLOWER_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.federation.v1.FederationService.RemoveRemoteFollower
    */
@@ -1208,7 +1220,8 @@ export const FederationService: GenService<{
   /**
    * Finds an account on another server by its address (`@name@host`, the
    * first `@` optional) through WebFinger, or by its actor URL, and says
-   * where the caller stands with it. The caller must federate. Errors:
+   * where the caller stands with it. The caller must federate.
+   * Errors:
    * FEDERATION_OFF, INVALID_ADDRESS, REMOTE_ACCOUNT_NOT_FOUND (no such
    * account, or its server gave no usable answer), RATE_LIMITED.
    *
@@ -1223,7 +1236,8 @@ export const FederationService: GenService<{
    * Follows an account on another server (`actor_url` of a lookup). A
    * signed Follow goes to its server; the follow is pending until that
    * server accepts it, and from then on the account's public posts arrive
-   * in the caller's following timeline. Following again is not an error. Errors:
+   * in the caller's following timeline. Following again is not an error.
+   * Errors:
    * FEDERATION_OFF, REMOTE_ACCOUNT_NOT_FOUND, REMOTE_ACCOUNT_BLOCKED (one
    * of the two blocked the other), FOLLOWING_LIMIT_REACHED, RATE_LIMITED.
    *
@@ -1236,7 +1250,8 @@ export const FederationService: GenService<{
   },
   /**
    * Stops following it (its server is told); its posts leave the home
-   * timeline. Not following it is not an error. Errors: RATE_LIMITED.
+   * timeline. Not following it is not an error.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.federation.v1.FederationService.UnfollowRemoteAccount
    */
@@ -1258,7 +1273,8 @@ export const FederationService: GenService<{
   /**
    * Blocks an account on another server: each stops following the other
    * (its server is told), its follows are refused and its posts no longer
-   * arrive. Errors: REMOTE_ACCOUNT_NOT_FOUND, RATE_LIMITED.
+   * arrive.
+   * Errors: REMOTE_ACCOUNT_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.federation.v1.FederationService.BlockRemoteAccount
    */
@@ -1268,7 +1284,8 @@ export const FederationService: GenService<{
     output: typeof BlockRemoteAccountResponseSchema;
   },
   /**
-   * Lifts the caller's block. Not blocking it is not an error. Errors: RATE_LIMITED.
+   * Lifts the caller's block. Not blocking it is not an error.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.federation.v1.FederationService.UnblockRemoteAccount
    */
@@ -1281,7 +1298,8 @@ export const FederationService: GenService<{
    * Hides a server for the caller: the posts of its accounts leave their
    * following timeline (they still follow them) and what its accounts do to
    * the caller's notes is not announced to them. Hiding it again is not an
-   * error. Errors: INVALID_HOST, HIDDEN_LIMIT_REACHED (1000 servers), RATE_LIMITED.
+   * error.
+   * Errors: INVALID_HOST, HIDDEN_LIMIT_REACHED, RATE_LIMITED.
    *
    * @generated from rpc tokuly.federation.v1.FederationService.HideRemoteServer
    */
@@ -1291,7 +1309,8 @@ export const FederationService: GenService<{
     output: typeof HideRemoteServerResponseSchema;
   },
   /**
-   * Shows a hidden server again. Errors: INVALID_HOST, RATE_LIMITED.
+   * Shows a hidden server again.
+   * Errors: INVALID_HOST, RATE_LIMITED.
    *
    * @generated from rpc tokuly.federation.v1.FederationService.UnhideRemoteServer
    */
@@ -1340,7 +1359,8 @@ export const FederationAdminService: GenService<{
   },
   /**
    * Decides about a server (also one not heard from yet), with a reason
-   * that is kept. Errors: INVALID_HOST, REASON_REQUIRED (1–500 characters).
+   * that is kept.
+   * Errors: INVALID_HOST, REASON_REQUIRED (1–500 characters).
    *
    * @generated from rpc tokuly.federation.v1.FederationAdminService.SetInstancePolicy
    */

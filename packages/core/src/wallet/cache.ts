@@ -5,7 +5,7 @@ import { walletKeys } from "./keys";
 
 /**
  * The wallet in the query cache, kept in step with answers and realtime
- * pushes (`docs/realtime-consistency.md`, rule 2): every change goes through
+ * pushes (`docs/domains/realtime.md#client-contract`, rule 2): every change goes through
  * `pushTo`, so a list read in flight does not undo it, and what only has to
  * be read again is `reread`. Order is decided where it can be lost: the
  * balance by its `revision`, a purchase or a payout by how far along it is

@@ -25,6 +25,10 @@
 // News is separate from activities: articles come from RSS/Atom sources
 // managed by admins and are ranked per user from their click history.
 // Product announcements (the update log) live in `tokuly.admin.v1`.
+//
+// Conventions of this package:
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID) and, for paged lists, INVALID_CURSOR.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -766,8 +770,6 @@ export const GetMapStoryTrayResponseSchema: GenMessage<GetMapStoryTrayResponse> 
  */
 export type MarkMapStorySeenRequest = Message<"tokuly.feed.v1.MarkMapStorySeenRequest"> & {
   /**
-   * At most 200 activity IDs.
-   *
    * @generated from field: repeated string activity_ids = 1;
    */
   activityIds: string[];
@@ -1336,7 +1338,7 @@ export const ListNewsSourcesResponseSchema: GenMessage<ListNewsSourcesResponse> 
  * Whether a reader's news clicks go into the data the recommender is trained
  * on (`tokuly news-training-export`): which articles they opened and when,
  * under a name that changes every export, nothing else about them. Off until
- * the reader turns it on; never for minors (by age today).
+ * the reader turns it on; never for minors.
  *
  * @generated from message tokuly.feed.v1.NewsTrainingConsent
  */
@@ -1614,7 +1616,7 @@ export type CreateNewsSourceRequest = Message<"tokuly.feed.v1.CreateNewsSourceRe
   language: string;
 
   /**
-   * At most 10 tags.
+   * Tags given to every article of the source.
    *
    * @generated from field: repeated string default_tags = 5;
    */
@@ -2435,7 +2437,7 @@ export const ActivityService: GenService<{
   /**
    * The caller's own log: everything they did, private entries included,
    * newest first. Clients group the entries by day.
-   * Errors: INVALID_CURSOR, INVALID_KIND, INVALID_RANGE.
+   * Errors: INVALID_KIND, INVALID_RANGE.
    *
    * @generated from rpc tokuly.feed.v1.ActivityService.ListMyActivity
    */
@@ -2447,7 +2449,7 @@ export const ActivityService: GenService<{
   /**
    * Removes one entry of the caller's log. It disappears everywhere: the
    * profile, friends' feeds, map stories and recaps.
-   * Errors: INVALID_ID, ACTIVITY_NOT_FOUND.
+   * Errors: ACTIVITY_NOT_FOUND.
    *
    * @generated from rpc tokuly.feed.v1.ActivityService.DeleteActivity
    */
@@ -2473,8 +2475,8 @@ export const ActivityService: GenService<{
    * see it: the owner sees everything, friends see friends-only and public
    * entries, everyone else (signed in or not) only public ones. Kinds the
    * owner hid are left out for everyone but the owner.
-   * Errors: INVALID_ID, INVALID_CURSOR, INVALID_KIND, USER_NOT_FOUND (also
-   * when either side blocked the other).
+   * Errors: INVALID_KIND, USER_NOT_FOUND (also when either side blocked the
+   * other).
    *
    * @generated from rpc tokuly.feed.v1.ActivityService.ListUserActivity
    */
@@ -2486,7 +2488,7 @@ export const ActivityService: GenService<{
   /**
    * What the caller's friends have been doing, newest first. Entries of the
    * same kind by the same friend in quick succession are collapsed into one
-   * card. Errors: INVALID_CURSOR, INVALID_KIND.
+   * card. Errors: INVALID_KIND.
    *
    * @generated from rpc tokuly.feed.v1.ActivityService.ListFriendsActivity
    */
@@ -2533,9 +2535,8 @@ export const MapStoryService: GenService<{
   /**
    * The reels of the caller's friends: reels with something unseen first,
    * then by recency. Also returns the caller's own reel, as friends see it.
-   * Errors: INVALID_ID, USER_NOT_FOUND (the requested user is neither the
-   * caller nor a friend of theirs; a friend without stories gives an empty
-   * list).
+   * Errors: USER_NOT_FOUND (the requested user is neither the caller nor a
+   * friend of theirs; a friend without stories gives an empty list).
    *
    * @generated from rpc tokuly.feed.v1.MapStoryService.ListMapStories
    */
@@ -2558,7 +2559,7 @@ export const MapStoryService: GenService<{
   /**
    * Remembers that the caller watched these story items. Items that are not
    * (or no longer) visible to the caller as a map story are ignored.
-   * Errors: IDS_REQUIRED, TOO_MANY_IDS, INVALID_ID, RATE_LIMITED.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.feed.v1.MapStoryService.MarkMapStorySeen
    */
@@ -2581,7 +2582,6 @@ export const HomeFeedService: GenService<{
    * videos, shorts, bumps and new places, as typed cards. Ordered by recency,
    * with bursts collapsed, duplicates of the same subject dropped and cards
    * of one person spread out so nobody fills the screen alone.
-   * Errors: INVALID_CURSOR.
    *
    * @generated from rpc tokuly.feed.v1.HomeFeedService.ListHomeFeed
    */
@@ -2609,7 +2609,7 @@ export const NewsService: GenService<{
    * they ask for the latest; anonymous readers, and any request filtered by
    * tag or source, get the latest first. A cursor continues the list it came
    * from: keep the order and the filters the same while paging.
-   * Errors: INVALID_CURSOR, INVALID_ID, INVALID_TAG, INVALID_LANGUAGE.
+   * Errors: INVALID_TAG, INVALID_LANGUAGE.
    *
    * @generated from rpc tokuly.feed.v1.NewsService.ListNews
    */
@@ -2620,7 +2620,7 @@ export const NewsService: GenService<{
   },
   /**
    * One article with its tags and source (the "about this news" sheet).
-   * Public. Errors: INVALID_ID, NEWS_ARTICLE_NOT_FOUND.
+   * Public. Errors: NEWS_ARTICLE_NOT_FOUND.
    *
    * @generated from rpc tokuly.feed.v1.NewsService.GetNewsArticle
    */
@@ -2632,7 +2632,7 @@ export const NewsService: GenService<{
   /**
    * Records that the reader opened an article. For signed-in readers the
    * first click on an article raises their interest in its tags. Public.
-   * Errors: INVALID_ID, NEWS_ARTICLE_NOT_FOUND, RATE_LIMITED.
+   * Errors: NEWS_ARTICLE_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.feed.v1.NewsService.RecordNewsClick
    */
@@ -2643,8 +2643,8 @@ export const NewsService: GenService<{
   },
   /**
    * "More like this" / "less like this" on an article; UNSPECIFIED takes the
-   * feedback back. Errors: INVALID_ID, INVALID_FEEDBACK,
-   * NEWS_ARTICLE_NOT_FOUND, RATE_LIMITED.
+   * feedback back. Errors: INVALID_FEEDBACK, NEWS_ARTICLE_NOT_FOUND,
+   * RATE_LIMITED.
    *
    * @generated from rpc tokuly.feed.v1.NewsService.SendNewsFeedback
    */
@@ -2698,7 +2698,7 @@ export const NewsService: GenService<{
   /**
    * Turns it on or off. Off holds for every export made afterwards; on again
    * counts only the clicks from then on.
-   * Errors: NEWS_TRAINING_CHOICE_REQUIRED, NEWS_TRAINING_MINORS.
+   * Errors: NEWS_TRAINING_MINORS.
    *
    * @generated from rpc tokuly.feed.v1.NewsService.SetNewsTrainingConsent
    */
@@ -2718,7 +2718,7 @@ export const NewsService: GenService<{
  */
 export const NewsAdminService: GenService<{
   /**
-   * Every source with its fetch state (at most 500 exist).
+   * Every source with its fetch state.
    *
    * @generated from rpc tokuly.feed.v1.NewsAdminService.ListManagedNewsSources
    */
@@ -2744,8 +2744,8 @@ export const NewsAdminService: GenService<{
   /**
    * Changes a source. A new feed URL forgets the conditional-request state
    * and queues a fetch; so does switching a source back on. An empty name or
-   * site URL hands that field back to the feed. Errors: INVALID_ID,
-   * NEWS_SOURCE_NOT_FOUND plus those of CreateNewsSource.
+   * site URL hands that field back to the feed. Errors: NEWS_SOURCE_NOT_FOUND
+   * plus those of CreateNewsSource.
    *
    * @generated from rpc tokuly.feed.v1.NewsAdminService.UpdateNewsSource
    */
@@ -2773,8 +2773,7 @@ export const NewsAdminService: GenService<{
   },
   /**
    * Queues a fetch of one source, or of every enabled source, right away.
-   * Errors: INVALID_ID, NEWS_SOURCE_NOT_FOUND, NEWS_SOURCE_DISABLED,
-   * RATE_LIMITED.
+   * Errors: NEWS_SOURCE_NOT_FOUND, NEWS_SOURCE_DISABLED, RATE_LIMITED.
    *
    * @generated from rpc tokuly.feed.v1.NewsAdminService.RefreshNewsSources
    */
@@ -2807,8 +2806,8 @@ export const RecapService: GenService<{
   /**
    * The recap of the month or year containing `anchor_date`, in the caller's
    * time zone. A period that is still running is recapped so far.
-   * Errors: PERIOD_REQUIRED, INVALID_DATE, RECAP_IN_FUTURE, RATE_LIMITED (more
-   * than 20 recaps per minute that were not cached and had to be computed).
+   * Errors: PERIOD_REQUIRED, INVALID_DATE, RECAP_IN_FUTURE, RATE_LIMITED (too
+   * many recaps that were not cached and had to be computed).
    *
    * @generated from rpc tokuly.feed.v1.RecapService.GetRecap
    */

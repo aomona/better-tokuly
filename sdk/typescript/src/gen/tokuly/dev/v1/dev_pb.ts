@@ -20,12 +20,21 @@
 // a second scope as well (what carries location also needs `geo:read`, the
 // notification inbox also `chat:read` and `geo:read`). An RPC that has not
 // been given scopes cannot be called with a token at all
-// (`TOKEN_NOT_ALLOWED`). A token without a scope gets `permission_denied`
-// with reason `INSUFFICIENT_SCOPE` (and the scope in `x-tokuly-scope`).
+// (TOKEN_NOT_ALLOWED). A token without a scope gets `permission_denied`
+// with reason INSUFFICIENT_SCOPE (and the scope in `x-tokuly-scope`).
 // Some RPCs can never be called with a token (signing in, changing
 // credentials, deleting the account, everything that mints tokens): reason
-// `SESSION_REQUIRED`. Tokens are rate limited per minute (`RATE_LIMITED`,
+// SESSION_REQUIRED. Tokens are rate limited per minute (RATE_LIMITED,
 // with `x-ratelimit-limit` / `-remaining` / `-reset` on every response).
+//
+// Conventions of this package:
+// - A secret (token, client secret, webhook signing secret) is returned once,
+//   by the RPC that creates or rotates it.
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID), RATE_LIMITED (a limit on how often that action may be repeated)
+//   and the credential reasons above.
+// - Mini apps are documented in `docs/develop/miniapps.md`, the rest of the
+//   platform in `docs/domains/dev.md`.
 //
 // The OAuth endpoints that libraries expect are plain HTTP, next to the
 // RPCs: `POST /oauth/token`, `POST /oauth/revoke`,
@@ -1622,6 +1631,8 @@ export const CancelBotTransferResponseSchema: GenMessage<CancelBotTransferRespon
   messageDesc(file_tokuly_dev_v1_dev, 58);
 
 /**
+ * A bot as its owner sees it.
+ *
  * @generated from message tokuly.dev.v1.Bot
  */
 export type Bot = Message<"tokuly.dev.v1.Bot"> & {
@@ -2069,7 +2080,8 @@ export type WebhookEventType = Message<"tokuly.dev.v1.WebhookEventType"> & {
 
   /**
    * What `data` holds: the name of the domain event whose payload it is
-   * (documented in `docs/events`), or `notification` for a notification.
+   * (listed in `docs/domains/<domain>.md#events`), or `notification` for a
+   * notification.
    *
    * @generated from field: string payload = 4;
    */
@@ -2114,6 +2126,8 @@ export const ListEventTypesResponseSchema: GenMessage<ListEventTypesResponse> = 
   messageDesc(file_tokuly_dev_v1_dev, 80);
 
 /**
+ * A webhook subscription, without its secret.
+ *
  * @generated from message tokuly.dev.v1.Webhook
  */
 export type Webhook = Message<"tokuly.dev.v1.Webhook"> & {
@@ -3131,11 +3145,13 @@ export const MiniAppManifestSchema: GenMessage<MiniAppManifest> = /*@__PURE__*/
   messageDesc(file_tokuly_dev_v1_dev, 114);
 
 /**
+ * What a person can hand to a mini app; not an API scope.
+ *
  * @generated from message tokuly.dev.v1.MiniAppScope
  */
 export type MiniAppScope = Message<"tokuly.dev.v1.MiniAppScope"> & {
   /**
-   * `profile`, `friends`.
+   * `profile`, `friends`, `account`.
    *
    * @generated from field: string scope = 1;
    */
@@ -3711,7 +3727,7 @@ export type GetMiniAppPeopleRequest = Message<"tokuly.dev.v1.GetMiniAppPeopleReq
   appId: string;
 
   /**
-   * The caller, and friends they picked; 1-20.
+   * The caller and up to 20 friends they picked.
    *
    * @generated from field: repeated string user_ids = 2;
    */
@@ -4198,8 +4214,8 @@ export const TokenService: GenService<{
   /**
    * Creates a personal access token. The secret is in the response and
    * nowhere else, ever. The account gets a notification and a security
-   * event. Reasons: `TOKEN_NAME_INVALID`, `SCOPES_REQUIRED`, `SCOPE_UNKNOWN`,
-   * `EXPIRY_INVALID`, `TOO_MANY_TOKENS`.
+   * event. Errors: TOKEN_NAME_INVALID, SCOPES_REQUIRED, SCOPE_UNKNOWN,
+   * EXPIRY_INVALID, TOO_MANY_TOKENS.
    *
    * @generated from rpc tokuly.dev.v1.TokenService.CreateToken
    */
@@ -4219,7 +4235,7 @@ export const TokenService: GenService<{
     output: typeof ListTokensResponseSchema;
   },
   /**
-   * Revokes one of the caller's tokens at once. Reason: `TOKEN_NOT_FOUND`.
+   * Revokes one of the caller's tokens at once. Errors: TOKEN_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.TokenService.RevokeToken
    */
@@ -4250,11 +4266,10 @@ export const TokenService: GenService<{
 export const AppService: GenService<{
   /**
    * Registers an application. A confidential client gets its client secret
-   * in the response, once. Reasons: `APP_NAME_INVALID`,
-   * `DESCRIPTION_TOO_LONG`, `URL_INVALID`, `REDIRECT_URI_REQUIRED`,
-   * `REDIRECT_URI_INVALID`, `TOO_MANY_REDIRECT_URIS`, `SCOPES_REQUIRED`,
-   * `SCOPE_UNKNOWN`, `CLIENT_TYPE_REQUIRED`, `TOO_MANY_APPS`,
-   * `ICONS_UNAVAILABLE`, plus the media reasons for a bad icon.
+   * in the response, once. Errors: APP_NAME_INVALID, DESCRIPTION_TOO_LONG,
+   * URL_INVALID, REDIRECT_URI_INVALID, SCOPES_REQUIRED, SCOPE_UNKNOWN,
+   * CLIENT_TYPE_REQUIRED, TOO_MANY_APPS, ICONS_UNAVAILABLE, plus the media
+   * reasons for a bad icon.
    *
    * @generated from rpc tokuly.dev.v1.AppService.CreateApp
    */
@@ -4265,8 +4280,9 @@ export const AppService: GenService<{
   },
   /**
    * Replaces the editable fields of an application the caller owns. Removing
-   * a scope does not shrink authorizations users already gave. Reasons: as
-   * `CreateApp`, `APP_NOT_FOUND`.
+   * a scope does not shrink authorizations users already gave. Errors: as
+   * `CreateApp` (without TOO_MANY_APPS and CLIENT_TYPE_REQUIRED),
+   * APP_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.AppService.UpdateApp
    */
@@ -4276,6 +4292,8 @@ export const AppService: GenService<{
     output: typeof UpdateAppResponseSchema;
   },
   /**
+   * An application the caller owns. Errors: APP_NOT_FOUND.
+   *
    * @generated from rpc tokuly.dev.v1.AppService.GetApp
    */
   getApp: {
@@ -4295,7 +4313,7 @@ export const AppService: GenService<{
   },
   /**
    * Deletes an application: every authorization and token of it stops
-   * working at once. Reasons: `APP_NOT_FOUND`, `APP_DISABLED` (an
+   * working at once. Errors: APP_NOT_FOUND, APP_DISABLED (an
    * application disabled by moderation stays on record).
    *
    * @generated from rpc tokuly.dev.v1.AppService.DeleteApp
@@ -4307,8 +4325,8 @@ export const AppService: GenService<{
   },
   /**
    * Issues a new client secret. The previous one keeps working for a day
-   * unless `revoke_previous` is set. Reasons: `APP_NOT_FOUND`,
-   * `CLIENT_IS_PUBLIC`.
+   * unless `revoke_previous` is set. Errors: APP_NOT_FOUND,
+   * CLIENT_IS_PUBLIC.
    *
    * @generated from rpc tokuly.dev.v1.AppService.RotateClientSecret
    */
@@ -4345,7 +4363,7 @@ export const AppService: GenService<{
  */
 export const AuthorizationService: GenService<{
   /**
-   * An application's public card. Reason: `APP_NOT_FOUND`.
+   * An application's public card. Errors: APP_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.AuthorizationService.GetPublicApp
    */
@@ -4358,8 +4376,7 @@ export const AuthorizationService: GenService<{
    * Checks an authorization request and describes it for the consent
    * screen. A request that names no usable client (unknown, or disabled) or
    * a redirect URI that is not registered fails here and must be shown to
-   * the user, never redirected: `CLIENT_NOT_FOUND`, `REDIRECT_URI_MISMATCH`.
-   * Also `RATE_LIMITED`.
+   * the user, never redirected: CLIENT_NOT_FOUND, REDIRECT_URI_MISMATCH.
    * Every other problem comes back as `redirect_url`, carrying the OAuth
    * error (`invalid_request`, `unsupported_response_type`, `invalid_scope`)
    * to the application.
@@ -4374,7 +4391,7 @@ export const AuthorizationService: GenService<{
   /**
    * The user agrees: records the authorization and returns the redirect
    * with a one-time `code` (valid for a minute or so) and `state`.
-   * Reasons: as `GetConsent`, plus `AUTHORIZATION_REQUEST_INVALID` when the
+   * Errors: as `GetConsent`, plus AUTHORIZATION_REQUEST_INVALID when the
    * request would have been answered with an error redirect.
    *
    * @generated from rpc tokuly.dev.v1.AuthorizationService.ApproveAuthorization
@@ -4396,8 +4413,7 @@ export const AuthorizationService: GenService<{
   },
   /**
    * Device flow (RFC 8628): what the code typed on the device page stands
-   * for. Reasons: `DEVICE_CODE_INVALID` (unknown, expired or already
-   * answered), `RATE_LIMITED`.
+   * for. Errors: DEVICE_CODE_INVALID (unknown, expired or already answered).
    *
    * @generated from rpc tokuly.dev.v1.AuthorizationService.GetDeviceConsent
    */
@@ -4407,7 +4423,7 @@ export const AuthorizationService: GenService<{
     output: typeof GetDeviceConsentResponseSchema;
   },
   /**
-   * Lets the waiting device in. Reason: `DEVICE_CODE_INVALID`.
+   * Lets the waiting device in. Errors: DEVICE_CODE_INVALID.
    *
    * @generated from rpc tokuly.dev.v1.AuthorizationService.ApproveDevice
    */
@@ -4438,7 +4454,7 @@ export const AuthorizationService: GenService<{
   },
   /**
    * Withdraws an application's access: its tokens stop working at once.
-   * Reason: `AUTHORIZATION_NOT_FOUND`.
+   * Errors: AUTHORIZATION_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.AuthorizationService.RevokeAuthorizedApp
    */
@@ -4453,14 +4469,14 @@ export const AuthorizationService: GenService<{
 /**
  * Bots: accounts of their own that act through the API, each owned by the
  * person who created it. Session only. Every RPC that names a bot fails
- * with `BOT_NOT_FOUND` unless the caller owns it.
+ * with BOT_NOT_FOUND unless the caller owns it.
  *
  * @generated from service tokuly.dev.v1.BotService
  */
 export const BotService: GenService<{
   /**
-   * Creates a bot account. Reasons: `HANDLE_INVALID`, `HANDLE_RESERVED`,
-   * `HANDLE_TAKEN`, `DISPLAY_NAME_INVALID`, `BIO_TOO_LONG`, `TOO_MANY_BOTS`.
+   * Creates a bot account. Errors: HANDLE_INVALID, HANDLE_RESERVED,
+   * HANDLE_TAKEN, DISPLAY_NAME_INVALID, BIO_TOO_LONG, TOO_MANY_BOTS.
    *
    * @generated from rpc tokuly.dev.v1.BotService.CreateBot
    */
@@ -4470,6 +4486,8 @@ export const BotService: GenService<{
     output: typeof CreateBotResponseSchema;
   },
   /**
+   * One of the caller's bots.
+   *
    * @generated from rpc tokuly.dev.v1.BotService.GetBot
    */
   getBot: {
@@ -4488,8 +4506,8 @@ export const BotService: GenService<{
     output: typeof ListBotsResponseSchema;
   },
   /**
-   * Renames a bot, edits its bio or changes its avatar. Reasons: as
-   * `CreateBot`, `ICONS_UNAVAILABLE`.
+   * Renames a bot, edits its bio or changes its avatar. Errors: as
+   * `CreateBot`, ICONS_UNAVAILABLE.
    *
    * @generated from rpc tokuly.dev.v1.BotService.UpdateBot
    */
@@ -4511,8 +4529,8 @@ export const BotService: GenService<{
   },
   /**
    * Deletes the bot account for good, with its tokens and webhooks. Who
-   * owned it stays on record for moderation for a while. Reason:
-   * `BOT_SUSPENDED` (a bot suspended by moderation cannot be deleted).
+   * owned it stays on record for moderation for a while. Errors:
+   * BOT_SUSPENDED (a bot suspended by moderation cannot be deleted).
    *
    * @generated from rpc tokuly.dev.v1.BotService.DeleteBot
    */
@@ -4525,7 +4543,7 @@ export const BotService: GenService<{
    * Creates a token that acts as the bot (`tkl_bot_…`, shown once). A bot
    * token cannot hold wallet scopes, and write scopes only for the bot's
    * own things (`identity`, `media`, `notify`, `search`, `feed`).
-   * Reasons: as `TokenService.CreateToken`, `SCOPE_NOT_FOR_BOTS`.
+   * Errors: as `TokenService.CreateToken`, SCOPE_NOT_FOR_BOTS.
    *
    * @generated from rpc tokuly.dev.v1.BotService.CreateBotToken
    */
@@ -4535,6 +4553,8 @@ export const BotService: GenService<{
     output: typeof CreateBotTokenResponseSchema;
   },
   /**
+   * A bot's live tokens, newest first.
+   *
    * @generated from rpc tokuly.dev.v1.BotService.ListBotTokens
    */
   listBotTokens: {
@@ -4543,7 +4563,7 @@ export const BotService: GenService<{
     output: typeof ListBotTokensResponseSchema;
   },
   /**
-   * Reason: `TOKEN_NOT_FOUND`.
+   * Errors: TOKEN_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.BotService.RevokeBotToken
    */
@@ -4555,9 +4575,9 @@ export const BotService: GenService<{
   /**
    * Offers a bot to another person, who has to accept it (they are told in
    * their inbox). A new offer of the same bot replaces the open one. The
-   * offer lasts 7 days. Reasons: `BOT_SUSPENDED`, `RECIPIENT_NOT_FOUND` (no
+   * offer lasts 7 days. Errors: BOT_SUSPENDED, RECIPIENT_NOT_FOUND (no
    * such person, the caller, a bot, a suspended account, or someone in a
-   * block relation with the caller), `RATE_LIMITED`.
+   * block relation with the caller).
    *
    * @generated from rpc tokuly.dev.v1.BotService.OfferBotTransfer
    */
@@ -4583,9 +4603,9 @@ export const BotService: GenService<{
    * its profile, followers and what it posted stay, and so does what it
    * received (direct messages, inbox, shared notes), which the new owner can
    * read from then on. Who owned it before stays on record for moderation.
-   * Reasons: `TRANSFER_NOT_FOUND` (also when it ran out, was withdrawn, the
+   * Errors: TRANSFER_NOT_FOUND (also when it ran out, was withdrawn, the
    * offerer no longer owns the bot, or the two are in a block relation),
-   * `BOT_SUSPENDED`, `TOO_MANY_BOTS`.
+   * BOT_SUSPENDED, TOO_MANY_BOTS.
    *
    * @generated from rpc tokuly.dev.v1.BotService.AcceptBotTransfer
    */
@@ -4596,7 +4616,7 @@ export const BotService: GenService<{
   },
   /**
    * Declines an offer made to the caller, or withdraws one the caller made.
-   * Reason: `TRANSFER_NOT_FOUND`.
+   * Errors: TRANSFER_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.BotService.CancelBotTransfer
    */
@@ -4629,7 +4649,7 @@ export const BotService: GenService<{
  *
  * The account is the caller, or a bot the caller owns (`bot_id`). Every RPC
  * naming a webhook or delivery fails
- * with `WEBHOOK_NOT_FOUND` / `DELIVERY_NOT_FOUND` for other people's.
+ * with WEBHOOK_NOT_FOUND / DELIVERY_NOT_FOUND for other people's.
  *
  * @generated from service tokuly.dev.v1.WebhookService
  */
@@ -4646,9 +4666,9 @@ export const WebhookService: GenService<{
   },
   /**
    * Subscribes a URL. The signing secret is in the response, once.
-   * Reasons: `WEBHOOK_URL_INVALID` (not https, credentials in it, or a
-   * host that is not public), `EVENT_TYPES_REQUIRED`, `EVENT_TYPE_UNKNOWN`,
-   * `DESCRIPTION_TOO_LONG`, `TOO_MANY_WEBHOOKS`, `BOT_NOT_FOUND`.
+   * Errors: WEBHOOK_URL_INVALID (not https, credentials in it, or a
+   * host that is not public), EVENT_TYPES_REQUIRED, EVENT_TYPE_UNKNOWN,
+   * DESCRIPTION_TOO_LONG, TOO_MANY_WEBHOOKS, BOT_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.WebhookService.CreateWebhook
    */
@@ -4659,7 +4679,8 @@ export const WebhookService: GenService<{
   },
   /**
    * Replaces URL, description and event types, and pauses or resumes.
-   * Resuming a disabled webhook gives it a fresh start.
+   * Resuming a disabled webhook gives it a fresh start. Errors: as
+   * `CreateWebhook` (without TOO_MANY_WEBHOOKS and BOT_NOT_FOUND).
    *
    * @generated from rpc tokuly.dev.v1.WebhookService.UpdateWebhook
    */
@@ -4669,6 +4690,8 @@ export const WebhookService: GenService<{
     output: typeof UpdateWebhookResponseSchema;
   },
   /**
+   * One webhook with its delivery state.
+   *
    * @generated from rpc tokuly.dev.v1.WebhookService.GetWebhook
    */
   getWebhook: {
@@ -4677,6 +4700,9 @@ export const WebhookService: GenService<{
     output: typeof GetWebhookResponseSchema;
   },
   /**
+   * The webhooks of the caller, or of a bot they own (`bot_id`), oldest
+   * first.
+   *
    * @generated from rpc tokuly.dev.v1.WebhookService.ListWebhooks
    */
   listWebhooks: {
@@ -4685,6 +4711,8 @@ export const WebhookService: GenService<{
     output: typeof ListWebhooksResponseSchema;
   },
   /**
+   * Deletes a webhook with its delivery log.
+   *
    * @generated from rpc tokuly.dev.v1.WebhookService.DeleteWebhook
    */
   deleteWebhook: {
@@ -4705,7 +4733,7 @@ export const WebhookService: GenService<{
   },
   /**
    * Sends a `ping` event now and returns how the endpoint answered. Works
-   * on paused and disabled webhooks too. Reason: `RATE_LIMITED`.
+   * on paused and disabled webhooks too.
    *
    * @generated from rpc tokuly.dev.v1.WebhookService.PingWebhook
    */
@@ -4725,8 +4753,8 @@ export const WebhookService: GenService<{
     output: typeof ListDeliveriesResponseSchema;
   },
   /**
-   * One delivery with its payload and every attempt. Reason for a token
-   * without the event type's scopes: `INSUFFICIENT_SCOPE`.
+   * One delivery with its payload and every attempt. Errors:
+   * INSUFFICIENT_SCOPE (a token without the event type's scopes).
    *
    * @generated from rpc tokuly.dev.v1.WebhookService.GetDelivery
    */
@@ -4736,8 +4764,8 @@ export const WebhookService: GenService<{
     output: typeof GetDeliveryResponseSchema;
   },
   /**
-   * Sends the same event again as a new delivery. Reasons:
-   * `DELIVERY_NOT_FOUND`, `WEBHOOK_NOT_ACTIVE`, `RATE_LIMITED`.
+   * Sends the same event again as a new delivery. Errors:
+   * DELIVERY_NOT_FOUND, WEBHOOK_NOT_ACTIVE.
    *
    * @generated from rpc tokuly.dev.v1.WebhookService.ReplayDelivery
    */
@@ -4771,7 +4799,7 @@ export const ReferenceService: GenService<{
   },
   /**
    * One method with the JSON Schemas of its request and response.
-   * Reason: `METHOD_NOT_FOUND`.
+   * Errors: METHOD_NOT_FOUND.
    *
    * @generated from rpc tokuly.dev.v1.ReferenceService.GetMethod
    */
@@ -4791,8 +4819,8 @@ export const ReferenceService: GenService<{
 export const UsageService: GenService<{
   /**
    * Requests and errors of one credential over the last days, by day and
-   * by method. Reasons: `TOKEN_NOT_FOUND`, `APP_NOT_FOUND`, `BOT_NOT_FOUND`,
-   * `USAGE_SUBJECT_REQUIRED`, `ANALYTICS_UNAVAILABLE`.
+   * by method. Errors: TOKEN_NOT_FOUND, APP_NOT_FOUND, BOT_NOT_FOUND,
+   * USAGE_SUBJECT_REQUIRED, ANALYTICS_UNAVAILABLE.
    *
    * @generated from rpc tokuly.dev.v1.UsageService.GetUsage
    */
@@ -4807,8 +4835,8 @@ export const UsageService: GenService<{
 /**
  * Mini apps: an application's web page that people open inside Tokuly,
  * from a card in a conversation. It runs in a sandboxed frame and talks to
- * Tokuly only through a message bridge (`docs/miniapps.md`): who the person
- * is, friends they pick, a card shared back to the conversation.
+ * Tokuly only through a message bridge (`docs/develop/miniapps.md`): who the
+ * person is, friends they pick, a card shared back to the conversation.
  *
  * The owner writes a manifest on one of their applications and submits it;
  * staff review it (`MiniAppReviewService`). People open the approved copy,
@@ -4836,7 +4864,7 @@ export const MiniAppService: GenService<{
   },
   /**
    * The manifest and review state of an application the caller owns.
-   * Reasons: `APP_NOT_FOUND`, `MINI_APP_NOT_FOUND` (no manifest yet).
+   * Errors: APP_NOT_FOUND, MINI_APP_NOT_FOUND (no manifest yet).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.GetMiniAppReview
    */
@@ -4848,10 +4876,10 @@ export const MiniAppService: GenService<{
   /**
    * Writes the draft manifest of an application the caller owns. The draft
    * goes back to `DRAFT` (a review under way is abandoned); an approved copy
-   * keeps running until the draft is approved. Reasons: `APP_NOT_FOUND`,
-   * `APP_DISABLED`, `MINI_APP_NAME_INVALID`, `LAUNCH_URL_INVALID`,
-   * `MINI_APP_SCOPE_UNKNOWN`, `ICONS_UNAVAILABLE`,
-   * `MINI_APP_SCOPE_NEEDS_SECRET` (`account` asks for an application with a
+   * keeps running until the draft is approved. Errors: APP_NOT_FOUND,
+   * APP_DISABLED, MINI_APP_NAME_INVALID, LAUNCH_URL_INVALID,
+   * MINI_APP_SCOPE_UNKNOWN, ICONS_UNAVAILABLE,
+   * MINI_APP_SCOPE_NEEDS_SECRET (`account` asks for an application with a
    * client secret: its server redeems the sign-in), plus the media reasons
    * for a bad icon.
    *
@@ -4864,8 +4892,8 @@ export const MiniAppService: GenService<{
   },
   /**
    * Sends the draft to review. Submitting one that is already in review
-   * changes nothing. Reasons: `APP_NOT_FOUND`, `APP_DISABLED`,
-   * `MINI_APP_NOT_FOUND`, `MINI_APP_UNCHANGED` (approved or rejected as it
+   * changes nothing. Errors: APP_NOT_FOUND, APP_DISABLED,
+   * MINI_APP_NOT_FOUND, MINI_APP_UNCHANGED (approved or rejected as it
    * is: change it first).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.SubmitMiniApp
@@ -4877,8 +4905,8 @@ export const MiniAppService: GenService<{
   },
   /**
    * Takes the mini app out of Tokuly: the manifest, its approved copy and
-   * every person's grant. Reasons: `APP_NOT_FOUND`, `MINI_APP_NOT_FOUND`,
-   * `APP_DISABLED`.
+   * every person's grant. Errors: APP_NOT_FOUND, MINI_APP_NOT_FOUND,
+   * APP_DISABLED.
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.DeleteMiniApp
    */
@@ -4889,7 +4917,7 @@ export const MiniAppService: GenService<{
   },
   /**
    * An approved mini app, as people open it, and what the caller granted
-   * it. Reason: `MINI_APP_NOT_FOUND` (never approved, deleted, or its
+   * it. Errors: MINI_APP_NOT_FOUND (never approved, deleted, or its
    * application is unavailable).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.GetMiniApp
@@ -4903,7 +4931,7 @@ export const MiniAppService: GenService<{
    * The approved mini apps people can open, most recently approved first:
    * the store and the chat's picker. `query` keeps those whose name contains
    * it, ignoring case. A page may hold fewer than asked for (an application
-   * taken down meanwhile is left out). Reason: `QUERY_TOO_LONG` (over 50
+   * taken down meanwhile is left out). Errors: QUERY_TOO_LONG (over 50
    * characters).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.ListMiniApps
@@ -4915,7 +4943,7 @@ export const MiniAppService: GenService<{
   },
   /**
    * The caller grants scopes the approved copy asks for (added to what they
-   * granted before). Reasons: `MINI_APP_NOT_FOUND`, `MINI_APP_SCOPE_UNKNOWN`
+   * granted before). Errors: MINI_APP_NOT_FOUND, MINI_APP_SCOPE_UNKNOWN
    * (a scope the approved copy does not ask for).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.GrantMiniApp
@@ -4939,9 +4967,9 @@ export const MiniAppService: GenService<{
   /**
    * The people the caller hands to a mini app, as the mini app may see
    * them: the caller (needs `profile`) and friends they picked (needs
-   * `friends`; never a minor). All or nothing. Reasons: `MINI_APP_NOT_FOUND`,
-   * `MINI_APP_SCOPE_NOT_GRANTED`, `PERSON_NOT_SHAREABLE` (not a friend, or a
-   * minor), `TOO_MANY_PEOPLE` (more than 20).
+   * `friends`; never a minor). All or nothing. Errors: MINI_APP_NOT_FOUND,
+   * MINI_APP_SCOPE_NOT_GRANTED, PERSON_NOT_SHAREABLE (not a friend, or a
+   * minor).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.GetMiniAppPeople
    */
@@ -4952,7 +4980,7 @@ export const MiniAppService: GenService<{
   },
   /**
    * Which of the caller's friends cannot be handed to a mini app (shown
-   * disabled in the picker). At most 200 IDs. Reason: `TOO_MANY_PEOPLE`.
+   * disabled in the picker).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.CheckMiniAppFriends
    */
@@ -4963,15 +4991,16 @@ export const MiniAppService: GenService<{
   },
   /**
    * A one-time authorization code that signs the caller in to the mini
-   * app's server (the bridge's `requestSignIn`, `docs/miniapps.md`): the
-   * server redeems it at the token endpoint with the PKCE verifier of
-   * `code_challenge` and its client secret, for scope `miniapp:account`,
+   * app's server (the bridge's `requestSignIn`, see
+   * `docs/develop/miniapps.md`): the server redeems it at the token endpoint
+   * with the PKCE verifier of `code_challenge` and its client secret, for
+   * scope `miniapp:account`,
    * and introspects the token (RFC 7662) to learn `sub`, the caller's ID
    * for this mini app. Valid for the authorization code lifetime, once.
-   * Reasons: `MINI_APP_NOT_FOUND`, `MINI_APP_SCOPE_NOT_GRANTED` (`account`),
-   * `CODE_CHALLENGE_INVALID` (not an S256 challenge),
-   * `MINI_APP_SCOPE_NEEDS_SECRET` (the application has no client secret any
-   * more), `RATE_LIMITED`.
+   * Errors: MINI_APP_NOT_FOUND, MINI_APP_SCOPE_NOT_GRANTED (`account`),
+   * CODE_CHALLENGE_INVALID (not an S256 challenge),
+   * MINI_APP_SCOPE_NEEDS_SECRET (the application has no client secret any
+   * more).
    *
    * @generated from rpc tokuly.dev.v1.MiniAppService.StartMiniAppSignIn
    */
@@ -5002,9 +5031,9 @@ export const MiniAppReviewService: GenService<{
   /**
    * Approves or rejects the revision of a draft the moderator looked at.
    * Approving makes it the copy people open. The owner is notified.
-   * Reasons: `MINI_APP_NOT_FOUND`, `OWN_APP` (nobody reviews their own),
-   * `REVIEW_OUTDATED` (changed or withdrawn since, or already decided),
-   * `REVIEW_NOTE_REQUIRED` (rejecting needs a reason), `REVIEW_NOTE_TOO_LONG`.
+   * Errors: MINI_APP_NOT_FOUND, OWN_APP (nobody reviews their own),
+   * REVIEW_OUTDATED (changed or withdrawn since, or already decided),
+   * REVIEW_NOTE_REQUIRED (rejecting needs a reason), REVIEW_NOTE_TOO_LONG.
    *
    * @generated from rpc tokuly.dev.v1.MiniAppReviewService.ReviewMiniApp
    */

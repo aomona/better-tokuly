@@ -12,7 +12,13 @@
 //
 // Notification kinds are dotted names chosen by the producing domain
 // (`chat.message`, `social.friend_request`, `live.started`...). The part
-// before the first dot selects the preference category.
+// before the first dot selects the preference category. The kinds are
+// listed in `docs/domains/notify.md#notifications`.
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller, except `PushService.GetPushConfig`.
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID) and, for paged lists, INVALID_CURSOR.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -1484,14 +1490,14 @@ export const PushChannelKindSchema: GenEnum<PushChannelKind> = /*@__PURE__*/
   enumDesc(file_tokuly_notify_v1_notify, 1);
 
 /**
- * The signed-in user's notification inbox. Entries older than 90 days are
- * removed automatically.
+ * The signed-in user's notification inbox. Old entries are removed
+ * automatically after the server's retention period.
  *
  * @generated from service tokuly.notify.v1.InboxService
  */
 export const InboxService: GenService<{
   /**
-   * Newest first. Errors: INVALID_CURSOR, CATEGORY_UNKNOWN.
+   * Newest first. Errors: CATEGORY_UNKNOWN.
    *
    * @generated from rpc tokuly.notify.v1.InboxService.ListNotifications
    */
@@ -1513,8 +1519,9 @@ export const InboxService: GenService<{
   /**
    * Marks entries as read: specific ones, everything up to an entry, or all.
    * Other devices of the user learn about it through `NotifyEvent.read`.
-   * Errors: TARGET_REQUIRED, TOO_MANY_IDS, INVALID_ID, CATEGORY_UNKNOWN,
-   * NOTIFICATION_NOT_FOUND (the `up_to_id` entry is not in the caller's inbox).
+   * Errors: TARGET_REQUIRED (no target, or `all` set to false),
+   * CATEGORY_UNKNOWN, NOTIFICATION_NOT_FOUND (the `up_to_id` entry is not in
+   * the caller's inbox).
    *
    * @generated from rpc tokuly.notify.v1.InboxService.MarkRead
    */
@@ -1525,7 +1532,7 @@ export const InboxService: GenService<{
   },
   /**
    * Removes specific entries. IDs that are not in the caller's inbox are
-   * ignored. Errors: IDS_REQUIRED, TOO_MANY_IDS, INVALID_ID.
+   * ignored.
    *
    * @generated from rpc tokuly.notify.v1.InboxService.DeleteNotifications
    */
@@ -1556,6 +1563,8 @@ export const InboxService: GenService<{
  */
 export const PreferencesService: GenService<{
   /**
+   * The caller's preferences, with the defaults for what they never changed.
+   *
    * @generated from rpc tokuly.notify.v1.PreferencesService.GetPreferences
    */
   getPreferences: {
@@ -1566,8 +1575,7 @@ export const PreferencesService: GenService<{
   /**
    * Changes category toggles, quiet hours and/or what pushes show; anything
    * not mentioned keeps its value. Errors: CATEGORY_UNKNOWN, CATEGORY_LOCKED
-   * (the inbox toggle of that category cannot be turned off),
-   * QUIET_HOURS_INVALID, PUSH_PREVIEW_INVALID.
+   * (the inbox toggle of that category cannot be turned off).
    *
    * @generated from rpc tokuly.notify.v1.PreferencesService.UpdatePreferences
    */
@@ -1579,7 +1587,7 @@ export const PreferencesService: GenService<{
   /**
    * Stops push notifications for a while or until `ResumePush`. The inbox
    * keeps recording, and urgent notifications (incoming calls, SOS) are
-   * still pushed. Errors: PAUSE_DURATION_INVALID.
+   * still pushed.
    *
    * @generated from rpc tokuly.notify.v1.PreferencesService.PausePush
    */
@@ -1589,6 +1597,8 @@ export const PreferencesService: GenService<{
     output: typeof PausePushResponseSchema;
   },
   /**
+   * Ends a push pause early.
+   *
    * @generated from rpc tokuly.notify.v1.PreferencesService.ResumePush
    */
   resumePush: {
@@ -1601,8 +1611,7 @@ export const PreferencesService: GenService<{
    * caller's inbox or devices, urgent notifications included. Muting a
    * friend in the friends list
    * (`SocialService.UpdateFriendPrefs`) has the same effect and shows up
-   * here. Idempotent. Errors: INVALID_ID, CANNOT_MUTE_SELF, USER_NOT_FOUND,
-   * RATE_LIMITED.
+   * here. Idempotent. Errors: CANNOT_MUTE_SELF, USER_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.notify.v1.PreferencesService.MuteUser
    */
@@ -1612,7 +1621,7 @@ export const PreferencesService: GenService<{
     output: typeof MuteUserResponseSchema;
   },
   /**
-   * Idempotent. Errors: INVALID_ID, RATE_LIMITED (shared with MuteUser).
+   * Idempotent. Errors: RATE_LIMITED (shared with MuteUser).
    *
    * @generated from rpc tokuly.notify.v1.PreferencesService.UnmuteUser
    */
@@ -1622,7 +1631,7 @@ export const PreferencesService: GenService<{
     output: typeof UnmuteUserResponseSchema;
   },
   /**
-   * Most recently muted first. Errors: INVALID_CURSOR.
+   * Most recently muted first.
    *
    * @generated from rpc tokuly.notify.v1.PreferencesService.ListMutedUsers
    */
@@ -1658,9 +1667,8 @@ export const PushService: GenService<{
    * token that was registered by another session moves to this one.
    * Errors: TOKEN_REQUIRED, PUSH_CHANNEL_UNAVAILABLE (FCM/APNs credentials
    * are not configured), ENDPOINT_INVALID, ENDPOINT_NOT_ALLOWED (not a known
-   * push service), SUBSCRIPTION_KEYS_INVALID, TOKEN_INVALID, LOCALE_INVALID,
-   * DEVICE_NAME_TOO_LONG, SESSION_REVOKED (the calling session has ended),
-   * RATE_LIMITED.
+   * push service), SUBSCRIPTION_KEYS_INVALID, LOCALE_INVALID, SESSION_REVOKED
+   * (the calling session has ended), RATE_LIMITED.
    *
    * @generated from rpc tokuly.notify.v1.PushService.RegisterDevice
    */
@@ -1672,7 +1680,7 @@ export const PushService: GenService<{
   /**
    * Removes one registration of the caller, or every registration of the
    * calling session when `device_id` is empty (call it before signing out).
-   * Errors: INVALID_ID, DEVICE_NOT_FOUND.
+   * Errors: DEVICE_NOT_FOUND.
    *
    * @generated from rpc tokuly.notify.v1.PushService.UnregisterDevice
    */

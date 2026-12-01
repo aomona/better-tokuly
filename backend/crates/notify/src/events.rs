@@ -1,4 +1,4 @@
-//! Event payloads of the notify domain (see `docs/events/notify.md`).
+//! Event payloads of the notify domain (see `docs/domains/notify.md`).
 //!
 //! Consumed:
 //! - `notify.requested` — `tokuly_core::outbound::NotificationRequest`

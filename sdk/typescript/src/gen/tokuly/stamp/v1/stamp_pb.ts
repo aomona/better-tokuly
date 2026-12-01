@@ -5,33 +5,35 @@
 // Stamps (スタンプ): stickers usable in chat, live chat, comments, notes and
 // map reactions.
 //
-// Two kinds of stamps exist:
-// - pack stamps belong to a pack, which is either official (owned by the
-//   platform) or made by a creator in the studio;
-// - personal stamps ("quick stamps") belong to one user: any image they save
+// Conventions of this package:
+// - Two kinds of stamps exist. Pack stamps belong to a pack, which is either
+//   official (owned by the platform) or made by a creator in the studio.
+//   Personal stamps ("quick stamps") belong to one user: any image they save
 //   becomes a stamp of their own, without a pack and without review.
-//
-// A stamp's picture never changes after it is created: to replace one, the
-// creator removes the stamp and adds a new one. A message that carries a
-// stamp therefore shows what was sent for as long as the stamp exists.
-// Stamps are made from media uploads (`ASSET_PURPOSE_STAMP`) and keep them
-// in use: while a stamp exists, its upload cannot be deleted by its uploader
-// (`MediaService.DeleteAsset` answers `ASSET_IN_USE`).
-//
-// Pack lifecycle: DRAFT → IN_REVIEW → PUBLISHED or REJECTED. Trusted creators
-// and official packs skip the review. A published pack can be unpublished
-// (back to DRAFT) and a moderator can take one down (REMOVED). People who
-// installed or bought a pack keep it when it is unpublished, but lose it when
-// it is taken down.
-//
-// Who may send a stamp (everything else fails with `STAMP_NOT_USABLE`):
-// - a personal stamp: its owner;
-// - a pack stamp: the pack's creator; anyone, when the pack is published and
-//   free; anyone who installed or bought the pack. People other than the
-//   creator only ever get stamps that passed review.
-//
-// IDs: packs have a UUID and an 11-character `short_id`; every `pack_id`
-// field accepts either. Stamp IDs are UUIDs.
+// - A stamp's picture never changes after it is created: to replace one, the
+//   creator removes the stamp and adds a new one. A message that carries a
+//   stamp therefore shows what was sent for as long as the stamp exists.
+// - Stamps are made from media uploads (`ASSET_PURPOSE_STAMP`) and keep them
+//   in use: while a stamp exists, its upload cannot be deleted by its uploader
+//   (`MediaService.DeleteAsset` answers ASSET_IN_USE).
+// - Pack lifecycle: DRAFT → IN_REVIEW → PUBLISHED or REJECTED. Trusted creators
+//   and official packs skip the review. A published pack can be unpublished
+//   (back to DRAFT) and a moderator can take one down (REMOVED). People who
+//   installed or bought a pack keep it when it is unpublished, but lose it when
+//   it is taken down.
+// - Who may send a stamp (everything else fails with STAMP_NOT_USABLE): the
+//   owner of a personal stamp; for a pack stamp, the pack's creator, anyone
+//   when the pack is published and free, and anyone who installed or bought
+//   the pack. People other than the creator only ever get stamps that passed
+//   review.
+// - IDs: packs have a UUID and an 11-character `short_id`; every `pack_id`
+//   field accepts either. Stamp IDs are UUIDs.
+// - The store works without signing in; every other service needs a
+//   signed-in caller, the studio also the right to manage the pack in
+//   question, and the review service the `moderator` role.
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed
+//   ID), RATE_LIMITED (the overall request limit; RPCs with a limit of their
+//   own list it).
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -107,7 +109,7 @@ export type Stamp = Message<"tokuly.stamp.v1.Stamp"> & {
   usable: boolean;
 
   /**
-   * Added since the last review: only the creator and moderators see it until
+   * Added after the last review: only the creator and moderators see it until
    * the pack is approved.
    *
    * @generated from field: bool pending_review = 8;
@@ -537,8 +539,6 @@ export type ListStorePacksRequest = Message<"tokuly.stamp.v1.ListStorePacksReque
   price: PriceFilter;
 
   /**
-   * At most 50 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 4;
    */
   page?: PageRequest | undefined;
@@ -590,8 +590,6 @@ export type SearchPacksRequest = Message<"tokuly.stamp.v1.SearchPacksRequest"> &
   price: PriceFilter;
 
   /**
-   * At most 50 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 3;
    */
   page?: PageRequest | undefined;
@@ -672,8 +670,6 @@ export type ListCreatorPacksRequest = Message<"tokuly.stamp.v1.ListCreatorPacksR
   userId: string;
 
   /**
-   * At most 50 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 2;
    */
   page?: PageRequest | undefined;
@@ -905,8 +901,6 @@ export const GetLibraryResponseSchema: GenMessage<GetLibraryResponse> = /*@__PUR
  */
 export type ListInstalledPacksRequest = Message<"tokuly.stamp.v1.ListInstalledPacksRequest"> & {
   /**
-   * Default 100, at most 200 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -1090,8 +1084,6 @@ export const PurchasePackResponseSchema: GenMessage<PurchasePackResponse> = /*@_
  */
 export type ListPurchasedPacksRequest = Message<"tokuly.stamp.v1.ListPurchasedPacksRequest"> & {
   /**
-   * At most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -1131,8 +1123,6 @@ export const ListPurchasedPacksResponseSchema: GenMessage<ListPurchasedPacksResp
  */
 export type ListFavoriteStampsRequest = Message<"tokuly.stamp.v1.ListFavoriteStampsRequest"> & {
   /**
-   * At most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -1411,8 +1401,6 @@ export const CreatePersonalStampResponseSchema: GenMessage<CreatePersonalStampRe
  */
 export type ListPersonalStampsRequest = Message<"tokuly.stamp.v1.ListPersonalStampsRequest"> & {
   /**
-   * At most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -1642,8 +1630,6 @@ export const UsageEntrySchema: GenMessage<UsageEntry> = /*@__PURE__*/
  */
 export type ListUsageLogRequest = Message<"tokuly.stamp.v1.ListUsageLogRequest"> & {
   /**
-   * At most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -1661,7 +1647,7 @@ export const ListUsageLogRequestSchema: GenMessage<ListUsageLogRequest> = /*@__P
  */
 export type ListUsageLogResponse = Message<"tokuly.stamp.v1.ListUsageLogResponse"> & {
   /**
-   * Sends of stamps that were deleted since are left out.
+   * Sends of deleted stamps are left out.
    *
    * @generated from field: repeated tokuly.stamp.v1.UsageEntry entries = 1;
    */
@@ -1810,8 +1796,6 @@ export type ListMyPacksRequest = Message<"tokuly.stamp.v1.ListMyPacksRequest"> &
   status: PackStatus;
 
   /**
-   * At most 100 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 2;
    */
   page?: PageRequest | undefined;
@@ -2537,8 +2521,6 @@ export const ReviewItemSchema: GenMessage<ReviewItem> = /*@__PURE__*/
  */
 export type ListReviewQueueRequest = Message<"tokuly.stamp.v1.ListReviewQueueRequest"> & {
   /**
-   * Default 10, at most 30 per page.
-   *
    * @generated from field: tokuly.common.v1.PageRequest page = 1;
    */
   page?: PageRequest | undefined;
@@ -3015,15 +2997,15 @@ export const ReviewDecisionSchema: GenEnum<ReviewDecision> = /*@__PURE__*/
   enumDesc(file_tokuly_stamp_v1_stamp, 6);
 
 /**
- * Browsing the stamp store. Every RPC works without signing in; signed-in
- * callers additionally get their `viewer` state on each pack.
+ * Browsing the stamp store. Every RPC is public; signed-in callers
+ * additionally get their `viewer` state on each pack.
  *
  * @generated from service tokuly.stamp.v1.StampStoreService
  */
 export const StampStoreService: GenService<{
   /**
    * The store's landing page in one call: featured, popular and new packs
-   * (12 each) plus the most used tags.
+   * plus the most used tags.
    *
    * @generated from rpc tokuly.stamp.v1.StampStoreService.GetStoreHome
    */
@@ -3033,7 +3015,7 @@ export const StampStoreService: GenService<{
     output: typeof GetStoreHomeResponseSchema;
   },
   /**
-   * One store shelf, paginated. Errors: `TAGS_INVALID`.
+   * One store shelf, paginated. Errors: TAGS_INVALID.
    *
    * @generated from rpc tokuly.stamp.v1.StampStoreService.ListStorePacks
    */
@@ -3044,7 +3026,7 @@ export const StampStoreService: GenService<{
   },
   /**
    * Searches published packs by name, description and tag. An empty query
-   * returns nothing. Errors: `QUERY_TOO_LONG`, `RATE_LIMITED`.
+   * returns nothing. Errors: QUERY_TOO_LONG, RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampStoreService.SearchPacks
    */
@@ -3064,7 +3046,7 @@ export const StampStoreService: GenService<{
     output: typeof ListPopularTagsResponseSchema;
   },
   /**
-   * Published packs of one creator, newest first. Errors: `USER_NOT_FOUND`
+   * Published packs of one creator, newest first. Errors: USER_NOT_FOUND
    * (also when the creator blocked the caller).
    *
    * @generated from rpc tokuly.stamp.v1.StampStoreService.ListCreatorPacks
@@ -3077,7 +3059,7 @@ export const StampStoreService: GenService<{
   /**
    * A pack with its stamps. Published packs are public; other packs are
    * visible to people who manage, installed or bought them, and to
-   * moderators. Errors: `PACK_NOT_FOUND`.
+   * moderators. Errors: PACK_NOT_FOUND.
    *
    * @generated from rpc tokuly.stamp.v1.StampStoreService.GetPack
    */
@@ -3088,7 +3070,7 @@ export const StampStoreService: GenService<{
   },
   /**
    * One stamp and the pack it belongs to — what a client shows when a
-   * received stamp is tapped. Errors: `STAMP_NOT_FOUND` (also for stamps of
+   * received stamp is tapped. Errors: STAMP_NOT_FOUND (also for stamps of
    * a pack that was taken down, and for stamps that are not reviewed yet).
    *
    * @generated from rpc tokuly.stamp.v1.StampStoreService.GetStamp
@@ -3111,9 +3093,9 @@ export const StampStoreService: GenService<{
 export const StampLibraryService: GenService<{
   /**
    * Everything a stamp picker needs when it opens, in one call: installed
-   * packs (first 100, in the user's order), recently used stamps (40),
-   * favourites (first 60) and personal stamps (first 60). The paginated RPCs
-   * below continue each list.
+   * packs (in the user's order), recently used stamps, favourites and personal
+   * stamps, each cut off after the first few; the `more_*` flags say which.
+   * The paginated RPCs below continue each list.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.GetLibrary
    */
@@ -3134,8 +3116,8 @@ export const StampLibraryService: GenService<{
   },
   /**
    * Adds a pack to the library. Idempotent. Paid packs must be bought first.
-   * Errors: `PACK_NOT_FOUND`, `PURCHASE_REQUIRED`, `INSTALL_LIMIT_REACHED`,
-   * `RATE_LIMITED` (installs and uninstalls together, 60 a minute).
+   * Errors: PACK_NOT_FOUND, PURCHASE_REQUIRED, INSTALL_LIMIT_REACHED,
+   * RATE_LIMITED (installs and uninstalls are limited together).
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.InstallPack
    */
@@ -3146,7 +3128,7 @@ export const StampLibraryService: GenService<{
   },
   /**
    * Removes a pack from the library; a purchase stays valid. Idempotent.
-   * Errors: `RATE_LIMITED` (see `InstallPack`).
+   * Errors: RATE_LIMITED (see `InstallPack`).
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.UninstallPack
    */
@@ -3157,7 +3139,7 @@ export const StampLibraryService: GenService<{
   },
   /**
    * Puts the listed packs first, in the given order; packs not listed keep
-   * their relative order after them. Errors: `ORDER_MISMATCH` (a listed pack
+   * their relative order after them. Errors: ORDER_MISMATCH (a listed pack
    * is not installed, or one is listed twice).
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.ReorderInstalledPacks
@@ -3172,12 +3154,12 @@ export const StampLibraryService: GenService<{
    * never charged twice, and buying a pack that is already owned succeeds
    * without charging. An earlier purchase that was paid but not recorded is
    * finished at the price paid (`charged` 0), also when the pack's price
-   * changed or it left the store since (a pack moderators took down is
+   * changed or it left the store afterwards (a pack moderators took down is
    * refunded instead); one that was not paid ends, and the call is a new
-   * purchase. Errors: `PURCHASE_IN_PROGRESS` (another call is settling the
-   * same purchase; retry), `PACK_NOT_FOUND`, `PACK_NOT_FOR_SALE` (free or
-   * the caller's own), `PRICE_CHANGED` (`expected_price` is stale),
-   * `INSUFFICIENT_COINS`, `INSTALL_LIMIT_REACHED`, `RATE_LIMITED`.
+   * purchase. Errors: PURCHASE_IN_PROGRESS (another call is settling the
+   * same purchase; retry), PACK_NOT_FOUND, PACK_NOT_FOR_SALE (free or
+   * the caller's own), PRICE_CHANGED (`expected_price` is stale),
+   * INSUFFICIENT_COINS, INSTALL_LIMIT_REACHED, RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.PurchasePack
    */
@@ -3209,7 +3191,7 @@ export const StampLibraryService: GenService<{
   },
   /**
    * Marks a stamp the user may send as a favourite. Idempotent.
-   * Errors: `STAMP_NOT_FOUND`, `STAMP_NOT_USABLE`, `FAVORITE_LIMIT_REACHED`.
+   * Errors: STAMP_NOT_FOUND, STAMP_NOT_USABLE, FAVORITE_LIMIT_REACHED.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.FavoriteStamp
    */
@@ -3229,8 +3211,8 @@ export const StampLibraryService: GenService<{
     output: typeof UnfavoriteStampResponseSchema;
   },
   /**
-   * Stamps the user sent lately (at most 64 are remembered), skipping ones
-   * they can no longer send.
+   * Stamps the user sent lately (the most recent are remembered), skipping
+   * ones they cannot send now.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.ListRecentStamps
    */
@@ -3250,14 +3232,15 @@ export const StampLibraryService: GenService<{
     output: typeof ClearRecentStampsResponseSchema;
   },
   /**
-   * "Save a stamp I received". A stamp from a pack installs that pack (or
-   * reports that it has to be bought first); someone else's personal stamp is
-   * copied into the caller's personal stamps. The response says what happened.
+   * Saves a stamp the caller received. A stamp from a pack installs that pack
+   * (or reports that it has to be bought first); someone else's personal stamp
+   * is copied into the caller's personal stamps. The response says what
+   * happened.
    * A copy is the caller's own: it stays when the original stamp is deleted,
    * and when the account it came from is.
-   * Errors: `STAMP_NOT_FOUND`, `STAMP_NOT_SAVABLE` (its pack is not in the
-   * store), `INSTALL_LIMIT_REACHED`, `PERSONAL_STAMP_LIMIT_REACHED`,
-   * `RATE_LIMITED`.
+   * Errors: STAMP_NOT_FOUND, STAMP_NOT_SAVABLE (its pack is not in the
+   * store), INSTALL_LIMIT_REACHED, PERSONAL_STAMP_LIMIT_REACHED,
+   * RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.SaveStamp
    */
@@ -3267,12 +3250,11 @@ export const StampLibraryService: GenService<{
     output: typeof SaveStampResponseSchema;
   },
   /**
-   * "背景を消す": finds the subject of a photo (a person, a pet, a dish, a
-   * thing) with a segmentation model and returns its mask, which the stamp
-   * editor applies and the person touches up. Runs on the server's GPU when
-   * it has one. Errors: `IMAGE_INVALID` (not a JPEG, PNG or WebP picture),
-   * `IMAGE_TOO_LARGE` (over 1024 pixels on a side), `CUTOUT_UNAVAILABLE` (the
-   * server does not cut out; the editor keeps its own tools), `RATE_LIMITED`.
+   * Finds the subject of a photo (a person, a pet, a dish, a thing) and
+   * returns its mask, which the stamp editor applies and the person touches
+   * up. Errors: IMAGE_INVALID (not a JPEG, PNG or WebP picture),
+   * IMAGE_TOO_LARGE (over 1024 pixels on a side), CUTOUT_UNAVAILABLE (the
+   * server does not cut out; the editor keeps its own tools), RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.CutOutSubject
    */
@@ -3283,10 +3265,10 @@ export const StampLibraryService: GenService<{
   },
   /**
    * Turns an uploaded image (`ASSET_PURPOSE_STAMP`, cut out on the client)
-   * into a personal stamp. Errors: `ASSET_NOT_FOUND`, `ASSET_WRONG_PURPOSE`,
-   * `ASSET_NOT_READY`, `ASSET_FAILED`, `STAMP_ASSET_INVALID`,
-   * `STAMP_NAME_INVALID`, `STAMP_EMOJI_INVALID`, `KEYWORDS_INVALID`,
-   * `PERSONAL_STAMP_LIMIT_REACHED`, `RATE_LIMITED`.
+   * into a personal stamp. Errors: ASSET_NOT_FOUND, ASSET_WRONG_PURPOSE,
+   * ASSET_NOT_READY, ASSET_FAILED, STAMP_ASSET_INVALID,
+   * STAMP_NAME_INVALID, STAMP_EMOJI_INVALID, KEYWORDS_INVALID,
+   * PERSONAL_STAMP_LIMIT_REACHED, RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.CreatePersonalStamp
    */
@@ -3306,7 +3288,7 @@ export const StampLibraryService: GenService<{
     output: typeof ListPersonalStampsResponseSchema;
   },
   /**
-   * Errors: `STAMP_NOT_FOUND`, `STAMP_NAME_INVALID`, `STAMP_EMOJI_INVALID`, `KEYWORDS_INVALID`.
+   * Errors: STAMP_NOT_FOUND, STAMP_NAME_INVALID, STAMP_EMOJI_INVALID, KEYWORDS_INVALID.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.UpdatePersonalStamp
    */
@@ -3317,7 +3299,7 @@ export const StampLibraryService: GenService<{
   },
   /**
    * Deletes a personal stamp; messages that used it lose the picture. Copies
-   * other people saved are not affected. Errors: `STAMP_NOT_FOUND`.
+   * other people saved are not affected. Errors: STAMP_NOT_FOUND.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.DeletePersonalStamp
    */
@@ -3327,7 +3309,7 @@ export const StampLibraryService: GenService<{
     output: typeof DeletePersonalStampResponseSchema;
   },
   /**
-   * Sets the order of all personal stamps. Errors: `ORDER_MISMATCH` (the list
+   * Sets the order of all personal stamps. Errors: ORDER_MISMATCH (the list
    * is not exactly the user's personal stamps).
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.ReorderPersonalStamps
@@ -3340,7 +3322,7 @@ export const StampLibraryService: GenService<{
   /**
    * Finds stamps the user can send (personal, installed and own packs) by
    * name, keyword or emoji, most recently used first. Meant to be called
-   * while typing. Errors: `QUERY_TOO_LONG`, `RATE_LIMITED`.
+   * while typing. Errors: QUERY_TOO_LONG, RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampLibraryService.SearchLibraryStamps
    */
@@ -3365,15 +3347,15 @@ export const StampLibraryService: GenService<{
 /**
  * The creator studio: making packs and following how they do. Every RPC
  * requires sign-in and, for a specific pack, the right to manage it (its
- * creator; an admin for official packs) — anyone else gets `PACK_NOT_FOUND`.
+ * creator; an admin for official packs) — anyone else gets PACK_NOT_FOUND.
  *
  * Editing rules:
- * - while a pack is IN_REVIEW nothing can be changed (`PACK_LOCKED`);
+ * - while a pack is IN_REVIEW nothing can be changed (PACK_LOCKED);
  *   UnpublishPack withdraws it first;
  * - stamps can be added to a PUBLISHED pack only by trusted creators and for
  *   official packs (they go live immediately); everyone else unpublishes,
- *   edits and submits again (`PACK_LOCKED`);
- * - a pack somebody bought can lose neither stamps nor itself (`PACK_HAS_BUYERS`).
+ *   edits and submits again (PACK_LOCKED);
+ * - a pack somebody bought can lose neither stamps nor itself (PACK_HAS_BUYERS).
  *
  * @generated from service tokuly.stamp.v1.StampStudioService
  */
@@ -3390,7 +3372,7 @@ export const StampStudioService: GenService<{
   },
   /**
    * The caller's packs in every status, newest first. Admins can list the
-   * official packs instead. Errors: `FORBIDDEN`.
+   * official packs instead. Errors: FORBIDDEN.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.ListMyPacks
    */
@@ -3402,8 +3384,8 @@ export const StampStudioService: GenService<{
   /**
    * Creates an empty draft and installs it for the creator so they can try
    * the stamps while working on it. Official packs need the admin role.
-   * Errors: `PACK_NAME_INVALID`, `PACK_DESCRIPTION_INVALID`, `TAGS_INVALID`,
-   * `PRICE_INVALID`, `PACK_LIMIT_REACHED`, `FORBIDDEN`, `RATE_LIMITED`.
+   * Errors: PACK_NAME_INVALID, PACK_DESCRIPTION_INVALID, TAGS_INVALID,
+   * PRICE_INVALID, PACK_LIMIT_REACHED, FORBIDDEN, RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.CreatePack
    */
@@ -3416,8 +3398,8 @@ export const StampStudioService: GenService<{
    * Changes the listing: name, description, tags, price, cover. Allowed in
    * every status but IN_REVIEW. People who installed the pack while it was
    * free keep it when a price is set.
-   * Errors: `PACK_NOT_FOUND`, `PACK_LOCKED`, `PACK_NAME_INVALID`,
-   * `PACK_DESCRIPTION_INVALID`, `TAGS_INVALID`, `PRICE_INVALID`, `COVER_INVALID`.
+   * Errors: PACK_NOT_FOUND, PACK_LOCKED, PACK_NAME_INVALID,
+   * PACK_DESCRIPTION_INVALID, TAGS_INVALID, PRICE_INVALID, COVER_INVALID.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.UpdatePack
    */
@@ -3428,7 +3410,7 @@ export const StampStudioService: GenService<{
   },
   /**
    * Deletes a pack and its stamps for everyone.
-   * Errors: `PACK_NOT_FOUND`, `PACK_HAS_BUYERS`.
+   * Errors: PACK_NOT_FOUND, PACK_HAS_BUYERS.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.DeletePack
    */
@@ -3438,11 +3420,10 @@ export const StampStudioService: GenService<{
     output: typeof DeletePackResponseSchema;
   },
   /**
-   * Adds up to 30 stamps from uploads (`ASSET_PURPOSE_STAMP`) to the end of
-   * the pack. Errors: `PACK_NOT_FOUND`, `PACK_LOCKED`, `PACK_FULL` (120
-   * stamps), `STAMPS_REQUIRED`, `TOO_MANY_STAMPS`, the `ASSET_*` reasons,
-   * `STAMP_ASSET_INVALID`, `STAMP_NAME_INVALID`, `STAMP_EMOJI_INVALID`,
-   * `KEYWORDS_INVALID`, `RATE_LIMITED`.
+   * Adds stamps from uploads (`ASSET_PURPOSE_STAMP`) to the end of the pack.
+   * Errors: PACK_NOT_FOUND, PACK_LOCKED, PACK_FULL, the ASSET_*
+   * reasons, STAMP_ASSET_INVALID, STAMP_NAME_INVALID, STAMP_EMOJI_INVALID,
+   * KEYWORDS_INVALID, RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.AddStamps
    */
@@ -3453,8 +3434,8 @@ export const StampStudioService: GenService<{
   },
   /**
    * Changes a pack stamp's name, emoji or keywords (never its picture).
-   * Errors: `STAMP_NOT_FOUND`, `PACK_LOCKED`, `STAMP_NAME_INVALID`,
-   * `STAMP_EMOJI_INVALID`, `KEYWORDS_INVALID`.
+   * Errors: STAMP_NOT_FOUND, PACK_LOCKED, STAMP_NAME_INVALID,
+   * STAMP_EMOJI_INVALID, KEYWORDS_INVALID.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.UpdateStamp
    */
@@ -3464,8 +3445,8 @@ export const StampStudioService: GenService<{
     output: typeof UpdateStampResponseSchema;
   },
   /**
-   * Deletes a stamp from its pack, everywhere. Errors: `STAMP_NOT_FOUND`,
-   * `PACK_LOCKED`, `PACK_HAS_BUYERS`, `PACK_EMPTY` (the last stamp of a
+   * Deletes a stamp from its pack, everywhere. Errors: STAMP_NOT_FOUND,
+   * PACK_LOCKED, PACK_HAS_BUYERS, PACK_EMPTY (the last stamp of a
    * published pack: unpublish or delete the pack instead).
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.RemoveStamp
@@ -3476,8 +3457,8 @@ export const StampStudioService: GenService<{
     output: typeof RemoveStampResponseSchema;
   },
   /**
-   * Sets the order of all stamps in the pack. Errors: `PACK_NOT_FOUND`,
-   * `PACK_LOCKED`, `ORDER_MISMATCH` (the list is not exactly the pack's stamps).
+   * Sets the order of all stamps in the pack. Errors: PACK_NOT_FOUND,
+   * PACK_LOCKED, ORDER_MISMATCH (the list is not exactly the pack's stamps).
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.ReorderStamps
    */
@@ -3489,8 +3470,8 @@ export const StampStudioService: GenService<{
   /**
    * Sends a DRAFT, REJECTED or REMOVED pack to review, or publishes it right
    * away when no review is needed (`Pack.review.needs_review`).
-   * Errors: `PACK_NOT_FOUND`, `PACK_NOT_SUBMITTABLE` (already in review or
-   * published), `PACK_EMPTY`, `RATE_LIMITED`.
+   * Errors: PACK_NOT_FOUND, PACK_NOT_SUBMITTABLE (already in review or
+   * published), PACK_EMPTY, RATE_LIMITED.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.SubmitPack
    */
@@ -3502,7 +3483,7 @@ export const StampStudioService: GenService<{
   /**
    * Takes a PUBLISHED pack out of the store, or withdraws one that is
    * IN_REVIEW; either way it becomes a DRAFT again. People who installed or
-   * bought it keep it. Errors: `PACK_NOT_FOUND`, `PACK_NOT_PUBLISHED`.
+   * bought it keep it. Errors: PACK_NOT_FOUND, PACK_NOT_PUBLISHED.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.UnpublishPack
    */
@@ -3513,7 +3494,7 @@ export const StampStudioService: GenService<{
   },
   /**
    * Numbers for one pack: totals, a day-by-day series and its most sent
-   * stamps. Errors: `PACK_NOT_FOUND`.
+   * stamps. Errors: PACK_NOT_FOUND.
    *
    * @generated from rpc tokuly.stamp.v1.StampStudioService.GetPackStats
    */
@@ -3527,7 +3508,7 @@ export const StampStudioService: GenService<{
 
 /**
  * Moderation of the store. Every RPC requires the `moderator` role
- * (`FORBIDDEN` otherwise).
+ * (FORBIDDEN otherwise).
  *
  * @generated from service tokuly.stamp.v1.StampReviewService
  */
@@ -3544,7 +3525,7 @@ export const StampReviewService: GenService<{
   },
   /**
    * Publishes a pack that is IN_REVIEW and tells its creator.
-   * Errors: `PACK_NOT_FOUND`, `PACK_NOT_IN_REVIEW`.
+   * Errors: PACK_NOT_FOUND, PACK_NOT_IN_REVIEW.
    *
    * @generated from rpc tokuly.stamp.v1.StampReviewService.ApprovePack
    */
@@ -3555,7 +3536,7 @@ export const StampReviewService: GenService<{
   },
   /**
    * Declines a pack that is IN_REVIEW and tells its creator why.
-   * Errors: `PACK_NOT_FOUND`, `PACK_NOT_IN_REVIEW`, `REASON_REQUIRED`.
+   * Errors: PACK_NOT_FOUND, PACK_NOT_IN_REVIEW, REASON_REQUIRED.
    *
    * @generated from rpc tokuly.stamp.v1.StampReviewService.RejectPack
    */
@@ -3566,7 +3547,7 @@ export const StampReviewService: GenService<{
   },
   /**
    * Flags a creator as trusted (their packs publish without review) or
-   * removes the flag. Errors: `USER_NOT_FOUND`.
+   * removes the flag. Errors: USER_NOT_FOUND.
    *
    * @generated from rpc tokuly.stamp.v1.StampReviewService.SetCreatorTrusted
    */
@@ -3577,7 +3558,7 @@ export const StampReviewService: GenService<{
   },
   /**
    * Puts a published pack on the store's featured shelf or takes it off.
-   * Errors: `PACK_NOT_FOUND`, `PACK_NOT_PUBLISHED`.
+   * Errors: PACK_NOT_FOUND, PACK_NOT_PUBLISHED.
    *
    * @generated from rpc tokuly.stamp.v1.StampReviewService.SetPackFeatured
    */

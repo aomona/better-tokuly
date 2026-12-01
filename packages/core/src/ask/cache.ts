@@ -7,7 +7,7 @@ import { askKeys } from "./keys";
  * The question box in the query cache: counts a response carried, questions
  * leaving or joining the loaded inbox, what to read again after a change, and
  * what a pushed `AskEvent` changes. Every change goes through the journal
- * (`pushTo`, `docs/realtime-consistency.md` rule 2), so a read in flight does
+ * (`pushTo`, `docs/domains/realtime.md#client-contract` rule 2), so a read in flight does
  * not undo it (a new question does not drop out of the inbox and the badge);
  * what only has to be read again is `reread`.
  */

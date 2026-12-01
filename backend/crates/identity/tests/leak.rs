@@ -1,5 +1,5 @@
 //! What the procedure for a leaked secret does to every account
-//! (docs/configuration.md): `tokuly sessions revoke-all` signs everyone out
+//! (docs/operate/configuration.md): `tokuly sessions revoke-all` signs everyone out
 //! on every server at once, and `rekey --forget-recovery-codes` tells each
 //! account by mail. A test binary of its own: both reach every account of
 //! the database.

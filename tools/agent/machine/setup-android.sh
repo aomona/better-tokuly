@@ -32,7 +32,7 @@ printf 'hw.lcd.width=320\nhw.lcd.height=640\nhw.lcd.density=160\nhw.ramSize=1536
 [ -x "$HOME/.maestro/bin/maestro" ] || curl -fsSL https://get.maestro.mobile.dev | bash
 # Agents share one emulator: adb and maestro are wrapped so that installs and Maestro runs wait
 # for its lock wherever they are called from (an APK installed over another agent's run during
-# its screenshots, 11/30). The real programs stay next to them as `<name>.real`; rerun after an
+# its screenshots). The real programs stay next to them as `<name>.real`; rerun after an
 # SDK or Maestro update replaced one.
 for program in "$ANDROID_HOME/platform-tools/adb" "$HOME/.maestro/bin/maestro"; do
   # A real program there (a first run, or an update put a new one in place) becomes `.real`;
@@ -43,13 +43,13 @@ done
 echo "ready: $(dirname "$0")/../android.sh start"
 
 # Local Android builds share 16 cores with every agent's Rust build: one ABI (the emulator's) and
-# four Gradle workers. Unbounded, one release build ran 36 clang++ at once and the machine hung (11/30).
+# four Gradle workers. Unbounded, one release build ran 36 clang++ at once and the machine hung.
 mkdir -p "$HOME/.gradle"
 for kv in "reactNativeArchitectures=x86_64" "org.gradle.workers.max=4" "org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m"; do
   grep -q "^${kv%%=*}=" "$HOME/.gradle/gradle.properties" 2>/dev/null || echo "$kv" >> "$HOME/.gradle/gradle.properties"
 done
 # Two Android builds at once (36 clang++ through ninja, whatever Gradle's worker cap) took the load
-# past 170 with swap full (11/30): every Gradle build takes a machine-wide lock first.
+# past 170 with swap full: every Gradle build takes a machine-wide lock first.
 mkdir -p "$HOME/.gradle/init.d"
 cp "$(dirname "$0")/one-android-build.gradle" "$HOME/.gradle/init.d/"
 # Gradle's worker cap does not reach native code: ninja starts cores + 2 compilers per build. The

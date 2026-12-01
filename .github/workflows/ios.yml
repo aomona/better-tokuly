@@ -8,7 +8,7 @@ name: iOS
 
 on:
   workflow_dispatch:
-  # Not on pull requests: they merge without waiting for it (docs/agents/rules.md); main
+  # Not on pull requests: they merge without waiting for it (docs/agents/process.md); main
   # rebuilds it when an app or build input changes. A pull request can still start it by hand.
   push:
     branches: [main]
@@ -28,7 +28,7 @@ on:
       - .github/actions/ghcr-cache/**
 
 # On main a run that started is let finish, and of the pushes waiting behind it only the newest
-# runs next (as in ci.yml): cancelled by every merge, no iOS run on main finished for hours (#1021).
+# runs next (as in ci.yml): cancelled by every merge, no iOS run on main would finish.
 # A manual run on another branch is replaced by a newer one.
 concurrency:
   group: ios-${{ github.ref }}

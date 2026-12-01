@@ -14,6 +14,12 @@
 //
 // Every state-changing RPC here is written to the audit log
 // (SystemService.ListAuditLog).
+//
+// Conventions of this package:
+// - A `reason` is shown to the person it concerns; a `note` is internal and
+//   only staff read it.
+// - Reasons every RPC may return besides its own: INVALID_ID (an ID is not a
+//   UUID) and, for paged lists, INVALID_CURSOR.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -1714,7 +1720,7 @@ export type CreateFlagRequest = Message<"tokuly.admin.v1.CreateFlagRequest"> & {
   rolloutPercent?: number | undefined;
 
   /**
-   * At most 1000 users.
+   * Users who always get the flag.
    *
    * @generated from field: repeated string allow_user_ids = 5;
    */
@@ -1770,8 +1776,7 @@ export type UpdateFlagRequest = Message<"tokuly.admin.v1.UpdateFlagRequest"> & {
   rolloutPercent?: number | undefined;
 
   /**
-   * Users to add to the allow-list (the list after the change holds at most
-   * 1000, which the server checks).
+   * Users to add to the allow-list.
    *
    * @generated from field: repeated string add_allow_user_ids = 5;
    */
@@ -4211,8 +4216,8 @@ export const ModerationService: GenService<{
    * without reports, notes or owner record: nobody learns who reported them.
    * Role: `moderator`.
    * Errors: CASE_NOT_FOUND, RATE_LIMITED (the case would name the hidden
-   * author of an anonymous post, and the caller was shown
-   * TOKULY_MODERATOR_REVEALS_PER_HOUR of them in the last hour).
+   * author of an anonymous post, and the caller has already been shown as
+   * many of them in the last hour as the limit allows).
    *
    * @generated from rpc tokuly.admin.v1.ModerationService.GetCase
    */
@@ -4478,7 +4483,7 @@ export const FeatureFlagService: GenService<{
   /**
    * Creates a flag. Role: `admin`.
    * Errors: FLAG_NAME_INVALID, FLAG_EXISTS, FLAG_DESCRIPTION_TOO_LONG,
-   * ROLLOUT_INVALID, ALLOW_LIST_TOO_LONG, USER_NOT_FOUND (allow-list entry).
+   * ROLLOUT_INVALID, USER_NOT_FOUND (allow-list entry).
    *
    * @generated from rpc tokuly.admin.v1.FeatureFlagService.CreateFlag
    */
@@ -4491,7 +4496,8 @@ export const FeatureFlagService: GenService<{
    * Changes the given fields of a flag; takes effect within seconds.
    * Role: `admin`.
    * Errors: FLAG_NOT_FOUND, FLAG_DESCRIPTION_TOO_LONG, ROLLOUT_INVALID,
-   * ALLOW_LIST_TOO_LONG, USER_NOT_FOUND (allow-list entry).
+   * ALLOW_LIST_TOO_LONG (the list after the change is too long),
+   * USER_NOT_FOUND (an added allow-list entry).
    *
    * @generated from rpc tokuly.admin.v1.FeatureFlagService.UpdateFlag
    */
@@ -4711,7 +4717,9 @@ export const SystemService: GenService<{
  * environment or the file sets is locked here, and so are those with a
  * screen of their own. Secrets are write-only:
  * only whether one is set and, for values saved here, its last four
- * characters are returned. Every RPC needs the `admin` role.
+ * characters are returned. Every RPC needs the `admin` role, and answers
+ * SETTINGS_UNAVAILABLE (unavailable) in a process that has no settings
+ * registry.
  *
  * @generated from service tokuly.admin.v1.ServerSettingsService
  */
@@ -4737,7 +4745,7 @@ export const ServerSettingsService: GenService<{
    * the audit log (`server_setting.updated`). Role: `admin`.
    * Errors: SETTING_NOT_FOUND, SETTING_LOCKED (set by the environment or
    * `tokuly.toml`), SETTING_FILE_ONLY (not a console setting), SETTING_MANAGED_ELSEWHERE,
-   * SETTING_INVALID (with the reason), SETTING_TOO_LONG, RATE_LIMITED.
+   * SETTING_INVALID (with the reason), RATE_LIMITED.
    *
    * @generated from rpc tokuly.admin.v1.ServerSettingsService.UpdateServerSetting
    */

@@ -1,4 +1,4 @@
-//! Reactions to other domains' events (see `docs/events/geo.md`). Every
+//! Reactions to other domains' events (see `docs/domains/geo.md`). Every
 //! handler is idempotent: events are delivered at least once.
 use chrono::{DateTime, Utc};
 use tokuly_core::{events::Event, geoindex, prelude::*};

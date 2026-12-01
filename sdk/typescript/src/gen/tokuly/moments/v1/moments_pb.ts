@@ -4,7 +4,13 @@
 
 // Moments (いまの瞬間): once a day, everyone in a region is told at the same
 // random time to take a moment — the back and the front camera at once —
-// within two minutes.
+// within two minutes (docs/domains/moments.md).
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller (SIGN_IN_REQUIRED); the admin service
+//   needs the `admin` role (FORBIDDEN).
+// - Everything is rate limited per caller (RATE_LIMITED).
+// - A moment the caller may not see is MOMENT_NOT_FOUND, never "forbidden".
 //
 // - A **region** is a band of UTC offsets (the offset of the account's
 //   `time_zone`; six bands around the world). Each region gets one prompt
@@ -1261,11 +1267,10 @@ export const RealmojiEmojiSchema: GenEnum<RealmojiEmoji> = /*@__PURE__*/
 /**
  * The daily moment, friends' moments, the map and the calendar.
  *
- * Every RPC needs a signed-in caller (SIGN_IN_REQUIRED). A moment the
- * caller may not see is MOMENT_NOT_FOUND: someone else's that is not of its
- * owner's current day, not shared with the caller (friends, or the owner's
- * close friends), or of an owner on either side of a block, suspended or
- * deleted. Everything is rate limited per caller (RATE_LIMITED).
+ * A moment the caller may not see is MOMENT_NOT_FOUND: someone else's that is
+ * not of its owner's current day, not shared with the caller (friends, or the
+ * owner's close friends), or of an owner on either side of a block,
+ * suspended or deleted.
  *
  * @generated from service tokuly.moments.v1.MomentService
  */
@@ -1288,8 +1293,9 @@ export const MomentService: GenService<{
    * and location, and how many times the caller retook it.
    * Errors: NO_PROMPT_YET (no prompt has reached the caller yet), ALREADY_POSTED
    * (one moment per day, a deleted one included), ASSET_NOT_FOUND /
-   * ASSET_WRONG_PURPOSE / ASSET_NOT_READY (the media domain's), SAME_PICTURE (front and back are
-   * one upload), INVALID_CAPTION (more than 100 characters, or a line
+   * ASSET_WRONG_PURPOSE / ASSET_NOT_READY (the asset reasons of
+   * `tokuly.media.v1`), SAME_PICTURE (front and back are one upload),
+   * INVALID_CAPTION (more than 100 characters, or a line
    * break), INVALID_LOCATION, INVALID_RETAKES (not 0–99), INVALID_AUDIENCE,
    * RATE_LIMITED.
    *
@@ -1302,7 +1308,8 @@ export const MomentService: GenService<{
   },
   /**
    * Deletes one of the caller's moments. The day stays used: no second
-   * moment that day. Errors: MOMENT_NOT_FOUND (not the caller's).
+   * moment that day.
+   * Errors: MOMENT_NOT_FOUND (not the caller's).
    *
    * @generated from rpc tokuly.moments.v1.MomentService.DeleteMoment
    */
@@ -1346,7 +1353,8 @@ export const MomentService: GenService<{
   },
   /**
    * The caller's own moments of one month, one per day, by the day they
-   * belong to. Errors: INVALID_MONTH.
+   * belong to.
+   * Errors: INVALID_MONTH.
    *
    * @generated from rpc tokuly.moments.v1.MomentService.GetCalendar
    */
@@ -1382,7 +1390,7 @@ export const MomentService: GenService<{
  *
  * Reacting needs the moment to be visible and unlocked to the caller
  * (MOMENT_NOT_FOUND, MOMENT_LOCKED); the owner cannot react to their own
- * (OWN_MOMENT). Rate limited per caller (RATE_LIMITED).
+ * (OWN_MOMENT).
  *
  * @generated from service tokuly.moments.v1.MomentReactionService
  */
@@ -1418,7 +1426,8 @@ export const MomentReactionService: GenService<{
   },
   /**
    * Who reacted to a moment, newest first, without people on either side
-   * of a block with the caller. Errors: MOMENT_NOT_FOUND, MOMENT_LOCKED.
+   * of a block with the caller.
+   * Errors: MOMENT_NOT_FOUND, MOMENT_LOCKED.
    *
    * @generated from rpc tokuly.moments.v1.MomentReactionService.ListReactions
    */
@@ -1440,7 +1449,8 @@ export const MomentReactionService: GenService<{
   },
   /**
    * Puts a selfie (ASSET_PURPOSE_REALMOJI, ready) into the library for an
-   * emoji, replacing the one before. Errors: INVALID_REACTION,
+   * emoji, replacing the one before.
+   * Errors: INVALID_REACTION,
    * ASSET_NOT_FOUND / ASSET_WRONG_PURPOSE / ASSET_NOT_READY, RATE_LIMITED.
    *
    * @generated from rpc tokuly.moments.v1.MomentReactionService.SetRealmoji
@@ -1464,8 +1474,7 @@ export const MomentReactionService: GenService<{
   serviceDesc(file_tokuly_moments_v1_moments, 1);
 
 /**
- * The prompt regions, for operators. Every RPC needs the `admin` role
- * (FORBIDDEN otherwise, SIGN_IN_REQUIRED when anonymous).
+ * The prompt regions, for operators. Every RPC needs the `admin` role.
  *
  * @generated from service tokuly.moments.v1.MomentAdminService
  */

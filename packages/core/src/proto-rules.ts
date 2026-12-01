@@ -11,7 +11,7 @@ import * as v from "valibot";
 
 /**
  * Valibot rules read from a proto field's `buf.validate` rules
- * (docs/validation.md), with the reasons the server refuses by: a form
+ * (docs/develop/validation.md), with the reasons the server refuses by: a form
  * checks what the server checks, from the one place it is written. The
  * rules a form can run at once (lengths, list sizes, a required `true`).
  *

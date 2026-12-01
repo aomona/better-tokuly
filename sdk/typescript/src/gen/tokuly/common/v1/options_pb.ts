@@ -2,7 +2,8 @@
 // @generated from file tokuly/common/v1/options.proto (package tokuly.common.v1, syntax proto3)
 /* eslint-disable */
 
-// Options the API's own tooling reads from the descriptors (docs/validation.md).
+// Options the API's own tooling reads from the descriptors
+// (docs/develop/validation.md).
 
 import type { GenExtension, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { extDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";

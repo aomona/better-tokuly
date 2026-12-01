@@ -25,7 +25,7 @@ updates:
     ignore:
       # The CEL parser tokuly-proto's tests/cel_bounds.rs reads the rules with is pinned
       # to the one protovalidate-buffa compiles them with: it moves together with
-      # protovalidate-buffa, by hand, never on its own (#1098).
+      # protovalidate-buffa, by hand, never on its own.
       - dependency-name: cel
     cooldown: { default-days: 7 }
 
@@ -50,7 +50,7 @@ updates:
       - dependency-name: react-native
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # The rest of what Expo pins per SDK (`npx expo install --check`): native modules and
-      # the React it was built with. They move with the SDK, never on their own (#150 broke them).
+      # the React it was built with. They move with the SDK, never on their own.
       - dependency-name: "react-native-*"
       - dependency-name: "expo-*"
       - dependency-name: "@expo/*"

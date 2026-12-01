@@ -1,4 +1,4 @@
-//! Event topics and payloads of the emoji domain (see `docs/events/emoji.md`).
+//! Event topics and payloads of the emoji domain (see `docs/domains/emoji.md`).
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

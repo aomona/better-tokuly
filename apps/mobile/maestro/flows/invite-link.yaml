@@ -16,7 +16,7 @@ env:
 - extendedWaitUntil:
     visible: { id: "invite-screen" }
     timeout: 15000
-# CI's emulator is in English (docs/agents/machine.md): either language.
+# CI's emulator is in English (docs/agents/environments/linux.md): either language.
 - assertVisible: "(aoi .*さんからの招待！|aoi .* invited you!)"
 - tapOn: { id: "invite-send" }
 - extendedWaitUntil:

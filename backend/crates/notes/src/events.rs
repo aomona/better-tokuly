@@ -1,4 +1,4 @@
-//! Domain events of the notes domain (see `docs/events/notes.md`).
+//! Domain events of the notes domain (see `docs/domains/notes.md`).
 //!
 //! Consumers deserialize the emitted payloads with
 //! [`tokuly_core::events::Event::data`]. Every event is written in the

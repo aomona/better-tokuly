@@ -1,4 +1,4 @@
-//! Domain events of the ask domain (see `docs/events/ask.md`).
+//! Domain events of the ask domain (see `docs/domains/ask.md`).
 //!
 //! Two groups:
 //! - **public** events other domains may consume: an answer was published or

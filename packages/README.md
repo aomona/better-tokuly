@@ -18,8 +18,8 @@ listed in its `package.json` `exports`, each with its own tests. `pnpm proto:gen
 
 ## What belongs here
 
-> 「共通化の為に責務が多いコンポーネントになったりするのは本質的じゃない。工数を少なく出来るのは
-> 嬉しいが、バグが増えたり保守性も考慮するべきだ」 — the product owner
+> Making components carry many responsibilities for the sake of sharing is not the point. Saving effort is
+> welcome, but more bugs and maintainability have to be weighed too. — the product owner
 
 Logic only:
 

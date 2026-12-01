@@ -1,4 +1,4 @@
-//! Domain events emitted by the school domain (see `docs/events/school.md`).
+//! Domain events emitted by the school domain (see `docs/domains/school.md`).
 //!
 //! Consumers deserialize these payloads with [`tokuly_core::events::Event::data`].
 use chrono::{DateTime, Utc};

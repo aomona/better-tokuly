@@ -5,7 +5,20 @@
 // The friend graph and everything playful that happens between friends:
 // requests, best friends, invites, nearby discovery, bumps, buzzes, knocks
 // and map reactions ("supersends"); follows (with locked accounts) and
-// circles (close friends and custom lists) for what people share.
+// circles (close friends and custom lists) for what people share
+// (docs/domains/social.md).
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller, except `FriendService.ResolveInvite`.
+// - Friendship is mutual; a follow is one-way. Friends count as followers when
+//   an audience says "followers" (`tokuly.common.v1.Visibility`).
+// - Blocking is silent: someone blocked by the caller, or who blocked the
+//   caller, is answered like a user that does not exist (USER_NOT_FOUND) and
+//   left out of lists and counts. The blocker is told USER_BLOCKED only when
+//   they act on the user they blocked.
+// - Other domains reach the graph through `tokuly_social::graph`
+//   (docs/domains/social.md#for-other-domains).
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed ID).
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
@@ -3578,7 +3591,8 @@ export const FriendService: GenService<{
     output: typeof SendFriendRequestResponseSchema;
   },
   /**
-   * Withdraws a request the caller sent. Errors: REQUEST_NOT_FOUND.
+   * Withdraws a request the caller sent.
+   * Errors: REQUEST_NOT_FOUND.
    *
    * @generated from rpc tokuly.social.v1.FriendService.CancelFriendRequest
    */
@@ -3622,7 +3636,8 @@ export const FriendService: GenService<{
     output: typeof ListFriendsResponseSchema;
   },
   /**
-   * Ends a friendship (both sides). Errors: NOT_FRIENDS.
+   * Ends a friendship (both sides).
+   * Errors: NOT_FRIENDS.
    *
    * @generated from rpc tokuly.social.v1.FriendService.RemoveFriend
    */
@@ -3632,7 +3647,8 @@ export const FriendService: GenService<{
     output: typeof RemoveFriendResponseSchema;
   },
   /**
-   * Relationship details between the caller and one friend. Errors: NOT_FRIENDS.
+   * Relationship details between the caller and one friend.
+   * Errors: NOT_FRIENDS.
    *
    * @generated from rpc tokuly.social.v1.FriendService.GetFriendship
    */
@@ -3745,7 +3761,8 @@ export const FriendService: GenService<{
     output: typeof GetMyInviteResponseSchema;
   },
   /**
-   * Replaces the caller's code; the old link stops working. Errors: RATE_LIMITED.
+   * Replaces the caller's code; the old link stops working.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.social.v1.FriendService.ResetMyInvite
    */
@@ -3756,7 +3773,8 @@ export const FriendService: GenService<{
   },
   /**
    * Who an invite code belongs to. Works anonymously, so the sign-up page can
-   * show the inviter. Errors: INVITE_NOT_FOUND, RATE_LIMITED.
+   * show the inviter.
+   * Errors: INVITE_NOT_FOUND, RATE_LIMITED.
    *
    * @generated from rpc tokuly.social.v1.FriendService.ResolveInvite
    */
@@ -3837,7 +3855,8 @@ export const InteractionService: GenService<{
     output: typeof BumpResponseSchema;
   },
   /**
-   * The caller's bumps, newest first. Errors: INVALID_ID.
+   * The caller's bumps, newest first.
+   * Errors: INVALID_ID.
    *
    * @generated from rpc tokuly.social.v1.InteractionService.ListBumps
    */
@@ -3908,7 +3927,8 @@ export const InteractionService: GenService<{
   },
   /**
    * Records that the caller opened a friend's pin ("eyes" / map views).
-   * Repeats within a minute count once. Errors: NOT_FRIENDS, RATE_LIMITED.
+   * Repeats within a minute count once.
+   * Errors: NOT_FRIENDS, RATE_LIMITED.
    *
    * @generated from rpc tokuly.social.v1.InteractionService.RecordMapView
    */
@@ -3977,7 +3997,8 @@ export const FollowService: GenService<{
   /**
    * Removes a follower of the caller. Silent: they are not told, and can
    * follow again (or ask to, when the caller is locked). Succeeds when the
-   * user does not follow the caller. Errors: RATE_LIMITED.
+   * user does not follow the caller.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.social.v1.FollowService.RemoveFollower
    */
@@ -4010,7 +4031,8 @@ export const FollowService: GenService<{
     output: typeof RespondFollowRequestResponseSchema;
   },
   /**
-   * Withdraws a follow request the caller sent. Errors: REQUEST_NOT_FOUND.
+   * Withdraws a follow request the caller sent.
+   * Errors: REQUEST_NOT_FOUND.
    *
    * @generated from rpc tokuly.social.v1.FollowService.CancelFollowRequest
    */
@@ -4037,7 +4059,8 @@ export const FollowService: GenService<{
   },
   /**
    * Counts and the caller's relationship to one user (what a profile header
-   * shows). Errors: USER_NOT_FOUND.
+   * shows).
+   * Errors: USER_NOT_FOUND.
    *
    * @generated from rpc tokuly.social.v1.FollowService.GetFollowSummary
    */
@@ -4085,7 +4108,8 @@ export const FollowService: GenService<{
    * friends of friends, accounts followed by people the caller follows,
    * accounts popular among the caller's schoolmates (and other signals as
    * domains provide them). Only discoverable accounts in the caller's own
-   * age group. Errors: RATE_LIMITED.
+   * age group.
+   * Errors: RATE_LIMITED.
    *
    * @generated from rpc tokuly.social.v1.FollowService.ListFollowSuggestions
    */
@@ -4095,7 +4119,8 @@ export const FollowService: GenService<{
     output: typeof ListFollowSuggestionsResponseSchema;
   },
   /**
-   * Stops suggesting a user to follow, for good. Errors: USER_NOT_FOUND.
+   * Stops suggesting a user to follow, for good.
+   * Errors: USER_NOT_FOUND.
    *
    * @generated from rpc tokuly.social.v1.FollowService.DismissFollowSuggestion
    */
@@ -4161,7 +4186,8 @@ export const CircleService: GenService<{
   },
   /**
    * Renames, re-emojis or recolours a custom circle (close friends only
-   * takes a colour). Errors: CIRCLE_NOT_FOUND, NAME_REQUIRED, NAME_TOO_LONG,
+   * takes a colour).
+   * Errors: CIRCLE_NOT_FOUND, NAME_REQUIRED, NAME_TOO_LONG,
    * INVALID_EMOJI, CLOSE_FRIENDS_FIXED.
    *
    * @generated from rpc tokuly.social.v1.CircleService.UpdateCircle
@@ -4173,7 +4199,8 @@ export const CircleService: GenService<{
   },
   /**
    * Deletes a custom circle. Content shared with it stays visible to its
-   * owner only. Errors: CIRCLE_NOT_FOUND, CLOSE_FRIENDS_FIXED.
+   * owner only.
+   * Errors: CIRCLE_NOT_FOUND, CLOSE_FRIENDS_FIXED.
    *
    * @generated from rpc tokuly.social.v1.CircleService.DeleteCircle
    */
@@ -4184,7 +4211,8 @@ export const CircleService: GenService<{
   },
   /**
    * Puts the custom circles in a new order: every custom circle's ID,
-   * exactly once. Errors: INVALID_ORDER.
+   * exactly once.
+   * Errors: INVALID_ORDER.
    *
    * @generated from rpc tokuly.social.v1.CircleService.ReorderCircles
    */
@@ -4218,7 +4246,8 @@ export const CircleService: GenService<{
     output: typeof RemoveCircleMembersResponseSchema;
   },
   /**
-   * Members, most recently added first. Errors: CIRCLE_NOT_FOUND.
+   * Members, most recently added first.
+   * Errors: CIRCLE_NOT_FOUND.
    *
    * @generated from rpc tokuly.social.v1.CircleService.ListCircleMembers
    */
@@ -4229,7 +4258,8 @@ export const CircleService: GenService<{
   },
   /**
    * People who can be added: the caller's friends and followers, by name,
-   * each marked if already a member. Errors: CIRCLE_NOT_FOUND, QUERY_TOO_LONG.
+   * each marked if already a member.
+   * Errors: CIRCLE_NOT_FOUND, QUERY_TOO_LONG.
    *
    * @generated from rpc tokuly.social.v1.CircleService.ListCircleCandidates
    */

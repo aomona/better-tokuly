@@ -9,7 +9,7 @@ script_dir="$(dirname "$self")"
 repo_root="$(git -C "$script_dir" rev-parse --show-toplevel)" || exit 1
 cd "$repo_root" || exit 1
 # The hourly checks run from this checkout (~/tokuly-dev/bin links into it): a checkout left behind
-# main checked the machine against old rules (#1001 sat unused for a while). Clean main follows origin.
+# main checks the machine against old rules. Clean main follows origin.
 if [ "$(git branch --show-current)" = main ] && [ -z "$(git status --porcelain)" ]; then
   before=$(git rev-parse HEAD)
   git pull -q --ff-only origin main 2>/dev/null || echo "FAIL this checkout cannot fast-forward to origin/main"
@@ -44,7 +44,7 @@ case "$(uname -s)" in
 esac
 echo "== services"; tools/dev/infra.sh status 2>&1 | grep -v ' up ' || true
 printf 'dev api %s\n' "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:58081/healthz)"
-# The Docker VM went down unnoticed (11/30), and with it every refresh of the dev API below failed silently.
+# The Docker VM going down unnoticed would make every refresh of the dev API below fail silently.
 if [ "$(uname -s)" = Linux ]; then
   dev_home=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}
   timeout 20 "$dev_home/vm/ssh-vm.sh" true 2>/dev/null || echo "FAIL Docker VM unreachable: VM_CPUS=4 VM_MEM=8G $dev_home/vm/start-vm.sh"
@@ -57,7 +57,7 @@ if [ "$(uname -s)" = Linux ]; then
     echo "FAIL last dev API refresh did not finish: $(tail -1 "$refresh_log")"
   fi
 fi
-# The shared API must not be older than main's last backend change (a stale one made #430 and #474 chase ghosts).
+# The shared API must not be older than main's last backend change (a stale one makes agents chase ghosts).
 bin=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/target/main/debug/tokuly
 changed=$(git log -1 --format=%ct origin/main -- backend proto ':!*.md' 2>/dev/null || echo 0)
 if [ -x "$bin" ] && [ "$(stat -c %Y "$bin")" -lt "$changed" ]; then
@@ -67,7 +67,7 @@ if [ -x "$bin" ] && [ "$(stat -c %Y "$bin")" -lt "$changed" ]; then
   echo "dev api older than main's backend: refreshing from CI in the background (run/dev-api-refresh.log)"
 fi
 
-# Overload: the machine hung at load 233 with swap full (11/30) before anyone looked.
+# Overload: the machine can hang at a high load with swap full before anyone looks.
 if [ "$(uname -s)" = Linux ]; then
   load=$(cut -d' ' -f1 /proc/loadavg); cores=$(nproc)
   swap=$(awk '/SwapTotal/ {t=$2} /SwapFree/ {f=$2} END { if (t > 0) printf "%d", (t - f) * 100 / t; else print 0 }' /proc/meminfo)
@@ -79,7 +79,7 @@ fi
 memlog=${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/logs/memguard.log
 if [ -f "$memlog" ]; then
   kills=$(awk -v since="$(date -d '1 hour ago' '+%F %T')" '($1 " " $2) >= since && /killing (rustc|mold|ld|java)/' "$memlog" | wc -l)
-  [ "$kills" -gt 0 ] && echo "FAIL memguard killed $kills builds in the last hour: agents are fighting over memory (docs/agents/process.md)"
+  [ "$kills" -gt 0 ] && echo "FAIL memguard killed $kills builds in the last hour: agents are fighting over memory (docs/agents/environments/linux.md)"
 fi
 
 # One build directory can fill the disk while diskguard must leave it alone (in use): name it.
