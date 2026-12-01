@@ -1,0 +1,61 @@
+# SDK: C++ client: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: C++ client"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/cpp/**'
+      - 'sdk/ir/**'
+      - 'sdk/catalog/**'
+      - 'sdk/contract/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-cpp.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/cpp/**'
+      - 'sdk/ir/**'
+      - 'sdk/catalog/**'
+      - 'sdk/contract/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-cpp.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-cpp:
+    name: "SDK: C++ client"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The typed headers (sdk/cpp/include/tokuly/generated/) are build
+      # artifacts, not committed: the build regenerates them from sdk/ir +
+      # sdk/catalog (sdk/cpp/README.md "Generated code"). Fail if any of them
+      # was committed by mistake.
+      - name: No generated files committed
+        run: |
+          tracked="$(git ls-files 'sdk/cpp/include/tokuly/generated')"
+          if [ -n "$tracked" ]; then
+            echo "generated files must not be committed:"
+            echo "$tracked"
+            exit 1
+          fi
+      - name: Generate from sdk/ir + sdk/catalog
+        run: python3 sdk/cpp/tools/generate.py
+      # Builds the library, the offline unit tests, and the contract suite,
+      # which runs all sdk/contract/cases.json vectors against the local
+      # stdlib-only mock server (no network, no credentials).
+      - name: Build and test
+        run: make -C sdk/cpp check

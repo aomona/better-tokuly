@@ -16,6 +16,11 @@ apps/studio/src-tauri/gen/
 
 # generated code (regenerate with `pnpm proto:gen`)
 packages/api/src/gen/
+# Tokuly C++ SDK: generated at build time from sdk/ir + sdk/catalog
+# (`make -C sdk/cpp generate`); never committed, CI rebuilds it from scratch.
+sdk/cpp/include/tokuly/generated/
+sdk/cpp/build/
+sdk/cpp/build-cmake/
 # written by the web dev server and `vite build` from the route files
 apps/web/src/routeTree.gen.ts
 
