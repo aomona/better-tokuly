@@ -1,0 +1,18 @@
+name: 提案 / Feature
+description: あったらうれしいことを教えてください
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: やりたいこと / What you want to do
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: いまは何に困っている？ / Why
+  - type: textarea
+    id: done
+    attributes:
+      label: これができたら完了 / Done when

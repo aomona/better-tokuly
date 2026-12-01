@@ -80,7 +80,7 @@ pnpm install && pnpm proto:gen && pnpm dev:web          # http://localhost:3000
 
 規約: [`backend/README.md`](backend/README.md) · [`apps/web/README.md`](apps/web/README.md) ·
 [`apps/mobile/README.md`](apps/mobile/README.md) · [`packages/README.md`](packages/README.md) ·
-機能の範囲は [`docs/domains.md`](docs/domains.md)。
+機能の範囲は [`docs/domains.md`](docs/domains.md)。参加のしかたは [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
 ## ライセンス
 
