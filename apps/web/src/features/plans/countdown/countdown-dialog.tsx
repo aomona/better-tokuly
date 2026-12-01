@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type common, plans } from "@tokuly/api";
+import { COUNTDOWN_PRESETS } from "@tokuly/core/plans";
 import { profileKeys } from "@tokuly/core/profile";
 import { SmilePlus } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +16,6 @@ import { anniversaryClient, keys } from "../api";
 import { todayYmd } from "../dates";
 import { FriendChips } from "../friend-picker";
 import { ChoiceChips } from "../parts";
-import { COUNTDOWN_PRESETS } from "./model";
 
 /** Creates a countdown, or changes one: what, which day, every year or once, and who sees it. */
 export function CountdownDialog({

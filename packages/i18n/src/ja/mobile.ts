@@ -332,6 +332,8 @@ export default {
     minute: "分",
     inviteToPlan: "予定にさそう",
     noDeadline: "しめきりなし",
+    countersOnWeb: "記念日カウンター・ともだちの誕生日",
+    countersOnWebHint: "Webでひらくよ",
     sharePoll: "リンクを送る",
   },
   ask: {

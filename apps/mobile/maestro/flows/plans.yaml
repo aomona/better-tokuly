@@ -1,5 +1,5 @@
 appId: app.tokuly.mobile
-name: Answer a friend's plan and date poll, make a poll, see the plan's place on the map; make a plan and invite the friend
+name: Answer a friend's plan and date poll, make a poll and a countdown, see the plan's place on the map; make a plan and invite the friend
 env:
   PASSWORD: tokuly-e2e-pass
 ---
@@ -82,6 +82,26 @@ env:
     timeout: 15000
 - assertVisible: ".*e2e poll.*"
 - assertVisible: { id: "poll-finalize-open" }
+- runFlow: ../subflows/back.yaml
+
+# A countdown: a preset, today from the system's date dialog; it counts "today".
+- tapOn: { id: "plans-tab-moments" }
+- tapOn: { id: "countdowns-new" }
+- tapOn: { id: "countdown-preset-exam" }
+- tapOn: { id: "countdown-date" }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - tapOn: { id: "plan-picker-confirm" }
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: { text: "OK" }
+- tapOn: { id: "countdown-save" }
+- extendedWaitUntil:
+    visible: { id: "countdown-screen" }
+    timeout: 15000
+- assertVisible: { id: "countdown-pin" }
 - runFlow: ../subflows/back.yaml
 - tapOn: { id: "plans-tab-plans" }
 

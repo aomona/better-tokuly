@@ -21,6 +21,7 @@ import { errorMessage } from "#/lib/errors";
 export const planClient = () => api().service(plans.PlanService);
 export const freeClient = () => api().service(plans.FreeService);
 export const pollClient = () => api().service(plans.PollService);
+export const anniversaryClient = () => api().service(plans.AnniversaryService);
 
 /**
  * The time zone plans are read and written in: the account's, wherever the
@@ -50,6 +51,25 @@ export function usePoll(pollId: string) {
 export function usePolls() {
   const query = useInfiniteQuery(planQueries.polls(pollClient));
   return { polls: query.data?.pages.flatMap((page) => page.polls), paging: query };
+}
+
+/** The viewer's countdowns and the ones friends shared with them, nearest day first. */
+export function useCountdowns() {
+  return useQuery({
+    queryKey: planKeys.countdowns,
+    queryFn: async () =>
+      (await anniversaryClient().listCountdowns({ page: { limit: 100, cursor: "" } })).countdowns,
+  });
+}
+
+/** One countdown; `null` when the viewer may not see it (any more). */
+export function useCountdown(countdownId: string) {
+  return useQuery({
+    queryKey: planKeys.countdown(countdownId),
+    queryFn: async () =>
+      (await anniversaryClient().getCountdown({ countdownId })).countdown ?? null,
+    enabled: countdownId !== "",
+  });
 }
 
 /** Who is free (ひま) among the friends, and the viewer's own status, kept current by plans events. */

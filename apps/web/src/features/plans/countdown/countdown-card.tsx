@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { plans } from "@tokuly/api";
+import { countdownParts, tintOf } from "@tokuly/core/plans";
 import { Pin, Repeat, Users } from "lucide-react";
 import { Avatar } from "#/components/ui/avatar";
 import { cn } from "#/lib/cn";
@@ -7,14 +8,7 @@ import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { nameOf } from "../api";
 import { formatDay } from "../dates";
-import {
-  anniversaryEmoji,
-  anniversaryTitle,
-  countdownParts,
-  inDaysText,
-  localized,
-  tintOf,
-} from "./model";
+import { anniversaryEmoji, anniversaryTitle, inDaysText, localized } from "./model";
 
 /** The big number of a countdown or a counter. */
 export function BigCount({
@@ -73,7 +67,7 @@ export function CountdownCard({ countdown }: { countdown: plans.Countdown }) {
       </span>
       <span className="mt-1 line-clamp-2 font-black break-words">{countdown.title}</span>
       <span className="mt-auto pt-2">
-        <BigCount {...countdownParts(countdown.daysLeft, t)} />
+        <BigCount {...countdownParts(i18n, countdown.daysLeft)} />
         <span className="text-xs font-bold opacity-75">
           {formatDay(countdown.nextDate || countdown.date, i18n.language)}
         </span>

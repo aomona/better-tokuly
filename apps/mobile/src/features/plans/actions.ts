@@ -23,6 +23,13 @@ export function asPollViewer<R>(
   return asAccountInUse(plans.PollService, request);
 }
 
+/** [`asViewer`] for a countdown (`AnniversaryService` holds them). */
+export function asCountdownViewer<R>(
+  request: (service: Client<typeof plans.AnniversaryService>) => Promise<R>,
+): Promise<R | null> {
+  return asAccountInUse(plans.AnniversaryService, request);
+}
+
 async function asAccountInUse<S extends DescService, R>(
   service: S,
   request: (client: Client<S>) => Promise<R>,

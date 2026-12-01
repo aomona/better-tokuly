@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { plans } from "@tokuly/api";
+import { countdownParts, tintOf } from "@tokuly/core/plans";
 import { profileKeys } from "@tokuly/core/profile";
 import { Pencil, Pin, PinOff, Repeat, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -18,7 +19,6 @@ import { anniversaryClient, keys, nameOf } from "../api";
 import { formatDay } from "../dates";
 import { SectionTitle } from "../parts";
 import { CountdownDialog } from "./countdown-dialog";
-import { countdownParts, tintOf } from "./model";
 import { markMomentSeen, momentSeen, TodayMoment } from "./today-moment";
 
 /** `/plans/countdowns/<id>`: one countdown, big; on its day the whole screen celebrates. */
@@ -113,7 +113,7 @@ export function CountdownScreen({ countdownId }: { countdownId: string }) {
 
   const mine = countdown.owner?.id === me?.user?.id;
   const pinned = countdown.sharing === plans.CountdownSharing.PROFILE;
-  const parts = countdownParts(countdown.daysLeft, t);
+  const parts = countdownParts(i18n, countdown.daysLeft);
   return (
     <Page title={countdown.title} back="/plans">
       <div

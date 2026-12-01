@@ -1,6 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import type { common, identity } from "@tokuly/api";
-import { freeClock, freeExpiry, freeWhen, hasFreeEnded } from "@tokuly/core/plans";
+import {
+  countdownParts,
+  freeClock,
+  freeExpiry,
+  freeWhen,
+  hasFreeEnded,
+  tintOf,
+} from "@tokuly/core/plans";
 import { useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -12,7 +19,7 @@ import { daysBetween, formatDay, planTimeZone, todayYmd } from "../dates";
 import { useAnswerFree } from "../free/answer";
 import { FreeFriendSheet } from "../free/friend-sheet";
 import { useNow } from "../parts";
-import { countdownParts, localized, tintOf } from "./model";
+import { localized } from "./model";
 
 export interface ProfilePlansProps {
   /** `Profile.cards` of the profile on show; cards of other domains are ignored. */
@@ -78,7 +85,7 @@ export function ProfilePlans({ cards, user, isSelf, className }: ProfilePlansPro
             const daysLeft = card.data.date
               ? daysBetween(todayYmd(), card.data.date)
               : Number(card.data.days_left ?? 0);
-            const parts = countdownParts(daysLeft, t);
+            const parts = countdownParts(i18n, daysLeft);
             return (
               <li key={id}>
                 <Link

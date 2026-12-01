@@ -6,13 +6,18 @@ const WEB_PAGES = ["free", "polls", "countdowns", "anniversaries", "calendar"];
 
 /**
  * The plans list, a new plan, every plan (`/plans/<id>`: an invitation, a
- * change, a reminder), every date poll (`/plans/polls/<id>`) and a new one
- * open here. The rest of "あそぶ" — countdowns and counters, the calendar —
- * is the web's: it opens in the web view, signed in.
+ * change, a reminder), every date poll (`/plans/polls/<id>`) and a new one,
+ * and every countdown (`/plans/countdowns/<id>`) open here. The rest of
+ * "あそぶ" — the "days since" counters, the calendar — is the web's: it
+ * opens in the web view, signed in.
  */
 export default [
   { path: /^\/plans\/?$/, screen: () => "/plans" },
   { path: /^\/plans\/new$/, screen: () => "/plans/new" },
+  {
+    path: /^\/plans\/countdowns\/([^/]+)$/,
+    screen: (match) => `/plans/countdowns/${match[1]}`,
+  },
   {
     path: /^\/plans\/polls\/([^/]+)$/,
     screen: (match) => `/plans/polls/${match[1]}`,

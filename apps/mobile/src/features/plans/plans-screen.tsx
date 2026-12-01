@@ -1,6 +1,6 @@
 import { plans } from "@tokuly/api";
 import { router } from "expo-router";
-import { CalendarDays, Hourglass, Plus } from "lucide-react-native";
+import { CalendarDays, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -9,12 +9,13 @@ import { EmptyState, Page, Row, Section, Spinner } from "#/components/page";
 import { Tabs } from "#/components/tabs";
 import { webScreenHref } from "#/features/web/handoff";
 import { useTheme } from "#/lib/theme";
+import { CountdownList } from "./countdowns/countdown-list";
 import { usePlanList, usePlanZone, usePolls } from "./data";
 import { FreeStrip } from "./free";
 import { PlanCard } from "./plan-card";
 import { PollList } from "./polls/poll-list";
 
-type Tab = "plans" | "polls";
+type Tab = "plans" | "polls" | "moments";
 type Filter = "upcoming" | "invited" | "past";
 const FILTERS: Record<Filter, plans.PlanListFilter> = {
   upcoming: plans.PlanListFilter.UPCOMING,
@@ -25,7 +26,6 @@ const EMPTY_EMOJI: Record<Filter, string> = { upcoming: "🎈", invited: "💌",
 
 /** The rest of "あそぶ", on the web for now. */
 const WEB_TOOLS = [
-  { key: "moments", label: "tabs.moments", path: "/plans?tab=moments", Icon: Hourglass },
   { key: "calendar", label: "calendar.title", path: "/plans/calendar", Icon: CalendarDays },
 ] as const;
 
@@ -52,9 +52,10 @@ export function PlansScreen() {
         items={[
           { value: "plans", label: t("plans:tabs.plans") },
           { value: "polls", label: t("plans:tabs.polls"), badge: waiting },
+          { value: "moments", label: t("plans:tabs.moments") },
         ]}
       />
-      {tab === "plans" ? <PlanList /> : <PollList />}
+      {tab === "plans" ? <PlanList /> : tab === "polls" ? <PollList /> : <CountdownList />}
       <Section title={t("mobile:plans.onWeb")}>
         {WEB_TOOLS.map(({ key, label, path, Icon }) => (
           <Row

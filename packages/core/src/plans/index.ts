@@ -18,6 +18,7 @@ export {
   rememberPoll,
   showMyRsvp,
 } from "./cache";
+export { COUNTDOWN_PRESETS, countdownParts, tintIsLight, tintOf } from "./countdown";
 export {
   addDays,
   addMonths,
