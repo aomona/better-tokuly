@@ -67,3 +67,6 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
 - Outside pull requests get the same bar as ours, said plainly: messy code, needless churn or a change
   that doesn't fit is 要修正 with the reasons, without softening. Where the author allows edits by
   maintainers, push the fixes onto their branch instead of a long back-and-forth (11/30).
+- The Mac agent takes only serious iOS problems that the e2e runs in CI can't show, plus images and
+  visual design (app icons, splash screens, illustrations); anything checkable from CI or not
+  iOS-specific stays on a Linux lane. Other lanes wire finished assets in but don't draw them (12/01).
