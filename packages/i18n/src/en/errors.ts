@@ -1124,6 +1124,8 @@ export default {
   QUEST_BUSY: "Your progress is being updated. Try again in a moment",
   QUEST_COUNTERS_UNAVAILABLE: "Today's progress couldn't be loaded. Give it a moment",
   RATE_TIER_UNKNOWN: "There is no such rate tier",
+  INVALID_PATH: "Couldn't open that page. Please try again from the app",
+  REFRESH_TOKEN_REUSE: "For your safety you were signed out. Please sign in again",
   REFRESH_INVALID: "Please sign in again",
   REFUND_IMPOSSIBLE: "This can't be refunded: an account involved was deleted",
   REPLAY_RANGE_INVALID: "Load the chat ten minutes at a time",
