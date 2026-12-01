@@ -4,7 +4,7 @@ import { fitsLimit, formatCoins, formatMoney, packageYen } from "@tokuly/core/wa
 import { randomUUID } from "expo-crypto";
 import { router } from "expo-router";
 import { ReceiptText } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, Text, View } from "react-native";
 import { Button } from "#/components/button";
@@ -218,6 +218,8 @@ function PurchaseSheet({
   const { t, i18n } = useTranslation(["wallet", "common"]);
   const [idempotencyKey] = useState(() => randomUUID());
   const [purchaseId, setPurchaseId] = useState("");
+  // Set at the tap itself: two taps before the next render both see `isPending` false.
+  const sending = useRef(false);
   const purchase = usePurchase(purchaseId).data;
   const start = useStartPurchase(
     (started) => setPurchaseId(started.id),
@@ -281,8 +283,12 @@ function PurchaseSheet({
                   loading={start.isPending}
                   onPress={() => {
                     // One request at a time; a second tap while it is out would repeat it.
-                    if (!start.isPending)
-                      start.mutate({ packageId: pkg.id, provider, idempotencyKey });
+                    if (sending.current) return;
+                    sending.current = true;
+                    start.mutate(
+                      { packageId: pkg.id, provider, idempotencyKey },
+                      { onSettled: () => (sending.current = false) },
+                    );
                   }}
                 >
                   {development
