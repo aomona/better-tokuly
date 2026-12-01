@@ -193,7 +193,10 @@ describe("an article", () => {
     await release();
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
     expect(written[1]).toMatchObject({ client: "account", name: "feedback" });
-    expect(screen.queryByText("りょうかい！似たニュースを増やすね")).toBeNull();
+    // The roll-back and the alert happen in one tick; the screen shows it on the next render.
+    await waitFor(() =>
+      expect(screen.queryByText("りょうかい！似たニュースを増やすね")).toBeNull(),
+    );
   });
 
   it("says nothing of a feedback refused after the account switched", async () => {
