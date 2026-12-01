@@ -18,7 +18,8 @@ export default [
   { name: "notes/clips/index", options: () => ({ title: i18n.t("clips:mine") }) },
   { name: "notes/clips/[id]", options: () => ({ title: i18n.t("clips:title") }) },
   { name: "notes/tag/[tag]", options: () => ({ title: i18n.t("notes:tag.title") }) },
-  { name: "notes/list/[id]", options: () => ({ title: i18n.t("notelists:lists.title") }) },
+  { name: "notes/lists/index", options: () => ({ title: i18n.t("notelists:lists.title") }) },
+  { name: "notes/lists/[id]", options: () => ({ title: i18n.t("notelists:lists.title") }) },
   { name: "notes/antenna/[id]", options: () => ({ title: i18n.t("notelists:antennas.title") }) },
   { name: "notes/user/[id]", options: () => ({ title: i18n.t("notes:profile.title") }) },
 ] satisfies ScreenEntry[];

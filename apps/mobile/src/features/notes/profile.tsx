@@ -5,6 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { Section } from "#/components/page";
 import type { ProfileSection, ProfileSectionProps } from "#/seams/profile";
 import { useDeletedNotes, useTimeline } from "./data";
+import { AddToListButton, ProfileLists } from "./lists/profile-lists";
 import { NoteCard } from "./note-card";
 
 /** How many of a person's notes the profile shows before "see all". */
@@ -61,5 +62,17 @@ function ProfileNotes({ user, isSelf }: ProfileSectionProps) {
 }
 
 export default [
+  {
+    id: "notes-add-to-list",
+    slot: "action",
+    order: 40,
+    Component: ({ user, isSelf }) => <AddToListButton user={user} isSelf={isSelf} />,
+  },
   { id: "notes", slot: "content", order: 30, Component: ProfileNotes },
+  {
+    id: "notes-lists",
+    slot: "content",
+    order: 32,
+    Component: ({ user }) => <ProfileLists user={user} />,
+  },
 ] satisfies ProfileSection[];

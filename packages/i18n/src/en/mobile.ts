@@ -285,9 +285,8 @@ export default {
   },
   notes: {
     sources: "Timelines to read",
-    noSources: "No lists or antennas yet. You can make them on the web!",
+    noSources: "No lists or antennas yet. You can make lists from here!",
     clips: "Clips",
-    editLists: "Edit lists and antennas (web)",
     react: "React",
     share: "Share",
     reportOnWeb: "Report (web)",

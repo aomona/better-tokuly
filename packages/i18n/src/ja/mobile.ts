@@ -285,9 +285,8 @@ export default {
   },
   notes: {
     sources: "見るタイムライン",
-    noSources: "リストもアンテナもまだないよ。Webでつくれるよ！",
+    noSources: "リストもアンテナもまだないよ。リストはここからつくれるよ！",
     clips: "クリップ",
-    editLists: "リストとアンテナを編集（Web）",
     react: "リアクション",
     share: "シェアする",
     reportOnWeb: "通報する（Web）",

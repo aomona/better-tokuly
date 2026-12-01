@@ -39,3 +39,29 @@ web (or its "more" web screen). Web-only by decision are listed as such.
 | `/activity` | — (web screen) | ない | the log: mine, friends, reports; deleting and clearing |
 | `/history` (calendar, visits, nights, stats) | `history` | 機能が足りない | a visit filter by place or range is missing, and the legend and the countries |
 | `/history/$date` | `history/[date]` | 機能が足りない | memo photos and the route replay are missing |
+
+## Notes
+
+| web route | app screen | status | note |
+|---|---|---|---|
+| `/notes` (home, following, global, mentions) | `(tabs)/notes` | 機能が足りない | no trending hashtags or trending notes on global, no shortcut tiles, no mixed feed tab, no bookmarks button |
+| `/notes/$noteId` | `notes/[id]` | 機能が足りない | no quotes tab, no likers or renoters, no view count, no inline reply box, no reaction chips with who reacted |
+| note menu | note actions sheet | 機能が足りない | missing: bookmark, likers, renoters, change who sees it, stats, redraft, native report (opens the web), copy link, share to chat |
+| compose | `notes/compose` | 機能が足りない | missing: scheduling, place, video, alt text and sensitive flag per picture, `@` and `:` suggestions, upload progress |
+| `/notes/drafts` | `notes/drafts` | 機能が足りない | no scheduled / all split |
+| `/notes/lists` | `notes/lists/index` | 揃ってる | mine, followed, containing me; making one |
+| `/notes/lists/$listId` | `notes/lists/[id]` | 揃ってる | timeline, members, follow, edit, delete, leave, adding and removing members |
+| profile: add to list, public lists | `notes/lists/profile-lists` | 揃ってる | |
+| `/notes/antennas`, `/notes/antennas/$antennaId` | `notes/antenna/[id]` | 劣る | reading only; no index, no making, editing or deleting |
+| `/notes/channels` | `notes/channels/index` | 揃ってる | |
+| `/notes/channels/$channelId` | `notes/channels/[id]` | 機能が足りない | no editing, banner, moderators, archiving, pinning or removing a note; no channel chip on notes |
+| `/notes/clips` | `notes/clips/index` | 機能が足りない | no making with a description or public, no other person's clips |
+| `/notes/clips/$clipId` | `notes/clips/[id]` | 機能が足りない | no edit, delete or taking a note out |
+| `/notes/tags/$tag`, `/tag/$tag` | `notes/tag/[tag]` | 機能が足りない | no trending hashtags |
+| `/settings/notes` (mutes) | — (web screen) | ない | muted words (regex too), hidden renoters |
+| `/settings/reactions` | — | ない | custom and sensitive emoji switches |
+| `/bookmarks` | — (web screen) | ない | saved, collections, my reactions; the bookmark button |
+| `/announcements`, `/announcements/$id` | — (web screen) | ない | list by category, detail with Markdown |
+| `/fediverse/$address` | `fediverse/[address]` | 揃ってる | the report's free text is missing |
+| the federation settings | `settings/federation` | 機能が足りない | signing key, remote followers, the unavailable reason |
+| `/activity`, `/recap` | — (web screen) | ない | the log and the recap; listed under settings, me, activity |

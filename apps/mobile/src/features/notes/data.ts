@@ -9,6 +9,7 @@ import { isCloseFriends } from "@tokuly/core/friends";
 import {
   clipKeys,
   listKeys,
+  listQueries,
   loadTimelinePage,
   noteLoader,
   notesKeys,
@@ -114,25 +115,12 @@ export function useDraft(draftId: string | undefined) {
 
 /** The viewer's own lists and the ones they follow: timelines to read. */
 export function useReadableLists() {
-  const mine = useQuery({
-    queryKey: listKeys.mine,
-    queryFn: async () => (await listClient().listLists({})).lists,
-    staleTime: 60_000,
-  });
-  const followed = useQuery({
-    queryKey: listKeys.followed,
-    queryFn: async () => (await listClient().listFollowedLists({ page: { limit: 50 } })).lists,
-    staleTime: 60_000,
-  });
+  const mine = useQuery(listQueries.of(listClient));
+  const followed = useInfiniteQuery(listQueries.followed(listClient));
   return { mine, followed };
 }
 
-export function useList(listId: string) {
-  return useQuery({
-    queryKey: listKeys.list(listId),
-    queryFn: async () => (await listClient().getList({ listId })).list ?? null,
-  });
-}
+export const useList = (listId: string) => useQuery(listQueries.list(listClient, listId));
 
 export function useAntennas() {
   return useQuery({

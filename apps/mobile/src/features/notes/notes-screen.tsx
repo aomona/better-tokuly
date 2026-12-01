@@ -52,7 +52,10 @@ export function NotesScreen() {
   const antennas = useAntennas();
 
   const readable: SheetAction[] = [
-    ...[...(lists.mine.data ?? []), ...(lists.followed.data ?? [])].map(
+    ...[
+      ...(lists.mine.data ?? []),
+      ...(lists.followed.data?.pages.flatMap((page) => page.lists) ?? []),
+    ].map(
       (list): SheetAction => ({
         key: `list-${list.id}`,
         label: `📋 ${list.name}`,
@@ -76,9 +79,9 @@ export function NotesScreen() {
       onPress: () => router.push("/notes/channels"),
     },
     {
-      key: "edit-lists",
-      label: tm("notes.editLists"),
-      onPress: () => router.push(webScreenHref("/notes/lists") as never),
+      key: "lists",
+      label: t("notelists:tile"),
+      onPress: () => router.push("/notes/lists"),
     },
     {
       key: "mutes",

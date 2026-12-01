@@ -4,33 +4,8 @@ import { Text, View } from "react-native";
 import { Button } from "#/components/button";
 import { EmptyState } from "#/components/page";
 import { webScreenHref } from "#/features/web/handoff";
-import { useAntenna, useList } from "./data";
+import { useAntenna } from "./data";
 import { Timeline } from "./timeline";
-
-/** A note list's timeline. Its members and settings are edited on the web. */
-export function ListScreen({ listId }: { listId: string }) {
-  const { t } = useTranslation("notelists");
-  const list = useList(listId);
-  if (list.isError || list.data === null)
-    return <EmptyState emoji="📋" title={t("list.notFound")} />;
-  return (
-    <View className="flex-1 bg-bg" testID="list-screen">
-      <Timeline
-        source={{ kind: "list", listId }}
-        empty={{ emoji: "📋", title: t("list.emptyTimeline"), body: t("list.emptyTimelineBody") }}
-        header={
-          list.data ? (
-            <Header
-              title={list.data.name}
-              line={t("lists.members", { count: list.data.memberCount })}
-              webPath={`/notes/lists/${listId}`}
-            />
-          ) : undefined
-        }
-      />
-    </View>
-  );
-}
 
 /** What one of the viewer's antennas collected. It is set up on the web. */
 export function AntennaScreen({ antennaId }: { antennaId: string }) {
