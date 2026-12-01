@@ -6,7 +6,6 @@ import {
   Map as MapLibre,
   Marker,
 } from "@maplibre/maplibre-react-native";
-import type { geo } from "@tokuly/api";
 import { useFocusEffect } from "expo-router";
 import {
   Camera as CameraIcon,
@@ -127,10 +126,11 @@ export function MapScreen() {
 
   const focus = (lng: number, lat: number) =>
     camera.current?.easeTo({ center: [lng, lat], zoom: 15, duration: 600 });
-  const openFriend = (location: geo.FriendLocation) => {
+  const openFriend = (userId: string) => {
     setLayer("friends");
-    setPanel({ kind: "friend", userId: location.userId });
-    if (location.position) focus(location.position.lng, location.position.lat);
+    setPanel({ kind: "friend", userId });
+    const position = locations[userId]?.position;
+    if (position) focus(position.lng, position.lat);
   };
   // A stack opens by zooming until its faces part; friends in the very same place are listed instead.
   const openCrowd = (crowd: Crowd) => {
@@ -231,7 +231,7 @@ export function MapScreen() {
                   location={location}
                   online={Boolean(online[location.userId])}
                   now={now}
-                  onPress={() => openFriend(location)}
+                  onPress={() => openFriend(location.userId)}
                 />
               </Marker>
             ))}
@@ -329,6 +329,7 @@ export function MapScreen() {
                 locations={panel.crowd?.members ?? pins}
                 online={online}
                 now={now}
+                includeUnlocated={!panel.crowd}
                 onPick={openFriend}
               />
             ) : panel.kind === "ghost" ? (

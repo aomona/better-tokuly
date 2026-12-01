@@ -139,7 +139,16 @@ export function FriendSheet({ userId }: { userId: string }) {
       testId="friend-sheet"
       title={name}
       subtitle={`@${user.handle}`}
-      leading={<Avatar user={user} size="md" outlined online={online} />}
+      leading={
+        <Link
+          to="/u/$handle"
+          params={{ handle: user.handle }}
+          aria-label={`${name} · ${t("actions.profile")}`}
+          className="pressable shrink-0 rounded-2xl"
+        >
+          <Avatar user={user} size="md" outlined online={online} />
+        </Link>
+      }
       onBack={stack.length > 1 ? back : undefined}
       onClose={close}
     >

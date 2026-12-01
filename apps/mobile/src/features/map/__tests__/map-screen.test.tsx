@@ -1,8 +1,11 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { create, social } from "@tokuly/api";
+import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { testQueryClient } from "#/testing/query";
+import { useFriendsById } from "../data";
 import { MapScreen } from "../map-screen";
 import { useSharing } from "../sharing";
 
@@ -26,7 +29,7 @@ jest.mock("expo-router", () => ({
 jest.mock("#/lib/map-style", () => ({ useMapStyle: () => ({}) }));
 jest.mock("../data", () => ({
   ...jest.requireActual("../data"),
-  useFriendsById: () => ({}),
+  useFriendsById: jest.fn(),
   useGhostSettings: () => ({ data: undefined }),
 }));
 jest.mock("../moments-data", () => ({
@@ -39,6 +42,7 @@ jest.mock("../moments-data", () => ({
 }));
 
 beforeEach(() => {
+  jest.mocked(useFriendsById).mockReturnValue({});
   useSharing.setState({
     userId: "me",
     loaded: true,
@@ -88,5 +92,22 @@ describe("MapScreen", () => {
     await renderMap();
     await fireEvent.press(screen.getByTestId("map-friend-list"));
     expect(screen.getByTestId("map-friend-list-empty")).toBeOnTheScreen();
+  });
+  it("opens a friend's profile from the map even without a location", async () => {
+    jest.mocked(useFriendsById).mockReturnValue({
+      friend: create(social.FriendSchema, {
+        user: { id: "friend", handle: "alice", displayName: "アリス" },
+      }),
+    });
+
+    await renderMap();
+    await fireEvent.press(screen.getByTestId("map-friend-list"));
+    await fireEvent.press(screen.getByTestId("map-friend-alice"));
+    await fireEvent.press(screen.getByTestId("friend-card-profile"));
+
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/u/[handle]",
+      params: { handle: "alice" },
+    });
   });
 });

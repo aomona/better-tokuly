@@ -3,9 +3,8 @@ import { compactAge } from "@tokuly/core/format";
 import { ghostRuleFor, isBlurred, pinState } from "@tokuly/core/map";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Avatar } from "#/components/avatar";
-import { Button } from "#/components/button";
 import { friendName, useGhostSettings } from "./data";
 import { GhostPick, useSetGhost } from "./ghost";
 import { ACTIVITY_KEYS } from "./pin-label";
@@ -57,7 +56,13 @@ export function FriendCard({
           : null;
   return (
     <View className="gap-3" testID="friend-card">
-      <View className="flex-row items-center gap-3 pr-10">
+      <Pressable
+        testID="friend-card-profile"
+        accessibilityRole="link"
+        accessibilityLabel={`${friendName(friend)} · ${t("actions.profile")}`}
+        onPress={() => router.push({ pathname: "/u/[handle]", params: { handle: user.handle } })}
+        className="flex-row items-center gap-3 pr-10 active:opacity-70"
+      >
         <Avatar user={user} size="lg" outlined online={online} />
         <View className="min-w-0 flex-1">
           <Text numberOfLines={1} className="text-xl font-black text-ink">
@@ -67,8 +72,9 @@ export function FriendCard({
             @{user.handle}
             {location?.locality ? ` · ${location.locality}` : ""}
           </Text>
+          <Text className="text-sm font-black text-brand">{t("actions.profile")} →</Text>
         </View>
-      </View>
+      </Pressable>
       {facts.length > 0 && <Text className="text-sm font-bold text-ink">{facts.join(" · ")}</Text>}
       {note && (
         <Text className="rounded-control bg-surface-2 px-3 py-2 text-xs font-bold text-ink-soft">
@@ -85,14 +91,6 @@ export function FriendCard({
           onPick={(mode) => setGhost.mutate({ userIds: [user.id], mode, durationSeconds: 0 })}
         />
       </View>
-      <Button
-        testID="friend-card-profile"
-        variant="secondary"
-        block
-        onPress={() => router.push({ pathname: "/u/[handle]", params: { handle: user.handle } })}
-      >
-        {t("actions.profile")}
-      </Button>
     </View>
   );
 }
