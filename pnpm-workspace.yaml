@@ -62,8 +62,8 @@ catalog:
   "@tanstack/react-start": 1.169.7
   "@tanstack/react-router": 1.170.46
   "@tanstack/router-plugin": 1.169.0
-  "@tanstack/react-query": 5.108.3
-  "@tanstack/query-core": 5.108.3
+  "@tanstack/react-query": 5.108.4
+  "@tanstack/query-core": 5.108.4
   "@tanstack/react-virtual": 3.14.28
 
   # --- ui ---
@@ -71,7 +71,7 @@ catalog:
   "@tailwindcss/vite": 4.3.5
   "@base-ui/react": 1.9.0
   motion: 14.14.0
-  lucide-react: 1.78.0
+  lucide-react: 1.79.0
   clsx: 2.1.1
   tailwind-merge: 3.7.1
   class-variance-authority: 0.7.1
@@ -79,7 +79,7 @@ catalog:
 
   # --- state / data / i18n ---
   zustand: 5.1.0
-  i18next: 27.2.5
+  i18next: 27.2.6
   react-i18next: 18.0.3
   valibot: 1.5.0
   use-debounce: 10.1.1
