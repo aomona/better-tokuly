@@ -43,7 +43,7 @@ export function MessageText({ message, tone }: { message: chat.Message; tone: To
       ? "rounded bg-on-brand/20 px-0.5 font-bold"
       : "rounded bg-brand-soft px-0.5 font-bold text-brand-strong";
   return (
-    <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+    <p dir="auto" className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
       {tokens.map((token, index) => {
         switch (token.type) {
           case "link":

@@ -1,4 +1,5 @@
 export default {
+  sourceTagExample: "tech, games",
   title: "News",
   retry: "Try again",
   header: {

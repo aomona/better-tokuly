@@ -34,7 +34,7 @@ use tokuly_core::{config::Config, prelude::*, storage::Bucket};
 /// cache may answer without asking the edge (`s-maxage=0`, revalidated: an
 /// unchanged object costs a `304` and no body), and browsers keep a copy
 /// for five minutes. A CDN that wants to cache longer purges on
-/// `media.asset.deleted` (`docs/events/media.md`, "Caches and CDNs").
+/// `media.asset.deleted` (`docs/domains/media.md`, "Caches and CDNs").
 pub const PUBLIC_CACHE: &str = "public, max-age=300, s-maxage=0, must-revalidate";
 
 /// `Cache-Control` of every download of a private file.

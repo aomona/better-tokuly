@@ -1,0 +1,67 @@
+# SDK: PHP: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: PHP"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/php/**'
+      - 'sdk/contract/**'
+      - 'sdk/ir/**'
+      - 'sdk/catalog/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-php.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/php/**'
+      - 'sdk/contract/**'
+      - 'sdk/ir/**'
+      - 'sdk/catalog/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-php.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-php:
+    name: "SDK: PHP"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: PHP version
+        run: php --version
+      # Generated code is not committed (sdk/php/.gitignore): build it from
+      # the current descriptors before testing. Deterministic output keeps
+      # the package reproducible without checking in thousands of files.
+      - name: Generate from sdk/ir and sdk/catalog
+        run: php tools/generate.php
+        working-directory: sdk/php
+      # No generated output may be committed: the generator runs at build
+      # time. Only the hand-written base class lives under src/Client.
+      - name: No committed generated output
+        run: |
+          tracked_generated="$(git ls-files 'sdk/php/src/Generated/**' 'sdk/php/src/Client/*/*/**')"
+          if [ -n "$tracked_generated" ]; then
+            echo "Generated PHP output must not be committed (regenerate with: php tools/generate.php):"
+            echo "$tracked_generated"
+            exit 1
+          fi
+          test -f sdk/php/src/Generated/DescriptorInfo.php
+      - name: Full test suite (includes sdk/contract vectors)
+        run: php tests/run.php
+        working-directory: sdk/php
+      - name: Contract vectors against sdk/contract
+        run: php tests/run.php --filter ContractVectors
+        working-directory: sdk/php

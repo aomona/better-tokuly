@@ -19,6 +19,7 @@ import { LoadMore } from "#/components/ui/load-more";
 import type { MenuAction } from "#/components/ui/menu";
 import { EmptyState, Page } from "#/components/ui/page";
 import { Tabs } from "#/components/ui/tabs";
+import { WatchNavigation } from "#/features/watch/watch-navigation";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
@@ -36,9 +37,11 @@ const { VideoCategory } = video;
 export function FeedsScreen({
   search,
   onSearchChange,
+  createAction,
 }: {
   search: FeedSearch;
   onSearchChange(search: FeedSearch): void;
+  createAction: ReactNode;
 }) {
   const { t } = useTranslation("video");
   const feed = search.feed ?? "home";
@@ -107,6 +110,7 @@ export function FeedsScreen({
       title={t("feeds.title")}
       actions={
         <nav className="flex items-center gap-0.5" aria-label={t("feeds.shortcuts")}>
+          <div className="mr-1">{createAction}</div>
           <HeaderLink
             to="/watch/history"
             label={t("history.title")}
@@ -130,6 +134,9 @@ export function FeedsScreen({
         </nav>
       }
     >
+      <div className="mb-4">
+        <WatchNavigation />
+      </div>
       <Tabs<Feed>
         value={feed}
         onChange={setFeed}
@@ -240,7 +247,7 @@ function HeaderLink({
       to={to}
       aria-label={label}
       title={label}
-      className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-surface-2 hover:text-ink"
+      className="grid size-9 place-items-center rounded-full text-ink-soft hover:bg-surface-2 hover:text-ink sm:size-10"
     >
       {icon}
     </Link>

@@ -1,4 +1,4 @@
-//! Event payloads of the search domain (see `docs/events/search.md`).
+//! Event payloads of the search domain (see `docs/domains/search.md`).
 //!
 //! Consumed:
 //! - `search.changed` — `tokuly_core::outbound::SearchChange`

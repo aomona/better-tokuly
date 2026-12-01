@@ -1,0 +1,110 @@
+*tokuly.txt*  Tokuly SDK for Vim script (Tier 3)      *tokuly*
+
+Author: Tokuly SDK team                      Type: transport client (Tier 3)
+
+CONTENTS                                        *tokuly-contents*
+
+  1. Overview ........................ |tokuly-overview|
+  2. Requirements .................... |tokuly-requirements|
+  3. Client .......................... |tokuly-client|
+  4. Unary calls ..................... |tokuly-unary|
+  5. Server streaming ................ |tokuly-streaming|
+  6. Errors .......................... |tokuly-errors|
+  7. Functions ....................... |tokuly-functions|
+
+1. OVERVIEW                                          *tokuly-overview*
+
+The Tokuly Vim script SDK calls every Tokuly RPC (123 services / 1156
+RPCs at generation time) over the Connect JSON protocol. Request and
+response bodies are protoJSON Dictionaries with lowerCamelCase field
+names; the catalog in |generated/catalog.vim| (built from
+sdk/catalog/rpcs.json by tools/generate.py) maps each service and method
+to its Connect path, streaming kind, and message type names.
+
+Vim script has no maintained protobuf runtime, so this is a Tier 3
+transport SDK: it does not offer generated message types or field
+validation. Keys, enum strings, int64-as-string, bytes-as-base64, and
+Timestamp strings pass through untouched.
+
+2. REQUIREMENTS                                      *tokuly-requirements*
+
+  - Vim 8.1+ with |+job|, |+channel|, |+timers| (async only) and JSON
+    support ( |json_encode()| / |json_decode()| ).
+  - curl(1) on $PATH, or set g:tokuly_curl / the 'curl' client option.
+
+3. CLIENT                                            *tokuly-client*
+
+  let client = tokuly#new({                                   *tokuly#new()*
+        \ 'base_url': 'https://api.tokuly.example',
+        \ 'token': $TOKULY_ACCESS_TOKEN,   " or a Funcref
+        \ 'client': 'my-vim-plugin',       " X-Tokuly-Client header
+        \ 'timeout': 30,                   " curl --max-time, 0 disables
+        \ 'extra_headers': {'X-App': 'x'},
+        \ })
+
+The access token is sent as 'Authorization: Bearer <token>'. A Funcref
+is invoked with no arguments before each request.
+
+4. UNARY CALLS                                       *tokuly-unary*
+
+  let caps = tokuly#call(client,                            *tokuly#call()*
+        \ 'tokuly.identity.v1.AuthService', 'GetAuthCapabilities', {})
+
+Synchronous; returns the decoded protoJSON Dictionary. See
+|tokuly#call_async()| for the job-based variant with on_ok/on_error
+callbacks. Passing a streaming method to tokuly#call() throws.
+
+5. SERVER STREAMING                                  *tokuly-streaming*
+
+  let stream = tokuly#collect_stream(client,             *tokuly#collect_stream()*
+        \ 'tokuly.geo.v1.LocationService', 'WatchFriendLocations', {})
+  for msg in stream.messages
+    ...
+  endfor
+
+Data frames use Connect envelope framing (5-byte header + JSON payload)
+decoded from the response file with readblob(), so binary framing never
+crosses NUL-unsafe Strings and multibyte payloads survive. The end
+frame is returned as 'trailers'; an end frame carrying a Connect error
+is thrown instead. |tokuly#stream_async()| delivers each data frame to
+an on_message callback incrementally (timer-polled); cancel it with
+|tokuly#stream_cancel()|.
+
+6. ERRORS                                            *tokuly-errors*
+
+Vim script can only throw Strings, so failures are thrown as
+'tokuly:<json>' Strings (and recorded in g:tokuly_last_error). Decode
+them with tokuly#decode_error(): >
+
+  try
+    let caps = tokuly#call(client, 'tokuly.identity.v1.AuthService',
+          \ 'GetAuthCapabilities', {})
+  catch /^tokuly:/
+    let err = tokuly#decode_error(v:exception)
+    echoerr tokuly#error_message(err)
+  endtry
+<
+The decoded Dictionary keeps: >
+
+  {'tokuly_error': 1, 'http_status': 429, 'code': 'resource_exhausted',
+   'message': 'too many handle checks', 'details': [...],
+   'headers': {...}, 'reason': 'RATE_LIMITED', 'raw_body': '...'}
+
+'code'/'message'/'details' come from the Connect error body, 'reason'
+from the 'x-tokuly-error' header (or end-frame metadata), 'raw_body'
+keeps non-JSON gateway bodies. Async on_error callbacks receive this
+Dictionary directly (no throw involved). Use
+|tokuly#is_tokuly_error()| (accepts the thrown String or the
+Dictionary) and |tokuly#error_message()| to inspect them.
+
+7. FUNCTIONS                                        *tokuly-functions*
+
+  tokuly#services()               all service names
+  tokuly#methods(service)         all RPC names of a service
+  tokuly#describe(svc, method)    path/kind/request/response metadata
+  tokuly#path_for(svc, method)    Connect path '/svc/Method'
+  tokuly#is_streaming(svc, method)  1 for server-streaming RPCs
+  tokuly#catalog#summary()        service/method/streaming counts
+  tokuly#catalog#self_check()     resolves every catalog entry
+
+vim:tw=78:ts=8:ft=help:norl:

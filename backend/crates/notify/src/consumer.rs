@@ -363,15 +363,17 @@ impl Notify {
         tx.commit().await?;
 
         if let Some(row) = &stored {
-            self.announce(row, &recipient.locale, unread).await;
+            self.announce(row, &recipient.locale, unread, !request.push).await;
         }
         Ok(RequestOutcome::Handled { notification_id: stored.map(|row| row.id), push })
     }
 
     /// Tells the recipient's connected clients about a new or replaced inbox
     /// entry. Best effort: the entry is committed, and a client that misses
-    /// the event finds it the next time it lists the inbox.
-    async fn announce(&self, row: &NotificationRow, locale: &str, unread: UnreadCount) {
+    /// the event finds it the next time it lists the inbox. A `silent` entry
+    /// is one its producer did not want pushed; clients do not announce it
+    /// either.
+    async fn announce(&self, row: &NotificationRow, locale: &str, unread: UnreadCount, silent: bool) {
         let notification = match inbox::to_protos(&self.core, std::slice::from_ref(row), locale).await {
             Ok(mut notifications) => notifications.pop(),
             Err(e) => {
@@ -379,8 +381,12 @@ impl Notify {
                 return;
             }
         };
-        let received =
-            NotificationReceived { notification: notification.into(), unread: unread.into(), ..Default::default() };
+        let received = NotificationReceived {
+            notification: notification.into(),
+            unread: unread.into(),
+            silent,
+            ..Default::default()
+        };
         self.publish(row.user_id, NotifyEventKind::from(received)).await;
     }
 

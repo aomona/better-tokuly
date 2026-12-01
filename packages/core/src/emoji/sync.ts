@@ -45,7 +45,7 @@ export function catalogSyncer(
     },
 
     /**
-     * A sync whose read starts from now (`docs/realtime-consistency.md`, rule 1:
+     * A sync whose read starts from now (`docs/domains/realtime.md#client-contract`, rule 1:
      * the catalogue topic's `onSubscribed`). A sync already running does not
      * count, its read may predate the subscription: another one follows it.
      */

@@ -1,4 +1,4 @@
-//! Replacing `TOKULY_SECRET` (docs/configuration.md): with the old one as
+//! Replacing `TOKULY_SECRET` (docs/operate/configuration.md): with the old one as
 //! `TOKULY_SECRET_PREVIOUS` nobody is signed out, `tokuly rekey` carries
 //! what is sealed over, and once the old one is removed it opens nothing.
 use tokuly_core::{

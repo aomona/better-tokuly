@@ -58,9 +58,25 @@ async fn a_request_becomes_an_inbox_entry_and_a_realtime_event() {
     assert_eq!(received.notification.as_option().unwrap().id, id);
     assert_eq!(received.notification.as_option().unwrap().actor.as_option().unwrap().id, bob.id.to_string());
     assert_eq!(received.unread.as_option().unwrap().total, 1);
+    assert!(!received.silent, "a request that pushes is announced");
 
     // The other user's inbox is untouched.
     assert!(ctx.inbox(&bob).await.notifications.is_empty());
+}
+
+#[tokio::test]
+async fn an_inbox_only_request_arrives_silent() {
+    let ctx = start().await;
+    let (alice, bob) = (ctx.app.user("alice").await, ctx.app.user("bob").await);
+    let mut frames = ctx.app.listen_user(alice.id).await;
+
+    ctx.deliver_to_inbox(&chat_message(&alice, &bob).inbox_only()).await;
+
+    let Some(event) = frames.next(WAIT).await.unwrap().event::<NotifyEvent>() else {
+        panic!("expected a notify frame")
+    };
+    let Some(notify_event::Event::Received(received)) = event.event else { panic!("expected `received`") };
+    assert!(received.silent, "clients do not announce what the producer did not want pushed");
 }
 
 #[tokio::test]

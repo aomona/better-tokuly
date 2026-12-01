@@ -1,0 +1,34 @@
+{
+    "name": "tokuly/php-sdk",
+    "description": "Typed PHP SDK for the Tokuly API (Connect JSON transport, generated from protobuf descriptors)",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1",
+        "ext-json": "*",
+        "ext-curl": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Tokuly\\Sdk\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tokuly\\Sdk\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "generate": "php tools/generate.php",
+        "test": [
+            "@generate",
+            "php tests/run.php"
+        ]
+    },
+    "extra": {
+        "tokuly-sdk-generator": "php tools/generate.php",
+        "tokuly-sdk-ir": "../ir/api.json",
+        "tokuly-sdk-catalog": "../catalog/rpcs.json"
+    },
+    "minimum-stability": "stable"
+}

@@ -5,6 +5,16 @@
  * namespace, used when it names itself (`errorMessage(error, { namespace })`).
  */
 export default {
+  INVALID_PATH: "Tokulyのページを開くリンクではありません",
+  REFRESH_TOKEN_REUSE: "安全のためセッションを終了しました。もう一度ログインしてください。",
+  route: {
+    webGlTitle: "このブラウザでは地図を表示できません",
+    title: "うまくいきませんでした",
+    webGlBody:
+      "WebGL2 に対応したブラウザ、またはハードウェアアクセラレーションを有効にしてお試しください。",
+    body: "もう一度ためすと直ることがあるよ。",
+    retry: "もう一度ためす",
+  },
   generic: "うまくいかなかったよ…もう一度ためしてね",
   network: "通信できなかったよ。接続を確認してね!",
   uploadTooLarge: "ファイルが大きすぎてアップロードできなかったよ",
@@ -1117,6 +1127,8 @@ export default {
   QUEST_BUSY: "進みぐあいを更新中だよ。少し待ってからためしてね",
   QUEST_COUNTERS_UNAVAILABLE: "今日の記録を読み込めなかったよ。少し待ってね",
   RATE_TIER_UNKNOWN: "この制限の区分はないよ",
+  INVALID_PATH: "そのページは開けなかったよ。アプリからもう一度試してね",
+  REFRESH_TOKEN_REUSE: "安全のためログアウトしたよ。もう一度ログインしてね",
   REFRESH_INVALID: "もう一度ログインしてね",
   REFUND_IMPOSSIBLE: "相手のアカウントが削除されたので返金できないよ",
   REPLAY_RANGE_INVALID: "チャットは10分ずつ読み込んでね",

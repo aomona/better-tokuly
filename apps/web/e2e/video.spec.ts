@@ -958,7 +958,7 @@ test("drafts and scheduled videos are the owner's alone; a video can be unpublis
   await dialog.getByRole("button", { name: "予約する" }).click();
   await expect(page.getByText("公開を予約しました！")).toBeVisible();
   await expect(page.getByTestId("video-status")).toContainText("に公開");
-  await page.goto("/studio");
+  await page.goto("/studio/videos");
   await page.getByRole("tab", { name: "公開予約" }).click();
   await expect(page.getByTestId("studio-video").filter({ hasText: draft.title })).toBeVisible();
 
@@ -973,8 +973,8 @@ test("drafts and scheduled videos are the owner's alone; a video can be unpublis
   await expect(visitorPage.getByTestId("video-title")).toHaveText(draft.title);
   await visitorPage.context().close();
 
-  // Delete it from the studio's list.
-  await page.goto("/studio");
+  // Delete it from the studio's video list.
+  await page.goto("/studio/videos");
   const row = page.getByTestId("studio-video").filter({ hasText: draft.title });
   await row.getByRole("button", { name: /のメニュー$/ }).click();
   await page.getByRole("menuitem", { name: "削除する" }).click();

@@ -14,6 +14,8 @@ import { Page } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
 import { PaneSpinner, Spinner } from "#/components/ui/spinner";
 import { SwitchRow } from "#/components/ui/switch";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { CircleField, LockedNote } from "#/features/video/audience";
 import { useAccountTimeZone, zonedMoment, zonedTime } from "#/lib/account-time";
 import { errorMessage } from "#/lib/errors";
@@ -24,7 +26,7 @@ import { storeStream, streamClient, useStream } from "../api";
 import { ChatSettingsFields, defaultChatSettings } from "../chat/chat-settings";
 import { CATEGORIES, VISIBILITIES } from "../labels";
 import { imageUrl } from "../parts";
-import { LiveChannelPicker, NoChannel, Section, useLiveChannel } from "./shared";
+import { NoChannel, Section } from "./shared";
 
 const { StreamStatus } = live;
 
@@ -426,16 +428,16 @@ function StreamForm({ stream, channelId }: { stream?: live.Stream; channelId: st
 /** `/studio/live/new`: set up a stream to start now or at a planned time. */
 export function NewStreamScreen() {
   const { t } = useTranslation("live");
-  const { query, channels, channel } = useLiveChannel();
+  const { query, channels, channel } = useStudioChannel();
   return (
     <Page title={t("form.newTitle")} back="/studio/live">
       {query.isPending ? (
         <PaneSpinner />
       ) : !channel?.summary ? (
-        <NoChannel />
+        <NoChannel resumeCreation />
       ) : (
         <>
-          <LiveChannelPicker channels={channels} selectedId={channel.summary.id} />
+          <ChannelPicker className="mb-4" channels={channels} selectedId={channel.summary.id} />
           <StreamForm key={channel.summary.id} channelId={channel.summary.id} />
         </>
       )}

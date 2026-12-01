@@ -1,5 +1,5 @@
 /**
- * What the mini-app feature shares with other features (`docs/miniapps.md`).
+ * What the mini-app feature shares with other features (`docs/develop/miniapps.md`).
  *
  * `<MiniAppLinkCard>` is how a link to a mini app shows in a chat message:
  * its icon and name and a button that opens it with the conversation it was

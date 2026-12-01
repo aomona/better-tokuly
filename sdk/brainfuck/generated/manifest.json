@@ -1,0 +1,19 @@
+{
+  "sdk": "brainfuck",
+  "sdk_version": "0.1.0",
+  "tier": 3,
+  "generator": "sdk/brainfuck/tools/generate.py",
+  "source": "sdk/catalog/rpcs.json",
+  "catalog_version": 2,
+  "descriptor_sha256": "42e2621cf38ffe1ee17df22abe130112efcfddefbd931aa94551f751dbf63f5d",
+  "service_count": 123,
+  "method_count": 1156,
+  "streaming": {
+    "server_streaming": [
+      "tokuly.geo.v1.LocationService/WatchFriendLocations",
+      "tokuly.geo.v1.LocationService/WatchLiveShare",
+      "tokuly.media.v1.MediaService/WatchAsset",
+      "tokuly.social.v1.FriendService/DiscoverNearby"
+    ]
+  }
+}

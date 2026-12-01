@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boots the Docker verification VM (Debian 13 + Docker Engine; this container has no Docker daemon).
-# With /dev/kvm (the container gets it since 2026-11-26) the VM runs at near-native speed;
+# With /dev/kvm (the dev container has it) the VM runs at near-native speed;
 # without it, QEMU falls back to software emulation (3-10x slower).
 #   VM_CPUS=6 VM_MEM=12G ~/tokuly-dev/vm/start-vm.sh
 set -euo pipefail

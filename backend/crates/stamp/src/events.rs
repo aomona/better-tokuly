@@ -1,4 +1,4 @@
-//! Event topics and payloads of the stamp domain (see `docs/events/stamp.md`).
+//! Event topics and payloads of the stamp domain (see `docs/domains/stamp.md`).
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

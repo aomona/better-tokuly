@@ -1,4 +1,4 @@
-//! Domain events emitted by the plans domain (see `docs/events/plans.md`).
+//! Domain events emitted by the plans domain (see `docs/domains/plans.md`).
 //!
 //! Consumers deserialize these payloads with [`tokuly_core::events::Event::data`].
 //! None of them carries user-written text or a position: a note, an area or

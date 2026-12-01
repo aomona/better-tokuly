@@ -1,5 +1,5 @@
 //! Payloads of the events this domain emits and consumes
-//! (`docs/events/dev.md`).
+//! (`docs/domains/dev.md`).
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

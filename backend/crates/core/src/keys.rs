@@ -8,7 +8,7 @@
 //! While the secret is being replaced, `TOKULY_SECRET_PREVIOUS` holds the
 //! old one: whatever is signed, hashed or sealed now uses the new secret,
 //! and what was made under the old one still verifies and opens
-//! (`docs/configuration.md`, "TOKULY_SECRET を入れ替える").
+//! (`docs/operate/configuration.md`, "Rotating `TOKULY_SECRET`").
 use base64::Engine as _;
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac as _};

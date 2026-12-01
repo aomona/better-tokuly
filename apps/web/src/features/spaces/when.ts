@@ -1,4 +1,5 @@
 import { minuteClock } from "@tokuly/core/format";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { shiftDate, zonedDate, zonedTime } from "#/lib/account-time";
 import i18n from "#/lib/i18n";
 
@@ -24,7 +25,7 @@ export function formatWhen(ms: number, zone: string, today: string, language: st
   const time = minuteClock(minute, "H:mm");
   if (date === today) return i18n.t("spaces:when.today", { time });
   if (date === shiftDate(today, 1)) return i18n.t("spaces:when.tomorrow", { time });
-  const day = new Intl.DateTimeFormat(language, {
+  const day = new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
     month: "short",
     day: "numeric",
     weekday: "short",

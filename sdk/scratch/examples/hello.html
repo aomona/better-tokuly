@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- examples/hello.html — Minimal browser demo (no build step, no credentials).
+  1. Start the local mock:  node tests/mock_server.mjs --port 8080
+     (keeps running; serves the shared contract vectors)
+  2. Open this file in a browser (or serve it with any static server).
+  3. Click the buttons. All traffic stays on http://127.0.0.1:8080.
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Tokuly Scratch SDK — hello</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; }
+  button { margin: 0.25rem; padding: 0.5rem 1rem; }
+  pre { background: #f4f4f4; padding: 1rem; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Tokuly Scratch SDK — hello</h1>
+<p>Extension bundle: <code>../dist/tokuly.scratch.js</code> (single file, no dependencies).</p>
+<button id="unary">Call GetAuthCapabilities</button>
+<button id="stream">Watch friend locations (stream)</button>
+<button id="error">Trigger a Connect error</button>
+<pre id="out">(output appears here)</pre>
+<script src="../dist/tokuly.scratch.js"></script>
+<script>
+  const out = document.getElementById('out');
+  const log = (text) => { out.textContent += text + '\n'; };
+  const client = new TokulyCore.TokulyClient({
+    baseUrl: 'http://127.0.0.1:8080',
+    accessToken: 'contract-token',
+    catalog: TokulyCatalog,
+    clientName: 'tokuly-scratch-sdk/hello-html',
+  });
+
+  document.getElementById('unary').onclick = async () => {
+    try {
+      const res = await client.call('tokuly.identity.v1.AuthService', 'GetAuthCapabilities', {});
+      log('unary OK: ' + JSON.stringify(res));
+    } catch (e) {
+      log('unary FAIL: ' + e.code + ' ' + e.message);
+    }
+  };
+
+  document.getElementById('stream').onclick = async () => {
+    try {
+      for await (const msg of client.stream('tokuly.geo.v1.LocationService', 'WatchFriendLocations', {})) {
+        log('stream message: ' + JSON.stringify(msg));
+      }
+      log('stream ended.');
+    } catch (e) {
+      log('stream FAIL: ' + e.code + ' ' + e.message);
+    }
+  };
+
+  document.getElementById('error').onclick = async () => {
+    try {
+      await client.call('tokuly.identity.v1.AuthService', 'CheckHandle', { handle: 'rate-limited' });
+    } catch (e) {
+      log(`error: http=${e.httpStatus} code=${e.code} reason=${e.reason} details=${JSON.stringify(e.details)}`);
+    }
+  };
+</script>
+</body>
+</html>

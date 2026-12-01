@@ -1,0 +1,239 @@
+#!/bin/sh
+# tokuly-call — unary Connect JSON RPC for the Tokuly Nix SDK.
+#
+# Usage:
+#   tokuly-call --base-url URL [--token TOK | --token-cmd CMD]
+#     [--timeout SECS] [--client NAME] [--header "Name: value"]...
+#     [--header-file FILE] [--error-file FILE] Service/Method [request.json|-]
+#
+# Reads a protoJSON request object (file path, "-" for stdin, or {} when
+# omitted) and performs POST {baseUrl}/{Service}/{Method} with
+# Content-Type: application/json and Connect-Protocol-Version: 1.
+#
+# stdout: response protoJSON body (byte-identical, success only).
+# stderr: tokuly-call: error <json> on application errors (exit 1) or
+#         usage/transport failures (exit 2). The error object preserves
+#         httpStatus, code, message, details, reason (x-tokuly-error),
+#         headers, and rawBody for non-JSON error bodies.
+#
+# Exit codes: 0 success · 1 Connect/application error · 2 usage/transport error.
+# Runtime deps: curl, python3 (stdlib only). No jq required.
+set -u
+
+PROG=tokuly-call
+BASE_URL=""
+TOKEN="${TOKULY_ACCESS_TOKEN:-}"
+TOKEN_CMD="${TOKULY_TOKEN_CMD:-}"
+TIMEOUT=30
+CLIENT_NAME="tokuly-nix/0.1.0"
+HEADER_FILE=""
+ERROR_FILE=""
+EXTRA_HEADERS=""
+SERVICE_METHOD=""
+REQUEST_SRC=""
+
+usage() {
+  sed -n '2,/^$/p' "$0" | sed 's/^# \?//'
+  echo "Run '$PROG --help' for full usage." >&2
+}
+
+fail() { echo "$PROG: error: $1" >&2; exit 2; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --help|-h) usage; exit 0 ;;
+    --base-url) [ $# -ge 2 ] || fail "--base-url needs a value"; BASE_URL="$2"; shift 2 ;;
+    --token) [ $# -ge 2 ] || fail "--token needs a value"; TOKEN="$2"; shift 2 ;;
+    --token-cmd) [ $# -ge 2 ] || fail "--token-cmd needs a value"; TOKEN_CMD="$2"; shift 2 ;;
+    --timeout) [ $# -ge 2 ] || fail "--timeout needs a value"; TIMEOUT="$2"; shift 2 ;;
+    --client) [ $# -ge 2 ] || fail "--client needs a value"; CLIENT_NAME="$2"; shift 2 ;;
+    --header) [ $# -ge 2 ] || fail "--header needs a value"; EXTRA_HEADERS="${EXTRA_HEADERS}
+$2"; shift 2 ;;
+    --header-file) [ $# -ge 2 ] || fail "--header-file needs a value"; HEADER_FILE="$2"; shift 2 ;;
+    --error-file) [ $# -ge 2 ] || fail "--error-file needs a value"; ERROR_FILE="$2"; shift 2 ;;
+    --) shift; break ;;
+    -)
+      if [ -z "$SERVICE_METHOD" ]; then SERVICE_METHOD="-";
+      elif [ -z "$REQUEST_SRC" ]; then REQUEST_SRC="-";
+      else fail "too many positional arguments: -"; fi
+      shift ;;
+    -*) fail "unknown option: $1" ;;
+    *)
+      if [ -z "$SERVICE_METHOD" ]; then SERVICE_METHOD="$1";
+      elif [ -z "$REQUEST_SRC" ]; then REQUEST_SRC="$1";
+      else fail "too many positional arguments: $1"; fi
+      shift ;;
+  esac
+done
+
+[ -n "$BASE_URL" ] || fail "--base-url is required (or set TOKULY_BASE_URL)"
+[ -n "$SERVICE_METHOD" ] || fail "Service/Method is required, e.g. tokuly.identity.v1.AuthService/GetAuthCapabilities"
+case "$SERVICE_METHOD" in
+  */*) ;;
+  *) fail "Service/Method must look like Service/Method, got '$SERVICE_METHOD'" ;;
+esac
+case "$TIMEOUT" in ''|*[!0-9]*) fail "--timeout must be a positive integer of seconds" ;; esac
+
+if [ -n "$TOKEN_CMD" ]; then
+  # Token provider: resolve impurely at call time, never at Nix eval time.
+  TOKEN="$(sh -c "$TOKEN_CMD" 2>/dev/null)" || fail "token command failed"
+fi
+
+command -v curl >/dev/null 2>&1 || fail "curl is required"
+command -v python3 >/dev/null 2>&1 || fail "python3 is required"
+
+TMPDIR_="${TMPDIR:-/tmp}/tokuly-call-$$"
+mkdir -p "$TMPDIR_" || fail "cannot create temp dir"
+BODY_FILE="$TMPDIR_/resp.body"
+HDR_FILE="$TMPDIR_/resp.hdr"
+trap 'rm -rf "$TMPDIR_"' EXIT INT TERM
+
+# Request body: file, "-" (stdin), or empty object. Passed through
+# byte-for-byte; the server validates it against the protobuf schema.
+REQ_FILE="$TMPDIR_/req.body"
+if [ -z "$REQUEST_SRC" ]; then
+  printf '{}' > "$REQ_FILE"
+elif [ "$REQUEST_SRC" = "-" ]; then
+  cat > "$REQ_FILE" || fail "cannot read request from stdin"
+else
+  [ -f "$REQUEST_SRC" ] || fail "request file not found: $REQUEST_SRC"
+  cp "$REQUEST_SRC" "$REQ_FILE"
+fi
+
+BASE_TRIMMED="$(printf '%s' "$BASE_URL" | sed 's:/*$::')"
+URL="${BASE_TRIMMED}/${SERVICE_METHOD}"
+
+CURL_ERR="$TMPDIR_/curl.err"
+CURL_HDR_TMP="$TMPDIR_/curl.hdrs"
+> "$CURL_HDR_TMP"
+{
+  echo "content-type: application/json"
+  echo "accept: application/json"
+  echo "connect-protocol-version: 1"
+  [ -n "$TOKEN" ] && echo "authorization: Bearer $TOKEN"
+  [ -n "$CLIENT_NAME" ] && echo "x-tokuly-client: $CLIENT_NAME"
+  if [ -n "$EXTRA_HEADERS" ]; then printf '%s\n' "$EXTRA_HEADERS"; fi
+} > "$CURL_HDR_TMP"
+
+# Portable header passing: one -H per line file, converted with a loop into
+# positional parameters via set -- (POSIX-safe, preserves spaces in values).
+set -- -sS -X POST --max-time "$TIMEOUT" --dump-header "$HDR_FILE" -o "$BODY_FILE" --data-binary "@$REQ_FILE"
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  set -- "$@" -H "$line"
+done < "$CURL_HDR_TMP"
+set -- "$@" -- "$URL"
+
+if ! curl "$@" 2>"$CURL_ERR"; then
+  echo "$PROG: transport error: $(tail -c 500 "$CURL_ERR" | tr '\n' ' ')" >&2
+  exit 2
+fi
+
+TOKULY_ERROR_FILE="$ERROR_FILE" TOKULY_HEADER_FILE="$HEADER_FILE" \
+python3 - "$HDR_FILE" "$BODY_FILE" <<'PYEOF'
+import json
+import os
+import sys
+
+
+def parse_headers(path):
+    # curl --dump-header may contain multiple blocks (proxies); use the last.
+    with open(path, "rb") as handle:
+        text = handle.read().decode("latin-1")
+    blocks = [b for b in text.replace("\r\n", "\n").split("\n\n") if b.strip()]
+    block = blocks[-1] if blocks else ""
+    lines = block.split("\n")
+    status = 0
+    if lines and lines[0].upper().startswith("HTTP/"):
+        try:
+            status = int(lines[0].split()[1])
+        except (IndexError, ValueError):
+            status = 0
+    headers = {}
+    for line in lines[1:]:
+        if ":" not in line:
+            continue
+        name, _, value = line.partition(":")
+        headers[name.strip().lower()] = value.strip()
+    return status, headers
+
+
+def main():
+    hdr_path, body_path = sys.argv[1], sys.argv[2]
+    status, headers = parse_headers(hdr_path)
+    with open(body_path, "rb") as handle:
+        raw = handle.read()
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("utf-8", "replace")
+
+    header_file = os.environ.get("TOKULY_HEADER_FILE") or ""
+    if header_file:
+        with open(header_file, "w", encoding="utf-8") as handle:
+            json.dump({"status": status, "headers": headers},
+                      handle, ensure_ascii=False, sort_keys=True)
+            handle.write("\n")
+
+    content_type = headers.get("content-type", "")
+    is_json = "json" in content_type
+    body = None
+    if text.strip():
+        if is_json:
+            try:
+                body = json.loads(text)
+            except json.JSONDecodeError:
+                is_json = False
+        else:
+            is_json = False
+
+    if 200 <= status <= 299:
+        if is_json or not text.strip():
+            # Success: response protoJSON goes to stdout byte-identical.
+            sys.stdout.write(text)
+            return 0
+        error = {
+            "httpStatus": status,
+            "code": None,
+            "message": "",
+            "details": [],
+            "reason": headers.get("x-tokuly-error"),
+            "headers": headers,
+            "rawBody": text,
+            "streamMessages": [],
+        }
+    else:
+        if is_json and isinstance(body, dict):
+            error = {
+                "httpStatus": status,
+                "code": body.get("code"),
+                "message": body.get("message", ""),
+                "details": body.get("details", []),
+                "reason": headers.get("x-tokuly-error"),
+                "headers": headers,
+                "rawBody": None,
+                "streamMessages": [],
+            }
+        else:
+            error = {
+                "httpStatus": status,
+                "code": None,
+                "message": "",
+                "details": [],
+                "reason": headers.get("x-tokuly-error"),
+                "headers": headers,
+                "rawBody": text,
+                "streamMessages": [],
+            }
+
+    payload = json.dumps(error, ensure_ascii=False, sort_keys=True)
+    sys.stderr.write(f"tokuly-call: error {payload}\n")
+    error_file = os.environ.get("TOKULY_ERROR_FILE") or ""
+    if error_file:
+        with open(error_file, "w", encoding="utf-8") as handle:
+            handle.write(payload + "\n")
+    return 1
+
+
+sys.exit(main())
+PYEOF

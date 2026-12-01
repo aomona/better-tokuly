@@ -17,6 +17,7 @@ export default {
   },
   nowPlaying: "Now playing",
   actions: {
+    editProfile: "Edit profile",
     add: "Add friend",
     requested: "Requested",
     accept: "Accept request",

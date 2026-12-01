@@ -1,4 +1,4 @@
-//! Events the feed domain consumes (see `docs/events/feed.md`).
+//! Events the feed domain consumes (see `docs/domains/feed.md`).
 //!
 //! The payloads of identity and social come from those crates
 //! (`tokuly_identity::maintenance::{UserCreated, UserRef}`,

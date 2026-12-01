@@ -10,9 +10,9 @@ function serverCategories(): string[] {
     fileURLToPath(new URL("../../../../backend/crates/notify/src/categories.rs", import.meta.url)),
     "utf8",
   );
-  const list = source.slice(source.indexOf("pub const CATEGORIES"));
+  const list = source.slice(source.indexOf("pub const CATEGORIES")).split("];", 1)[0] ?? "";
   const system = /const SYSTEM: &str = "([a-z]+)";/.exec(source)?.[1];
-  return [...list.matchAll(/^\s+id: (?:"([a-z]+)"|SYSTEM),$/gm)].map(
+  return [...list.matchAll(/\bCategory\s*\{\s*id:\s*(?:"([a-z]+)"|SYSTEM),/g)].map(
     (match) => match[1] ?? system!,
   );
 }

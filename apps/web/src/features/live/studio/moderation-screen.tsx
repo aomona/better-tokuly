@@ -11,13 +11,15 @@ import { LoadMore } from "#/components/ui/load-more";
 import { Page } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
 import { PaneSpinner } from "#/components/ui/spinner";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { EmojiText } from "#/features/emoji";
 import { api } from "#/lib/api";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { chatClient, liveKeys, nextCursor, streamClient } from "../api";
 import { formatMoment } from "../parts";
-import { LiveChannelPicker, NoChannel, Section, useLiveChannel } from "./shared";
+import { NoChannel, Section } from "./shared";
 
 const fail = (error: unknown) => toast.error(errorMessage(error, { namespace: "live" }));
 
@@ -302,7 +304,7 @@ function RaidSettings({ channelId }: { channelId: string }) {
 /** `/studio/live/moderation`: a channel's moderators, timeouts and bans, and banned words. */
 export function ModerationScreen() {
   const { t } = useTranslation("live");
-  const { query, channels, channel } = useLiveChannel();
+  const { query, channels, channel } = useStudioChannel();
   const channelId = channel?.summary?.id;
   return (
     <Page title={t("moderation.title")} back="/studio/live">
@@ -312,7 +314,7 @@ export function ModerationScreen() {
         <NoChannel />
       ) : (
         <div className="flex flex-col gap-4" key={channelId}>
-          <LiveChannelPicker channels={channels} selectedId={channelId} />
+          <ChannelPicker className="mb-4" channels={channels} selectedId={channelId} />
           <Moderators channelId={channelId} />
           <Restrictions channelId={channelId} />
           <BannedWords channelId={channelId} />

@@ -36,7 +36,7 @@ async fn a_new_user_is_found_by_name_handle_and_bio() {
     let ctx = start().await;
     let user = ctx.app.user("newcomer").await;
     let (name_word, bio_word) = (unique("name"), unique("bio"));
-    let name = format!("{name_word} とくぞう");
+    let name = format!("{name_word} ありす");
     set_profile(&ctx, &user, &name, &format!("{bio_word} が好きです")).await;
 
     ctx.index_user(&user).await;

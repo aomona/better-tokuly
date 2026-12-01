@@ -1,6 +1,6 @@
 import { create, type identity, quest } from "@tokuly/api";
 
-/** The cards the quest domain attaches to a profile (`docs/events/quest.md`, "Profile cards"). */
+/** The cards the quest domain attaches to a profile (`docs/domains/quest.md`). */
 const LEVEL_CARD = "quest.level";
 const STREAK_CARD = "quest.streak";
 

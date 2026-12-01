@@ -34,11 +34,11 @@ describe("the profile rules", () => {
   });
 
   it("take a handle of 3–24 handle characters that starts with a letter or digit", () => {
-    for (const ok of ["abc", "toku_zou-1", "1abc", "a".repeat(24)])
+    for (const ok of ["abc", "alice_b-1", "1abc", "a".repeat(24)])
       expect(reason(handleRule, ok), ok).toBeUndefined();
     for (const bad of ["ab", "_abc", "-abc", "a".repeat(25), "Abc", "a b"])
       expect(reason(handleRule, bad), bad).toBe("HANDLE_INVALID");
-    expect(handleInput("@Toku Zou!")).toBe("tokuzou");
+    expect(handleInput("@Alice B!")).toBe("aliceb");
     expect(["TAKEN", "RESERVED", "INVALID_FORMAT"].map(handleRefusal)).toEqual([
       "HANDLE_TAKEN",
       "HANDLE_RESERVED",

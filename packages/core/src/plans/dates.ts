@@ -1,3 +1,4 @@
+import { formatterLocale } from "@tokuly/i18n/language";
 import {
   addMonths as addCalendarMonths,
   differenceInCalendarDays,
@@ -83,7 +84,7 @@ export function combine(day: string, time: string, zone: string): Date | null {
 export function formatDay(day: string, language: string, today: string): string {
   const date = parseYmd(day);
   if (!date) return day;
-  return new Intl.DateTimeFormat(language, {
+  return new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
     year: date.getFullYear() === Number(today.slice(0, 4)) ? undefined : "numeric",
     month: "short",
     day: "numeric",
@@ -93,7 +94,7 @@ export function formatDay(day: string, language: string, today: string): string 
 
 /** "18:30" / "6:30 PM": the time of an instant on the zone's clock. */
 export function formatTime(date: Date, language: string, zone: string): string {
-  return new Intl.DateTimeFormat(language, {
+  return new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
     hour: "numeric",
     minute: "2-digit",
     timeZone: zone,
@@ -104,13 +105,18 @@ export function formatTime(date: Date, language: string, zone: string): string {
 export function formatMonth(month: string, language: string): string {
   const date = parseYmd(`${month}-01`);
   return date
-    ? new Intl.DateTimeFormat(language, { year: "numeric", month: "long" }).format(date)
+    ? new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
+        year: "numeric",
+        month: "long",
+      }).format(date)
     : month;
 }
 
 /** The seven weekday initials of a month page, Sunday first. */
 export function weekdayLabels(language: string): string[] {
-  const format = new Intl.DateTimeFormat(language, { weekday: "narrow" });
+  const format = new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
+    weekday: "narrow",
+  });
   // 2023-01-01 was a Sunday.
   return Array.from({ length: 7 }, (_, i) => format.format(new Date(2023, 0, 1 + i)));
 }

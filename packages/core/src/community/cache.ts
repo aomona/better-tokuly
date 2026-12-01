@@ -9,7 +9,7 @@ import type { Paged, ThreadPage } from "./queries";
  * and what a pushed `CommunityEvent` changes in them. Threads, their lists
  * and replies are read through the journal and changed through `pushTo`,
  * so a read on its way cannot bring back a removed reply or an older count
- * (`docs/realtime-consistency.md`).
+ * (`docs/domains/realtime.md#client-contract`).
  */
 
 type Boards = ClientSource<typeof community.CommunityBoardService>;

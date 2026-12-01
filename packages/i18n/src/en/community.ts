@@ -1,4 +1,9 @@
 export default {
+  examples: {
+    threadTags: "#StudyGroup #Chat",
+    communityTags: "#Tennis #BeginnersWelcome",
+    mobileTags: "#SchoolFair #SportsDay",
+  },
   title: "Communities",
   more: "More",
   retry: "Try again",

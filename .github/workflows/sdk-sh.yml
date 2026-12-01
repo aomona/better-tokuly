@@ -1,0 +1,47 @@
+# SDK: sh: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: sh"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/sh/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-sh.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/sh/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-sh.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-sh:
+    name: "SDK: sh"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Contract tests against sdk/contract: the mock serves cases.json vectors.
+      - run: sh sdk/sh/tests/test.sh
+      - run: bash sdk/sh/tests/test.sh
+      - run: sh sdk/sh/examples/example.sh
+      - run: sh sdk/sh/examples/stream.sh
+      # The generated catalog is committed; CI proves it matches sdk/catalog.
+      - run: sh tools/generate.sh
+        working-directory: sdk/sh
+      - run: git diff --exit-code -- sdk/sh/generated

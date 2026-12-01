@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { feed, type Timestamp, toMillis } from "@tokuly/api";
 import { toggledFeedback } from "@tokuly/core/news";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Dices, Globe, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import { cn } from "#/lib/cn";
@@ -22,7 +23,7 @@ export function PublishedAt({ at, className }: { at: Timestamp | undefined; clas
   const label = recent
     ? compactAge(millis)
     : new Intl.DateTimeFormat(
-        i18n.language,
+        formatterLocale(i18n.language, Intl.DateTimeFormat),
         sameYear
           ? { month: "short", day: "numeric" }
           : { year: "numeric", month: "short", day: "numeric" },

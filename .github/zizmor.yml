@@ -1,4 +1,4 @@
 # zizmor (the "Workflows: zizmor" job in ci.yml) runs every audit with the pedantic persona:
-# among them, `template-injection` refuses any `${{ }}` inside a shell script (#817), and the
-# rest were switched on one by one in #850. Turning one off needs a reason written here.
+# among them, `template-injection` refuses any `${{ }}` inside a shell script, and the
+# rest are on too. Turning one off needs a reason written here.
 rules: {}

@@ -1,6 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { type chat, errorReason } from "@tokuly/api";
-import type { Room } from "livekit-client";
+import type {
+  LocalVideoTrack,
+  Room,
+  Track,
+  TrackPublishOptions,
+  VideoCaptureOptions,
+  VideoPresets,
+} from "livekit-client";
 import { toast } from "sonner";
 import { create } from "zustand";
 import i18n from "#/lib/i18n";
@@ -29,15 +36,85 @@ export interface ActiveCall {
   micOn: boolean;
   cameraOn: boolean;
   screenOn: boolean;
+  /** The camera in use faces the person: only then is the self-view mirrored. */
+  frontCamera: boolean;
+  /** The cameras of this device, once the camera is on; switching is offered when there are two or more. */
+  cameras: CameraChoice[];
+  /** The device of the camera in use (`deviceId`), empty until known. */
+  cameraId: string;
   /** The browser refuses to play sound until the person taps. */
   audioBlocked: boolean;
   /** Bumped whenever participants or tracks of the room change. */
   revision: number;
 }
 
+export interface CameraChoice {
+  deviceId: string;
+  /** Empty when the browser does not say (before a permission, in some browsers). */
+  label: string;
+}
+
 export const useCallSession = create<{ active: ActiveCall | null }>(() => ({ active: null }));
 
 let room: Room | null = null;
+/** LiveKit's video presets, once the client library is loaded. */
+let presets: typeof VideoPresets | null = null;
+
+/**
+ * What the camera captures: 720p at 30 fps, from the camera facing the person unless they turned
+ * it around. The facing mode is always explicit: the browser's default is often the back camera.
+ */
+export function cameraCapture(
+  videoPresets: typeof VideoPresets,
+  front: boolean,
+): VideoCaptureOptions {
+  return {
+    facingMode: front ? "user" : "environment",
+    resolution: videoPresets.h720.resolution,
+  };
+}
+
+/** How the camera is sent: in three layers, so a weak connection on the other side gets a smaller one. */
+export function cameraPublish(videoPresets: typeof VideoPresets): TrackPublishOptions {
+  return {
+    simulcast: true,
+    videoSimulcastLayers: [videoPresets.h180, videoPresets.h360],
+    videoEncoding: videoPresets.h720.encoding,
+  };
+}
+
+/**
+ * Whether a camera faces the person, from what the browser says of its track. A computer's
+ * webcam usually says nothing, and faces the person; a phone says, and otherwise `assumed` (what
+ * was asked for) stands.
+ */
+export function facesThePerson(facingMode: string | undefined, assumed = true): boolean {
+  return facingMode ? facingMode === "user" : assumed;
+}
+
+/** Whether this device is a phone (or a tablet): its cameras are turned around, not picked from a list. */
+export function turnsCameras(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+}
+
+function cameraTrack(): LocalVideoTrack | undefined {
+  return room?.localParticipant.getTrackPublication("camera" as Track.Source)?.track as
+    | LocalVideoTrack
+    | undefined;
+}
+
+/** Notes which camera is in use, and which cameras the device has, after the camera changed. */
+async function noteCamera(assumedFront: boolean): Promise<void> {
+  const settings = cameraTrack()?.mediaStreamTrack.getSettings();
+  const devices = await navigator.mediaDevices?.enumerateDevices?.().catch(() => []);
+  update({
+    frontCamera: facesThePerson(settings?.facingMode, assumedFront),
+    cameraId: settings?.deviceId ?? "",
+    cameras: (devices ?? [])
+      .filter((device) => device.kind === "videoinput" && device.deviceId)
+      .map((device) => ({ deviceId: device.deviceId, label: device.label })),
+  });
+}
 
 /** The LiveKit room of the active call, once it exists. */
 export function currentRoom(): Room | null {
@@ -71,10 +148,16 @@ async function connect(
   video: boolean,
 ): Promise<void> {
   if (!credentials) throw new Error("no call credentials");
-  const { Room, RoomEvent } = await loadLiveKit();
+  const { Room, RoomEvent, VideoPresets } = await loadLiveKit();
   // The person hung up while the client was loading.
   if (!useCallSession.getState().active) return;
-  const session = new Room({ adaptiveStream: true, dynacast: true });
+  presets = VideoPresets;
+  const session = new Room({
+    adaptiveStream: true,
+    dynacast: true,
+    videoCaptureDefaults: cameraCapture(VideoPresets, true),
+    publishDefaults: cameraPublish(VideoPresets),
+  });
   room = session;
   const mine = () => room === session;
   for (const event of [
@@ -126,8 +209,9 @@ async function connect(
   }
   if (video && mine()) {
     try {
-      await session.localParticipant.setCameraEnabled(true);
+      await session.localParticipant.setCameraEnabled(true, cameraCapture(VideoPresets, true));
       update({ cameraOn: true });
+      await noteCamera(true);
     } catch {
       toast.error(t("call.toast.noCamera"));
     }
@@ -152,6 +236,9 @@ function begin(conversationId: string, video: boolean, startedByMe: boolean, cal
       micOn: false,
       cameraOn: false,
       screenOn: false,
+      frontCamera: true,
+      cameras: [],
+      cameraId: "",
       audioBlocked: false,
       revision: 0,
     },
@@ -268,6 +355,32 @@ export async function toggleCamera(): Promise<void> {
   try {
     await room.localParticipant.setCameraEnabled(!active.cameraOn);
     update({ cameraOn: !active.cameraOn });
+    if (!active.cameraOn) await noteCamera(active.frontCamera);
+  } catch {
+    toast.error(t("call.toast.noCamera"));
+  }
+}
+
+/** On a phone: the camera facing the person, or the one facing away. */
+export async function flipCamera(): Promise<void> {
+  const active = useCallSession.getState().active;
+  const track = cameraTrack();
+  if (!active || !track || !presets) return;
+  const front = !active.frontCamera;
+  try {
+    await track.restartTrack(cameraCapture(presets, front));
+    await noteCamera(front);
+  } catch {
+    toast.error(t("call.toast.noCamera"));
+  }
+}
+
+/** On a computer: one camera of the list. */
+export async function chooseCamera(deviceId: string): Promise<void> {
+  if (!room || !useCallSession.getState().active) return;
+  try {
+    await room.switchActiveDevice("videoinput", deviceId, true);
+    await noteCamera(true);
   } catch {
     toast.error(t("call.toast.noCamera"));
   }

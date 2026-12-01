@@ -59,4 +59,4 @@ export {
   type StackPin,
   screenStacks,
 } from "./stacks";
-export { buildMapStyle, type MapStyleId, TILE_ZOOMS, type TileConfig } from "./style";
+export { buildMapStyle, type MapStyleId, type TileConfig } from "./style";

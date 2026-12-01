@@ -1,4 +1,4 @@
-//! Domain events of the wallet (see `docs/events/wallet.md`).
+//! Domain events of the wallet (see `docs/domains/wallet.md`).
 //!
 //! The only event is `wallet.balance.changed`, emitted by the ledger once per
 //! user whose balance an entry changed, in the transaction that changed it.

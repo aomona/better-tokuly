@@ -14,11 +14,13 @@ import { reasonOf, refuseFields, useAppForm } from "#/components/ui/form";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
 import { Spinner } from "#/components/ui/spinner";
+import { selectStudioChannel } from "#/features/creator-studio/channel-selection";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { uploadAndProcess } from "#/lib/upload";
 import { useTranslation } from "#/lib/use-translation";
 import { channelClient, useMyChannels, videoKeys } from "../api";
+import { afterChannelCreation, type NewChannelSearch } from "./channel-create-search";
 import {
   CHANNEL_LINKS_MAX,
   CHANNEL_NAME_MAX,
@@ -28,7 +30,7 @@ import {
   linkTitleRule,
   linkUrlRule,
 } from "./rules";
-import { FormSection, selectStudioChannel } from "./shared";
+import { FormSection } from "./shared";
 import { useSetDefaultChannel } from "./studio-home";
 
 const NO_TRAILER = "none";
@@ -42,12 +44,15 @@ interface ArtDraft {
 }
 
 /** `/studio/channels/new`: the first step of becoming a creator. */
-export function NewChannelScreen() {
+export function NewChannelScreen({ continuation }: { continuation: NewChannelSearch }) {
   const { t } = useTranslation("video");
   const channels = useMyChannels();
   const full = channels.data && channels.data.channels.length >= channels.data.maxChannels;
   return (
-    <Page title={t("studio.channel.newTitle")} back="/studio">
+    <Page
+      title={t("studio.channel.newTitle")}
+      back={continuation.resume ? { fallback: afterChannelCreation(continuation).to } : "/studio"}
+    >
       {full ? (
         <EmptyState
           emoji="🖐️"
@@ -55,7 +60,7 @@ export function NewChannelScreen() {
           body={t("studio.channel.limitBody")}
         />
       ) : (
-        <ChannelForm />
+        <ChannelForm continuation={continuation} />
       )}
     </Page>
   );
@@ -110,7 +115,13 @@ const linkPart =
       ? undefined
       : reasonOf(rule, value);
 
-function ChannelForm({ channel }: { channel?: video.Channel }) {
+function ChannelForm({
+  channel,
+  continuation,
+}: {
+  channel?: video.Channel;
+  continuation?: NewChannelSearch;
+}) {
   const { t } = useTranslation("video");
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -167,10 +178,21 @@ function ChannelForm({ channel }: { channel?: video.Channel }) {
             links,
           });
           toast.success(t("studio.channel.created"));
-          if (response.channel?.summary) selectStudioChannel(response.channel.summary.id);
+          const created = response.channel;
+          const createdId = created?.summary?.id;
+          if (created && createdId) {
+            selectStudioChannel(createdId);
+            queryClient.setQueryData<video.ListMyChannelsResponse>(
+              videoKeys.myChannels,
+              (cached) =>
+                cached && !cached.channels.some((entry) => entry.summary?.id === createdId)
+                  ? { ...cached, channels: [...cached.channels, created] }
+                  : cached,
+            );
+          }
         }
         void queryClient.invalidateQueries({ queryKey: videoKeys.channels });
-        void navigate({ to: "/studio" });
+        void navigate(afterChannelCreation(continuation ?? {}));
       } catch (error) {
         const text = refuseFields(formApi, error, FIELD_OF_REASON, "video");
         if (text) toast.error(text);

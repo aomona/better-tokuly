@@ -1415,6 +1415,95 @@ test("a call in a group can be joined while it is running", async ({
   await theirs.context().close();
 });
 
+/**
+ * Gives the browser a second camera next to Chrome's fake one, and notes every camera asked for:
+ * the fake device answers any request, so the requests are what tells the cameras apart.
+ */
+async function withTwoCameras(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const devices = navigator.mediaDevices;
+    const enumerate = devices.enumerateDevices.bind(devices);
+    const getUserMedia = devices.getUserMedia.bind(devices);
+    const requests: { facingMode?: unknown; deviceId?: unknown }[] = [];
+    Object.assign(window, { __cameraRequests: requests });
+    devices.enumerateDevices = async () => {
+      const found = await enumerate();
+      const cameras = found.filter((device) => device.kind === "videoinput");
+      return [
+        ...found.map((device) =>
+          device.kind === "videoinput"
+            ? ({ ...device.toJSON(), label: "まえのカメラ" } as MediaDeviceInfo)
+            : device,
+        ),
+        ...(cameras.length > 0
+          ? [
+              {
+                ...cameras[0]!.toJSON(),
+                deviceId: "second-camera",
+                label: "うしろのカメラ",
+              } as MediaDeviceInfo,
+            ]
+          : []),
+      ];
+    };
+    devices.getUserMedia = (constraints) => {
+      const video = constraints?.video;
+      if (video && typeof video === "object") {
+        const { facingMode, deviceId, ...rest } = video;
+        requests.push({ facingMode, deviceId });
+        return getUserMedia({ ...constraints, video: Object.keys(rest).length ? rest : true });
+      }
+      return getUserMedia(constraints);
+    };
+  });
+}
+
+const cameraRequests = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __cameraRequests: { facingMode?: unknown; deviceId?: unknown }[] })
+        .__cameraRequests,
+  );
+
+test("a video call starts on the front camera, mirrored, and the camera can be switched", async ({
+  page,
+  request,
+  me,
+}, testInfo) => {
+  await withTwoCameras(page);
+  const { conversationId } = await withFriend(request, me);
+  await openConversation(page, conversationId);
+
+  await page.getByRole("button", { name: "ビデオ通話" }).click();
+  await expect(page.getByTestId("call-screen")).toBeVisible();
+  // My own picture, from the camera facing me: drawn as in a mirror.
+  const myPicture = page.getByTestId("call-tile").filter({ hasText: "あなた" }).locator("video");
+  await expect(myPicture).toBeVisible({ timeout: 40_000 });
+  await expect(myPicture).toHaveAttribute("data-mirrored", "true");
+  expect((await cameraRequests(page))[0]?.facingMode).toBe("user");
+
+  const switchCamera = page.getByRole("button", { name: "カメラ切り替え" });
+  if (testInfo.project.name === "phone") {
+    // A phone turns the camera around: the back camera is not mirrored, and the next tap turns it back.
+    await switchCamera.click();
+    await expect(myPicture).not.toHaveAttribute("data-mirrored");
+    expect((await cameraRequests(page)).at(-1)?.facingMode).toBe("environment");
+    await switchCamera.click();
+    await expect(myPicture).toHaveAttribute("data-mirrored", "true");
+    expect((await cameraRequests(page)).at(-1)?.facingMode).toBe("user");
+  } else {
+    // A computer lists its cameras by name.
+    await switchCamera.click();
+    await page.getByRole("menuitem", { name: "うしろのカメラ" }).click();
+    await expect
+      .poll(async () => JSON.stringify((await cameraRequests(page)).at(-1)?.deviceId))
+      .toContain("second-camera");
+  }
+
+  await page.getByRole("button", { name: "通話を終了" }).click();
+  await expect(page.getByTestId("call-screen")).toHaveCount(0);
+});
+
 test("the message button on a friend's profile leads to their chat", async ({
   page,
   request,

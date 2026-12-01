@@ -1,0 +1,7 @@
+# Build outputs of `make compile` / `make test` and rebar3. The generated
+# sources themselves (src/tokuly_catalog.erl, src/tokuly_types.erl and the
+# per-service wrappers) are committed; only the compiler artefacts are ignored.
+ebin/
+_build/
+*.beam
+erl_crash.dump

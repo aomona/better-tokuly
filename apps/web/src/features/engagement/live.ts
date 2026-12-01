@@ -22,7 +22,7 @@ const followed = new Map<string, number>();
  * subject's UUID; nothing happens while it is empty. `readAgain` is called
  * whenever the topic takes effect (again after a reconnect) and when it is
  * refused (the viewer may no longer see the subject): what the caller shows
- * of the subject may have changed in between (`docs/realtime-consistency.md`, rule 1).
+ * of the subject may have changed in between (`docs/domains/realtime.md#client-contract`, rule 1).
  */
 export function useSubjectTopic(
   type: Subject["type"],

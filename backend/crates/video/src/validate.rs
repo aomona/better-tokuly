@@ -302,7 +302,7 @@ mod tests {
 
     #[test]
     fn names_count_graphemes_and_reject_control_characters() {
-        assert_eq!(channel_name("  とくぞうch 👨‍👩‍👧  ").unwrap(), "とくぞうch 👨‍👩‍👧");
+        assert_eq!(channel_name("  ありすch 👨‍👩‍👧  ").unwrap(), "ありすch 👨‍👩‍👧");
         assert!(channel_name(&"あ".repeat(50)).is_ok());
         assert_eq!(channel_name(&"あ".repeat(51)).unwrap_err().reason, "CHANNEL_NAME_INVALID");
         assert_eq!(channel_name("   ").unwrap_err().reason, "CHANNEL_NAME_INVALID");

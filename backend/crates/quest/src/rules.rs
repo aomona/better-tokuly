@@ -13,7 +13,7 @@
 //! Adding a way to earn XP means adding a row here (and, when the payload is
 //! new, a reader in `payloads.rs`); nothing else changes. The same table is
 //! served to clients (`ListEarningRules`) and documented in
-//! `docs/events/quest.md` — keep the three in step.
+//! `docs/domains/quest.md` — keep the three in step.
 //!
 //! One action must be counted by exactly one rule. Several domains announce
 //! the same thing in several ways (an event, an analytics event, an activity

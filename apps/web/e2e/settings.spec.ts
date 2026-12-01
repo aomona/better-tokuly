@@ -130,8 +130,12 @@ test("the settings home lists every section and opens each of them", async ({ pa
     await sections.getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(heading(page, title)).toBeVisible();
-    // Phones show one thing at a time; wide screens keep the list next to the section.
-    if (!isWide(page)) await page.getByRole("link", { name: "back" }).click();
+    // Phones show one thing at a time; wide screens highlight the section in the list.
+    if (isWide(page)) {
+      await expect(sections.locator('[aria-current="page"]')).toHaveAttribute("href", path);
+    } else {
+      await page.getByRole("link", { name: "back" }).click();
+    }
   }
 });
 
@@ -975,17 +979,22 @@ test("coming back from a provider without agreeing leaves things as they were", 
 
 // ── Your data ───────────────────────────────────────────────────────
 
-test("a data export is requested and the request is still shown after a reload", async ({
+test("a data export is requested, followed here, and handed out when ready", async ({
   page,
-  me,
+  me: _me,
 }) => {
   await page.goto("/settings/data");
   await page.getByRole("button", { name: "データをリクエスト" }).click();
-  await expect(page.getByText("リクエストしました！メールをまっててね")).toBeVisible();
-  await expect(page.getByTestId("export-state")).toContainText(me.email);
-
+  await expect(page.getByText("リクエストしました！準備ができたらここに出るよ")).toBeVisible();
+  // The server knows where the export stands, so a reload shows it too.
   await page.reload();
-  await expect(page.getByTestId("export-state")).toContainText("リクエストしました");
+  const state = page.getByTestId("export-state");
+  await expect(state).toContainText("データの準備ができました", { timeout: 30_000 });
+  const download = state.getByRole("button", { name: /ダウンロード/ });
+  const opened = page.context().waitForEvent("page");
+  await download.click();
+  const archive = await opened;
+  await expect(archive.locator("body")).toContainText("tokuly-export/1");
 });
 
 test("deleting the account is scheduled after confirming, and can be cancelled", async ({

@@ -1,0 +1,14 @@
+# buf generation config for the Dart SDK's protobuf sources.
+#
+# These outputs are build artefacts (git-ignored); run
+# `sdk/dart/tool/generate.sh` from the repository root to reproduce them.
+# Requires `protoc-gen-dart` on PATH
+# (`dart pub global activate protoc_plugin`).
+#
+# Inputs are the compiler-validated protos under proto/ (never regex-parsed).
+version: v2
+plugins:
+  - local: protoc-gen-dart
+    out: sdk/dart/lib/src/proto
+inputs:
+  - directory: proto

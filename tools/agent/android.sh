@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The local Android emulator (needs /dev/kvm; the container has it since 2026-11-26).
+# The local Android emulator (needs /dev/kvm; the dev container has it).
 # Same device as CI: API 34, google_apis, x86_64, Pixel 6, headless, software GPU.
 #   android.sh start | stop | status | env | locale <ja-JP|en-US> | shot <file.png>
 #   android.sh use <command…>   run a command (an APK install, a Maestro run) holding the emulator alone;
@@ -61,7 +61,7 @@ boot() { # <avd>
   [ -f "$LOG.1" ] && mv -f "$LOG.1" "$LOG.2"
   [ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
   nohup emulator -avd "$1" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-    -camera-back none -no-snapshot-save >"$LOG" 2>&1 9>&- &
+    -camera-front emulated -camera-back emulated -no-snapshot-save >"$LOG" 2>&1 9>&- &
   echo $! >"$PID"
   adb wait-for-device
   for _ in $(seq 1 100); do
@@ -76,6 +76,15 @@ halt() {
     while kill -0 "$(cat "$PID")" 2>/dev/null; do sleep 1; done
   fi
   rm -f "$PID"
+}
+# Maestro's `addMedia` copies a fixture into shared storage on every run and never takes it back;
+# with about 32 copies of one name, MediaProvider cannot make up another and `addMedia` fails.
+# The copies (and their rows in MediaStore) go before each command run under `use`.
+clean_media() {
+  running || return 0
+  adb shell "rm -f /sdcard/Pictures/story*.jpg /sdcard/Movies/short*.mp4 /sdcard/DCIM/story*.jpg /sdcard/DCIM/short*.mp4; \
+    content delete --uri content://media/external/file \
+      --where \"_display_name LIKE 'story%.jpg' OR _display_name LIKE 'short%.mp4'\"" >/dev/null 2>&1 || true
 }
 case "${1:-status}" in
   env)
@@ -101,6 +110,7 @@ case "${1:-status}" in
   use)
     shift; [ $# -gt 0 ] || { echo "usage: android.sh use <command…>" >&2; exit 2; }
     hold use "$@"
+    clean_media
     "$@" ;;
   small|fold)
     avd=tokuly-$1; shift; [ $# -gt 0 ] || { echo "usage: android.sh small|fold <command…>" >&2; exit 2; }
@@ -109,6 +119,7 @@ case "${1:-status}" in
     was_running=false; running && was_running=true
     trap 'halt; if $was_running; then boot tokuly; fi' EXIT
     halt; boot "$avd"
+    clean_media
     "$@" ;;
   shot)
     adb exec-out screencap -p >"${2:?file.png}"; echo "${2}" ;;

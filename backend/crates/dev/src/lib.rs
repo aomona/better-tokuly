@@ -30,7 +30,7 @@
 //! [`Dev::http_routes`] merged into the HTTP router (inside the auth
 //! middleware), [`Dev::spawn_workers`], [`Dev::set_images`] bridged to
 //! the media domain, [`Dev::set_conversation_notices`] bridged to the
-//! chat domain and [`Dev::set_friendships`] bridged to the social domain. See `docs/events/dev.md`.
+//! chat domain and [`Dev::set_friendships`] bridged to the social domain. See `docs/domains/dev.md`.
 use std::{
     ops::Deref,
     sync::{Arc, OnceLock},

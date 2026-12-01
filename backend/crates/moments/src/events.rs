@@ -1,4 +1,4 @@
-//! Domain events of the moments domain (see `docs/events/moments.md`).
+//! Domain events of the moments domain (see `docs/domains/moments.md`).
 //!
 //! Consumers deserialize the emitted payloads with
 //! [`tokuly_core::events::Event::data`]. Every event is written in the

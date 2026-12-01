@@ -1,4 +1,4 @@
-//! `tokuly sessions revoke-all` (docs/configuration.md, a leaked secret):
+//! `tokuly sessions revoke-all` (docs/operate/configuration.md, a leaked secret):
 //! every API and OAuth token stops working at once. A test binary of its
 //! own: it revokes every token of the database.
 #[allow(dead_code)]

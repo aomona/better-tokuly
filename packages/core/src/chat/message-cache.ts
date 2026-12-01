@@ -10,7 +10,7 @@ import { leavesGap, type Timeline, withCreated, withReaction, withUpdated } from
  * (`chatKeys.timeline`), and what a message changes about its conversation
  * (the list preview, the viewer's read state).
  *
- * The window is read through the journal (`docs/realtime-consistency.md`,
+ * The window is read through the journal (`docs/domains/realtime.md#client-contract`,
  * rule 2): every change to it is a push (`writeTimeline`), and every page
  * read other than the first, and every answer that carries a message, goes
  * through `pushAfter` (`MessagePager`, `storeAnswer`, `toggleReaction`). A

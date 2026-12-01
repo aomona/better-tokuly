@@ -1,0 +1,7 @@
+(executables
+ (names test_all test_e2e)
+ (libraries tokuly yojson unix))
+
+(rule
+ (alias runtest)
+ (action (run ./test_all.exe)))

@@ -1,0 +1,80 @@
+# SDK: C# (.NET): runs when the client, the shared SDK files or the proto change.
+name: "SDK: C# (.NET)"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/csharp/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-csharp.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/csharp/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-csharp.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-csharp:
+    name: "SDK: C# (.NET)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The runner's preinstalled .NET 8 SDK (pinned by sdk/csharp/global.json).
+      - name: .NET SDK
+        run: dotnet --info
+      # Pinned protoc for the message types (must match the Google.Protobuf
+      # major line in src/Tokuly.Sdk/Tokuly.Sdk.csproj). No third-party action:
+      # the official release archive is unpacked into the runner temp dir.
+      - name: Install protoc
+        env:
+          PROTOC_VERSION: 36.2
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v${PROTOC_VERSION}/protoc-${PROTOC_VERSION}-linux-x86_64.zip"
+          unzip -q -o "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/protoc/bin/protoc" --version
+      # Generated sources are not committed (sdk/csharp/.gitignore): produce
+      # them from sdk/ir + sdk/catalog + proto before building.
+      - name: Generate C# sources
+        run: bash sdk/csharp/tools/generate.sh
+      # If anything generated is committed, the policy regressed: fail.
+      - name: Generated output stays out of git
+        run: |
+          tracked="$(git ls-files 'sdk/csharp/src/Tokuly.Sdk/Generated/')"
+          if [ -n "$tracked" ]; then
+            echo "Generated C# sources must not be committed (see sdk/csharp/README.md)." >&2
+            echo "$tracked" >&2
+            exit 1
+          fi
+      - name: Build
+        working-directory: sdk/csharp
+        run: dotnet build TokulySdk.sln --nologo
+      # Offline: in-process mocks plus the embedded sdk/contract/cases.json and
+      # sdk/catalog/rpcs.json vectors (contract + full service coverage).
+      - name: Test (contract and coverage)
+        working-directory: sdk/csharp
+        run: dotnet test TokulySdk.sln --no-build --nologo
+      - name: Quickstart example (offline smoke test)
+        working-directory: sdk/csharp
+        run: dotnet run --no-build --project examples/Quickstart

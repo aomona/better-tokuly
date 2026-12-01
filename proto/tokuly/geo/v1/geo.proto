@@ -1,7 +1,19 @@
 syntax = "proto3";
 
 // Location sharing: the live friend map, ghost mode, places, visit history,
-// footprints (scratch map), trips/ETA, place alerts and public live shares.
+// footprints (scratch map), trips/ETA, place alerts and public live shares
+// (docs/domains/geo.md).
+//
+// Conventions of this package:
+// - Every RPC needs a signed-in caller, except `GetLiveShare` and
+//   `WatchLiveShare`, which are public.
+// - Positions are WGS84 (`tokuly.common.v1.LatLng`), distances meters, speeds
+//   m/s. Dates and day boundaries follow the time zone the RPC takes, or the
+//   caller's account time zone.
+// - What a viewer sees of someone is decided by that person's ghost mode
+//   (`GhostMode`); anything derived from a true position needs PRECISE.
+//   Friends are the only audience of live locations.
+// - Reasons every RPC may return besides its own: INVALID_ID.
 package tokuly.geo.v1;
 
 import "buf/validate/validate.proto";
@@ -68,6 +80,7 @@ service LocationService {
   // location to anyone, no account needed.
   // Errors: INVALID_DURATION, LABEL_TOO_LONG, TOO_MANY_SHARES, RATE_LIMITED.
   rpc CreateLiveShare(CreateLiveShareRequest) returns (CreateLiveShareResponse);
+  // The caller's live shares.
   rpc ListLiveShares(ListLiveSharesRequest) returns (ListLiveSharesResponse);
   // Errors: SHARE_NOT_FOUND.
   rpc RevokeLiveShare(RevokeLiveShareRequest) returns (RevokeLiveShareResponse);
@@ -393,7 +406,9 @@ message WatchLiveShareResponse {
 
 // ───────────────────────────── Places ─────────────────────────────
 
+// Named places (home, work, school, favourites), place search and check-ins.
 service PlaceService {
+  // The caller's own places.
   rpc ListMyPlaces(ListMyPlacesRequest) returns (ListMyPlacesResponse);
   // Errors: INVALID_NAME, INVALID_EMOJI, INVALID_LOCATION, INVALID_RADIUS
   // (25-1000 m; 0 = default), INVALID_LABEL, INVALID_VISIBILITY (public,
@@ -425,11 +440,14 @@ service PlaceService {
   // Errors: SUGGESTION_NOT_FOUND.
   rpc DismissPlaceSuggestion(DismissPlaceSuggestionRequest) returns (DismissPlaceSuggestionResponse);
 
+  // Bookmarks a place the caller may see.
   // Errors: PLACE_NOT_FOUND, TOO_MANY_SAVED.
   rpc SavePlace(SavePlaceRequest) returns (SavePlaceResponse);
   rpc UnsavePlace(UnsavePlaceRequest) returns (UnsavePlaceResponse);
+  // The places the caller bookmarked.
   rpc ListSavedPlaces(ListSavedPlacesRequest) returns (ListSavedPlacesResponse);
 
+  // The address of a point.
   // Errors: INVALID_LOCATION, RATE_LIMITED.
   rpc ReverseGeocode(ReverseGeocodeRequest) returns (ReverseGeocodeResponse);
   // Manual "I'm here" with optional friend tags; notifies the friends who
@@ -1107,7 +1125,8 @@ message Import {
   // The time span the file covers.
   google.protobuf.Timestamp oldest_at = 14;
   google.protobuf.Timestamp newest_at = 15;
-  // Why it failed. Errors: UNSUPPORTED_IMPORT_FORMAT (nothing in the file is
+  // Why it failed.
+  // Errors: UNSUPPORTED_IMPORT_FORMAT (nothing in the file is
   // location history this server reads), ARCHIVE_TOO_LARGE (an archive that
   // unpacks to too much), IMPORT_TOO_LARGE (more points or cells than one
   // import takes; anything else is INTERNAL).
@@ -1343,6 +1362,7 @@ service SafetyService {
   // The subject approves or declines a recurring alert.
   // Errors: ALERT_NOT_FOUND, ALERT_NOT_PENDING.
   rpc RespondPlaceAlert(RespondPlaceAlertRequest) returns (RespondPlaceAlertResponse);
+  // Alerts the caller created and alerts about the caller.
   rpc ListPlaceAlerts(ListPlaceAlertsRequest) returns (ListPlaceAlertsResponse);
   // The owner removes their alert, or the subject removes one about them.
   // Errors: ALERT_NOT_FOUND.
@@ -1358,6 +1378,7 @@ service SafetyService {
   rpc TriggerSos(TriggerSosRequest) returns (TriggerSosResponse);
   // Errors: SOS_NOT_FOUND.
   rpc ResolveSos(ResolveSosRequest) returns (ResolveSosResponse);
+  // The caller's active SOS, or those of friends who alerted the caller.
   rpc GetActiveSos(GetActiveSosRequest) returns (GetActiveSosResponse);
 }
 

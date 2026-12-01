@@ -1,6 +1,12 @@
 import { useStore } from "@tanstack/react-form";
 import type { common } from "@tokuly/api";
-import { EMPTY_FORM, REMINDER_MINUTES, timeProblem, type WhenKind } from "@tokuly/core/plans";
+import {
+  CURRENCIES,
+  EMPTY_FORM,
+  REMINDER_MINUTES,
+  timeProblem,
+  type WhenKind,
+} from "@tokuly/core/plans";
 import {
   capacityRule,
   PLACE_ADDRESS_MAX,
@@ -21,7 +27,6 @@ import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
 import { planTimeZone } from "../dates";
 import { FriendChips } from "../friend-picker";
-import { CURRENCIES } from "../money";
 import { ChoiceChips } from "../parts";
 
 const QUICK_EMOJI = ["🎤", "🍜", "🎬", "🛍️", "⚽", "📚", "🎡", "☕", "🎮", "🎂"];

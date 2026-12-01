@@ -1,3 +1,4 @@
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
@@ -6,37 +7,32 @@ import {
   Scripts,
   useRouter,
 } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { languageDirection } from "@tokuly/i18n/language";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { Toaster } from "sonner";
 import { PWA_LINKS, PWA_META } from "#/features/pwa/head";
 import { BOOT_SCRIPT } from "#/lib/appearance";
 import { useBottomSheetHeight } from "#/lib/bottom-sheets";
 import { watchForRedeploy } from "#/lib/deploy";
-import i18n, { createI18n, loadAllStrings, normalizeLanguage } from "#/lib/i18n";
+import i18n, { createI18n, normalizeLanguage } from "#/lib/i18n";
 import { getRequestStart, type RequestStart } from "#/lib/request-start";
+import { useTranslation } from "#/lib/use-translation";
 import { startSession } from "#/stores/session";
 import appCss from "../styles.css?url";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // Decided once per page load on the server and handed to the client, so both render the
   // same language, and the session settles without the client reading a cookie.
-  loader: async () => {
-    // The server holds every string before it renders; the browser loads what it shows.
-    if (import.meta.env.SSR) await loadAllStrings();
-    return await getRequestStart();
-  },
+  loader: () => getRequestStart(),
   staleTime: Number.POSITIVE_INFINITY,
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Tokuly — 友達と位置情報共有を楽しもう!" },
-      {
-        name: "description",
-        content:
-          "位置情報共有、チャット、ノート、動画、ライブ、ショートがひとつになったアプリ。Your now to your friends.",
-      },
+      ...(loaderData
+        ? [{ title: loaderData.title }, { name: "description", content: loaderData.description }]
+        : []),
       // Theme colour and the tags that make the installed app look like one.
       ...PWA_META,
     ],
@@ -52,16 +48,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function NotFound() {
+  const { t } = useTranslation("common");
   return (
     <main className="grid min-h-dvh place-items-center p-6 text-center">
       <div>
         <div className="text-6xl">🧭</div>
-        <h1 className="mt-4 text-2xl font-black">ページが見つかりません</h1>
+        <h1 className="mt-4 text-2xl font-black">{t("document.notFound")}</h1>
         <a
           href="/"
           className="pressable sticker mt-6 inline-flex h-12 items-center rounded-full bg-brand px-6 font-black text-on-brand"
         >
-          ホームへ
+          {t("document.home")}
         </a>
       </div>
     </main>
@@ -80,18 +77,39 @@ function RootDocument({ children }: { children: ReactNode }) {
   const instance = typeof window === "undefined" ? createI18n(language) : i18n;
   const nonce = useRouter().options.ssr?.nonce;
   return (
-    <html lang={language} suppressHydrationWarning>
+    <html lang={language} dir={languageDirection(language)} suppressHydrationWarning>
       <head>
         {/* static boot script, no user input */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
-        <I18nextProvider i18n={instance}>{children}</I18nextProvider>
+        <I18nextProvider i18n={instance}>
+          <LocaleContent initial={loaded}>{children}</LocaleContent>
+        </I18nextProvider>
         <Scripts />
       </body>
     </html>
   );
+}
+
+function LocaleContent({ children, initial }: { children: ReactNode; initial?: RequestStart }) {
+  const { t, i18n } = useTranslation("common");
+  const lastTitle = useRef(initial?.title);
+  const lastDescription = useRef(initial?.description);
+  const language = normalizeLanguage(i18n.language);
+  const title = t("document.title");
+  const description = t("document.description");
+  useEffect(() => {
+    if (!initial) return;
+    // Leave route-specific metadata (e.g. API docs) in place.
+    if (document.title === lastTitle.current) document.title = title;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (meta && meta.content === lastDescription.current) meta.content = description;
+    lastTitle.current = title;
+    lastDescription.current = description;
+  }, [description, initial, title]);
+  return <DirectionProvider direction={languageDirection(language)}>{children}</DirectionProvider>;
 }
 
 /** Clear of the floating tab bar (and of a composer in its place), plus the home indicator. */

@@ -1,7 +1,8 @@
 /**
  * Plans logic every app shares: query keys and options of plans, the days
  * and times of plans on the account's clock (each function takes the zone),
- * a plan's rules and its form, and the cache edits for what the caller does
+ * a plan's rules and its form, its checklist and cost split (money, the
+ * expense form), and the cache edits for what the caller does
  * and what a pushed `PlansEvent` changes. The realtime subscription, the
  * hooks and the screens stay in each app.
  */
@@ -27,6 +28,17 @@ export {
   entriesByDay,
   entryTitle,
 } from "./calendar";
+export {
+  CHECKLIST_KINDS,
+  type ChecklistAction,
+  type ChecklistKindKey,
+  checklistActions,
+  checklistItems,
+  checklistKindKey,
+  openItemCount,
+  otherChecklistKind,
+  withMyChange,
+} from "./checklist";
 export { COUNTDOWN_PRESETS, countdownParts, tintIsLight, tintOf } from "./countdown";
 export {
   addDays,
@@ -54,6 +66,7 @@ export {
   isFreeRunning,
 } from "./free";
 export { planKeys } from "./keys";
+export { CURRENCIES, formatMoney, minorDigits, moneyInputValue, parseMoney } from "./money";
 export {
   canInvite,
   canWork,
@@ -97,3 +110,21 @@ export {
   toCreatePollRequest,
 } from "./poll";
 export { type PlanPage, type PollPage, planQueries } from "./queries";
+export {
+  canEditExpense,
+  type ExpenseDraft,
+  type ExpenseProblem,
+  expenseCurrency,
+  expenseDraft,
+  expensePeople,
+  expenseProblem,
+  hasRemainder,
+  myNet,
+  type ReadExpense,
+  readExpense,
+  SPLIT_METHODS,
+  type SplitMethodKey,
+  sharePreview,
+  splitMethodKey,
+  toExpenseInput,
+} from "./split";

@@ -210,6 +210,22 @@ impl StampReviewService for Stamp {
         .await
     }
 
+    async fn get_creator_trusted(
+        &self,
+        ctx: RequestContext,
+        request: ServiceRequest<'_, GetCreatorTrustedRequest>,
+    ) -> ServiceResult<GetCreatorTrustedResponse> {
+        handle(async {
+            moderator(&ctx)?;
+            let user_id = parse_id(request.user_id)?;
+            let active = tokuly_identity::users::filter_active(&self.core, &[user_id]).await?;
+            ensure!(active.contains(&user_id), not_found, "USER_NOT_FOUND", "user not found");
+            let trusted = creators::is_trusted(&self.core.db, user_id).await?;
+            ok(GetCreatorTrustedResponse { trusted, ..Default::default() })
+        })
+        .await
+    }
+
     async fn set_pack_featured(
         &self,
         ctx: RequestContext,

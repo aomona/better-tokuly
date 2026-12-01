@@ -1,0 +1,54 @@
+# SDK: Lua: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Lua"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/lua/**'
+      - 'sdk/ir/**'
+      - 'sdk/catalog/**'
+      - 'sdk/contract/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-lua.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/lua/**'
+      - 'sdk/ir/**'
+      - 'sdk/catalog/**'
+      - 'sdk/contract/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-lua.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-lua:
+    name: "SDK: Lua"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lua
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.4
+      # The generated catalog/schema are committed (the rock installs with Lua
+      # alone), so CI proves they match sdk/ir + sdk/catalog instead of
+      # regenerating silently, like the TypeScript drift check above.
+      - name: Generated files are current
+        run: python3 sdk/lua/tools/generate.py --check
+      # The in-process contract suite replays every vector in
+      # sdk/contract/cases.json against the Lua client.
+      - name: Unit and contract tests
+        working-directory: sdk/lua
+        run: lua5.4 spec/run.lua

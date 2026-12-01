@@ -1,0 +1,54 @@
+# SDK: Elixir: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Elixir"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/elixir/**'
+      - 'proto/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - '.github/workflows/sdk-elixir.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/elixir/**'
+      - 'proto/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - '.github/workflows/sdk-elixir.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-elixir:
+    name: "SDK: Elixir"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: "1.17"
+          otp-version: "27"
+      # The generated modules are committed (a Hex package must be
+      # self-contained), so fail if they drifted from sdk/catalog + sdk/ir.
+      - run: mix tokuly.generate --check
+        working-directory: sdk/elixir
+      - run: mix format --check-formatted
+        working-directory: sdk/elixir
+      - run: mix compile --warnings-as-errors
+        working-directory: sdk/elixir
+      # Includes the SDK contract tests (test/contract_test.exs mirrors
+      # sdk/contract/cases.json); no dependencies or credentials needed.
+      - run: mix test
+        working-directory: sdk/elixir

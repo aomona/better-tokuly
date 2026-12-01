@@ -23,7 +23,7 @@ pub struct Config {
     #[arg(long, env = "TOKULY_SECRET", hide_env_values = true)]
     pub secret: String,
 
-    /// The master secret being replaced (docs/configuration.md): what was
+    /// The master secret being replaced (docs/operate/configuration.md): what was
     /// signed or sealed under it is still accepted, nothing new is made
     /// with it. Empty when no replacement is under way.
     #[arg(long, env = "TOKULY_SECRET_PREVIOUS", default_value = "", hide_env_values = true)]

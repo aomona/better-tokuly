@@ -49,10 +49,10 @@ pinned=$(cd "$(git -C "$(dirname "$(readlink -f "$0")")" rev-parse --show-toplev
 pkg-config --exists webkit2gtk-4.1 libsoup-3.0 dbus-1 && ok "Tauri build deps installed" || bad "Tauri build deps missing (provision.sh)"
 
 # Guards.
-pgrep -f 'memguard.sh' >/dev/null && ok "memguard running" || bad "memguard not running (see docs/agents/machine.md)"
+pgrep -f 'memguard.sh' >/dev/null && ok "memguard running" || bad "memguard not running (see docs/agents/environments/linux.md)"
 pgrep -f 'diskguard.sh' >/dev/null && ok "diskguard running" || bad "diskguard not running"
 
-# The prepaid API key file: no longer used (no Fable, rules.md 11/30), but while it is on disk it stays
+# The prepaid API key file: not used any more, but while it is on disk it stays
 # private and out of the repo.
 key="${TOKULY_DEV_HOME:-$HOME/tokuly-dev}/secrets/anthropic-api-key"
 if [ -f "$key" ]; then

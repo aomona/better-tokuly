@@ -15,7 +15,7 @@ import {
 import { reason, rule_reasons } from "./gen/tokuly/common/v1/options_pb.js";
 
 /**
- * The request rules of the protos (`buf.validate`, docs/validation.md), for
+ * The request rules of the protos (`buf.validate`, docs/develop/validation.md), for
  * forms: the same rules the server refuses a request by, with the same
  * reasons, so a form can say what is wrong before anything is sent.
  */

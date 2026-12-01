@@ -114,11 +114,40 @@ function Feature({
 
 /** A little illustrated map with friend pins: what the app is, at a glance. */
 function MapPreview() {
+  const { t } = useTranslation("auth");
   const pins = [
-    { left: "18%", top: "24%", tint: "bg-pink", emoji: "🎧", delay: "0s", label: "NOW" },
-    { left: "62%", top: "16%", tint: "bg-sun", emoji: "🍜", delay: "0.6s", label: "12分" },
-    { left: "40%", top: "52%", tint: "bg-sky", emoji: "🚲", delay: "1.2s", label: "18 KM/H" },
-    { left: "72%", top: "64%", tint: "bg-lime", emoji: "😴", delay: "1.8s", label: "3時間" },
+    {
+      left: "18%",
+      top: "24%",
+      tint: "bg-pink",
+      emoji: "🎧",
+      delay: "0s",
+      label: t("landing.mapDemo.now"),
+    },
+    {
+      left: "62%",
+      top: "16%",
+      tint: "bg-sun",
+      emoji: "🍜",
+      delay: "0.6s",
+      label: t("landing.mapDemo.minutes"),
+    },
+    {
+      left: "40%",
+      top: "52%",
+      tint: "bg-sky",
+      emoji: "🚲",
+      delay: "1.2s",
+      label: t("landing.mapDemo.speed"),
+    },
+    {
+      left: "72%",
+      top: "64%",
+      tint: "bg-lime",
+      emoji: "😴",
+      delay: "1.8s",
+      label: t("landing.mapDemo.hours"),
+    },
   ];
   return (
     <div className="sticker-lg relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-[2.5rem] bg-[#dff3e4] dark:bg-[#1b2a33]">
@@ -179,8 +208,8 @@ function MapPreview() {
           ⚡
         </div>
         <div className="text-sm font-black leading-tight">
-          3人が集合中!
-          <div className="text-xs font-bold text-ink-soft">渋谷区 · たった今</div>
+          {t("landing.mapDemo.together")}
+          <div className="text-xs font-bold text-ink-soft">{t("landing.mapDemo.place")}</div>
         </div>
       </div>
     </div>

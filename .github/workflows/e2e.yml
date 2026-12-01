@@ -20,26 +20,14 @@
 name: End to end
 
 on:
+  # Heavy, so neither on pull requests nor on every merge (docs/develop/testing.md#ci): nightly on main,
+  # and by hand on the commit a release is cut from or on a branch that needs it.
   workflow_dispatch:
-  # Not on pull requests: they merge without waiting for it (docs/agents/rules.md); main covers it
-  # (a newer push cancels the older run), and a pull request can still start it by hand.
-  push:
-    branches: [main]
-    paths:
-      - apps/web/**
-      - apps/mobile/**
-      - packages/**
-      - proto/**
-      - pnpm-lock.yaml
-      - .github/workflows/e2e.yml
-      - .github/actions/**
-      - tools/ci/use-images.sh
-      - tools/ci/registry-image.sh
+  schedule:
+    - cron: "30 17 * * *" # 02:30 in Japan, before iOS end to end (03:00) and Stack (04:00)
 
-# One run per branch at a time. On main the running one finishes and only the newest push
-# waits (the ones between are dropped): merges come faster than a run takes, and a run that is
-# always cancelled leaves main's pass rate unknown (docs/agents/process.md). Elsewhere a newer
-# push replaces the run.
+# One run per branch at a time. On main the running one finishes (its pass rate is what tells
+# whether main is green, docs/agents/release.md); elsewhere a newer run replaces it.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -59,42 +47,16 @@ jobs:
   changes:
     name: What changed
     runs-on: ubuntu-latest
-    permissions:
-      contents: read # compare the commits
-      pull-requests: read # the pull request's changed files
+    permissions: {}
+    # Every run is a nightly one or started on purpose: both test everything.
     outputs:
-      playwright: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
-      maestro: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
+      playwright: "true"
+      maestro: "true"
       shards: ${{ steps.shards.outputs.list }}
       shard-count: ${{ steps.shards.outputs.count }}
       maestro-shards: ${{ steps.shards.outputs.maestro-list }}
       maestro-shard-count: ${{ steps.shards.outputs.maestro-count }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        with:
-          filters: |
-            web:
-              - 'apps/web/**'
-              - 'packages/**'
-              - 'proto/**'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/e2e.yml'
-              - '.github/actions/**'
-              - 'tools/ci/use-images.sh'
-              - 'tools/ci/registry-image.sh'
-            mobile:
-              - 'apps/mobile/**'
-              - 'packages/**'
-              - 'proto/**'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/e2e.yml'
-              - '.github/actions/**'
-              - 'tools/ci/use-images.sh'
-              - 'tools/ci/registry-image.sh'
       - id: shards
         run: |
           {
@@ -150,7 +112,7 @@ jobs:
               build+=" $name" images+=" $name=$REGISTRY/ci-$name:$TAG"
             fi
           }
-          choose backend backend proto buf.yaml buf.lock infra/docker/backend.Dockerfile tools/ci/third-party-notices.sh docs/third-party.md LICENSE
+          choose backend backend packages/i18n/src/locales proto buf.yaml buf.lock infra/docker/backend.Dockerfile tools/ci/third-party-notices.sh docs/operate/third-party.md LICENSE
           choose tiles infra/tiles
           choose postgres infra/postgres
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -247,10 +209,10 @@ jobs:
       - name: Write .env
         run: |
           tools/init-env.sh
-          # A few city blocks instead of greater Tokyo, the address of an admin account the tests
+          # A low-zoom world and a few city blocks at street level, the address of an admin account the tests
           # sign up as (and verify through Mailpit; see adminAccount in apps/web/e2e/support.ts),
           # and no request limits: the tests create hundreds of accounts from one address.
-          sed -i 's/^TOKULY_MAP_REGION_BBOX=.*/TOKULY_MAP_REGION_BBOX=139.695,35.655,139.705,35.665/; s/^TOKULY_MAP_REGION_MAXZOOM=.*/TOKULY_MAP_REGION_MAXZOOM=12/' .env
+          sed -i 's/^TOKULY_MAP_WORLD_MAXZOOM=.*/TOKULY_MAP_WORLD_MAXZOOM=6/; s/^TOKULY_MAP_REGIONS=.*/TOKULY_MAP_REGIONS=139.695,35.655,139.705,35.665/' .env
           echo 'TOKULY_ADMIN_USER=e2e-admin@e2e.tokuly.test' >> .env
           echo 'TOKULY_RATE_LIMITS=false' >> .env
       - name: Start the stack
@@ -416,7 +378,7 @@ jobs:
           tools/init-env.sh
           # As in the browser tests: a small map region and no request limits (the flows make
           # their accounts from one address). The edge on the port the emulator is given.
-          sed -i 's/^TOKULY_MAP_REGION_BBOX=.*/TOKULY_MAP_REGION_BBOX=139.695,35.655,139.705,35.665/; s/^TOKULY_MAP_REGION_MAXZOOM=.*/TOKULY_MAP_REGION_MAXZOOM=12/; s|^TOKULY_PUBLIC_URL=.*|TOKULY_PUBLIC_URL='"$SERVER"'|; s/^TOKULY_HTTP_PORT=.*/TOKULY_HTTP_PORT=8080/' .env
+          sed -i 's/^TOKULY_MAP_WORLD_MAXZOOM=.*/TOKULY_MAP_WORLD_MAXZOOM=6/; s/^TOKULY_MAP_REGIONS=.*/TOKULY_MAP_REGIONS=139.695,35.655,139.705,35.665/; s|^TOKULY_PUBLIC_URL=.*|TOKULY_PUBLIC_URL='"$SERVER"'|; s/^TOKULY_HTTP_PORT=.*/TOKULY_HTTP_PORT=8080/' .env
           echo 'TOKULY_RATE_LIMITS=false' >> .env
       - name: Start the stack
         run: tools/ci/stack-up.sh
@@ -449,7 +411,8 @@ jobs:
           profile: pixel_6
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none
+          # Both cameras are the emulated ones: a call flow turns its camera on and flips it.
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-front emulated -camera-back emulated
           script: |
             # The emulator is slow to settle: a system app (the launcher) that stops responding
             # puts its dialog over every flow's first screen. Not shown, and one shown is closed.

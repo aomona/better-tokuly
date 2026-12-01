@@ -1,0 +1,66 @@
+# SDK: R: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: R"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/r/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-r.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/r/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-r.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-r:
+    name: "SDK: R client"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+        with:
+          r-version: release
+      - name: Install system dependencies for CRAN packages
+        run: sudo apt-get install -y -qq --no-install-recommends libcurl4-openssl-dev libssl-dev libxml2-dev libuv1-dev
+      - name: Install R dependencies
+        run: Rscript -e 'install.packages(c("jsonlite", "httr2", "httr", "testthat"), repos = "https://cloud.r-project.org")'
+      # The committed generator output must match sdk/ir + sdk/catalog exactly.
+      - name: Regenerate and check for drift
+        run: |
+          python3 sdk/r/tools/generate.py
+          git diff --exit-code -- sdk/r
+      - name: Smoke test (no R needed)
+        run: python3 sdk/r/tools/smoke_test.py
+      - name: Install the package
+        run: |
+          mkdir -p "$RUNNER_TEMP/Rlib"
+          R CMD INSTALL -l "$RUNNER_TEMP/Rlib" sdk/r
+      # Offline: mock transports only. The suite replays the language-neutral
+      # vectors in sdk/contract and checks the registry against sdk/catalog.
+      - name: Contract and coverage tests
+        env:
+          R_LIBS: ${{ runner.temp }}/Rlib
+        run: Rscript -e 'library(tokuly); testthat::test_dir("sdk/r/tests/testthat")'
+      - name: Offline example
+        env:
+          R_LIBS: ${{ runner.temp }}/Rlib
+        run: Rscript sdk/r/examples/basic.R

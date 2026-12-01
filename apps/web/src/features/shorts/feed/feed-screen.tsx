@@ -17,6 +17,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Menu } from "#/components/ui/menu";
 import { Spinner } from "#/components/ui/spinner";
+import { WatchNavigation } from "#/features/watch/watch-navigation";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
 import { useHideTabBar } from "#/stores/shell";
@@ -59,13 +60,22 @@ function MuteButton() {
 }
 
 /** The frame of a swipe feed: black to the edges on a phone, a 9:16 stage next to the rail on wide screens. */
-function Stage({ bar, children }: { bar: ReactNode; children: ReactNode }) {
+function Stage({
+  bar,
+  navigation,
+  children,
+}: {
+  bar: ReactNode;
+  navigation?: ReactNode;
+  children: ReactNode;
+}) {
   useHideTabBar();
   return (
     <div className="flex h-full justify-center bg-black md:bg-bg md:py-4">
       <div className="relative h-full w-full md:aspect-[9/16] md:w-auto md:max-w-[calc(100%-10rem)]">
         {children}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-gradient-to-b from-black/55 to-transparent px-3 pt-safe pb-6 md:rounded-t-[2rem]">
+          {navigation && <div className="mb-2 flex justify-center">{navigation}</div>}
           <div className="flex items-center gap-1.5">{bar}</div>
           <div className="mt-2 flex justify-end">
             <MuteButton />
@@ -89,11 +99,9 @@ export function FeedScreen({
   const tab: FeedTab = search.tab ?? "forYou";
   return (
     <Stage
+      navigation={<WatchNavigation overlay />}
       bar={
         <>
-          <Link to="/watch" className={barButton} aria-label={t("bar.back")}>
-            <ChevronLeft className="size-6" />
-          </Link>
           <BaseTabs.Root
             value={tab}
             onValueChange={(next, details) =>

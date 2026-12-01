@@ -1,5 +1,6 @@
 import { toDate, type wallet } from "@tokuly/api";
 import { formatCoins } from "@tokuly/core/wallet";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { useState } from "react";
 import { Card } from "#/components/ui/card";
 import { ReadoutSlider } from "#/components/ui/readout-slider";
@@ -42,7 +43,9 @@ export function EarningsChart({
     ) ?? "";
   const tick = (value: number) =>
     value >= 10_000
-      ? new Intl.NumberFormat(i18n.language, { notation: "compact" }).format(value)
+      ? new Intl.NumberFormat(formatterLocale(i18n.language, Intl.NumberFormat), {
+          notation: "compact",
+        }).format(value)
       : value.toLocaleString("en-US");
 
   // The latest bucket is what the readout shows until the person points at another one.

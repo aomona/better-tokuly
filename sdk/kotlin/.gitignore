@@ -1,0 +1,16 @@
+# JVM build outputs, fetched dependencies and toolchains. Nothing here is
+# committed except through the documented codegen scripts.
+build/
+.deps/
+.toolchain/
+.gradle/
+out/
+*.class
+# Safety net: the typed service clients, ServiceCatalog, TokulyServices and
+# ProtoRegistry are generated at build time into build/gen-kotlin (see README
+# "Generated code"). They must never be committed, even if the generator is
+# once run with --out pointed at the source tree.
+src/main/kotlin/tokuly/sdk/**/*ServiceClient.kt
+src/main/kotlin/tokuly/sdk/ServiceCatalog.kt
+src/main/kotlin/tokuly/sdk/TokulyServices.kt
+src/main/kotlin/tokuly/sdk/ProtoRegistry.kt

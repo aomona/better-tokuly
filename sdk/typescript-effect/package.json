@@ -1,0 +1,40 @@
+{
+  "name": "@tokuly/sdk-effect",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Effect-TS client for the Tokuly API: protobuf-es generated types with Effect/Stream service proxies over Connect RPC",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "scripts",
+    "examples",
+    "README.md",
+    "README.ja.md"
+  ],
+  "scripts": {
+    "generate": "pnpm generate:proto && pnpm generate:registry",
+    "generate:proto": "buf generate --template buf.gen.yaml ../..",
+    "generate:registry": "node scripts/generate-registry.mjs",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "example": "node --import tsx examples/basic.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0",
+    "@connectrpc/connect-web": "2.3.0",
+    "effect": "3.22.5"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "1.75.0",
+    "@bufbuild/protoc-gen-es": "2.17.0",
+    "@connectrpc/connect-node": "2.3.0",
+    "@types/node": "22.15.30",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

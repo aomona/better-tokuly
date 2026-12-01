@@ -8,6 +8,7 @@ import {
   safeColor,
   splitMentions,
 } from "@tokuly/core/community";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { EyeOff, ImagePlus, Lock, Users, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -33,7 +34,7 @@ export function useWhen(): (ms: number, options?: { date?: boolean; time?: boole
   const zone = useAccountTimeZone();
   const { i18n } = useTranslation();
   return (ms, { date = true, time = true } = {}) =>
-    new Intl.DateTimeFormat(i18n.language, {
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
       timeZone: zone,
       ...(date ? { month: "short", day: "numeric", weekday: "short" } : {}),
       ...(time ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : {}),

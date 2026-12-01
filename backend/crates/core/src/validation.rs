@@ -1,5 +1,5 @@
 //! Requests refused by their `buf.validate` rules, in our error contract
-//! (`docs/validation.md`).
+//! (`docs/develop/validation.md`).
 //!
 //! `#[protovalidate_buffa::connect_impl]` on a service checks every request
 //! before its handler runs and answers `INVALID_ARGUMENT` with the

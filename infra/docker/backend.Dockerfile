@@ -53,7 +53,7 @@ FROM toolchain AS build
 # `release` for the published images, `ci` for the ones CI tests against
 # (see backend/Cargo.toml).
 ARG PROFILE=release
-# Parallel Rust jobs. The generated API is one crate per package (#1025): its largest compile
+# Parallel Rust jobs. The generated API is one crate per package: its largest compile
 # takes under 2 GiB, so its layer needs no tighter cap on the 16 GiB CI runner.
 ARG CARGO_BUILD_JOBS=default
 COPY --from=planner /recipe.json /recipe.json
@@ -68,6 +68,7 @@ RUN find crates/proto /src/proto /src/buf.yaml /src/buf.lock -exec touch {} + \
  && cargo build --profile "$PROFILE" --locked --jobs "$CARGO_BUILD_JOBS" -p tokuly-server
 
 COPY backend ./
+COPY packages/i18n/src/locales /src/packages/i18n/src/locales
 # Cargo decides by modification time what to rebuild. The API crate's inputs
 # are the ones layer 2 was built from (or it would not have been reused), so
 # they are dated back before that build; every other crate of ours is still a
@@ -93,7 +94,7 @@ FROM mwader/static-ffmpeg:9.1 AS ffmpeg
 # ONNX Runtime for the stamp cut-out (backend/crates/stamp/src/cutout.rs), the build with the CUDA
 # provider, and the CUDA and cuDNN libraries it loads: NVIDIA ships them as Python wheels, which
 # are the one place to get matching versions of all three. Only the shared libraries are kept.
-# Without a GPU handed to the container they stay unused (docs/configuration.md, "GPU").
+# Without a GPU handed to the container they stay unused (docs/operate/hardware.md, "GPU").
 FROM python:3.12-slim-trixie AS onnxruntime
 ARG ONNXRUNTIME_VERSION=1.32.0
 RUN pip install --no-cache-dir --target /wheels "onnxruntime-gpu[cuda,cudnn]==${ONNXRUNTIME_VERSION}" \
@@ -111,15 +112,15 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tini \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home-dir /var/lib/tokuly --create-home tokuly \
- # Where the media server's recordings are mounted (worker). Owned by our
- # user so that a fresh volume mounted here is too.
- && install -d -o tokuly -g tokuly /recordings
+ # Where the media server's recordings (worker) and the stamp cut-out's weights (api) are
+ # mounted. Owned by our user so that a fresh volume mounted here is too.
+ && install -d -o tokuly -g tokuly /recordings /var/lib/tokuly/models
 COPY --from=ffmpeg /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=onnxruntime /onnxruntime /usr/local/lib/onnxruntime
 RUN echo /usr/local/lib/onnxruntime > /etc/ld.so.conf.d/onnxruntime.conf && ldconfig
 COPY --from=build /usr/local/bin/tokuly /usr/local/bin/tokuly
 COPY --from=build /THIRD-PARTY-NOTICES.html /usr/share/doc/tokuly/
-COPY LICENSE docs/third-party.md /usr/share/doc/tokuly/
+COPY LICENSE docs/operate/third-party.md /usr/share/doc/tokuly/
 USER tokuly
 WORKDIR /var/lib/tokuly
 ENV TOKULY_LOG_FORMAT=json \

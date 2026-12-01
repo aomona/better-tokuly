@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { emoji as emojiApi, toDate } from "@tokuly/api";
 import { emojiKeys, shortcode, toCatalogEmoji } from "@tokuly/core/emoji";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { BadgeCheck, Check, Pencil, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -78,7 +79,7 @@ const ACTION_KEYS: Record<emojiApi.ReviewAction, string> = {
 export function History({ records }: { records: emojiApi.ReviewRecord[] }) {
   const { t, i18n } = useTranslation("emoji");
   if (records.length === 0) return null;
-  const format = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
     month: "short",
     day: "numeric",
     hour: "2-digit",

@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { backFallback } from "#/lib/back-path";
 import { cn } from "#/lib/cn";
+import { useTranslation } from "#/lib/use-translation";
 
 /**
  * Where the header's "back" goes: a route, or `{ fallback }` for a page that
@@ -76,23 +77,24 @@ const BACK_CLASS = "grid size-9 place-items-center rounded-full hover:bg-surface
 export function BackButton({ to }: { to: BackTarget }) {
   const router = useRouter();
   const navigate = useNavigate();
+  const { t } = useTranslation("common");
   if (typeof to === "string") {
     return (
-      <Link to={to} aria-label="back" className={BACK_CLASS}>
-        <ChevronLeft className="size-6" />
+      <Link to={to} aria-label={t("actions.back")} className={BACK_CLASS}>
+        <ChevronLeft className="size-6 rtl:scale-x-[-1]" />
       </Link>
     );
   }
   return (
     <button
       type="button"
-      aria-label="back"
+      aria-label={t("actions.back")}
       onClick={() =>
         router.history.canGoBack() ? router.history.back() : void navigate({ to: to.fallback })
       }
       className={BACK_CLASS}
     >
-      <ChevronLeft className="size-6" />
+      <ChevronLeft className="size-6 rtl:scale-x-[-1]" />
     </button>
   );
 }
@@ -106,7 +108,7 @@ export function FloatingBack() {
   const back = useDefaultBack();
   if (back === undefined) return null;
   return (
-    <div className="absolute top-3 left-3 z-10 rounded-full bg-surface/80 backdrop-blur">
+    <div className="absolute top-3 start-3 z-10 rounded-full bg-surface/80 backdrop-blur">
       <BackButton to={back} />
     </div>
   );
@@ -164,9 +166,15 @@ export function ListRow({
   const body = (
     <>
       {leading}
-      <div className="min-w-0 flex-1 text-left">
-        <div className="truncate font-bold">{title}</div>
-        {subtitle && <div className="truncate text-sm text-ink-soft">{subtitle}</div>}
+      <div className="min-w-0 flex-1 text-start">
+        <div className="truncate font-bold">
+          <bdi>{title}</bdi>
+        </div>
+        {subtitle && (
+          <div className="truncate text-sm text-ink-soft">
+            <bdi>{subtitle}</bdi>
+          </div>
+        )}
       </div>
       {trailing}
     </>

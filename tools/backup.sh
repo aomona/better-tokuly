@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Backs up the Compose stack of this checkout into one dated directory
-# (docs/backup.md): the database, the stored files, the event streams, Valkey,
+# (docs/operate/backup.md): the database, the stored files, the event streams, Valkey,
 # ClickHouse, `.env` and `config/`. The search index is not kept: restore.sh
 # rebuilds it from the database.
 #

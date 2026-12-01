@@ -1,0 +1,28 @@
+# トクリュなでしこSDK・逐次受信の例 (server-streaming)
+# 動かし方:
+#   1. node test/mock.mjs --port 18080
+#   2. 別の端末で ./node_modules/.bin/cnako3 examples/stream.nako3
+!『../nako/tokuly.nako3』を取込
+
+URL=「http://127.0.0.1:18080」
+A=コマンドライン[3]
+もしAがundefinedならば
+    # 既定の模擬鯖を使う
+違えば
+    URL=A
+ここまで
+
+URLへトクリュ接続してCに代入。
+
+「●一括受信(簡易版)」と表示。
+「tokuly.geo.v1.LocationService/WatchFriendLocations」を{}でCへトクリュ一括受信して一覧に代入。
+一覧をJSONエンコード整形して表示。
+
+「●逐次受信(少しずつ受ける)」と表示。
+「tokuly.geo.v1.LocationService/WatchFriendLocations」を{}でCへトクリュ受信開始してHに代入。
+Hからトクリュ次受信してMに代入。
+(M<>「終端」)の間:
+    MをJSONエンコードして表示。
+    Hからトクリュ次受信してMに代入。
+Hのトクリュ受信終了
+「おわり」と表示。

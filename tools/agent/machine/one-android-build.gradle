@@ -1,5 +1,5 @@
 // One Android build at a time on this machine: each runs ~18 clang++ through ninja, and two
-// together pushed load past 170 with swap full (11/30). The second build waits here for the first.
+// together pushed load past 170 with swap full. The second build waits here for the first.
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.channels.OverlappingFileLockException

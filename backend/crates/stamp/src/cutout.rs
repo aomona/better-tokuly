@@ -225,7 +225,9 @@ async fn fetch(dir: &Path, weights: &Weights) -> anyhow::Result<PathBuf> {
     tracing::info!(url = weights.url, "fetching the stamp cut-out model");
     let partial = dir.join(format!("{}.part", weights.file));
     let mut response = reqwest::get(weights.url).await?.error_for_status()?;
-    let mut file = std::fs::File::create(&partial)?;
+    // A volume Docker created before the image had this directory is root's: chown it to our uid.
+    let mut file = std::fs::File::create(&partial)
+        .map_err(|e| anyhow::anyhow!("{} must be writable by this user: {e}", dir.display()))?;
     let mut hash = Sha256::new();
     while let Some(chunk) = response.chunk().await? {
         hash.update(&chunk);

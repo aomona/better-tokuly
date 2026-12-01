@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { type common, live, toMillis } from "@tokuly/api";
 import { countdownParts } from "@tokuly/core/live";
 import { imageUrl } from "@tokuly/core/media";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { BadgeCheck, CalendarClock, Eye, Radio } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Avatar } from "#/components/ui/avatar";
@@ -29,9 +30,10 @@ export function useNow(intervalMs = 1000): number {
 export function formatCount(value: number | bigint, language: string): string {
   const count = Number(value);
   if (count < 10_000) return count.toLocaleString(language);
-  return new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 }).format(
-    count,
-  );
+  return new Intl.NumberFormat(formatterLocale(language, Intl.NumberFormat), {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(count);
 }
 
 /** A moment on the account's clock, as people read it: `11/23(月) 21:00`. */

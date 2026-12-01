@@ -41,7 +41,7 @@ const STATE_TONE: Record<dev.MiniAppReviewState, string> = {
 };
 
 /**
- * The mini app of an application (`docs/miniapps.md`): its manifest, the
+ * The mini app of an application (`docs/develop/miniapps.md`): its manifest, the
  * review it is in, and once approved a way to open it and share it to a chat.
  */
 export function MiniAppSection({ app }: { app: dev.App }) {

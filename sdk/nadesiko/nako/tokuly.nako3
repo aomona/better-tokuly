@@ -1,0 +1,6 @@
+# トクリュなでしこSDK・読込口(全RPC対応・Tier 3 transport bindings)
+# 使い方: 自分のなでしこ文の先頭に次の1行を書くこと。
+#   !『(このSDKの)nako/tokuly.nako3』を取込
+# 個別の要求は『nako/generated/services.nako3』(自動生成・全RPC)も取り込むこと。
+# transport本体は素朴なConnect JSON。型付き生成ではない。詳しくはREADME.md。
+!『../plugin/tokuly.mjs』を取込

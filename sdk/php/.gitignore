@@ -1,0 +1,15 @@
+# Generated API surface — never commit. Regenerate from the
+# compiler-validated descriptors before use:
+#
+#   php tools/generate.php   (reads ../ir/api.json + ../catalog/rpcs.json)
+#
+# Generation is deterministic and runs in CI (`sdk-php` job) before tests,
+# so the package is always built from the current descriptor revision.
+src/Generated/
+src/Client/*/*/
+
+# Composer / PHP artifacts (never commit).
+vendor/
+composer.lock
+*.phar
+.phpunit.cache/

@@ -10,7 +10,7 @@ import { compareConversations, laterSeq, listOf } from "./model";
  * A conversation can be held in two places: in one of the three lists
  * (`chatKeys.list`) and on its own (`chatKeys.conversation`, what an open
  * conversation screen reads). Both are read through the journal
- * (`docs/realtime-consistency.md`, rule 2), and every change goes through
+ * (`docs/domains/realtime.md#client-contract`, rule 2), and every change goes through
  * `putConversation` / `patchConversation` / `dropConversation` (a push) or
  * `putAnswer` (a read that is not the query's own), which keep both in step:
  * a read made before a change cannot undo it. A change is applied to each

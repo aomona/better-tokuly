@@ -1,5 +1,5 @@
 //! A request refused by a `buf.validate` rule tells the client why with a
-//! reason (`docs/validation.md`): every field with rules names one in
+//! reason (`docs/develop/validation.md`): every field with rules names one in
 //! `(tokuly.common.v1.reason)`. Without it the server could only answer
 //! `INVALID_ARGUMENT`, which no screen can explain.
 use std::{path::Path, process::Command, sync::OnceLock};

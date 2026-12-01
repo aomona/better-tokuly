@@ -8,7 +8,7 @@ import {
 import { pushesDuringReadByKey } from "./pushes";
 
 /**
- * Rule 2 of `docs/realtime-consistency.md`: a push never loses to an older
+ * Rule 2 of `docs/domains/realtime.md#client-contract`: a push never loses to an older
  * read. A query reads with `{ ...options, persister: journal }`, plain or
  * infinite, and every push goes through `pushTo` (or `pushToAll`); a read
  * that is not the query's own and writes the cache goes through

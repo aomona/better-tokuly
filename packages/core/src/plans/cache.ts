@@ -25,7 +25,7 @@ export function patchFreeStatuses(
 }
 
 /*
- * The answers to the caller's own changes (`docs/realtime-consistency.md`,
+ * The answers to the caller's own changes (`docs/domains/realtime.md#client-contract`,
  * rule 2: an answer is a read). Each `answer…` takes the request as it is
  * sent: what is pushed about the same thing while it is on its way is applied
  * after the answer, in the cache and on a read of it in flight, so the answer
@@ -123,7 +123,7 @@ export function showMyRsvp(
  * Applies a pushed `PlansEvent` to what is loaded. Events carry IDs and
  * counters, never names or comments, so most of them only say "this changed":
  * the checklist, the counts and the free statuses are patched in place, the
- * rest is read again. Both go by `docs/realtime-consistency.md`, rule 2:
+ * rest is read again. Both go by `docs/domains/realtime.md#client-contract`, rule 2:
  * patches and removals through `pushTo`, so that a read made before them
  * cannot undo them, and reading again through `reread`, which replaces a read
  * in flight instead of joining it.

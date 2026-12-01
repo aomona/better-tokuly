@@ -1,0 +1,47 @@
+# SDK: Google Apps Script: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Google Apps Script"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/google-apps-script/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-google-apps-script.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/google-apps-script/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-google-apps-script.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-google-apps-script:
+    name: "SDK: Google Apps Script"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      # The SDK replays the shared contract vectors with its own
+      # dependency-free mock: no install, no credentials.
+      - run: node --test test/contract_test.mjs
+        working-directory: sdk/google-apps-script
+      - run: node examples/node_quickstart.mjs
+        working-directory: sdk/google-apps-script
+      # The catalog registry is committed (GAS has no build step): regenerate
+      # and fail on any diff so it can never go stale silently.
+      - run: node tools/generate.mjs
+        working-directory: sdk/google-apps-script
+      - run: git diff --exit-code -- sdk/google-apps-script/generated

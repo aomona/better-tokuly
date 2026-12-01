@@ -43,9 +43,9 @@ pub struct DemoConfig {
     #[arg(long, env = "TOKULY_DEMO_BOTS", default_value_t = 12)]
     pub bots: usize,
 
-    /// Middle of the region the bots move in, as `latitude,longitude`. It
-    /// should be inside the area the map shows at street level
-    /// (TOKULY_MAP_REGION_BBOX).
+    /// Middle of the region the bots move in, as `latitude,longitude`. Inside
+    /// an area the map shows down to every street (TOKULY_MAP_REGIONS), the
+    /// streets they walk are on the map.
     #[arg(long, env = "TOKULY_DEMO_CENTER", default_value = "35.7030,139.5795")]
     pub center: Center,
 

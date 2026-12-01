@@ -26,19 +26,19 @@ async fn creating_a_channel_stores_its_page_and_announces_it() {
     let alice = ctx.app.user("alice").await;
     let icon = ctx.image_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHANNEL_ICON).await;
     let banner = ctx.image_upload(&alice, AssetPurpose::ASSET_PURPOSE_CHANNEL_BANNER).await;
-    let handle = unique("toku");
+    let handle = unique("alice");
     let request = CreateChannelRequest {
         handle: format!("@{}", handle.to_uppercase()),
-        name: "  とくぞうちゃんねる  ".into(),
+        name: "  ありすちゃんねる  ".into(),
         description: "ゲーム実況と雑談!".into(),
         icon_asset_id: icon.clone(),
         banner_asset_id: banner.clone(),
-        links: vec![link("X", "https://x.com/tokuzou")],
+        links: vec![link("X", "https://x.com/alice")],
         ..Default::default()
     };
     let channel = ctx.create_channel(&alice, &request).await.unwrap();
     let summary = channel.summary.as_option().unwrap();
-    assert_eq!((summary.handle.as_str(), summary.name.as_str()), (handle.as_str(), "とくぞうちゃんねる"));
+    assert_eq!((summary.handle.as_str(), summary.name.as_str()), (handle.as_str(), "ありすちゃんねる"));
     assert_eq!(summary.icon.as_option().unwrap().asset_id, icon);
     assert_eq!(channel.banner.as_option().unwrap().asset_id, banner);
     assert_eq!(
@@ -59,7 +59,7 @@ async fn creating_a_channel_stores_its_page_and_announces_it() {
     let doc = docs.last().unwrap().as_ref().expect("the channel is searchable");
     assert_eq!(
         (doc["kind"].as_str(), doc["title"].as_str(), doc["path"].as_str()),
-        (Some("channel"), Some("とくぞうちゃんねる"), Some(format!("/channel/{handle}").as_str()))
+        (Some("channel"), Some("ありすちゃんねる"), Some(format!("/channel/{handle}").as_str()))
     );
 
     // A second channel is not the default.

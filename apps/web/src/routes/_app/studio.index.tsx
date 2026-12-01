@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StudioHome } from "#/features/video/studio/studio-home";
+import { StudioOverview } from "#/features/creator-studio/overview-screen";
 
-export const Route = createFileRoute("/_app/studio/")({ component: StudioHome });
+export const Route = createFileRoute("/_app/studio/")({ component: StudioOverview });

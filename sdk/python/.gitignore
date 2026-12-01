@@ -1,0 +1,10 @@
+# Local build/test byproducts of `pip install .` / `python -m unittest`.
+# Nothing here is part of the SDK; CI regenerates from a clean checkout.
+__pycache__/
+*.pyc
+*.pyo
+build/
+dist/
+*.egg-info/
+.venv*/
+.pytest_cache/

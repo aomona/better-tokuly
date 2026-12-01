@@ -29,7 +29,7 @@
 //! Other domains never call into this crate. They hear about takedowns
 //! through the `admin.content.removed` event ([`events::ContentRemoved`]) and
 //! about account locks through identity's own events. See
-//! `docs/events/admin.md`.
+//! `docs/domains/admin.md`.
 use std::{
     ops::Deref,
     sync::{Arc, OnceLock},

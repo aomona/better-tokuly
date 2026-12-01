@@ -1,0 +1,110 @@
+{
+  "targets": [
+    {
+      "isStage": true,
+      "name": "Stage",
+      "variables": {},
+      "lists": {},
+      "broadcasts": {},
+      "blocks": {},
+      "comments": {},
+      "currentCostume": 0,
+      "costumes": [
+        {
+          "name": "backdrop",
+          "bitmapResolution": 1,
+          "dataFormat": "svg",
+          "assetId": "cd21514d0531fdffb22204e15b09e394",
+          "md5ext": "cd21514d0531fdffb22204e15b09e394.svg",
+          "rotationCenterX": 240,
+          "rotationCenterY": 180
+        }
+      ],
+      "sounds": [],
+      "volume": 100,
+      "layerOrder": 0,
+      "tempo": 60,
+      "videoTransparency": 50,
+      "videoState": "off",
+      "textToSpeechLanguage": null
+    },
+    {
+      "isStage": false,
+      "name": "TokulyDemo",
+      "variables": {},
+      "lists": {},
+      "broadcasts": {},
+      "blocks": {
+        "flag": {
+          "opcode": "event_whenflagclicked",
+          "next": "setserver",
+          "parent": null,
+          "inputs": {},
+          "fields": {},
+          "shadow": false,
+          "topLevel": true,
+          "x": 10,
+          "y": 10
+        },
+        "setserver": {
+          "opcode": "tokuly_setServer",
+          "next": "call",
+          "parent": "flag",
+          "inputs": {
+            "URL": [1, [10, "http://localhost:8080"]]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "call": {
+          "opcode": "tokuly_callRpc",
+          "next": null,
+          "parent": "setserver",
+          "inputs": {
+            "SERVICE": [1, [10, "tokuly.identity.v1.AuthService"]],
+            "METHOD": [1, [10, "GetAuthCapabilities"]],
+            "BODY": [1, [10, "{}"]]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        }
+      },
+      "comments": {},
+      "currentCostume": 0,
+      "costumes": [
+        {
+          "name": "costume1",
+          "bitmapResolution": 1,
+          "dataFormat": "svg",
+          "assetId": "b7853f557e12b0e473c2e69cbd511b98",
+          "md5ext": "b7853f557e12b0e473c2e69cbd511b98.svg",
+          "rotationCenterX": 48,
+          "rotationCenterY": 50
+        }
+      ],
+      "sounds": [],
+      "volume": 100,
+      "layerOrder": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "size": 100,
+      "direction": 90,
+      "draggable": false,
+      "rotationStyle": "all around"
+    }
+  ],
+  "monitors": [],
+  "extensions": ["tokuly"],
+  "extensionURLs": {
+    "tokuly": "../dist/tokuly.scratch.js"
+  },
+  "meta": {
+    "semver": "3.0.0",
+    "vm": "2.3.0",
+    "agent": "tokuly-scratch-sdk/0.1.0",
+    "platform": "TurboWarp (unsandboxed extension via URL)"
+  }
+}

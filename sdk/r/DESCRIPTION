@@ -1,0 +1,23 @@
+Package: tokuly
+Title: Tokuly API Client (Tier 2 Generated Dynamic SDK)
+Version: 0.1.0
+Authors@R: c(
+    person("Tokuly", "SDK", role = c("aut", "cre"), email = "sdk@tokuly.example")
+    )
+Description: Idiomatic R client for the Tokuly public API. The full API
+    surface (all services/RPCs) is generated from the protobuf
+    FileDescriptorSet-derived intermediate representation
+    (`sdk/ir/api.json` / `sdk/catalog/rpcs.json`); requests are sent with the
+    Connect JSON protocol and validated against descriptor metadata at
+    runtime (Tier 2 generated dynamic SDK).
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1
+Imports:
+    jsonlite (>= 1.7.0)
+Suggests:
+    httr2,
+    httr,
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

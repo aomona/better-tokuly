@@ -12,6 +12,7 @@ import {
   seeEachOther,
   stayMillis,
 } from "@tokuly/core/map";
+import { formatterLocale } from "@tokuly/i18n/language";
 import {
   BellRing,
   Flag,
@@ -139,7 +140,16 @@ export function FriendSheet({ userId }: { userId: string }) {
       testId="friend-sheet"
       title={name}
       subtitle={`@${user.handle}`}
-      leading={<Avatar user={user} size="md" outlined online={online} />}
+      leading={
+        <Link
+          to="/u/$handle"
+          params={{ handle: user.handle }}
+          aria-label={`${name} · ${t("actions.profile")}`}
+          className="pressable shrink-0 rounded-2xl"
+        >
+          <Avatar user={user} size="md" outlined online={online} />
+        </Link>
+      }
       onBack={stack.length > 1 ? back : undefined}
       onClose={close}
     >
@@ -274,11 +284,14 @@ export function FriendSheet({ userId }: { userId: string }) {
               <Fact>
                 🕐{" "}
                 {t("localTime", {
-                  time: new Intl.DateTimeFormat(i18n.language, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    timeZone: location.timeZone,
-                  }).format(now),
+                  time: new Intl.DateTimeFormat(
+                    formatterLocale(i18n.language, Intl.DateTimeFormat),
+                    {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: location.timeZone,
+                    },
+                  ).format(now),
                 })}
               </Fact>
             )}

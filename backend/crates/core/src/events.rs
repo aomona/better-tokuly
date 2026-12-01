@@ -10,7 +10,7 @@
 //!
 //! Topics are dotted lowercase names `<domain>.<entity>.<verb>`, e.g.
 //! `social.friend.accepted`. The payload is JSON; the producing crate exposes
-//! the payload struct in its `events` module. See `docs/events.md`.
+//! the payload struct in its `events` module. See `docs/develop/backend/cross-domain.md`.
 use std::{
     future::Future,
     sync::atomic::{AtomicI64, Ordering},

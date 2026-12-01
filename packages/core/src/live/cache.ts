@@ -11,7 +11,7 @@ const { ChatMessageKind } = live;
  * opened with (the UUID or the short ID), its chat, and what a pushed
  * `LiveEvent` does to both. Both are read through the journal and changed
  * through `pushTo`, so a read on its way cannot undo a push (a deleted line
- * back as the pin, a pin change gone back: `docs/realtime-consistency.md`).
+ * back as the pin, a pin change gone back: `docs/domains/realtime.md#client-contract`).
  */
 
 /** Query options of the live domain. Each app adds `enabled` and its hooks around them. */

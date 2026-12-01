@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { common } from "@tokuly/api";
 import { inDaysText } from "@tokuly/core/plans";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -130,9 +131,10 @@ function Birthdays() {
     },
   });
   const dayText = (month: number, day: number) =>
-    new Intl.DateTimeFormat(i18n.language, { month: "long", day: "numeric" }).format(
-      new Date(2024, month - 1, day),
-    );
+    new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+      month: "long",
+      day: "numeric",
+    }).format(new Date(2024, month - 1, day));
 
   return (
     <section>

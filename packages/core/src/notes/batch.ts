@@ -53,7 +53,7 @@ export function noteLoader(client: ClientSource<typeof notes.NoteService>): Note
 }
 
 /**
- * Rule 1 for a note's topic (`docs/realtime-consistency.md`): once the topic
+ * Rule 1 for a note's topic (`docs/domains/realtime.md#client-contract`): once the topic
  * is in effect — or was refused, which is what a note the viewer may no
  * longer see gets — the note is read again, since it may have been deleted,
  * edited or voted on between the read that showed it and the subscription.

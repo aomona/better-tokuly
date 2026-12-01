@@ -638,6 +638,7 @@ const TABLE: &[(&str, &[(&str, Rule, Caller)])] = &[
         ("RequestAccountDeletion", Session, SignedIn),
         ("CancelAccountDeletion", Session, SignedIn),
         ("RequestDataExport", Session, SignedIn),
+        ("ListDataExports", Session, SignedIn),
         ("ListConnections", Session, SignedIn),
         ("BeginConnection", Session, SignedIn),
         ("FinishConnection", Session, SignedIn),
@@ -1022,6 +1023,7 @@ const TABLE: &[(&str, &[(&str, Rule, Caller)])] = &[
         ("ApprovePack", Session, SignedIn),
         ("RejectPack", Session, SignedIn),
         ("SetCreatorTrusted", Session, SignedIn),
+        ("GetCreatorTrusted", Session, SignedIn),
         ("SetPackFeatured", Session, SignedIn),
     ]),
     ("tokuly.live.v1.LiveStreamService", &[
@@ -1673,6 +1675,7 @@ mod tests {
             "/tokuly.identity.v1.AccountService/ChangePassword",
             "/tokuly.identity.v1.AccountService/RequestAccountDeletion",
             "/tokuly.identity.v1.AccountService/RequestDataExport",
+            "/tokuly.identity.v1.AccountService/ListDataExports",
             "/tokuly.identity.v1.AccountService/BeginConnection",
             "/tokuly.identity.v1.AccountService/FinishConnection",
             "/tokuly.identity.v1.AccountService/DeleteConnection",

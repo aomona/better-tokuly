@@ -6,22 +6,17 @@ import { type Flavor, layers, namedFlavor } from "@protomaps/basemaps";
  * served from PMTiles archives by the `tiles` service, and glyphs/sprites are
  * static assets next to them.
  *
- * Two archives make up the basemap: `world` (whole planet, low zoom) and
- * `region` (the area the deployment cares about, street level).
+ * Two archives make up the basemap: `world` (the whole planet, to the zoom the
+ * deployment chose) and `region` (the areas it wants down to every street;
+ * absent when it chose none). Each one's zooms and bounds come from its
+ * TileJSON, so the apps follow whatever the server holds.
  */
-export interface TileConfig {
+export type TileConfig = {
   /** Absolute base URL of the tile service, e.g. `https://tokuly.example/tiles`. */
   tilesUrl: string;
   /** Absolute base URL of basemap fonts and sprites. */
   assetsUrl: string;
-  /** Highest zoom contained in the `world` archive. */
-  worldMaxZoom: number;
-  /** Highest zoom contained in the `region` archive. */
-  regionMaxZoom: number;
-}
-
-/** The zooms of the archives the stack builds (`infra/tiles`). */
-export const TILE_ZOOMS = { worldMaxZoom: 6, regionMaxZoom: 15 } as const;
+};
 
 export type MapStyleId = "tokuly" | "light" | "dark" | "mono";
 
@@ -105,8 +100,11 @@ function flavorFor(style: MapStyleId, dark: boolean): Flavor {
 
 /**
  * Builds the MapLibre style (GL JS on the web, MapLibre Native on phones).
- * The low-zoom planet draws up to the zoom where the regional archive takes
- * over; outside the region the map simply shows land colour at street level.
+ *
+ * The planet draws at every zoom: past its last zoom the map stretches it, so
+ * a place outside the regions keeps its roads and names at street level. The
+ * regions draw over it wherever they have tiles, and their land and water are
+ * opaque, so the planet's roads and labels underneath never show twice.
  */
 export function buildMapStyle(
   style: MapStyleId,
@@ -115,21 +113,14 @@ export function buildMapStyle(
   config: TileConfig,
 ): StyleSpecification {
   const flavor = flavorFor(style, dark);
-  const handover = config.worldMaxZoom + 1;
 
   const worldLayers = layers("world", flavor, { lang: language }).map((layer) => ({
     ...layer,
     id: `world-${layer.id}`,
-    // The background belongs to the planet layer set and must always draw.
-    ...(layer.type === "background" ? {} : { maxzoom: handover }),
   }));
   const regionLayers = layers("region", flavor, { lang: language })
     .filter((layer) => layer.type !== "background")
-    .map((layer) => ({
-      ...layer,
-      id: `region-${layer.id}`,
-      minzoom: Math.max(handover, "minzoom" in layer ? (layer.minzoom ?? 0) : 0),
-    }));
+    .map((layer) => ({ ...layer, id: `region-${layer.id}` }));
 
   return {
     version: 8,
@@ -138,15 +129,13 @@ export function buildMapStyle(
     sources: {
       world: {
         type: "vector",
-        tiles: [`${config.tilesUrl}/world/{z}/{x}/{y}.mvt`],
-        maxzoom: config.worldMaxZoom,
+        url: `${config.tilesUrl}/world.json`,
         attribution:
           '<a href="https://protomaps.com">Protomaps</a> © <a href="https://openstreetmap.org">OpenStreetMap</a>',
       },
       region: {
         type: "vector",
-        tiles: [`${config.tilesUrl}/region/{z}/{x}/{y}.mvt`],
-        maxzoom: config.regionMaxZoom,
+        url: `${config.tilesUrl}/region.json`,
       },
     },
     // biome-ignore lint/suspicious/noExplicitAny: the generated layer list is a valid layer array; the spread loses the union type.

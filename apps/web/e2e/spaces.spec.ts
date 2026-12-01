@@ -780,7 +780,7 @@ test("a hangout's owner renames it and removes a member, who is cut off at once"
 });
 
 // A read answered before a push and landing after it does not undo the push
-// (`docs/realtime-consistency.md`, rule 2): a hangout the person was taken out
+// (`docs/domains/realtime.md#client-contract`, rule 2): a hangout the person was taken out
 // of does not come back with who is in it.
 
 /** A hangout `owner` made with `me` in it, as a member. */

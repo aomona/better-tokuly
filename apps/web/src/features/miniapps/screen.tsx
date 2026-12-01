@@ -56,7 +56,7 @@ type Waiting =
 
 /**
  * `/miniapps/<id>`: runs an approved mini app in a sandboxed frame, with
- * Tokuly's bar above it, and answers its bridge calls (`docs/miniapps.md`).
+ * Tokuly's bar above it, and answers its bridge calls (`docs/develop/miniapps.md`).
  */
 export function MiniAppScreen({ appId, search }: { appId: string; search: MiniAppSearch }) {
   const { t } = useTranslation(NS);

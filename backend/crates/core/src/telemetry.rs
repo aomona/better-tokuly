@@ -4,7 +4,7 @@
 //! endpoint is configured, spans and metrics are also exported to it (the
 //! bundled Grafana LGTM stack in the `observability` compose profile);
 //! metrics can go to an OTLP/HTTP endpoint of their own instead (Prometheus
-//! in the `monitoring` profile, docs/monitoring.md).
+//! in the `monitoring` profile, docs/operate/monitoring.md).
 use opentelemetry::{KeyValue, trace::TracerProvider as _};
 use opentelemetry_otlp::WithExportConfig as _;
 use opentelemetry_sdk::{Resource, metrics::SdkMeterProvider, trace::SdkTracerProvider};

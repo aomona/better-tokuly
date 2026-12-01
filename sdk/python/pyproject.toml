@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tokuly"
+version = "0.1.0"
+description = "Typed Python SDK for the Tokuly public API (Connect, protobuf)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = ["protobuf>=4.25"]
+keywords = ["tokuly", "connect", "protobuf", "sdk"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+
+[project.urls]
+Homepage = "https://github.com/tokuly/tokuly"
+
+[tool.setuptools.packages.find]
+where = ["src"]

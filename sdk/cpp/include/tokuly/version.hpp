@@ -1,0 +1,7 @@
+// Tokuly C++ SDK version.
+#pragma once
+
+#define TOKULY_CPP_VERSION_MAJOR 0
+#define TOKULY_CPP_VERSION_MINOR 1
+#define TOKULY_CPP_VERSION_PATCH 0
+#define TOKULY_CPP_VERSION_STRING "0.1.0"

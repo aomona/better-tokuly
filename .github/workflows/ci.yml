@@ -14,7 +14,7 @@ on:
 
 # A newer push replaces the run of a pull request's branch. On main a run that started is let
 # finish, and of the pushes waiting behind it only the newest runs next: main always reaches a
-# finished run to tell whether it is green (a release needs one, docs/agents/process.md), and
+# finished run to tell whether it is green (a release needs one, docs/agents/release.md), and
 # the runners still never queue more than one run behind the merges.
 concurrency:
   group: ci-${{ github.ref }}
@@ -47,6 +47,8 @@ jobs:
       studio-shell: ${{ steps.filter.outputs.studio-shell }}
       packages-js: ${{ steps.filter.outputs.packages }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      sdk: ${{ steps.filter.outputs.sdk }}
+      sdk-go: ${{ steps.filter.outputs.sdk-go }}
       images: ${{ steps.filter.outputs.images }}
       test-parts: ${{ steps.parts.outputs.list }}
     steps:
@@ -84,6 +86,7 @@ jobs:
               - 'buf.lock'
             backend:
               - 'backend/**'
+              - 'packages/i18n/src/locales/**'
               - 'tokuly.example.toml'
               - 'proto/**'
               - 'buf.yaml'
@@ -141,6 +144,17 @@ jobs:
               - '.github/actions/setup-js/**'
             workflows:
               - '.github/**'
+            sdk:
+              - 'sdk/**'
+              - 'proto/**'
+              - '.github/workflows/ci.yml'
+            sdk-go:
+              - 'sdk/go/**'
+              - 'sdk/contract/**'
+              - 'sdk/catalog/**'
+              - 'sdk/ir/**'
+              - 'proto/**'
+              - '.github/workflows/ci.yml'
             # What the images are built from beyond the source the other jobs already build:
             # the Dockerfiles and their contexts, the toolchain, the lock files, what only an image copies.
             images:
@@ -158,7 +172,7 @@ jobs:
               - 'buf.yaml'
               - 'buf.lock'
               - 'tools/ci/third-party-notices.sh'
-              - 'docs/third-party.md'
+              - 'docs/operate/third-party.md'
               - 'LICENSE'
               - '.github/workflows/ci.yml'
       - name: Choose the crates to build and test
@@ -214,6 +228,20 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: infra/postgres
+
+  # ── Documentation ───────────────────────────────────────────────────────────
+  # Every relative link and anchor in the Markdown files, and every `docs/….md` path named in the
+  # repository, resolves (tools/ci/doc-links.py). Seconds, no build, on every change: a renamed or
+  # reworded heading breaks links from anywhere.
+  docs-links:
+    name: "Docs: links"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/ci/doc-links.py
 
   # ── Workflows ───────────────────────────────────────────────────────────────
   # zizmor over every workflow and action (.github/zizmor.yml says which audits run). Among
@@ -576,6 +604,83 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/setup-js
       - run: pnpm --filter "./packages/*" run --if-present typecheck
+
+  # ── SDK ─────────────────────────────────────────────────────────────────────
+  sdk-typescript:
+    name: "SDK: TypeScript reference"
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+        working-directory: sdk/typescript
+      - run: pnpm typecheck
+        working-directory: sdk/typescript
+      - run: pnpm test
+        working-directory: sdk/typescript
+      - run: pnpm generate
+        working-directory: sdk/typescript
+      - run: git diff --exit-code -- sdk/typescript/src/gen
+
+  sdk-contract:
+    name: "SDK: common contract tests"
+    needs: changes
+    if: needs.changes.outputs.sdk == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
+        with:
+          setup_only: true
+      - run: python3 sdk/ir/generate.py
+      - run: git diff --exit-code -- sdk/ir sdk/catalog
+      - run: pnpm install --frozen-lockfile
+        working-directory: sdk/typescript
+      - run: pnpm install --frozen-lockfile
+        working-directory: sdk/contract
+      - run: pnpm validate
+        working-directory: sdk/contract
+      - run: node --import tsx --test contract.test.mjs ../catalog/catalog.test.mjs ../ir/ir.test.mjs
+        working-directory: sdk/contract
+
+  sdk-go:
+    name: "SDK: Go client"
+    needs: changes
+    if: needs.changes.outputs.sdk-go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: sdk/go/go.sum
+      - run: go vet ./...
+        working-directory: sdk/go
+      - run: go test -count=1 ./...
+        working-directory: sdk/go
+      - run: python3 gen/generate.py
+        working-directory: sdk/go
+      - run: git diff --exit-code -- sdk/go
 
   # ── Mobile app (Exact) ──────────────────────────────────────────────────────
   mobile-typecheck:

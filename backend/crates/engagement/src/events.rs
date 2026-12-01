@@ -1,5 +1,5 @@
 //! Event topics and payloads of the engagement domain (see
-//! `docs/events/engagement.md`).
+//! `docs/domains/engagement.md`).
 //!
 //! Everything emitted here is written in the transaction of the change it
 //! describes. `subject_type` is always `tokuly.common.v1.SubjectType` as its

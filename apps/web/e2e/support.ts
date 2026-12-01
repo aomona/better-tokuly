@@ -3,6 +3,7 @@ import {
   type BrowserContext,
   test as base,
   expect,
+  type Locator,
   type Page,
   type Route,
 } from "@playwright/test";
@@ -260,16 +261,33 @@ export async function signInAs(page: Page, account: Account): Promise<void> {
  * it retries, and sonner keeps a hovered toast on screen (so that it can be
  * read), so it never leaves and the press times out. A person would look
  * elsewhere: here the pointer moves off the toast and the toast times out.
- * Pressing a toast's own buttons still works: the press moves the pointer back.
+ * A toast's own buttons are pressed with `pressInToast`.
  */
 export async function letHoveredToastsGo(page: Page): Promise<void> {
   await page.addLocatorHandler(
-    page.locator("[data-sonner-toast]:hover"),
+    page.locator(HOVERED_TOAST),
     async () => {
       await page.mouse.move(0, 0);
     },
     { noWaitAfter: true },
   );
+}
+
+const HOVERED_TOAST = "[data-sonner-toast]:hover";
+
+/**
+ * Presses a button inside a toast. `letHoveredToastsGo` is set aside for that press: the toast
+ * expands under the pointer, and while it moves Playwright retries; the handler would move the
+ * pointer away again each time, and the two would take turns until the toast timed out.
+ */
+export async function pressInToast(button: Locator): Promise<void> {
+  const page = button.page();
+  await page.removeLocatorHandler(page.locator(HOVERED_TOAST));
+  try {
+    await button.click();
+  } finally {
+    await letHoveredToastsGo(page);
+  }
 }
 
 /**

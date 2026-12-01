@@ -1,0 +1,61 @@
+# SDK: Nim: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Nim"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/nim/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-nim.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/nim/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-nim.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-nim:
+    name: "SDK: Nim"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Nim
+        run: |
+          curl -fsSL https://nim-lang.org/choosenim/init.sh -sSf | sh -s -- -y
+          echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"
+      - name: Check Nim version
+        run: |
+          export PATH="$HOME/.nimble/bin:$PATH"
+          nim --version
+      - name: Regenerate from sdk/ir and sdk/catalog
+        working-directory: sdk/nim
+        run: python3 tools/generate_services.py
+      - name: Generated output is current
+        run: git diff --exit-code -- sdk/nim/src/tokuly/services.nim sdk/nim/src/tokuly/schema_data.json
+      - name: Offline contract tests against sdk/contract
+        working-directory: sdk/nim
+        run: |
+          export PATH="$HOME/.nimble/bin:$PATH"
+          nim c --threads:on -r tests/test_contract.nim
+      - name: Compile example
+        working-directory: sdk/nim
+        run: |
+          export PATH="$HOME/.nimble/bin:$PATH"
+          nim c examples/basic.nim

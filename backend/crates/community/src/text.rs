@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn length_counts_characters_as_people_do() {
-        assert_eq!(char_count("とくぞう👨‍👩‍👧"), 5);
+        assert_eq!(char_count("ありす👨‍👩‍👧"), 4);
         assert!(fits("あ".repeat(100).as_str(), 100));
         assert!(!fits("あ".repeat(101).as_str(), 100));
         // One "character" made of thousands of combining marks is not one.

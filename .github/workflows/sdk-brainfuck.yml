@@ -1,0 +1,41 @@
+# SDK: Brainfuck: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Brainfuck"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/brainfuck/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-brainfuck.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/brainfuck/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-brainfuck.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-brainfuck:
+    name: "SDK: Brainfuck"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The committed `generated/` output must match the descriptor catalog.
+      - run: python3 sdk/brainfuck/tools/generate.py --check
+      # Contract tests against the shared vectors in sdk/contract
+      # (tests/mock_server.py loads sdk/contract/cases.json by default).
+      - run: python3 sdk/brainfuck/run_tests.py
+      - run: python3 examples/hello.py
+        working-directory: sdk/brainfuck
+      - run: python3 examples/streaming.py
+        working-directory: sdk/brainfuck

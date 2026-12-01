@@ -62,7 +62,7 @@ function raisedReasons(): Set<string> {
 
 /**
  * The reasons a request is refused with by its `buf.validate` rules
- * (`docs/validation.md`): `(tokuly.common.v1.reason)`, `rule_reasons` and
+ * (`docs/develop/validation.md`): `(tokuly.common.v1.reason)`, `rule_reasons` and
  * the ids of CEL rules, which are reasons.
  */
 function ruleReasons(): Set<string> {

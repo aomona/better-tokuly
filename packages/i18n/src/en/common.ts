@@ -1,4 +1,11 @@
 export default {
+  document: {
+    title: "Tokuly — Share your location with friends!",
+    description:
+      "Share your location, chat, post notes, watch videos, go live and share shorts in one app. Your now to your friends.",
+    notFound: "Page not found",
+    home: "Go home",
+  },
   appName: "Tokuly",
   tagline: "Share your now with your friends!",
   taglineEn: "Your now to your friends.",
@@ -29,6 +36,7 @@ export default {
     sections: { play: "Hang out", out: "Out and about", make: "Make & watch", me: "Account" },
   },
   actions: {
+    createMedia: "Post or go live",
     ok: "OK",
     cancel: "Cancel",
     close: "Close",

@@ -1,4 +1,5 @@
 import type { wallet } from "@tokuly/api";
+import { formatterLocale } from "@tokuly/i18n/language";
 
 /** Digits after the decimal point of a currency's major unit (JPY 0, USD 2). */
 function fractionDigits(currency: string): number {
@@ -17,7 +18,10 @@ export function formatMoney(minor: bigint, currency: string, language: string): 
   const digits = fractionDigits(currency);
   const amount = Number(minor) / 10 ** digits;
   try {
-    return new Intl.NumberFormat(language, { style: "currency", currency }).format(amount);
+    return new Intl.NumberFormat(formatterLocale(language, Intl.NumberFormat), {
+      style: "currency",
+      currency,
+    }).format(amount);
   } catch {
     // Not a currency code `Intl` knows how to write.
     return `${amount.toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${currency}`;

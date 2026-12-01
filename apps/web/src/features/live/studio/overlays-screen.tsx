@@ -21,6 +21,8 @@ import { EmptyState, Page } from "#/components/ui/page";
 import { SelectField } from "#/components/ui/select";
 import { PaneSpinner } from "#/components/ui/spinner";
 import { SwitchRow } from "#/components/ui/switch";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { cn } from "#/lib/cn";
 import { errorMessage } from "#/lib/errors";
 import { useTranslation } from "#/lib/use-translation";
@@ -32,7 +34,7 @@ import {
   PollWidget,
   WIDGET_BASE_CSS,
 } from "../overlay/widgets";
-import { LiveChannelPicker, NoChannel, SecretField, Section, useLiveChannel } from "./shared";
+import { NoChannel, SecretField, Section } from "./shared";
 
 const { OverlayKind, AlertKind, GoalKind, ChatMessageKind, ChatRole } = live;
 
@@ -714,7 +716,7 @@ function Overlays({ channelId }: { channelId: string }) {
 /** `/studio/live/overlays`: the OBS widgets of a channel and their configurators. */
 export function OverlaysScreen() {
   const { t } = useTranslation("live");
-  const { query, channels, channel } = useLiveChannel();
+  const { query, channels, channel } = useStudioChannel();
   const channelId = channel?.summary?.id;
   return (
     <Page title={t("overlays.title")} back="/studio/live">
@@ -724,7 +726,7 @@ export function OverlaysScreen() {
         <NoChannel />
       ) : (
         <>
-          <LiveChannelPicker channels={channels} selectedId={channelId} />
+          <ChannelPicker className="mb-4" channels={channels} selectedId={channelId} />
           <Overlays key={channelId} channelId={channelId} />
         </>
       )}

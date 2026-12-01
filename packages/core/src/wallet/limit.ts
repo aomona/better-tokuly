@@ -1,4 +1,5 @@
 import { toDate, type wallet } from "@tokuly/api";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { formatMoney } from "./format";
 
 /**
@@ -64,7 +65,7 @@ export function ownLimitProblem(
 export function resetDay(limit: Pick<wallet.SpendingLimit, "resetsAt">, language: string): string {
   const resetsAt = toDate(limit.resetsAt);
   if (!resetsAt) return "";
-  return new Intl.DateTimeFormat(language, {
+  return new Intl.DateTimeFormat(formatterLocale(language, Intl.DateTimeFormat), {
     month: "short",
     day: "numeric",
     timeZone: "Asia/Tokyo",

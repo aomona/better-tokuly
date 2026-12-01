@@ -75,7 +75,7 @@ export default function NotificationsBackground() {
           const entry = event.value.notification;
           if (!entry) break;
           applyInboxChange(queryClient, (pages, filter) => withReceived(pages, entry, filter));
-          if (shouldAnnounce(entry, router.state.location.pathname)) announce(entry);
+          if (shouldAnnounce(event.value, router.state.location.pathname)) announce(entry);
           break;
         }
         case "read": {
@@ -170,15 +170,14 @@ function openNotification(
 }
 
 /**
- * Whether a new notification deserves a toast: not while the inbox itself is
- * on screen (the entry appears there), not for something already read on
- * another device, and not while nobody is looking (push covers that).
- *
- * `NotificationReceived` has no "silent" marker yet; when the contract gains
- * one, this is where it is honoured.
+ * Whether a new notification deserves a toast: not when its producer asked
+ * for no push (`silent`), not while the inbox itself is on screen (the entry
+ * appears there), not for something already read on another device, and not
+ * while nobody is looking (push covers that).
  */
-function shouldAnnounce(entry: notify.Notification, pathname: string): boolean {
-  if (entry.read || document.visibilityState !== "visible") return false;
+function shouldAnnounce(received: notify.NotificationReceived, pathname: string): boolean {
+  if (received.silent || received.notification?.read || document.visibilityState !== "visible")
+    return false;
   return pathname.replace(/\/+$/, "") !== INBOX_PATH;
 }
 

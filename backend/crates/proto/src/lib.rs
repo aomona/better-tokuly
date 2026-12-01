@@ -20,7 +20,7 @@
 //! generated Connect clients.
 //!
 //! Every message implements [`protovalidate_buffa::Validate`] with the
-//! `buf.validate` rules of its proto (`docs/validation.md`).
+//! `buf.validate` rules of its proto (`docs/develop/validation.md`).
 #![allow(refining_impl_trait_internal, refining_impl_trait_reachable)]
 #![allow(clippy::all)]
 

@@ -38,8 +38,8 @@ export function SelectField<T extends string>({
         disabled={disabled}
       >
         {label && <BaseSelect.Label className="px-1 text-sm font-bold">{label}</BaseSelect.Label>}
-        <BaseSelect.Trigger className="flex h-12 w-full items-center gap-2 rounded-2xl border-2 border-line bg-surface px-4 text-left font-bold outline-none transition-colors hover:border-ink-faint focus-visible:border-brand data-[popup-open]:border-brand data-[disabled]:opacity-50">
-          <BaseSelect.Value className="min-w-0 flex-1 truncate" />
+        <BaseSelect.Trigger className="flex h-12 w-full items-center gap-2 rounded-2xl border-2 border-line bg-surface px-4 text-start font-bold outline-none transition-colors hover:border-ink-faint focus-visible:border-brand data-[popup-open]:border-brand data-[disabled]:opacity-50">
+          <BaseSelect.Value dir="auto" className="min-w-0 flex-1 truncate" />
           <BaseSelect.Icon>
             <ChevronDown className="size-5 text-ink-soft" />
           </BaseSelect.Icon>
@@ -58,7 +58,7 @@ export function SelectField<T extends string>({
                   className="flex cursor-default select-none items-center gap-2 rounded-xl px-3 py-2.5 outline-none data-[highlighted]:bg-surface-2"
                 >
                   <span className="min-w-0 flex-1">
-                    <BaseSelect.ItemText className="block font-bold">
+                    <BaseSelect.ItemText dir="auto" className="block font-bold">
                       {option.label}
                     </BaseSelect.ItemText>
                     {option.hint && (

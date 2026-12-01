@@ -426,7 +426,7 @@ export function ThreadComposer({
             label={t("compose.tags")}
             hint={t("compose.tagsHint")}
             value={tags}
-            placeholder="#テスト勉強 #雑談"
+            placeholder={t("examples.threadTags")}
             onChange={(event) => setTags(event.target.value)}
           />
           <SlowModeLine channel={channel} wait={wait} />

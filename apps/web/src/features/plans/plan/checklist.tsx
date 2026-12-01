@@ -1,6 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { plans } from "@tokuly/api";
-import { canWork, isHostLike, mergeChecklist } from "@tokuly/core/plans";
+import {
+  CHECKLIST_KINDS,
+  type ChecklistKindKey,
+  canWork,
+  checklistActions,
+  checklistItems,
+  mergeChecklist,
+  openItemCount,
+  otherChecklistKind,
+  withMyChange,
+} from "@tokuly/core/plans";
 import {
   ArrowLeftRight,
   Check,
@@ -26,11 +36,7 @@ import { useMe } from "#/stores/session";
 import { keys, nameOf, planClient } from "../api";
 import { SectionTitle } from "../parts";
 
-type Kind = "bring" | "todo";
-const KINDS: Record<Kind, plans.ChecklistKind> = {
-  bring: plans.ChecklistKind.BRING,
-  todo: plans.ChecklistKind.TODO,
-};
+type Kind = ChecklistKindKey;
 
 /**
  * 持ち物 and やること: what to bring and what to do, who takes care of each
@@ -44,7 +50,6 @@ export function Checklist({ plan }: { plan: plans.Plan }) {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState<{ item: plans.ChecklistItem; text: string }>();
   const allowed = canWork(plan);
-  const host = isHostLike(plan);
   const myId = me?.user?.id ?? "";
   const people = new Map(
     plan.participants.map((participant) => [participant.user?.id ?? "", participant.user]),
@@ -63,7 +68,11 @@ export function Checklist({ plan }: { plan: plans.Plan }) {
 
   const add = useMutation({
     mutationFn: () =>
-      planClient().addChecklistItem({ planId: plan.id, kind: KINDS[kind], text: text.trim() }),
+      planClient().addChecklistItem({
+        planId: plan.id,
+        kind: CHECKLIST_KINDS[kind],
+        text: text.trim(),
+      }),
     onSuccess: (response) => {
       patch(response.item);
       setText("");
@@ -83,8 +92,8 @@ export function Checklist({ plan }: { plan: plans.Plan }) {
     }) => planClient().updateChecklistItem({ itemId: item.id, ...change }),
     onMutate: ({ item, claimed, done }) => {
       // Ticks and claims are drawn before the server answers.
-      if (done !== undefined) patch({ ...item, done, doneByUserId: done ? myId : "" });
-      else if (claimed !== undefined) patch({ ...item, claimedByUserId: claimed ? myId : "" });
+      if (done !== undefined || claimed !== undefined)
+        patch(withMyChange(item, { done, claimed }, myId));
     },
     onSuccess: (response) => {
       patch(response.item);
@@ -99,54 +108,42 @@ export function Checklist({ plan }: { plan: plans.Plan }) {
     onError,
   });
 
-  const items = plan.checklist.filter(
-    (item) => (item.kind === plans.ChecklistKind.TODO ? "todo" : "bring") === kind,
-  );
-  const count = (which: Kind) =>
-    plan.checklist.filter(
-      (item) => (item.kind === plans.ChecklistKind.TODO ? "todo" : "bring") === which && !item.done,
-    ).length;
+  const items = checklistItems(plan, kind);
+  const count = (which: Kind) => openItemCount(plan, which);
 
-  const actionsFor = (item: plans.ChecklistItem): MenuAction[] => {
-    if (!allowed) return [];
-    const mineOrHost = item.createdByUserId === myId || host;
-    const actions: MenuAction[] = [];
-    if (item.claimedByUserId && (item.claimedByUserId === myId || host))
-      actions.push({
-        label: t("checklist.release"),
-        icon: <Undo2 />,
-        onSelect: () => update.mutate({ item, claimed: false }),
-      });
-    if (mineOrHost) {
-      actions.push(
-        {
-          label: t("checklist.edit"),
-          icon: <Pencil />,
-          onSelect: () => setEditing({ item, text: item.text }),
-        },
-        {
-          label:
-            item.kind === plans.ChecklistKind.TODO ? t("checklist.toBring") : t("checklist.toTodo"),
-          icon: <ArrowLeftRight />,
-          onSelect: () =>
-            update.mutate({
-              item,
-              kind:
-                item.kind === plans.ChecklistKind.TODO
-                  ? plans.ChecklistKind.BRING
-                  : plans.ChecklistKind.TODO,
-            }),
-        },
-        {
-          label: t("checklist.delete"),
-          icon: <Trash2 />,
-          danger: true,
-          onSelect: () => remove.mutate(item),
-        },
-      );
-    }
-    return actions;
-  };
+  const actionsFor = (item: plans.ChecklistItem): MenuAction[] =>
+    checklistActions(plan, item, myId).map((action) => {
+      switch (action) {
+        case "release":
+          return {
+            label: t("checklist.release"),
+            icon: <Undo2 />,
+            onSelect: () => update.mutate({ item, claimed: false }),
+          };
+        case "edit":
+          return {
+            label: t("checklist.edit"),
+            icon: <Pencil />,
+            onSelect: () => setEditing({ item, text: item.text }),
+          };
+        case "move":
+          return {
+            label:
+              item.kind === plans.ChecklistKind.TODO
+                ? t("checklist.toBring")
+                : t("checklist.toTodo"),
+            icon: <ArrowLeftRight />,
+            onSelect: () => update.mutate({ item, kind: otherChecklistKind(item.kind) }),
+          };
+        default:
+          return {
+            label: t("checklist.delete"),
+            icon: <Trash2 />,
+            danger: true,
+            onSelect: () => remove.mutate(item),
+          };
+      }
+    });
 
   return (
     <section>

@@ -1,0 +1,15 @@
+# Dart build / pub artefacts.
+.dart_tool/
+.build/
+pubspec.lock
+doc/api/
+coverage/
+*.log
+.DS_Store
+
+# Generated at build time — never commit.
+# Reproduce with `sdk/dart/tool/generate.sh`, which runs `buf generate`
+# (protobuf messages) and `tool/generate_services.py` (typed service
+# clients) from the compiler-validated descriptors in `sdk/ir` + `sdk/catalog`.
+lib/src/proto/
+lib/src/generated/

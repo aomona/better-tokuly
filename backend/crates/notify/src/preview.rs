@@ -4,7 +4,7 @@
 //! level leaves out is taken out of the [`PushMessage`] before any channel
 //! builds its payload, so it never reaches Web Push, FCM or APNs at all,
 //! instead of being hidden by the app. The inbox keeps the full entry.
-use tokuly_core::outbound::Localized;
+use tokuly_core::server_locale::{self, Catalog};
 use tokuly_proto::notify::PushPreview;
 
 use crate::{categories, push::PushMessage};
@@ -30,16 +30,15 @@ pub fn apply(message: &mut PushMessage, preview: PushPreview, actor_name: Option
     match preview {
         PushPreview::PUSH_PREVIEW_UNSPECIFIED | PushPreview::PUSH_PREVIEW_FULL => {}
         PushPreview::PUSH_PREVIEW_SENDER_ONLY => {
-            let (title, body) = sender_only(&message.category, actor_name);
-            message.title = title.pick(&message.locale).to_owned();
-            message.body = body.pick(&message.locale).to_owned();
+            let catalog = server_locale::catalog(&message.locale);
+            let (title, body) = sender_only(catalog, &message.category, actor_name);
+            message.title = title.to_owned();
+            message.body = body;
             strip_content(message);
         }
         PushPreview::PUSH_PREVIEW_HIDDEN => {
             message.title = APP_NAME.to_owned();
-            message.body = Localized::new("新しいお知らせがあるよ", "You have a new notification")
-                .pick(&message.locale)
-                .to_owned();
+            message.body = server_locale::catalog(&message.locale).text("notify.preview.hidden").to_owned();
             strip_content(message);
             // The path can name a person or a conversation (`/@aoi`, `/chat/42`).
             message.path = INBOX_PATH.to_owned();
@@ -61,22 +60,14 @@ fn strip_content(message: &mut PushMessage) {
 
 /// Title and text of a sender-only push: the feature as the title, who it is
 /// from as the text.
-fn sender_only(category_id: &str, actor_name: Option<&str>) -> (Localized, Localized) {
+fn sender_only<'a>(catalog: &'a Catalog, category_id: &str, actor_name: Option<&str>) -> (&'a str, String) {
     let category = categories::find(category_id).unwrap_or_else(|| categories::of_kind(category_id));
-    let label = category.label();
-    let chat = category.id == "chat";
-    let body = match (actor_name.map(str::trim).filter(|name| !name.is_empty()), chat) {
-        (Some(name), true) => {
-            Localized::new(format!("{name}さんからメッセージが届いたよ"), format!("New message from {name}"))
-        }
-        (Some(name), false) => Localized::new(
-            format!("{name}さんから{}のお知らせが届いたよ", label.ja),
-            format!("New notification from {name} ({})", label.en),
-        ),
-        (None, true) => Localized::new("新しいメッセージが届いたよ", "You have a new message"),
-        (None, false) => {
-            Localized::new(format!("{}のお知らせが届いたよ", label.ja), format!("New notification ({})", label.en))
-        }
+    let label = category.label(catalog);
+    let body = match (actor_name.map(str::trim).filter(|name| !name.is_empty()), category.id == "chat") {
+        (Some(name), true) => catalog.format("notify.preview.chatSender", &[("name", name)]),
+        (Some(name), false) => catalog.format("notify.preview.categorySender", &[("name", name), ("category", label)]),
+        (None, true) => catalog.text("notify.preview.chat").to_owned(),
+        (None, false) => catalog.format("notify.preview.category", &[("category", label)]),
     };
     (label, body)
 }

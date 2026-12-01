@@ -541,7 +541,7 @@ test("plans follow the account's clock on a device that is in another time zone"
 });
 
 // A read answered before a push and landing after it does not undo the push
-// (`docs/realtime-consistency.md`, rule 2).
+// (`docs/domains/realtime.md#client-contract`, rule 2).
 
 test("a plan the person is taken out of while it loads does not come back", async ({
   page,

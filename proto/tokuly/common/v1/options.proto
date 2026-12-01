@@ -1,6 +1,7 @@
 syntax = "proto3";
 
-// Options the API's own tooling reads from the descriptors (docs/validation.md).
+// Options the API's own tooling reads from the descriptors
+// (docs/develop/validation.md).
 package tokuly.common.v1;
 
 import "google/protobuf/descriptor.proto";

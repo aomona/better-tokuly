@@ -13,7 +13,8 @@ export function SettingsLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // `/settings` itself shows the first section on wide screens.
   const activeId =
-    SETTINGS_SECTIONS.find((section) => pathname.startsWith(section.to))?.id ?? "profile";
+    SETTINGS_SECTIONS.find(({ to }) => pathname === to || pathname.startsWith(`${to}/`))?.id ??
+    "profile";
 
   return (
     <div className="flex h-full">

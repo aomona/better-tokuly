@@ -3,7 +3,7 @@
 //! comments of the proto files, what a token needs to call each, and JSON
 //! Schemas of requests and responses in their JSON form, with the
 //! `buf.validate` rules a request must meet and the reason it is refused with
-//! otherwise (`docs/validation.md`).
+//! otherwise (`docs/develop/validation.md`).
 use std::collections::{BTreeMap, HashMap};
 
 use buffa::{ExtensionSet as _, Message as _};

@@ -15,6 +15,9 @@ syntax = "proto3";
 //   avatars are in the `participants` list of the plan or poll. A block
 //   between two participants is not visible there, to either of them: both
 //   stay listed like everyone else. (No notification goes between the two.)
+// - Reasons every RPC may return besides its own: INVALID_ID (a malformed
+//   ID), RATE_LIMITED (the overall request limit; RPCs with a limit of their
+//   own list it).
 // - Money is an integer in the currency's minor unit (yen for JPY, cents for
 //   USD) with an ISO 4217 code. No real money moves and coins are not involved.
 package tokuly.plans.v1;
@@ -63,7 +66,7 @@ service FreeService {
 // How long someone is free. Presets are resolved in the owner's time zone.
 enum FreeWindow {
   FREE_WINDOW_UNSPECIFIED = 0;
-  // From now for a few hours (server setting, 3 by default).
+  // From now for a few hours (a server setting).
   FREE_WINDOW_NOW = 1;
   // From now until midnight.
   FREE_WINDOW_TODAY = 2;
@@ -223,8 +226,8 @@ service PlanService {
   // A plan with its participants and checklist. Errors: PLAN_NOT_FOUND.
   rpc GetPlan(GetPlanRequest) returns (GetPlanResponse);
   // Changes a plan (host and co-hosts). Participants who have not declined
-  // are notified when the time or the place changes; that can be done 6
-  // times an hour per plan. Reminders are sent again only for a new start
+  // are notified when the time or the place changes; such announcements are
+  // limited per plan. Reminders are sent again only for a new start
   // time, and attendance is counted once per plan.
   // Errors: PLAN_NOT_FOUND, NOT_A_HOST, PLAN_CANCELLED, RATE_LIMITED, and the
   // validation errors of CreatePlan.
@@ -239,10 +242,8 @@ service PlanService {
   // only when the plan allows it. People already in the plan are skipped,
   // and so is anyone who left it by their own choice (LeavePlan).
   // Errors: PLAN_NOT_FOUND, CANNOT_INVITE, PLAN_CANCELLED, NOT_FRIENDS,
-  // TOO_MANY_PARTICIPANTS, RATE_LIMITED (300 invitations an hour per caller,
-  // CreatePlan and polls included, and per friend: the same friend can be
-  // invited to plans and polls 10 times a day),
-  // PLAN_CHANGED (aborted: the plan was handed over at the same moment; retry).
+  // TOO_MANY_PARTICIPANTS, RATE_LIMITED (invitations are limited per caller,
+  // CreatePlan and polls included, and per invited friend), PLAN_CHANGED (aborted: the plan was handed over at the same moment; retry).
   rpc InviteToPlan(InviteToPlanRequest) returns (InviteToPlanResponse);
   // Takes someone out of the plan (host and co-hosts; only the host removes
   // a co-host). Errors: PLAN_NOT_FOUND, NOT_A_HOST, PARTICIPANT_NOT_FOUND,
@@ -255,15 +256,13 @@ service PlanService {
   rpc LeavePlan(LeavePlanRequest) returns (LeavePlanResponse);
   // Makes a participant a co-host or a guest again, or hands the plan over
   // (role HOST: the previous host becomes a co-host). Host only.
-  // Errors: PLAN_NOT_FOUND, NOT_THE_HOST, PARTICIPANT_NOT_FOUND, ROLE_INVALID,
-  // RATE_LIMITED.
+  // Errors: PLAN_NOT_FOUND, NOT_THE_HOST, PARTICIPANT_NOT_FOUND, RATE_LIMITED.
   rpc SetPlanRole(SetPlanRoleRequest) returns (SetPlanRoleResponse);
   // RSVP: going, maybe or declined, with a short comment. When the plan is
   // full, GOING puts the caller on the waitlist; a place that frees up goes
   // to whoever has waited longest. The host is told (collapsed per plan).
-  // Errors: PLAN_NOT_FOUND, PLAN_CANCELLED, PLAN_OVER, RSVP_INVALID,
-  // HOST_IS_GOING (the host cannot decline their own plan), COMMENT_TOO_LONG,
-  // RATE_LIMITED.
+  // Errors: PLAN_NOT_FOUND, PLAN_CANCELLED, PLAN_OVER, HOST_IS_GOING (the
+  // host cannot decline their own plan), COMMENT_TOO_LONG, RATE_LIMITED.
   rpc RespondToPlan(RespondToPlanRequest) returns (RespondToPlanResponse);
 
   // Adds something to bring (持ち物) or to do (やること). Anyone going.
@@ -286,9 +285,8 @@ service PlanService {
   // Errors: PLAN_NOT_FOUND, NOT_GOING, TITLE_REQUIRED, TITLE_TOO_LONG,
   // AMOUNT_INVALID, CURRENCY_INVALID, PAYER_NOT_IN_PLAN, PAYER_NOT_GOING,
   // SHARES_REQUIRED, SHARE_NOT_IN_PLAN, SHARE_NOT_GOING, SHARE_DUPLICATE,
-  // SHARES_INVALID (exact amounts do not
-  // add up, or a weight is not positive), SPLIT_METHOD_REQUIRED,
-  // TOO_MANY_EXPENSES, RATE_LIMITED.
+  // SHARES_INVALID (exact amounts do not add up, or a weight is not
+  // positive), SPLIT_METHOD_REQUIRED, TOO_MANY_EXPENSES, RATE_LIMITED.
   rpc AddExpense(AddExpenseRequest) returns (AddExpenseResponse);
   // Replaces an expense (the person who recorded it, the payer or a host).
   // Errors: EXPENSE_NOT_FOUND, NOT_ALLOWED, and the errors of AddExpense.
@@ -763,7 +761,7 @@ message Settlement {
   // Always `to_user_id`: the receiver confirms.
   string recorded_by_user_id = 7;
   google.protobuf.Timestamp created_at = 8;
-  // Set when the transfer was taken back; it no longer counts then.
+  // Set when the transfer was taken back; it does not count then.
   google.protobuf.Timestamp removed_at = 9;
   string removed_by_user_id = 10;
 }
@@ -817,8 +815,8 @@ message RemoveSettlementResponse {}
 // invited and, when the poll is open to friends, any friend of the creator
 // who has its link (`short_id`).
 service PollService {
-  // Errors: TITLE_REQUIRED, TITLE_TOO_LONG, DESCRIPTION_TOO_LONG,
-  // SLOTS_REQUIRED, TOO_MANY_SLOTS (more than 30), SLOT_INVALID,
+  // Creates a poll with its candidate slots and invites friends to it.
+  // Errors: TITLE_REQUIRED, TITLE_TOO_LONG, DESCRIPTION_TOO_LONG, SLOT_INVALID,
   // SLOT_DUPLICATE, DEADLINE_INVALID, TIME_ZONE_INVALID, NOT_FRIENDS,
   // TOO_MANY_PARTICIPANTS, RATE_LIMITED.
   rpc CreatePoll(CreatePollRequest) returns (CreatePollResponse);
@@ -865,13 +863,13 @@ service PollService {
   // invite them again. (Through the link of an open poll they can still come
   // back by themselves.) Errors: POLL_NOT_FOUND, CREATOR_CANNOT_LEAVE.
   rpc LeavePoll(LeavePollRequest) returns (LeavePollResponse);
-  // Takes someone out of a poll, with their answers (creator only). They no
-  // longer see it, not even through its link, unless invited again.
+  // Takes someone out of a poll, with their answers (creator only). The poll
+  // is gone for them, even through its link, unless they are invited again.
   // Errors: POLL_NOT_FOUND, NOT_THE_CREATOR, PARTICIPANT_NOT_FOUND,
   // CANNOT_REMOVE_CREATOR, RATE_LIMITED.
   rpc RemovePollParticipant(RemovePollParticipantRequest) returns (RemovePollParticipantResponse);
-  // Nudges the invited people who have not answered (creator only, at most
-  // once every 12 hours per poll; the server also does it once by itself).
+  // Nudges the invited people who have not answered (creator only, limited
+  // per poll; the server also does it once by itself).
   // Errors: POLL_NOT_FOUND, NOT_THE_CREATOR, POLL_NOT_OPEN, RATE_LIMITED.
   rpc RemindPollParticipants(RemindPollParticipantsRequest) returns (RemindPollParticipantsResponse);
 }
@@ -977,7 +975,7 @@ message CreatePollRequest {
   string title = 1;
   // At most 1000 characters.
   string description = 2;
-  // 1 to 30 candidates, each once.
+  // Each candidate once.
   repeated PollSlotInput slots = 3 [
     (buf.validate.field).repeated = {
       min_items: 1
@@ -1133,10 +1131,11 @@ service AnniversaryService {
   // TOO_MANY_SHARED, NOT_FRIENDS, TOO_MANY_COUNTDOWNS, TOO_MANY_PINNED (more
   // than 3 on the profile), RATE_LIMITED.
   rpc CreateCountdown(CreateCountdownRequest) returns (CreateCountdownResponse);
-  // Errors: COUNTDOWN_NOT_FOUND (also for someone else's), and the errors of
-  // CreateCountdown.
+  // Changes a countdown of the caller's; sharing is replaced together with
+  // `shared_with_ids`. Errors: COUNTDOWN_NOT_FOUND (also for someone else's),
+  // and the errors of CreateCountdown.
   rpc UpdateCountdown(UpdateCountdownRequest) returns (UpdateCountdownResponse);
-  // Errors: COUNTDOWN_NOT_FOUND.
+  // Deletes a countdown of the caller's. Errors: COUNTDOWN_NOT_FOUND.
   rpc DeleteCountdown(DeleteCountdownRequest) returns (DeleteCountdownResponse);
   // One countdown: the caller's own, one shared with them, or one a friend
   // pinned to their profile. Errors: COUNTDOWN_NOT_FOUND.
@@ -1158,8 +1157,9 @@ service AnniversaryService {
   // Accepts or declines a couple invitation addressed to the caller.
   // Declining removes it without telling the sender. Accepting withdraws the
   // invitations either of the two still had out to other people.
-  // Errors: ANNIVERSARY_NOT_FOUND (also when the sender is no longer free:
-  // the invitation is gone, as if withdrawn), ALREADY_IN_COUPLE (the caller is).
+  // Errors: ANNIVERSARY_NOT_FOUND (also when the sender has paired up with
+  // someone else meanwhile: the invitation is gone, as if withdrawn),
+  // ALREADY_IN_COUPLE (the caller is).
   rpc RespondCoupleInvite(RespondCoupleInviteRequest) returns (RespondCoupleInviteResponse);
   // Changes a counter; either of the two may. `show_on_profile` is the
   // caller's own choice: a couple counter appears on both profiles only when
@@ -1177,7 +1177,9 @@ service AnniversaryService {
   // Birthdays of the friends who share theirs, next one first. Read-only:
   // birthdays come from the account. Only the month and the day are shared.
   rpc ListBirthdays(ListBirthdaysRequest) returns (ListBirthdaysResponse);
+  // The caller's settings of this domain.
   rpc GetPlansSettings(GetPlansSettingsRequest) returns (GetPlansSettingsResponse);
+  // Changes the settings present in the request; the others keep their value.
   rpc UpdatePlansSettings(UpdatePlansSettingsRequest) returns (UpdatePlansSettingsResponse);
 }
 
@@ -1492,8 +1494,12 @@ message PlansEvent {
     FreeAnswer free_answer = 2;
     // A plan the recipient is in changed (or they were invited / removed).
     PlanChanged plan_changed = 3;
+    // Someone in a plan the recipient is in answered; carries the new counts.
     PlanRsvpChanged plan_rsvp_changed = 4;
+    // A checklist item of such a plan was added, changed or removed.
     ChecklistChanged checklist_changed = 5;
+    // An expense of such a plan was added, changed or removed, or a transfer
+    // was marked as done or taken back.
     ExpensesChanged expenses_changed = 6;
     // A poll the recipient takes part in changed: live tallies.
     PollChanged poll_changed = 7;
@@ -1517,7 +1523,7 @@ enum PlanChange {
   PLAN_CHANGE_CANCELLED = 3;
   // People were invited, removed or left, or roles changed.
   PLAN_CHANGE_PARTICIPANTS = 4;
-  // The recipient is no longer in the plan, or the plan is gone.
+  // The recipient is out of the plan, or the plan is gone.
   PLAN_CHANGE_REMOVED = 5;
 }
 

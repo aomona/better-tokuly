@@ -1,0 +1,4 @@
+.mock.log
+result
+result-*
+.direnv/

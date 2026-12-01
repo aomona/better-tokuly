@@ -11,7 +11,7 @@
 # `POST /hooks/live/auth` for every publisher, every viewer, every download
 # from the playback server and every call to its own control API. The live
 # domain answers from its database (`backend/crates/live/src/hooks.rs`,
-# `docs/events/live.md`).
+# `docs/domains/live.md`).
 
 ###############################################
 # General

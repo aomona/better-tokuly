@@ -12,7 +12,7 @@ const REREAD_SPREAD_MS = 2_000;
 /**
  * Reads the queries under `keys` again, and a read already in flight does
  * not count: it may have been answered before what the caller knows changed
- * (`docs/realtime-consistency.md`, rule 1). TanStack Query would join that
+ * (`docs/domains/realtime.md#client-contract`, rule 1). TanStack Query would join that
  * read when the query has no data yet, so it is cancelled and replaced here;
  * whoever waited on it gets the new answer. Queries on screen are read at
  * once, the others are marked stale and read when they are next shown.

@@ -178,7 +178,7 @@ export const CommunityFields = withForm({
               namespace={NS}
               label={t("form.tags")}
               hint={t("form.tagsHint")}
-              placeholder="#テニス #初心者歓迎"
+              placeholder={t("examples.communityTags")}
             />
           )}
         </form.AppField>

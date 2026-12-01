@@ -16,7 +16,7 @@ import type { HangoutBoard, ParticipantPage, SpacePage } from "./queries";
  * Rooms and hangouts in the query cache: a room on its own page and on every
  * list that shows it, a hangout on its page and on the board, and what a
  * pushed `SpacesEvent` changes in them. Both go by
- * `docs/realtime-consistency.md`, rule 2: their pushes go through `pushTo`,
+ * `docs/domains/realtime.md#client-contract`, rule 2: their pushes go through `pushTo`,
  * so that a read made before a push cannot undo it (an ended room does not
  * show LIVE again, someone who left is not back on stage, a hangout the
  * person was taken out of does not come back with who is inside). What only
@@ -76,7 +76,7 @@ export function rememberSpace(queryClient: QueryClient, space: spaces.Space | un
 
 /**
  * Stores the room an answer carries (joining, a hand raised, a setting, the
- * room read again before leaving it): `docs/realtime-consistency.md`, rule 2,
+ * room read again before leaving it): `docs/domains/realtime.md#client-contract`, rule 2,
  * an answer is a read. Pass the request as it is sent: what is pushed about
  * the room while it is on its way (the room ended, someone left) is applied
  * after the answer, on the room's page, in every list that shows it, and on a

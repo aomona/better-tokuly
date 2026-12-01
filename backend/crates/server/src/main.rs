@@ -69,7 +69,7 @@ enum Command {
         action: DeadLettersAction,
     },
     /// Seal again under TOKULY_SECRET what is still sealed under
-    /// TOKULY_SECRET_PREVIOUS (docs/configuration.md, replacing the secret).
+    /// TOKULY_SECRET_PREVIOUS (docs/operate/configuration.md, replacing the secret).
     /// Prints what it did per column; safe to run again, and while the servers run.
     Rekey {
         /// For a secret that leaked: also make every two-step recovery code
@@ -78,7 +78,7 @@ enum Command {
         forget_recovery_codes: bool,
     },
     /// Everyone's sign-ins: `revoke-all` signs every account out on every
-    /// device and revokes every API and OAuth token (docs/configuration.md,
+    /// device and revokes every API and OAuth token (docs/operate/configuration.md,
     /// a leaked secret).
     Sessions {
         #[command(subcommand)]
@@ -417,7 +417,7 @@ async fn rekey(core: &Core) -> anyhow::Result<()> {
         );
     } else {
         println!(
-            "done: TOKULY_SECRET_PREVIOUS can go once the tokens made before the change no longer matter (docs/configuration.md)"
+            "done: TOKULY_SECRET_PREVIOUS can go once the tokens made before the change no longer matter (docs/operate/configuration.md)"
         );
     }
     Ok(())

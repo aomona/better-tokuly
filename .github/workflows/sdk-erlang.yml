@@ -1,0 +1,60 @@
+# SDK: Erlang: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Erlang"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/erlang/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-erlang.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/erlang/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-erlang.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-erlang:
+    name: "SDK: Erlang"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "27"
+          rebar3-version: "3"
+      # The catalog, type tables and service wrappers are generated from
+      # sdk/ir + sdk/catalog and committed (like the TypeScript SDK's gen):
+      # fail here when the committed modules drifted behind the inputs.
+      - name: Generated modules are current
+        working-directory: sdk/erlang
+        run: python3 tools/generate_erlang.py --check
+      - name: Compile
+        working-directory: sdk/erlang
+        run: rebar3 compile
+      # Unit tests plus the contract vectors mirroring sdk/contract/cases.json
+      # (in-process mock, no credentials).
+      - name: Unit and contract tests
+        working-directory: sdk/erlang
+        run: rebar3 eunit

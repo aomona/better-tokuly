@@ -1,0 +1,16 @@
+.{
+    .name = .tokuly,
+    .version = "0.1.0",
+    .fingerprint = 0x649f396297c36d09,
+    .minimum_zig_version = "0.15.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tools",
+        "examples",
+        "README.md",
+        "README.ja.md",
+    },
+}

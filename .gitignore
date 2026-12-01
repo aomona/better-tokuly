@@ -11,11 +11,17 @@ dist/
 .vite/
 *.tsbuildinfo
 backend/target/
+sdk/rust/target/
 apps/studio/src-tauri/target/
 apps/studio/src-tauri/gen/
 
 # generated code (regenerate with `pnpm proto:gen`)
 packages/api/src/gen/
+# Tokuly C++ SDK: generated at build time from sdk/ir + sdk/catalog
+# (`make -C sdk/cpp generate`); never committed, CI rebuilds it from scratch.
+sdk/cpp/include/tokuly/generated/
+sdk/cpp/build/
+sdk/cpp/build-cmake/
 # written by the web dev server and `vite build` from the route files
 apps/web/src/routeTree.gen.ts
 
@@ -51,6 +57,11 @@ coverage/
 playwright-report/
 test-results/
 
+# Scala SDK build outputs (sbt)
+sdk/scala/target/
+sdk/scala/examples/target/
+sdk/scala/project/target/
+
 # the deployment's own settings file (config/README.md)
 config/tokuly.toml
 
@@ -59,3 +70,21 @@ config/tokuly.toml
 
 # What `tokuly config example` writes before it replaces tokuly.example.toml (backend/README.md).
 tokuly.example.toml.new
+__pycache__/
+*.pyc
+
+# R SDK local install library and check/build artifacts (sdk/r/README.md).
+sdk/r/.Rlib/
+sdk/r/*.Rcheck/
+sdk/r/*.tar.gz
+
+# ocaml / dune (sdk/ocaml)
+_build/
+
+# Pascal SDK derived files (regenerate with `python3 sdk/pascal/tools/gen_pascal.py`;
+# sdk/pascal/README.md). The generator runs as the first step of the test suite,
+# and CI proves the checked-in tree stays current.
+sdk/pascal/generated/
+# Local Free Pascal build output (tests/.build, examples/.build).
+sdk/pascal/tests/.build/
+sdk/pascal/examples/.build/

@@ -2107,3 +2107,53 @@ async fn a_reset_link_works_once() {
     reset().await.expect("the link is good");
     assert_eq!(reset().await.unwrap_err().reason, "TOKEN_INVALID");
 }
+
+#[tokio::test]
+async fn a_data_export_is_listed_until_its_archive_can_be_downloaded() {
+    let app = TestApp::start(MIGRATIONS, |_core, identity, router| {
+        identity.spawn_workers();
+        identity.register(router)
+    })
+    .await;
+    let (alice, bob) = (app.user("alice").await, app.user("bob").await);
+    let list = async |user: &TestUser| {
+        let response: ListDataExportsResponse = app
+            .call("tokuly.identity.v1.AccountService/ListDataExports", Some(user), &ListDataExportsRequest::default())
+            .await
+            .unwrap();
+        response.exports
+    };
+    assert!(list(&alice).await.is_empty());
+
+    let requested: RequestDataExportResponse = app
+        .call("tokuly.identity.v1.AccountService/RequestDataExport", Some(&alice), &RequestDataExportRequest::default())
+        .await
+        .unwrap();
+    let mut export = list(&alice).await.remove(0);
+    assert_eq!(export.id, requested.export_id);
+    for _ in 0..100 {
+        if export.state.as_known() != Some(DataExportState::DATA_EXPORT_STATE_PENDING) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        export = list(&alice).await.remove(0);
+    }
+    assert_eq!(export.state.as_known(), Some(DataExportState::DATA_EXPORT_STATE_READY));
+    assert!(export.download_url.starts_with("http") && export.size_bytes > 0, "{export:?}");
+    assert!(export.completed_at.as_option().is_some() && export.expires_at.as_option().is_some());
+    let archive: serde_json::Value = reqwest::get(&export.download_url).await.unwrap().json().await.unwrap();
+    assert_eq!(archive["user_id"], alice.id.to_string());
+
+    // Only one's own exports are listed.
+    assert!(list(&bob).await.is_empty());
+
+    // Past the link's lifetime it is expired and hands out no link.
+    sqlx::query("UPDATE data_exports SET completed_at = now() - interval '8 days' WHERE id = $1::uuid")
+        .bind(&export.id)
+        .execute(&app.core.db)
+        .await
+        .unwrap();
+    let expired = list(&alice).await.remove(0);
+    assert_eq!(expired.state.as_known(), Some(DataExportState::DATA_EXPORT_STATE_EXPIRED));
+    assert!(expired.download_url.is_empty());
+}

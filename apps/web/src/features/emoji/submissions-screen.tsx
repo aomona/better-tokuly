@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { Link } from "@tanstack/react-router";
 import { emoji as emojiApi, toDate } from "@tokuly/api";
 import { emojiKeys, emojiPageParam, shortcode, toCatalogEmoji } from "@tokuly/core/emoji";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { BadgeCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -163,9 +164,10 @@ function SubmissionCard({ detail }: { detail: emojiApi.EmojiDetail }) {
             <StateChip state={detail.state} />
             {date && (
               <span className="text-xs text-ink-faint">
-                {new Intl.DateTimeFormat(i18n.language, { month: "short", day: "numeric" }).format(
-                  date,
-                )}
+                {new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+                  month: "short",
+                  day: "numeric",
+                }).format(date)}
               </span>
             )}
           </div>

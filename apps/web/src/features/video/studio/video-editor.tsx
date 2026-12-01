@@ -64,7 +64,7 @@ export function VideoEditorScreen({
 
   if (query.isPending) {
     return (
-      <Page title={t("studio.editor.pageTitle")} back="/studio" wide>
+      <Page title={t("studio.editor.pageTitle")} back="/studio/videos" wide>
         <Skeleton className="h-40 rounded-card" />
         <Skeleton className="mt-4 h-96 rounded-card" />
       </Page>
@@ -72,7 +72,7 @@ export function VideoEditorScreen({
   }
   if (query.isError || !item?.summary || !item.viewer?.isOwner) {
     return (
-      <Page title={t("studio.editor.pageTitle")} back="/studio">
+      <Page title={t("studio.editor.pageTitle")} back="/studio/videos">
         <EmptyState
           emoji="🫥"
           title={t("studio.editor.notFound")}
@@ -143,7 +143,7 @@ function Editor({
   };
 
   return (
-    <Page title={summary.title || t("studio.editor.pageTitle")} back="/studio" wide>
+    <Page title={summary.title || t("studio.editor.pageTitle")} back="/studio/videos" wide>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <aside className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
           <StatusCard
@@ -351,7 +351,7 @@ function StatusCard({
       queryClient.removeQueries({ queryKey: videoKeys.video(videoKey) });
       void queryClient.invalidateQueries({ queryKey: videoKeys.channels });
       toast.success(t("studio.toast.deleted"));
-      void navigate({ to: "/studio" });
+      void navigate({ to: "/studio/videos" });
     },
     onError: (error) => {
       setDeleting(false);

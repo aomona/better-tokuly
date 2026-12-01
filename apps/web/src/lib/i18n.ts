@@ -1,10 +1,21 @@
-import { type Language, normalizeLanguage } from "@tokuly/i18n/language";
+import { i18nextPluralLocales } from "@tokuly/i18n/i18next";
+import {
+  applyDocumentLanguage,
+  type Language,
+  normalizeLanguage,
+  SUPPORTED_LANGUAGES,
+} from "@tokuly/i18n/language";
 import {
   loadNamespace as loadShared,
   type Namespace,
   NAMESPACES as SHARED,
 } from "@tokuly/i18n/load";
-import { type BackendModule, createInstance, type i18n as I18n, type Resource } from "i18next";
+import {
+  type BackendModule,
+  createInstance,
+  type i18n as I18n,
+  type ResourceLanguage,
+} from "i18next";
 import { initReactI18next } from "react-i18next";
 
 import { loadNow } from "./load-module";
@@ -66,36 +77,39 @@ const backend: BackendModule = {
   },
 };
 
-/**
- * The server renders any page in either language, so it holds every string:
- * the root route waits for `loadAllStrings()` before the first render.
- */
-let everything: Resource | undefined;
-let loadingEverything: Promise<void> | undefined;
-export function loadAllStrings(): Promise<void> {
-  loadingEverything ??= (async () => {
-    const folder = "../i18n/ja/";
-    const own = Object.keys(OWN)
-      .filter((path) => path.startsWith(folder))
-      .map((path) => path.slice(folder.length, -".ts".length));
-    const names = [...SHARED, ...own].sort();
-    const resources: Resource = {};
-    for (const language of ["ja", "en"] as const) {
-      const loaded = await Promise.all(names.map((name) => loadNamespace(language, name)));
-      resources[language] = Object.fromEntries(names.map((name, i) => [name, loaded[i] ?? {}]));
-    }
-    everything = resources;
-    for (const [language, namespaces] of Object.entries(resources)) {
-      for (const [name, strings] of Object.entries(namespaces)) {
-        i18n.addResourceBundle(language, name, strings);
+const serverStrings = new Map<Language, ResourceLanguage>();
+const pendingStrings = new Map<Language, Promise<void>>();
+
+const ownNamespacePrefix = "../i18n/en/";
+const namespaces = [
+  ...SHARED,
+  ...Object.keys(OWN)
+    .filter((path) => path.startsWith(ownNamespacePrefix))
+    .map((path) => path.slice(ownNamespacePrefix.length, -".ts".length)),
+];
+
+/** Unchanging resource bundles can be shared across SSR requests. Instances cannot. */
+export function loadAllStrings(language: Language = "ja"): Promise<void> {
+  if (serverStrings.has(language)) return Promise.resolve();
+  const pending =
+    pendingStrings.get(language) ??
+    (async () => {
+      const entries = await Promise.all(
+        namespaces.map(async (name) => [name, await loadNamespace(language, name)] as const),
+      );
+      serverStrings.set(language, Object.fromEntries(entries));
+      // Some code outside React uses the server's historical Japanese default instance.
+      if (language === "ja") {
+        for (const [name, strings] of entries) i18n.addResourceBundle(language, name, strings);
       }
-    }
-  })();
-  return loadingEverything;
+    })().finally(() => pendingStrings.delete(language));
+  pendingStrings.set(language, pending);
+  return pending;
 }
 
 const OPTIONS = {
-  fallbackLng: "ja",
+  fallbackLng: false,
+  load: "currentOnly",
   defaultNS: "common",
   interpolation: { escapeValue: false },
   returnNull: false,
@@ -103,15 +117,19 @@ const OPTIONS = {
 
 /** The server's instance for one request (after `loadAllStrings()`). */
 export function createI18n(language: Language): I18n {
-  if (!everything) throw new Error("loadAllStrings() has not finished");
-  return createServerI18n(language, everything);
+  const resources = serverStrings.get(language);
+  if (!resources) throw new Error("loadAllStrings() has not finished");
+  return createServerI18n(language, resources);
 }
 
-function createServerI18n(language: Language, resources: Resource): I18n {
+function createServerI18n(language: Language, resources: ResourceLanguage): I18n {
   const instance = createInstance();
-  void instance
-    .use(initReactI18next)
-    .init({ ...OPTIONS, resources, lng: language, initAsync: false });
+  void instance.use(i18nextPluralLocales).init({
+    ...OPTIONS,
+    resources: { [language]: resources },
+    lng: language,
+    initAsync: false,
+  });
   return instance;
 }
 
@@ -133,12 +151,10 @@ function createBrowserI18n(language: Language): I18n {
   const instance = createInstance();
   void instance
     .use(backend)
+    .use(i18nextPluralLocales)
     .use(initReactI18next)
     .init({
       ...OPTIONS,
-      // i18next fetches every fallback language's chunk next to the shown one; English has
-      // every Japanese key (`src/i18n/strings.test.ts`), so the browser needs only its own.
-      fallbackLng: false,
       lng: language,
       ns: ALWAYS,
       partialBundledLanguages: true,
@@ -155,6 +171,9 @@ function createBrowserI18n(language: Language): I18n {
         return defaultValue ?? missing.slice(separator + 1);
       },
     });
+  instance.on("languageChanged", (next) => {
+    applyDocumentLanguage(document.documentElement, normalizeLanguage(next));
+  });
   window.addEventListener("online", () => {
     for (const name of notArrived) {
       const [missingLanguage = "", namespace = ""] = name.split("|");
@@ -182,6 +201,7 @@ export function namespacesOf(keys: readonly string[]): string[] {
 }
 
 export function setLanguage(language: Language): void {
+  if (!SUPPORTED_LANGUAGES.includes(language)) return;
   // Remembered for the next page the server renders; the page itself changes at once.
   void loadNow(() => import("./cookies")).then(
     ({ writeCookie }) =>
@@ -194,7 +214,6 @@ export function setLanguage(language: Language): void {
       }),
     () => {},
   );
-  document.documentElement.lang = language;
   void i18n.changeLanguage(language);
 }
 

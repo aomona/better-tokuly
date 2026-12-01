@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { geo, toMillis } from "@tokuly/api";
 import { decodePolyline } from "@tokuly/core/map";
 import { pushAfter } from "@tokuly/core/query";
+import { formatterLocale } from "@tokuly/i18n/language";
 import { Bike, Car, Footprints, Navigation, Plus, Search, TrainFront } from "lucide-react";
 import { type ComponentType, useState } from "react";
 import { toast } from "sonner";
@@ -86,9 +87,10 @@ function useEta(): (trip: geo.Trip, now: number) => { left: string; clock: strin
           : t("trips.hoursLeft", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
     return {
       left,
-      clock: new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit" }).format(
-        eta,
-      ),
+      clock: new Intl.DateTimeFormat(formatterLocale(i18n.language, Intl.DateTimeFormat), {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(eta),
     };
   };
 }

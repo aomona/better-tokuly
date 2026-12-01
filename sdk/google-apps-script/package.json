@@ -1,0 +1,15 @@
+{
+  "name": "tokuly-gas-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tokuly SDK for Google Apps Script (Tier 3 transport binding)",
+  "type": "module",
+  "scripts": {
+    "generate": "node tools/generate.mjs",
+    "generate:check": "node tools/generate.mjs --check",
+    "test": "node --test test/contract_test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

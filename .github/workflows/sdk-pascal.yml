@@ -1,0 +1,49 @@
+# SDK: Pascal client: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Pascal client"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/pascal/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-pascal.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/pascal/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-pascal.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-pascal:
+    name: "SDK: Pascal client"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Free Pascal
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fpc
+      # The derived files (sdk/pascal/generated) are not committed: regenerate
+      # them from the current sdk/catalog and sdk/ir, then prove the
+      # checked-in tree is current (nothing tracked may change).
+      - name: Regenerate from the current catalog/IR
+        working-directory: sdk/pascal
+        run: python3 tools/gen_pascal.py
+      - name: Checked-in tree is current
+        run: git diff --exit-code -- sdk/pascal
+      # Full contract coverage against sdk/contract/cases.json: mock-transport
+      # suite, live suite over real HTTP, recorded-request verification.
+      - name: Contract tests
+        working-directory: sdk/pascal
+        run: python3 tests/run_contract_tests.py

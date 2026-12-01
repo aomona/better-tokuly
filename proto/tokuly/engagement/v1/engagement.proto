@@ -177,6 +177,8 @@ message CommentInContext {
   SubjectPreview subject = 2;
 }
 
+// Comments and replies on any subject, as seen by readers and written by
+// signed-in users.
 service CommentService {
   // Top-level comments of a subject. The first page starts with the pinned
   // comment, if any. The caller's own comments that are held or hidden are
@@ -215,8 +217,9 @@ service CommentService {
   // parent), COMMENT_NOT_PUBLISHED (failed precondition: the parent is held
   // or hidden), COMMENTS_DISABLED (failed precondition), COMMENT_EMPTY,
   // COMMENT_TOO_LONG, TOO_MANY_MENTIONS, ATTACHMENT_CONFLICT,
-  // TIMESTAMP_INVALID, STAMP_NOT_USABLE, ASSET_NOT_FOUND, ASSET_NOT_READY,
-  // ASSET_FAILED, ASSET_WRONG_PURPOSE, ASSET_NOT_IMAGE, CHANNEL_NOT_FOUND,
+  // TIMESTAMP_INVALID, STAMP_NOT_USABLE (the stamp domain's), ASSET_NOT_FOUND,
+  // ASSET_NOT_READY, ASSET_FAILED, ASSET_WRONG_PURPOSE, ASSET_NOT_IMAGE (the
+  // media domain's, for the image), CHANNEL_NOT_FOUND,
   // DUPLICATE_COMMENT (already exists: the same comment was just posted
   // here), RATE_LIMITED.
   rpc CreateComment(CreateCommentRequest) returns (CreateCommentResponse);
@@ -315,8 +318,8 @@ message CreateCommentRequest {
   string text = 3;
   // A stamp the caller may send (see tokuly.stamp.v1).
   string stamp_id = 4;
-  // An uploaded image of the caller, purpose COMMENT_IMAGE (uploads made as
-  // NOTE_IMAGE or CHAT_IMAGE, what comments used before, are still taken).
+  // An uploaded image of the caller, purpose COMMENT_IMAGE (also taken:
+  // NOTE_IMAGE and CHAT_IMAGE).
   string image_asset_id = 5;
   // A moment of the video, in seconds from its start.
   optional int32 timestamp_seconds = 6;
@@ -691,6 +694,8 @@ message ReactionSettings {
   bool sensitive_emoji = 2;
 }
 
+// Likes, dislikes and emoji reactions on any subject, and the owner's
+// settings for them.
 service ReactionService {
   // Reacts to a subject. On a subject that takes one reaction per person,
   // it replaces the caller's previous reaction. On one that takes several,
@@ -837,6 +842,8 @@ message Bookmark {
   google.protobuf.Timestamp saved_at = 2;
 }
 
+// The caller's private saved subjects and the collections they sort them
+// into.
 service BookmarkService {
   // Saves a subject. With a collection it is added there and to the default
   // collection; without one, to the default collection only. Saving what is
@@ -991,6 +998,7 @@ message ShareTargetCount {
   int64 count = 2;
 }
 
+// Engagement numbers of subjects, and shares.
 service EngagementService {
   // Counts and the caller's own reaction and bookmark for one subject.
   //
@@ -1000,7 +1008,7 @@ service EngagementService {
   // The same for up to 100 subjects at once, e.g. the items of a feed page.
   // Subjects the caller cannot see are left out of the result.
   //
-  // Public. Errors: TOO_MANY_SUBJECTS, UNSUPPORTED_SUBJECT.
+  // Public. Errors: UNSUPPORTED_SUBJECT.
   rpc BatchGetEngagement(BatchGetEngagementRequest) returns (BatchGetEngagementResponse);
 
   // Records that the caller shared a subject and returns the link to share.
@@ -1027,7 +1035,6 @@ message GetEngagementResponse {
 }
 
 message BatchGetEngagementRequest {
-  // At most 100.
   repeated tokuly.common.v1.SubjectRef subjects = 1 [
     (buf.validate.field).repeated.max_items = 100,
     (tokuly.common.v1.reason) = "TOO_MANY_SUBJECTS"
@@ -1110,6 +1117,8 @@ message Report {
   google.protobuf.Timestamp resolved_at = 9;
 }
 
+// Reports to the moderation team, which handles them in
+// `tokuly.admin.v1.ModerationService`.
 service ReportService {
   // Reports a subject — content, a comment (`SUBJECT_TYPE_COMMENT`) or a
   // user (`SUBJECT_TYPE_USER`, by UUID or handle) — to the moderation team.

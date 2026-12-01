@@ -364,7 +364,7 @@ pub struct SubjectDeleted {
 /// it, is announced when that time is over: until then the comments on it
 /// are reportable too. The domain's own deletion event, if it has one, is
 /// emitted as before: that one carries what its consumers need (owner,
-/// audience, reason). Rules: `docs/events.md`.
+/// audience, reason). Rules: `docs/develop/backend/cross-domain.md`.
 pub async fn subject_deleted<'e, E: PgExecutor<'e>>(
     executor: E,
     subject_type: SubjectType,

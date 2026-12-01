@@ -1,0 +1,9 @@
+import {
+  "tokuly/tokulysdk",
+  "moonbitlang/core/builtin",
+  "moonbitlang/core/json",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")

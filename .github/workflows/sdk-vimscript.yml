@@ -1,0 +1,45 @@
+# SDK: Vim script: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Vim script"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/vimscript/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-vimscript.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/vimscript/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-vimscript.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-vimscript:
+    name: "SDK: Vim script"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # generated/catalog.vim is committed (a Vim plugin has no build step);
+      # it must match what tools/generate.py produces from sdk/catalog.
+      - run: python3 tools/generate.py --check
+        working-directory: sdk/vimscript
+      - run: git diff --exit-code -- sdk/vimscript/generated
+      - run: python3 test/contract.py
+        working-directory: sdk/vimscript

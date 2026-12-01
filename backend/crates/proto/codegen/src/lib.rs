@@ -14,7 +14,7 @@
 //! traits and, behind the `client` feature, clients, with the imported
 //! packages' types named in their own crates (`extern_path`), and
 //! `protovalidate-buffa` turns the `buf.validate` rules into `Validate`
-//! impls (docs/validation.md).
+//! impls (docs/develop/validation.md).
 use std::{
     env,
     fmt::Write as _,

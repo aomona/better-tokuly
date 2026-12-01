@@ -1,0 +1,45 @@
+# SDK: PowerShell: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: PowerShell"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/powershell/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-powershell.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/powershell/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-powershell.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-powershell:
+    name: "SDK: PowerShell"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # GitHub-hosted ubuntu runners ship PowerShell 7 (pwsh) preinstalled.
+      - name: Contract tests (offline mock, no credentials)
+        run: pwsh -NoProfile -File sdk/powershell/tests/Contract.Tests.ps1
+      - name: Regenerate from the catalog
+        run: pwsh -NoProfile -File sdk/powershell/tools/Generate.ps1
+      - name: Generated output is current
+        run: git diff --exit-code -- sdk/powershell/Generated

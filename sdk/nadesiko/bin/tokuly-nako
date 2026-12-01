@@ -1,0 +1,142 @@
+#!/usr/bin/env node
+/**
+ * tokuly-nako — Tier 3 CLI for the Tokuly API (Connect JSON / protoJSON).
+ *
+ * Calls any RPC in the generated catalog without hand-written per-method code.
+ * It talks to a real Tokuly endpoint (or the local contract mock for smoke tests):
+ *
+ *   tokuly-nako --service tokuly.identity.v1.AuthService \
+ *               --method GetAuthCapabilities \
+ *               --body '{}' [--token TOKEN] [--stream] [--timeout-ms 10000]
+ *
+ * Body may be inline JSON (--body) or a file (--body-file). Unary responses
+ * print one JSON document; server-streaming prints one JSON document per
+ * line (decoded incrementally). Errors print a JSON error object to stderr
+ * (HTTP status, Connect code/message/details, x-tokuly-error reason,
+ * rawBody) and exit non-zero.
+ */
+import { readFileSync } from 'node:fs';
+import { TokulyClient, TokulyError } from '../src/client.mjs';
+import { METHODS, SERVICE_COUNT, METHOD_COUNT, DESCRIPTOR_SHA256 } from '../src/catalog.mjs';
+
+function usage(exitCode = 0) {
+  const text = `使い方: tokuly-nako --service 服務名 --method 方式名 [選択肢]
+  --base-url URL      接続先 (既定: TOKULY_BASE_URL の値、なければ http://127.0.0.1:8080)
+  --service NAME      服務名 (例: tokuly.identity.v1.AuthService)
+  --method NAME       方式名 (例: SignIn。camelCaseでも可)
+  --body JSON         要求のprotoJSON (既定: {})
+  --body-file PATH    要求JSONを納めた書類
+  --token TOKEN       搬送子 (既定: TOKULY_ACCESS_TOKEN)。「-」で標準入力から読む
+  --stream            逐次受信方式として呼ぶ (1行1件のJSONで出す)
+  --timeout-ms MS     待ち時間の上限
+  --platform NAME     x-tokuly-client 頭に載せる名
+  --list-services     服務一覧 (${SERVICE_COUNT}件) を出す
+  --list-methods SVC  服務の方式一覧を出す
+  --help              この案内
+例:
+  tokuly-nako --service tokuly.identity.v1.AuthService --method GetAuthCapabilities --body '{}'
+`;
+  process.stdout.write(text);
+  process.exit(exitCode);
+}
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg.startsWith('--')) throw new Error(`未知の指定: ${arg} (--help で案内)`);
+    const key = arg.slice(2);
+    if (key === 'help' || key === 'stream' || key === 'list-services') {
+      out[key] = true;
+      continue;
+    }
+    const value = argv[i + 1];
+    if (value === undefined || value.startsWith('--')) throw new Error(`--${key} には値が必要 (--help で案内)`);
+    out[key] = value;
+    i += 1;
+  }
+  return out;
+}
+
+async function readToken(value) {
+  if (value === undefined) return process.env.TOKULY_ACCESS_TOKEN || undefined;
+  if (value === '-') {
+    let text = '';
+    for await (const chunk of process.stdin) text += chunk;
+    return text.trim() || undefined;
+  }
+  return value;
+}
+
+function resolveMethod(service, method) {
+  const direct = METHODS[`${service}/${method}`];
+  if (direct) return direct;
+  for (const [key, entry] of Object.entries(METHODS)) {
+    if (key.startsWith(`${service}/`) && entry.camelName === method) return entry;
+  }
+  throw new Error(`未知の方式: ${service}/${method}`);
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) usage(0);
+  if (args['list-services']) {
+    const names = [...new Set(Object.values(METHODS).map((m) => m.service))].sort();
+    for (const name of names) console.log(name);
+    console.error(`# ${names.length} services / descriptor ${DESCRIPTOR_SHA256.slice(0, 12)}…`);
+    return;
+  }
+  if (args['list-methods']) {
+    const prefix = `${args['list-methods']}/`;
+    let count = 0;
+    for (const [key, entry] of Object.entries(METHODS)) {
+      if (key.startsWith(prefix)) {
+        console.log(`${entry.name}\t${entry.kind}\t${entry.path}`);
+        count += 1;
+      }
+    }
+    if (count === 0) throw new Error(`未知の服務: ${args['list-methods']}`);
+    console.error(`# ${count} methods`);
+    return;
+  }
+  if (!args.service || !args.method) usage(2);
+  const entry = resolveMethod(args.service, args.method);
+
+  let bodyText = args.body ?? '{}';
+  if (args['body-file']) bodyText = readFileSync(args['body-file'], 'utf8');
+  let body;
+  try {
+    body = JSON.parse(bodyText);
+  } catch {
+    throw new Error('--body は JSON で書くこと');
+  }
+
+  const client = new TokulyClient({
+    baseUrl: args['base-url'] ?? process.env.TOKULY_BASE_URL ?? 'http://127.0.0.1:8080',
+    accessToken: await readToken(args.token),
+    timeoutMs: args['timeout-ms'] !== undefined ? Number(args['timeout-ms']) : undefined,
+    clientPlatform: args.platform,
+  });
+
+  const wantStream = Boolean(args.stream) || entry.kind === 'server_streaming';
+  try {
+    if (wantStream) {
+      for await (const message of client.callStream(entry.service, entry.name, body)) {
+        console.log(JSON.stringify(message));
+      }
+    } else {
+      console.log(JSON.stringify(await client.call(entry.service, entry.name, body)));
+    }
+  } catch (error) {
+    if (error instanceof TokulyError) {
+      process.stderr.write(`${JSON.stringify(error.toJSON())}\n`);
+      process.exit(3);
+    }
+    throw error;
+  }
+}
+
+main().catch((error) => {
+  process.stderr.write(`tokuly-nako: ${error?.message ?? error}\n`);
+  process.exit(1);
+});

@@ -4,7 +4,7 @@
 //!
 //! What runs is the approved copy (`live_*`), taken from the draft at the
 //! moment of approval, so an edit is reviewed before anyone sees it. The
-//! bridge itself runs in the clients (`docs/miniapps.md`): the server keeps
+//! bridge itself runs in the clients (`docs/develop/miniapps.md`): the server keeps
 //! the manifest, its review and what each person granted.
 use std::{collections::HashSet, time::Duration};
 

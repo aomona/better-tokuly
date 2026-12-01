@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Tokuly.Sdk</RootNamespace>
+    <AssemblyName>Tokuly.Sdk</AssemblyName>
+    <Version>0.1.0</Version>
+    <Authors>Tokuly</Authors>
+    <Company>Tokuly</Company>
+    <PackageId>Tokuly.Sdk</PackageId>
+    <Title>Tokuly SDK for .NET</Title>
+    <Description>Typed .NET client for the Tokuly API. Generated protobuf message types with a Connect-protocol transport (unary + server streaming).</Description>
+    <PackageTags>tokuly;sdk;connect;protobuf</PackageTags>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.36.2" />
+  </ItemGroup>
+
+  <!-- Generated sources (Services + protobuf Messages) are produced at build
+       time by tools/generate.sh and are not committed. Fail fast with
+       instructions instead of hundreds of missing-type errors. -->
+  <Target Name="CheckGeneratedSources" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <GeneratedSources Include="Generated/**/*.g.cs" />
+    </ItemGroup>
+    <Error Condition="@(GeneratedSources->Count()) == 0"
+           Text="Generated sources are missing: run `bash tools/generate.sh` from sdk/csharp first (see README.md &quot;Generated code&quot;)." />
+  </Target>
+
+</Project>

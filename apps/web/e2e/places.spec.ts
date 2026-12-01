@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { type Account, createAccount, expect, rpc, test } from "./support";
+import { type Account, createAccount, expect, pressInToast, rpc, test } from "./support";
 
 interface Point {
   lat: number;
@@ -339,7 +339,7 @@ test("checking in here uses the current position and lands in today's history", 
   expect(metersBetween(DEVICE, visits![0]!.center!)).toBeLessThan(100);
 
   // The toast leads to the day it belongs to.
-  await page.getByRole("button", { name: "履歴を見る" }).click();
+  await pressInToast(page.getByRole("button", { name: "履歴を見る" }));
   await expect(page).toHaveURL(/\/history\/\d{4}-\d{2}-\d{2}$/);
   await expect(page.getByTestId("day-timeline").getByRole("listitem")).toHaveCount(1);
 });

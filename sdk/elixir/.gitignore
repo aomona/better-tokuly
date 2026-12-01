@@ -1,0 +1,6 @@
+/_build/
+/deps/
+/doc/
+*.beam
+*.plt
+.DS_Store

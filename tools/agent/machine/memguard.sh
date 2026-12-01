@@ -14,7 +14,7 @@ while sleep 2; do
   # The largest build process of any kind (rustc, clippy, C/C++ compilers, linkers, Gradle, test
   # browsers), the API crate's compilation last: only one runs at a time (rustc-gate) and killing it
   # only restarts it. Victims under 1 GB are skipped unless memory is nearly gone: killing a 0.2 GB
-  # browser every five seconds (11/30) freed nothing and starved the tests while the machine hung.
+  # browser every five seconds freed nothing and starved the tests while the machine hung.
   proto=$(pgrep -f -- '--crate-name tokuly_proto ' | tr '\n' ' ')
   floor_kb=$(( available_mb < 3000 ? 0 : 1048576 ))
   pick() { ps -eo pid,rss,comm --no-headers --sort=-rss | awk -v skip=" $proto" -v floor="$floor_kb" "$1"' && $2 >= floor { if (index(skip, " " $1 " ") == 0) { print $1; exit } }'; }

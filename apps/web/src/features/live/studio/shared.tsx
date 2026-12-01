@@ -1,93 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { live, type video } from "@tokuly/api";
+import { live } from "@tokuly/api";
 import { maskSecret, maskUrl } from "@tokuly/core/live";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { create } from "zustand";
 import { EmptyState } from "#/components/ui/page";
 import { copyText } from "#/features/engagement";
-import { useMyChannels } from "#/features/video";
 import { cn } from "#/lib/cn";
 import { useTranslation } from "#/lib/use-translation";
-import { ChannelFace } from "../parts";
 
 const { StreamStatus } = live;
 
-const CHANNEL_KEY = "tokuly.live.studio.channel";
-
-function storedChannel(): string {
-  try {
-    return window.localStorage.getItem(CHANNEL_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-/** The channel the live studio works on; remembered between visits. */
-const useSelection = create<{ channelId: string }>(() => ({
-  channelId: typeof window === "undefined" ? "" : storedChannel(),
-}));
-
-export function selectLiveChannel(channelId: string): void {
-  useSelection.setState({ channelId });
-  try {
-    window.localStorage.setItem(CHANNEL_KEY, channelId);
-  } catch {
-    // Private windows may refuse storage; the choice then lasts for this visit.
-  }
-}
-
-/** The signed-in person's channels and the one the live studio works on (their choice, else the default one). */
-export function useLiveChannel() {
-  const query = useMyChannels();
-  const chosen = useSelection((state) => state.channelId);
-  const channels = query.data?.channels ?? [];
-  const channel = channels.find((candidate) => candidate.summary?.id === chosen) ?? channels[0];
-  return { query, channels, channel };
-}
-
-/** Switches between the person's channels. Renders nothing for a single channel. */
-export function LiveChannelPicker({
-  channels,
-  selectedId,
-}: {
-  channels: video.Channel[];
-  selectedId: string | undefined;
-}) {
-  const { t } = useTranslation("live");
-  if (channels.length < 2) return null;
-  return (
-    <fieldset className="scrollbar-none -mx-4 mb-4 flex min-w-0 gap-2 overflow-x-auto px-4 pb-1">
-      <legend className="sr-only">{t("studio.channelPicker")}</legend>
-      {channels.map((channel) => {
-        const summary = channel.summary;
-        if (!summary) return null;
-        const active = summary.id === selectedId;
-        return (
-          <button
-            key={summary.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => selectLiveChannel(summary.id)}
-            className={cn(
-              "flex h-11 shrink-0 items-center gap-2 rounded-full border-2 py-1 pr-4 pl-1.5 text-sm font-bold",
-              active
-                ? "border-ink bg-surface shadow-pop-sm"
-                : "border-line bg-surface text-ink-soft hover:text-ink",
-            )}
-          >
-            <ChannelFace channel={summary} />
-            <span className="max-w-32 truncate">{summary.name}</span>
-          </button>
-        );
-      })}
-    </fieldset>
-  );
-}
-
 /** Streaming needs a channel: where to make one. */
-export function NoChannel() {
+export function NoChannel({ resumeCreation = false }: { resumeCreation?: boolean }) {
   const { t } = useTranslation("live");
   return (
     <EmptyState
@@ -97,6 +22,7 @@ export function NoChannel() {
       action={
         <Link
           to="/studio/channels/new"
+          search={resumeCreation ? { resume: "live" } : undefined}
           className="pressable sticker inline-flex h-11 items-center rounded-full bg-brand px-5 font-bold text-on-brand"
         >
           {t("studio.createChannel")}

@@ -1,0 +1,32 @@
+# トクリュなでしこSDK・最小例 (単発呼出と誤り保持)
+# 動かし方 (模擬鯖あり・認証不要):
+#   1. node test/mock.mjs --port 18080
+#   2. 別の端末で ./node_modules/.bin/cnako3 examples/hello.nako3
+# 接続先を変えるとき: cnako3 examples/hello.nako3 http://api.example.invalid
+!『../nako/tokuly.nako3』を取込
+!『../nako/generated/services.nako3』を取込
+
+URL=「http://127.0.0.1:18080」
+A=コマンドライン[3]
+もしAがundefinedならば
+    # 既定の模擬鯖を使う
+違えば
+    URL=A
+ここまで
+
+URLへトクリュ接続してCに代入。
+「●対応版」と表示。
+トクリュ対応版をJSONエンコード整形して表示。
+
+「●無名のCapability取得」と表示。
+Cと{}でidentity_AuthService_GetAuthCapabilitiesしてRに代入。
+RをJSONエンコード整形して表示。
+R["capabilities"]["passkeysAvailable"]を表示。
+
+「●誤りも取りこぼさない例」と表示。
+エラー監視:
+    Cと{"handle":"rate-limited"}でidentity_AuthService_CheckHandle
+エラーならば:
+    エラーメッセージを表示。
+    「--機械可読の誤り辞--」と表示。
+    Cのトクリュ誤情報をJSONエンコード整形して表示。

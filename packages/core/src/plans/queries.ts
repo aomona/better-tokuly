@@ -69,6 +69,30 @@ export const planQueries = {
     initialPageParam: "",
     getNextPageParam: (page: PollPage) => page.nextCursor || undefined,
   }),
+  /**
+   * Every expense of a plan (they come in pages; a plan holds at most 500).
+   * `expensesChanged` pushes read it again.
+   */
+  expenses: (client: Plans, planId: string) => ({
+    queryKey: keys.expenses(planId),
+    queryFn: async (): Promise<plans.Expense[]> => {
+      const expenses: plans.Expense[] = [];
+      let cursor = "";
+      do {
+        const page = await client().listExpenses({ planId, page: { limit: 100, cursor } });
+        expenses.push(...page.expenses);
+        cursor = page.page?.nextCursor ?? "";
+      } while (cursor);
+      return expenses;
+    },
+  }),
+
+  /** Where everyone stands per currency, the transfers that settle it, and the transfers recorded. */
+  split: (client: Plans, planId: string) => ({
+    queryKey: keys.split(planId),
+    queryFn: () => client().getSplit({ planId }),
+  }),
+
   /** Everything dated in `month` (`YYYY-MM`), its days on `zone`'s clock. */
   calendar: (client: Calendars, month: string, zone: string) => ({
     queryKey: keys.calendar(month),

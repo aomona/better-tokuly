@@ -45,7 +45,7 @@ exceptions = [
   { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
   { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
   # Time zone boundaries (tokuly-geo), ODbL data from OpenStreetMap: attributed in
-  # docs/third-party.md.
+  # docs/operate/third-party.md.
   { crate = "tzf-dist", allow = ["ODbL-1.0"] },
 ]
 

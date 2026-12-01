@@ -1,0 +1,17 @@
+# Generated at build time by `perl script/generate.pl` from the
+# compiler-validated specs in sdk/ir/api.json and sdk/catalog/rpcs.json.
+# They are never committed: the build (Makefile.PL) and CI regenerate them,
+# and t/catalog.t verifies the generated surface against the catalog.
+/lib/Tokuly/Catalog.pm
+/lib/Tokuly/Schema.pm
+/lib/Tokuly/Services/
+
+# ExtUtils::MakeMaker build output (never committed).
+/Makefile
+/Makefile.old
+/MANIFEST
+/MANIFEST.bak
+/MYMETA.*
+/blib/
+/pm_to_blib
+/*.tar.gz

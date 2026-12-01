@@ -1,0 +1,358 @@
+#!/bin/sh
+# tokuly-stream — server-streaming Connect JSON RPC for the Tokuly Nix SDK.
+#
+# Usage:
+#   tokuly-stream --base-url URL [--token TOK | --token-cmd CMD]
+#     [--timeout SECS] [--client NAME] [--header "Name: value"]...
+#     [--header-file FILE] [--error-file FILE] Service/Method [request.json|-]
+#
+# Performs POST {baseUrl}/{Service}/{Method} with
+# Content-Type: application/connect+json. The request is framed as a single
+# data envelope plus an end-stream marker; the response is decoded envelope
+# by envelope and each message is printed to stdout as one compact JSON
+# object the moment its frame completes — the stream is never buffered whole
+# (streaming, not "download then parse").
+#
+# stdout: one compact protoJSON message per line (success frames only).
+# stderr: tokuly-stream: error <json> on end-frame errors, HTTP errors or
+#         transport failures. The error object preserves httpStatus, code,
+#         message, details, reason (x-tokuly-error), headers, rawBody for
+#         non-JSON bodies, and deliveredMessages (frames already emitted).
+#
+# Exit codes: 0 clean end-of-stream · 1 Connect/application error ·
+#             2 usage/transport error (incl. truncated streams).
+# Runtime deps: curl, python3 (stdlib only). No jq required.
+set -u
+
+PROG=tokuly-stream
+BASE_URL=""
+TOKEN="${TOKULY_ACCESS_TOKEN:-}"
+TOKEN_CMD="${TOKULY_TOKEN_CMD:-}"
+TIMEOUT=30
+CLIENT_NAME="tokuly-nix/0.1.0"
+HEADER_FILE=""
+ERROR_FILE=""
+EXTRA_HEADERS=""
+SERVICE_METHOD=""
+REQUEST_SRC=""
+
+usage() {
+  sed -n '2,/^$/p' "$0" | sed 's/^# \?//'
+  echo "Run '$PROG --help' for full usage." >&2
+}
+
+fail() { echo "$PROG: error: $1" >&2; exit 2; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --help|-h) usage; exit 0 ;;
+    --base-url) [ $# -ge 2 ] || fail "--base-url needs a value"; BASE_URL="$2"; shift 2 ;;
+    --token) [ $# -ge 2 ] || fail "--token needs a value"; TOKEN="$2"; shift 2 ;;
+    --token-cmd) [ $# -ge 2 ] || fail "--token-cmd needs a value"; TOKEN_CMD="$2"; shift 2 ;;
+    --timeout) [ $# -ge 2 ] || fail "--timeout needs a value"; TIMEOUT="$2"; shift 2 ;;
+    --client) [ $# -ge 2 ] || fail "--client needs a value"; CLIENT_NAME="$2"; shift 2 ;;
+    --header) [ $# -ge 2 ] || fail "--header needs a value"; EXTRA_HEADERS="${EXTRA_HEADERS}
+$2"; shift 2 ;;
+    --header-file) [ $# -ge 2 ] || fail "--header-file needs a value"; HEADER_FILE="$2"; shift 2 ;;
+    --error-file) [ $# -ge 2 ] || fail "--error-file needs a value"; ERROR_FILE="$2"; shift 2 ;;
+    --) shift; break ;;
+    -)
+      if [ -z "$SERVICE_METHOD" ]; then SERVICE_METHOD="-";
+      elif [ -z "$REQUEST_SRC" ]; then REQUEST_SRC="-";
+      else fail "too many positional arguments: -"; fi
+      shift ;;
+    -*) fail "unknown option: $1" ;;
+    *)
+      if [ -z "$SERVICE_METHOD" ]; then SERVICE_METHOD="$1";
+      elif [ -z "$REQUEST_SRC" ]; then REQUEST_SRC="$1";
+      else fail "too many positional arguments: $1"; fi
+      shift ;;
+  esac
+done
+
+[ -n "$BASE_URL" ] || fail "--base-url is required (or set TOKULY_BASE_URL)"
+[ -n "$SERVICE_METHOD" ] || fail "Service/Method is required"
+case "$SERVICE_METHOD" in
+  */*) ;;
+  *) fail "Service/Method must look like Service/Method, got '$SERVICE_METHOD'" ;;
+esac
+case "$TIMEOUT" in ''|*[!0-9]*) fail "--timeout must be a positive integer of seconds" ;; esac
+
+if [ -n "$TOKEN_CMD" ]; then
+  TOKEN="$(sh -c "$TOKEN_CMD" 2>/dev/null)" || fail "token command failed"
+fi
+
+command -v curl >/dev/null 2>&1 || fail "curl is required"
+command -v python3 >/dev/null 2>&1 || fail "python3 is required"
+command -v mkfifo >/dev/null 2>&1 || fail "mkfifo is required"
+
+TMPDIR_="${TMPDIR:-/tmp}/tokuly-stream-$$"
+mkdir -p "$TMPDIR_" || fail "cannot create temp dir"
+HDR_FILE="$TMPDIR_/resp.hdr"
+CURL_ERR="$TMPDIR_/curl.err"
+RESULT_FILE="$TMPDIR_/result.json"
+ENV_FILE="$TMPDIR_/req.env"
+FIFO="$TMPDIR_/stream.fifo"
+trap 'rm -rf "$TMPDIR_"' EXIT INT TERM
+
+REQ_FILE="$TMPDIR_/req.body"
+if [ -z "$REQUEST_SRC" ]; then
+  printf '{}' > "$REQ_FILE"
+elif [ "$REQUEST_SRC" = "-" ]; then
+  cat > "$REQ_FILE" || fail "cannot read request from stdin"
+else
+  [ -f "$REQUEST_SRC" ] || fail "request file not found: $REQUEST_SRC"
+  cp "$REQUEST_SRC" "$REQ_FILE"
+fi
+
+# Frame the request as one data envelope + end-stream marker (Connect
+# streaming protocol over application/connect+json).
+python3 - "$REQ_FILE" "$ENV_FILE" <<'PYEOF'
+import struct
+import sys
+
+with open(sys.argv[1], "rb") as handle:
+    payload = handle.read()
+with open(sys.argv[2], "wb") as handle:
+    handle.write(struct.pack(">BI", 0, len(payload)) + payload)
+    handle.write(struct.pack(">BI", 2, 0))
+PYEOF
+
+BASE_TRIMMED="$(printf '%s' "$BASE_URL" | sed 's:/*$::')"
+URL="${BASE_TRIMMED}/${SERVICE_METHOD}"
+
+CURL_HDR_TMP="$TMPDIR_/curl.hdrs"
+{
+  echo "content-type: application/connect+json"
+  echo "accept: application/connect+json"
+  echo "connect-protocol-version: 1"
+  [ -n "$TOKEN" ] && echo "authorization: Bearer $TOKEN"
+  [ -n "$CLIENT_NAME" ] && echo "x-tokuly-client: $CLIENT_NAME"
+  if [ -n "$EXTRA_HEADERS" ]; then printf '%s\n' "$EXTRA_HEADERS"; fi
+} > "$CURL_HDR_TMP"
+
+mkfifo "$FIFO" || fail "cannot create fifo"
+
+set -- -sS -N -X POST --max-time "$TIMEOUT" --dump-header "$HDR_FILE" -o "$FIFO" --data-binary "@$ENV_FILE"
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  set -- "$@" -H "$line"
+done < "$CURL_HDR_TMP"
+set -- "$@" -- "$URL"
+
+# curl streams the (de-chunked) envelope bytes into the fifo while the
+# decoder below reads them incrementally; both run concurrently.
+curl "$@" 2>"$CURL_ERR" &
+CURL_PID=$!
+
+TOKULY_HEADER_FILE="$HEADER_FILE" \
+python3 - "$FIFO" "$HDR_FILE" "$RESULT_FILE" <<'PYEOF'
+import json
+import os
+import struct
+import sys
+
+
+def parse_headers(path):
+    try:
+        with open(path, "rb") as handle:
+            text = handle.read().decode("latin-1")
+    except OSError:
+        return 0, {}
+    blocks = [b for b in text.replace("\r\n", "\n").split("\n\n") if b.strip()]
+    block = blocks[-1] if blocks else ""
+    lines = block.split("\n")
+    status = 0
+    if lines and lines[0].upper().startswith("HTTP/"):
+        try:
+            status = int(lines[0].split()[1])
+        except (IndexError, ValueError):
+            status = 0
+    headers = {}
+    for line in lines[1:]:
+        if ":" not in line:
+            continue
+        name, _, value = line.partition(":")
+        headers[name.strip().lower()] = value.strip()
+    return status, headers
+
+
+def write_result(payload):
+    with open(sys.argv[3], "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, ensure_ascii=False, sort_keys=True)
+
+
+def main():
+    fifo_path, hdr_path = sys.argv[1], sys.argv[2]
+    out = sys.stdout
+    delivered = 0
+    # Incremental framing: parse each envelope as soon as its bytes arrive.
+    with open(fifo_path, "rb") as stream:
+        first = stream.read(1)
+        if not first:
+            # No bytes at all: connection failed or empty reply. The shell
+            # wrapper combines this with curl's exit code.
+            write_result({"outcome": "empty", "delivered": 0})
+            return 2
+        if first == b"{":
+            # Plain JSON body, not envelopes: an HTTP-level Connect error
+            # delivered before any frame (e.g. immediate stream rejection).
+            rest = stream.read()
+            try:
+                body = json.loads((first + rest).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                body = None
+            status, headers = parse_headers(hdr_path)
+            if isinstance(body, dict):
+                error = {
+                    "httpStatus": status,
+                    "code": body.get("code"),
+                    "message": body.get("message", ""),
+                    "details": body.get("details", []),
+                    "reason": headers.get("x-tokuly-error"),
+                    "headers": headers,
+                    "rawBody": None,
+                    "deliveredMessages": 0,
+                }
+            else:
+                error = {
+                    "httpStatus": status,
+                    "code": None,
+                    "message": "",
+                    "details": [],
+                    "reason": headers.get("x-tokuly-error"),
+                    "headers": headers,
+                    "rawBody": (first + rest).decode("utf-8", "replace"),
+                    "deliveredMessages": 0,
+                }
+            write_result({"outcome": "http-error", "delivered": 0, "error": error})
+            return 1
+        buf = bytearray(first)
+        while True:
+            while len(buf) < 5:
+                chunk = stream.read(65536)
+                if not chunk:
+                    break
+                buf.extend(chunk)
+            if len(buf) < 5:
+                write_result({"outcome": "truncated", "delivered": delivered})
+                return 2
+            flags, length = struct.unpack(">BI", bytes(buf[:5]))
+            while len(buf) - 5 < length:
+                chunk = stream.read(65536)
+                if not chunk:
+                    break
+                buf.extend(chunk)
+            if len(buf) - 5 < length:
+                write_result({"outcome": "truncated", "delivered": delivered})
+                return 2
+            payload = bytes(buf[5:5 + length])
+            del buf[:5 + length]
+            if flags == 0:
+                try:
+                    message = json.loads(payload.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    write_result({"outcome": "truncated", "delivered": delivered})
+                    return 2
+                out.write(json.dumps(message, ensure_ascii=False,
+                                     separators=(",", ":")) + "\n")
+                out.flush()
+                delivered += 1
+            elif flags == 2:
+                try:
+                    end = json.loads(payload.decode("utf-8")) if payload else {}
+                except (UnicodeDecodeError, json.JSONDecodeError):
+                    end = {}
+                if isinstance(end, dict) and isinstance(end.get("error"), dict):
+                    err = end["error"]
+                    status, headers = parse_headers(hdr_path)
+                    error = {
+                        "httpStatus": status,
+                        "code": err.get("code"),
+                        "message": err.get("message", ""),
+                        "details": err.get("details", []),
+                        "reason": headers.get("x-tokuly-error"),
+                        "headers": headers,
+                        "rawBody": None,
+                        "deliveredMessages": delivered,
+                    }
+                    write_result({"outcome": "end-error", "delivered": delivered,
+                                  "error": error})
+                    return 1
+                write_result({"outcome": "ok", "delivered": delivered})
+                return 0
+            else:
+                write_result({"outcome": "truncated", "delivered": delivered})
+                return 2
+
+
+sys.exit(main())
+PYEOF
+DEC_RC=$?
+wait "$CURL_PID"
+CURL_RC=$?
+
+# Final verdict: the decoder's result file is authoritative for protocol
+# outcomes; a curl transport failure without any decoded outcome is exit 2.
+if [ -f "$RESULT_FILE" ]; then
+  OUTCOME="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("outcome","missing"))' "$RESULT_FILE")"
+else
+  OUTCOME="missing"
+fi
+
+case "$OUTCOME" in
+  ok)
+    if [ -n "$HEADER_FILE" ]; then
+      python3 - "$HDR_FILE" "$HEADER_FILE" <<'PYEOF'
+import json
+import sys
+
+
+def parse_headers(path):
+    try:
+        with open(path, "rb") as handle:
+            text = handle.read().decode("latin-1")
+    except OSError:
+        return 0, {}
+    blocks = [b for b in text.replace("\r\n", "\n").split("\n\n") if b.strip()]
+    block = blocks[-1] if blocks else ""
+    lines = block.split("\n")
+    status = 0
+    if lines and lines[0].upper().startswith("HTTP/"):
+        try:
+            status = int(lines[0].split()[1])
+        except (IndexError, ValueError):
+            status = 0
+    headers = {}
+    for line in lines[1:]:
+        if ":" not in line:
+            continue
+        name, _, value = line.partition(":")
+        headers[name.strip().lower()] = value.strip()
+    return status, headers
+
+
+status, headers = parse_headers(sys.argv[1])
+with open(sys.argv[2], "w", encoding="utf-8") as handle:
+    json.dump({"status": status, "headers": headers},
+              handle, ensure_ascii=False, sort_keys=True)
+    handle.write("\n")
+PYEOF
+    fi
+    exit 0
+    ;;
+  http-error|end-error)
+    PAYLOAD="$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["error"], ensure_ascii=False, sort_keys=True))' "$RESULT_FILE")"
+    echo "$PROG: error $PAYLOAD" >&2
+    if [ -n "$ERROR_FILE" ]; then printf '%s\n' "$PAYLOAD" > "$ERROR_FILE"; fi
+    exit 1
+    ;;
+  *)
+    if [ "$CURL_RC" -ne 0 ]; then
+      echo "$PROG: transport error: $(tail -c 500 "$CURL_ERR" | tr '\n' ' ')" >&2
+    else
+      echo "$PROG: transport error: truncated stream (outcome=$OUTCOME, curl_rc=$CURL_RC)" >&2
+    fi
+    exit 2
+    ;;
+esac

@@ -1,0 +1,58 @@
+# SDK: Bash client: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Bash client"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/bash/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-bash.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/bash/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - 'buf.yaml'
+      - 'buf.lock'
+      - '.github/workflows/sdk-bash.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-bash:
+    name: "SDK: Bash client"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The committed catalog is generated: reproducing it here keeps a stale
+      # services.sh from landing (the same drift-check pattern as sdk-typescript).
+      - run: python3 sdk/bash/tools/generate.py
+      - run: git diff --exit-code -- sdk/bash/generated
+      - name: Syntax check the scripts
+        run: |
+          bash -n sdk/bash/lib/tokuly.sh
+          bash -n sdk/bash/generated/services.sh
+          bash -n sdk/bash/bin/tokuly
+          bash -n sdk/bash/tests/contract-test.sh
+          bash -n sdk/bash/examples/minimal.sh
+          bash -n sdk/bash/examples/streaming.sh
+          python3 -m py_compile sdk/bash/lib/tokuly-stream-decode.py sdk/bash/tests/mock-server.py sdk/bash/tools/generate.py
+      # The contract suite runs against sdk/contract: tests/mock-server.py serves
+      # the vectors in sdk/contract/cases.json with no real credentials.
+      - run: bash sdk/bash/tests/contract-test.sh

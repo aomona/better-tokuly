@@ -148,10 +148,10 @@ mod tests {
     #[test]
     fn a_handle_in_extra_becomes_searchable() {
         let mut source = doc();
-        source.extra = serde_json::json!({ "handle": "@toku_zou", "verified": true });
+        source.extra = serde_json::json!({ "handle": "@alice_b", "verified": true });
         let indexed = IndexDoc::from_search_doc(source);
-        assert_eq!(indexed.handle.as_deref(), Some("toku_zou"));
-        assert_eq!(indexed.extra["handle"], "@toku_zou");
+        assert_eq!(indexed.handle.as_deref(), Some("alice_b"));
+        assert_eq!(indexed.extra["handle"], "@alice_b");
     }
 
     #[test]

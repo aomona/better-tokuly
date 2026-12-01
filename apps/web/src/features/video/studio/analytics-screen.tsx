@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, Page, Skeleton } from "#/components/ui/page";
+import { ChannelPicker } from "#/features/creator-studio/channel-picker";
+import { useStudioChannel } from "#/features/creator-studio/channel-selection";
 import { useTranslation } from "#/lib/use-translation";
 import { ChannelAnalytics, type RangeDays, RangePicker } from "./analytics";
-import { ChannelPicker, selectStudioChannel, useStudioChannel } from "./shared";
 
 /** `/studio/analytics`: how a channel is doing — pick the channel and the period, and everything below follows. */
 export function AnalyticsScreen() {
@@ -14,7 +15,7 @@ export function AnalyticsScreen() {
   const channelId = channel?.summary?.id;
 
   return (
-    <Page title={t("studio.analytics.title")} back="/studio" wide>
+    <Page title={t("studio.analytics.title")} back="/studio/videos" wide>
       {query.isPending ? (
         <Skeleton className="h-96 rounded-card" />
       ) : !channelId ? (
@@ -34,11 +35,7 @@ export function AnalyticsScreen() {
       ) : (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3">
-            <ChannelPicker
-              channels={channels}
-              selectedId={channelId}
-              onSelect={selectStudioChannel}
-            />
+            <ChannelPicker channels={channels} selectedId={channelId} />
             <RangePicker days={days} onChange={setDays} />
           </div>
           <ChannelAnalytics key={channelId} channelId={channelId} days={days} />
