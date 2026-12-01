@@ -569,6 +569,8 @@ async fn a_check_in_tells_friends_who_see_the_pin() {
     );
     ctx.befriend(&aoi, &ren).await;
     ctx.befriend(&aoi, &mio).await;
+    // Mio knows Ren too, so the story may name him (a tag is shown only to his friends: #1199).
+    ctx.befriend(&ren, &mio).await;
     let spot = somewhere();
     let cafe = create(&ctx, &aoi, new_place("カフェ モカ", spot, Visibility::VISIBILITY_PUBLIC)).await;
     let mut mios = ctx.open_app(&mio).await;

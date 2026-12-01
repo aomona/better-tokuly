@@ -99,6 +99,13 @@ What follows from the rule, path by path:
   friends or none, so they go to friends only while every friend sees the
   person precisely; otherwise they are private. Check-in notifications go to
   the friends who see the pin, tagged or not.
+- **Tags in a check-in** say where the tagged friend is. The tagger and the
+  tagged friend always see the tag. A check-in story (the one entry all the
+  tagger's friends see) names a tagged friend only if every other friend of
+  the tagger is also their friend and sees them precisely right then
+  (`Audience::of`); otherwise the tag is left out of it, so nobody learns where
+  someone is through a third person. The notifications to the tagger's
+  friends name no tagged friend.
 - **Place alerts** fire only while the owner sees the subject precisely, and
   alerts on the subject's home, work or school only while the subject shares
   place labels.

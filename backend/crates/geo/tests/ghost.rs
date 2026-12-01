@@ -549,8 +549,10 @@ async fn a_check_in_story_does_not_name_a_tagged_friend_who_hides() {
     for friend in [&ren, &kai, &mio] {
         ctx.befriend(&aoi, friend).await;
     }
+    // All three know each other: only hiding keeps a tag out.
     ctx.befriend(&ren, &mio).await;
     ctx.befriend(&kai, &mio).await;
+    ctx.befriend(&kai, &ren).await;
     // Ren hides from Mio; Kai hides from nobody.
     ctx.ghost(&ren, &[&mio], GhostMode::GHOST_MODE_FROZEN, 0).await.unwrap();
     let spot = somewhere();
@@ -571,6 +573,43 @@ async fn a_check_in_story_does_not_name_a_tagged_friend_who_hides() {
     assert_eq!(ctx.notifications_for(ren.id, "geo.checkin_tagged").await.len(), 1);
     let own = visits(&ctx, &aoi).await;
     assert!(own.iter().any(|visit| visit.with_friends.iter().any(|friend| friend.id == ren.id.to_string())));
+}
+
+/// #1199: a tag is shown only to people who may see where the tagged friend
+/// is: in a story every friend of the tagger sees, only if each of them is the
+/// tagged friend's friend too and sees them precisely.
+#[tokio::test]
+async fn a_check_in_story_names_a_tagged_friend_only_while_every_reader_sees_them() {
+    let ctx = start().await;
+    let (aoi, kai, mio, sho) =
+        (ctx.app.user("aoi").await, ctx.app.user("kai").await, ctx.app.user("mio").await, ctx.app.user("sho").await);
+    ctx.befriend(&aoi, &kai).await;
+    ctx.befriend(&aoi, &mio).await;
+    ctx.befriend(&kai, &mio).await;
+    let spot = somewhere();
+    ctx.at(&aoi, spot).await;
+    let check_in = |at: Point| CheckInRequest {
+        r#where: Some(Where::Position(Box::new(lat_lng(at)))),
+        with_user_ids: vec![kai.id.to_string()],
+        ..Default::default()
+    };
+
+    // Mio, Aoi's only other friend, is Kai's friend and sees him precisely: Kai is named.
+    let _: CheckInResponse = ctx.places("CheckIn", &aoi, &check_in(spot)).await.unwrap();
+    let story = ctx.activities_of(aoi.id, "geo.visit").await.pop().unwrap();
+    assert_eq!(story.data["audience"], "friends");
+    assert_eq!(story.data["with_user_ids"], serde_json::json!([kai.id]));
+
+    // Sho is Aoi's friend but not Kai's: from now on the story leaves Kai out.
+    ctx.befriend(&aoi, &sho).await;
+    let elsewhere = offset(spot, 0.0, 2000.0);
+    ctx.at(&aoi, elsewhere).await;
+    let _: CheckInResponse = ctx.places("CheckIn", &aoi, &check_in(elsewhere)).await.unwrap();
+    let story = ctx.activities_of(aoi.id, "geo.visit").await.pop().unwrap();
+    assert_eq!(story.data["audience"], "friends");
+    assert_eq!(story.data["with_user_ids"], serde_json::json!([]));
+    // Kai is told both times all the same.
+    assert_eq!(ctx.notifications_for(kai.id, "geo.checkin_tagged").await.len(), 2);
 }
 
 /// M4: the same samples processed twice (a redelivery after a failure
