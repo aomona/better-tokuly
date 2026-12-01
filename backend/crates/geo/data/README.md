@@ -13,7 +13,7 @@ run to refresh them.
 | `admin1.tsv.gz` | First-level subdivision names by GeoNames key (`JP.40` → Tokyo / 東京都) | GeoNames `admin1CodesASCII.txt`, Japanese names from GeoNames alternate names (Natural Earth `name_ja` as a fallback) |
 | `countries.tsv` | Country names by ISO 3166-1 alpha-2 code | GeoNames `countryInfo.txt`, Japanese names from Natural Earth `NAME_JA` (GeoNames alternate names as a fallback) |
 
-Downloaded 2026-11-21 from:
+Sources (GeoNames dumps are unversioned: `build.sh` takes the current one):
 
 - <https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson>
 - <https://download.geonames.org/export/dump/> (`cities500.zip`, `JP.zip`,
