@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { geo } from "@tokuly/api";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Code, errorReason, geo, isApiError } from "@tokuly/api";
 import {
+  type FootprintView,
   footprintKeys,
   footprintQueries,
   importQueries,
@@ -25,8 +26,28 @@ const IMPORT_POLL_MS = 2_000;
 /** Strings of this area (`@tokuly/i18n`). */
 export const NS = "footprints";
 
-export function useFootprintStats() {
-  return useQuery(footprintQueries.stats(footprintClient));
+export function useFootprintStats(userId = "") {
+  return useQuery(footprintQueries.stats(footprintClient, userId));
+}
+
+/** The uncovered H3 cells in one map view. Someone else's may be private: the caller decides what that means. */
+export function useFootprintCells(userId: string, view: FootprintView, enabled = true) {
+  return useQuery({
+    queryKey: footprintKeys.cells(userId, view.box, view.zoom),
+    queryFn: () =>
+      footprintClient().getCells({
+        userId,
+        bounds: {
+          southWest: { lat: view.box[0], lng: view.box[1] },
+          northEast: { lat: view.box[2], lng: view.box[3] },
+        },
+        zoom: view.zoom,
+      }),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    retry: false,
+    enabled,
+  });
 }
 
 export function useLeaderboard(regionId: string, scope: geo.LeaderboardScope) {
@@ -63,3 +84,12 @@ export function useImports() {
     refetchInterval: (query) => (query.state.data?.some(importRunning) ? IMPORT_POLL_MS : false),
   });
 }
+
+/** The server would not show someone's footprints to this viewer (their sharing, a block…). */
+export const footprintsWithheld = (error: unknown) =>
+  errorReason(error) === "FOOTPRINTS_PRIVATE" ||
+  (isApiError(error) && error.code === Code.PermissionDenied);
+
+/** The person is not there (any more), or not for this viewer. */
+export const personGone = (error: unknown) =>
+  errorReason(error) === "USER_NOT_FOUND" || (isApiError(error) && error.code === Code.NotFound);

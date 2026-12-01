@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type geo, toDate } from "@tokuly/api";
 import { footprintQueries, formatPercent } from "@tokuly/core/footprints";
+import { cellArt } from "@tokuly/core/footprints/hexes";
 import type { TFunction } from "i18next";
 import { Share2, Sparkles } from "lucide-react";
 import { useEffect } from "react";
@@ -16,7 +17,6 @@ import { useTranslation } from "#/lib/use-translation";
 import { useMe } from "#/stores/session";
 import { footprintClient, footprintKeys, regionName } from "./api";
 import { celebrate } from "./celebrate";
-import { cellArt } from "./hexes";
 import { flagEmoji } from "./meter";
 
 /** What was uncovered since the person last looked. Shared by the teaser and the dialog. */

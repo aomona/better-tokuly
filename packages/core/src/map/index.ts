@@ -5,6 +5,7 @@
  * rules of reporting the device's own fixes and the map style. The map view,
  * the camera and reading the device's position stay in each app.
  */
+export type { GeoFeature, GeoFeatures, GeoGeometry, GeoRing } from "./geojson";
 export { mapKeys } from "./keys";
 export {
   askedForSnapshot,

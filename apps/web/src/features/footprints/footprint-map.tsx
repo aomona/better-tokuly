@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { cellPolygons, fogShapes, snappedFootprintView } from "@tokuly/core/footprints/hexes";
 import { type ReactNode, useEffect, useState } from "react";
 import { GeoLayer, MapFrame, useIsDark, useMap } from "#/features/map";
 import type { LatLng } from "#/features/places";
 import { useTranslation } from "#/lib/use-translation";
 import { footprintClient, footprintKeys } from "./api";
-import { cellPolygons, fogShapes } from "./hexes";
 
 /**
  * Colours of the fog on the map canvas. The map draws with its own style
@@ -16,37 +16,13 @@ const FOG = {
   dark: { fog: "#05040a", fogOpacity: 0.62, edge: "#c6f24e", fresh: "#c6f24e" },
 } as const;
 
-interface View {
-  /** south, west, north, east of the area to ask for (wider than the screen). */
-  box: [number, number, number, number];
-  zoom: number;
-}
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-/**
- * The area to load for what the map shows: the screen plus a margin, snapped
- * to a grid the size of the screen, so that panning a little asks for
- * nothing new.
- */
-function viewOf(map: ReturnType<typeof useMap>): View {
+/** The area to load for what the map shows. */
+function viewOf(map: ReturnType<typeof useMap>) {
   const bounds = map.getBounds();
-  const zoom = Math.floor(map.getZoom());
-  const step = 360 / 2 ** Math.max(0, zoom);
-  const snapDown = (value: number) => Math.floor(value / step - 0.5) * step;
-  const snapUp = (value: number) => Math.ceil(value / step + 0.5) * step;
-  const west = bounds.getWest();
-  const east = bounds.getEast();
-  const wide = east - west >= 360;
-  return {
-    box: [
-      clamp(snapDown(bounds.getSouth()), -85, 85),
-      wide ? -180 : clamp(snapDown(west), -180, 180),
-      clamp(snapUp(bounds.getNorth()), -85, 85),
-      wide ? 180 : clamp(snapUp(east), -180, 180),
-    ],
-    zoom,
-  };
+  return snappedFootprintView(
+    [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()],
+    map.getZoom(),
+  );
 }
 
 /** The fog over everything not yet visited, lifted where `userId` (empty = me) has been. */

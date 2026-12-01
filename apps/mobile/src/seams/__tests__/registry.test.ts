@@ -51,7 +51,7 @@ describe("the seam registries", () => {
       "wallet",
       "web",
     ]);
-    expect(areasOf("profile")).toEqual(["ask", "notes", "plans", "quest"]);
+    expect(areasOf("profile")).toEqual(["ask", "footprints", "notes", "plans", "quest"]);
   });
 
   it("stop the build for a seam file they would leave out", () => {

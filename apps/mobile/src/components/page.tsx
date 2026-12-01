@@ -2,16 +2,26 @@ import { ChevronRight } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PullRefreshControl } from "#/lib/pull-refresh";
 import { useTheme } from "#/lib/theme";
 
-/** A scrolling screen on the app's paper background. */
-export function Page({ children, testID }: { children: ReactNode; testID?: string }) {
+/** A scrolling screen on the app's paper background; pulled down, it reads again (`refresh`). */
+export function Page({
+  children,
+  testID,
+  refresh,
+}: {
+  children: ReactNode;
+  testID?: string;
+  refresh?: () => Promise<unknown>;
+}) {
   return (
     <SafeAreaView edges={["bottom"]} className="flex-1 bg-bg">
       <ScrollView
         testID={testID}
         contentContainerClassName="gap-4 px-4 pt-4 pb-12"
         keyboardShouldPersistTaps="handled"
+        refreshControl={refresh ? <PullRefreshControl refresh={refresh} /> : undefined}
       >
         {children}
       </ScrollView>

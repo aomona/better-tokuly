@@ -5,7 +5,58 @@ import {
   getResolution,
   isValidCell,
 } from "h3-js";
-import type { GeoFeature, GeoFeatures, GeoRing } from "#/features/map";
+import type { GeoFeature, GeoFeatures, GeoRing } from "../map/geojson";
+
+export interface FootprintView {
+  /** south, west, north, east of the area to ask for (wider than the screen). */
+  box: [number, number, number, number];
+  zoom: number;
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * The area to load for what a map shows: the screen plus a margin, snapped
+ * to a grid the size of the screen, so that panning a little asks for
+ * nothing new. `bounds` is west, south, east, north (the order the native
+ * map reports); `box` is south, west, north, east (the order the API takes).
+ */
+export function snappedFootprintView(
+  bounds: readonly [number, number, number, number],
+  zoomLevel: number,
+): FootprintView {
+  const zoom = Math.floor(zoomLevel);
+  const step = 360 / 2 ** Math.max(0, zoom);
+  const snapDown = (value: number) => Math.floor(value / step - 0.5) * step;
+  const snapUp = (value: number) => Math.ceil(value / step + 0.5) * step;
+  const [west, south, east, north] = bounds;
+  const wide = east - west >= 360;
+  return {
+    box: [
+      clamp(snapDown(south), -85, 85),
+      wide ? -180 : clamp(snapDown(west), -180, 180),
+      clamp(snapUp(north), -85, 85),
+      wide ? 180 : clamp(snapUp(east), -180, 180),
+    ],
+    zoom,
+  };
+}
+
+/**
+ * The approximate area a map shows before it first reports its real bounds.
+ * A little wider than the screen, so a small first pan still is inside it.
+ */
+export function footprintViewAround(
+  center: { lat: number; lng: number },
+  zoom: number,
+): FootprintView {
+  const lngSpan = 360 / 2 ** zoom;
+  const latSpan = 180 / 2 ** zoom;
+  return snappedFootprintView(
+    [center.lng - lngSpan, center.lat - latSpan, center.lng + lngSpan, center.lat + latSpan],
+    zoom,
+  );
+}
 
 /** The whole map as one ring: what the fog covers before anything is uncovered. */
 const WORLD_RING: [number, number][] = [
