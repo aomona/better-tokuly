@@ -61,7 +61,7 @@ boot() { # <avd>
   [ -f "$LOG.1" ] && mv -f "$LOG.1" "$LOG.2"
   [ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
   nohup emulator -avd "$1" -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-    -camera-back none -no-snapshot-save >"$LOG" 2>&1 9>&- &
+    -camera-front emulated -camera-back emulated -no-snapshot-save >"$LOG" 2>&1 9>&- &
   echo $! >"$PID"
   adb wait-for-device
   for _ in $(seq 1 100); do

@@ -411,7 +411,8 @@ jobs:
           profile: pixel_6
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none
+          # Both cameras are the emulated ones: a call flow turns its camera on and flips it.
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-front emulated -camera-back emulated
           script: |
             # The emulator is slow to settle: a system app (the launcher) that stops responding
             # puts its dialog over every flow's first screen. Not shown, and one shown is closed.
