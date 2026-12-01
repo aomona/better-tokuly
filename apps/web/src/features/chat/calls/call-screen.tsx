@@ -505,6 +505,8 @@ function CameraSwitch({ active }: { active: ActiveCall }) {
   return (
     <Menu
       align="center"
+      // The call is a full-screen layer at z-60: the list of cameras opens above it.
+      className="z-[70]"
       trigger={
         <button
           type="button"

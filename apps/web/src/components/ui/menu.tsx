@@ -21,18 +21,21 @@ export function Menu({
   actions,
   align = "end",
   onOpenChange,
+  className = "z-50",
 }: {
   trigger: ReactElement<Record<string, unknown>>;
   actions: MenuAction[];
   align?: "start" | "center" | "end";
   /** Told when the menu opens or closes, e.g. to load what its actions depend on. */
   onOpenChange?(open: boolean): void;
+  /** The popup's layer (and anything else on its positioner): above a full-screen layer such as a call. */
+  className?: string;
 }) {
   return (
     <BaseMenu.Root onOpenChange={onOpenChange ? (open) => onOpenChange(open) : undefined}>
       <BaseMenu.Trigger render={trigger} />
       <BaseMenu.Portal>
-        <BaseMenu.Positioner align={align} sideOffset={8} className="z-50 outline-none">
+        <BaseMenu.Positioner align={align} sideOffset={8} className={cn(className, "outline-none")}>
           <BaseMenu.Popup
             className={cn(
               "sticker min-w-44 origin-[var(--transform-origin)] rounded-2xl bg-surface p-1.5 outline-none",
