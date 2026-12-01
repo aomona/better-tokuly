@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -62,11 +63,20 @@ test("generated modules expose the complete protobuf service surface", () => {
   );
   const rpcCount = services.reduce((sum, service) => sum + service.methods.length, 0);
 
-  assert.equal(services.length, 123);
-  assert.equal(rpcCount, 1154);
+  const catalog = JSON.parse(readFileSync(new URL("../../catalog/rpcs.json", import.meta.url), "utf8")) as {
+    serviceCount: number;
+    methodCount: number;
+    services: Array<{ methods: Array<{ kind: string }> }>;
+  };
+  const streamingServices = catalog.services.filter((service) =>
+    service.methods.some((method) => method.kind !== "unary")
+  ).length;
+
+  assert.equal(services.length, catalog.serviceCount);
+  assert.equal(rpcCount, catalog.methodCount);
   assert.equal(
     services.filter((service) => service.methods.some((method) => method.methodKind !== "unary")).length,
-    3,
+    streamingServices,
   );
 });
 
