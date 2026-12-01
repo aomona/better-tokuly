@@ -75,3 +75,8 @@ Binding for every agent. Newer lines win over older ones. Dates are 2026.
   backups; the local SSD keeps databases and hot data). Defaults (encoding quality, ML models,
   concurrency, storage quotas) are chosen for that, with the GPU as the normal path and the CPU as the
   fallback; smaller servers turn documented knobs down (12/01).
+- The phone app is the web app made native: every user-facing feature the web has, the app has too
+  (uploading videos and shorts, going live from the phone, buying coins included), at the same level of
+  finish. The web-only list is short and fixed: the deck, the command palette, the theme editor, the API
+  explorer, admin and developer pages. A web feature without its app counterpart is a gap to schedule,
+  not a choice; Android is checked first, it is what the owner uses (12/01).
