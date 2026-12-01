@@ -1,0 +1,56 @@
+# SDK: Java: runs when the client, the shared SDK files or the proto change (see sdk/README.md).
+name: "SDK: Java"
+
+on:
+  pull_request:
+    paths:
+      - 'sdk/java/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-java.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk/java/**'
+      - 'sdk/contract/**'
+      - 'sdk/catalog/**'
+      - 'sdk/ir/**'
+      - 'proto/**'
+      - '.github/workflows/sdk-java.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read # check out the source
+
+jobs:
+  sdk-java:
+    name: "SDK: Java client"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      # The generator's only third-party module (parses descriptors.bin).
+      - run: pip install "protobuf==7.36.2"
+      # Fast drift gate: IR/catalog/contract consistency, no protoc needed.
+      # The full generation (which needs protoc) runs inside build.sh.
+      - name: Drift checks
+        run: python3 sdk/java/tools/generate.py --check
+      # Regenerates every source from the current catalog/IR (nothing
+      # generated is committed), compiles, runs the Java contract tests
+      # mirroring sdk/contract/cases.json, and the offline example.
+      - name: Build, contract tests, example
+        run: sdk/java/build.sh
